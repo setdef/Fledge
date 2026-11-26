@@ -45,13 +45,6 @@ module RubySpecListing
   # is resolved, in lower case, since Windows names a drive either way.
   SPEC = [Dir.pwd, File.realpath(Dir.pwd)].map { |folder| "#{folder.tr('\\', '/').downcase}/" }.uniq.freeze
 
-  # Where to write the listing, when RUBY_SPEC_LISTING names a file, as
-  # main.rb has it on a phone, whose log drops lines when a process
-  # writes tens of thousands at once; the formatter then prints only
-  # "ruby/spec listing: in PATH". Read as MSpec starts, before any
-  # example changes ENV.
-  FILE = ENV.fetch("RUBY_SPEC_LISTING", nil)
-
   # ruby/spec's own folders, which a path inside it begins with.
   FOLDERS = %w[language core library command_line security shared fixtures optional].freeze
 
@@ -187,12 +180,15 @@ module RubySpecListing
     end
     RubySpecListing.denied.each { |location, name| lines << "- #{location} #{name}\n" }
     lines << "ruby/spec listing: #{@ran.size} examples\n"
-    if RubySpecListing::FILE
-      File.binwrite(RubySpecListing::FILE, lines.join)
-      print "ruby/spec listing: in #{RubySpecListing::FILE}\n"
-    else
-      print(*lines)
-    end
+    print_listing(lines)
+  end
+
+  # Prints the listing's +lines+. A formatter that includes this module
+  # may put them somewhere else, as the phones' does
+  # (RubySpecPhoneFormatter), since a phone's log drops lines when a
+  # process writes tens of thousands at once.
+  private def print_listing(lines)
+    print(*lines)
   end
 end
 

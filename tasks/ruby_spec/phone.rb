@@ -7,23 +7,26 @@ class RubySpec
   # The ruby/spec comparison on phones: ruby/spec, run by MSpec, in a phone app
   # built as a developer builds one, with fledge ios project or fledge android project and then
   # Xcode or Gradle, in the iOS Simulator, on an iPhone and an iPad, and
-  # on an Android emulator, each run's output read back from the system
-  # log as the mobile parity check reads its probe's (MobileParity). It
-  # is compared with the same project under ruby main.rb on the stock
-  # Ruby of the computer that runs the simulator, the release the
-  # desktop runtime is made from, of the same version and revision as
-  # the phone runtime, which the check confirms from RUBY_DESCRIPTION.
+  # on an Android emulator, each run launched as the mobile parity check
+  # launches its probe (MobileParity). It is compared with the same
+  # project under ruby main.rb on the stock Ruby of the computer that
+  # runs the simulator, the release the desktop runtime is made from, of
+  # the same version and revision as the phone runtime, which the check
+  # confirms from RUBY_DESCRIPTION.
   #
-  # Each side's report is MSpec's standard output alone, where MSpec
-  # prints RUBY_DESCRIPTION, each failure, and the totals. A phone's log
-  # holds standard output and standard error as two threads forward them,
-  # interleaved as those threads happen to run (MobileParity::IOS.messages,
-  # MobileParity::Android.messages), so a line of standard error, such as
-  # the warning MSpec prints when it exits that its temporary folder is
-  # not empty (mspec/helpers/tmp.rb), can land between a failure's number
-  # and its description, where the failure would go unread. Stock Ruby's
-  # standard error goes to a file of its own, so both sides are read
-  # alike; the app's stays in the system log.
+  # Each side's report is a file that MSpec's formatter writes
+  # (phone_config.rb): RUBY_DESCRIPTION, each failure, the totals, and
+  # the listing of the examples that ran. The app prints the same
+  # failures and totals to its standard output too, so that a person
+  # watching the log sees them, and prints the file's path last. The
+  # check reads the report from the simulator or emulator, and reads
+  # nothing else of the log, whose entries a phone may drop without
+  # telling the app (docs/contributors/design/parity.md, "Traps"), and
+  # whose standard
+  # output and standard error interleave as two threads forward them.
+  # The check fails a run whose log holds no path to a report, whose
+  # report is missing, and whose failures are not as many as its totals
+  # count.
   #
   # A phone app takes no arguments and runs Ruby once a launch, so the
   # app runs the desktop's DIRECTORIES in one mspec-run, with the arguments main.rb
@@ -261,15 +264,22 @@ class RubySpec
       "#{entries.grep_v(MobileParity::STATUS).join("\n")}\n"
     end
 
-    # +output+, with the listing of the examples it ran in its place: a
-    # phone's run writes it to a file, whose path it prints (main.rb,
-    # listing_config.rb), since a phone's log drops lines when a process
-    # writes tens of thousands at once, as logcat dropped a fifth of the
+    # The report of the run whose log is +output+: what MSpec printed, the
+    # Ruby's description, each failure, the totals, and the listing of
+    # the examples it ran. A phone's run writes it to a file and prints
+    # the file's path (phone_config.rb), since a phone's log drops
+    # entries without telling the app, as logcat dropped a fifth of the
     # listing on an Android emulator in run 43350707323. The block
-    # returns the file's contents, read where the run wrote it.
-    def self.listed(output)
-      path = output[%r{^ruby/spec listing: in (.+)$}, 1] or return output
-      output.b + yield(path.chomp).to_s.b
+    # returns the file's contents, read where the run wrote it. Raises
+    # when the log holds no path, or the block returns nothing.
+    def self.report(output)
+      path = output[%r{^ruby/spec report: in (.+)$}, 1]&.chomp
+      raise "the run printed no ruby/spec report path, so it did not finish or its log lost the line:\n#{output.byteslice(-500..)}" unless path
+
+      text = yield(path).to_s.b
+      raise "the run's report #{path} is missing or empty" if text.empty?
+
+      text
     end
 
     def initialize(phone, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")),
@@ -368,7 +378,7 @@ class RubySpec
       FileUtils.mkdir_p(parity)
       ruby = Parity.new(platform:, work: parity, runtimes: @runtimes, out: @log).unpack_reference
       project = File.join(@work, "reference", "ruby_spec")
-      env = environment("stock").merge("LANG" => MobileParity.reference_locale(ruby), "RUBY_SPEC_LISTING" => File.join(@out, "stock-listing.txt"))
+      env = environment("stock").merge("LANG" => MobileParity.reference_locale(ruby), "RUBY_SPEC_REPORT" => File.join(@out, "stock-report.txt"))
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       pid = Process.spawn(env, ruby, "main.rb", chdir: project, unsetenv_others: true, out: stock_path, err: stock_error_path, in: File::NULL)
       Process.wait(pid)
@@ -376,20 +386,25 @@ class RubySpec
       @log.puts format("stock %4.0fs  %s", seconds, read(File.binread(stock_path)).totals || "did not finish")
     end
 
-    # Compares the app's run on +device+, of the platform +target+, from
-    # its log +entries+, with stock Ruby's, prints and records the
-    # differences, and returns whether every one is justified.
+    # Compares the app's run on +device+, of the platform +target+, with
+    # stock Ruby's, from the report each wrote to a file (Phone.report),
+    # as the app's log +entries+ name it, prints and records the
+    # differences, and returns whether every one is justified. The log is
+    # kept beside the report, and is not read for anything else.
     private def compare(entries, target, device, &app_file)
-      output = Phone.listed(Phone.output(entries), &app_file || -> (path) { File.binread(path) })
-      File.binwrite(File.join(@out, "#{device.gsub(/[^\w.-]+/, '-')}.out"), output)
-      stock_output = Phone.listed(File.binread(stock_path)) { |path| File.binread(path) }
+      name = device.gsub(/[^\w.-]+/, "-")
+      log = Phone.output(entries)
+      File.binwrite(File.join(@out, "#{name}.log"), log)
+      output = Phone.report(log, &app_file || -> (path) { File.binread(path) })
+      File.binwrite(File.join(@out, "#{name}.out"), output)
+      stock_output = Phone.report(File.binread(stock_path)) { |path| File.binread(path) }
       unless Phone.ruby(output) == Phone.ruby(stock_output)
         raise "the app runs Ruby #{Phone.ruby(output)}, but stock Ruby is #{Phone.ruby(stock_output)}"
       end
 
       stock = [read(stock_output)]
       built = [read(output)]
-      differences = Results.compare(stock, built, platform: target)
+      differences = Results.compare(stock, built, platform: target, counted: true)
       report(stock, built, differences, title: "ruby/spec on #{target} (#{device}), against stock Ruby #{Phone.ruby(output)} on #{platform}")
       differences.all?(&:justified?)
     end

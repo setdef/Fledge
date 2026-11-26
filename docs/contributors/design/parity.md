@@ -25,6 +25,7 @@ A justification is for one fact: it lists the elements of the fact that may diff
 
 - **Normalize, don't loosen.** When two reports differ only by where the app is, the fix is in `Reports`' normalization of paths, longest first; a justification that allows any value hides real differences.
 - **A phone's report arrives in pieces.** Logs split long lines, so `MobileParity` reassembles the report from log entries, launches the probe again when the log cut it short, and fails after a few tries.
+- **A phone's log can lose an entry, and the app can't tell.** Android's liblog sends each entry to logd on a socket that doesn't block, and drops the entry when logd's queue is full (`logd_writer.cpp`, lines 185 to 202, at the tag android-16.0.0_r1). So ruby/spec's phone run doesn't report through the log: the app writes Ruby's description, the failures, the totals, and the listing of the examples that ran to a file, and logs only that file's path. `RubySpec::Phone` reads the file from the Simulator or the emulator, and fails a run whose log has no path, whose file is empty, or whose failures don't add up to its totals. A second launch, as the probe gets, would suit a run of seconds, not one of half an hour.
 - **Parity runs on each platform.** Its differences are platform-specific, so a justification for one platform proves nothing about another.
 
 ## What parity doesn't do

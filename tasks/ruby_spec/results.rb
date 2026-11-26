@@ -9,10 +9,12 @@ class RubySpec
     # +failures+, each failed or errored example's directory and
     # description mapped to what MSpec printed about it, +totals+,
     # MSpec's last line ("N files, N examples, ..."), or nil when the run
-    # stopped before it printed one, and +listing+, the examples it ran
-    # (RubySpec::Listing), or nil when it printed none.
-    class Run < Data.define(:directory, :failures, :totals, :listing)
-      def initialize(directory:, failures:, totals:, listing: nil)
+    # stopped before it printed one, +listing+, the examples it ran
+    # (RubySpec::Listing), or nil when it printed none, and +reported+,
+    # how many failures and errors it read, which is more than +failures+
+    # holds when two share a name, or nil when not counted.
+    class Run < Data.define(:directory, :failures, :totals, :listing, :reported)
+      def initialize(directory:, failures:, totals:, listing: nil, reported: nil)
         super
       end
 
@@ -20,13 +22,25 @@ class RubySpec
       def examples
         totals.to_s[/(\d+) examples?,/, 1]&.to_i
       end
+
+      # How many failures and errors the totals count, or nil.
+      def counted
+        totals&.scan(/(\d+) (?:failure|error)s?,/)&.flatten&.sum(&:to_i)
+      end
+
+      # Whether the failures read are as many as the totals count, as a
+      # log that drops a failure's lines would leave them not to be.
+      def whole?
+        reported.nil? || counted.nil? || reported == counted
+      end
     end
 
     # A difference between the two sides, of a +kind+: an example that
     # fails on one +side+ only (:stock or :app) (:fails), an example that
     # runs on one side only (:runs), a run of +name+ that did not finish
-    # there (:stopped), or one whose list of the examples it ran is
-    # missing or does not add up to its totals (:listing); with what
+    # there (:stopped), one whose list of the examples it ran is
+    # missing or does not add up to its totals (:listing), or one whose
+    # failures read are not as many as its totals count (:failures); with what
     # MSpec printed about it, and the justification that explains it, or
     # nil.
     class Difference < Data.define(:name, :side, :kind, :detail, :justification)
@@ -43,13 +57,15 @@ class RubySpec
           case kind
           when :stopped then "#{status}: #{name} did not finish in #{where}"
           when :listing then "#{status}: #{name} in #{where} listed no examples, or not as many as its totals count"
+          when :failures then "#{status}: #{name} in #{where} #{detail}"
           when :runs then "#{status}: runs in #{where} only: #{name}"
           when :unused then "#{status}: a justification for #{where} explains no difference of this run: #{name}"
           else "#{status}: fails in #{where} only: #{name}"
           end,
         ]
         lines << "    why: #{justification.reason}" if justification
-        lines.concat(detail.lines.first(6).map { |line| "    #{line.chomp}" }) unless justified? && kind != :runs
+        shown = kind != :failures && (kind == :runs || !justified?)
+        lines.concat(detail.lines.first(6).map { |line| "    #{line.chomp}" }) if shown
         lines.join("\n")
       end
     end
@@ -78,6 +94,7 @@ class RubySpec
     def self.read(directory, output)
       lines = output.b.gsub("\r\n", "\n").lines
       failures = {}
+      reported = 0
       lines.each_with_index do |line, index|
         next unless line.match?(/\A\d+\)\n\z/)
 
@@ -89,10 +106,11 @@ class RubySpec
         description = during ? outside(directory, during, detail) : lines[at].to_s.chomp[/\A(.*) (?:FAILED|ERROR)\z/, 1]
         next unless description
 
+        reported += 1
         failures[[directory, description.dup.force_encoding(Encoding::UTF_8).scrub].compact.join(": ")] = detail
       end
       totals = lines.grep(/\A\d+ files?, \d+ examples?, /).last&.chomp
-      Run.new(directory:, failures:, totals:, listing: Listing.read(directory, lines))
+      Run.new(directory:, failures:, totals:, listing: Listing.read(directory, lines), reported:)
     end
 
     # The name of an error outside any example, in +during+ (WHERE, as
@@ -128,11 +146,23 @@ class RubySpec
     # The differences between the +stock+ and +app+ runs, Arrays of Run
     # over the same directories in the same order, on +platform+: each
     # run that did not finish, each example that fails on one side only,
-    # and each that runs on one side only (Listing.compare).
-    def self.compare(stock, app, platform:)
+    # and each that runs on one side only (Listing.compare). With
+    # +counted+, also each run whose failures read are not as many as its
+    # totals count, as a phone's report, written to a file, never leaves
+    # them.
+    def self.compare(stock, app, platform:, counted: false)
       stopped = { stock:, app: }.flat_map do |side, runs|
         runs.select { |run| run.totals.nil? }.map do |run|
           Difference.new(name: run.directory, side:, kind: :stopped, detail: "", justification: nil)
+        end
+      end
+      unmatched = { stock:, app: }.flat_map do |side, runs|
+        next [] unless counted
+
+        runs.reject(&:whole?).map do |run|
+          noun = (run.reported == 1) ? "failure or error" : "failures and errors"
+          Difference.new(name: run.directory, side:, kind: :failures, justification: nil,
+            detail: "reported #{run.reported} #{noun}, but its totals count #{run.counted}")
         end
       end
       stock_failures = stock.map(&:failures).reduce({}, :merge)
@@ -144,7 +174,7 @@ class RubySpec
           Difference.new(name:, side:, kind: :fails, detail:, justification:)
         end
       end
-      differences = stopped + failing + stock.zip(app).flat_map { |pair| Listing.compare(*pair, failing:, platform:) }
+      differences = stopped + unmatched + failing + stock.zip(app).flat_map { |pair| Listing.compare(*pair, failing:, platform:) }
       differences + Justification.unused(JUSTIFIED, differences, platform)
     end
   end

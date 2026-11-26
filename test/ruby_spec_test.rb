@@ -215,17 +215,81 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
   end
 
   # Logcat dropped a fifth of the listing an Android emulator's app
-  # printed in run 43350707323, so a phone's run writes it to a file and
-  # prints where, and the comparison reads it from there. The log is
-  # text and the file bytes, as the iOS run of 43354884978 found when a
-  # failure's message held "ê".
-  def test_a_phones_listing_is_read_from_the_file_it_names
-    output = "Expected \"ê\"\n1 file, 1 example, 1 expectation, 0 failures, 0 errors, 0 tagged\nruby/spec listing: in /data/user/0/a/cache/l.txt\n"
-    listing = "ruby/spec listing: begin\n@ core/array/each_spec.rb\n= core/array/each_spec.rb:9 Array#each yields ê\nruby/spec listing: 1 examples\n".b
+  # printed in run 43350707323, and liblog can drop any entry
+  # (docs/contributors/design/parity.md, "Traps"), so a phone's run writes
+  # MSpec's description of the Ruby, its failures, its totals, and the
+  # listing to a file and prints where, and the comparison reads all of
+  # them from there. The log is text and the file bytes, as the iOS run
+  # of 43354884978 found when a failure's message held "ê".
+  REPORT = <<~REPORT
+    ruby 4.0.9 (2026-10-23 revision 3e93b23afc) +PRISM [aarch64-linux-android]
 
-    run = RubySpec::Results.read(nil, RubySpec::Phone.listed(output) { |path| (path == "/data/user/0/a/cache/l.txt") ? listing : "" })
+    1)
+    core: Array#each yields FAILED
+    Expected "ê"
+
+    Finished in 1 second
+
+    1 file, 1 example, 1 expectation, 1 failure, 0 errors, 0 tagged
+    ruby/spec listing: begin
+    @ core/array/each_spec.rb
+    = core/array/each_spec.rb:9 Array#each yields ê
+    ruby/spec listing: 1 examples
+  REPORT
+
+  # The log's lines about the failures are not read: this one lost them.
+  def test_a_phones_failures_and_totals_are_read_from_the_file_at_the_path_in_its_log
+    log = "ruby 4.0.9\n1 file, 1 example, 1 expectation, 0 failures\nruby/spec report: in /data/user/0/a/cache/r.txt\n"
+    text = RubySpec::Phone.report(log) { |path| (path == "/data/user/0/a/cache/r.txt") ? REPORT.b : "" }
+    run = RubySpec::Results.read(nil, text)
+
+    assert_equal ["core: Array#each yields"], run.failures.keys
+    assert_equal "1 file, 1 example, 1 expectation, 1 failure, 0 errors, 0 tagged", run.totals
     assert run.listing.complete?(run)
-    assert_equal "1 file\n", RubySpec::Phone.listed("1 file\n") { raise "no file to read" }
+    assert_equal "4.0.9 (revision 3e93b23afc)", RubySpec::Phone.ruby(text)
+  end
+
+  def test_a_phones_run_whose_log_holds_no_report_path_is_refused_and_says_so
+    error = assert_raises(RuntimeError) { RubySpec::Phone.report("ruby 4.0.9\n...\n") { raise "no file to read" } }
+
+    assert_includes error.message, "printed no ruby/spec report path"
+  end
+
+  def test_a_phones_report_file_that_is_missing_or_empty_is_refused_and_says_so
+    log = "ruby/spec report: in /data/user/0/a/cache/r.txt\n"
+    error = assert_raises(RuntimeError) { RubySpec::Phone.report(log) { "" } }
+
+    assert_includes error.message, "/data/user/0/a/cache/r.txt is missing or empty"
+  end
+
+  # Two examples can have one description, so the failures keyed by name
+  # are fewer than the failures MSpec printed; the run counts what it
+  # read.
+  def test_a_run_counts_each_failure_it_reads_though_two_share_a_name
+    totals = "1 file, 2 examples, 2 expectations, 2 failures, 0 errors, 0 tagged"
+    output = "1)\nA FAILED\nx\n\n2)\nA FAILED\ny\n\nFinished in 1 second\n\n#{totals}\n"
+    run = RubySpec::Results.read("core", output)
+
+    assert_equal 1, run.failures.size
+    assert_equal 2, run.reported
+    assert_equal 2, run.counted
+  end
+
+  # A log that drops a failure leaves fewer failures than the totals
+  # count, and the run must fail, not pass for the failure it lost.
+  def test_failures_that_do_not_add_up_to_the_totals_are_a_difference
+    whole = [counting(reported: 2, counted: 2)]
+    short = [counting(reported: 1, counted: 2)]
+    differences = RubySpec::Results.compare(whole, short, platform: "x86_64-linux", counted: true)
+
+    assert_equal ["DIFFERENT: core in the built app reported 1 failure or error, but its totals count 2"], differences.map(&:to_s)
+    assert_empty RubySpec::Results.compare(whole, whole, platform: "x86_64-linux", counted: true)
+    assert_empty RubySpec::Results.compare(whole, short, platform: "x86_64-linux")
+  end
+
+  def counting(reported:, counted:)
+    RubySpec::Results::Run.new(directory: "core", failures: {}, reported:, listing: RubySpec::Listing.new(examples: [], denied: {}, count: 0),
+      totals: "1 file, 0 examples, 0 expectations, #{counted - 1} failures, 1 error, 0 tagged")
   end
 
   def test_a_run_with_no_listing_or_one_that_does_not_add_up_is_a_difference
@@ -348,23 +412,19 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
   end
 
   # A phone's log holds standard error's lines among standard output's,
-  # as two threads forward them, so in run 43226291212 on an iPad the
-  # warning MSpec prints when it exits came between a failure's number
-  # and its description. The phones' runs read standard output alone.
-  def test_a_phones_report_is_read_from_standard_output_alone
+  # as two threads write them, as in run 43226291212 on an iPad. The
+  # log is read for the report's path alone, which the app prints on a
+  # line of its own, whatever lands around it.
+  def test_the_report_path_is_read_from_a_log_that_holds_standard_error_too
     lines = [
-      ["Default", "2)"],
-      ["Error", ""],
-      ["Default", "core: Class#initialize is not defined FAILED"],
-      ["Error", "The rubyspec temp directory is not empty. Ensure that"],
-      ["Default", "Expected [:initialize, :inherited].include? :initialize"],
       ["Default", "1 file, 1 example, 1 expectation, 1 failure, 0 errors, 0 tagged"],
+      ["Error", "The rubyspec temp directory is not empty. Ensure that"],
+      ["Default", "ruby/spec report: in /tmp/r.txt"],
     ]
     ndjson = lines.map { |type, text| JSON.generate({ "processID" => 7, "messageType" => type, "eventMessage" => text }) }.join("\n")
-    read = -> (standard_error) { RubySpec::Results.read(nil, RubySpec::Phone.output(MobileParity::IOS.messages(ndjson, 7, standard_error:))) }
+    log = RubySpec::Phone.output(MobileParity::IOS.messages(ndjson, 7, standard_error: true))
 
-    assert_empty read.call(true).failures
-    assert_equal ["core: Class#initialize is not defined"], read.call(false).failures.keys
+    assert_equal REPORT.b, RubySpec::Phone.report(log) { |path| (path == "/tmp/r.txt") ? REPORT : "" }
   end
 
   # The app and stock Ruby must be the same Ruby, as RUBY_DESCRIPTION

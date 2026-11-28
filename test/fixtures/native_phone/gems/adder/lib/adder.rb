@@ -11,6 +11,6 @@
 # compiles. On Android the extension is a file there too,
 # which Ruby loads. On iOS it is linked into the app and
 # registered under the name extconf.rb gave create_makefile,
-# and fledge build puts a Ruby file at that path that
+# and a phone's project command puts a Ruby file at that path that
 # requires it by that name, so this finds it there too.
 require_relative "adder/adder"

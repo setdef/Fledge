@@ -8,7 +8,7 @@
 # Builds the C++ library in lib/ with CMake, and then, with
 # mkmf, the C extension that links it, as a gem over a
 # native engine does. Nothing here names a phone: on one,
-# fledge build runs this once for each target and puts that
+# a phone's project command runs this once for each target and puts that
 # target's toolchain file in CMAKE_TOOLCHAIN_FILE, which
 # CMake reads when a build folder is new; on a desktop
 # CMake builds for the desktop.

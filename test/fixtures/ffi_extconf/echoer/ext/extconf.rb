@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Builds a shared library of C++ for Ruby's ffi to open, as sassc 2.4.0's
 # ext/extconf.rb builds libsass: mkmf's own Makefile, no libruby, and no
 # Init function, so what create_makefile names is no extension of Ruby's.

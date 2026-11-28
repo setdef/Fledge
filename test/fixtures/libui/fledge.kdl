@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // The LibUI probe: a window from a third party's GUI gem,
 // which CI builds and runs on each platform LibUI has a
 // library for. On Linux, libui-ng's library links GTK 3,

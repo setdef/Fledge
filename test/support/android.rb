@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # What the Android integration tests share
 # (test/integration/mobile_extensions_build_test.rb,
 # test/integration/mobile_extension_symbols_test.rb, and

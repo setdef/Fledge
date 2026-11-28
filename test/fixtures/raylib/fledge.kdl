@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 name "Raylib Probe"
 kind console
 // raylib-bindings' libraylib needs libglvnd's libGLX.so.0 and

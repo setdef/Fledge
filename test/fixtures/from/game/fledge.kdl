@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // A windowed game with the app metadata nodes and file-association nodes
 // together, built by the builder app with fledge build --from.
 name Spiel

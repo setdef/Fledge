@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The raylib probe: an app over raylib-bindings, whose raygui and physac
 # libraries need libraylib by a name no file of the gem has
 # (libraylib.so.600 on Linux, @rpath/libraylib.600.dylib on macOS), the

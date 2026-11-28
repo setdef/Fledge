@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Builds the project ARGV[0] into the folder ARGV[1] from the app
 # ARGV[2], by default this app itself, with the fledge its Gemfile ships
 # as an ordinary gem: fledge build --from, run through the executable

@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The console probe: an app that waits to be interrupted.
 #
 # Ctrl-C in a terminal, closing it, and the console's code page reach an

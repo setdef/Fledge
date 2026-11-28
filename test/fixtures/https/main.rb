@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The HTTPS probe: a GET over HTTPS, with Ruby's own net/http
 # and openssl, to the URL its one argument names, which Delivery
 # points at a server of its own on the same computer, whose

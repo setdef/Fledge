@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 require_relative "test_helper"
 
 # Fledge::Nsis: the script it writes. test/integration/makensis_test.rb

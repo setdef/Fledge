@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // An app whose Gemfile.lock names a
 // Bundler other than the runtime's. Its
 // Gemfile makes this folder its project's

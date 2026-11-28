@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // A library for Ruby's ffi, with C++ inside and C outside, as libsass is:
 // it calls nothing of Ruby's and defines no Init function.
 #include <algorithm>

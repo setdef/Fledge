@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // The app whose test programs fledge test runs inside it, one that
 // passes and one that fails (test/integration/phone_test_command_test.rb).
 // It draws nothing of its own, and its Ruby runs on the main thread, as

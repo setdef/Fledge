@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Tests how .github/scripts/ruby-archive.sh starts its container. Each
 # test runs the script with bash, with a container program on PATH that
 # keeps the arguments it is given and exits, so that the build itself,

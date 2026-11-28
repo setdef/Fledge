@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The short 8.3 path Windows gives a folder, as TMP names a user folder
 # whose name is no 8.3 name (C:/Users/RUNNER~1 for runneradmin), for the
 # tests of Fledge::LongPath. cmd.exe prints it: the +s+ modifier of a

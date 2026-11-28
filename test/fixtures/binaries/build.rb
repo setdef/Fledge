@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Makes every file Binaries::CATALOG (test/support/binaries.rb) lists,
 # with LLVM's own compiler and linker, which make ELF, Mach-O, and PE
 # files on any computer: clang compiles a C file that refers to one

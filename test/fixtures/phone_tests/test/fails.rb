@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # A suite with a failure, which fledge ios run and fledge android run must report, and exit 1 for,
 # as ruby test/fails.rb does.
 require "minitest/autorun"

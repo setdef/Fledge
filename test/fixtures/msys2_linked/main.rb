@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Requires each extension of the linked gem, which imports a DLL that
 # a RubyInstaller Ruby finds in MSYS2's bin folder (libz-1.dll,
 # libffi-8.dll), and calls it. Each is tried on its own, so a run shows

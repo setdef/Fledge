@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#
 # Every difference from ruby main.rb that Parity::JUSTIFIED and
 # Parity::MOBILE_JUSTIFIED may allow. After
 # 1.0 this list may only shrink: adding to it needs a major version.

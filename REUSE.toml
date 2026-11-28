@@ -11,6 +11,13 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
 SPDX-License-Identifier = "MIT"
 
+# The tests and their fixtures. A fixture that carries its own MIT-0 header
+# keeps it, so this does not aggregate.
+[[annotations]]
+path = ['test/**']
+SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
+SPDX-License-Identifier = "MIT"
+
 [[annotations]]
 path = 'Gemfile.lock'
 SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"

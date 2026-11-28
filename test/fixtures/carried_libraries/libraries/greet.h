@@ -1,7 +1,3 @@
-/*
- * SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
- * SPDX-License-Identifier: MIT
- */
 #ifndef GREET_H
 #define GREET_H
 

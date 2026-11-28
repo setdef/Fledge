@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Basket's bridge to the Objective-C runtime
 # (examples/basket/lib/basket/objc.rb), whose tests are Basket's, in
 # examples/basket/test/objc_test.rb, where a developer reads them and

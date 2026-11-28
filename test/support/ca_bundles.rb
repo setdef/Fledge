@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The CA bundles a runtime carries, byte for byte, which the license
 # audit pins by SHA-256 (runtime/licenses.yml): the extract jdx/ruby's
 # Rubies hold (+jdx+) and the one Fledge pins for the phones and musl

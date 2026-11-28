@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # What the mobile runtimes promise an app, in one line (ADR 099):
 # json, a default gem, and csv, a bundled gem that RubyGems activates
 # as a gem; prism, a bundled gem whose extension compiles its own

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-
 // A Mac app whose gem links libraries from the developer's computer, as
 // gosu links Homebrew's SDL: greet, a path gem whose C extension links
 // libgreet, which needs libpunct. test/integration/carried_libraries_test.rb

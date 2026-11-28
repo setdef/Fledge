@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # An Android app runs the command of a gem its Gemfile
 # locks, thor, which no runtime has, by its name, as a
 # program under bundle exec runs it: by name, from a

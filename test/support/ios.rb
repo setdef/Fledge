@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # What the iOS integration tests share
 # (test/integration/mobile_extensions_build_test.rb and
 # test/integration/mobile_default_gems_test.rb): on a computer that is

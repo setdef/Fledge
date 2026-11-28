@@ -50,6 +50,8 @@ module Gem
 
     def spec: () -> Gem::Specification
 
+    def extract_files: (String destination_dir) -> void
+
     class TarHeader
       def mode: () -> Integer
 

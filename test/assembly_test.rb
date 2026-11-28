@@ -223,6 +223,16 @@ class AssemblyTest < Minitest::Test
     end
   end
 
+  # A phone's project is written by the phone's own command, which its
+  # fledge.cfg names in the first line.
+  def test_fledge_cfg_names_the_command_that_wrote_it
+    Dir.mktmpdir do |dir|
+      hello = FakeApp.write(dir)
+      assert_equal "# Written by fledge ios project: what this app's program runs.\nentry = main.rb\n",
+        Fledge::Assembly.launch_config(Fledge::App.at(hello), writer: "fledge ios project")
+    end
+  end
+
   # The libraries fledge.kdl lists as the Linux distribution's
   # reach a Linux launcher, which says which one a computer lacks before
   # Ruby starts, once for all the programs; other systems' launchers are

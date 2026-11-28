@@ -98,8 +98,7 @@ cp "$work/libcrypt-runtime.so.2" "$app_dir/lib/libcrypt.so.2"
 cut -f3 "$work/out-runtime.tsv" | grep -q '^error' && fail "the runtime's libxcrypt refused a format: $(cat "$work/out-runtime.tsv")"
 [ "$(sed -n 1p "$work/out-strong.tsv" | cut -f3)" = "error: Errno::EINVAL" ] ||
   fail "the modified libxcrypt (no DES) still computed DES, so the app did not use it"
-# shellcheck disable=SC2016 # The dollar signs are the formats' own.
-for format in 'MD5 ($1$)' 'SHA-256 ($5$)' 'SHA-512 ($6$)' 'bcrypt ($2b$)' 'DES'; do
+for format in "MD5 (\$1\$)" "SHA-256 (\$5\$)" "SHA-512 (\$6\$)" "bcrypt (\$2b\$)" DES; do
   [ "$(grep -F "$format	" "$work/out-runtime.tsv")" = "$(grep -F "$format	" "$work/out-musl.tsv")" ] ||
     fail "musl's crypt differs from libxcrypt's for $format"
 done

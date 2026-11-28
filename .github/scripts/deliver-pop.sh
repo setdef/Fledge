@@ -168,18 +168,17 @@ echo "ok: Pop's window is ${WIDTH}x${HEIGHT} at $X,$Y"
 # five, and the sweep, which a click at a time pops any dot within 36
 # pixels, runs at once.
 sleep 6
-clicks=""
+set --
 y=24
 while [ "$y" -lt "$HEIGHT" ]; do
   x=24
   while [ "$x" -lt "$WIDTH" ]; do
-    clicks="$clicks mousemove $((X + x)) $((Y + y)) click 1"
+    set -- "$@" mousemove "$((X + x))" "$((Y + y))" click 1
     x=$((x + 48))
   done
   y=$((y + 48))
 done
-# shellcheck disable=SC2086
-xdotool $clicks
+xdotool "$@"
 echo "ok: the sweep clicked the window"
 
 wait_for "$app" 60

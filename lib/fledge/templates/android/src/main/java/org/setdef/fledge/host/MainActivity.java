@@ -10,7 +10,7 @@ import java.util.function.IntConsumer;
 import org.setdef.fledge.FledgeRuby;
 
 /**
- * The app's activity, written by fledge build: it runs the app's
+ * The app's activity, written by fledge android project: it runs the app's
  * Ruby program, as fledge.cfg in the asset fledge.zip names it,
  * with FledgeRuby, on the main thread, the thread the process
  * started on, as ruby main.rb runs a program on a computer, with

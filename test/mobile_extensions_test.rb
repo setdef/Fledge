@@ -160,8 +160,33 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes problems.first, "native 1.0.0 has an extension to compile for android, and Fledge compiles those on a Mac or Linux"
   end
 
+  # A person who opens a file in a phone's project reads which command
+  # wrote it, and that is the phone's own, whichever phone it is.
+  def test_each_file_a_phone_writes_names_the_command_that_wrote_it
+    [ios, android].each do |phone|
+      command = "fledge #{phone.name} project"
+      sources = [
+        Fledge::MobileExtensions.registration_source([["a/a", "Init_fledge_0"]], phone:),
+        Fledge::MobileExtensions::Stub.source("a/a", phone),
+      ]
+
+      sources.each { |source| assert_includes source, "Written by #{command}" }
+    end
+  end
+
+  def test_the_toolchain_file_of_each_phone_names_the_command_that_wrote_it
+    assert_includes Fledge::MobileExtensions::CMake.ios(triple: "arm64-apple-ios15.0", sysroot: "/s", cc: "cc", cxx: "c++"),
+      "# Written by fledge ios project for one target"
+    assert_includes Fledge::MobileExtensions::CMake.android(ndk: "/ndk", abi: "x86_64", compiler: "x86_64-linux-android26-clang"),
+      "# Written by fledge android project for one target"
+  end
+
+  def test_the_compiler_wrapper_for_iOS_names_the_command_that_wrote_it
+    assert_includes Fledge::MobileExtensions::RakeBuild::DYLIB, "# Written by fledge ios project: runs the compiler"
+  end
+
   def test_the_registration_unit_registers_each_extension_from_a_constructor
-    source = Fledge::MobileExtensions.registration_source([["greeter/greeter", "Init_fledge_0"], ["racc-like/cparse", "Init_fledge_1"]])
+    source = Fledge::MobileExtensions.registration_source([["greeter/greeter", "Init_fledge_0"], ["racc-like/cparse", "Init_fledge_1"]], phone: ios)
 
     assert_includes source, "#include <fledge_ruby.h>"
     assert_includes source, "extern void Init_fledge_0(void);"
@@ -175,14 +200,14 @@ class MobileExtensionsTest < Minitest::Test
   # header by the framework's name, as every framework's headers are
   # found, where Android's include folder has it by its own.
   def test_the_registration_unit_includes_the_embedding_header_by_the_name_given
-    source = Fledge::MobileExtensions.registration_source([["greeter/greeter", "Init_fledge_0"]], header: "FledgeRuby/fledge_ruby.h")
+    source = Fledge::MobileExtensions.registration_source([["greeter/greeter", "Init_fledge_0"]], phone: ios, header: "FledgeRuby/fledge_ruby.h")
 
     assert_includes source, "#include <FledgeRuby/fledge_ruby.h>"
     refute_includes source, "#include <fledge_ruby.h>"
   end
 
   def test_a_feature_name_with_a_quote_cannot_break_out_of_the_registration_unit
-    source = Fledge::MobileExtensions.registration_source([["a\"b\\c", "Init_fledge_0"]])
+    source = Fledge::MobileExtensions.registration_source([["a\"b\\c", "Init_fledge_0"]], phone: ios)
 
     assert_includes source, 'fledge_ruby_add_extension("a\\"b\\\\c", Init_fledge_0)'
   end
@@ -358,7 +383,7 @@ class MobileExtensionsTest < Minitest::Test
     ]
 
     files.each do |text|
-      assert_match(/\A# Written by fledge build for one target of a phone/, text)
+      assert_match(/\A# Written by fledge (?:ios|android) project for one target of a phone/, text)
       refute_match(/ADR/, text)
     end
   end
@@ -429,11 +454,11 @@ class MobileExtensionsTest < Minitest::Test
       files: { "lib/adder.rb" => "require_relative \"adder/adder\"\n", "ext/adder/extconf.rb" => "create_makefile(\"adder/adder\")\n" })
     root = unpacked(package)
 
-    stub = Fledge::MobileExtensions::Stub.for(package, "adder/adder", root:, gem_dir: "lib/ruby/gems/4.1.0+5")
+    stub = Fledge::MobileExtensions::Stub.for(package, "adder/adder", root:, gem_dir: "lib/ruby/gems/4.1.0+5", phone: ios)
 
     assert_equal "lib/ruby/gems/4.1.0+5/gems/adder-1.0.0/lib/adder/adder.rb", stub.path
     assert_equal :file, stub.type
-    assert_equal Fledge::MobileExtensions::Stub.source("adder/adder"), stub.content
+    assert_equal Fledge::MobileExtensions::Stub.source("adder/adder", ios), stub.content
   end
 
   # Where the gem's Ruby file has the extension's name, as bigdecimal's
@@ -442,7 +467,7 @@ class MobileExtensionsTest < Minitest::Test
   def test_no_stub_replaces_a_ruby_file_of_the_extensions_name
     _, package = native_gem(files: { "lib/native.rb" => "require \"native.so\"\n", "ext/native/extconf.rb" => "create_makefile(\"native\")\n" })
 
-    assert_nil Fledge::MobileExtensions::Stub.for(package, "native", root: unpacked(package), gem_dir: "lib/ruby/gems/4.1.0+5")
+    assert_nil Fledge::MobileExtensions::Stub.for(package, "native", root: unpacked(package), gem_dir: "lib/ruby/gems/4.1.0+5", phone: ios)
   end
 
   # RubyGems copies into the first of the gemspec's require paths
@@ -464,12 +489,12 @@ class MobileExtensionsTest < Minitest::Test
     RUBY
     gem = Fledge::PathGem.new(name: "twice", version: "1.0.0", folder:, app_path: "gems/twice", glob: "{,*,*/*}.gemspec", inside: true)
 
-    stub = Fledge::MobileExtensions::Stub.for(Fledge::PathPackage.new(gem), "twice/twice", root: folder, gem_dir: "lib/ruby/gems/4.1.0+5")
+    stub = Fledge::MobileExtensions::Stub.for(Fledge::PathPackage.new(gem), "twice/twice", root: folder, gem_dir: "lib/ruby/gems/4.1.0+5", phone: ios)
 
     assert_equal "app/gems/twice/src/twice/twice.rb", stub.path
     FileUtils.mkdir_p(File.join(folder, "lib", "twice"))
     File.write(File.join(folder, "lib", "twice", "twice.rb"), "")
-    assert_nil Fledge::MobileExtensions::Stub.for(Fledge::PathPackage.new(gem), "twice/twice", root: folder, gem_dir: "lib/ruby/gems/4.1.0+5"),
+    assert_nil Fledge::MobileExtensions::Stub.for(Fledge::PathPackage.new(gem), "twice/twice", root: folder, gem_dir: "lib/ruby/gems/4.1.0+5", phone: ios),
       "a stub in src would hide lib's file from require \"twice/twice\""
   end
 
@@ -538,9 +563,9 @@ class MobileExtensionsTest < Minitest::Test
   # (DLEXT is bundle on iOS) and which no .rb answers, so it cannot
   # require itself; a feature with a quote stays one Ruby string.
   def test_the_stub_requires_the_linked_feature_by_its_so_name
-    assert_equal "require \"adder/adder.so\"\n", Fledge::MobileExtensions::Stub.source("adder/adder").lines.last
-    assert_equal "require \"a\\\"b.so\"\n", Fledge::MobileExtensions::Stub.source("a\"b").lines.last
-    assert_valid_ruby Fledge::MobileExtensions::Stub.source("a\"b")
+    assert_equal "require \"adder/adder.so\"\n", Fledge::MobileExtensions::Stub.source("adder/adder", ios).lines.last
+    assert_equal "require \"a\\\"b.so\"\n", Fledge::MobileExtensions::Stub.source("a\"b", ios).lines.last
+    assert_valid_ruby Fledge::MobileExtensions::Stub.source("a\"b", ios)
   end
 
   def assert_valid_ruby(source)

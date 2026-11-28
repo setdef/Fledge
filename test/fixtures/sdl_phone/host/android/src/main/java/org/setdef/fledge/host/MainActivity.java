@@ -9,7 +9,7 @@ import org.setdef.fledge.FledgeRuby;
 
 /**
  * The app's screen when SDL3 owns it, in place of the
- * MainActivity fledge build writes, under the same name, so
+ * MainActivity fledge android project writes, under the same name, so
  * the manifest stays as it is. SDL's Java side needs an
  * Activity, which makes the surface SDL draws on and passes
  * it touches, and it starts the game's main function on a

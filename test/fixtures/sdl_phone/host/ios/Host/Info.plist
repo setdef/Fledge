@@ -3,7 +3,7 @@
   SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
   SPDX-License-Identifier: MIT
 
-  Written by fledge build. The name, identifier, and version
+  Written by fledge ios project. The name, identifier, and version
   are the target's build settings, which fledge.kdl gave.
 
   sdl_phone's copy,

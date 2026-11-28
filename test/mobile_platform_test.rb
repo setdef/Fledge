@@ -68,4 +68,22 @@ class MobilePlatformTest < Minitest::Test
         manifest)
     end
   end
+
+  def test_a_phone_names_the_command_that_writes_its_project
+    assert_equal ["fledge ios project", "fledge android project"], Fledge::MobilePlatform.names.map { |name| Fledge::MobilePlatform.find(name).project_command }
+  end
+
+  # The command line says which command ran, so a file in the project
+  # must not send its reader to fledge build, which writes no project.
+  def test_a_template_names_no_command_but_its_phones
+    Fledge::MobilePlatform.names.each do |name|
+      Dir.glob(File.join(Fledge::MobileProject::TEMPLATES, name, "**", "*"), File::FNM_DOTMATCH).select { |path| File.file?(path) }.each do |path|
+        text = File.binread(path)
+        next unless text.match?(/written by fledge/i)
+
+        refute_includes text, "fledge build", path
+        assert_match(/written by fledge #{name} project/i, text, path)
+      end
+    end
+  end
 end

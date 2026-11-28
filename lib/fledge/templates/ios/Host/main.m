@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
 // SPDX-License-Identifier: MIT
 //
-// The app's main function, written by fledge build. It sends
+// The app's main function, written by fledge ios project. It sends
 // standard output and standard error to os_log, with the app's
 // bundle identifier as subsystem, and runs the app's Ruby
 // program, as fledge.cfg in the bundle's fledge/ folder names

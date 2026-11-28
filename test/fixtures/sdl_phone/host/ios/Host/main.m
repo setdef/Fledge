@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 //
 // The app's entry point when SDL3 owns the screen, in place
-// of the Host/main.m fledge build writes. SDL_RunApp starts
+// of the Host/main.m fledge ios project writes. SDL_RunApp starts
 // UIKit with SDL's own delegates
 // (src/video/uikit/SDL_uikitappdelegate.m at
 // release-3.4.18, lines 43 to 64), and once the scene

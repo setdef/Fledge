@@ -228,7 +228,7 @@ class MobileBuildTest < Minitest::Test
     project = File.join(@dir, "dist", "My App-ios")
     unless xcodegen?
       assert_equal 1, status
-      assert_match(/\Afledge ios project: fledge build needs xcodegen, which it could not run \(.*\)\. Install XcodeGen/, err)
+      assert_match(/\Afledge ios project: fledge could not run xcodegen \(.*\)\. Install XcodeGen/, err)
       return refute_path_exists(project)
     end
 

@@ -32,12 +32,12 @@ class CommandTest < Minitest::Test
     error = Fledge::Command.missing(["/usr/bin/xcodegen", "generate"], Errno::ENOENT.new, install: "Install XcodeGen.")
 
     assert_instance_of Fledge::Error, error
-    assert_equal "fledge build needs xcodegen, which it could not run (No such file or directory). Install XcodeGen.", error.message
+    assert_equal "fledge could not run xcodegen (No such file or directory). Install XcodeGen.", error.message
   end
 
   def test_a_tool_that_cannot_run_and_has_no_way_to_get_it_ends_at_the_reason
     error = Fledge::Command.missing(["nm"], Errno::EACCES.new)
 
-    assert_equal "fledge build needs nm, which it could not run (Permission denied).", error.message
+    assert_equal "fledge could not run nm (Permission denied).", error.message
   end
 end

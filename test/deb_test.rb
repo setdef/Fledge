@@ -200,7 +200,7 @@ class DebTest < Minitest::Test
       ENV["PATH"] = dir
       error = assert_raises(Fledge::Error) { build(dir) }
 
-      assert_includes error.message, "fledge build needs dpkg-deb"
+      assert_includes error.message, "fledge could not run dpkg-deb"
       assert_includes error.message, "sudo apt install dpkg"
     ensure
       ENV["PATH"] = path

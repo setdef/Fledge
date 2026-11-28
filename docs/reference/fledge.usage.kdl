@@ -197,7 +197,7 @@ cmd "build" effect="write" help="Build the app for this computer" {
         note "FLEDGE_SIGN_COMMAND supplies this flag when neither --sign nor --sign-command is given."
     }
 
-    flag "--notarize <profile>" available_if="macos" requires="--sign" help="Have Apple notarize the app, and staple its ticket" {
+    flag "--notarize <profile>" available_if="macos" requires="--sign" help="Have Apple notarize the app, and staple its ticket to a disk image or bundle" {
         long_help """
             PROFILE is the name of the credentials you stored once with
             xcrun notarytool store-credentials PROFILE. fledge submits the disk image, or the

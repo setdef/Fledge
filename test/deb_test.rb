@@ -149,6 +149,13 @@ class DebTest < Minitest::Test
     assert_equal "1.2.3", Fledge::Deb.version("1.2.3")
   end
 
+  # RubyGems reads a hyphen before a digit as the start of a prerelease too,
+  # so 1.2.3-1 sorts before 1.2.3, not after it as 1.2.3.1 would.
+  def test_a_numeric_prerelease_after_a_hyphen_still_sorts_before_its_release
+    assert_equal "1.2.3~pre.1", Fledge::Deb.version("1.2.3-1")
+    assert_equal "1.2.3~alpha.1", Fledge::Deb.version("1.2.3-alpha-1")
+  end
+
   def test_with_no_publisher_the_maintainer_is_the_apps_name
     need_dpkg_deb
     Dir.mktmpdir do |dir|

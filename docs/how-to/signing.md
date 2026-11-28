@@ -37,7 +37,7 @@ fledge signs every file of code in the app with the hardened runtime, a secure t
 
 ## macOS: notarize
 
-Notarizing sends the app to Apple, which checks it and issues a ticket that fledge staples to the app, so that macOS opens it without a warning, even offline.
+Notarizing sends the app to Apple, which checks it and issues a ticket. fledge staples the ticket to a disk image and to a bundle, and macOS opens them without a warning, even offline. A console app is a folder, which takes no stapled ticket, so Gatekeeper looks its ticket up online.
 
 1. Store your notary credentials in your keychain once, under a name of your choosing:
 
@@ -65,7 +65,7 @@ Notarizing sends the app to Apple, which checks it and issues a ticket that fled
    ```
    <!-- SPDX-SnippetEnd -->
 
-fledge submits the disk image, or the bundle when the app has no disk image, or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. A console app has nothing to staple a ticket to. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
+fledge submits the disk image, or the bundle when the app has no disk image, or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
 
 To check the result:
 

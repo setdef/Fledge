@@ -1,5 +1,16 @@
 version = 1
 
+# Fledge's own code and configuration are MIT, which is permissive, so none
+# of it carries a header (CONTRIBUTING.md, "Copyright and licenses"). This
+# comes first so that every annotation below it wins where it overlaps.
+# It aggregates with what a file says itself, so a file that has only a
+# snippet of ported code is still MIT apart from the snippet.
+[[annotations]]
+path = ['lib/**']
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
+SPDX-License-Identifier = "MIT"
+
 [[annotations]]
 path = 'Gemfile.lock'
 SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"

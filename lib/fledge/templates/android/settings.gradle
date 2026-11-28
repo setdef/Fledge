@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-//
 // Written by fledge android project: a Gradle project of one Android
 // app, which ./gradlew assembleDebug builds as an APK, ./gradlew
 // bundleRelease as the app bundle Google Play takes, or Android Studio

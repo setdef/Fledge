@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT
-
   Written by fledge ios project. The name, identifier, and version
   are the target's build settings, which fledge.kdl gave.
 -->

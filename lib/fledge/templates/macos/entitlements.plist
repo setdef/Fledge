@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT
-
   The entitlements fledge build signs a macOS app's code with, under the
   hardened runtime, Briefcase's defaults for every macOS app.
   YJIT, which an app may enable, makes its machine code executable with

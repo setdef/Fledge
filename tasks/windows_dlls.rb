@@ -73,9 +73,6 @@ module WindowsDlls
       # The lists are delvewheel's, plus the names the generator adds to
       # windows-arm64 (WindowsDlls::ADDITIONS): #{ADDITIONS.values.flat_map(&:keys).join(', ')}.
       #
-      # SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-License-Identifier: MIT
-      #
       # SPDX-SnippetBegin
       # SPDX-SnippetCopyrightText: 2020 Aohan Dang
       # SPDX-License-Identifier: MIT

@@ -1,11 +1,8 @@
 # The part of the kdl gem's public interface that Fledge uses.
 module KDL
   class Error < StandardError
-    attr_reader filename: String?
     attr_reader line: Integer?
     attr_reader column: Integer?
-
-    def initialize: (String message, ?String? filename, ?Integer? line, ?Integer? column) -> void
   end
 
   class ParseError < Error
@@ -26,22 +23,6 @@ module KDL
 
   class Document
     attr_reader nodes: Array[Node]
-  end
-
-  class Tokenizer
-    class Token
-      attr_reader type: Symbol
-      attr_reader line: Integer
-      attr_reader column: Integer
-    end
-
-    attr_reader index: Integer
-
-    def initialize: (String str, ?Integer start, ?filename: String?) -> void
-
-    def done?: () -> bool
-
-    def next_token: () -> [Symbol, Token]
   end
 
   def self.parse: (String input, ?version: Integer?, ?parse_types: bool) -> Document

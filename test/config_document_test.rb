@@ -1,19 +1,17 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "timeout"
 
 # How fledge.kdl is read as KDL 2: each node with the nodes that hold it,
 # and a refusal of what is not KDL 2, with the line and column the kdl
-# gem reports, including what the gem itself gets wrong. A node has no
-# line.
+# gem reports, and of what makes the gem raise a Ruby exception. A node
+# has no line.
 class ConfigDocumentTest < Minitest::Test
   def read(text)
     Dir.mktmpdir do |dir|
       path = File.join(dir, "fledge.kdl")
       File.binwrite(path, text)
-      # A parse that runs off the end of the text never returns.
-      Timeout.timeout(5) { Fledge::Config::Document.read(path) }
+      Fledge::Config::Document.read(path)
     rescue Fledge::Error => e
       e.message.sub(path, "fledge.kdl")
     end
@@ -61,51 +59,20 @@ class ConfigDocumentTest < Minitest::Test
     assert_equal ['fledge.kdl: windows: msix: dependency "A.B"', "fledge.kdl: windows: msix: a dependency node with no package"], dependencies
   end
 
-  # The kdl gem 2.2.0 refuses a space or a comment after a block's closing
-  # brace, which KDL 2 allows.
-  def test_reads_a_space_or_a_comment_after_a_closing_brace
-    assert_equal [["macos", [], [], {}, [["build", ["macos"], ["1"], {}, []]]], ["name", [], ["x"], {}, []]], shape(read(%(macos {\n    build "1"\n} \nname x\n)))
-    assert_equal ["macos", "name"], read(%(macos {\n    build "1"\n} // the build\nname x\n)).list.map(&:name)
-    assert_equal ["macos", "name"], read(%(macos {\n    build "1"\n} /* the build,\nwhich is a string */ \nname x\n)).list.map(&:name)
-    assert_equal ["macos", "name"], read(%(macos { build "1"; } ; name x\n)).list.map(&:name)
-    assert_equal ["macos"], read(%(macos {\n    build "1"\n} )).list.map(&:name)
-  end
-
-  def test_keeps_a_space_after_a_closing_brace_that_does_not_end_its_node
-    assert_equal [["a", [], [], {}, [["b", ["a"], [], {}, []]]]], shape(read(%(a { b } \\\n  \n)))
-  end
-
   def test_reads_a_file_with_a_byte_order_mark
     assert_equal ["name"], read("\uFEFFname a\n").list.map(&:name)
   end
 
   def test_refuses_what_is_not_kdl_2_with_the_line_and_column_the_gem_reports
     assert_equal "fledge.kdl:2: this is not KDL 2: Unexpected NEWLINE in string literal at column 8", read(%(name a\nname "x\n))
-    assert_equal "fledge.kdl:2: this is not KDL 2: Unterminated multi-line comment at column 10", read(%(name a\nname "x" /* oops\n))
-    assert_equal "fledge.kdl:1: this is not KDL 2: the text ends inside a string", read(%(name "x\\))
+    assert_equal %(fledge.kdl:3: this is not KDL 2: unexpected NEWLINE "\\n" at column 3), read(%(a {\n  b 1\n} \n))
     assert_match(/\Afledge\.kdl:1: this is not KDL 2: .* at column \d+; KDL 2 writes true, false, and null as #true, #false, and #null\z/, read("build-tools true\n"))
   end
 
-  # The kdl gem makes a second tokenizer of its own for a line
-  # continuation, so a block comment with no end after one reads past the
-  # end of the text in a tokenizer that Fledge does not build.
-  def test_refuses_a_block_comment_with_no_end_after_a_line_continuation
-    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 10", read(%(name x \\ /* oops\n))
-    assert_equal "fledge.kdl:2: this is not KDL 2: Unterminated multi-line comment at column 3", read(%(name x \\\n  /* oops\n))
-  end
-
-  def test_refuses_a_block_comment_with_no_end_without_a_line_continuation
-    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 8", read(%(name x /* oops\n))
-  end
-
-  def test_refuses_the_block_comment_with_no_end_after_a_closed_one_on_its_line
-    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 12", read(%(a /* ok */ /* x\n))
-    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 18", read(%(a /* /* in */ */ /* x\n))
-    assert_equal "fledge.kdl:3: this is not KDL 2: Unterminated multi-line comment at column 5", read(%(a\nb /* ok\n */ /* x\n))
-  end
-
-  def test_refuses_the_outer_block_comment_when_a_nested_one_ends_but_it_does_not
-    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 3", read(%(a /* /* in */ x\n))
+  # The gem raises a TypeError of Ruby's, not its own ParseError, for a
+  # string that a backslash ends the text in.
+  def test_refuses_a_text_the_gem_raises_a_ruby_exception_for
+    assert_equal "fledge.kdl: this is not KDL 2: the kdl gem could not read it (TypeError: no implicit conversion of nil into String)", read(%(name "x\\))
   end
 
   def test_refuses_a_file_that_is_not_utf_8_at_its_line

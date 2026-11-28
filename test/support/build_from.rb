@@ -47,7 +47,7 @@ module BuildFromHelpers
 
   # The project of the app others are built from: Player, whose Gemfile
   # takes greeter from a folder inside it and elsewhere from one beside
-  # it, and whose fledge.yml adds +config+.
+  # it, and whose fledge.kdl adds +config+, which may give it another name.
   def player(config = "")
     root = FakeApp.write(@dir, "player")
     path_gem(File.join(root, "vendor", "greeter"), "greeter")
@@ -82,17 +82,17 @@ module BuildFromHelpers
       BUNDLED WITH
         #{Bundler::VERSION}
     LOCK
-    File.write(File.join(root, "fledge.yml"), "name: Player\nversion: \"9.9\"\npublisher: Player Inc.\n#{config}")
+    File.write(File.join(root, "fledge.kdl"), "#{'name Player' unless config.match?(/^name /)}\nversion \"9.9\"\npublisher \"Player Inc.\"\n#{config}")
     root
   end
 
-  # A project with no gems of its own, which fledge.yml names Game.
+  # A project with no gems of its own, which fledge.kdl names Game.
   def game(config = "")
     root = FakeApp.write(@dir, "game")
     File.write(File.join(root, "main.rb"), "require \"greeter\"\nputs 'game'\n")
     FileUtils.mkdir_p(File.join(root, "assets"))
     File.write(File.join(root, "assets", "level.txt"), "1\n")
-    File.write(File.join(root, "fledge.yml"), "name: Game\n#{config}")
+    File.write(File.join(root, "fledge.kdl"), "name Game\n#{config}")
     root
   end
 

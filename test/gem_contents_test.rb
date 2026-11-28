@@ -24,7 +24,6 @@ class GemContentsTest < Minitest::Test
     Fledge::MacSigning::ENTITLEMENTS,
     Fledge::MobileProject::TEMPLATES,
     Fledge::NativeBuild::BINDGEN,
-    File.join(ROOT, "lib", "fledge", "config.schema.json"),
   ].freeze
 
   def tracked(*paths)

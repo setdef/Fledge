@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+
+module KDL
+  class Error < StandardError
+    attr_reader line: Integer?
+    attr_reader column: Integer?
+  end
+
+  class Value
+    attr_reader value: String | Numeric | bool | nil
+    attr_reader type: String?
+  end
+
+  class Node
+    attr_accessor name: String
+    attr_accessor arguments: Array[Value]
+    attr_accessor properties: Hash[String, Value]
+    attr_accessor children: Array[Node]
+    attr_accessor type: String?
+  end
+
+  class Document
+    attr_reader nodes: Array[Node]
+  end
+
+  class Tokenizer
+    class Token
+      attr_reader type: Symbol
+      attr_reader value: String | Symbol | Numeric | bool | nil
+      attr_reader line: Integer
+      attr_reader column: Integer
+      attr_reader meta: Hash[Symbol, String | Symbol]
+
+      def initialize: (Symbol type, String | Symbol | Numeric | bool | nil value, Integer line, Integer column, ?Hash[Symbol, String | Symbol] meta) -> void
+    end
+
+    @str: String
+
+    def initialize: (String str, ?Integer start, ?filename: String?) -> void
+
+    def []: (Integer index) -> String?
+
+    def next_token: () -> [Symbol, Token]
+
+    private def raise_error: (String message) -> bot
+  end
+
+  module ParserCommon
+    @tokenizer: Tokenizer
+
+    private def next_token: () -> [Symbol, Tokenizer::Token]
+
+    private def check_version: () -> void
+  end
+
+  class Parser < Racc::Parser
+    include ParserCommon
+
+    def initialize: (?parse_types: bool) -> void
+
+    def parse: (String str, ?filename: String?) -> Document
+  end
+end
+
+module Racc
+  class Parser
+    def do_parse: () -> KDL::Document
+  end
+end

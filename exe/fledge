@@ -53,12 +53,12 @@
 #     signed ad hoc, a program Windows starts without a console, and a
 #     folder with a desktop entry and icons on Linux. Every app carries
 #     the name, version, publisher, icon, description, and homepage
-#     fledge.yml gives, where each system shows them, on Windows in the
+#     fledge.kdl gives, where each system shows them, on Windows in the
 #     program itself. A
 #     windowed app gets an installer beside each archive, too: a disk
 #     image for macOS, a setup program for Windows, which makes the
 #     Start menu shortcut Windows needs before it shows the app's
-#     notifications, and an AppImage for Linux, and, when fledge.yml
+#     notifications, and an AppImage for Linux, and, when fledge.kdl
 #     asks for them, a .deb for Debian and Ubuntu and an MSIX package
 #     for Windows, which the Microsoft Store takes and signs itself.
 #
@@ -70,7 +70,7 @@
 #     identity with the system's own tools, and archives it, and
 #     downloads, installs, and compiles nothing. On Windows it takes
 #     the program, rcedit, and NSIS from APP's tools folder, which an
-#     app built with build_tools: true carries, or else from this
+#     app built with build-tools #true carries, or else from this
 #     Fledge's runtime, which must then be on the computer; on Linux
 #     an AppImage needs the runtime's AppImage runtime the same way.
 #
@@ -106,7 +106,7 @@
 #     the Windows SDK's MakeAppx, on PATH or where the SDK installs it.
 #     Linux has tar, and an
 #     AppImage needs squashfs-tools' mksquashfs (4.4 or newer), and a
-#     .deb needs dpkg-deb, from dpkg, and, when fledge.yml lists system
+#     .deb needs dpkg-deb, from dpkg, and, when fledge.kdl lists system
 #     libraries, dpkg-shlibdeps, from dpkg-dev. A missing tool fails
 #     the build, naming it and what to install.
 #
@@ -119,9 +119,9 @@
 #                        checksum file. Prints the path of the archive
 #                        and installer it writes, one per line.
 #                        A folder means the one executable its gemspec
-#                        names, or else its main.rb; when fledge.yml
-#                        lists programs, every one of them, and a file
-#                        it lists means that program alone.
+#                        names, or else its main.rb; when fledge.kdl
+#                        names programs, every one of them, and a file
+#                        it names means that program alone.
 #     build --from APP   Build the program PATH as build does, but with
 #                        the runtime and gems of APP, the folder of an
 #                        app this Fledge built for this computer (on
@@ -132,9 +132,9 @@
 #                        nothing of APP's project or identity stays.
 #                        PATH's project may have no Gemfile, gems.rb,
 #                        or gemspec, nor a file where APP keeps one
-#                        Bundler needs, and its fledge.yml no programs,
-#                        linux: system_libraries, macos:
-#                        carried_libraries, windows: visual_c_runtime,
+#                        Bundler needs, and its fledge.kdl no program
+#                        nodes, system-libraries, carried-libraries,
+#                        visual-c-runtime,
 #                        ios, or android, which change the runtime or
 #                        the gems. An APP
 #                        Fledge did not build, another Fledge release
@@ -213,7 +213,7 @@
 # FILES
 #     ROOT               The program's project: the nearest folder,
 #                        from the program's up, with a Gemfile,
-#                        gems.rb, a gemspec, or a fledge.yml, but not
+#                        gems.rb, a gemspec, or a fledge.kdl, but not
 #                        above a git repository's top; else the
 #                        program's own folder. Everything in it ships,
 #                        as app/, except .git, .bundle, vendor/bundle,
@@ -233,7 +233,7 @@
 #                        that does not support the runtime's Ruby, or
 #                        whose compiled files need a library another
 #                        computer may lack, fails the build, unless
-#                        fledge.yml lists it as the Linux
+#                        fledge.kdl lists it as the Linux
 #                        distribution's. A gem with
 #                        an extension to compile is compiled with
 #                        bundle config build.NAME's options: Xcode's
@@ -244,25 +244,35 @@
 #                        BUNDLED WITH ships too, when it is not the
 #                        runtime's, and sets up the gems, as under
 #                        bundle exec; its CHECKSUMS entry is checked.
-#     ROOT/fledge.yml    Optional, a YAML mapping of:
+#     ROOT/fledge.kdl    Optional, a KDL 2 document of these nodes,
+#                        each a name and its values, such as
+#                        name "Cool App", with properties as key=value
+#                        and children in braces. A node that takes a
+#                        list takes its values on one line, and adds
+#                        them each time it comes; any other may come
+#                        once. A node, property, or value fledge does
+#                        not know fails the build, naming the line.
+#                        A ROOT with no fledge.kdl is read from its
+#                        fledge.yml, the YAML file of the same keys
+#                        fledge read before; a ROOT with both fails.
 #                        name: the app's name (default: the gemspec's
 #                          name, or ROOT's folder name, camelized)
 #                        kind: console (default) or windowed; a phone
 #                          runs every app's Ruby on its main thread,
 #                          whatever its kind
 #                        identifier: the app's reverse-DNS name, such as
-#                          com.example.MyCoolApp, which macOS and
+#                          "com.example.MyCoolApp", which macOS and
 #                          Windows know it by, and the bundle identifier
 #                          or applicationId of a phone's app (needed when
 #                          windowed, and for a phone). Changing
 #                          identifier makes a new app to each system,
 #                          so Windows and apt register it beside the
 #                          old one.
-#                        version: such as "1.2.3" (default: the
+#                        version: such as "1.2.3", quoted (default: the
 #                          gemspec's, or 0.0.0)
 #                        icon: the icon's files without their
 #                          extension, as Briefcase names them, such
-#                          as icons/app: icons/app.icns on macOS,
+#                          as "icons/app": icons/app.icns on macOS,
 #                          icons/app.ico on Windows (16 to 256
 #                          pixels), icons/app-16.png, -32, -64, -128,
 #                          -256, and -512 on Linux (those there are,
@@ -275,152 +285,156 @@
 #                          gemspec's authors)
 #                        copyright: such as "© 2026 Example, Inc."
 #                        description: one line that says what the app
-#                          does, such as Keeps your notes: a desktop
+#                          does, such as "Keeps your notes": a desktop
 #                          entry's Comment, a .deb's synopsis, and a
 #                          Windows program's Comments (default: none)
-#                        long_description: more about the app, in
+#                        long-description: more about the app, in
 #                          paragraphs: a .deb's extended description
 #                        homepage: the app's web page, an http or https
 #                          URL: a .deb's Homepage, and the links of the
 #                          setup program's entry in Windows' Settings
-#                        license_file: the app's license text, a UTF-8
-#                          file in ROOT, such as LICENSE.txt, which the
-#                          setup program shows on a page before it
+#                        license-file: the app's license text, a UTF-8
+#                          file in ROOT, such as "LICENSE.txt", which
+#                          the setup program shows on a page before it
 #                          installs, and a .deb installs as
 #                          /usr/share/doc/PACKAGE/copyright
 #                        installers: which of dmg, nsis, appimage, deb,
-#                          and msix a windowed app gets, such as [dmg]
-#                          or [] for none (default: dmg, nsis, and
-#                          appimage). An msix needs windows:
-#                          msix_publisher.
-#                        programs: the programs to ship in one folder,
-#                          sharing one runtime, project, and set of
-#                          gems, each a mapping of path (its file, such
-#                          as bin/cli), name (default: the file's name
-#                          without its extension for a console program,
-#                          and the app's name for a windowed one), kind,
-#                          identifier, and icon; at most one is
-#                          windowed, and gets the installers. Beside
-#                          programs, kind, identifier, and icon belong
-#                          to each program.
-#                        ios, android: a mapping of host, a folder in
-#                          ROOT, such as host/ios, whose files ios project
-#                          or android project copies over the project it
-#                          writes, before XcodeGen runs: each replaces
-#                          Fledge's file at its path, or joins them, and
-#                          the build says which it replaced. android may
-#                          also hold host_libraries, the libraries the
-#                          host adds through its own Gradle
-#                          dependencies, by the names compiled files
-#                          give them, such as [libSDL3.so]: the gems'
-#                          libraries may need them, and the build fails
-#                          on one that none needs. Desktop builds
+#                          and msix a windowed app gets, such as
+#                          installers dmg, or none with no values
+#                          (default: dmg, nsis, and appimage). An msix
+#                          needs the msix node's publisher=.
+#                        program: one program to ship in one folder
+#                          with the others, sharing one runtime,
+#                          project, and set of gems: its file, such as
+#                          program "bin/cli", with name= (default: the
+#                          file's name without its extension for a
+#                          console program, and the app's name for a
+#                          windowed one), kind=, identifier=, and
+#                          icon=; at most one is windowed, and gets the
+#                          installers. Beside program nodes, kind,
+#                          identifier, and icon belong to each program.
+#                        ios, android: in braces, host, a folder in
+#                          ROOT, such as "host/ios", whose files ios
+#                          project or android project copies over the
+#                          project it writes, before XcodeGen runs: each
+#                          replaces Fledge's file at its path, or joins
+#                          them, and the build says which it replaced.
+#                          android may also hold host-libraries, the
+#                          libraries the host adds through its own
+#                          Gradle dependencies, by the names compiled
+#                          files give them, such as "libSDL3.so": the
+#                          gems' libraries may need them, and the build
+#                          fails on one that none needs. Desktop builds
 #                          ignore them.
-#                        linux: a mapping of system_libraries, the
+#                        linux: in braces, system-libraries, the
 #                          libraries the gems load from the Linux
 #                          distribution, by the names their compiled
 #                          files give them, such as
-#                          [libwebkit2gtk-4.1.so.0, libgtk-3.so.0]. The
+#                          "libwebkit2gtk-4.1.so.0" "libgtk-3.so.0". The
 #                          gems may need them, and the build fails on
 #                          one that none needs; a .deb depends on their
 #                          packages; the app names one a computer
 #                          lacks, and exits with 72, before Ruby starts.
-#                          system_typelibs lists the GObject
+#                          system-typelibs lists the GObject
 #                          introspection data the gems load from the
 #                          distribution, by namespace and version, such
-#                          as [Gtk-4.0]: a .deb depends on their
+#                          as "Gtk-4.0": a .deb depends on their
 #                          packages; the app names one a computer
 #                          lacks, and exits with 72, before Ruby starts.
-#                          deb_depends lists the packages a .deb adds
+#                          deb-depends lists the packages a .deb adds
 #                          to its Depends for what the app's own Ruby
 #                          opens, as Debian writes them, such as
-#                          [libgtk-4-1, "libadwaita-1-0 (>= 1.4)"].
-#                          It may also hold deb_changelog, the app's
+#                          "libgtk-4-1" "libadwaita-1-0 (>= 1.4)".
+#                          It may also hold deb-changelog, the app's
 #                          changelog, a file in ROOT, which a .deb
 #                          installs as /usr/share/doc/PACKAGE/
 #                          changelog.gz, compressed with gzip -n -9.
 #                          Other builds ignore it.
-#                        macos: a mapping of build, the build number
+#                        macos: in braces, build, the build number
 #                          a windowed app's Info.plist gives as
 #                          CFBundleVersion, which the App Store and
 #                          updaters compare: one to three whole numbers
 #                          between periods, quoted, such as "42"
 #                          (default: the version's first three
 #                          numbers). It may also hold
-#                          carried_libraries, the libraries from this
+#                          carried-libraries, the libraries from this
 #                          computer the app carries, by the names
 #                          compiled files give them, such as
-#                          [libSDL3.0.dylib]: the build copies each
+#                          "libSDL3.0.dylib": the build copies each
 #                          into lib/carried and points the files that
 #                          need it there, and fails on one a carried
 #                          library needs and the list leaves out, and
 #                          on one that none needs. You distribute
 #                          them. Other builds ignore it.
-#                        windows: a mapping of msix_publisher, the MSIX
-#                          package's publisher, a distinguished name
-#                          such as CN=Example: Partner Center's
+#                        windows: in braces, msix, the MSIX package's
+#                          identity: publisher=, a distinguished name
+#                          such as "CN=Example": Partner Center's
 #                          Package/Identity/Publisher for the Microsoft
 #                          Store, or the subject of the certificate you
-#                          sign with; and msix_name, the package's name,
+#                          sign with; name=, the package's name,
 #                          Partner Center's Package/Identity/Name
-#                          (default: the identifier); and
-#                          msix_allow_unsigned, which is true unless
-#                          the package is signed after the build or by
-#                          the Store (default: true), and which lets Add-AppxPackage
-#                          -AllowUnsigned install an unsigned package.
-#                          The package's
-#                          version is the version's first three numbers
-#                          and a 0. And visual_c_runtime, how the app
-#                          comes by Microsoft's Visual C++ runtime when
-#                          a gem's DLL needs it: local copies it from
-#                          this computer's System32 into the app, which
-#                          Microsoft limits to licensed Visual Studio
-#                          users; central ships none, for computers that
-#                          have the Visual C++ Redistributable, and the
-#                          app started on one without it names the
-#                          Redistributable and exits with 72, before
-#                          Ruby starts; the setup program installs the
-#                          Redistributable where it is missing, and an
-#                          MSIX package depends on Microsoft's runtime
-#                          package instead (default: neither, and such
-#                          a gem is refused). Other builds ignore it.
-#                        file_associations: what a windowed app opens,
-#                          a list of mappings of name (what a person
-#                          calls the documents), role (viewer, the
-#                          default, or editor), and extensions (without
-#                          the dot), mime_types, and content_types
-#                          (macOS's uniform types), or folders: true,
-#                          in an entry of its own. macOS's Info.plist
-#                          declares them, ranked Alternate, so the app
-#                          is offered and never made their default; the
+#                          (default: the identifier); allow-unsigned=,
+#                          which is #true unless the package is signed
+#                          after the build or by the Store (default:
+#                          #true), and which lets Add-AppxPackage
+#                          -AllowUnsigned install an unsigned package;
+#                          and in its braces a dependency node for each
+#                          framework package it depends on, its name
+#                          with publisher= and min-version=. The
+#                          package's version is the version's first
+#                          three numbers and a 0. And visual-c-runtime,
+#                          how the app comes by Microsoft's Visual C++
+#                          runtime when a gem's DLL needs it: local
+#                          copies it from this computer's System32 into
+#                          the app, which Microsoft limits to licensed
+#                          Visual Studio users; central ships none, for
+#                          computers that have the Visual C++
+#                          Redistributable, and the app started on one
+#                          without it names the Redistributable and
+#                          exits with 72, before Ruby starts; the setup
+#                          program installs the Redistributable where
+#                          it is missing, and an MSIX package depends
+#                          on Microsoft's runtime package instead
+#                          (default: neither, and such a gem is
+#                          refused). Other builds ignore it.
+#                        file-association: one kind of document a
+#                          windowed app opens: what a person calls the
+#                          documents, such as "Cool note", with role=
+#                          (viewer, the default, or editor), and in
+#                          braces extensions (without the dot),
+#                          mime-types, and content-types (macOS's
+#                          uniform types), or folders=#true, in a node
+#                          of its own. macOS's Info.plist declares
+#                          them, ranked Alternate, so the app is
+#                          offered and never made their default; the
 #                          setup program adds the app to each
 #                          extension's "Open with" and to every
 #                          folder's menu, under HKCU, an MSIX package
 #                          to each extension's "Open with" only, and a
 #                          portable folder registers nothing; the
-#                          desktop entry
-#                          lists the MIME types, inode/directory for
-#                          folders, and takes their paths (%F). An
-#                          entry for a file type of the app's own, which
-#                          no other program defines, says defines_type:
-#                          true, with the type's one MIME type and its
-#                          extensions: a Linux desktop knows such a file
-#                          by its name only once the type is defined,
-#                          which the app's share/mime/packages does and
-#                          its .deb installs. A file
-#                          or folder opened with the app, or dropped on
-#                          it, arrives in ARGV on every system: on
-#                          macOS the launcher takes it from the Apple
-#                          event Launch Services starts the app with.
-#                        build_tools: true to carry, in the app's tools
+#                          desktop entry lists the MIME types,
+#                          inode/directory for folders, and takes their
+#                          paths (%F). A node for a file type of the
+#                          app's own, which no other program defines,
+#                          says defines-type=#true, with the type's one
+#                          MIME type and its extensions: a Linux
+#                          desktop knows such a file by its name only
+#                          once the type is defined, which the app's
+#                          share/mime/packages does and its .deb
+#                          installs. A file or folder opened with the
+#                          app, or dropped on it, arrives in ARGV on
+#                          every system: on macOS the launcher takes it
+#                          from the Apple event Launch Services starts
+#                          the app with.
+#                        build-tools: #true to carry, in the app's tools
 #                          folder, what fledge build --from needs that
 #                          a system lacks, so that an app with Fledge
 #                          in its Gemfile builds from itself where no
 #                          runtime is: on Windows the runtime's
 #                          launchers, rcedit, and NSIS, on Linux the
 #                          AppImage runtime, and on macOS nothing
-#                          (default: false). An app built --from
-#                          carries them only if it sets build_tools too.
+#                          (default: #false). An app built --from
+#                          carries them only if it sets build-tools too.
 #     DIR/NAME-PLATFORM/ The built app, ready to run where it lands.
 #                        PLATFORM is this computer's: arm64-darwin,
 #                        x86_64-linux, aarch64-linux,
@@ -433,7 +447,7 @@
 #                        on ARM64.
 #                        NAME is the gemspec's name, or else ROOT's
 #                        folder name, camelized (my_cool_app is
-#                        MyCoolApp), unless fledge.yml names it. NAME
+#                        MyCoolApp), unless fledge.kdl names it. NAME
 #                        is also the program to run (NAME.exe on
 #                        Windows), or, for a windowed app on macOS,
 #                        the bundle NAME.app; a windowed Linux app has
@@ -441,7 +455,7 @@
 #                        it. It runs app/PROGRAM as ruby, or bundle
 #                        exec, would, and exits with its status, or
 #                        with 66 when it is missing, 72 when a library
-#                        fledge.yml lists is not on the computer, or
+#                        fledge.kdl lists is not on the computer, or
 #                        the Visual C++ Redistributable its gems need
 #                        on Windows, and 70 when the rest of the folder
 #                        is broken. exec RbConfig.ruby, $0, *ARGV
@@ -521,34 +535,34 @@
 #                        itself and run.
 #     DIR/NAME-PLATFORM.deb
 #                        A windowed app's .deb for x86_64-linux and
-#                        aarch64-linux, when fledge.yml lists deb:
+#                        aarch64-linux, when fledge.kdl lists deb:
 #                        apt install ./FILE puts the app in
 #                        /usr/lib/PACKAGE (the identifier in lower
 #                        case), with its desktop entry
 #                        and icons where desktops look, and its
-#                        license_file and deb_changelog in
+#                        license-file and deb-changelog in
 #                        /usr/share/doc/PACKAGE; apt remove removes it.
 #                        It depends on libc6 at the newest glibc any of
 #                        the app's files needs, 2.28 or newer, and on the packages that
-#                        provide the libraries linux: system_libraries
+#                        provide the libraries linux system-libraries
 #                        lists, as dpkg-shlibdeps finds them for the
 #                        files that need them, and on the gir1.2
-#                        package of each typelib linux: system_typelibs
-#                        lists, then on each linux: deb_depends lists. A
+#                        package of each typelib linux system-typelibs
+#                        lists, then on each linux deb-depends lists. A
 #                        library a gem opens at run time, such as the
 #                        X11, Wayland, or OpenGL that SDL opens, is the
 #                        desktop's, and apt does not check for it unless
-#                        deb_depends names its package.
+#                        deb-depends names its package.
 #     DIR/NAME-PLATFORM.msix
 #                        A windowed app's MSIX package for Windows, when
-#                        fledge.yml lists msix, which the Windows SDK's
+#                        fledge.kdl lists msix, which the Windows SDK's
 #                        MakeAppx packs: the app's folder as a full-trust
 #                        desktop app for Windows 10 1809 and newer, with
-#                        its logos and windows: msix_publisher. Unsigned
+#                        its logos and msix publisher=. Unsigned
 #                        unless --sign or --sign-command signs it, it
 #                        carries the OID that Add-AppxPackage
-#                        -AllowUnsigned needs, unless windows:
-#                        msix_allow_unsigned is false, as it is for the
+#                        -AllowUnsigned needs, unless msix
+#                        allow-unsigned= is #false, as it is for the
 #                        Microsoft Store, which signs with Microsoft's
 #                        certificate; signed, Windows installs it where
 #                        the certificate is trusted.

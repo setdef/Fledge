@@ -80,7 +80,7 @@ class CarriedLibrariesTest < Minitest::Test
     assert_equal [
       "libxml2.2.dylib, which the app carries from #{LIBXML2}, needs @loader_path/libraylib.600.dylib, which is " \
         "/opt/homebrew/opt/libxml2/lib/libraylib.600.dylib on this computer and which neither macOS nor Fledge's runtime provides. " \
-        "If you may distribute it too, list it in fledge.yml as macos: { carried_libraries: [libxml2.2.dylib, libraylib.600.dylib] }.",
+        "If you may distribute it too, list it in fledge.kdl as macos { carried-libraries \"libxml2.2.dylib\" \"libraylib.600.dylib\" }.",
     ], carried(["libxml2.2.dylib"], files).problems
 
     both = carried(["libxml2.2.dylib", "libraylib.600.dylib"], files)
@@ -92,13 +92,13 @@ class CarriedLibrariesTest < Minitest::Test
 
   def test_a_listed_library_this_computer_lacks_where_dyld_would_look_is_refused
     assert_equal [
-      "lib/xml/xml.bundle needs #{LIBXML2}, which fledge.yml's macos: carried_libraries has the app carry, but this computer has no " \
+      "lib/xml/xml.bundle needs #{LIBXML2}, which fledge.kdl's macos carried-libraries has the app carry, but this computer has no " \
         "file there, so there is nothing to copy. Install it, or build the gem so that it names the library where it is.",
     ], carried(["libxml2.2.dylib"], { "lib/xml/xml.bundle" => gem_file }).problems
 
     rpath = carried(["libffi.dylib"], { "lib/ffi/ffi_c.bundle" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib]) })
     assert_equal [
-      "lib/ffi/ffi_c.bundle needs @rpath/libffi.dylib, which fledge.yml's macos: carried_libraries has the app carry, but none of " \
+      "lib/ffi/ffi_c.bundle needs @rpath/libffi.dylib, which fledge.kdl's macos carried-libraries has the app carry, but none of " \
         "the run paths dyld would search for it on this computer (it has none) leads to a file, so there is nothing to copy. Install " \
         "it, or build the gem so that it names the library where it is.",
     ], rpath.problems
@@ -121,7 +121,7 @@ class CarriedLibrariesTest < Minitest::Test
   def test_a_listed_library_nothing_needs_is_refused
     place(LIBXML2, Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
     assert_equal [
-      "fledge.yml's macos: carried_libraries lists libextra.dylib, which none of the gems' compiled files, nor the libraries the " \
+      "fledge.kdl's macos carried-libraries lists libextra.dylib, which none of the gems' compiled files, nor the libraries the " \
         "app carries, needs. Remove it.",
     ], carried(["libxml2.2.dylib", "libextra.dylib"], { "lib/xml/xml.bundle" => gem_file }).problems
   end

@@ -22,7 +22,7 @@ gem spec "$work/fledge.gem" --ruby > "$work/fledge/fledge.gemspec"
 cp -R test/fixtures/from/builder "$work/builder"
 cd "$work/builder"
 # The workflow's BUNDLE_FROZEN is for lockfiles a commit holds. This one
-# is written here, and the fledge it locks depends on no other gem.
+# is written here, with the gems the fledge it locks depends on.
 BUNDLE_FROZEN=false bundle lock
 BUNDLE_FROZEN=false bundle lock --add-platform "$platform"
 BUNDLE_FROZEN=false bundle lock --add-checksums

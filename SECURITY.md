@@ -18,7 +18,7 @@ If you aren't sure that a problem is a vulnerability, report it privately anyway
 
 - The Fledge version, from `bundle exec fledge --version`.
 - Your systems: the operating system and processor you built on, and those the app ran on.
-- How to reproduce the problem: the app's `fledge.yml`, the command you ran, and what happened.
+- How to reproduce the problem: the app's `fledge.kdl`, the command you ran, and what happened.
 
 ## Which versions get fixes
 

@@ -35,8 +35,8 @@ class LinkageTest < Minitest::Test
     assert_equal [
 "linked 1.0.0's lib/ext.so needs libxml2.so.2, which neither linux, nor Fledge's runtime, nor the gem itself " \
   "provides, so the app could not load it on another computer. Build the gem so that it carries the library, or links " \
-  "it statically, or, when every computer the app goes to has it from its Linux distribution, list it in fledge.yml " \
-  "as linux: { system_libraries: [libxml2.so.2] }.",
+  "it statically, or, when every computer the app goes to has it from its Linux distribution, list it in fledge.kdl " \
+  "as linux { system-libraries \"libxml2.so.2\" }.",
 ], linux
   end
 
@@ -49,7 +49,7 @@ class LinkageTest < Minitest::Test
 "linked 1.0.0's lib/ext.so needs libxml2.so.2, libpq.so.5, and libyaml-0.so.2, which neither linux, nor Fledge's " \
   "runtime, nor the gem itself provides, so the app could not load them on another computer. Build the gem so that it " \
   "carries the libraries, or links them statically, or, when every computer the app goes to has them from its Linux " \
-  "distribution, list them in fledge.yml as linux: { system_libraries: [libxml2.so.2, libpq.so.5, libyaml-0.so.2] }.",
+  "distribution, list them in fledge.kdl as linux { system-libraries \"libxml2.so.2\" \"libpq.so.5\" \"libyaml-0.so.2\" }.",
 ], linux
 
     two = problems("linux", { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2 libpq.so.5]) })
@@ -72,7 +72,7 @@ class LinkageTest < Minitest::Test
     assert_equal 2, android.size
     assert_includes android.first, "ext/libheld.so needs libc.so.6 and libxml2.so.2, which neither Android"
     assert_includes android.last, "ext/libheld.so needs libSDL3.so, which neither Android"
-    assert_includes android.last, "android: { host_libraries: [libSDL3.so] }"
+    assert_includes android.last, "android { host-libraries \"libSDL3.so\" }"
   end
 
   def test_the_visual_c_runtime_is_one_refusal_for_a_file_and_not_mixed_with_other_dlls
@@ -98,7 +98,7 @@ class LinkageTest < Minitest::Test
 
       assert_equal 1, found.size, os
       assert_includes found.first, "lib/other.so needs libreadline.so.8", os
-      assert_includes found.first, "linux: { system_libraries: [libreadline.so.8] }", os
+      assert_includes found.first, "linux { system-libraries \"libreadline.so.8\" }", os
       assert_empty linkage.unused, os
     end
   end
@@ -137,7 +137,7 @@ class LinkageTest < Minitest::Test
     assert_empty linkage.problems("plain 1.0.0", { "lib/plain.rb" => "" })
 
     assert_equal %w[libc.so.6 libcrypt.so.2 libown.so libgtk-3.so.0].map { |library|
-      "fledge.yml's linux: system_libraries lists #{library}, which none of the gems' compiled files needs beyond what every " \
+      "fledge.kdl's linux system-libraries lists #{library}, which none of the gems' compiled files needs beyond what every " \
         "Linux distribution, Fledge's runtime, and the gems themselves provide. Remove it."
     }, linkage.unused
   end
@@ -155,13 +155,13 @@ class LinkageTest < Minitest::Test
     assert_equal [
       "linked 1.0.0's lib/ext.so needs libSDL3.so, which neither Android, nor Fledge's runtime, nor the app's own native libraries " \
         "provide, so the app could not load it on a phone. Build the gem so that it carries the library, or links it statically, " \
-        "or, when the app's host adds it through its own Gradle dependencies, list it in fledge.yml as android: { host_libraries: [libSDL3.so] }.",
+        "or, when the app's host adds it through its own Gradle dependencies, list it in fledge.kdl as android { host-libraries \"libSDL3.so\" }.",
     ], unlisted.problems("linked 1.0.0", files)
 
     linkage = Fledge::Linkage.new(os: "android", system: %w[libSDL3.so libunused.so], readers: TestReaders.all)
     assert_empty linkage.problems("linked 1.0.0", files)
     assert_equal [
-      "fledge.yml's android: host_libraries lists libunused.so, which none of the app's native libraries, nor the gems' compiled " \
+      "fledge.kdl's android host-libraries lists libunused.so, which none of the app's native libraries, nor the gems' compiled " \
         "files, needs beyond what Android, Fledge's runtime, and the app's own native libraries provide. Remove it.",
     ], linkage.unused
   end
@@ -192,7 +192,7 @@ class LinkageTest < Minitest::Test
     assert_equal [
 "linked 1.0.0's lib/ext.bundle needs @rpath/libffi.dylib, which neither darwin, nor Fledge's runtime, nor the gem " \
   "itself provides, so the app could not load it on another computer. Build the gem so that it carries the library, or " \
-  "links it statically, or, if you may distribute it, list it in fledge.yml as macos: { carried_libraries: [libffi.dylib] } " \
+  "links it statically, or, if you may distribute it, list it in fledge.kdl as macos { carried-libraries \"libffi.dylib\" } " \
   "to have the app carry it from this computer.",
 ], refused
 
@@ -267,16 +267,16 @@ class LinkageTest < Minitest::Test
   end
 
   # An app's developer cannot rebuild someone else's gem, so the refusal
-  # says what the DLL is and names the two ways fledge.yml ships it, and
+  # says what the DLL is and names the two ways fledge.kdl ships it, and
   # the build of the gem that needs neither.
   def test_the_refusal_names_the_visual_c_runtime_and_the_key_that_ships_it
     dll = Binaries.pe(needed: %w[d2d1.dll DWrite.dll msvcrt.dll WINDOWSCODECS.dll MSVCP140.dll VCRUNTIME140.dll VCRUNTIME140_1.dll])
     found = problems("windows", { "vendor/libui.x64.dll" => dll })
     assert_equal 1, found.size
     assert_equal "linked 1.0.0's vendor/libui.x64.dll needs MSVCP140.dll, VCRUNTIME140.dll, and VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which Windows does " \
-      "not include, so the app could not load them on a computer without the Visual C++ Redistributable. Set windows: " \
-      "{ visual_c_runtime: local } in fledge.yml to copy the runtime from this computer into the app, if you may distribute it " \
-      "(Microsoft limits that to licensed Visual Studio users), or windows: { visual_c_runtime: central } if every computer the " \
+      "not include, so the app could not load them on a computer without the Visual C++ Redistributable. Write windows " \
+      "{ visual-c-runtime local } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
+      "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
       "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT).",
       found.first
   end

@@ -28,7 +28,7 @@ class IdentityTest < Minitest::Test
     refute_predicate identity, :windowed?
   end
 
-  def test_the_gemspec_gives_the_version_and_publisher_unless_fledge_yml_does
+  def test_the_gemspec_gives_the_version_and_publisher_unless_fledge_kdl_does
     from_gemspec = Fledge::Identity.from(config:, gemspec:, name: "MyCoolApp", root: "/x")
     assert_equal ["0.4.1", "Ada, Grace"], [from_gemspec.version, from_gemspec.publisher]
 
@@ -41,14 +41,14 @@ class IdentityTest < Minitest::Test
   # does too, and the message suggests Flathub's for a GitHub project.
   def test_a_windowed_app_needs_an_identifier
     error = assert_raises(Fledge::Error) { Fledge::Identity.from(config: config(kind: "windowed"), gemspec: nil, name: "Hello Window", root: "/x") }
-    assert_equal "/x/fledge.yml: a windowed app needs an identifier, which macOS and Windows know it by: a reverse-DNS name " \
-      "of a domain you control, such as identifier: com.example.HelloWindow", error.message
+    assert_equal "/x/fledge.kdl: a windowed app needs an identifier, which macOS and Windows know it by: a reverse-DNS name " \
+      "of a domain you control, such as identifier \"com.example.HelloWindow\"", error.message
 
     error = assert_raises(Fledge::Error) do
       Fledge::Identity.from(config: config(kind: "windowed"), gemspec: gemspec(homepage: "https://github.com/setdef/my_cool_app"),
         name: "MyCoolApp", root: "/x")
     end
-    assert_match(/such as identifier: io\.github\.setdef\.MyCoolApp\z/, error.message)
+    assert_match(/such as identifier "io\.github\.setdef\.MyCoolApp"\z/, error.message)
 
     windowed = Fledge::Identity.from(config: config(kind: "windowed", identifier: "com.example.Hi"), gemspec: nil, name: "Hi", root: "/x")
     assert_predicate windowed, :windowed?
@@ -67,7 +67,7 @@ class IdentityTest < Minitest::Test
 
       missing = Fledge::Identity.from(config: config(icon: "missing"), gemspec: nil, name: "Hi", root: dir).icon
       error = assert_raises(Fledge::Error) { missing.file("icns") }
-      assert_equal "the icon missing.icns does not exist. fledge.yml's icon names the icon's files without an extension, as Briefcase's " \
+      assert_equal "the icon missing.icns does not exist. fledge.kdl's icon names the icon's files without an extension, as Briefcase's " \
         "does. Make it from PNGs with iconutil -c icns, as a Mac app's icon is made.", error.message
       assert_includes assert_raises(Fledge::Error) { missing.png(16) }.message, "Linux apps take a PNG of at least one of the sizes -16, -32, -64,"
     end
@@ -85,7 +85,7 @@ class IdentityTest < Minitest::Test
 
       none = Fledge::Icon.new(base: File.join(dir, "none"), name: "none")
       error = assert_raises(Fledge::Error) { none.linux }
-      assert_equal "the icon none-16.png does not exist. fledge.yml's icon names the icon's files without an extension, as Briefcase's does. " \
+      assert_equal "the icon none-16.png does not exist. fledge.kdl's icon names the icon's files without an extension, as Briefcase's does. " \
         "Linux apps take a PNG of at least one of the sizes -16, -32, -64, -128, -256, -512, and ship each there is.", error.message
     end
   end

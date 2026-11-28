@@ -195,10 +195,10 @@ class MsixTest < Minitest::Test
 
   def test_it_says_what_a_package_needs
     {
-      -> { msix(identity: identity(icon: nil)).manifest } => /an msix installer needs fledge\.yml's icon\. An MSIX package takes one PNG of each size, -44, -50, -150/,
-      -> { msix(windows: nil).manifest } => /needs fledge\.yml's windows: msix_publisher/,
+      -> { msix(identity: identity(icon: nil)).manifest } => /an msix installer needs fledge\.kdl's icon\. An MSIX package takes one PNG of each size, -44, -50, -150/,
+      -> { msix(windows: nil).manifest } => /needs a publisher= on fledge\.kdl's msix node, such as windows \{ msix publisher="CN=Example" \}/,
       -> { msix(identity: identity(publisher: nil)).manifest } => /needs a publisher to show/,
-      -> { msix(identity: identity(identifier: "com.example.#{'a' * 40}")).manifest } => /cannot name an MSIX package.*give fledge\.yml's windows an msix_name/,
+      -> { msix(identity: identity(identifier: "com.example.#{'a' * 40}")).manifest } => /cannot name an MSIX package.*give fledge\.kdl's msix node a name=/,
       -> { msix(platform: Fledge::Platform.find("x86_64-linux")).manifest } => /an msix installer is for Windows/,
       -> { msix(identity: identity(version: "1.70000")).manifest } => /larger than Windows' version numbers hold/,
     }.each do |build, message|

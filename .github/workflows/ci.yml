@@ -1782,8 +1782,8 @@ jobs:
           ruby -I lib exe/fledge build -o "$RUNNER_TEMP/unlisted-dist" "$unlisted" 2> "$RUNNER_TEMP/unlisted.err" || status=$?
           cat "$RUNNER_TEMP/unlisted.err"
           [ "$status" = 1 ] || { echo "::error::system_library without its list exited with $status, not 1"; exit 1; }
-          grep -q "needs libpng16.so.16, .*list it in fledge.yml as linux: { system_libraries: \[libpng16.so.16\] }" "$RUNNER_TEMP/unlisted.err" ||
-            { echo "::error::the refusal does not name linux: system_libraries"; exit 1; }
+          grep -q 'needs libpng16.so.16, .*list it in fledge.kdl as linux { system-libraries "libpng16.so.16" }' "$RUNNER_TEMP/unlisted.err" ||
+            { echo "::error::the refusal does not name the linux node's system-libraries"; exit 1; }
 
       # test/fixtures/libui, the LibUI probe: a window from a third
       # party's GUI gem, whose precompiled gems carry libui-ng's library,

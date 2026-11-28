@@ -136,8 +136,6 @@ class ReleaseCommitTest < Minitest::Test
         "Gemfile.lock" => "    fledge (#{version})\n  fledge (#{version})\n",
         "README.md" => "tag: \"v#{version}\" fledge-runtime-#{version}-arm64-darwin and fledge #{version}, not 10.17.0\n",
         "README.rdoc" => "tag: \"v#{version}\"\n",
-        "lib/fledge/config.rb" => "# $schema=https://raw.githubusercontent.com/setdef/Fledge/v#{version}/lib/fledge/config.schema.json\n",
-        "lib/fledge/config.schema.json" => "{\"$id\": \"https://raw.githubusercontent.com/setdef/Fledge/v#{version}/lib/fledge/config.schema.json\"}\n",
       }
       (ReleaseCommit::FILES - files.keys).each { |path| files[path] = "fledge #{version}\n" }
       files.each do |path, text|

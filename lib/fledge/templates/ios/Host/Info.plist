@@ -4,7 +4,7 @@
   SPDX-License-Identifier: MIT
 
   Written by fledge build. The name, identifier, and version
-  are the target's build settings, which fledge.yml gave.
+  are the target's build settings, which fledge.kdl gave.
 -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

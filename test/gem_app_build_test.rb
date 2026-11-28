@@ -131,7 +131,7 @@ class GemAppBuildTest < Minitest::Test
       "fledge build:   unloadable 1.0.0 (x86_64-linux-gnu)'s lib/unloadable.so needs libxml2.so.2, which neither linux, nor " \
         "Fledge's runtime, nor the gem itself provides, so the app could not load it on another computer. Build the gem so " \
         "that it carries the library, or links it statically, or, when every computer the app goes to has it from its Linux " \
-        "distribution, list it in fledge.yml as linux: { system_libraries: [libxml2.so.2] }.",
+        "distribution, list it in fledge.kdl as linux { system-libraries \"libxml2.so.2\" }.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))
   end
@@ -155,18 +155,18 @@ class GemAppBuildTest < Minitest::Test
     assert_equal 1, status
     assert_includes err, "sdlish 1.0.0 (arm64-darwin)'s lib/sdlish.bundle needs #{library}, which neither darwin, nor Fledge's runtime, " \
       "nor the gem itself provides, so the app could not load it on another computer. Build the gem so that it carries " \
-      "the library, or links it statically, or, if you may distribute it, list it in fledge.yml as macos: { " \
-      "carried_libraries: [libffi.dylib] } to have the app carry it from this computer.\n"
+      "the library, or links it statically, or, if you may distribute it, list it in fledge.kdl as macos { " \
+      "carried-libraries \"libffi.dylib\" } to have the app carry it from this computer.\n"
 
-    File.write(File.join(root, "fledge.yml"), "macos:\n  carried_libraries: [libffi.dylib, libunused.dylib]\n")
+    File.write(File.join(root, "fledge.kdl"), "macos {\n    carried-libraries \"libffi.dylib\" \"libunused.dylib\"\n}\n")
     out, err, status = build(root, host: "arm64-darwin-23")
     assert_equal [1, ""], [status, out]
     assert_equal [
       "fledge build: MyApp can't ship for arm64-darwin:",
-      "fledge build:   #{bundle} needs #{library}, which fledge.yml's macos: carried_libraries has the app carry, but none of the run " \
+      "fledge build:   #{bundle} needs #{library}, which fledge.kdl's macos carried-libraries has the app carry, but none of the run " \
         "paths dyld would search for it on this computer (it has none) leads to a file, so there is nothing to copy. Install it, or " \
         "build the gem so that it names the library where it is.",
-      "fledge build:   fledge.yml's macos: carried_libraries lists libunused.dylib, which none of the gems' compiled files, nor the " \
+      "fledge build:   fledge.kdl's macos carried-libraries lists libunused.dylib, which none of the gems' compiled files, nor the " \
         "libraries the app carries, needs. Remove it.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))
@@ -201,18 +201,18 @@ class GemAppBuildTest < Minitest::Test
     wrapper = FakeGem.build(@gems, "wrapper", "1.0.0", platform: "x86_64-linux-gnu",
       files: { "lib/wrapper.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) })
     root = project(dependencies: { "wrapper" => ">= 0" }, locked: [wrapper])
-    File.write(File.join(root, "fledge.yml"), "linux:\n  system_libraries: [libxml2.so.2]\n")
+    File.write(File.join(root, "fledge.kdl"), "linux {\n    system-libraries \"libxml2.so.2\"\n}\n")
 
     out, err, status = build(File.join(root, "exe/my_app"))
     assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
     assert_includes File.read(File.join(@dir, "dist/MyApp-x86_64-linux/fledge.cfg")), "\nsystem_libraries = libxml2.so.2\n"
 
-    File.write(File.join(root, "fledge.yml"), "linux:\n  system_libraries: [libxml2.so.2, libgtk-3.so.0]\n")
+    File.write(File.join(root, "fledge.kdl"), "linux {\n    system-libraries \"libxml2.so.2\" \"libgtk-3.so.0\"\n}\n")
     out, err, status = build(File.join(root, "exe/my_app"))
     assert_equal [1, ""], [status, out]
     assert_equal [
       "fledge build: MyApp can't ship for x86_64-linux:",
-      "fledge build:   fledge.yml's linux: system_libraries lists libgtk-3.so.0, which none of the gems' compiled files needs beyond " \
+      "fledge build:   fledge.kdl's linux system-libraries lists libgtk-3.so.0, which none of the gems' compiled files needs beyond " \
         "what every Linux distribution, Fledge's runtime, and the gems themselves provide. Remove it.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
   end
@@ -273,18 +273,19 @@ class GemAppBuildTest < Minitest::Test
 ], err.lines.grep(/warning/)
   end
 
-  # fledge.yml no longer says what a gem's license is or what its
-  # compiled files hold, since Fledge no longer asks; like any key it does
-  # not know, each fails the build, so a stale file is noticed.
-  def test_fledge_yml_keys_that_judged_gems_are_unknown
+  # fledge.kdl does not say what a gem's license is or what its compiled
+  # files hold, since Fledge does not ask; like any node it does not
+  # know, each fails the build, so a stale file is noticed.
+  def test_fledge_kdl_nodes_that_judged_gems_are_unknown
     root = project(dependencies: {}, locked: [])
-    { "licenses:\n  unlabeled: MIT\n" => "'licenses'", "compiled:\n  mystery: []\n" => "'compiled'" }.each do |yaml, key|
-      File.write(File.join(root, "fledge.yml"), yaml)
+    { "licenses {\n    unlabeled MIT\n}\n" => "licenses", "compiled {\n    mystery\n}\n" => "compiled" }.each do |kdl, node|
+      File.write(File.join(root, "fledge.kdl"), kdl)
 
       _, err, status = build(root)
 
       assert_equal 1, status
-      assert_equal "fledge build: #{File.join(root, 'fledge.yml')} has #{key}, which Fledge does not know. It knows #{Fledge::Config::KNOWN}.\n", err
+      assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}:1: Fledge does not know the node #{node}. " \
+        "It knows #{Fledge::Config::Node.sentence(Fledge::Config::NODES)}.\n", err
     end
   end
 

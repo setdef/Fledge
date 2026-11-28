@@ -12,7 +12,7 @@ Your project and its gems travel inside the app: in the bundle's resources on iO
 
 ## Ruby runs on the main thread
 
-A desktop runs your program on the thread the process started on, and Ruby calls it `Thread.main`. A phone's host does the same, for every program, whatever `fledge.yml`'s `kind` says. That matters because both phones call an app's interface code back on that thread alone: UIKit's views, and Android's, may be touched only from the main thread, and CRuby can answer a callback only on a thread where Ruby runs. Running Ruby anywhere else would leave your program unable to draw a widget or answer a tap.
+A desktop runs your program on the thread the process started on, and Ruby calls it `Thread.main`. A phone's host does the same, for every program, whatever `fledge.kdl`'s `kind` says. That matters because both phones call an app's interface code back on that thread alone: UIKit's views, and Android's, may be touched only from the main thread, and CRuby can answer a callback only on a thread where Ruby runs. Running Ruby anywhere else would leave your program unable to draw a widget or answer a tap.
 
 The cost is the one every native app pays: while your Ruby holds the main thread, the screen doesn't change. A program that works for long does its work on a Ruby thread, and lets the main thread run the interface.
 

@@ -23,7 +23,7 @@ long_about """
     is an Xcode or Gradle project that fledge writes, which you build, sign,
     and ship with Xcode or Gradle.
 
-    fledge reads the project's fledge.yml, when it has one, for how the app
+    fledge reads the project's fledge.kdl, when it has one, for how the app
     presents itself: its name, icon, identifier, installers, and the files it
     opens.
 
@@ -33,7 +33,7 @@ long_about """
     the first argument.
     """
 after_long_help """
-    Guides and the fledge.yml reference:
+    Guides and the fledge.kdl reference:
       https://github.com/setdef/Fledge/tree/trunk/docs
 
     Questions and bug reports:
@@ -137,16 +137,16 @@ cmd "build" effect="write" help="Build the app for this computer" {
 
     arg "[path]" default="." help="The program to ship, or its project's folder" {
         long_help """
-            A file is the program the app runs. When the project's fledge.yml lists
+            A file is the program the app runs. When the project's fledge.kdl names
             programs, the file must be one of them, and the app holds that program alone.
 
             For a folder, fledge takes the first of these that the project has: every
-            program its fledge.yml lists; the executable its gemspec lists, when the
+            program its fledge.kdl names; the executable its gemspec lists, when the
             gemspec lists exactly one and the file exists; the folder's main.rb. A folder
             with none of them fails the build.
 
             The project is the nearest folder at or above PATH that holds a Gemfile, a
-            gems.rb, a fledge.yml, or a gemspec, without passing a folder that holds .git,
+            gems.rb, a fledge.kdl, or a gemspec, without passing a folder that holds .git,
             or else PATH itself when it is a folder, or the folder that holds it when it is
             a file. The app carries the whole project but .git, .bundle, vendor/bundle,
             vendor/cache, and any folder a CACHEDIR.TAG marks, which is how earlier builds
@@ -211,8 +211,8 @@ cmd "build" effect="write" help="Build the app for this computer" {
             Fledge as a gem can build a new app from itself on a computer with no Ruby.
 
             The project at PATH may hold no Gemfile, gemspec, or file that APP takes, and its
-            fledge.yml may not list programs or change the runtime or gems. On Windows, APP
-            must have been built with build_tools in its fledge.yml, or this computer must
+            fledge.kdl may not name programs or change the runtime or gems. On Windows, APP
+            must have been built with build-tools in its fledge.kdl, or this computer must
             have this Fledge's Windows runtime in its cache.
             """
     }
@@ -237,7 +237,7 @@ cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iP
             and their extensions compiled for iPhone and the Simulator, and prints its folder.
             Open it in Xcode to run, sign, and archive the app.
 
-            The app needs an identifier in fledge.yml, its bundle identifier, and runs every
+            The app needs an identifier in fledge.kdl, its bundle identifier, and runs every
             program's Ruby on the main thread. The gems are the lockfile's builds for the
             ruby platform, so the lockfile must lock ruby.
             """
@@ -281,7 +281,7 @@ cmd "android" subcommand_required=#true help="Write or run the app for Android" 
             folder. Build, sign, and bundle the app with its Gradle wrapper, or open it in
             Android Studio.
 
-            The app needs an identifier in fledge.yml, its applicationId, and runs every
+            The app needs an identifier in fledge.kdl, its applicationId, and runs every
             program's Ruby on the main thread. The gems are the lockfile's builds for the
             ruby platform, so the lockfile must lock ruby.
             """

@@ -4,18 +4,18 @@ A phone runs no program but the app its store installed, so a phone's app can't 
 
 ## Before you start
 
-The app needs an `identifier` in `fledge.yml`: iOS's bundle identifier and Android's `applicationId`. For Android, each part of it begins with a letter and holds only letters, digits, and underscores.
+The app needs an `identifier` in `fledge.kdl`: iOS's bundle identifier and Android's `applicationId`. For Android, each part of it begins with a letter and holds only letters, digits, and underscores.
 
 <!-- SPDX-SnippetBegin -->
 <!--
   SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
   SPDX-License-Identifier: MIT-0
 -->
-```yaml
-name: Basket
-version: "1.0.0"
-identifier: com.example.Basket
-icon: icons/basket
+```kdl
+name "Basket"
+version "1.0.0"
+identifier "com.example.Basket"
+icon "icons/basket"
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -70,7 +70,7 @@ Each prints the project's folder. From there, it's the platform's workflow:
 > [!WARNING]
 > fledge replaces the project folder each time it writes it. Don't edit the project in `dist`: put your changes in a host folder (see [Change the host](#change-the-host)), so that each build carries them.
 
-For the icon, iOS takes one 1024-pixel PNG (`icons/basket-1024.png`) and Android five (`-48`, `-72`, `-96`, `-144`, and `-192`); see [Icon files](../reference/fledge-yml.md#icon-files).
+For the icon, iOS takes one 1024-pixel PNG (`icons/basket-1024.png`) and Android five (`-48`, `-72`, `-96`, `-144`, and `-192`); see [Icon files](../reference/fledge-kdl.md#icon-files).
 
 ## Run a program on the Simulator or an emulator
 
@@ -138,24 +138,26 @@ gem "fiddle"
 
 ## Change the host
 
-The host is the native program in each project that starts Ruby: `Host/main.m` for iOS, and `MainActivity.java` for Android. To change it, or anything else in the project, such as `Info.plist`, the Android manifest, or a Gradle file, put your version in a folder of the project and name it in `fledge.yml`:
+The host is the native program in each project that starts Ruby: `Host/main.m` for iOS, and `MainActivity.java` for Android. To change it, or anything else in the project, such as `Info.plist`, the Android manifest, or a Gradle file, put your version in a folder of the project and name it in `fledge.kdl`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
   SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
   SPDX-License-Identifier: MIT-0
 -->
-```yaml
-ios:
-  host: host/ios
-android:
-  host: host/android
+```kdl
+ios {
+    host "host/ios"
+}
+android {
+    host "host/android"
+}
 ```
 <!-- SPDX-SnippetEnd -->
 
 fledge copies the folder's files over the project it writes: each replaces fledge's file at the same path, or joins the project, and fledge prints which of its files each replaced. It fills its `@@NAME@@` marks in your copies of the files it fills in its template. The host folder stays out of the app's files.
 
-When a host adds native libraries through its Gradle dependencies, list them in `host_libraries`, so that fledge accepts a gem's library that needs one; see [android](../reference/fledge-yml.md#android).
+When a host adds native libraries through its Gradle dependencies, list them in `host-libraries`, so that fledge accepts a gem's library that needs one; see [android](../reference/fledge-kdl.md#android).
 
 > [!WARNING]
 > An Android host's `build.gradle` must keep `useLegacyPackaging = true` in its `packaging { jniLibs { } }` block, as fledge's does. Without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a host `build.gradle` that drops it.

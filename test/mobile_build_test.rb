@@ -52,7 +52,7 @@ class MobileBuildTest < Minitest::Test
   # A phone's Ruby is the minor version that runs fledge build too;
   # the fake runtimes are Ruby 4.1.0.
   def test_a_phone_project_on_another_ruby_minor_than_the_runtimes_fails
-    script_app("identifier: com.example.Hello\n")
+    script_app("identifier \"com.example.Hello\"\n")
     out, err, status = build("android", "hello", ruby: "4.2.0")
 
     assert_equal [1, ""], [status, out]
@@ -63,7 +63,7 @@ class MobileBuildTest < Minitest::Test
   # fledge android project writes the project as the build for the phone
   # does, with the phone given, and its errors name that command.
   def test_a_phones_project_command_writes_its_project_and_names_itself_in_errors
-    root = script_app("identifier: com.example.Hello\n")
+    root = script_app("identifier \"com.example.Hello\"\n")
     env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
     project = lambda do |ruby|
       out = StringIO.new
@@ -79,11 +79,11 @@ class MobileBuildTest < Minitest::Test
     assert_includes err, "fledge android project: You are running Ruby 4.2.0"
   end
 
-  # A lone script with the fledge.yml +config+ and, when +icons+ names
+  # A lone script with the fledge.kdl +config+ and, when +icons+ names
   # sizes, an icon's PNG of each, as icons/app-SIZE.png.
   def script_app(config, icons: [])
     root = FakeApp.write(@dir)
-    File.write(File.join(root, "fledge.yml"), config)
+    File.write(File.join(root, "fledge.kdl"), config)
     FileUtils.mkdir_p(File.join(root, "icons"))
     icons.each { |size| File.write(File.join(root, "icons", "app-#{size}.png"), "PNG #{size}") }
     root
@@ -92,7 +92,7 @@ class MobileBuildTest < Minitest::Test
   def gem_project(dependencies:, locked:, **)
     locked.each { |gem| @routes["/gems/#{gem.file_name}"] = [200, {}, File.binread(gem.path)] }
     root = FakeProject.write(@dir, dependencies:, locked:, remote: @server.url("/"), **)
-    File.write(File.join(root, "fledge.yml"), "identifier: com.example.MyApp\n")
+    File.write(File.join(root, "fledge.kdl"), "identifier \"com.example.MyApp\"\n")
     root
   end
 
@@ -101,12 +101,12 @@ class MobileBuildTest < Minitest::Test
   end
 
   def test_an_android_project_holds_the_runtime_the_app_and_its_identity
-    root = script_app(<<~YAML, icons: Fledge::Icon::ANDROID.values)
-      name: Bob's & Co
-      identifier: com.example.BobsApp
-      version: "2.3.4"
-      icon: icons/app
-    YAML
+    root = script_app(<<~KDL, icons: Fledge::Icon::ANDROID.values)
+      name "Bob's & Co"
+      identifier "com.example.BobsApp"
+      version "2.3.4"
+      icon "icons/app"
+    KDL
 
     out, err, status = build("android", root)
 
@@ -149,7 +149,7 @@ class MobileBuildTest < Minitest::Test
   # in libexec/commands, where the app's Ruby reads it in that link's
   # place.
   def test_an_android_apps_gem_commands_are_links_to_its_ruby_program
-    root = script_app("identifier: com.example.hello\n")
+    root = script_app("identifier \"com.example.hello\"\n")
 
     assert_equal 0, build("android", root)[2]
     project = File.join(@dir, "dist/Hello-android")
@@ -181,7 +181,7 @@ class MobileBuildTest < Minitest::Test
   end
 
   def test_an_app_without_an_icon_gets_the_systems_own
-    root = script_app("identifier: com.example.Hello\n")
+    root = script_app("identifier \"com.example.Hello\"\n")
 
     _, err, status = build("android", root)
 
@@ -192,33 +192,33 @@ class MobileBuildTest < Minitest::Test
   end
 
   def test_a_phones_project_needs_an_identifier_and_its_icons
-    root = script_app("icon: icons/app\n")
+    root = script_app("icon \"icons/app\"\n")
 
     _, err, status = build("android", root)
 
     assert_equal 1, status
-    assert_equal "fledge build: #{File.join(root, 'fledge.yml')}: an Android app needs an identifier, the reverse-DNS name the " \
-      "system and its store know the app by, such as identifier: com.example.Hello\n", err
-    File.write(File.join(root, "fledge.yml"), "identifier: com.example.Hello\nicon: icons/app\n")
+    assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: an Android app needs an identifier, the reverse-DNS name the " \
+      "system and its store know the app by, such as identifier \"com.example.Hello\"\n", err
+    File.write(File.join(root, "fledge.kdl"), "identifier \"com.example.Hello\"\nicon \"icons/app\"\n")
     _, err, = build("android", root)
-    assert_equal "fledge build: the icon icons/app-48.png does not exist. fledge.yml's icon names the icon's files without an " \
+    assert_equal "fledge build: the icon icons/app-48.png does not exist. fledge.kdl's icon names the icon's files without an " \
       "extension, as Briefcase's does. Android apps take one PNG of each size, -48, -72, -96, -144, -192, one for each screen density.\n", err
     refute_path_exists File.join(@dir, "dist/Hello-android")
   end
 
   def test_android_refuses_an_identifier_it_cannot_take
-    root = script_app("identifier: com.example.my-app.2d\n")
+    root = script_app("identifier \"com.example.my-app.2d\"\n")
 
     _, err, status = build("android", root)
 
     assert_equal 1, status
-    assert_equal "fledge build: #{File.join(root, 'fledge.yml')}: Android takes com.example.my-app.2d for no applicationId: each " \
+    assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: Android takes com.example.my-app.2d for no applicationId: each " \
       "part between its dots must begin with a letter and hold only letters, digits, and underscores, such as " \
       "com.example.my_app.a2d\n", err
   end
 
   def test_each_phones_project_is_built_where_its_tools_run
-    root = script_app("identifier: com.example.Hello\n")
+    root = script_app("identifier \"com.example.Hello\"\n")
 
     _, err, status = build("ios", root, host: "x86_64-linux")
     assert_equal [
@@ -233,12 +233,12 @@ class MobileBuildTest < Minitest::Test
   end
 
   def test_an_ios_project_is_xcodegens_with_the_slices_ruby_and_the_apps_icon
-    root = script_app(<<~YAML, icons: [Fledge::Icon::IOS])
-      name: My App
-      identifier: com.example.MyApp
-      version: "1.2.3.pre.4"
-      icon: icons/app
-    YAML
+    root = script_app(<<~KDL, icons: [Fledge::Icon::IOS])
+      name "My App"
+      identifier "com.example.MyApp"
+      version "1.2.3.pre.4"
+      icon "icons/app"
+    KDL
 
     out, err, status = build("ios", root, host: "arm64-darwin-24")
 
@@ -273,7 +273,7 @@ class MobileBuildTest < Minitest::Test
   def test_every_ios_apps_main_thread_has_rubys_stack_whatever_its_kind
     skip "this computer has no XcodeGen" unless xcodegen?
     settings = %w[console windowed].map do |kind|
-      root = script_app("identifier: com.example.Hello\nkind: #{kind}\n")
+      root = script_app("identifier \"com.example.Hello\"\nkind #{kind}\n")
       _, err, status = build("ios", root, host: "arm64-darwin-24")
       assert_equal 0, status, err
       base = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/project.yml")).dig("targets", "Hello", "settings", "base")
@@ -285,7 +285,7 @@ class MobileBuildTest < Minitest::Test
 
   def test_an_ios_app_without_an_icon_has_no_asset_catalog
     skip "this computer has no XcodeGen" unless xcodegen?
-    root = script_app("identifier: com.example.Hello\n")
+    root = script_app("identifier \"com.example.Hello\"\n")
 
     _, err, status = build("ios", root, host: "arm64-darwin-24")
 
@@ -387,7 +387,7 @@ class MobileBuildTest < Minitest::Test
   # them, before Fledge fills its marks, and the build says which of Fledge's
   # it replaced. ios's host is not android's to check.
   def test_an_android_hosts_files_replace_fledges_and_join_them
-    root = script_app("identifier: com.example.Hello\nandroid:\n  host: host/android\nios:\n  host: missing\n")
+    root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\nios {\n    host missing\n}\n")
     activity = "src/main/java/org/setdef/fledge/host/MainActivity.java"
     host_files(root, "host/android", {
       activity => "// the host's own\n",
@@ -411,7 +411,7 @@ class MobileBuildTest < Minitest::Test
   # under ruby main.rb, and the activity shows nothing of its own.
   def test_every_android_apps_ruby_starts_on_the_main_thread_whatever_its_kind
     activities = %w[console windowed].map do |kind|
-      root = script_app("identifier: com.example.Hello\nkind: #{kind}\n")
+      root = script_app("identifier \"com.example.Hello\"\nkind #{kind}\n")
       assert_equal 0, build("android", root).last
       read("dist/Hello-android/src/main/java/org/setdef/fledge/host/MainActivity.java").tap { FileUtils.rm_rf(File.join(@dir, "dist")) }
     end
@@ -422,11 +422,11 @@ class MobileBuildTest < Minitest::Test
   end
 
   def test_a_phones_host_must_be_a_folder_in_the_project
-    root = script_app("identifier: com.example.Hello\nandroid:\n  host: host/android\n")
+    root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\n")
 
     _, err, status = build("android", root)
 
-    assert_equal [1, "fledge build: #{File.join(root, 'fledge.yml')}: android's host, host/android, is not a folder in the project\n"],
+    assert_equal [1, "fledge build: #{File.join(root, 'fledge.kdl')}: android's host, host/android, is not a folder in the project\n"],
       [status, err]
     refute_path_exists File.join(@dir, "dist/Hello-android")
     return if Gem.win_platform?
@@ -434,14 +434,14 @@ class MobileBuildTest < Minitest::Test
     FileUtils.mkdir_p([File.join(@dir, "elsewhere"), File.join(root, "host")])
     File.symlink(File.join(@dir, "elsewhere"), File.join(root, "host/android"))
     _, err, = build("android", root)
-    assert_equal "fledge build: #{File.join(root, 'fledge.yml')}: android's host, host/android, is not a folder in the project\n", err
+    assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: android's host, host/android, is not a folder in the project\n", err
   end
 
   # On iOS the host's files are in place before XcodeGen writes the
   # project, so a host's project.yml is the one XcodeGen reads.
   def test_an_ios_hosts_files_are_in_place_before_xcodegen_runs
     skip "this computer has no XcodeGen" unless xcodegen?
-    root = script_app("identifier: com.example.Hello\nios:\n  host: host/ios\n")
+    root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
     spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "project.yml"))
     host_files(root, "host/ios", {
       "Host/main.m" => "int main(void) { return 0; }\n",
@@ -460,7 +460,7 @@ class MobileBuildTest < Minitest::Test
   # not embed; a runtime whose Ruby is a framework is embedded too.
   def test_an_ios_app_embeds_rubys_framework_only_when_the_runtime_has_one
     skip "this computer has no XcodeGen" unless xcodegen?
-    root = script_app("identifier: com.example.Hello\n")
+    root = script_app("identifier \"com.example.Hello\"\n")
     embed = lambda do
       assert_equal 0, build("ios", root, host: "arm64-darwin-24").last
       dependencies = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/project.yml")).dig("targets", "Hello", "dependencies")
@@ -477,7 +477,7 @@ class MobileBuildTest < Minitest::Test
   # it starts.
   def test_an_ios_host_that_does_not_embed_a_dynamic_ruby_is_refused
     FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
-    root = script_app("identifier: com.example.Hello\nios:\n  host: host/ios\n")
+    root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
     spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "project.yml"))
     host_files(root, "host/ios", { "project.yml" => spec.sub("embed: @@RUBY_EMBED@@", "embed: false") })
 
@@ -566,7 +566,7 @@ class MobileBuildTest < Minitest::Test
   # runtime, which links them into its library and lists none in its
   # fledge.links, the same app builds.
   def test_an_android_host_that_keeps_native_libraries_stored_cannot_ship_rubys_own_extensions
-    root = script_app("identifier: com.example.Hello\nandroid:\n  host: host/android\n")
+    root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\n")
     host_files(root, "host/android", { "build.gradle" => "android {\n    packagingOptions.jniLibs.useLegacyPackaging = false\n}\n" })
 
     _, err, status = build("android", root)
@@ -707,8 +707,8 @@ class MobileBuildTest < Minitest::Test
     assert_path_exists File.join(project, "fledge", gem, "lib/libdrawn.x86_64.so")
   end
 
-  # A library the project lists as its Android host's (android:
-  # host_libraries), which the host's own Gradle dependencies add to the
+  # A library the project lists as its Android host's (android
+  # host-libraries), which the host's own Gradle dependencies add to the
   # APK, may be needed by a gem's compiled file inside fledge.zip and by
   # a library in jniLibs; one listed that nothing needs is refused, so
   # the list says only what is true.
@@ -716,16 +716,16 @@ class MobileBuildTest < Minitest::Test
     TestReaders.need(self, :elf)
     gem = "lib/ruby/gems/4.1.0+5/gems/drawn-1.0.0"
     files = { "lib/libdrawn.x86_64.so" => Binaries.elf(needed: %w[libc.so libSDL3.so]) }
-    listed = "identifier: com.example.Hello\nandroid:\n  host_libraries: [libSDL3.so, libgone.so]\n"
+    listed = "identifier \"com.example.Hello\"\nandroid {\n    host-libraries \"libSDL3.so\" \"libgone.so\"\n}\n"
     error = assert_raises(Fledge::Error) { android_project_with_gem_files(gem, "drawn 1.0.0", files, config: listed) }
 
     assert_equal [
       "Hello can't ship for android:",
-      "  fledge.yml's android: host_libraries lists libgone.so, which none of the app's native libraries, nor the gems' compiled " \
+      "  fledge.kdl's android host-libraries lists libgone.so, which none of the app's native libraries, nor the gems' compiled " \
         "files, needs beyond what Android, Fledge's runtime, and the app's own native libraries provide. Remove it.",
     ], error.message.lines.map(&:chomp)
 
-    host = "identifier: com.example.Hello\nandroid:\n  host_libraries: [libSDL3.so]\n"
+    host = "identifier \"com.example.Hello\"\nandroid {\n    host-libraries \"libSDL3.so\"\n}\n"
     project = android_project_with_gem_files(gem, "drawn 1.0.0", files, config: host)
     assert_path_exists File.join(project, "fledge", gem, "lib/libdrawn.x86_64.so")
     FileUtils.rm_rf(File.join(@dir, "dist"))
@@ -739,7 +739,7 @@ class MobileBuildTest < Minitest::Test
   # the gem's Ruby reads it as under bundle exec, and a file the build
   # rewrote takes the place of the gem's own.
   def test_the_files_a_gems_builds_left_alike_join_its_files_in_the_app
-    app = Fledge::App.at(script_app("identifier: com.example.Hello\n"))
+    app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
     gem = "lib/ruby/gems/4.1.0+5/gems/tabled-1.0.0"
     own = [Fledge::Entry.directory(gem), Fledge::Entry.file("#{gem}/lib/tabled.rb", "the gem's own\n")]
     left = [Fledge::Entry.file("#{gem}/data/table.txt", "from the build\n"), Fledge::Entry.file("#{gem}/lib/tabled.rb", "as the build rewrote it\n")]
@@ -756,7 +756,7 @@ class MobileBuildTest < Minitest::Test
   # moves the app's own ABI's copy to the path as the app starts; the
   # gem's own file stays at the path for an ABI whose build left it be.
   def test_what_each_abis_build_left_for_itself_is_carried_for_that_abi
-    app = Fledge::App.at(script_app("identifier: com.example.Hello\n"))
+    app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
     gem = "lib/ruby/gems/4.1.0+5/gems/tabled-1.0.0"
     own = [Fledge::Entry.directory(gem), Fledge::Entry.file("#{gem}/data/arch.txt", "the gem's own\n")]
     targets = { "aarch64-linux-android" => "arm64-v8a", "x86_64-linux-android" => "x86_64" }.to_h do |name, abi|
@@ -779,7 +779,7 @@ class MobileBuildTest < Minitest::Test
   # built a library for ffi, each of +files+ in llhttp-ffi 0.5.1, holding
   # +content+, for the target +name+ (+abi+ on Android), and returns its
   # folder.
-  private def phone_project_with_ffi_library(phone, name, abi, *files, content: "ELF llhttp", config: "identifier: com.example.Hello\n")
+  private def phone_project_with_ffi_library(phone, name, abi, *files, content: "ELF llhttp", config: "identifier \"com.example.Hello\"\n")
     app = Fledge::App.at(script_app(config))
     shared = File.join(@dir, "llhttp.so")
     File.binwrite(shared, content)
@@ -798,7 +798,7 @@ class MobileBuildTest < Minitest::Test
   # is in +folder+ of the Ruby root with +files+ (each path in the gem
   # and its content), and whose runtime's fledge.links names each of
   # +links+, and returns its folder.
-  private def android_project_with_gem_files(folder, label, files, links: [], config: "identifier: com.example.Hello\n")
+  private def android_project_with_gem_files(folder, label, files, links: [], config: "identifier \"com.example.Hello\"\n")
     app = Fledge::App.at(script_app(config))
     entries = [Fledge::Entry.directory(folder), *files.map { |path, content| Fledge::Entry.file("#{folder}/#{path}", content) }]
     runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find("android")))
@@ -816,8 +816,8 @@ class MobileBuildTest < Minitest::Test
   # path, in its host/android, when it has any, saying to +log+ what it
   # says, and returns its folder.
   private def android_project_with_library(feature, host: {}, log: nil)
-    config = "identifier: com.example.Hello\n"
-    config += "android:\n  host: host/android\n" unless host.empty?
+    config = "identifier \"com.example.Hello\"\n"
+    config += "android {\n    host \"host/android\"\n}\n" unless host.empty?
     root = script_app(config)
     host_files(root, "host/android", host)
     app = Fledge::App.at(root)

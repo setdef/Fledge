@@ -45,6 +45,11 @@ Gem::Specification.new do |spec|
   spec.files = IO.popen(["git", "ls-files", "-z", "--", *packaged], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true)
   end
+  # Reads fledge.kdl, which is KDL 2 (Fledge::Config::Document). The
+  # reader takes each node's line from the parser's private next_token,
+  # so it takes patch releases of 2.2 only.
+  spec.add_dependency "kdl", "~> 2.2.0"
+
   spec.bindir = "exe"
   spec.executables = ["fledge"]
   spec.require_paths = ["lib"]

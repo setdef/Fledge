@@ -1,4 +1,4 @@
-# Interface: the command, fledge.yml, and the app model
+# Interface: the command, fledge.kdl, and the app model
 
 This part is everything a developer touches: the `fledge` command, the project's configuration file, and the model the rest of Fledge builds from, a project with its programs and their identities.
 
@@ -14,7 +14,7 @@ The command line is described twice. The code runs it, and `fledge --help` print
 
 A build takes `-o`/`--out`, `--sign`, `--sign-command`, `--notarize`, and `--from`, a phone's `project` takes `-o`/`--out`, and its `run` `-o`/`--out` and `-d`/`--device`.
 
-The configuration file is described the same way. `Config` reads `fledge.yml` (`Config::FILE`), which `lib/fledge/config.schema.json` describes, and [`docs/reference/fledge-yml.md`](../../reference/fledge-yml.md) documents for developers. In this document, the file and its entries go by that reference's names: `fledge.yml`, and its keys.
+The configuration file is described twice too. `Config` reads `fledge.kdl` (`Config::FILE`), and [`docs/reference/fledge-kdl.md`](../../reference/fledge-kdl.md) documents it for developers. In this document, the file and its entries go by that reference's names: `fledge.kdl`, and its nodes.
 
 Each description is written in one place:
 
@@ -24,8 +24,7 @@ Each description is written in one place:
 | what `fledge --help` prints | the header comment of `exe/fledge`, between the `####` and `###` lines | yes, as text: `CLI#help` prints it, and `CLI#usage` its `SYNOPSIS` section |
 | the command line, as a Usage spec | `fledge.usage.kdl` | no: people read it, and `usage` renders it, lints it, and makes completions from it |
 | what the configuration file accepts | `Config` and its value classes | yes |
-| the schema of that file | `lib/fledge/config.schema.json` | no; `test/config_schema_test.rb` fails when it and `Config` disagree |
-| the configuration file, for developers | `fledge-yml.md` | no |
+| the configuration file, for developers | `fledge-kdl.md` | no; `test/kdl_examples_test.rb` fails when one of its examples, or another page's, is not KDL 2 or names a node `Config` does not know |
 
 `fledge --help` prints the help header as it is written, so a change to the command line the code runs changes the header in the same commit; `test/cli_test.rb` checks that the header lists every platform, its archive, and each exit status. Nothing checks the two references against the code, so a change to the interface changes them by hand. To add a flag to `fledge build`:
 
@@ -33,7 +32,9 @@ Each description is written in one place:
 2. Describe it in the help header of `exe/fledge`, so that `fledge --help` shows it.
 3. Declare it in `fledge.usage.kdl`, under `cmd "build"`, and check the file with `usage lint`, which no gate runs.
 
-A new configuration entry goes the same way: its value class under `Config` and its property in `config.schema.json`, with a test, then its entry in `fledge-yml.md`.
+A new configuration entry goes the same way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test, then its entry in `fledge-kdl.md`.
+
+No schema describes the file. A KDL Schema document would be read by no editor or tool that a developer runs, and the JSON Schema that described `fledge.yml` described YAML, which an editor's language server checked; for KDL, the strict reading, which names the line, is the check, and the reference is the description.
 
 ## The pieces
 
@@ -44,7 +45,7 @@ A new configuration entry goes the same way: its value class under `Config` and 
 | `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: parses its options into an `Options` value, then drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
 | `CLI::Phone` | a phone's command, one for each `MobilePlatform` in `CLI::COMMANDS`: dispatches its first word, `project` to `CLI::Build` with the phone, and `run` to `CLI::Phone::Run`, and names that command in a `UsageError` |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
-| `Config` | `fledge.yml`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Macos`, `Windows`, and `Phone` for its nested mappings |
+| `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Macos`, `Windows`, and `Phone` for its nested nodes |
 | `App` | a project: its root, its name, its Gemfile, its `Config`, and its programs, each an `App::Program` with an entry and an `Identity` |
 | `Identity` | how one program presents itself: name, kind, identifier, version, publisher, copyright, icon, descriptions, homepage, and file associations, with the gemspec's values as defaults |
 | `Icon` | an icon's base path, which answers each system's file, and refuses a missing one with the sizes that system takes |
@@ -58,9 +59,27 @@ A bare `fledge` prints the whole help to standard error and returns 2, as clap's
 
 A message is the developer's only guide when a build fails, so each says what is wrong in the developer's terms and what to do: which file, which value, the command to run, or the line to write. Parts below the CLI raise `Fledge::Error` with such a message, never a Ruby exception for a condition a developer can cause.
 
-## Reading fledge.yml
+## Reading fledge.kdl
 
-`Config.load(root)` reads the project's configuration file, or returns `Config.none` when there is none. Reading is strict: an unknown key, a value of the wrong type, or a list where a single value belongs is an error that says which key is wrong and how to fix it, so that a typo fails the build instead of changing nothing. Each value class validates its mapping, and `Config` checks the rules between keys: that installers and file associations need a windowed program, that an `msix` installer needs a publisher, and that `kind`, `identifier`, and `icon` move into `programs` once there are any.
+`Config.load(root)` reads the project's configuration file, or returns `Config.none` when there is none. Reading is strict: an unknown node or property, a value of the wrong type, or a list where a single value belongs is an error that says which node is wrong and how to fix it, so that a typo fails the build instead of changing nothing. Each value class validates its node, and `Config` checks the rules between nodes: that installers and file associations need a windowed program, that an `msix` installer needs a publisher, and that `kind`, `identifier`, and `icon` move into `program` nodes once there are any.
+
+The file is read in two steps. `Config::Document` parses the text as KDL 2 with the `kdl` gem into `Config::Node` values, each with the line it begins on, and refuses what is not KDL 2, a file that is not UTF-8, and a type annotation, which nothing in the file takes. Then `Config` and its value classes ask each level's nodes (`Config::Nodes`) for what they take: a node of most names takes one value, and a second of the name is refused, since it would quietly undo the first; a node that takes a list (`installers`, `extensions`, `system-libraries`, and the rest) adds its values to the list each time it comes; and `program`, `file-association`, and `dependency` describe one thing each, as often as they come. A node's value classes stay the same Ruby values whatever the file's syntax, so nothing past `Config` knows the file is KDL.
+
+### The parser, and what it costs
+
+The `kdl` gem (kdl-rb, MIT) is the one maintained KDL 2 parser for Ruby, and setdef's [Proof](https://github.com/setdef/Proof), [CrossLint](https://github.com/setdef/CrossLint), and [Alibi](https://github.com/setdef/Alibi) read their KDL with it. It is pure Ruby, but its gemspec, at 2.2.0 and on its main branch alike, takes `bigdecimal` `~> 3.1.6`, a C extension, and `base64` `~> 0.2.0`, where Ruby 4.1 bundles `bigdecimal` 4.0.1 and `base64` 0.3.0. So installing Fledge compiles `bigdecimal` 3.1, and a developer needs a C compiler to install Fledge at all, where before a compiler was needed only for a gem the app compiles; the READMEs and [Platforms](../../reference/platforms.md) say so. It also brings `racc`, which Ruby bundles, and `simpleidn`, which is pure Ruby. An app built with Fledge as one of its gems, for `--from`, carries all of them.
+
+The options weighed:
+
+- **The `kdl` gem,** chosen: maintained, its MIT license is the project's own, pinned in `Gemfile.lock` with its checksum, and the code Fledge adds is the line-keeping parser and three workarounds. Its price is the compile.
+- **A KDL 2 reader of Fledge's own,** which would need no compiler: lost to "reuse before you build" (CONTRIBUTING.md, "Writing code"). KDL 2's strings, raw and multi-line strings, numbers, comments, and line continuations would be some hundreds of lines Fledge carries for good, against the specification's own tests.
+- **YAML, which Ruby has,** lost before this: the redesigned interface is KDL.
+
+`Config::Document` loads the gem with the first `fledge.kdl` it reads, so a build of a project with none runs on Ruby's standard library alone, as Fledge's CI runs it in an old distribution's image with a Ruby that has no gems installed. That spares no compile: the gemspec's dependency is installed with Fledge either way.
+
+Revisit when a `kdl` release takes `bigdecimal` 4, which Ruby 4.1 has compiled already, or when the project decides that installing Fledge may not need a compiler.
+
+A project whose root has no `fledge.kdl` but a `fledge.yml`, the YAML file Fledge read before, is read from that file, through `Config::Yaml`, as the nodes `fledge.kdl` would hold; a root with both is refused, since one of them would be ignored.
 
 A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Two kinds of accessor shape how other parts read it:
 
@@ -71,10 +90,10 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 
 `App.at(path)` does what a developer means by "build this":
 
-- **The root** is the nearest folder at or above the path that holds a `Gemfile`, `gems.rb`, `fledge.yml`, or a gemspec, searching no higher than a folder with `.git`. A root at the home folder is refused, since the app would ship it whole.
+- **The root** is the nearest folder at or above the path that holds a `Gemfile`, `gems.rb`, `fledge.kdl`, or a gemspec, searching no higher than a folder with `.git`. A root at the home folder is refused, since the app would ship it whole.
 - **The gemspec,** when the root has exactly one, is loaded as Bundler loads it, after evaluating the Gemfile, for the defaults it gives: the name, version, authors, and executables. A gemspec with no Gemfile is refused, since Fledge ships only what Bundler locks.
-- **The programs** are the file given, or for a folder its `main.rb` or the gemspec's one executable, or every program `programs` lists when `fledge.yml` has them. A file `programs` lists builds that program alone.
-- **Names** come from `fledge.yml`, the gemspec, or the folder, camelized as Bundler names a gem's module, and are refused when some system's file names can't hold them.
+- **The programs** are the file given, or for a folder its `main.rb` or the gemspec's one executable, or every `program` node when `fledge.kdl` has them. A file a `program` node lists builds that program alone.
+- **Names** come from `fledge.kdl`, the gemspec, or the folder, camelized as Bundler names a gem's module, and are refused when some system's file names can't hold them.
 - **The main program** is the windowed one, or else the first. It gives the app its installers and, on macOS, its bundle.
 
 `App#entries` walks the project for Assembly, leaving out `NEVER_SHIPPED` (`.git`, `.bundle`, `vendor/bundle`, `vendor/cache`) and any folder a `CACHEDIR.TAG` marks, which is how earlier builds in `dist` stay out.
@@ -92,8 +111,10 @@ The CLI never takes a desktop platform from the developer: a build is always `Pl
 - **The Ruby a build runs on must be the runtime's minor version.** `CLI::Build` compares `RUBY_VERSION` with the runtime's before it resolves a gem: a lockfile resolved on another Ruby, or a gem compiled for one, would not match the app's.
 - **`--out` may not be the project.** The app copies the project, so an output inside it would copy earlier builds; `--out .` is refused, and `dist` is marked with a `CACHEDIR.TAG` so that it skips itself.
 - **Arguments are values.** Command classes copy `argv` before parsing, and never change the caller's.
+- **The `kdl` gem's nodes carry no line.** `Config::Document::Parser` subclasses the gem's parser and hands its grammar each name and string as a `String` that knows its line, as setdef's [CrossLint](https://github.com/setdef/CrossLint) does; [Proof](https://github.com/setdef/Proof) finds a node's line through the same private method. That method is the gem's, so the gemspec takes `kdl` 2.2's patch releases only, and a new minor version is a change to check here first.
+- **The `kdl` gem 2.2.0 gets three things wrong,** and `Config::Document` reads each as KDL 2 does: it refuses a space or a comment after a block's closing brace, so the parser drops that space before the end of the node; inside a block comment with no end its tokenizer reads past the end of the text for ever, so `Config::Document::Tokenizer` refuses a read more than a few characters past the end; and a string that a backslash ends the text in raises a `TypeError` of Ruby's, which the reader turns into a refusal at the last line. `test/config_document_test.rb` holds each.
 
 ## What this part doesn't do
 
 - Read any configuration file but the project's. Every other setting comes from an environment variable, and the Usage spec's `config` block lists the ones a developer sets: where runtimes come from and whether they are checked, the cache folder, Windows' signing command, and the Android SDK and NDK.
-- Prompt. Every input has a flag or a `fledge.yml` key, so a build runs the same in a terminal and in CI.
+- Prompt. Every input has a flag or a `fledge.kdl` node, so a build runs the same in a terminal and in CI.

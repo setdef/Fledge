@@ -37,7 +37,7 @@ class BuildFromTest < Minitest::Test
       Gemfile.lock
       assets
       assets/level.txt
-      fledge.yml
+      fledge.kdl
       main.rb
       vendor
       vendor/cache
@@ -82,7 +82,7 @@ class BuildFromTest < Minitest::Test
   def test_the_system_typelibs_the_gems_load_come_along_with_the_projects_own
     from = built_player
     File.write(File.join(from, "fledge.cfg"), "system_typelibs = GdkPixbuf-2.0 Gio-2.0\n", mode: "a")
-    game("linux:\n  system_typelibs: [Gtk-4.0, Gio-2.0]\n")
+    game("linux {\n    system-typelibs \"Gtk-4.0\" \"Gio-2.0\"\n}\n")
 
     _, err, status = build("--from", from, "game")
 
@@ -107,7 +107,7 @@ class BuildFromTest < Minitest::Test
     _, err, status = build("-o", "players", "player")
     assert_equal [0, ""], [status, err]
     from = File.join(@dir, "players", "Player-x86_64-linux")
-    game("kind: windowed\ninstallers: [deb]\nidentifier: com.example.Game\n")
+    game("kind windowed\ninstallers deb\nidentifier \"com.example.Game\"\n")
     bin = File.join(@dir, "bin")
     FileUtils.mkdir_p(bin)
     [dpkg_deb, tool("tar"), tool("gzip")].each { |path| File.symlink(path, File.join(bin, File.basename(path))) }
@@ -170,14 +170,14 @@ class BuildFromTest < Minitest::Test
   # desktop entry, icons, and the file types it defines are the new app's
   # alone.
   def test_the_new_app_has_its_own_identity_and_none_of_the_old_ones
-    FakeRuntime.icons(player("kind: windowed\nidentifier: com.example.Player\ninstallers: []\nicon: art\nfile_associations:\n" \
-      "  - name: Player save\n    extensions: [psave]\n    mime_types: [application/x-player-save]\n    defines_type: true\n"), "art")
+    FakeRuntime.icons(player("kind windowed\nidentifier \"com.example.Player\"\ninstallers\nicon art\n" \
+      "file-association \"Player save\" defines-type=#true {\n    extensions psave\n    mime-types \"application/x-player-save\"\n}\n"), "art")
     _, err, status = build("-o", "players", "player")
     assert_equal [0, ""], [status, err]
     from = File.join(@dir, "players", "Player-x86_64-linux")
     assert_path_exists File.join(from, "share/icons/hicolor/512x512/apps/com.example.Player.png")
     assert_path_exists File.join(from, "share/mime/packages/com.example.Player.xml")
-    game("kind: windowed\nidentifier: com.example.Game\ninstallers: []\n")
+    game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 
     _, err, status = build("--from", from, "game")
 
@@ -214,15 +214,15 @@ class BuildFromTest < Minitest::Test
     end
   end
 
-  # programs, linux, windows: visual_c_runtime, ios, and android change
-  # the runtime or the gems.
-  def test_fledge_yml_keys_that_change_the_runtime_or_gems_fail
+  # program nodes, system-libraries, visual-c-runtime, carried-libraries,
+  # ios, and android change the runtime or the gems.
+  def test_fledge_kdl_nodes_that_change_the_runtime_or_gems_fail
     from = built_player
     {
-      "programs:\n  - path: main.rb\n" => "programs",
-      "linux:\n  system_libraries: [libz.so.1]\n" => "linux: system_libraries",
-      "windows:\n  visual_c_runtime: central\n" => "windows: visual_c_runtime",
-      "macos:\n  carried_libraries: [libSDL3.0.dylib]\n" => "macos: carried_libraries",
+      "program \"main.rb\"\n" => "program nodes",
+      "linux {\n    system-libraries \"libz.so.1\"\n}\n" => "system-libraries",
+      "windows {\n    visual-c-runtime central\n}\n" => "visual-c-runtime",
+      "macos {\n    carried-libraries \"libSDL3.0.dylib\"\n}\n" => "carried-libraries",
     }.each do |config, key|
       FileUtils.rm_rf(File.join(@dir, "game"))
       game(config)
@@ -231,7 +231,7 @@ class BuildFromTest < Minitest::Test
 
       assert_equal [
         1,
-        "fledge build: #{File.join(@dir, 'game', 'fledge.yml')} has #{key}, which changes the runtime or the gems, " \
+        "fledge build: #{File.join(@dir, 'game', 'fledge.kdl')} has #{key}, which changes the runtime or the gems, " \
           "and --from keeps #{from}'s. Build this project with fledge build.\n",
 ], [status, err]
     end
@@ -322,15 +322,15 @@ class BuildFromTest < Minitest::Test
     end
   end
 
-  # build_tools: the app carries the runtime's tools, and
+  # build-tools: the app carries the runtime's tools, and
   # --from takes them from it when no runtime is at hand. The new app
-  # keeps them only when its own fledge.yml asks for them too; an app
+  # keeps them only when its own fledge.kdl asks for them too; an app
   # that does not ask carries none.
   def test_an_app_with_build_tools_carries_them_and_is_built_from_with_no_runtime
     FakeRuntime.write(@runtimes, Fledge::Platform.find(LINUX), extra: [Fledge::Entry.file("tools/appimage-runtime", "AppImage runtime", mode: 0o755)])
     refute_path_exists File.join(built_player, "tools")
     FileUtils.rm_rf(File.join(@dir, "player"))
-    from = built_player("build_tools: true\n")
+    from = built_player("build-tools #true\n")
     assert_equal ["appimage-runtime"], Dir.children(File.join(from, "tools"))
     game
 
@@ -340,7 +340,7 @@ class BuildFromTest < Minitest::Test
     folder = File.join(@dir, "dist", "Game-x86_64-linux")
     refute_path_exists File.join(folder, "tools")
     assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Game"))
-    File.write(File.join(@dir, "game", "fledge.yml"), "name: Game\nbuild_tools: true\n")
+    File.write(File.join(@dir, "game", "fledge.kdl"), "name Game\nbuild-tools #true\n")
 
     _, err, status = build("--from", from, "game", env: no_runtime)
 
@@ -351,7 +351,7 @@ class BuildFromTest < Minitest::Test
 
   # A program named as the tools folder would collide with it.
   def test_a_program_named_tools_collides_with_the_tools_it_carries
-    player("build_tools: true\nname: tools\n")
+    player("build-tools #true\nname tools\n")
     _, err, status = build("-o", "players", "player")
     assert_equal [1, "fledge build: an app named tools would collide with the tools it carries. Give it another name.\n"], [status, err]
   end
@@ -371,7 +371,7 @@ class BuildFromTest < Minitest::Test
     out, err, status = build("--from", from, "game", host: "x64-mingw-ucrt", env: { "XDG_CACHE_HOME" => cache })
 
     assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: --from takes a Windows app's launchers and rcedit from the tools folder of an app built with build_tools: true, " \
+    assert_equal "fledge build: --from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
       "which #{from} has not, or else from Fledge #{Fledge::VERSION}'s runtime for x64-mingw-ucrt, which this computer has not: " \
       "put #{Fledge::Runtimes.file_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
     refute_path_exists File.join(@dir, "dist", "Game-x64-mingw-ucrt")

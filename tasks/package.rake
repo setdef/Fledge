@@ -39,6 +39,16 @@ namespace :package do
     stray = spec.files.grep(%r{\A(?:test|tasks|docs?|examples|\.github)/})
     abort "❌ The gem packs development files: #{stray.join(', ')}" if stray.any?
 
+    # The gems the gemspec depends on, and those they depend on, as
+    # Gemfile.lock locks them: gem install --local takes each from the
+    # .gem file Bundler installed it from, copied into the folder it
+    # installs from, so the install needs no network and finds no other
+    # gem.
+    locked = Bundler.definition.specs.to_h { |locked_spec| [locked_spec.name, locked_spec] }
+    needed = spec.runtime_dependencies.map(&:name)
+    needed.each { |name| needed |= locked.fetch(name).runtime_dependencies.map(&:name) }
+    needed.each { |name| FileUtils.cp(locked.fetch(name).cache_file, work) }
+
     # gem build runs in the empty GEM_HOME too. Every gem command loads
     # the RubyGems plugins of the gem folders it can see, and Bundler
     # 4.0.20 rewrites a gem's plugin for whatever version of it Bundler
@@ -57,7 +67,7 @@ namespace :package do
         "BUNDLE_GEMFILE" => nil,
       }
       sh env, "gem", "build", File.join(root, "fledge.gemspec"), "--output", File.join(work, "fledge.gem"), chdir: root
-      sh env, "gem", "install", "--local", "--no-document", "--install-dir", home, File.join(work, "fledge.gem")
+      sh env, "gem", "install", "--local", "--no-document", "--install-dir", home, File.join(work, "fledge.gem"), chdir: work
 
       exe = File.join(home, "bin", "fledge")
       out, err, status = Open3.capture3(env, RbConfig.ruby, exe, "--version", chdir: work)

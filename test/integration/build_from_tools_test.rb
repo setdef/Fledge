@@ -23,8 +23,8 @@ class BuildFromToolsTest < Minitest::Test
   def test_on_macos_the_new_bundle_has_its_own_info_plist_and_seal
     skip "codesign and plutil are macOS's" unless RUBY_PLATFORM.include?("darwin")
     FakeRuntime.write(@runtimes, Fledge::Platform.find("arm64-darwin"), launcher: File.binread("/usr/bin/true"))
-    from = built_player("kind: windowed\nidentifier: com.example.Player\ninstallers: []\n", host: "arm64-darwin-25")
-    game("kind: windowed\nidentifier: com.example.Game\ninstallers: []\n")
+    from = built_player("kind windowed\nidentifier \"com.example.Player\"\ninstallers\n", host: "arm64-darwin-25")
+    game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 
     _, err, status = build("--from", File.join(from, "Player.app"), "game", host: "arm64-darwin-25")
 
@@ -44,7 +44,7 @@ class BuildFromToolsTest < Minitest::Test
   def test_on_macos_a_console_app_from_a_bundle_carries_none_of_its_signature
     skip "codesign is macOS's" unless RUBY_PLATFORM.include?("darwin")
     FakeRuntime.write(@runtimes, Fledge::Platform.find("arm64-darwin"), launcher: File.binread("/usr/bin/true"))
-    from = built_player("kind: windowed\nidentifier: com.example.Player\ninstallers: []\n", host: "arm64-darwin-25")
+    from = built_player("kind windowed\nidentifier \"com.example.Player\"\ninstallers\n", host: "arm64-darwin-25")
     game
     FileUtils.rm_f(File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::Platform.find("arm64-darwin"))))
 
@@ -61,9 +61,9 @@ class BuildFromToolsTest < Minitest::Test
   def test_on_windows_an_app_with_build_tools_is_built_from_with_no_runtime
     skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless Gem.win_platform? && FakeRuntime.windows
     host = Fledge::Platform.local.name
-    from = built_player("build_tools: true\n", host:)
+    from = built_player("build-tools #true\n", host:)
     assert_equal %w[launcher.exe launcherw.exe rcedit.exe], Dir.children(File.join(from, "tools")).sort
-    game("kind: windowed\nidentifier: com.example.Game\ninstallers: []\n")
+    game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 
     _, err, status = build("--from", from, "game", host:, env: no_runtime)
 

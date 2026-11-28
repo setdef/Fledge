@@ -81,9 +81,9 @@ class AppTest < Minitest::Test
     assert_equal "gems.rb", at(script).gemfile
   end
 
-  def test_a_fledge_yml_marks_a_root_and_may_name_the_app
+  def test_a_fledge_kdl_marks_a_root_and_may_name_the_app
     write("outer/Gemfile")
-    write("outer/inner/fledge.yml", "name: Inner Game\n")
+    write("outer/inner/fledge.kdl", "name \"Inner Game\"\n")
     script = write("outer/inner/main.rb")
 
     app = at(script)
@@ -179,17 +179,17 @@ class AppTest < Minitest::Test
   def test_names_no_system_can_hold_are_refused
     write("___/main.rb")
     error = assert_raises(Fledge::Error) { at(File.join(@dir, "___/main.rb")) }
-    assert_equal "The app's name, \"\", made from \"___\", is empty. Give the app a name in fledge.yml, such as name: MyCoolApp.",
+    assert_equal "The app's name, \"\", made from \"___\", is empty. Give the app a name in fledge.kdl, such as name \"Cool App\".",
       error.message
 
     write("con/main.rb")
     error = assert_raises(Fledge::Error) { at(File.join(@dir, "con/main.rb")) }
     assert_match(/\AThe app's name, "Con", made from "con", is a name Windows keeps for itself\./, error.message)
 
-    write("named/fledge.yml", "name: \"a:b\"\n")
+    write("named/fledge.kdl", "name \"a:b\"\n")
     error = assert_raises(Fledge::Error) { at(write("named/main.rb")) }
-    assert_equal "#{File.join(@dir, 'named', 'fledge.yml')} names the app \"a:b\", but that holds a character some systems' " \
-      "file names cannot. Give the app a name in fledge.yml, such as name: MyCoolApp.", error.message
+    assert_equal "#{File.join(@dir, 'named', 'fledge.kdl')} names the app \"a:b\", but that holds a character some systems' " \
+      "file names cannot. Give the app a name in fledge.kdl, such as name \"Cool App\".", error.message
   end
 
   def test_entries_leave_out_git_bundlers_own_folders_and_skipped_paths
@@ -224,17 +224,13 @@ class AppTest < Minitest::Test
   # windowed one, each with its own entry and identity, and the project's
   # version and publisher.
   def write_programs
-    write("game/fledge.yml", <<~YAML)
-      name: MyGame
-      version: "1.2.0"
-      publisher: Example
-      programs:
-        - path: bin/cli
-        - path: gui/main.rb
-          name: MyGame
-          kind: windowed
-          identifier: com.example.MyGame
-    YAML
+    write("game/fledge.kdl", <<~KDL)
+      name MyGame
+      version "1.2.0"
+      publisher Example
+      program "bin/cli"
+      program "gui/main.rb" name=MyGame kind=windowed identifier="com.example.MyGame"
+    KDL
     write("game/bin/cli")
     write("game/gui/main.rb")
     write("game/bin/protocol")
@@ -259,31 +255,31 @@ class AppTest < Minitest::Test
   # gui/main.rb is not "main". A console program keeps its file's name,
   # the command someone types.
   def test_a_windowed_program_with_no_name_takes_the_projects
-    write("my_game/fledge.yml", "programs:\n  - path: gui/main.rb\n    kind: windowed\n    identifier: com.example.MyGame\n  - path: bin/cli\n")
+    write("my_game/fledge.kdl", "program \"gui/main.rb\" kind=windowed identifier=\"com.example.MyGame\"\nprogram \"bin/cli\"\n")
     write("my_game/gui/main.rb")
     write("my_game/bin/cli")
     root = File.join(@dir, "my_game")
 
     assert_equal [%w[MyGame gui/main.rb], %w[cli bin/cli]], at(root).programs.map { |program| [program.name, program.entry] }
     assert_equal %w[MyGame MyGame], [at(root).identity.name, at(File.join(root, "gui/main.rb")).name]
-    write("my_game/fledge.yml", "name: My Game\nprograms:\n  - path: gui/main.rb\n    kind: windowed\n    identifier: com.example.MyGame\n")
+    write("my_game/fledge.kdl", "name \"My Game\"\nprogram \"gui/main.rb\" kind=windowed identifier=\"com.example.MyGame\"\n")
     assert_equal ["My Game", "My Game"], [at(root).main.name, at(File.join(root, "gui/main.rb")).name]
   end
 
   # The project's name, taken by the windowed program, still may not be
   # another program's, ignoring case.
   def test_a_windowed_program_named_for_the_project_may_not_share_a_name
-    write("cli/fledge.yml", "programs:\n  - path: gui.rb\n    kind: windowed\n    identifier: com.example.Cli\n  - path: bin/cli\n")
+    write("cli/fledge.kdl", "program \"gui.rb\" kind=windowed identifier=\"com.example.Cli\"\nprogram \"bin/cli\"\n")
     write("cli/gui.rb")
     write("cli/bin/cli")
 
     error = assert_raises(Fledge::Error) { at(File.join(@dir, "cli")) }
-    assert_equal "#{File.join(@dir, 'cli', 'fledge.yml')}: gui.rb and bin/cli are both named Cli; give each its own", error.message
+    assert_equal "#{File.join(@dir, 'cli', 'fledge.kdl')}: gui.rb and bin/cli are both named Cli; give each its own", error.message
   end
 
   # Without a windowed program, the first is the one a phone runs.
   def test_the_main_program_is_the_windowed_one_or_else_the_first
-    write("tools/fledge.yml", "programs:\n  - path: b.rb\n  - path: a.rb\n")
+    write("tools/fledge.kdl", "program \"b.rb\"\nprogram \"a.rb\"\n")
     write("tools/a.rb")
     write("tools/b.rb")
 
@@ -311,7 +307,7 @@ class AppTest < Minitest::Test
     root = write_programs
 
     error = assert_raises(Fledge::Error) { at(File.join(root, "bin/protocol")) }
-    assert_equal "#{File.join(root, 'bin/protocol')} is not one of the programs #{File.join(root, 'fledge.yml')} lists. " \
+    assert_equal "#{File.join(root, 'bin/protocol')} is not one of the programs #{File.join(root, 'fledge.kdl')} lists. " \
       "Build the project, or one of bin/cli, gui/main.rb.", error.message
   end
 
@@ -320,12 +316,12 @@ class AppTest < Minitest::Test
     File.delete(File.join(root, "bin/cli"))
 
     error = assert_raises(Fledge::Error) { at(root) }
-    assert_equal "#{File.join(root, 'fledge.yml')} lists the program bin/cli, but the project has no such file. " \
-      "List the program you run, such as path: bin/cli.", error.message
+    assert_equal "#{File.join(root, 'fledge.kdl')} lists the program bin/cli, but the project has no such file. " \
+      "Name the program you run, such as program \"bin/cli\".", error.message
   end
 
   def test_a_program_with_a_name_no_system_can_hold_is_refused
-    write("odd/fledge.yml", "programs:\n  - path: main.rb\n    name: con\n")
+    write("odd/fledge.kdl", "program \"main.rb\" name=con\n")
     write("odd/main.rb")
 
     error = assert_raises(Fledge::Error) { at(File.join(@dir, "odd")) }
@@ -333,7 +329,7 @@ class AppTest < Minitest::Test
   end
 
   def test_a_windowed_program_needs_an_identifier
-    write("win/fledge.yml", "programs:\n  - path: main.rb\n    kind: windowed\n")
+    write("win/fledge.kdl", "program \"main.rb\" kind=windowed\n")
     write("win/main.rb")
 
     error = assert_raises(Fledge::Error) { at(File.join(@dir, "win")) }

@@ -100,7 +100,7 @@
 #     the bundle before the archive is packed.
 #
 #     Each system's own tools do the work. macOS has them all (tar,
-#     plutil, codesign, ditto, hdiutil). Windows 10 and 11 have tar;
+#     plutil, codesign, ditto, hdiutil). Windows 11 has tar;
 #     the runtime brings rcedit, for a program's version information
 #     and icon, and NSIS, for a setup program; an MSIX package needs
 #     the Windows SDK's MakeAppx, on PATH or where the SDK installs it.
@@ -557,7 +557,7 @@
 #                        A windowed app's MSIX package for Windows, when
 #                        fledge.kdl lists msix, which the Windows SDK's
 #                        MakeAppx packs: the app's folder as a full-trust
-#                        desktop app for Windows 10 1809 and newer, with
+#                        desktop app for Windows 11 and newer, with
 #                        its logos and msix publisher=. Unsigned
 #                        unless --sign or --sign-command signs it, it
 #                        carries the OID that Add-AppxPackage

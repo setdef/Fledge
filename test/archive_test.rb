@@ -51,6 +51,10 @@ class ArchiveTest < Minitest::Test
 
   # A relative archive path names a file in the folder fledge build runs
   # in, wherever tar runs.
+  def test_the_message_for_a_computer_without_tar_names_windows_11_as_the_oldest_windows_with_one
+    assert_equal "Every macOS, Linux, and Windows 11 or newer has one; install tar.", Fledge::Archive::INSTALL
+  end
+
   def test_a_relative_archive_path_is_the_callers
     Dir.mktmpdir do |dir|
       Dir.chdir(dir) do

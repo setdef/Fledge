@@ -91,7 +91,7 @@ class MsixTest < Minitest::Test
     assert_equal ["My App", "Example, Inc.", "Says <hello> & more", "Assets\\StoreLogo.png"],
       %w[DisplayName PublisherDisplayName Description Logo].map { |key| first(document, "/m:Package/m:Properties/m:#{key}").text }
     family = first(document, "/m:Package/m:Dependencies/m:TargetDeviceFamily")
-    assert_equal %w[Windows.Desktop 10.0.17763.0 10.0.26100.0], %w[Name MinVersion MaxVersionTested].map { |key| family.attributes[key] }
+    assert_equal %w[Windows.Desktop 10.0.22000.0 10.0.26100.0], %w[Name MinVersion MaxVersionTested].map { |key| family.attributes[key] }
     assert_equal "runFullTrust", first(document, "/m:Package/m:Capabilities/rescap:Capability").attributes["Name"]
     assert_equal "en-us", first(document, "/m:Package/m:Resources/m:Resource").attributes["Language"]
     application = first(document, "/m:Package/m:Applications/m:Application")

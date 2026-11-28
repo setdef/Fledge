@@ -6,6 +6,9 @@
 #++
 
 require_relative "test_helper"
+require "fileutils"
+require "open3"
+require "tmpdir"
 require "yaml"
 
 # installed.yml, which runs on every published tag, installs Fledge as
@@ -39,9 +42,36 @@ class WorkflowInstalledTest < Minitest::Test
 
   def test_each_job_builds_hello_from_its_own_folder
     JOBS.each do |job|
-      build = steps(job).find { |run| run.match?(%r{cd "?\S*examples/hello"?\n\s*bundle exec fledge build }) }
+      build = steps(job).find { |run| run.match?(%r{cd "?\S*examples/hello"?\n\s*bundle exec fledge (build |"\$\{project\[@\]\}")}) }
 
       refute_nil build, "#{job} does not run fledge build in hello's folder"
+    end
+  end
+
+  # Fledge after 0.17.0 refuses `fledge build ios`, and a tag up to 0.17.0
+  # takes nothing else, so the tag's version says which command the step
+  # runs. Its error lines name the command that ran.
+  def test_the_phone_step_runs_the_command_the_installed_fledge_takes
+    {
+      "v0.9.0" => "build ios",
+      "v0.17.0" => "build ios",
+      "v0.17.1" => "ios project",
+      "v0.18.0" => "ios project",
+      "v0.100.0" => "ios project",
+    }.each do |tag, command|
+      output, status = run_phone_step(tag, fail: false)
+
+      assert_predicate status, :success?, output
+      assert_equal ["exec fledge #{command}"] * 2, output.lines.grep(/\Aexec fledge /).map { |line| line.split(" -o ").first }, tag
+    end
+  end
+
+  def test_the_phone_steps_error_lines_name_the_command_that_ran
+    { "v0.17.0" => "fledge build ios", "v0.18.0" => "fledge ios project" }.each do |tag, command|
+      output, status = run_phone_step(tag, fail: true)
+
+      refute_predicate status, :success?
+      assert_includes output, "::error::#{command} refused examples/hello", tag
     end
   end
 
@@ -89,6 +119,32 @@ class WorkflowInstalledTest < Minitest::Test
         %(mv "$folder/Gemfile.commit" "$folder/Gemfile"; }\n), "#{job} installs no commit"
     end
     assert_equal "${{ !inputs.commit }}", workflow.dig("jobs", "package-managers", "if"), "the recipes' job, which installs the tag, runs with a commit"
+  end
+
+  # The phone step's script, as YAML parsed it, run by bash with a stand-in
+  # for bundle that prints its arguments and says what the step greps for.
+  private def run_phone_step(tag, fail:)
+    script = steps("installed-mobile").find { |run| run.include?("Downloading fledge-runtime-") }
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p([File.join(dir, "bin"), File.join(dir, "work", "examples", "hello"), File.join(dir, "work", "test", "fixtures", "mobile_app"), File.join(dir, "temp", "dist"), File.join(dir, "temp", "project"), File.join(dir, "temp", "cache", "fledge", "runtimes")])
+      stub = File.join(dir, "bin", "bundle")
+      File.write(stub, <<~SH)
+        #!/bin/sh
+        echo "$@"
+        echo "Downloading fledge-runtime-x-ios.tar.gz" >&2
+        echo "https://github.com/setdef/Fledge/releases/download/$TAG" >&2
+        #{'exit 1' if fail}
+      SH
+      File.chmod(0o755, stub)
+      env = {
+        "TAG" => tag,
+        "PHONE" => "ios",
+        "GITHUB_WORKSPACE" => File.join(dir, "work"),
+        "RUNNER_TEMP" => File.join(dir, "temp"),
+        "PATH" => [File.join(dir, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR),
+      }
+      Open3.capture2e(env, "bash", "-e", "-c", script)
+    end
   end
 
   private def workflow

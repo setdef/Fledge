@@ -538,16 +538,23 @@ jobs:
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          # Fledge after 0.17.0 refuses fledge build PHONE; 0.17.0 and
+          # earlier take nothing else.
+          if ruby -e 'exit Gem::Version.new(ARGV[0]) > Gem::Version.new("0.17.0") ? 0 : 1' "${TAG#v}"; then
+            project=("$PHONE" project)
+          else
+            project=(build "$PHONE")
+          fi
           cd "$GITHUB_WORKSPACE/examples/hello"
-          bundle exec fledge build "$PHONE" -o "$RUNNER_TEMP/dist" 2>> "$RUNNER_TEMP/build.err" || {
+          bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/dist" 2>> "$RUNNER_TEMP/build.err" || {
             cat "$RUNNER_TEMP/build.err"
-            echo "::error::fledge build $PHONE refused examples/hello, whose Gemfile takes Fledge from $TAG as README.md's Installation says"
+            echo "::error::fledge ${project[*]} refused examples/hello, whose Gemfile takes Fledge from $TAG as README.md's Installation says"
             exit 1
           }
           cd "$RUNNER_TEMP/project"
-          bundle exec fledge build "$PHONE" -o "$RUNNER_TEMP/dist" "$GITHUB_WORKSPACE/test/fixtures/mobile_app" 2>> "$RUNNER_TEMP/build.err" || {
+          bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/dist" "$GITHUB_WORKSPACE/test/fixtures/mobile_app" 2>> "$RUNNER_TEMP/build.err" || {
             cat "$RUNNER_TEMP/build.err"
-            echo "::error::fledge build $PHONE, run from a Gemfile of Fledge's own, refused test/fixtures/mobile_app"
+            echo "::error::fledge ${project[*]}, run from a Gemfile of Fledge's own, refused test/fixtures/mobile_app"
             exit 1
           }
           cat "$RUNNER_TEMP/build.err"

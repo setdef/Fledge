@@ -52,21 +52,21 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
 
       assert_equal LINE, under_bundle_exec(project, env, File.join(dir, "ext")), "the premise: the gem loads both libraries from the folder"
 
-      listed = File.read(File.join(project, "fledge.yml"))
-      File.write(File.join(project, "fledge.yml"), listed.sub(/^macos:\n.*\n/, ""))
+      listed = File.read(File.join(project, "fledge.kdl"))
+      File.write(File.join(project, "fledge.kdl"), listed.sub(/^macos \{\n.*\n\}\n/, ""))
       _, err, status = build(project, File.join(dir, "refused"), env)
       assert_equal 1, status.exitstatus
       assert_includes err, "needs #{prefix}/lib/libgreet.1.dylib, which neither darwin"
       assert_includes err, "list it in fledge.kdl as macos { carried-libraries \"libgreet.1.dylib\" }"
 
-      File.write(File.join(project, "fledge.yml"), listed.sub("libgreet.1.dylib, libpunct.1.dylib", "libgreet.1.dylib"))
+      File.write(File.join(project, "fledge.kdl"), listed.sub("\"libgreet.1.dylib\" \"libpunct.1.dylib\"", "\"libgreet.1.dylib\""))
       _, err, status = build(project, File.join(dir, "refused"), env)
       assert_equal 1, status.exitstatus
       assert_includes err, "libgreet.1.dylib, which the app carries from #{File.realpath(prefix)}/lib/libgreet.1.dylib, needs " \
         "@rpath/libpunct.1.dylib, which is #{File.realpath(prefix)}/lib/libpunct.1.dylib on this computer"
       assert_includes err, "macos { carried-libraries \"libgreet.1.dylib\" \"libpunct.1.dylib\" }"
 
-      File.write(File.join(project, "fledge.yml"), listed)
+      File.write(File.join(project, "fledge.kdl"), listed)
       out_dir = File.join(dir, "dist")
       _, err, status = build(project, out_dir, env)
       assert_predicate status, :success?, err

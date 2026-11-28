@@ -1801,7 +1801,7 @@ jobs:
           bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/system_library
           unlisted="$RUNNER_TEMP/unlisted"
           cp -R test/fixtures/system_library "$unlisted"
-          sed -i '/^linux:/,$d' "$unlisted/fledge.yml"
+          sed -i '/^linux {/,$d' "$unlisted/fledge.kdl"
           status=0
           bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/unlisted-dist" "$unlisted" 2> "$RUNNER_TEMP/unlisted.err" || status=$?
           cat "$RUNNER_TEMP/unlisted.err"

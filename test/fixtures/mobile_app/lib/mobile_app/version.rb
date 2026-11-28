@@ -6,6 +6,6 @@
 #++
 
 module MobileApp
-  # The app's version, which fledge.yml leaves to the gemspec.
+  # The app's version, which fledge.kdl leaves to the gemspec.
   VERSION = "1.2.3"
 end

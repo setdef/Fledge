@@ -76,7 +76,7 @@ Expect "$windowedName.exe's FileDescription" (Get-Item -LiteralPath $windowed).V
 Expect "$consoleName.exe's FileDescription" (Get-Item -LiteralPath $console).VersionInfo.FileDescription $consoleName
 
 # One project and one Ruby: each file of either is in the folder once.
-foreach ($file in @('window.rb', 'shared_save.rb', 'fledge.yml', 'rbconfig.rb')) {
+foreach ($file in @('window.rb', 'shared_save.rb', 'fledge.kdl', 'rbconfig.rb')) {
   $count = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter $file).Count
   Expect "the copies of $file" $count 1
 }

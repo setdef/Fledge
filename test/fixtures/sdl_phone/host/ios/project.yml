@@ -6,7 +6,7 @@
 # xcodegen again, or change the project in Xcode. One app for iPhone and
 # iPad, iOS 15 and later, on arm64 devices and Apple silicon Simulators,
 # as Fledge's iOS runtime is, linking
-# FledgeRuby.xcframework, with the identity fledge.yml gives. Its Ruby
+# FledgeRuby.xcframework, with the identity fledge.kdl gives. Its Ruby
 # is the XCFramework slice's lib/ and libexec/, which the build phase
 # "Copy Ruby and the app" copies into the bundle's fledge/ folder for the
 # SDK it builds for, as CPython's iOS apps copy their slice's standard
@@ -17,7 +17,7 @@
 # choose your team under Signing & Capabilities to run it on a device.
 #
 # sdl_phone's copy,
-# which fledge.yml's ios host lays over
+# which fledge.kdl's ios host lays over
 # Fledge's, and in which fledge build fills the same marks. Ruby runs on
 # the main thread, inside SDL_RunApp, so the project asks the linker for
 # a 64 MB main thread stack, the stack Fledge's host gives the main

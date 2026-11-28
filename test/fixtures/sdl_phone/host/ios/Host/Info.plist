@@ -4,10 +4,10 @@
   SPDX-License-Identifier: MIT
 
   Written by fledge build. The name, identifier, and version
-  are the target's build settings, which fledge.yml gave.
+  are the target's build settings, which fledge.kdl gave.
 
   sdl_phone's copy,
-  which fledge.yml's ios host lays over
+  which fledge.kdl's ios host lays over
   Fledge's: the scene's delegate is SDL's SDLUIKitSceneDelegate, which
   SDL_RunApp in Host/main.m expects, in place of Fledge's SceneDelegate.
 -->

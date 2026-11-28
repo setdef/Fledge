@@ -67,7 +67,7 @@ esac
 [ -x "$console_program" ] || fail "$console is not executable after unpacking"
 
 # One project and one Ruby: each file of either is in the folder once.
-for file in window.rb shared_save.rb fledge.yml rbconfig.rb; do
+for file in window.rb shared_save.rb fledge.kdl rbconfig.rb; do
   count=$(find "$root" -name "$file" -type f | wc -l | tr -d ' ')
   [ "$count" = 1 ] || fail "the folder holds $count copies of $file, not one"
 done

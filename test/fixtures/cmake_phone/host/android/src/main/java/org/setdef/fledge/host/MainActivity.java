@@ -10,7 +10,7 @@ import org.setdef.fledge.FledgeRuby;
 
 /**
  * A host of the kind a framework that owns startup ships
- * (fledge.yml's android: host:): Fledge's own MainActivity,
+ * (fledge.kdl's android host): Fledge's own MainActivity,
  * but loading the native libraries a host may name, fledgeruby
  * and fledgeext, in a fixed list, as SDL's SDLActivity loads
  * the ones getLibraries() returns, whatever Fledge put inside

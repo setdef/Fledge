@@ -9,7 +9,7 @@
 #
 # Lota's games and Tokra's desktop apps open windows through a GUI
 # library. This app has none to open, since it is pure Ruby, but it ships
-# as a windowed app all the same (its fledge.yml says kind: windowed): an
+# as a windowed app all the same (its fledge.kdl says kind windowed): an
 # .app bundle on macOS, a program Windows starts without a console, and a
 # folder with a desktop entry on Linux, each with its name, icon, and
 # version. Delivery starts it the way a person would, by Finder's or
@@ -17,8 +17,8 @@
 # file instead.
 #
 # Given a path, it writes there, or into it when it is a folder, as an
-# app that opens folders would read them (its fledge.yml lists folders
-# under file_associations), as JSON, what it ran on, and lives for
+# app that opens folders would read them (its fledge.kdl gives folders
+# a file-association node), as JSON, what it ran on, and lives for
 # two seconds, as an app with a window would for at least that long,
 # which lets macOS's open -W see it running. It then prints a line
 # (which goes nowhere when no one captured its output, and must not fail
@@ -29,7 +29,7 @@
 # On Windows it also asks Windows, through Fiddle (one of Ruby's bundled
 # gems), whether it has a console, which a windowed app must not, and
 # what its AppUserModelID is, which Fledge's launcher sets from the
-# identifier in fledge.yml, and, installed from its MSIX package, the
+# identifier in fledge.kdl, and, installed from its MSIX package, the
 # package's full name, which says the app runs with the package's
 # identity. Run from an AppImage, it reports the name of
 # the folder the AppImage's runtime ran it from (APPDIR), which says

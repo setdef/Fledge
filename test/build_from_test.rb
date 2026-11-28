@@ -377,4 +377,21 @@ class BuildFromTest < Minitest::Test
       "put #{Fledge::Runtimes.file_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
     refute_path_exists File.join(@dir, "dist", "Game-x64-mingw-ucrt")
   end
+
+  # The runtime it asks for is the one the pins name.
+  def test_the_runtime_a_windows_build_from_asks_for_is_the_one_the_pins_name
+    from = File.join(@dir, "Player-x64-mingw-ucrt")
+    FileUtils.mkdir_p(File.join(from, "app"))
+    File.write(File.join(from, "Player.exe"), "MZ")
+    File.write(File.join(from, "fledge.cfg"),
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\nentry = main.rb\n")
+    game
+    pins = File.join(@dir, "SHA256SUMS")
+    File.write(pins, "#{'0' * 64}  fledge-runtime-9.9.9-x64-mingw-ucrt.tar.gz\n")
+
+    _, err, status = build("--from", from, "game", host: "x64-mingw-ucrt", env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") }, pins:)
+
+    assert_equal 1, status
+    assert_includes err, "put fledge-runtime-9.9.9-x64-mingw-ucrt.tar.gz in FLEDGE_RUNTIME_DIR or "
+  end
 end

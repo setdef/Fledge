@@ -1420,7 +1420,12 @@ jobs:
     needs: [changes, runtime, runtime-musl, runtime-mobile]
     permissions:
       contents: read
-      actions: read
+      # Only for ruby-spec.yml's keepalive job, which runs on that
+      # workflow's own schedule and not here. A called workflow can only
+      # lower the permissions its caller grants, so the caller grants the
+      # job's right; ruby-spec.yml's own permissions keep every other
+      # job at read.
+      actions: write
     uses: ./.github/workflows/ruby-spec.yml
     with:
       full: ${{ needs.changes.outputs.release == 'true' }}

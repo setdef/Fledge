@@ -70,6 +70,16 @@ class InstallersTest < Minitest::Test
     end
   end
 
+  # A refusal names the node as fledge.kdl spells it, with hyphens.
+  def test_a_missing_deb_changelog_is_named_as_fledge_kdl_spells_it
+    Dir.mktmpdir do |dir|
+      logged = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\nlinux {\n    deb-changelog \"CHANGELOG.md\"\n}\n")
+      error = assert_raises(Fledge::Error) { Fledge::Installers.write("deb", app: logged, folder: File.join(dir, "out"), platform: LINUX, tools: nil, glibc: "2.28") }
+
+      assert_equal "#{File.join(logged.root, 'fledge.kdl')}: linux: deb-changelog names CHANGELOG.md, which is not a file in #{logged.root}", error.message
+    end
+  end
+
   # An MSIX package needs the Windows SDK's MakeAppx and a publisher only
   # the developer can name, so it is asked for, and is for Windows.
   def test_an_msix_is_asked_for_and_is_for_windows

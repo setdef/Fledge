@@ -62,7 +62,7 @@ license-file "LICENSE.txt"
 - **`license-file`** is a file in the project, with `/` between folders. It may not leave the project (`..`) or name a folder.
 
 > [!WARNING]
-> A windowed app with no `identifier` fails to build, and so does a phone's app. fledge's message suggests one, made from the gemspec's GitHub homepage (`io.github.OWNER.App`) when there is one, or else `com.example.App`. Don't ship the `com.example` one: each system uses the identifier to tell your app from others, and it should not change once people have installed the app.
+> A windowed app with no `identifier` fails to build, and so does a phone's app. fledge's message suggests one, made from the gemspec's GitHub homepage (`io.github.OWNER.App`) when there is one, or else `com.example.App`. The suggestion is one every system takes: it keeps only the ASCII letters and digits of the owner and of the app's name, so `my-org` gives `io.github.myorg`, and it falls back to `com.example` for an owner that has none or starts with a digit. Don't ship the `com.example` one: each system uses the identifier to tell your app from others, and it should not change once people have installed the app.
 
 ### How each system reads the version
 

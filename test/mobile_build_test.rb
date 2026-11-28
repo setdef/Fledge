@@ -203,6 +203,40 @@ class MobileBuildTest < Minitest::Test
     assert_match(/an Android app needs an identifier, .* such as identifier "io\.github\.setdef\.MyApp"\n\z/, err)
   end
 
+  # The suggestion is what Android, iOS, and a Linux desktop all take: ASCII
+  # letters and digits, a letter first in each element.
+  def test_a_phones_identifier_suggestion_holds_only_what_every_system_takes
+    {
+      "my-app" => "com.example.myapp",
+      "my_app" => "com.example.myapp",
+      "Café Ünï" => "com.example.Cafn",
+      "2048" => "com.example.App2048",
+    }.each do |name, suggestion|
+      root = script_app("name #{name.inspect}\n")
+      _, err, status = build("android", root)
+      assert_equal 1, status
+      assert_match(/such as identifier #{Regexp.escape(suggestion.inspect)}\n\z/, err, name)
+    end
+  end
+
+  def test_a_phones_suggestion_drops_a_hyphen_from_the_github_owner
+    assert_match(/such as identifier "io\.github\.myorg\.MyApp"\n\z/, android_error_for_owner("my-org"))
+  end
+
+  def test_a_phones_suggestion_leaves_a_github_owner_that_starts_with_a_digit
+    assert_match(/such as identifier "com\.example\.MyApp"\n\z/, android_error_for_owner("1password"))
+  end
+
+  # What `fledge android project` prints for a gem whose gemspec's
+  # homepage is on GitHub under +owner+, with no identifier.
+  def android_error_for_owner(owner)
+    root = gem_project(dependencies: {}, locked: [], platforms: %w[ruby arm64-darwin x86_64-linux])
+    File.write(File.join(root, "fledge.kdl"), "")
+    gemspec = File.join(root, "my_app.gemspec")
+    File.write(gemspec, File.read(gemspec).sub("spec.summary", "spec.homepage = \"https://github.com/#{owner}/my_app\"\n  spec.summary"))
+    build("android", File.join(root, "exe/my_app"))[1]
+  end
+
   def test_android_refuses_an_identifier_it_cannot_take
     root = script_app("identifier \"com.example.my-app.2d\"\n")
 

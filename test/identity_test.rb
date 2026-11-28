@@ -54,6 +54,31 @@ class IdentityTest < Minitest::Test
     assert_predicate windowed, :windowed?
   end
 
+  # Android, iOS, and a Linux desktop entry each refuse what another takes
+  # (Android no hyphen, iOS no underscore, freedesktop no digit first), so
+  # the suggestion holds only what all take: ASCII letters and digits in
+  # each element, a letter first.
+  def test_the_suggestion_holds_only_what_every_system_takes
+    {
+      ["Hello World", nil] => "com.example.HelloWorld",
+      ["my-app", nil] => "com.example.myapp",
+      ["my_app", nil] => "com.example.myapp",
+      ["Café Ünï", nil] => "com.example.Cafn",
+      ["2048", nil] => "com.example.App2048",
+      ["!!!", nil] => "com.example.MyCoolApp",
+      ["MyApp", "my-org"] => "io.github.myorg.MyApp",
+      ["my-app", "my-org"] => "io.github.myorg.myapp",
+      ["MyApp", "1password"] => "com.example.MyApp",
+      ["MyApp", "-"] => "com.example.MyApp",
+    }.each do |(name, owner), suggestion|
+      homepage = owner && "https://github.com/#{owner}/my_cool_app"
+      error = assert_raises(Fledge::Error) do
+        Fledge::Identity.from(config: config(kind: "windowed"), gemspec: gemspec(homepage:), name:, root: "/x")
+      end
+      assert_match(/such as identifier #{Regexp.escape(suggestion.inspect)}\z/, error.message, "name #{name.inspect}, owner #{owner.inspect}")
+    end
+  end
+
   # The icon names its files without an extension, from the project's
   # root, as Briefcase's does; each platform's build takes its own file,
   # and one that is missing says how to make it.

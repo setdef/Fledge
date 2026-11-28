@@ -75,7 +75,7 @@ bundle exec fledge ios project ~/Fledge/examples/lota_pop
 bundle exec fledge android project ~/Fledge/examples/lota_pop
 ```
 
-Lota's phone engines come prebuilt with its release, and the source gem pins them, so a phone build compiles no SDL3 and none of LÖVE. The gem pins Lota's extension prebuilt too, but only for the phone Ruby of one Fledge release (v0.16.0 for Lota 0.8.0). Under any other phone Ruby, such as the one a build of this checkout uses, the build stops and asks for Rice, the C++ library that Lota's extension compiles with, and for CMake on your `PATH`. The phone script of `.github/scripts/lota-pop.sh` unpacks Rice 4.12.0, which Lota pins, into `vendor/cache`, which `fledge android project` never puts in the app. Name it in the gem's build option:
+Lota's phone engines come prebuilt with its release, and the source gem pins them, so a phone build compiles no SDL3 and none of LÖVE. The gem pins Lota's extension prebuilt too, but only for the phone Ruby of one Fledge release (v0.16.0 for Lota 0.8.0). Under any other phone Ruby, such as the one a build of this checkout uses, the build stops and asks for Rice, the C++ library that Lota's extension compiles with, and for CMake on your `PATH`. The phone script of `.github/scripts/lota-pop.sh` unpacks Rice 4.12.0, which Lota pins, into `vendor/cache`, which `fledge ios project` and `fledge android project` never put in the app. Name it in the gem's build option:
 
 ```sh
 export BUNDLE_BUILD__LOTA="--with-rice-dir=$HOME/Fledge/examples/lota_pop/vendor/cache/rice-4.12.0"

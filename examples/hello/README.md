@@ -6,14 +6,14 @@
 
 The smallest app Fledge builds: one `main.rb` that greets you and exits.
 
-Before you ship a real program, you want to see the whole road once: a script you run with `ruby main.rb`, turned into an app that runs on a computer with no Ruby, and on a phone. Hello is that script, with nothing else in the way. It has no `Gemfile` and no gems, only a `fledge.yml` of one line, so whatever goes wrong while you try it is about Fledge and your computer, not about the app.
+Before you ship a real program, you want to see the whole road once: a script you run with `ruby main.rb`, turned into an app that runs on a computer with no Ruby, and on a phone. Hello is that script, with nothing else in the way. It has no `Gemfile` and no gems, only a `fledge.kdl` of one line, so whatever goes wrong while you try it is about Fledge and your computer, not about the app.
 
 ## What it shows
 
 - **A lone script.** Hello is a `main.rb` with no `Gemfile` or gemspec. Fledge builds `main.rb` when a folder names no other program.
-- **A project's root.** Fledge ships the program's project: the nearest folder, from the program's up, with a `Gemfile`, `gems.rb`, a gemspec, or a `fledge.yml`. Hello sits inside Fledge's own repository, under Fledge's `Gemfile`, so its `fledge.yml` is what makes `examples/hello` the project, and keeps the rest of Fledge's repository out of the app. Everything in that folder ships, in the app's `app/`, this README too.
-- **A name from the folder.** `fledge.yml` gives no `name`, so the app is named for its folder, camelized: `hello` becomes `Hello`.
-- **An identifier, for a phone.** `fledge.yml`'s one key, `identifier: com.setdef.fledge.Hello`, is what iOS and Android know the app by. A desktop's console app needs none; a phone's project does.
+- **A project's root.** Fledge ships the program's project: the nearest folder, from the program's up, with a `Gemfile`, `gems.rb`, a gemspec, or a `fledge.kdl`. Hello sits inside Fledge's own repository, under Fledge's `Gemfile`, so its `fledge.kdl` is what makes `examples/hello` the project, and keeps the rest of Fledge's repository out of the app. Everything in that folder ships, in the app's `app/`, this README too.
+- **A name from the folder.** `fledge.kdl` gives no `name`, so the app is named for its folder, camelized: `hello` becomes `Hello`.
+- **An identifier, for a phone.** `fledge.kdl`'s one node, `identifier "com.setdef.fledge.Hello"`, is what iOS and Android know the app by. A desktop's console app needs none; a phone's project does.
 - **Ruby's own extensions.** `main.rb` sends its line through `JSON`, a C extension of Ruby's standard library, so the line prints only when the app's Ruby loads its extensions.
 - **An exit status.** `main.rb` exits with the number you pass it, and the app exits with the same status, as `ruby main.rb` does.
 
@@ -82,13 +82,13 @@ Open `dist/Hello-ios/Hello.xcodeproj` in Xcode, or run `./gradlew assembleDebug`
 ## Read the code
 
 - [`main.rb`](main.rb): the four lines that run, and a comment on why each is there.
-- [`fledge.yml`](fledge.yml): the one key, and why the file is there at all.
+- [`fledge.kdl`](fledge.kdl): the one node, and why the file is there at all.
 
 ## Use this example if you need to
 
 - See Fledge build an app before you point it at your own program.
 - Build a lone script that has no `Gemfile`.
 - Check that a computer has what `fledge build` needs, or that a phone's tools write and build Fledge's project.
-- Start a new app from nothing: copy this folder, give `fledge.yml` your own `name` and `identifier`, and add a `Gemfile` when you need a gem.
+- Start a new app from nothing: copy this folder, give `fledge.kdl` your own `name` and `identifier`, and add a `Gemfile` when you need a gem.
 
 [Read the source code →](main.rb)

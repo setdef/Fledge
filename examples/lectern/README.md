@@ -70,7 +70,7 @@ That writes `dist/Lectern-PLATFORM.tar.gz`, or `.zip` on Windows. Unpack it, and
 - [`lib/lectern/table_layout.rb`](lib/lectern/table_layout.rb): a table's columns, narrowed from the widest first, and never below a word that would then be cut.
 - [`lib/lectern/highlight.rb`](lib/lectern/highlight.rb): Rouge's tokens, in the sixteen colors every terminal has, so that a person's palette decides how they look.
 - [`lib/lectern/pager.rb`](lib/lectern/pager.rb): the pager, on the terminal's alternate screen.
-- [`fledge.yml`](fledge.yml): why Lectern is a console app.
+- [`fledge.kdl`](fledge.kdl): why Lectern is a console app.
 
 ```ruby
 # The sample code block of this page, which Lectern draws in color.

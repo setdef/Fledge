@@ -9,7 +9,7 @@
 # SHA-256 pinned here (the release's SHA256SUMS, and the project's
 # Gemfile.lock holds the same), and, for a phone, unpacks the host
 # Lota's source gem carries, the startup files SDL3 needs, into the
-# project's host folder, where its fledge.yml names it, and the Rice
+# project's host folder, where its fledge.kdl names it, and the Rice
 # gem, which a phone's build compiles Lota's extension with when its
 # phone Ruby is not the one Lota's release built the extension against
 # (README.md, "Build it with Fledge").

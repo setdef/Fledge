@@ -192,9 +192,10 @@ class LecternIntegrationTest < Minitest::Test
     end
 
     Dir.mktmpdir do |dir|
-      out, err, status = Bundler.with_unbundled_env do
-        Open3.capture3({ "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, RbConfig.ruby, "-I", File.join(ROOT, "lib"), File.join(ROOT, "exe/fledge"), "build", "-o", dir, EXAMPLE)
-      end
+      # fledge runs under Fledge's own bundle, as bundle exec fledge does,
+      # which has the kdl gem it reads Lectern's fledge.kdl with.
+      out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, RbConfig.ruby, "-I", File.join(ROOT, "lib"),
+        File.join(ROOT, "exe/fledge"), "build", "-o", dir, EXAMPLE)
       assert_predicate status, :success?, err
 
       readme = File.join(EXAMPLE, "README.md")

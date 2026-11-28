@@ -7,8 +7,8 @@
 
 # Markdown to HTML's windowless program, a droplet: it writes the HTML
 # page of each Markdown file it is given beside the file. Dropped files
-# and opened files reach it in ARGV, since fledge.yml lists Markdown
-# under file_associations. It tells only what it could not do, by a
+# and opened files reach it in ARGV, since fledge.kdl gives Markdown a
+# file-association node. It tells only what it could not do, by a
 # notification or a message box (MarkdownToHtml::Notice); started with
 # no file, from a menu or the Dock, it says how to use it.
 #

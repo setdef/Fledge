@@ -23,7 +23,7 @@ require_relative "mobile_parity"
 #   ruby tasks/release_examples.rb names
 #
 # A file is named <tt>fledge-example-NAME-VERSION-PLATFORM.EXTENSION</tt>:
-# NAME is the app's name as <tt>fledge.yml</tt> gives it, in lowercase
+# NAME is the app's name as <tt>fledge.kdl</tt> gives it, in lowercase
 # letters, digits and hyphens, since GitHub turns a space in an asset's
 # name into a period; VERSION is Fledge's, the release's. An Android app
 # is a <tt>.apk</tt> on the platform +android+; an iOS app is its Xcode
@@ -64,7 +64,7 @@ module ReleaseExamples
   # examples/ (test/release_examples_test.rb).
   LEFT_OUT = {
     "libui_app" => {
-      "x64-mingw-ucrt" => "Focus Timer's app there carries Microsoft's Visual C++ runtime (fledge.yml's windows: visual_c_runtime: local), " \
+      "x64-mingw-ucrt" => "Focus Timer's app there carries Microsoft's Visual C++ runtime (fledge.kdl's windows { visual-c-runtime local }), " \
         "which nothing setdef publishes may carry, so ci.yml builds it outside dist and uploads none of it",
     },
   }.freeze
@@ -72,7 +72,7 @@ module ReleaseExamples
   # The files of the desktop examples on +platform+, each as the pair of
   # the name CI's Build job leaves it under in +dist+ and the name the
   # release gives it: an archive, and every installer the example's
-  # <tt>fledge.yml</tt> lists for the platform (Fledge::Installers).
+  # <tt>fledge.kdl</tt> lists for the platform (Fledge::Installers).
   def self.desktop(platform, version: Fledge::VERSION, root: ROOT)
     platform = Fledge::Platform.find(platform)
     carried = DESKTOP.reject { |folder| NOT_BUILT_ON.fetch(folder, []).include?(platform.name) || LEFT_OUT.fetch(folder, {}).key?(platform.name) }

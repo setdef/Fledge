@@ -7,8 +7,8 @@
 
 require_relative "test_helper"
 
-# What examples/basket tells each system about itself: its fledge.yml
-# keys, and the icon files that fledge.yml's icon key points to, each the
+# What examples/basket tells each system about itself: its fledge.kdl
+# nodes, and the icon files that fledge.kdl's icon node points to, each the
 # size in its file name, so that every build of Basket, for a phone or a
 # desktop, has an icon and the fields a developer sees.
 class BasketIdentityTest < Minitest::Test

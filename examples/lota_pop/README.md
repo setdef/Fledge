@@ -12,9 +12,9 @@ Lota (github.com/setdef/Lota) is a Ruby library for 2D games, built on the engin
 
 - **A game that is only Ruby.** [`game/main.rb`](game/main.rb) draws circles and reads clicks, and [`game/conf.rb`](game/conf.rb) names the window. [`main.rb`](main.rb) starts the game as Lota's own fuser does. No file in the folder is C, Objective-C, Swift, Java, or Kotlin.
 - **A gem that is not on RubyGems.org.** Lota publishes its gems with each release on GitHub. The `Gemfile` asks for `lota` at one version, and the build takes the gem from `vendor/cache`, checked against the SHA-256 in `Gemfile.lock` ([Ship gems from private servers, git, and folders](../../docs/how-to/gem-sources.md)).
-- **A framework's own host on a phone.** SDL3 owns a phone's screen and starts the app its own way, so Lota brings the startup files that run Ruby inside SDL. `fledge.yml`'s `ios: host:` and `android: host:` name the folder, and `fledge build` lays those files over the project it writes ([Change the host](../../docs/how-to/phones.md#change-the-host)). You do not write them: they come in Lota's gem.
+- **A framework's own host on a phone.** SDL3 owns a phone's screen and starts the app its own way, so Lota brings the startup files that run Ruby inside SDL. `fledge.kdl`'s `ios` and `android` nodes name the folder with `host`, and `fledge build` lays those files over the project it writes ([Change the host](../../docs/how-to/phones.md#change-the-host)). You do not write them: they come in Lota's gem.
 - **A game that says it is running.** Each dot that appears prints a line on standard error, such as `Pop: 3 dots, 0 popped`, which a phone's system log shows, since a phone gives an app no environment variable to end it with. The score line on standard output is the one a desktop's check reads.
-- **A windowed app.** `kind: windowed` in `fledge.yml` makes a double-clickable app on each desktop, with no console.
+- **A windowed app.** `kind windowed` in `fledge.kdl` makes a double-clickable app on each desktop, with no console.
 
 ## Get Lota's gems
 
@@ -89,11 +89,11 @@ Run `./gradlew assembleDebug` in `dist/Pop-android` to build the Android app. Lo
 - [`game/main.rb`](game/main.rb): the dots, the score, and the click.
 - [`game/conf.rb`](game/conf.rb): the window's title and size.
 - [`main.rb`](main.rb): the three lines that start the game.
-- [`fledge.yml`](fledge.yml): the app's name and identifier, and the two hosts.
+- [`fledge.kdl`](fledge.kdl): the app's name and identifier, and the two hosts.
 
 ## Use this example if you need to
 
-- Start a Lota game that ships through Fledge: copy this folder, give `fledge.yml` your own `name` and `identifier`, and replace `game/`.
+- Start a Lota game that ships through Fledge: copy this folder, give `fledge.kdl` your own `name` and `identifier`, and replace `game/`.
 - See how a gem that is not on RubyGems.org, and a framework that brings its own phone host, go through `fledge build`.
 
 [Read the source code →](game/main.rb)

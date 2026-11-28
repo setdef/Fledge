@@ -88,7 +88,7 @@ On each system the same command builds that system's app, once a compiler is the
 
 - [`main.rb`](main.rb): the whole server. The settings at its top say why Drop listens where it does, asks for a password, and refuses other sites' forms. `keep` names an upload safely on any system, and numbers it beside a file of the same name, as a browser numbers a download.
 - [`views/layout.erb`](views/layout.erb) and [`views/index.erb`](views/index.erb): the one page, a form to send files and a list to take them, which follows the device's light or dark setting.
-- [`fledge.yml`](fledge.yml): why Drop is a console app.
+- [`fledge.kdl`](fledge.kdl): why Drop is a console app.
 
 ## Use this example if you need to
 

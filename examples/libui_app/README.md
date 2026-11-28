@@ -6,13 +6,13 @@
 
 A work timer in a window, drawn by the operating system's own toolkit through the [LibUI](https://github.com/kojix2/LibUI) gem, shipped as an installer for each desktop.
 
-A program that opens a window is where shipping Ruby hurts most. The person who double-clicks it expects an icon in the Dock or the Start menu, an installer, and a name and version where the system shows them, and a GUI gem brings a compiled library that has to load on a computer that never saw your development machine. Focus Timer is such a program: it counts down a stretch of focused work, then a break, then work again, with a progress bar, a Start and Pause button, a Timer menu, and a settings window. Its `fledge.yml` says everything the systems ask of a windowed app.
+A program that opens a window is where shipping Ruby hurts most. The person who double-clicks it expects an icon in the Dock or the Start menu, an installer, and a name and version where the system shows them, and a GUI gem brings a compiled library that has to load on a computer that never saw your development machine. Focus Timer is such a program: it counts down a stretch of focused work, then a break, then work again, with a progress bar, a Start and Pause button, a Timer menu, and a settings window. Its `fledge.kdl` says everything the systems ask of a windowed app.
 
 ## What it shows
 
-- **A windowed app.** `kind: windowed` makes a `.app` bundle on macOS, a program Windows starts without a console, and a folder with a desktop entry and icons on Linux.
+- **A windowed app.** `kind windowed` makes a `.app` bundle on macOS, a program Windows starts without a console, and a folder with a desktop entry and icons on Linux.
 - **Identity.** `name`, `identifier`, `version`, `publisher`, `copyright`, `description`, `long_description`, and `homepage`, each where its system shows it, and `license_file`, which the Windows setup program shows before it installs.
-- **Icons.** `icon: icons/icon` names `icons/icon.icns` for macOS, `icons/icon.ico` for Windows, and `icons/icon-16.png` to `icons/icon-512.png` for Linux.
+- **Icons.** `icon "icons/icon"` names `icons/icon.icns` for macOS, `icons/icon.ico` for Windows, and `icons/icon-16.png` to `icons/icon-512.png` for Linux.
 - **Installers.** `installers: [dmg, nsis, appimage]` asks for a disk image, a setup program, and an AppImage beside each archive.
 - **A gem that carries a library.** LibUI's builds for each platform carry libui-ng's shared library, and its `Gemfile.lock` locks the four platforms those builds exist for: `arm64-darwin`, `x86_64-linux`, `aarch64-linux`, and `x64-mingw-ucrt`.
 - **Libraries the desktop provides.** On Linux, libui-ng links GTK 3, Pango, Cairo, and GDK, which no gem carries, so `linux: system_libraries` names them as the distribution's ([Ship gems with C extensions](../../docs/how-to/native-gems.md#linux-libraries-from-the-distribution)).
@@ -89,7 +89,7 @@ Those four platforms are the ones LibUI has a build for, so Focus Timer builds o
 
 - [`main.rb`](main.rb): the window, the menu, and the settings form, made with LibUI's calls, and the one-second tick that drives the clock. libui-ng's menus must exist before its first window, and every control must be destroyed before the app ends, or on Windows libui-ng exits with status 3; the comments say where each of those happens.
 - [`timer.rb`](timer.rb): the clock, with no window.
-- [`fledge.yml`](fledge.yml): every key a windowed app shows its systems, and why the Linux and Windows keys are there.
+- [`fledge.kdl`](fledge.kdl): every node a windowed app shows its systems, and why the `linux` and `windows` nodes are there.
 - [`Gemfile`](Gemfile) and [`Gemfile.lock`](Gemfile.lock): one gem, locked for the four platforms it has a build for.
 
 ## Use this example if you need to

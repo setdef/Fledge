@@ -8,7 +8,7 @@
 # Draws Basket's icon again from its masters, icon.svg (for 64 pixels and
 # up) and icon-small.svg (for under 64 pixels: a thicker handle, one fruit,
 # and one band of weave, which still read at 16 pixels), into every file
-# that fledge.yml's `icon: icons/icon` asks for, on a Mac, with the tools
+# that fledge.kdl's `icon "icons/icon"` asks for, on a Mac, with the tools
 # macOS ships: qlmanage, which draws the SVG, sips, and iconutil, which
 # writes the .icns. Run it from any folder:
 #

@@ -151,7 +151,7 @@ function ProgId([string] $extension) {
   "$readable.$($hash.Substring(0, 10))"
 }
 
-# Markdown files, in fledge.yml's file_associations: each extension's
+# Markdown files, in fledge.kdl's file-association: each extension's
 # "Open with" list names one ProgID, the app's for that extension, named
 # for the entry that lists it, whose open command passes the path as the
 # program's one argument, and the extension's default is left alone.

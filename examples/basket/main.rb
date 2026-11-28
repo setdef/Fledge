@@ -20,7 +20,7 @@
 # lib/basket/winui.rb, Basket's calls into the Windows Runtime over
 # Fiddle. The app's Ruby
 # runs on the main thread, where those widgets are made, as under ruby
-# main.rb, and fledge.yml says kind: windowed, so on Windows it runs
+# main.rb, and fledge.kdl says kind windowed, so on Windows it runs
 # without a console.
 
 require_relative "lib/basket/data_folder"

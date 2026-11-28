@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # The program of the app the ruby/spec comparison builds
 # (tasks/ruby_spec.rb), and of the project stock Ruby runs as ruby
 # main.rb: it runs ruby/spec with MSpec in its own process, as mspec-run

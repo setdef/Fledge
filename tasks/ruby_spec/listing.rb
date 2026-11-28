@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class RubySpec
   # The examples a run of mspec-run counted, as listing_config.rb prints
   # them after the totals, and the comparison of two runs' lists: each

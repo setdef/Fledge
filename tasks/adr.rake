@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 namespace :adr do
   desc "Print each ADR's title, problem, decision drivers, and chosen option"
   task :digest do

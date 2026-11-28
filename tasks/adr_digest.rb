@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # One ADR, read for its title, its problem, its decision drivers, and the
 # option it chose, so the whole log can be read the way a review board
 # reads it: does each problem, with its drivers, lead to that choice?

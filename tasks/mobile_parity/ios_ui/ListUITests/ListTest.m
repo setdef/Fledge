@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-// SPDX-License-Identifier: MIT
-//
 // What a person does with a list app the mobile parity check runs in
 // the iOS Simulator (tasks/mobile_parity/ios.rb): XCTest, Apple's own
 // UI testing, types the item FLEDGE_ITEM into the app's text field and

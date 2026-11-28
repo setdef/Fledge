@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 class RubySpec
   # What mspec-run reports, read, and compared between stock Ruby and a
   # built app: every example that fails on one side only, and whether

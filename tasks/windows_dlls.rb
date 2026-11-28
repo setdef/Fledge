@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 require "digest"
 
 # Writes lib/fledge/linkage/windows.yml, the DLLs every Windows a Fledge

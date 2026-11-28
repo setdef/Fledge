@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#
 # XcodeGen's description of the mobile parity check's UI test
 # (tasks/mobile_parity/ios.rb, IOS#ui_tests): a UI testing bundle,
 # ListUITests/ListTest.m, that drives an app the check built and

@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Writes a release commit's changes, for a release made with nobody in
 # it:
 # the next version, chosen from what CHANGELOG.md has under

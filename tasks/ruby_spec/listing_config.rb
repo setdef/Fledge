@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # MSpec's configuration for listing the examples a ruby/spec run ran,
 # which mspec-run loads with -B on the desktop, and which
 # phone_config.rb requires on a phone, in the app and in stock Ruby

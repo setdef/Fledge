@@ -6,7 +6,7 @@ version = 1
 # It aggregates with what a file says itself, so a file that has only a
 # snippet of ported code is still MIT apart from the snippet.
 [[annotations]]
-path = ['lib/**', 'sig/**']
+path = ['lib/**', 'sig/**', 'tasks/**']
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
 SPDX-License-Identifier = "MIT"

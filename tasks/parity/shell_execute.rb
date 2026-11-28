@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Starts a program as Explorer starts one a person double-clicks: with
 # ShellExecuteExW, from the program's own folder, then waits for it and
 # exits with its status. The windowed parity check

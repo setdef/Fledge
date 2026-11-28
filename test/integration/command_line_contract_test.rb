@@ -27,7 +27,7 @@ class CommandLineContractTest < Minitest::Test
   SPEC = CommandLineContract::Spec.load
   CASES = CommandLineContract::Cases.new(SPEC).all
   USAGE = CommandLineContract::Usage.new(SPEC).outcomes(CASES)
-  EXCEPTIONS = CommandLineContract::Exceptions.new(SPEC)
+  EXCEPTIONS = CommandLineContract::Exceptions.new
   DIFFERENCES = begin
     parsed = CommandLineContract::Parsed.new
     CASES.zip(USAGE).filter_map do |argv, usage|

@@ -96,6 +96,15 @@ class BuildCommandTest < Minitest::Test
     assert_equal "elsewhere/Hello-x86_64-linux.tar.gz\n", out
   end
 
+  # A separate value that starts with a dash is the next flag with its
+  # value missing, so a value that starts with one is written after =.
+  def test_a_value_that_starts_with_a_dash_is_written_after_the_equals
+    options = Fledge::CLI::Build::Options.parse(%w[--out=./-x --sign=-me --notarize=-p --from=-app hello])
+
+    assert_equal ["./-x", "-me", "-p", "-app", "hello"], [options.out, options.sign, options.notarize, options.from, options.path]
+    assert_equal "-c", Fledge::CLI::Build::Options.parse(%w[--sign-command=-c]).sign_command
+  end
+
   # --sign names the identity a desktop build signs with.
   def test_sign_takes_an_identity_in_either_form
     assert_equal "Developer ID Application: Example", Fledge::CLI::Build::Options.parse(["--sign", "Developer ID Application: Example", "hello"]).sign
@@ -209,6 +218,12 @@ class BuildCommandTest < Minitest::Test
       %w[--target=x64-mingw-ucrt hello] => "--target is gone: a build is for this computer. Build each platform's app on that platform.",
       %w[--out] => "--out needs a DIR",
       %w[--out=] => "--out needs a DIR",
+      %w[--out --sign x] => "--out needs a DIR, but the next word, '--sign', starts with a dash; write a value that starts with a dash as --out=VALUE",
+      %w[-o --] => "-o needs a DIR, but the next word, '--', starts with a dash; write a value that starts with a dash as --out=VALUE",
+      %w[--sign -x] => "--sign needs an IDENTITY, but the next word, '-x', starts with a dash; write a value that starts with a dash as --sign=VALUE",
+      %w[--sign-command --out] => "--sign-command needs a COMMAND, but the next word, '--out', starts with a dash; write a value that starts with a dash as --sign-command=VALUE",
+      %w[--sign me --notarize --from] => "--notarize needs a PROFILE, but the next word, '--from', starts with a dash; write a value that starts with a dash as --notarize=VALUE",
+      %w[--from -o] => "--from needs an APP, but the next word, '-o', starts with a dash; write a value that starts with a dash as --from=VALUE",
       %w[--frobnicate hello] => "unrecognized option '--frobnicate'",
       %w[hello other] => "takes one PATH, but got 'hello' and 'other'",
       %w[--sign] => "--sign needs an IDENTITY",

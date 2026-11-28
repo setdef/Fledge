@@ -192,16 +192,8 @@ module CommandLineContract
 
   # What the contract lets differ.
   class Exceptions
-    # The switches of every flag of the spec, which all take a value.
-    def initialize(spec)
-      switches = spec.root.all.flat_map(&:flags).flat_map(&:switches).uniq
+    def initialize
       @list = [
-        Known.new(
-          "a flag followed by a word that starts with a dash: usage reads a missing value, and Fledge, as getopt does, takes the word as the value",
-          lambda { |argv, usage, fledge|
-            usage.kind == :refused && fledge.kind == :accepted && argv.each_cons(2).any? { |before, word| switches.include?(before) && word.match?(/\A-./) }
-          },
-        ),
         Known.new(
           "a long flag with an empty value after its =: usage binds the empty string, and Fledge refuses it, since no flag takes an empty value",
           -> (argv, usage, fledge) { usage.kind == :accepted && fledge.kind == :refused && argv.any? { |word| word.match?(/\A--[a-z-]+=\z/) } },

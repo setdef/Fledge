@@ -101,6 +101,7 @@ class PhoneCommandTest < Minitest::Test
     assert_equal Run::Options.new(path: "test/phone.rb", out: "dist/test", device: nil), Run::Options.parse(%w[test/phone.rb])
     assert_equal Run::Options.new(path: "ios", out: "o", device: "emulator-5554"), Run::Options.parse(%w[-o o -d emulator-5554 -- ios])
     assert_equal Run::Options.new(path: "t.rb", out: "o", device: "U"), Run::Options.parse(%w[--out=o t.rb --device=U])
+    assert_equal Run::Options.new(path: ".", out: "./-x", device: "-U"), Run::Options.parse(%w[--out=./-x --device=-U])
   end
 
   def test_runs_arguments_are_refused_as_usage_errors
@@ -109,6 +110,8 @@ class PhoneCommandTest < Minitest::Test
       %w[a.rb --sign x] => /unrecognized option '--sign'/,
       %w[a.rb -o] => /-o needs a DIR/,
       %w[a.rb --device] => /--device needs an ID/,
+      %w[--out --device U] => /--out needs a DIR, but the next word, '--device', starts with a dash; write a value that starts with a dash as --out=VALUE/,
+      %w[-d -o] => /-d needs an ID, but the next word, '-o', starts with a dash; write a value that starts with a dash as --device=VALUE/,
     }.each do |argv, message|
       assert_match message, assert_raises(Fledge::UsageError, argv.inspect) { Run::Options.parse(argv) }.message
     end
@@ -139,9 +142,17 @@ class PhoneCommandTest < Minitest::Test
 
     assert_equal 0, status
     assert_equal [
-      [:build, ["--out", File.join(@dir, "dist", "test"), "--", @program]],
+      [:build, ["--out=#{File.join(@dir, 'dist', 'test')}", "--", @program]],
       [:run, "ios", "Basket", "com.example.Basket", File.join(@dir, "dist", "test", "Basket-ios"), "U1"],
     ], calls
+  end
+
+  # The build takes the folder after =, since a folder whose name starts
+  # with a dash is a flag's missing value as a separate word.
+  def test_run_hands_the_build_a_folder_that_starts_with_a_dash_after_an_equals
+    _, _, calls = run_command(["--out=-x", @program])
+
+    assert_equal [:build, ["--out=-x", "--", @program]], calls.first
   end
 
   # Without a PATH, run runs the app's own program, from the folder it
@@ -150,7 +161,7 @@ class PhoneCommandTest < Minitest::Test
     File.write(File.join(@dir, "main.rb"), "puts 2\n")
     _, _, calls = Dir.chdir(@dir) { run_command([], phone: ANDROID) }
 
-    assert_equal [:build, ["--out", "dist/test", "--", "."]], calls.first
+    assert_equal [:build, ["--out=dist/test", "--", "."]], calls.first
     assert_equal "android", calls.last[1]
   end
 

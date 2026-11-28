@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `fledge build --out --sign x` no longer takes `--sign` as the output folder. `fledge build`, `fledge ios project`, `fledge android project`, `fledge ios run`, and `fledge android run` refuse a separate value that starts with a dash (for `-o`/`--out`, `--sign`, `--sign-command`, `--notarize`, `--from`, and `-d`/`--device`) as a flag typed without its value, as the Usage spec reads it, and the message says which flag lacks its value. Write a value that starts with a dash after `=`, as in `--out=./-x`.
 - A phone's project with no `identifier` suggests `io.github.OWNER.App`, from the gemspec's GitHub homepage, as a windowed app's message does, where it suggested only `com.example.App`. Both suggest an identifier that Android, iOS, and a Linux desktop all take: each part keeps only ASCII letters and digits and starts with a letter, so a hyphen is dropped (`my-org` gives `io.github.myorg`), and an owner with no letter first gives `com.example.App`.
 - A `.deb`'s version for a prerelease keeps the prerelease as `version` spells it, after a tilde, so that `"2.10.3-beta.1"` is `2.10.3~beta.1`, which `dpkg` sorts before `2.10.3`, where it was `2.10.3~pre.beta.1`.
 - What a Gemfile or a gemspec prints, with `puts` or a program it starts, no longer reaches `fledge build`'s standard output, which holds only the paths it prints: it goes to standard error.

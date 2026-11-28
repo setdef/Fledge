@@ -702,9 +702,17 @@ jobs:
             tmp/sdl3/ios/build.sh.sha256
           key: sdl3-ios-xcode-${{ steps.sdl3-key.outputs.xcode }}-${{ hashFiles('test/fixtures/sdl_phone/sdl3/build.sh') }}
 
+      # Fledge's own gems, which fledge build reads a fledge.kdl with,
+      # without its development group's: the steps below run fledge, and
+      # the tasks that read a project, under bundle exec.
+      - name: Install Fledge's gems
+        run: |
+          bundle config set --local without development
+          bundle install
+
       - name: Build the apps with fledge build ios, and run them in the iOS Simulator
         timeout-minutes: 65
-        run: ruby tasks/mobile_parity.rb ios "$RUNNER_TEMP/runtimes"
+        run: bundle exec ruby tasks/mobile_parity.rb ios "$RUNNER_TEMP/runtimes"
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/trunk' && steps.sdl3.outputs.cache-hit != 'true'
@@ -719,7 +727,7 @@ jobs:
       # the step above built, archived, and ran in the Simulator, archived
       # for a developer's signing team.
       - name: Stage the examples' Xcode projects for a release
-        run: ruby tasks/release_examples.rb stage-ios tmp/mobile-parity/ios/projects release-examples
+        run: bundle exec ruby tasks/release_examples.rb stage-ios tmp/mobile-parity/ios/projects release-examples
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1001,8 +1009,23 @@ jobs:
           key: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-
 
+      - name: Place Bundler outside the checkout
+        id: paths
+        run: |
+          echo "BUNDLE_PATH=$HOME/.cache/fledge/bundle" >> "$GITHUB_ENV"
+          echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_REVISION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:?the runner sets no ImageOS}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fledge/bundle
+          key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock') }}
+
+      - name: Install the bundle
+        run: bundle install
+
       - name: Build the apps with fledge build android and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit
-        run: ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes"
+        run: bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes"
 
       # Saved once Gradle has built every app, whatever the emulators do
       # after, unless the exact key was restored (an older set restored
@@ -1025,21 +1048,6 @@ jobs:
       # under the same key, of the same Ruby on the same image: Test
       # (x86_64-linux), and fast.yml's Lint and Unit tests. This job only
       # restores it.
-      - name: Place Bundler outside the checkout
-        id: paths
-        run: |
-          echo "BUNDLE_PATH=$HOME/.cache/fledge/bundle" >> "$GITHUB_ENV"
-          echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_REVISION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:?the runner sets no ImageOS}" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/fledge/bundle
-          key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock') }}
-
-      - name: Install the bundle
-        run: bundle install
-
       # The Android integration tests that need no device, once.
       - name: Run the Android integration tests that need no device
         if: matrix.target == 'google_apis'
@@ -1077,7 +1085,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            ruby tasks/mobile_parity.rb android
+            bundle exec ruby tasks/mobile_parity.rb android
             bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb
 
       # A passing check keeps a logcat only of a parity probe launched
@@ -1097,7 +1105,7 @@ jobs:
       # it.
       - name: Stage the examples' APKs for a release
         if: matrix.target == 'google_apis'
-        run: ruby tasks/release_examples.rb stage-android tmp/mobile-parity/android/apks release-examples
+        run: bundle exec ruby tasks/release_examples.rb stage-android tmp/mobile-parity/android/apks release-examples
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.target == 'google_apis'
@@ -1176,11 +1184,19 @@ jobs:
           name: runtime-android
           path: ${{ runner.temp }}/runtimes
 
+      # Fledge's own gems, which fledge build reads a fledge.kdl with,
+      # without its development group's: the steps below run fledge, and
+      # the tasks that read a project, under bundle exec.
+      - name: Install Fledge's gems
+        run: |
+          bundle config set --local without development
+          bundle install
+
       - name: Write test/fixtures/mobile_app's Android project with fledge build android
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: ruby -I lib exe/fledge build android -o dist test/fixtures/mobile_app
+        run: bundle exec ruby -I lib exe/fledge build android -o dist test/fixtures/mobile_app
 
       - name: Fetch the pinned bundletool
         run: |
@@ -1392,7 +1408,7 @@ jobs:
       - name: Check parity with ruby main.rb and bundle exec, in Alpine
         run: >-
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -w /fledge -e FLEDGE_RUNTIME_DIR=/fledge/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 "$ALPINE_RUBY"
-          sh -c '.github/scripts/alpine-packages.sh apps && .github/scripts/alpine-packages.sh parity && git config --global --add safe.directory /fledge && ruby tasks/parity.rb'
+          sh -c '.github/scripts/alpine-packages.sh apps && .github/scripts/alpine-packages.sh parity && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/parity.rb'
 
   # ruby/spec on stock Ruby and in a built app (ruby-spec.yml): on every
   # push for x86_64-linux and arm64-darwin and in phone apps in the iOS
@@ -1692,6 +1708,14 @@ jobs:
           name: runtime-${{ matrix.platform }}
           path: ${{ runner.temp }}/runtimes
 
+      # Fledge's own gems, which fledge build reads a fledge.kdl with,
+      # without its development group's: the steps below run fledge, and
+      # the tasks that read a project, under bundle exec.
+      - name: Install Fledge's gems
+        run: |
+          bundle config set --local without development
+          bundle install
+
       # mksquashfs, which writes windowed_app's AppImage, pinned to Ubuntu
       # 24.04's build, as a developer installs it.
       - name: Install mksquashfs
@@ -1709,7 +1733,7 @@ jobs:
           apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with)
           [ "${{ matrix.platform }}" != aarch64-mingw-ucrt ] || apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern)
           for app in "${apps[@]}"; do
-            ruby -I lib exe/fledge build -o dist "$app"
+            bundle exec ruby -I lib exe/fledge build -o dist "$app"
           done
 
       # examples/basket, Basket, whose own Ruby draws its screen on Linux
@@ -1721,7 +1745,7 @@ jobs:
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: ruby -I lib exe/fledge build -o dist examples/basket
+        run: bundle exec ruby -I lib exe/fledge build -o dist examples/basket
 
       # And on Windows, where Basket's Ruby draws its screen with Win32's
       # common controls, which every Windows has, or with WinUI 3 where the
@@ -1733,7 +1757,7 @@ jobs:
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: ruby -I lib exe/fledge build -o dist examples/basket
+        run: bundle exec ruby -I lib exe/fledge build -o dist examples/basket
 
       # examples/basket, Basket, a shopping list whose Ruby draws its window
       # with AppKit through Basket's bridge to Objective-C, built on the Mac
@@ -1743,7 +1767,7 @@ jobs:
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: ruby -I lib exe/fledge build -o dist examples/basket
+        run: bundle exec ruby -I lib exe/fledge build -o dist examples/basket
 
       # test/fixtures/rust_lengths, a Rust gem on rb-sys alone, which says
       # how its bindings declare rb_len_t and calls two functions whose
@@ -1757,7 +1781,7 @@ jobs:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
-          ruby -I lib exe/fledge build -o dist test/fixtures/rust_lengths
+          bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/rust_lengths
           echo "RustLengths binds rb_len_t in 8 bytes, finds 3 at -1 of [1, 2, 3], and takes 2 and 3 of 10 for 2..4 with its canaries whole" > dist/rust_lengths.expected
 
       # test/fixtures/system_library, whose png_version gem links the
@@ -1774,12 +1798,12 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
           sudo apt-get install -y -qq "libpng-dev=$(dpkg-query -W -f '${Version}' libpng16-16t64)"
-          ruby -I lib exe/fledge build -o dist test/fixtures/system_library
+          bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/system_library
           unlisted="$RUNNER_TEMP/unlisted"
           cp -R test/fixtures/system_library "$unlisted"
           sed -i '/^linux:/,$d' "$unlisted/fledge.yml"
           status=0
-          ruby -I lib exe/fledge build -o "$RUNNER_TEMP/unlisted-dist" "$unlisted" 2> "$RUNNER_TEMP/unlisted.err" || status=$?
+          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/unlisted-dist" "$unlisted" 2> "$RUNNER_TEMP/unlisted.err" || status=$?
           cat "$RUNNER_TEMP/unlisted.err"
           [ "$status" = 1 ] || { echo "::error::system_library without its list exited with $status, not 1"; exit 1; }
           grep -q 'needs libpng16.so.16, .*list it in fledge.kdl as linux { system-libraries "libpng16.so.16" }' "$RUNNER_TEMP/unlisted.err" ||
@@ -1803,8 +1827,8 @@ jobs:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
-          ruby -I lib exe/fledge build -o dist test/fixtures/libui
-          ruby -I lib exe/fledge build -o dist examples/libui_app
+          bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/libui
+          bundle exec ruby -I lib exe/fledge build -o dist examples/libui_app
 
       # examples/lota_pop, Pop, a game written with Lota, whose gem is
       # not on RubyGems.org: the script takes it from Lota's release,
@@ -1824,7 +1848,7 @@ jobs:
             *) gem_platform=${{ matrix.platform }} ;;
           esac
           .github/scripts/lota-pop.sh examples/lota_pop "$gem_platform"
-          ruby -I lib exe/fledge build -o dist examples/lota_pop
+          bundle exec ruby -I lib exe/fledge build -o dist examples/lota_pop
 
       # A Linux build takes the icon sizes a developer has:
       # windowed_app with only three of its PNGs builds, warns, and ships
@@ -1862,7 +1886,7 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
           for app in examples/hello test/fixtures/windowed_app; do
-            ruby -I lib exe/fledge build --sign "$FLEDGE_TEST_SIGN_IDENTITY" -o dist-signed "$app"
+            bundle exec ruby -I lib exe/fledge build --sign "$FLEDGE_TEST_SIGN_IDENTITY" -o dist-signed "$app"
           done
 
       # The same two apps signed through the developer's own
@@ -1881,10 +1905,10 @@ jobs:
           $signtool = ruby -I lib -r fledge -e 'print Fledge::Nsis.host_path(Fledge::WindowsSigning.signtool(ENV))'
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $command = "`"$signtool`" sign /sha1 $env:FLEDGE_TEST_SIGN_IDENTITY /fd sha256 /tr http://timestamp.digicert.com /td sha256 %1"
-          ruby -I lib exe/fledge build --sign-command $command -o dist-signed/command examples/hello
+          bundle exec ruby -I lib exe/fledge build --sign-command $command -o dist-signed/command examples/hello
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $env:FLEDGE_SIGN_COMMAND = $command
-          ruby -I lib exe/fledge build -o dist-signed/command test/fixtures/windowed_app
+          bundle exec ruby -I lib exe/fledge build -o dist-signed/command test/fixtures/windowed_app
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # Nothing setdef publishes carries Microsoft's Visual C++ runtime,
@@ -1918,7 +1942,7 @@ jobs:
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: ruby -I lib exe/fledge build -o dist test/fixtures/nokogiri_app
+        run: bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/nokogiri_app
 
       # The gems real apps lock. test/fixtures/real_gems takes RubyGems.org
       # through a mirror that wants a login, as its .bundle/config says in
@@ -1938,7 +1962,7 @@ jobs:
           mirror=$!
           sleep 3
           status=0
-          ruby -I lib exe/fledge build -o dist test/fixtures/real_gems || status=$?
+          bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/real_gems || status=$?
           kill "$mirror" || true
           cat "$RUNNER_TEMP/mirror.log"
           [ "$status" = 0 ] || exit "$status"
@@ -2039,7 +2063,7 @@ jobs:
       # names it gives them. Delivery runs the apps of the
       # artifact above, the same files, on a fresh runner.
       - name: Stage the examples for a release
-        run: ruby tasks/release_examples.rb stage-desktop dist release-examples "${{ matrix.platform }}"
+        run: bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "${{ matrix.platform }}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -2065,8 +2089,8 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
           probe="$(cygpath -u "$RUNNER_TEMP")/libui-probe"
-          ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" test/fixtures/libui
-          ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" examples/libui_app
+          bundle exec ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" test/fixtures/libui
+          bundle exec ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" examples/libui_app
           .github/scripts/deliver-libui.sh "$probe/LibUIProbe-${{ matrix.platform }}.zip" libui.x64.dll
 
   build-x86_64-linux:
@@ -2182,9 +2206,12 @@ jobs:
           set -eu
           .github/scripts/alpine-packages.sh apps
           git config --global --add safe.directory /fledge
+          # Fledge's own bundle, whole: the image's BUNDLE_APP_CONFIG
+          # would hold a without setting for every app's bundle here.
+          bundle install
           ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle")' /tmp/parity-bundle
           for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https /tmp/parity-bundle test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/ffi_libc; do
-            ruby -I lib exe/fledge build -o dist "$app"
+            bundle exec ruby -I lib exe/fledge build -o dist "$app"
           done
           (cd test/fixtures/my_cool_app && bundle install)
           (cd test/fixtures/my_cool_app && bundle exec ruby exe/my_cool_app) > dist/my_cool_app.expected
@@ -2197,7 +2224,7 @@ jobs:
           (cd test/fixtures/ffi_libc && bundle install)
           (cd test/fixtures/ffi_libc && bundle exec ruby main.rb) > dist/ffi_libc.expected
           cat dist/ffi_libc.expected
-          ruby tasks/release_examples.rb stage-desktop dist release-examples "$PLATFORM"
+          bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "$PLATFORM"
           SH
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -w /fledge -e FLEDGE_RUNTIME_DIR=/fledge/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
             -e BUNDLE_FROZEN -e PLATFORM="${{ matrix.platform }}" "$ALPINE_RUBY" sh /scripts/build-apps.sh

@@ -27,4 +27,4 @@ BUNDLE_FROZEN=false bundle lock
 BUNDLE_FROZEN=false bundle lock --add-platform "$platform"
 BUNDLE_FROZEN=false bundle lock --add-checksums
 cd "$root"
-ruby -I lib exe/fledge build -o dist "$work/builder"
+bundle exec ruby -I lib exe/fledge build -o dist "$work/builder"

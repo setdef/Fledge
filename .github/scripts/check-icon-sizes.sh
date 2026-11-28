@@ -31,7 +31,7 @@ fail() {
 
 cp -R test/fixtures/windowed_app "$project"
 rm "$project"/icons/icon-16.png "$project"/icons/icon-64.png "$project"/icons/icon-512.png
-ruby -I lib exe/fledge build -o "$dist" "$project" 2>"$work/err" || { cat "$work/err"; fail "the build failed"; }
+bundle exec ruby -I lib exe/fledge build -o "$dist" "$project" 2>"$work/err" || { cat "$work/err"; fail "the build failed"; }
 cat "$work/err"
 grep -qx "fledge build: warning: the icon has no icons/icon-16.png, icons/icon-64.png, icons/icon-512.png, so Linux desktops scale the nearest size there is" "$work/err" ||
   fail "the build did not name the three sizes it lacks"
@@ -56,7 +56,7 @@ echo "ok: the AppImage holds three hicolor icons, the 256-pixel one at its top"
 
 rm "$project"/icons/icon-*.png
 status=0
-ruby -I lib exe/fledge build -o "$work/none" "$project" 2>"$work/err" || status=$?
+bundle exec ruby -I lib exe/fledge build -o "$work/none" "$project" 2>"$work/err" || status=$?
 cat "$work/err"
 [ "$status" = 1 ] || fail "the build with no PNG exited with $status, not 1"
 grep -q "fledge build: the icon icons/icon-16.png does not exist" "$work/err" || fail "the build with no PNG did not name icons/icon-16.png"

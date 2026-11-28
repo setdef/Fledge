@@ -22,15 +22,22 @@ Each description is written in one place:
 | - | - | - |
 | what the command accepts, and what it does | each command class's `Options.parse` in `lib/fledge/cli`, and `CLI` for the commands themselves | yes: this is the interface |
 | what `fledge --help` prints | the header comment of `exe/fledge`, between the `####` and `###` lines | yes, as text: `CLI#help` prints it, and `CLI#usage` its `SYNOPSIS` section |
-| the command line, as a Usage spec | `fledge.usage.kdl` | no: people read it, and `usage` renders it, lints it, and makes completions from it |
+| the command line, as a Usage spec | `fledge.usage.kdl` | no: people read it, and `usage` renders it, lints it, and makes completions from it; `rake usage:lint` lints it in the gate, and the contract test holds it to the parsers |
 | what the configuration file accepts | `Config` and its value classes | yes |
 | the configuration file, for developers | `fledge-kdl.md` | no; `test/kdl_examples_test.rb` fails when one of its examples, or another page's, is not KDL 2 or names a node `Config` does not know |
 
-`fledge --help` prints the help header as it is written, so a change to the command line the code runs changes the header in the same commit; `test/cli_test.rb` checks that the header lists every platform, its archive, and each exit status. Nothing checks the two references against the code, so a change to the interface changes them by hand. To add a flag to `fledge build`:
+`fledge --help` prints the help header as it is written, so a change to the command line the code runs changes the header in the same commit; `test/cli_test.rb` checks that the header lists every platform, its archive, and each exit status.
+
+Two tests hold the Usage spec to the code, with `usage` 7.4.1, which `mise.toml` pins:
+
+- `test/integration/command_line_contract_test.rb` makes command lines from the spec: each command bare and with a word too many, each flag in each spelling, with a value and without one, repeated, out of place, and attached to its word, the flags of the other commands, the front of each name, and the spec's examples. It asks `usage explain` what each line binds, asks `CLI` in this process what the parsers read, and fails when they differ on whether the line is accepted, which command it runs, or what a flag or the PATH binds to. A refusal's wording is not compared. A change to the spec adds lines with no change to the test. The test fails where `usage` is not installed, since a skip would take a system out of what the tests cover, and `ci.yml`'s test jobs install it. `Exceptions` in `test/support/command_line_contract.rb` lists the kinds of line that differ on purpose, each with its reason, and the test fails when one no longer differs.
+- `test/command_line_exit_codes_test.rb` compares the spec's `exit_code` nodes with what `CLI` returns, which `usage explain` cannot show.
+
+Nothing checks `exe/fledge`'s help header against the spec, or `fledge-kdl.md` against `Config`, so a change to either interface changes them by hand. To add a flag to `fledge build`:
 
 1. Parse it in `CLI::Build::Options`, with a test, and use it in `CLI::Build`.
 2. Describe it in the help header of `exe/fledge`, so that `fledge --help` shows it.
-3. Declare it in `fledge.usage.kdl`, under `cmd "build"`, and check the file with `usage lint`, which no gate runs.
+3. Declare it in `fledge.usage.kdl`, under `cmd "build"`, and run `rake usage:lint`. The contract test fails until the spec and the parser agree, and `bin/check` runs the lint when a change touches the spec.
 
 A new configuration entry goes the same way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test, then its entry in `fledge-kdl.md`.
 
@@ -111,6 +118,8 @@ The CLI never takes a desktop platform from the developer: a build is always `Pl
 - **The Ruby a build runs on must be the runtime's minor version.** `CLI::Build` compares `RUBY_VERSION` with the runtime's before it resolves a gem: a lockfile resolved on another Ruby, or a gem compiled for one, would not match the app's.
 - **`--out` may not be the project.** The app copies the project, so an output inside it would copy earlier builds; `--out .` is refused, and `dist` is marked with a `CACHEDIR.TAG` so that it skips itself.
 - **Arguments are values.** Command classes copy `argv` before parsing, and never change the caller's.
+- **A short flag with its value attached is refused, so that an unknown flag is.** `fledge.usage.kdl` says `unknown_flags "error"`, since Fledge refuses `--bogus` where usage's default would bind it as a PATH. Under that setting usage 7.4.1 reads `-ox` and `-o=x` as `-o` and an unknown `-x`, though its grammar says an attached value binds, so usage and the parsers both refuse them. Write `-o x` or `--out=x`. When a `usage` release reads an attached value under `unknown_flags "error"`, the parsers can take `-ox` as getopt does, and the contract test then shows where they differ.
+- **A separate value that starts with a dash is the parsers' and not the spec's.** `fledge build --out -x` sets the folder to `-x`, as getopt does, where usage reads a missing value and refuses the line. An empty value after `=` goes the other way: usage binds `--out=` to the empty string, and the parsers refuse it. The contract test lists both.
 - **The `kdl` gem's nodes carry no line.** `Config::Document::Parser` subclasses the gem's parser and hands its grammar each name and string as a `String` that knows its line, as setdef's [CrossLint](https://github.com/setdef/CrossLint) does; [Proof](https://github.com/setdef/Proof) finds a node's line through the same private method. That method is the gem's, so the gemspec takes `kdl` 2.2's patch releases only, and a new minor version is a change to check here first.
 - **The `kdl` gem 2.2.0 gets three things wrong,** and `Config::Document` reads each as KDL 2 does: it refuses a space or a comment after a block's closing brace, so the parser drops that space before the end of the node; inside a block comment with no end its tokenizer reads past the end of the text for ever, so `Config::Document::Tokenizer` refuses a read more than a few characters past the end; and a string that a backslash ends the text in raises a `TypeError` of Ruby's, which the reader turns into a refusal at the last line. `test/config_document_test.rb` holds each.
 

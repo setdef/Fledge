@@ -19,6 +19,11 @@ class RuntimesTest < Minitest::Test
       Fledge::Runtimes.file_name(Fledge::Platform.find("arm64-darwin"), version: "1.2.3")
   end
 
+  def test_a_versioned_name_says_the_release_that_holds_it
+    assert_equal "v0.1.0", Fledge::Runtimes.release_folder("fledge-runtime-0.1.0-x86_64-linux.tar.gz")
+    assert_equal "v0.2.0.pre.1", Fledge::Runtimes.release_folder("fledge-runtime-0.2.0.pre.1-ios.tar.gz")
+  end
+
   # The pins say which runtime a platform has, so a pin made by another
   # Fledge's release is found by what it is for.
   def test_the_pins_name_the_runtime_for_a_platform

@@ -63,7 +63,7 @@ class IdentityTest < Minitest::Test
       ["Hello World", nil] => "com.example.HelloWorld",
       ["my-app", nil] => "com.example.myapp",
       ["my_app", nil] => "com.example.myapp",
-      ["Café Ünï", nil] => "com.example.Cafn",
+      ["Café Ünï", nil] => "com.example.CafeUni",
       ["2048", nil] => "com.example.App2048",
       ["!!!", nil] => "com.example.MyCoolApp",
       ["MyApp", "my-org"] => "io.github.myorg.MyApp",

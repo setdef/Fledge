@@ -209,7 +209,7 @@ class MobileBuildTest < Minitest::Test
     {
       "my-app" => "com.example.myapp",
       "my_app" => "com.example.myapp",
-      "Café Ünï" => "com.example.Cafn",
+      "Café Ünï" => "com.example.CafeUni",
       "2048" => "com.example.App2048",
     }.each do |name, suggestion|
       root = script_app("name #{name.inspect}\n")

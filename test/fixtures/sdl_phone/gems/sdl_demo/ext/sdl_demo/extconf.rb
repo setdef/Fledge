@@ -16,7 +16,7 @@
 require "mkmf"
 
 # The phone's target this extconf.rb compiles for, from the compiler
-# fledge build gives it, or nil on a desktop.
+# a phone's project command gives it, or nil on a desktop.
 def phone_target
   compiler = RbConfig::CONFIG.fetch("CC")
   case compiler

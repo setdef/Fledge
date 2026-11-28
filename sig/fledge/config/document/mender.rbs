@@ -7,25 +7,12 @@ module Fledge
       class Mender
         ENDS: Array[Symbol]
 
-        class Unterminated < KDL::ParseError
-        end
-
         class Span < Data
           attr_reader type: Symbol
           attr_reader from: Integer
           attr_reader to: Integer
 
           def self.new: (type: Symbol, from: Integer, to: Integer) -> instance
-        end
-
-        class Tokenizer < KDL::Tokenizer
-          REACH: Integer
-
-          @limit: Integer
-
-          def initialize: (String text) -> void
-
-          def []: (Integer index) -> String?
         end
 
         @text: String
@@ -38,7 +25,7 @@ module Fledge
 
         private def spans: () -> Array[Span]
 
-        private def span: (Tokenizer tokenizer) -> Span
+        private def span: (KDL::Tokenizer tokenizer) -> Span
 
         private def refuse_comment: (Integer from) -> bot
       end

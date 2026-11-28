@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+
+module Fledge
+  class Config
+    class Document
+      module EndOfText : KDL::Tokenizer
+        class Unterminated < KDL::ParseError
+        end
+
+        REACH: Integer
+
+        @str: String
+
+        def []: (Integer index) -> String?
+      end
+    end
+  end
+end

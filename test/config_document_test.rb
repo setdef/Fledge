@@ -91,6 +91,18 @@ class ConfigDocumentTest < Minitest::Test
     assert_match(/\Afledge\.kdl:1: this is not KDL 2: .* at column \d+; KDL 2 writes true, false, and null as #true, #false, and #null\z/, read("build-tools true\n"))
   end
 
+  # The kdl gem makes a second tokenizer of its own for a line
+  # continuation, so a block comment with no end after one reads past the
+  # end of the text in a tokenizer that Fledge does not build.
+  def test_refuses_a_block_comment_with_no_end_after_a_line_continuation
+    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 10", read(%(name x \\ /* oops\n))
+    assert_equal "fledge.kdl:2: this is not KDL 2: Unterminated multi-line comment at column 3", read(%(name x \\\n  /* oops\n))
+  end
+
+  def test_refuses_a_block_comment_with_no_end_without_a_line_continuation
+    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 8", read(%(name x /* oops\n))
+  end
+
   def test_refuses_a_file_that_is_not_utf_8_at_its_line
     assert_equal "fledge.kdl:2: fledge.kdl must be UTF-8 text, and this line is not", read("name a\nname \"\xff\"\n".b)
   end

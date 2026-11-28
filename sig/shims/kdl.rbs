@@ -42,8 +42,6 @@ module KDL
 
     def initialize: (String str, ?Integer start, ?filename: String?) -> void
 
-    def []: (Integer index) -> String?
-
     def done?: () -> bool
 
     def next_token: () -> [Symbol, Token]

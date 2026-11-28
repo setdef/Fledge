@@ -284,7 +284,7 @@ class GemAppBuildTest < Minitest::Test
       _, err, status = build(root)
 
       assert_equal 1, status
-      assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}:1: Fledge does not know the node #{node}. " \
+      assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: #{node} is not a node Fledge knows. " \
         "It knows #{Fledge::Config::Node.sentence(Fledge::Config::NODES)}.\n", err
     end
   end

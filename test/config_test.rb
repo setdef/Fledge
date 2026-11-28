@@ -15,13 +15,22 @@ class ConfigTest < Minitest::Test
     end
   end
 
-  # Each document's refusal, as the message after the file's name and
-  # the line of what it refuses.
+  # Each document's refusal, as the message after the file's name. A node
+  # is refused by its path and has no line; only text that is not KDL 2
+  # has one, the line the gem reports. Every document that is not
+  # refused as given is reported together.
   def assert_refusals(refusals)
-    refusals.each do |kdl, message|
-      error = assert_raises(Fledge::Error, kdl) { load(kdl) }
-      assert_match message, error.message.sub(/\A.*fledge\.kdl/, "fledge.kdl"), kdl
+    wrong = refusals.filter_map do |kdl, message|
+      actual = begin
+        load(kdl)
+        "no refusal"
+      rescue Fledge::Error => e
+        e.message.sub(/\A.*fledge\.kdl/, "fledge.kdl")
+      end
+      lined = actual.match?(/fledge\.kdl:\d/) && !actual.include?("this is not KDL 2")
+      "#{kdl.inspect}\n  wanted #{message.inspect}\n  got    #{actual.inspect}" unless message.match?(actual) && !lined
     end
+    assert_empty wrong, "refused as given:\n#{wrong.join("\n")}"
   end
 
   def program(kdl = 'program "a"')
@@ -153,79 +162,79 @@ class ConfigTest < Minitest::Test
   def test_refuses_what_it_cannot_use
     known = "It knows name, kind, identifier, version, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, macos, windows, file-association, and build-tools."
     assert_refusals(
-      "name [\n" => /\Afledge\.kdl:1: this is not KDL 2: /,
-      "nmae x\n" => /\Afledge\.kdl:1: Fledge does not know the node nmae\. #{known}\z/,
-      "name x\nlicenses {\n    gem MIT\n}\n" => /\Afledge\.kdl:2: Fledge does not know the node licenses\. #{known}\z/,
-      "long_description x\n" => /\Afledge\.kdl:1: Fledge does not know the node long_description\./,
-      "name 3\n" => /\Afledge\.kdl:1: name takes a string, such as name "Cool App", not 3\z/,
-      "name \"  \"\n" => /\Afledge\.kdl:1: name takes a string, such as name "Cool App", not "  "\z/,
-      "name\n" => /\Afledge\.kdl:1: name takes one value, such as name "Cool App", not 0\z/,
-      "name a b\n" => /\Afledge\.kdl:1: name takes one value, such as name "Cool App", not 2\z/,
-      "name a\nname b\n" => /\Afledge\.kdl:2: name is given twice, and takes one value; the first is on line 1\z/,
-      "name a x=1\n" => /\Afledge\.kdl:1: name takes no property x=\z/,
-      "name a {\n    b\n}\n" => /\Afledge\.kdl:2: name takes no nodes in braces, and has b\z/,
-      "kind gui\n" => /\Afledge\.kdl:1: kind must be console or windowed, not gui\z/,
-      "kind #true\n" => /\Afledge\.kdl:1: kind takes a string, such as kind windowed, not #true\z/,
-      "identifier MyCoolApp\n" => /\Afledge\.kdl:1: identifier must be reverse-DNS, such as "com\.example\.CoolApp": .* not MyCoolApp\z/,
+      "name [\n" => /\Afledge\.kdl:1: this is not KDL 2: .* at column 6\z/,
+      "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
+      "name x\nlicenses {\n    gem MIT\n}\n" => /\Afledge\.kdl: licenses is not a node Fledge knows\. #{known}\z/,
+      "long_description x\n" => /\Afledge\.kdl: long_description is not a node Fledge knows\./,
+      "name 3\n" => /\Afledge\.kdl: name takes a string, such as name "Cool App", not 3\z/,
+      "name \"  \"\n" => /\Afledge\.kdl: name takes a string, such as name "Cool App", not "  "\z/,
+      "name\n" => /\Afledge\.kdl: name takes one value, such as name "Cool App", not 0\z/,
+      "name a b\n" => /\Afledge\.kdl: name takes one value, such as name "Cool App", not 2\z/,
+      "name a\nname b\n" => /\Afledge\.kdl: name is given twice, and takes one value\z/,
+      "name a x=1\n" => /\Afledge\.kdl: name takes no property x=\z/,
+      "name a {\n    b\n}\n" => /\Afledge\.kdl: name: b has no place here; name takes no nodes in braces\z/,
+      "kind gui\n" => /\Afledge\.kdl: kind must be console or windowed, not gui\z/,
+      "kind #true\n" => /\Afledge\.kdl: kind takes a string, such as kind windowed, not #true\z/,
+      "identifier MyCoolApp\n" => /\Afledge\.kdl: identifier must be reverse-DNS, such as "com\.example\.CoolApp": .* not MyCoolApp\z/,
       "identifier \"com.example.my_app\"\n" => /: identifier must be reverse-DNS.* not com\.example\.my_app\z/,
       "identifier \"com.#{'a' * 130}\"\n" => /: identifier must be reverse-DNS.*in at most 128 characters/,
-      "version 1.2\n" => /\Afledge\.kdl:1: version takes a string; quote it, as in version "1\.2"\z/,
-      "version 3\n" => /\Afledge\.kdl:1: version takes a string; quote it, as in version "3"\z/,
-      "version v1\n" => /\Afledge\.kdl:1: version must be a version that begins with a number, such as "1\.2\.3", not "v1"\z/,
-      "version #null\n" => /\Afledge\.kdl:1: version takes a string, such as version "1\.2\.3", not #null\z/,
-      "icon 3\n" => %r{\Afledge\.kdl:1: icon takes a string, such as icon "icons/app", not 3\z},
-      "icon \"art/icon.png\"\n" => %r{\Afledge\.kdl:1: icon names the icon's files without an extension, such as icon "art/icon" for art/icon\.icns, \.ico, and -16\.png to -512\.png\z},
+      "version 1.2\n" => /\Afledge\.kdl: version takes a string; quote it, as in version "1\.2"\z/,
+      "version 3\n" => /\Afledge\.kdl: version takes a string; quote it, as in version "3"\z/,
+      "version v1\n" => /\Afledge\.kdl: version must be a version that begins with a number, such as "1\.2\.3", not "v1"\z/,
+      "version #null\n" => /\Afledge\.kdl: version takes a string, such as version "1\.2\.3", not #null\z/,
+      "icon 3\n" => %r{\Afledge\.kdl: icon takes a string, such as icon "icons/app", not 3\z},
+      "icon \"art/icon.png\"\n" => %r{\Afledge\.kdl: icon names the icon's files without an extension, such as icon "art/icon" for art/icon\.icns, \.ico, and -16\.png to -512\.png\z},
       "publisher #false\n" => /: publisher takes a string/,
       "copyright #true\n" => /: copyright takes a string/,
-      "description \"One.\\nTwo.\"\n" => /\Afledge\.kdl:1: description must be one line; put the rest in long-description\z/,
+      "description \"One.\\nTwo.\"\n" => /\Afledge\.kdl: description must be one line; put the rest in long-description\z/,
       "long-description 1\n" => /: long-description takes a string/,
-      "license-file \"../LICENSE\"\n" => %r{\Afledge\.kdl:1: "\.\./LICENSE" must name a file in the project, with / between folders, such as license-file "LICENSE\.txt"\z},
-      "linux {\n    deb-changelog \"/CHANGELOG\"\n}\n" => %r{\Afledge\.kdl:2: "/CHANGELOG" must name a file in the project, with / between folders, such as deb-changelog "CHANGELOG\.md"\z},
-      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl:2: linux takes no node changelog; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
-      "macos \"42\"\n" => /\Afledge\.kdl:1: macos takes no value; write its nodes in braces, such as macos \{ build "42" \}\z/,
-      "macos x=1\n" => /\Afledge\.kdl:1: macos takes no property x=\z/,
-      "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl:2: macos takes no node bulid; it takes build and carried-libraries\z/,
-      "macos {\n}\nmacos {\n}\n" => /\Afledge\.kdl:3: macos is given twice, and takes one value; the first is on line 1\z/,
-      "macos {\n    carried-libraries 3\n}\n" => /\Afledge\.kdl:2: carried-libraries takes strings, such as carried-libraries "libSDL3\.0\.dylib", not 3\z/,
+      "license-file \"../LICENSE\"\n" => %r{\Afledge\.kdl: license-file must name a file in the project, with / between folders, such as license-file "LICENSE\.txt", not "\.\./LICENSE"\z},
+      "linux {\n    deb-changelog \"/CHANGELOG\"\n}\n" => %r{\Afledge\.kdl: linux: deb-changelog must name a file in the project, with / between folders, such as deb-changelog "CHANGELOG\.md", not "/CHANGELOG"\z},
+      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
+      "macos \"42\"\n" => /\Afledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ build "42" \}\z/,
+      "macos x=1\n" => /\Afledge\.kdl: macos takes no property x=\z/,
+      "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl: macos: bulid is not a node macos takes; it takes build and carried-libraries\z/,
+      "macos {\n}\nmacos {\n}\n" => /\Afledge\.kdl: macos is given twice, and takes one value\z/,
+      "macos {\n    carried-libraries 3\n}\n" => /\Afledge\.kdl: macos: carried-libraries takes strings, such as carried-libraries "libSDL3\.0\.dylib", not 3\z/,
       "macos {\n    carried-libraries \"/opt/homebrew/lib/libSDL3.0.dylib\"\n}\n" =>
-        %r{\Afledge\.kdl:2: carried-libraries has "/opt/homebrew/lib/libSDL3\.0\.dylib", which is not a library's name as compiled files give it, with no folder; write them as carried-libraries "libSDL3\.0\.dylib"\z},
+        %r{\Afledge\.kdl: macos: carried-libraries has "/opt/homebrew/lib/libSDL3\.0\.dylib", which is not a library's name as compiled files give it, with no folder; write them as carried-libraries "libSDL3\.0\.dylib"\z},
       "macos {\n    carried-libraries \"SDL3.framework\"\n}\n" => /: carried-libraries has "SDL3\.framework", which is not a library's name/,
-      "macos {\n    build 42\n}\n" => /\Afledge\.kdl:2: build takes a string; quote it, as in build "42"\z/,
-      "macos {\n    build \"1.2.3.4\"\n}\n" => /\Afledge\.kdl:2: build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, .* not "1\.2\.3\.4"\z/,
+      "macos {\n    build 42\n}\n" => /\Afledge\.kdl: macos: build takes a string; quote it, as in build "42"\z/,
+      "macos {\n    build \"1.2.3.4\"\n}\n" => /\Afledge\.kdl: macos: build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, .* not "1\.2\.3\.4"\z/,
       "macos {\n    build \"1.0b2\"\n}\n" => /: build must be one to three whole numbers between periods/,
-      "homepage example.com\n" => %r{\Afledge\.kdl:1: homepage must be an http or https URL with no spaces, such as "https://example\.com/cool-app", not "example\.com"\z},
+      "homepage example.com\n" => %r{\Afledge\.kdl: homepage must be an http or https URL with no spaces, such as "https://example\.com/cool-app", not "example\.com"\z},
       "homepage \"https://example.com/a b\"\n" => /: homepage must be an http or https URL/,
-      "kind windowed\ninstallers 3\n" => /\Afledge\.kdl:2: installers takes strings, such as installers dmg nsis appimage deb, not 3\z/,
-      "kind windowed\ninstallers msi\n" => /\Afledge\.kdl:2: installers has msi, which Fledge does not build\. It builds dmg, nsis, appimage, deb, msix\.\z/,
-      "installers dmg\n" => /\Afledge\.kdl:1: only a windowed app has installers; a console app ships as its archive/,
-      "kind windowed\ninstallers msix\n" => /\Afledge\.kdl:2: an msix installer needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's .* sign with\z/,
-      "kind windowed\ninstallers msix\nwindows {\n}\n" => /: an msix installer needs the package's publisher/,
-      "windows \"CN=Example\"\n" => /\Afledge\.kdl:1: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
-      "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl:2: windows takes no node publisher; it takes visual-c-runtime and msix\z/,
-      "windows {\n    visual-c-runtime #true\n}\n" => /\Afledge\.kdl:2: visual-c-runtime takes a string, such as visual-c-runtime central, not #true\z/,
-      "windows {\n    visual-c-runtime app\n}\n" => /\Afledge\.kdl:2: visual-c-runtime must be local, to copy Microsoft's Visual C\+\+ runtime from this computer into the app, or central, for computers that have the Visual C\+\+ Redistributable, not "app"\z/,
-      "windows {\n    msix allow-unsigned=\"no thanks\"\n}\n" => /\Afledge\.kdl:2: allow-unsigned= takes #true or #false, such as allow-unsigned=#true, not "no thanks"\z/,
-      "windows {\n    msix nmae=x\n}\n" => /\Afledge\.kdl:2: msix takes no property nmae=; it takes name=, publisher=, and allow-unsigned=\z/,
-      "windows {\n    msix {\n        dependecy x\n    }\n}\n" => /\Afledge\.kdl:3: msix takes no node dependecy; it takes dependency\z/,
-      "windows {\n    msix name=ab\n}\n" => /\Afledge\.kdl:2: msix's name= must be 3 to 50 letters, digits, periods, and hyphens, .* not "ab"\z/,
-      "windows {\n    msix name=My_App\n}\n" => /: msix's name= must be 3 to 50/,
-      "windows {\n    msix name=#{'a' * 51}\n}\n" => /: msix's name= must be 3 to 50/,
-      "windows {\n    msix publisher=Example\n}\n" => /\Afledge\.kdl:2: msix's publisher= must be a distinguished name, such as "CN=Example": .* not "Example"\z/,
-      "windows {\n    msix publisher=3\n}\n" => /\Afledge\.kdl:2: publisher= takes a string, such as publisher="CN=Example", not 3\z/,
+      "kind windowed\ninstallers 3\n" => /\Afledge\.kdl: installers takes strings, such as installers dmg nsis appimage deb, not 3\z/,
+      "kind windowed\ninstallers msi\n" => /\Afledge\.kdl: installers has msi, which Fledge does not build\. It builds dmg, nsis, appimage, deb, msix\.\z/,
+      "installers dmg\n" => /\Afledge\.kdl: installers are for a windowed app only; a console app ships as its archive, so leave them out\z/,
+      "kind windowed\ninstallers msix\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
+      "kind windowed\ninstallers msix\nwindows {\n}\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
+      "windows \"CN=Example\"\n" => /\Afledge\.kdl: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
+      "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl: windows: publisher is not a node windows takes; it takes visual-c-runtime and msix\z/,
+      "windows {\n    visual-c-runtime #true\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime takes a string, such as visual-c-runtime central, not #true\z/,
+      "windows {\n    visual-c-runtime app\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime must be local, to copy Microsoft's Visual C\+\+ runtime from this computer into the app, or central, for computers that have the Visual C\+\+ Redistributable, not "app"\z/,
+      "windows {\n    msix allow-unsigned=\"no thanks\"\n}\n" => /\Afledge\.kdl: windows: msix allow-unsigned= takes #true or #false, such as allow-unsigned=#true, not "no thanks"\z/,
+      "windows {\n    msix nmae=x\n}\n" => /\Afledge\.kdl: windows: msix takes no property nmae=; it takes name=, publisher=, and allow-unsigned=\z/,
+      "windows {\n    msix {\n        dependecy x\n    }\n}\n" => /\Afledge\.kdl: windows: msix: dependecy is not a node msix takes; it takes dependency\z/,
+      "windows {\n    msix name=ab\n}\n" => %r{\Afledge\.kdl: windows: msix name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, such as Partner Center's Package/Identity/Name, not "ab"\z},
+      "windows {\n    msix name=My_App\n}\n" => %r{\Afledge\.kdl: windows: msix name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, such as Partner Center's Package/Identity/Name, not "My_App"\z},
+      "windows {\n    msix name=#{'a' * 51}\n}\n" => %r{\Afledge\.kdl: windows: msix name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, such as Partner Center's Package/Identity/Name, not "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"\z},
+      "windows {\n    msix publisher=Example\n}\n" => %r{\Afledge\.kdl: windows: msix publisher= must be a distinguished name, such as "CN=Example": Partner Center's Package/Identity/Publisher, or the subject of the certificate you sign with, not "Example"\z},
+      "windows {\n    msix publisher=3\n}\n" => /\Afledge\.kdl: windows: msix publisher= takes a string, such as publisher="CN=Example", not 3\z/,
       "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\"\n    }\n}\n" =>
-        /\Afledge\.kdl:3: dependency's min-version= must be four whole numbers between periods, each at most 65535, such as "2\.7\.0\.0", not #null\z/,
+        /\Afledge\.kdl: windows: msix: dependency "Example\.Framework" min-version= must be four whole numbers between periods, each at most 65535, such as "2\.7\.0\.0", not #null\z/,
       "windows {\n    msix {\n        dependency \"Example.Framework\" min-version=\"1.0.0.0\"\n    }\n}\n" =>
-        /\Afledge\.kdl:3: dependency's publisher= must be the distinguished name the dependency package's Identity has, .* not #null\z/,
-      "windows {\n    msix {\n        dependency publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n    }\n}\n" => /\Afledge\.kdl:3: dependency takes one value, such as dependency /,
+        /\Afledge\.kdl: windows: msix: dependency "Example\.Framework" publisher= must be the distinguished name the dependency package's Identity has, such as dependency "Microsoft\.WindowsAppRuntime\.2" publisher="CN=Microsoft Corporation, \.\.\." min-version="2\.7\.0\.0", not #null\z/,
+      "windows {\n    msix {\n        dependency publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n    }\n}\n" => /\Afledge\.kdl: windows: msix: a dependency node with no package takes one value, such as dependency "Microsoft\.WindowsAppRuntime\.2" publisher="CN=Microsoft Corporation, \.\.\." min-version="2\.7\.0\.0", not 0\z/,
       "windows {\n    msix {\n        dependency ab publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n    }\n}\n" =>
-        /\Afledge\.kdl:3: dependency takes the name of the dependency package's Identity: 3 to 50 letters, digits, periods, and hyphens, .* not "ab"\z/,
-      "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=Example min-version=\"1.0.0.0\"\n    }\n}\n" => /: dependency's publisher= must be the distinguished name .* not "Example"\z/,
-      "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"1.0\"\n    }\n}\n" => /: dependency's min-version= must be four whole numbers .* not "1\.0"\z/,
-      "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"1.0.0.65536\"\n    }\n}\n" => /: dependency's min-version= must be four whole numbers/,
+        /\Afledge\.kdl: windows: msix: dependency "ab" takes the name of the dependency package's Identity: 3 to 50 letters, digits, periods, and hyphens, such as dependency "Microsoft\.WindowsAppRuntime\.2" publisher="CN=Microsoft Corporation, \.\.\." min-version="2\.7\.0\.0", not "ab"\z/,
+      "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=Example min-version=\"1.0.0.0\"\n    }\n}\n" => /\Afledge\.kdl: windows: msix: dependency "Example\.Framework" publisher= must be the distinguished name the dependency package's Identity has, such as dependency "Microsoft\.WindowsAppRuntime\.2" publisher="CN=Microsoft Corporation, \.\.\." min-version="2\.7\.0\.0", not "Example"\z/,
+      "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"1.0\"\n    }\n}\n" => /\Afledge\.kdl: windows: msix: dependency "Example\.Framework" min-version= must be four whole numbers between periods, each at most 65535, such as "2\.7\.0\.0", not "1\.0"\z/,
+      "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"1.0.0.65536\"\n    }\n}\n" => /\Afledge\.kdl: windows: msix: dependency "Example\.Framework" min-version= must be four whole numbers between periods, each at most 65535, such as "2\.7\.0\.0", not "1\.0\.0\.65536"\z/,
       "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"1.0.0.0\" optional=#true\n    }\n}\n" =>
-        /\Afledge\.kdl:3: dependency takes no property optional=; it takes publisher= and min-version=\z/,
+        /\Afledge\.kdl: windows: msix: dependency "Example\.Framework" takes no property optional=; it takes publisher= and min-version=\z/,
       "windows {\n    msix {\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n        dependency \"Example.Framework\" publisher=\"CN=Example\" min-version=\"2.0.0.0\"\n    }\n}\n" =>
-        /\Afledge\.kdl:2: msix lists the dependency Example\.Framework twice, which a package manifest does not allow\z/,
+        /\Afledge\.kdl: windows: msix lists the dependency Example\.Framework twice, which a package manifest does not allow\z/,
     )
   end
 
@@ -271,31 +280,61 @@ class ConfigTest < Minitest::Test
       file_associations: nil, build_tools: nil), config.for_program(config.programs.to_a.first)
   end
 
+  # A refusal names the node by its path, and by its first value where
+  # its name comes more than once under one parent, so that the second of
+  # two says which of them it means, with no line to count down to.
+  def test_names_a_refused_node_by_its_path_and_by_what_identifies_it_where_its_name_repeats
+    windowed = "kind windowed\nidentifier \"com.example.A\"\n"
+    assert_refusals(
+      # program, by its entry; with none, by its lack of one
+      "program \"bin/one\"\nprogram \"bin/two\" paht=x\n" => %r{\Afledge\.kdl: program "bin/two" takes no property paht=; },
+      "program \"bin/one\" paht=x\nprogram \"bin/two\"\n" => %r{\Afledge\.kdl: program "bin/one" takes no property paht=; },
+      "program \"bin/one\"\nprogram name=two\n" => %r{\Afledge\.kdl: a program node with no entry takes one value, such as program "bin/cli", not 0\z},
+      "program \"bin/one\"\nprogram 3\n" => /\Afledge\.kdl: program 3 takes the program's file in the project/,
+      # file-association, by its name, and a node in its braces by that and its own name
+      "#{windowed}file-association Text {\n    extensions txt\n}\nfile-association Image kind=x\n" => /\Afledge\.kdl: file-association "Image" takes no property kind=; /,
+      "#{windowed}file-association Text {\n    extensions txt\n}\nfile-association Image {\n    extensions \".png\"\n}\n" =>
+        /\Afledge\.kdl: file-association "Image": extensions has "\.png", which is not an extension without the dot; /,
+      "#{windowed}file-association Text {\n    extensions txt\n}\nfile-association {\n    extensions md\n}\n" => /\Afledge\.kdl: a file-association node with no name takes one value, /,
+      "#{windowed}file-association {\n    extensions md\n    mime-types text\n}\n" => /\Afledge\.kdl: a file-association node with no name takes one value, /,
+      # dependency, by its package, in the nodes that hold it
+      "windows {\n    msix {\n        dependency \"A.One\" publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n        dependency \"A.Two\" publisher=\"CN=Example\" min-version=\"1.0\"\n    }\n}\n" =>
+        /\Afledge\.kdl: windows: msix: dependency "A\.Two" min-version= must be four whole numbers /,
+      "windows {\n    msix {\n        dependency \"A.One\" publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n        dependency publisher=\"CN=Example\" min-version=\"1.0.0.0\"\n    }\n}\n" =>
+        /\Afledge\.kdl: windows: msix: a dependency node with no package takes one value, /,
+      # a node that comes once is named by its path alone
+      "linux {\n    deb-changelog 3\n}\n" => /\Afledge\.kdl: linux: deb-changelog takes a string, /,
+      # a node that comes twice, by its name
+      "installers dmg\ninstallers 3\n" => /\Afledge\.kdl: installers takes strings, /,
+      "name a\nname b\n" => /\Afledge\.kdl: name is given twice, and takes one value\z/
+    )
+  end
+
   def test_refuses_programs_it_cannot_ship
     assert_refusals(
-      "program\n" => %r{\Afledge\.kdl:1: program takes one value, such as program "bin/cli", not 0\z},
-      "program a b\n" => /\Afledge\.kdl:1: program takes one value/,
-      "program name=cli\n" => /\Afledge\.kdl:1: program takes one value/,
-      "program a\nprogram 3\n" => %r{\Afledge\.kdl:2: program takes the program's file in the project, such as program "bin/cli", not 3\z},
-      "program \"../elsewhere/cli\"\n" => %r{\Afledge\.kdl:1: program's path, "\.\./elsewhere/cli", must name a file in the project},
-      "program \"/usr/bin/cli\"\n" => %r{: program's path, "/usr/bin/cli", must name a file in the project},
-      "program \"bin\\\\cli\"\n" => /: program's path, .* must name a file in the project/,
-      "program \"bin/cli \"\n" => /: program's path, .* must name a file in the project/,
-      "program \"bin/cli\" paht=x\n" => /\Afledge\.kdl:1: program takes no property paht=; it takes name=, kind=, identifier=, and icon=\z/,
-      "program \"bin/cli\" {\n    name x\n}\n" => /\Afledge\.kdl:2: program takes no nodes in braces, and has name\z/,
-      "program \"bin/cli\" kind=gui\n" => /\Afledge\.kdl:1: kind= must be console or windowed, not gui\z/,
-      "program \"bin/cli\" name=3\n" => /\Afledge\.kdl:1: name= takes a string, such as name="cool", not 3\z/,
-      "program \"bin/cli\" identifier=cli\n" => /\Afledge\.kdl:1: identifier= must be reverse-DNS/,
-      "program \"bin/cli\" icon=\"cli.png\"\n" => /\Afledge\.kdl:1: icon= names the icon's files without an extension, such as icon="cli" for cli\.icns/,
+      "program\n" => %r{\Afledge\.kdl: a program node with no entry takes one value, such as program "bin/cli", not 0\z},
+      "program a b\n" => %r{\Afledge\.kdl: program "a" takes one value, such as program "bin/cli", not 2\z},
+      "program name=cli\n" => %r{\Afledge\.kdl: a program node with no entry takes one value, such as program "bin/cli", not 0\z},
+      "program a\nprogram 3\n" => %r{\Afledge\.kdl: program 3 takes the program's file in the project, such as program "bin/cli", not 3\z},
+      "program \"../elsewhere/cli\"\n" => %r{\Afledge\.kdl: program "\.\./elsewhere/cli" must name a file in the project, with / between folders, such as program "bin/cli"\z},
+      "program \"/usr/bin/cli\"\n" => %r{\Afledge\.kdl: program "/usr/bin/cli" must name a file in the project, with / between folders, such as program "bin/cli"\z},
+      "program \"bin\\\\cli\"\n" => %r{\Afledge\.kdl: program "bin\\\\cli" must name a file in the project, with / between folders, such as program "bin/cli"\z},
+      "program \"bin/cli \"\n" => %r{\Afledge\.kdl: program "bin/cli " must name a file in the project, with / between folders, such as program "bin/cli"\z},
+      "program \"bin/cli\" paht=x\n" => %r{\Afledge\.kdl: program "bin/cli" takes no property paht=; it takes name=, kind=, identifier=, and icon=\z},
+      "program \"bin/cli\" {\n    name x\n}\n" => %r{\Afledge\.kdl: program "bin/cli": name has no place here; program takes no nodes in braces\z},
+      "program \"bin/cli\" kind=gui\n" => %r{\Afledge\.kdl: program "bin/cli" kind= must be console or windowed, not gui\z},
+      "program \"bin/cli\" name=3\n" => %r{\Afledge\.kdl: program "bin/cli" name= takes a string, such as name="cool", not 3\z},
+      "program \"bin/cli\" identifier=cli\n" => %r{\Afledge\.kdl: program "bin/cli" identifier= must be reverse-DNS, such as "com\.example\.CoolApp": letters, digits, and hyphens, in two or more parts between dots, in at most 128 characters, not cli\z},
+      "program \"bin/cli\" icon=\"cli.png\"\n" => %r{\Afledge\.kdl: program "bin/cli" icon= names the icon's files without an extension, such as icon="cli" for cli\.icns, \.ico, and -16\.png to -512\.png\z},
       "program \"a/cli\"\nprogram \"b/CLI.rb\"\n" => %r{\Afledge\.kdl: a/cli and b/CLI\.rb are both named cli; give each its own\z},
       "program a identifier=\"com.example.A\"\nprogram b identifier=\"com.example.a\"\n" =>
         /\Afledge\.kdl: a and b are both identified as com\.example\.A; give each its own\z/,
       "program a kind=windowed identifier=\"com.example.A\"\nprogram b kind=windowed identifier=\"com.example.B\"\n" =>
         /\Afledge\.kdl: a and b are both windowed, and a project has one windowed program; build another on its own, with fledge build b\z/,
-      "program a\nkind windowed\n" => /\Afledge\.kdl:2: with program nodes, kind belongs to each program; write it as kind= on the program it describes\z/,
-      "identifier \"com.example.A\"\nprogram a\n" => /\Afledge\.kdl:1: with program nodes, identifier belongs to each program/,
-      "icon art\nprogram a\n" => /: with program nodes, icon belongs to each program/,
-      "installers dmg\nprogram a\n" => /\Afledge\.kdl:1: only a windowed app has installers/,
+      "program a\nkind windowed\n" => /\Afledge\.kdl: kind belongs to each program, since the project has program nodes; write it as kind= on the program it describes\z/,
+      "identifier \"com.example.A\"\nprogram a\n" => /\Afledge\.kdl: identifier belongs to each program, since the project has program nodes; write it as identifier= on the program it describes\z/,
+      "icon art\nprogram a\n" => /\Afledge\.kdl: icon belongs to each program, since the project has program nodes; write it as icon= on the program it describes\z/,
+      "installers dmg\nprogram a\n" => /\Afledge\.kdl: installers are for a windowed app only; a console app ships as its archive, so leave them out\z/,
     )
   end
 
@@ -320,17 +359,17 @@ class ConfigTest < Minitest::Test
 
   def test_refuses_a_host_it_cannot_copy
     assert_refusals(
-      "ios \"host/ios\"\n" => %r{\Afledge\.kdl:1: ios takes no value; write its nodes in braces, such as ios \{ host "host/ios" \}\z},
-      "android host\n" => %r{\Afledge\.kdl:1: android takes no value; write its nodes in braces, such as android \{ host "host/android" \}\z},
-      "ios {\n    hots \"host/ios\"\n}\n" => /\Afledge\.kdl:2: ios takes no node hots; it takes host\z/,
-      "ios {\n    host-libraries \"libSDL3.so\"\n}\n" => /\Afledge\.kdl:2: ios takes no node host-libraries; it takes host\z/,
-      "android {\n    hots \"host/android\"\n}\n" => /\Afledge\.kdl:2: android takes no node hots; it takes host and host-libraries\z/,
-      "ios {\n    host 3\n}\n" => %r{\Afledge\.kdl:2: host takes a string, such as host "host/ios", not 3\z},
+      "ios \"host/ios\"\n" => %r{\Afledge\.kdl: ios takes no value; write its nodes in braces, such as ios \{ host "host/ios" \}\z},
+      "android host\n" => %r{\Afledge\.kdl: android takes no value; write its nodes in braces, such as android \{ host "host/android" \}\z},
+      "ios {\n    hots \"host/ios\"\n}\n" => /\Afledge\.kdl: ios: hots is not a node ios takes; it takes host\z/,
+      "ios {\n    host-libraries \"libSDL3.so\"\n}\n" => /\Afledge\.kdl: ios: host-libraries is not a node ios takes; it takes host\z/,
+      "android {\n    hots \"host/android\"\n}\n" => /\Afledge\.kdl: android: hots is not a node android takes; it takes host and host-libraries\z/,
+      "ios {\n    host 3\n}\n" => %r{\Afledge\.kdl: ios: host takes a string, such as host "host/ios", not 3\z},
       "android {\n    host \"../shared/android\"\n}\n" =>
-        %r{\Afledge\.kdl:2: android's host, "\.\./shared/android", must name a folder in the project, with / between folders, such as host "host/android"\z},
-      "ios {\n    host \"/Users/me/host\"\n}\n" => %r{: ios's host, "/Users/me/host", must name a folder in the project},
-      "ios {\n    host \".\"\n}\n" => /: ios's host, "\.", must name a folder in the project/,
-      "ios {\n    host \"host/\"\n}\n" => %r{: ios's host, "host/", must name a folder in the project},
+        %r{\Afledge\.kdl: android: host must name a folder in the project, with / between folders, such as host "host/android", not "\.\./shared/android"\z},
+      "ios {\n    host \"/Users/me/host\"\n}\n" => %r{\Afledge\.kdl: ios: host must name a folder in the project, with / between folders, such as host "host/ios", not "/Users/me/host"\z},
+      "ios {\n    host \".\"\n}\n" => %r{\Afledge\.kdl: ios: host must name a folder in the project, with / between folders, such as host "host/ios", not "\."\z},
+      "ios {\n    host \"host/\"\n}\n" => %r{\Afledge\.kdl: ios: host must name a folder in the project, with / between folders, such as host "host/ios", not "host/"\z},
     )
   end
 
@@ -347,9 +386,9 @@ class ConfigTest < Minitest::Test
 
   def test_refuses_a_host_library_android_would_not_extract
     assert_refusals(
-      "android {\n    host-libraries 3\n}\n" => /\Afledge\.kdl:2: host-libraries takes strings, such as host-libraries "libSDL3\.so", not 3\z/,
+      "android {\n    host-libraries 3\n}\n" => /\Afledge\.kdl: android: host-libraries takes strings, such as host-libraries "libSDL3\.so", not 3\z/,
       "android {\n    host-libraries \"libc.so.6\"\n}\n" =>
-        /\Afledge\.kdl:2: host-libraries has "libc\.so\.6", which is not a name Android extracts from an APK: name a library lib\*\.so, with no folder; write them as host-libraries "libSDL3\.so"\z/,
+        /\Afledge\.kdl: android: host-libraries has "libc\.so\.6", which is not a name Android extracts from an APK: name a library lib\*\.so, with no folder; write them as host-libraries "libSDL3\.so"\z/,
       "android {\n    host-libraries \"SDL3.so\"\n}\n" => /: host-libraries has "SDL3\.so", which is not a name Android extracts/,
       "android {\n    host-libraries \"lib/x86_64/libSDL3.so\"\n}\n" => %r{: host-libraries has "lib/x86_64/libSDL3\.so", which is not},
     )
@@ -400,9 +439,9 @@ class ConfigTest < Minitest::Test
 
   def test_refuses_a_system_typelib_that_is_not_a_namespace_and_its_version
     assert_refusals(
-      "linux {\n    system-typelibs 4\n}\n" => /\Afledge\.kdl:2: system-typelibs takes strings, such as system-typelibs "Gtk-4\.0", not 4\z/,
+      "linux {\n    system-typelibs 4\n}\n" => /\Afledge\.kdl: linux: system-typelibs takes strings, such as system-typelibs "Gtk-4\.0", not 4\z/,
       "linux {\n    system-typelibs Gtk\n}\n" =>
-        /\Afledge\.kdl:2: system-typelibs has "Gtk", which is not a namespace and its version, as its typelib file is named less \.typelib; write them as system-typelibs "Gtk-4\.0"\z/,
+        /\Afledge\.kdl: linux: system-typelibs has "Gtk", which is not a namespace and its version, as its typelib file is named less \.typelib; write them as system-typelibs "Gtk-4\.0"\z/,
       "linux {\n    system-typelibs \"Gtk-4.0.typelib\"\n}\n" => /: system-typelibs has "Gtk-4\.0\.typelib", which is not a namespace and its version/,
       "linux {\n    system-typelibs \"/usr/lib/girepository-1.0/Gtk-4.0\"\n}\n" => /: system-typelibs has ".+", which is not a namespace/,
       "linux {\n    system-typelibs \"Gtk-4\"\n}\n" => /: system-typelibs has "Gtk-4", which is not a namespace/,
@@ -413,9 +452,9 @@ class ConfigTest < Minitest::Test
 
   def test_refuses_a_deb_dependency_that_is_not_a_relationship
     assert_refusals(
-      "linux {\n    deb-depends 4\n}\n" => /\Afledge\.kdl:2: deb-depends takes strings, such as deb-depends "libgtk-4-1", not 4\z/,
+      "linux {\n    deb-depends 4\n}\n" => /\Afledge\.kdl: linux: deb-depends takes strings, such as deb-depends "libgtk-4-1", not 4\z/,
       "linux {\n    deb-depends \"libgtk-4.so.1\"\n}\n" =>
-        /\Afledge\.kdl:2: deb-depends has "libgtk-4\.so\.1", which is a library's soname and not a package: name the package that provides it, such as "libgtk-4-1" for libgtk-4\.so\.1\z/,
+        /\Afledge\.kdl: linux: deb-depends has "libgtk-4\.so\.1", which is a library's soname and not a package: name the package that provides it, such as "libgtk-4-1" for libgtk-4\.so\.1\z/,
       "linux {\n    deb-depends \"libfoo1 | libfoo.so.1\"\n}\n" => /: deb-depends has "libfoo1 \| libfoo\.so\.1", which is a library's soname/,
       "linux {\n    deb-depends \"\"\n}\n" => /: deb-depends has "", which is not a package and, if it has one, its version/,
       "linux {\n    deb-depends LibGTK\n}\n" =>
@@ -431,11 +470,11 @@ class ConfigTest < Minitest::Test
 
   def test_refuses_a_system_library_that_is_not_a_librarys_name
     assert_refusals(
-      "linux \"libpng16.so.16\"\n" => /\Afledge\.kdl:1: linux takes no value; write its nodes in braces, such as linux \{ system-libraries "libgtk-3\.so\.0" \}\z/,
-      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl:2: linux takes no node libraries; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
-      "linux {\n    system-libraries 3\n}\n" => /\Afledge\.kdl:2: system-libraries takes strings/,
+      "linux \"libpng16.so.16\"\n" => /\Afledge\.kdl: linux takes no value; write its nodes in braces, such as linux \{ system-libraries "libgtk-3\.so\.0" \}\z/,
+      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
+      "linux {\n    system-libraries 3\n}\n" => /\Afledge\.kdl: linux: system-libraries takes strings/,
       "linux {\n    system-libraries \"/usr/lib/libpng16.so.16\"\n}\n" =>
-        %r{\Afledge\.kdl:2: system-libraries has "/usr/lib/libpng16\.so\.16", which is not a library's name as compiled files give it, with no folder; write them as system-libraries "libgtk-3\.so\.0"\z},
+        %r{\Afledge\.kdl: linux: system-libraries has "/usr/lib/libpng16\.so\.16", which is not a library's name as compiled files give it, with no folder; write them as system-libraries "libgtk-3\.so\.0"\z},
       "linux {\n    system-libraries libpng16\n}\n" => /: system-libraries has "libpng16", which is not a library's name/,
       "linux {\n    system-libraries \"libpng16-16t64\"\n}\n" => /: system-libraries has "libpng16-16t64", which is not a library's name/,
       "linux {\n    system-libraries \"libpng16.so.16 \"\n}\n" => /: system-libraries has "libpng16\.so\.16 ", which is not a library's name/,
@@ -480,32 +519,32 @@ class ConfigTest < Minitest::Test
     windowed = "kind windowed\nidentifier \"com.example.A\"\n"
     assert_refusals(
       "file-association Text {\n    extensions txt\n}\n" =>
-        /\Afledge\.kdl:1: only a windowed app opens files and folders a person gives it; leave out file-association, or make the app windowed\z/,
-      "#{windowed}file-association {\n    extensions txt\n}\n" => /\Afledge\.kdl:3: file-association takes one value, such as file-association "Project folder" folders=#true, not 0\z/,
+        /\Afledge\.kdl: file-association "Text" is for a windowed app only, since only a windowed app opens files and folders a person gives it; leave it out, or make the app windowed\z/,
+      "#{windowed}file-association {\n    extensions txt\n}\n" => /\Afledge\.kdl: a file-association node with no name takes one value, such as file-association "Project folder" folders=#true, not 0\z/,
       "#{windowed}file-association Text {\n    extension txt\n}\n" =>
-        /\Afledge\.kdl:4: file-association takes no node extension; it takes extensions, mime-types, and content-types\z/,
-      "#{windowed}file-association Text kind=x\n" => /\Afledge\.kdl:3: file-association takes no property kind=; it takes role=, folders=, and defines-type=\z/,
-      "#{windowed}file-association \" \" {\n    extensions txt\n}\n" => /\Afledge\.kdl:3: file-association takes the kind of document a person sees, .* not " "\z/,
-      "#{windowed}file-association Text role=owner {\n    extensions txt\n}\n" => /\Afledge\.kdl:3: role= must be viewer or editor, not owner\z/,
+        /\Afledge\.kdl: file-association "Text": extension is not a node file-association takes; it takes extensions, mime-types, and content-types\z/,
+      "#{windowed}file-association Text kind=x\n" => /\Afledge\.kdl: file-association "Text" takes no property kind=; it takes role=, folders=, and defines-type=\z/,
+      "#{windowed}file-association \" \" {\n    extensions txt\n}\n" => /\Afledge\.kdl: file-association " " takes the kind of document a person sees, such as file-association "Project folder" folders=#true, not " "\z/,
+      "#{windowed}file-association Text role=owner {\n    extensions txt\n}\n" => /\Afledge\.kdl: file-association "Text" role= must be viewer or editor, not owner\z/,
       "#{windowed}file-association Text {\n    extensions \".txt\"\n}\n" =>
-        /\Afledge\.kdl:4: extensions has "\.txt", which is not an extension without the dot; write them as extensions zip txt\z/,
+        /\Afledge\.kdl: file-association "Text": extensions has "\.txt", which is not an extension without the dot; write them as extensions zip txt\z/,
       "#{windowed}file-association Text {\n    extensions \"tar.gz\"\n}\n" => /: extensions has "tar\.gz", which is not an extension/,
-      "#{windowed}file-association Text {\n    mime-types text\n}\n" => %r{\Afledge\.kdl:4: mime-types has "text", which is not a MIME type; write them as mime-types "application/zip"\z},
+      "#{windowed}file-association Text {\n    mime-types text\n}\n" => %r{\Afledge\.kdl: file-association "Text": mime-types has "text", which is not a MIME type; write them as mime-types "application/zip"\z},
       "#{windowed}file-association Text {\n    content-types text\n}\n" => /: content-types has "text", which is not a uniform type identifier; write them as content-types "public\.zip-archive"\z/,
-      "#{windowed}file-association Text folders=\"yes please\"\n" => /\Afledge\.kdl:3: folders= takes #true or #false, such as folders=#true, not "yes please"\z/,
+      "#{windowed}file-association Text folders=\"yes please\"\n" => /\Afledge\.kdl: file-association "Text" folders= takes #true or #false, such as folders=#true, not "yes please"\z/,
       "#{windowed}file-association Text\n" =>
-        /\Afledge\.kdl:3: file-association names nothing to open: give it extensions, mime-types, or content-types in its braces, or folders=#true\z/,
-      "#{windowed}file-association Text folders=#false {\n    extensions\n}\n" => /: file-association names nothing to open/,
+        /\Afledge\.kdl: file-association "Text" has nothing to open: give it extensions, mime-types, or content-types in its braces, or folders=#true\z/,
+      "#{windowed}file-association Text folders=#false {\n    extensions\n}\n" => /\Afledge\.kdl: file-association "Text" has nothing to open: give it extensions, mime-types, or content-types in its braces, or folders=#true\z/,
       "#{windowed}file-association Text {\n    extensions txt\n}\nfile-association Both folders=#true {\n    extensions txt\n}\n" =>
-        /\Afledge\.kdl:6: file-association is for folders and files; give the files a file-association of their own\z/,
+        /\Afledge\.kdl: file-association "Both" has folders=#true and files; give the files a file-association of their own\z/,
       "#{windowed}file-association Game defines-type=\"yes please\" {\n    extensions game\n    mime-types \"application/x-game\"\n}\n" =>
-        /\Afledge\.kdl:3: defines-type= takes #true or #false/,
+        /\Afledge\.kdl: file-association "Game" defines-type= takes #true or #false, such as defines-type=#true, not "yes please"\z/,
       "#{windowed}file-association Game defines-type=#true {\n    mime-types \"application/x-game\"\n}\n" =>
-        %r{\Afledge\.kdl:3: file-association defines a type, so give it the extensions its files end in and its one MIME type, such as extensions game and mime-types "application/x-game" in its braces\z},
-      "#{windowed}file-association Game defines-type=#true {\n    extensions game\n}\n" => /: file-association defines a type, so give it/,
+        %r{\Afledge\.kdl: file-association "Game" defines a type, so give it the extensions its files end in and its one MIME type, such as extensions game and mime-types "application/x-game" in its braces\z},
+      "#{windowed}file-association Game defines-type=#true {\n    extensions game\n}\n" => %r{\Afledge\.kdl: file-association "Game" defines a type, so give it the extensions its files end in and its one MIME type, such as extensions game and mime-types "application/x-game" in its braces\z},
       "#{windowed}file-association Game defines-type=#true {\n    extensions game\n    mime-types \"application/x-game\" \"application/x-game2\"\n}\n" =>
-        /: file-association defines a type, so give it/,
-      "#{windowed}file-association Folder folders=#true defines-type=#true\n" => /: file-association defines a type, so give it/,
+        %r{\Afledge\.kdl: file-association "Game" defines a type, so give it the extensions its files end in and its one MIME type, such as extensions game and mime-types "application/x-game" in its braces\z},
+      "#{windowed}file-association Folder folders=#true defines-type=#true\n" => %r{\Afledge\.kdl: file-association "Folder" defines a type, so give it the extensions its files end in and its one MIME type, such as extensions game and mime-types "application/x-game" in its braces\z},
     )
   end
 
@@ -513,7 +552,7 @@ class ConfigTest < Minitest::Test
   # for any kind of app.
   def test_reads_whether_the_app_carries_its_build_tools
     assert_equal [true, false, nil], ["build-tools #true\n", "build-tools #false\n", "name a\n"].map { |kdl| load(kdl).build_tools }
-    assert_refusals("build-tools rcedit\n" => /\Afledge\.kdl:1: build-tools takes #true or #false, such as build-tools #true, not "rcedit"\z/)
+    assert_refusals("build-tools rcedit\n" => /\Afledge\.kdl: build-tools takes #true or #false, such as build-tools #true, not "rcedit"\z/)
   end
 
   # A fledge.yml, the YAML file Fledge read before, is refused, alone or

@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+
+module Fledge
+  class Config
+    class Document
+      class Mender
+        ENDS: Array[Symbol]
+
+        class Unterminated < KDL::ParseError
+        end
+
+        class Span < Data
+          attr_reader type: Symbol
+          attr_reader from: Integer
+          attr_reader to: Integer
+
+          def self.new: (type: Symbol, from: Integer, to: Integer) -> instance
+        end
+
+        class Tokenizer < KDL::Tokenizer
+          REACH: Integer
+
+          @limit: Integer
+
+          def initialize: (String text) -> void
+
+          def []: (Integer index) -> String?
+        end
+
+        @text: String
+
+        def initialize: (String text) -> void
+
+        def text: () -> String
+
+        private def dropped: () -> Array[Span]
+
+        private def spans: () -> Array[Span]
+
+        private def span: (Tokenizer tokenizer) -> Span
+
+        private def refuse_comment: (Integer from) -> bot
+      end
+    end
+  end
+end

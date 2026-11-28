@@ -12,9 +12,9 @@ require_relative "../tasks/mobile_parity"
 # probe's report and an app's status back from the entries of a system
 # log, the apps it builds, the reference Ruby's environment, and the
 # justifications for what a phone does differently.
-# test/integration/mobile_parity_projects_test.rb has fledge build make
-# the apps' projects, and CI's Mobile apps jobs build the apps with
-# fledge build and run them in the iOS Simulator and Android emulators.
+# test/integration/mobile_parity_projects_test.rb has a phone's project
+# command make the apps' projects, and CI's Mobile apps jobs build the apps
+# with it and run them in the iOS Simulator and Android emulators.
 class MobileParityTest < Minitest::Test
   # The embedding API sends a line longer than a log entry holds as
   # several entries in a row, so the report is the entries from its

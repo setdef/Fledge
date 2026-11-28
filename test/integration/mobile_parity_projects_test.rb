@@ -10,15 +10,15 @@ require_relative "../support/gems"
 require_relative "../support/loopback_server"
 require_relative "../../tasks/mobile_parity"
 
-# The mobile check's projects, each made by fledge build in a process of its
+# The mobile check's projects, each made by a phone's project command in a process of its
 # own, from fake phone runtimes. test/mobile_parity_test.rb covers the
 # rest of the check that needs no simulator or emulator.
 class MobileParityProjectsTest < Minitest::Test
-  # fledge build prints the project's folder on standard output and what
+  # A phone's project command prints the project's folder on standard output and what
   # it downloads on standard error, as GNU's conventions keep a command's
   # result apart from its diagnostics, so the check takes the folder from
   # the output alone, even when the app's gems are downloaded first.
-  def test_each_project_is_the_folder_fledge_build_prints_while_it_reports_downloads
+  def test_each_project_is_the_folder_a_phones_command_prints_while_it_reports_downloads
     begin
       Fledge::MobilePlatform.find("android").check_host(Fledge::Platform.local)
     rescue Fledge::Error => e

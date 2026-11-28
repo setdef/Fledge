@@ -87,7 +87,7 @@ class WorkflowInstalledTest < Minitest::Test
       ["v0.17.1", "android"] => "android project",
       ["v0.100.0", "ios"] => "ios project",
     }.each do |(tag, phone), command|
-      output, status = Open3.capture2e(File.join(ROOT, ".github", "scripts", "phone-project-command.sh"), tag, phone)
+      output, status = Open3.capture2e("bash", File.join(ROOT, ".github", "scripts", "phone-project-command.sh"), tag, phone)
 
       assert_predicate status, :success?, output
       assert_equal "#{command}\n", output, "#{phone} #{tag}"

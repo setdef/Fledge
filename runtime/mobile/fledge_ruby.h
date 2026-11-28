@@ -59,7 +59,7 @@ enum { FLEDGE_RUBY_NO_APP = 66, FLEDGE_RUBY_SOFTWARE = 70 };
 int fledge_ruby_run(const char *root, const char *script, int argc, char *const *argv);
 
 /*
- * Runs the app fledge build put in root, as Fledge's desktop launcher
+ * Runs the app a phone's project command put in root, as Fledge's desktop launcher
  * runs one: root/fledge.cfg names its program, in root/app,
  * and, for an app with a Gemfile, the Gemfile whose gems Bundler sets up
  * before the program runs, as bundle exec would, with Bundler's settings
@@ -80,7 +80,7 @@ int fledge_ruby_run_app(const char *root, int argc, char *const *argv);
  * or fledge_ruby_run_app, from a constructor or the host's startup: Ruby
  * registers every extension added by then once it has booted, before the
  * program runs, and an extension added after Ruby has started is never
- * registered. The registration fledge build writes for an app's gems
+ * registered. The registration a phone's project command writes for an app's gems
  * (fledge_extensions.c) calls it for each one linked in, from the
  * constructor of libfledgeext.so on Android, which the runtime opens
  * itself before Ruby boots. Returns 0, or -1 with errno set: EINVAL

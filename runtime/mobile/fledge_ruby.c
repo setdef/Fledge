@@ -41,7 +41,7 @@
  *     end the process, so that Ruby's descriptors fail as on Linux
  *     (soften_fdsan).
  *
- * fledge_ruby_run_app reads the fledge.cfg fledge build writes into an
+ * fledge_ruby_run_app reads the fledge.cfg a phone's project command writes into an
  * app's root with the launcher's own reader (config.c), and for an app
  * with a Gemfile has Bundler set up its gems between ruby_options and
  * ruby_run_node, as the desktop launcher's setup_bundler does
@@ -421,7 +421,7 @@ read_config(const char *root, char *text, size_t size, struct fledge_config *con
         return FLEDGE_RUBY_SOFTWARE;
     }
     text[length] = '\0';
-    /* fledge build gives a phone one program, so a file of several
+    /* A phone's project has one program, so a file of several
      * programs' sections is one this app was not built with. */
     int parsed = fledge_parse_config(text, NULL, fledge_same_ascii_name, config, &problem);
     if (parsed == FLEDGE_CONFIG_NO_PROGRAM) problem = "has several programs' sections, and a phone's app runs one";

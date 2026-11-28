@@ -36,7 +36,7 @@ import java.util.zip.ZipInputStream;
  * and standard error sent to logcat under the app's package name, and
  * {@link #start} does so on a thread of its own with the deep stack Ruby
  * needs, never the UI thread, which Android stops an app for blocking.
- * {@link #runApp} and {@link #startApp} run the app fledge build put in
+ * {@link #runApp} and {@link #startApp} run the app fledge android project put in
  * the asset instead, as its fledge.cfg says, with Bundler set up for an
  * app with a Gemfile. Ruby boots once per process.
  *
@@ -119,7 +119,7 @@ public final class FledgeRuby {
 
     /**
      * Unpacks {@code asset} (see {@link #unpack}), sends standard output
-     * and standard error to logcat, and runs the app fledge build put in
+     * and standard error to logcat, and runs the app fledge android project put in
      * it, with {@code arguments} as its ARGV, on the calling thread, as
      * fledge_ruby_run_app does: the program its fledge.cfg names, after
      * Bundler sets up the gems of the Gemfile it names. Returns its exit
@@ -160,7 +160,7 @@ public final class FledgeRuby {
 
     /**
      * Unpacks {@code asset} on a thread of its own, then runs the app
-     * fledge build put in it on the main thread, as {@link #runApp} does,
+     * fledge android project put in it on the main thread, as {@link #runApp} does,
      * for an app whose Ruby draws its own screen with Android's views,
      * which only the main thread may touch. The program finds the activity
      * Android made and builds its views on it, then hands the main thread

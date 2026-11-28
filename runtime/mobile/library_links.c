@@ -10,7 +10,7 @@
  * entries, into a folder whose name changes with each install, so a
  * library cannot sit at the path Ruby looks for it: a link there,
  * remade whenever the folder moves, as fledge_ruby_link_program makes
- * ROOT/bin/ruby, takes its place. ROOT/fledge.links, which fledge build
+ * ROOT/bin/ruby, takes its place. ROOT/fledge.links, which fledge android project
  * writes, lists them, a line each: the ABI, the library's file name, and
  * the path under ROOT, separated by tabs.
  *
@@ -18,7 +18,7 @@
  * extconf.rb writes for its target, which one fledge.zip carries for
  * every ABI under ROOT/.fledge-abi/ABI/PATH, since Android packs no
  * asset for one ABI (mobile.h, fledge_place_abi_files). ROOT/fledge.files,
- * which fledge build writes, lists them, a line each: the ABI and the
+ * which fledge android project writes, lists them, a line each: the ABI and the
  * path, separated by a tab. The app's own ABI's copy is moved to its
  * path once, at the first start after the app unpacked its Ruby, so a
  * regular file stands there, as on a desktop.

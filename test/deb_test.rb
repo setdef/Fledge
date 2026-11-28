@@ -141,6 +141,14 @@ class DebTest < Minitest::Test
     end
   end
 
+  def test_a_prerelease_keeps_its_spelling_after_a_tilde_so_it_sorts_before_its_release
+    assert_equal "2.10.3~beta.1", Fledge::Deb.version("2.10.3-beta.1")
+    assert_equal "1.2.3~rc1", Fledge::Deb.version("1.2.3-rc1")
+    assert_equal "1.2.3~pre.4", Fledge::Deb.version("1.2.3-pre.4")
+    assert_equal "1.2.3~beta.2", Fledge::Deb.version("1.2.3.beta.2")
+    assert_equal "1.2.3", Fledge::Deb.version("1.2.3")
+  end
+
   def test_with_no_publisher_the_maintainer_is_the_apps_name
     need_dpkg_deb
     Dir.mktmpdir do |dir|

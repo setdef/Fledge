@@ -189,6 +189,20 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-android")
   end
 
+  # A phone's message suggests the identifier a windowed app's does: Flathub's
+  # for a gemspec whose homepage is on GitHub.
+  def test_a_phones_identifier_suggestion_follows_the_gemspecs_github_homepage
+    root = gem_project(dependencies: {}, locked: [], platforms: %w[ruby arm64-darwin x86_64-linux])
+    File.write(File.join(root, "fledge.kdl"), "")
+    gemspec = File.join(root, "my_app.gemspec")
+    File.write(gemspec, File.read(gemspec).sub("spec.summary", "spec.homepage = \"https://github.com/setdef/my_app\"\n  spec.summary"))
+
+    _, err, status = build("android", File.join(root, "exe/my_app"))
+
+    assert_equal 1, status
+    assert_match(/an Android app needs an identifier, .* such as identifier "io\.github\.setdef\.MyApp"\n\z/, err)
+  end
+
   def test_android_refuses_an_identifier_it_cannot_take
     root = script_app("identifier \"com.example.my-app.2d\"\n")
 

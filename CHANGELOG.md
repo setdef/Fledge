@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A phone's project with no `identifier` suggests `io.github.OWNER.App`, from the gemspec's GitHub homepage, as a windowed app's message does, where it suggested only `com.example.App`.
 - A `.deb`'s version for a prerelease keeps the prerelease as `version` spells it, after a tilde, so that `"2.10.3-beta.1"` is `2.10.3~beta.1`, which `dpkg` sorts before `2.10.3`, where it was `2.10.3~pre.beta.1`.
 - What a Gemfile or a gemspec prints, with `puts` or a program it starts, no longer reaches `fledge build`'s standard output, which holds only the paths it prints: it goes to standard error.
 - An ARM64 Windows app whose gem needs OpenGL (`opengl32.dll`, `glu32.dll`) is no longer refused: Windows 11 for ARM64 has both.

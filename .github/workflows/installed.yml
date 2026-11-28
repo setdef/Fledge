@@ -485,6 +485,15 @@ jobs:
             lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties
           sparse-checkout-cone-mode: false
 
+      # The script that says which command the tag's Fledge takes, as
+      # trunk has it: a tag up to 0.17.0 has none.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: checks
+          sparse-checkout: .github/scripts/phone-project-command.sh
+          sparse-checkout-cone-mode: false
+
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache_save: ${{ github.ref == 'refs/heads/trunk' }}
@@ -538,13 +547,7 @@ jobs:
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
-          # Fledge after 0.17.0 refuses fledge build PHONE; 0.17.0 and
-          # earlier take nothing else.
-          if ruby -e 'exit Gem::Version.new(ARGV[0]) > Gem::Version.new("0.17.0") ? 0 : 1' "${TAG#v}"; then
-            project=("$PHONE" project)
-          else
-            project=(build "$PHONE")
-          fi
+          read -ra project <<< "$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" "$PHONE")"
           cd "$GITHUB_WORKSPACE/examples/hello"
           bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/dist" 2>> "$RUNNER_TEMP/build.err" || {
             cat "$RUNNER_TEMP/build.err"
@@ -786,21 +789,27 @@ jobs:
 
       - name: Write hello's iOS project from the gem's templates
         if: matrix.platform == 'arm64-darwin'
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          read -ra project <<< "$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" ios)"
           cd "$RUNNER_TEMP/project"
-          bundle exec fledge ios project -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
+          bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
           test -f "$RUNNER_TEMP/phones/Hello-ios/project.yml"
           test -f "$RUNNER_TEMP/phones/Hello-ios/Host/main.m"
 
       - name: Write hello's Android project from the gem's templates
         if: matrix.platform == 'x86_64-linux'
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          read -ra project <<< "$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" android)"
           cd "$RUNNER_TEMP/project"
-          bundle exec fledge android project -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
+          bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
           test -x "$RUNNER_TEMP/phones/Hello-android/gradlew"
           test -f "$RUNNER_TEMP/phones/Hello-android/gradle/wrapper/gradle-wrapper.jar"
 

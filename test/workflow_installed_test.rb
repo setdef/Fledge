@@ -66,6 +66,34 @@ class WorkflowInstalledTest < Minitest::Test
     end
   end
 
+  # installed-gem writes a phone's project from the gem built from the
+  # tag, so a run by hand on a tag up to 0.17.0 meets the same refusal. The
+  # step takes its command from the script that installed-mobile's step does.
+  def test_installed_gems_phone_steps_run_the_command_the_installed_fledge_takes
+    { "ios" => "Hello-ios/project.yml", "android" => "Hello-android/gradlew" }.each do |phone, kept|
+      { "v0.17.0" => "build #{phone}", "v0.17.1" => "#{phone} project" }.each do |tag, command|
+        output, status = run_gem_phone_step(phone, kept, tag)
+
+        assert_predicate status, :success?, output
+        assert_equal ["exec fledge #{command}"], output.lines.grep(/\Aexec fledge /).map { |line| line.split(" -o ").first }, "#{phone} #{tag}"
+      end
+    end
+  end
+
+  def test_the_script_names_the_command_a_phone_takes_from_the_tags_version
+    {
+      ["v0.9.0", "ios"] => "build ios",
+      ["v0.17.0", "android"] => "build android",
+      ["v0.17.1", "android"] => "android project",
+      ["v0.100.0", "ios"] => "ios project",
+    }.each do |(tag, phone), command|
+      output, status = Open3.capture2e(File.join(ROOT, ".github", "scripts", "phone-project-command.sh"), tag, phone)
+
+      assert_predicate status, :success?, output
+      assert_equal "#{command}\n", output, "#{phone} #{tag}"
+    end
+  end
+
   def test_the_phone_steps_error_lines_name_the_command_that_ran
     { "v0.17.0" => "fledge build ios", "v0.18.0" => "fledge ios project" }.each do |tag, command|
       output, status = run_phone_step(tag, fail: true)
@@ -127,6 +155,7 @@ class WorkflowInstalledTest < Minitest::Test
     script = steps("installed-mobile").find { |run| run.include?("Downloading fledge-runtime-") }
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p([File.join(dir, "bin"), File.join(dir, "work", "examples", "hello"), File.join(dir, "work", "test", "fixtures", "mobile_app"), File.join(dir, "temp", "dist"), File.join(dir, "temp", "project"), File.join(dir, "temp", "cache", "fledge", "runtimes")])
+      put_checks_in(File.join(dir, "work"))
       stub = File.join(dir, "bin", "bundle")
       File.write(stub, <<~SH)
         #!/bin/sh
@@ -145,6 +174,39 @@ class WorkflowInstalledTest < Minitest::Test
       }
       Open3.capture2e(env, "bash", "-e", "-c", script)
     end
+  end
+
+  # installed-gem's step that writes one phone's project, as YAML parsed it,
+  # with a stand-in for bundle that prints its arguments, and the files the
+  # step then looks for already where fledge would have put them.
+  private def run_gem_phone_step(phone, kept, tag)
+    script = steps("installed-gem").find { |run| run.include?("phones/#{kept}") }
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p([File.join(dir, "bin"), File.join(dir, "work", "examples", "hello"), File.join(dir, "temp", "project")])
+      put_checks_in(File.join(dir, "work"))
+      [kept, (phone == "ios") ? "Hello-ios/Host/main.m" : "Hello-android/gradle/wrapper/gradle-wrapper.jar"].each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, "temp", "phones", path)))
+        FileUtils.touch(File.join(dir, "temp", "phones", path))
+      end
+      FileUtils.chmod(0o755, File.join(dir, "temp", "phones", kept))
+      File.write(File.join(dir, "bin", "bundle"), "#!/bin/sh\necho \"$@\"\n")
+      File.chmod(0o755, File.join(dir, "bin", "bundle"))
+      env = {
+        "TAG" => tag,
+        "GITHUB_WORKSPACE" => File.join(dir, "work"),
+        "RUNNER_TEMP" => File.join(dir, "temp"),
+        "PATH" => [File.join(dir, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR),
+      }
+      Open3.capture2e(env, "bash", "-e", "-c", script)
+    end
+  end
+
+  # What installed.yml's second checkout, of the checks, puts in a
+  # workspace: the scripts as trunk has them, whatever the tag has.
+  private def put_checks_in(workspace)
+    scripts = File.join(workspace, "checks", ".github")
+    FileUtils.mkdir_p(scripts)
+    FileUtils.cp_r(File.join(ROOT, ".github", "scripts"), scripts)
   end
 
   private def workflow

@@ -31,6 +31,12 @@ class ContributorToolsTest < Minitest::Test
     assert_match(/^\[settings\]\n(?:.*\n)*?ruby\.compile = false\n/, mise_toml)
   end
 
+  # mise holds "latest" back until a release is a day old, so only an
+  # exact version gives every contributor, and CI, the same Alibi.
+  def test_mise_installs_alibi_at_an_exact_version
+    assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
+  end
+
   def test_mise_installs_on_windows_the_archive_the_windows_runtimes_are_built_from
     { "windows-x64" => "x64-mingw-ucrt", "windows-arm64" => "aarch64-mingw-ucrt" }.each do |mise, platform|
       pin = ruby_pins.fetch("platforms").fetch(platform)

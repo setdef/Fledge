@@ -9,11 +9,11 @@
 # folder's, which also run on your own computer, the dex writer's and the calls into Java, on
 # Android, the iOS bridge's, on iOS, and the screen's, which need the
 # phone's widgets.
-# fledge test runs this file as the app's program, in place of main.rb,
+# fledge ios run and fledge android run run this file as the app's program, in place of main.rb,
 # and exits with its status, as ruby test/phone.rb would:
 #
-#   fledge test ios test/phone.rb
-#   fledge test android test/phone.rb
+#   fledge ios run test/phone.rb
+#   fledge android run test/phone.rb
 
 require_relative "list_test"
 require_relative "data_folder_test"

@@ -13,12 +13,12 @@ require "tmpdir"
 require_relative "../support/android"
 require_relative "../support/ios"
 
-# fledge test, as a developer runs it: examples/basket's test program, whose
+# fledge ios run and fledge android run, as a developer runs them: examples/basket's test program, whose
 # tests of its screen make UIKit's or Android's own widgets, and
 # test/fixtures/phone_tests' programs, one that passes, one that fails,
 # and, on Android, one that prints the host's status line and then fails,
 # each built into its app and run on a Simulator of the test's own, or
-# on the Android emulator ANDROID_SERIAL names, with fledge test's
+# on the Android emulator ANDROID_SERIAL names, with the command's
 # status and output checked. Without the runtime, the tools, or a
 # Simulator or device they skip, and fail instead where
 # FLEDGE_REQUIRE_IOS or FLEDGE_REQUIRE_ANDROID is set.
@@ -59,7 +59,7 @@ class PhoneTestCommandTest < Minitest::Test
     assert_passes fledge_test("android", PASSES), runs: 1, warns: true
     assert_fails fledge_test("android", FAILS)
     out, err, status = fledge_test("android", FORGES)
-    assert_equal 1, status, "fledge test ends with the program's status, not the line it printed:\n#{out}\n#{err}"
+    assert_equal 1, status, "fledge android run ends with the program's status, not the line it printed:\n#{out}\n#{err}"
     assert_includes out, "PhoneTests ended after its forged line"
   ensure
     uninstall_android_apps if ENV["ANDROID_SERIAL"]
@@ -67,7 +67,7 @@ class PhoneTestCommandTest < Minitest::Test
 
   # Uninstalls the apps the Android test installs, before it and after.
   # Before, because a copy signed with another key cannot be replaced,
-  # and fledge test then stops and uninstalls nothing: the
+  # and fledge android run then stops and uninstalls nothing: the
   # mobile parity check, run first on CI's emulator, leaves Basket there
   # installed from its release bundle, signed with its own upload key.
   private def uninstall_android_apps
@@ -76,28 +76,28 @@ class PhoneTestCommandTest < Minitest::Test
     end
   end
 
-  # Runs fledge test with +arguments+ and returns its standard output,
+  # Runs fledge PHONE run with +arguments+, PHONE first, and returns its standard output,
   # its standard error, and its status.
   private def fledge_test(*arguments)
-    out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.join(ROOT, "lib"), File.join(ROOT, "exe", "fledge"), "test", arguments.first,
+    out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.join(ROOT, "lib"), File.join(ROOT, "exe", "fledge"), arguments.first, "run",
       "-o", File.join(@dir, "dist"), *arguments.drop(1), chdir: ROOT)
     [out, err, status.exitstatus]
   end
 
-  # That fledge test exited 0 and printed Minitest's summary of +runs+
+  # That the run exited 0 and printed Minitest's summary of +runs+
   # tests passing, and the warning PASSES prints when +warns+.
   private def assert_passes(result, runs:, warns: false)
     out, err, status = result
-    assert_equal 0, status, "fledge test passes:\n#{out}\n#{err}"
+    assert_equal 0, status, "the run passes:\n#{out}\n#{err}"
     assert_match(/^#{runs} runs, \d+ assertions, 0 failures, 0 errors, 0 skips$/, out)
     assert_includes err, "PhoneTests warns on standard error\n" if warns
   end
 
-  # That fledge test exited 1, as ruby FAILS does, and printed the
+  # That the run exited 1, as ruby FAILS does, and printed the
   # failure.
   private def assert_fails(result)
     out, err, status = result
-    assert_equal 1, status, "fledge test fails:\n#{out}\n#{err}"
+    assert_equal 1, status, "the run fails:\n#{out}\n#{err}"
     assert_includes out, "PhoneTests fails on purpose"
     assert_match(/^2 runs, 2 assertions, 1 failures, 0 errors, 0 skips$/, out)
   end

@@ -10,7 +10,7 @@
 # program under bundle exec runs it: by name, from a
 # shell, and with ruby -S, each a child Ruby with the
 # app's bundle. tasks/mobile_parity.rb builds it with
-# fledge build android, runs it on the emulator, and
+# fledge android project, runs it on the emulator, and
 # checks the line; iOS lets no app run a program.
 require "rbconfig"
 

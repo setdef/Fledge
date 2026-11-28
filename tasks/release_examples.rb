@@ -139,7 +139,7 @@ module ReleaseExamples
     end
   end
 
-  # Archives into +out+ the Xcode project that <tt>fledge build ios</tt>
+  # Archives into +out+ the Xcode project that <tt>fledge ios project</tt>
   # wrote for each phone example, found under +projects+ as the folder
   # that holds NAME.xcodeproj, into a <tt>.tar.gz</tt> of the folder.
   def self.stage_ios(projects, out, version: Fledge::VERSION, root: ROOT)

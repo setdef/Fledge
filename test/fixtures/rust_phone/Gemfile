@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# A path gem with a Rust extension (rb-sys and magnus). fledge build ios
-# and fledge build android have Cargo build it as a static library for
+# A path gem with a Rust extension (rb-sys and magnus). fledge ios project
+# and fledge android project have Cargo build it as a static library for
 # each of the phone's targets, which the app links.
 source "https://rubygems.org"
 

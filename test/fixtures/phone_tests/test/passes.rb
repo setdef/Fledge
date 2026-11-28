@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MIT
 #++
 
-# A suite that passes, and warns on standard error, which fledge test
+# A suite that passes, and warns on standard error, which fledge ios run and fledge android run
 # prints to its own.
 require "minitest/autorun"
 

@@ -12,10 +12,10 @@
 #   ruby test/screen_test.rb
 #
 # and UIKit's on iOS and Android's views on Android, which run only
-# inside the app, where fledge test runs test/phone.rb:
+# inside the app, where fledge ios run and fledge android run run test/phone.rb:
 #
-#   fledge test ios test/phone.rb
-#   fledge test android test/phone.rb
+#   fledge ios run test/phone.rb
+#   fledge android run test/phone.rb
 
 require "minitest/autorun"
 require "fileutils"

@@ -10,7 +10,7 @@ require_relative "../mobile_parity"
 
 class RubySpec
   # The ruby/spec comparison on phones: ruby/spec, run by MSpec, in a phone app
-  # built as a developer builds one, with fledge build ios or android and then
+  # built as a developer builds one, with fledge ios project or fledge android project and then
   # Xcode or Gradle, in the iOS Simulator, on an iPhone and an iPad, and
   # on an Android emulator, each run's output read back from the system
   # log as the mobile parity check reads its probe's (MobileParity). It
@@ -286,7 +286,7 @@ class RubySpec
     end
 
     # In the iOS Simulator: writes the project, runs stock Ruby, builds
-    # the app with fledge build ios and xcodebuild, runs it on a new
+    # the app with fledge ios project and xcodebuild, runs it on a new
     # iPhone and a new iPad, and returns whether every difference on each
     # is justified.
     def ios
@@ -304,8 +304,8 @@ class RubySpec
     end
 
     # For an Android emulator, before one runs: writes the project, runs
-    # stock Ruby, and builds the app's debug APK with fledge build
-    # android and the project's Gradle wrapper, keeping stock Ruby's
+    # stock Ruby, and builds the app's debug APK with fledge android
+    # project and the project's Gradle wrapper, keeping stock Ruby's
     # output and the APK in the output folder for #android.
     def android_build
       app = prepare

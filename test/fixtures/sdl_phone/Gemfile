@@ -6,8 +6,8 @@
 #++
 
 # A path gem with a C extension that links
-# SDL3. fledge build ios and fledge build
-# android compile it for each phone's
+# SDL3. fledge ios project and fledge android
+# project compile it for each phone's
 # targets, with the SDL3 builds that
 # bundle config build.sdl_demo names.
 source "https://rubygems.org"

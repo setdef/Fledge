@@ -162,7 +162,7 @@ class ContributorToolsTest < Minitest::Test
     end
   end
 
-  # fledge build android compiles a gem's extension with the very NDK the
+  # fledge android project compiles a gem's extension with the very NDK the
   # Android runtime is built with, as CI's Mobile apps job installs it.
   def test_mise_installs_for_android_the_ndk_the_android_runtime_is_built_with
     pin = sources.dig("mobile", "ndk", "hosts", "x86_64-linux")
@@ -229,7 +229,7 @@ class ContributorToolsTest < Minitest::Test
     refute_match(/^(RUSTUP_HOME|CARGO_HOME) =/, mise_toml)
   end
 
-  # XcodeGen writes the Xcode project fledge build ios makes, which the
+  # XcodeGen writes the Xcode project fledge ios project makes, which the
   # iOS integration tests build. On a Mac, Apple silicon or Intel, mise
   # installs the release CI installs, by runtime/sources.yml's URL and
   # SHA-256, and puts the bin/ folder of its archive on PATH.

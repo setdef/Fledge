@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         }
         CharSequence name = getApplicationInfo().loadLabel(getPackageManager());
         String tag = getPackageName();
-        // The status goes under a tag of its own, which fledge test reads, so that
+        // The status goes under a tag of its own, which fledge android run reads, so that
         // nothing the program prints, under the app's identifier, can pass for it.
         IntConsumer exited = status -> Log.i(tag + ".host", name + " exited with status " + status);
         FledgeRuby.startAppOnMainThread(this, "fledge.zip", new String[0], exited);

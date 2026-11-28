@@ -6,7 +6,7 @@
 #++
 
 # A path gem whose extconf.rb builds a C++ library with
-# CMake. fledge build ios and fledge build android run
+# CMake. fledge ios project and fledge android project run
 # that extconf.rb for each phone's targets, and CMake
 # builds the library for each of them.
 source "https://rubygems.org"

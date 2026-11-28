@@ -19,7 +19,7 @@
 # (Android's, as a desktop's; iOS lets an app write no code it then
 # runs), enabled as Rails enables it, compiling a method it calls
 # often enough into machine code. tasks/mobile_parity.rb builds it as
-# an app with fledge build ios and fledge build android, runs it on
+# an app with fledge ios project and fledge android project, runs it on
 # each phone, and checks the line.
 require "json"
 require "csv"

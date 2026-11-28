@@ -675,12 +675,12 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, built.targets.transform_values(&:archives))
   end
 
-  def test_fledge_build_ios_links_the_extensions_into_the_project
+  def test_fledge_ios_project_links_the_extensions_into_the_project
     runtimes = real_runtimes("ios")
     out = StringIO.new
     err = StringIO.new
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Build.new(out:, err:, env:).call(["ios", "-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/native_phone", __dir__)])
+    status = Fledge::CLI::Build.new(out:, err:, env:, phone: Fledge::MobilePlatform.new(name: "ios")).call(["-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/native_phone", __dir__)])
 
     assert_equal 0, status, err.string
     project = File.join(@dir, "dist", "NativePhone-ios")
@@ -782,7 +782,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "arm64-v8a" => true, "x86_64" => true }, machines)
   end
 
-  # fledge build android ships a C and C++ extension as a file: each
+  # fledge android project ships a C and C++ extension as a file: each
   # ABI's shared object is a native library of the package, which the
   # installer extracts, and fledge.links names the path in the app's
   # Ruby where a desktop has the file, which the runtime links to it as

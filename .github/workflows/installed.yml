@@ -448,8 +448,8 @@ jobs:
           checks/.github/scripts/deliver.sh "dist/Hello-$PLATFORM.tar.gz" "dist/Parity-$PLATFORM.tar.gz" "Hello from Ruby 4.1.0 on $PLATFORM" --no-ruby-installed &&
           checks/.github/scripts/deliver.sh "dist/MyCoolApp-$PLATFORM.tar.gz" "dist/Parity-$PLATFORM.tar.gz" "$(cat dist/my_cool_app.expected)" --no-ruby-installed'
 
-  # A phone's project from the tag: fledge build ios on a Mac and
-  # fledge build android on Linux, installed from the tag with Bundler,
+  # A phone's project from the tag: fledge ios project on a Mac and
+  # fledge android project on Linux, installed from the tag with Bundler,
   # download that version's mobile runtime from the release, checked
   # against the gem's pins, and write the projects of examples/hello and
   # test/fixtures/mobile_app, which each system's own tools then build, as a
@@ -783,7 +783,7 @@ jobs:
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
           cd "$RUNNER_TEMP/project"
-          bundle exec fledge build ios -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
+          bundle exec fledge ios project -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
           test -f "$RUNNER_TEMP/phones/Hello-ios/project.yml"
           test -f "$RUNNER_TEMP/phones/Hello-ios/Host/main.m"
 
@@ -793,7 +793,7 @@ jobs:
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
           cd "$RUNNER_TEMP/project"
-          bundle exec fledge build android -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
+          bundle exec fledge android project -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
           test -x "$RUNNER_TEMP/phones/Hello-android/gradlew"
           test -f "$RUNNER_TEMP/phones/Hello-android/gradle/wrapper/gradle-wrapper.jar"
 

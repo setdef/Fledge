@@ -11,7 +11,7 @@ require "tmpdir"
 require "stringio"
 require "fledge/phone_run"
 
-# How fledge test follows an app on a Simulator or emulator: what
+# How fledge ios run and fledge android run follow an app on a Simulator or emulator: what
 # it prints of the app's log, and that the program's status comes only
 # from the host's line. test/integration/phone_test_command_test.rb runs
 # it on a Simulator and an emulator.

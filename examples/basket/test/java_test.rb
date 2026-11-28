@@ -12,7 +12,7 @@
 # themselves need Android's Java, so the last tests run only inside the
 # app, where test/phone.rb runs them with the others:
 #
-#   fledge test android test/phone.rb
+#   fledge android run test/phone.rb
 
 require "minitest/autorun"
 

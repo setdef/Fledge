@@ -60,7 +60,7 @@ The first build on a computer downloads the runtime, the Ruby Fledge puts in the
 
 On each system, the same command builds that system's app: `dist/Hello-x64-mingw-ucrt.zip`, which holds `Hello.exe`, on Windows on x64, and a `.tar.gz` for your processor on Linux, such as `dist/Hello-x86_64-linux.tar.gz`. Hello is a console app, so it gets an archive and no installer.
 
-For a phone, name it first. On a Mac, `fledge build ios` writes an Xcode project, and on a Mac, Linux, or Windows, `fledge build android` writes a Gradle project:
+For a phone, name it first. On a Mac, `fledge ios project` writes an Xcode project, and on a Mac, Linux, or Windows, `fledge android project` writes a Gradle project:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -68,10 +68,10 @@ For a phone, name it first. On a Mac, `fledge build ios` writes an Xcode project
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build ios ~/Fledge/examples/hello
+$ bundle exec fledge ios project ~/Fledge/examples/hello
 Downloading fledge-runtime-0.17.0-ios.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
 dist/Hello-ios
-$ bundle exec fledge build android ~/Fledge/examples/hello
+$ bundle exec fledge android project ~/Fledge/examples/hello
 Downloading fledge-runtime-0.17.0-android.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
 dist/Hello-android
 ```

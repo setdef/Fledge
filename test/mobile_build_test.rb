@@ -13,7 +13,7 @@ require_relative "support/loopback_server"
 require "stringio"
 require "yaml"
 
-# fledge build ios and fledge build android, through real
+# fledge ios project and fledge android project, through real
 # streams, with fake mobile runtimes shaped as
 # a phone's runtime holds them, real .gem files served at the lockfile's remote,
 # and, for iOS, the real XcodeGen where this computer has it.

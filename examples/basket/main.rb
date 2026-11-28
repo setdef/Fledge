@@ -65,5 +65,5 @@ elsif Gem.win_platform?
     Basket::Windows.run(list)
   end
 else
-  abort "Basket is for macOS, iOS, Android, Linux, and Windows: build it with fledge build, fledge build ios, or fledge build android."
+  abort "Basket is for macOS, iOS, Android, Linux, and Windows: build it with fledge build, fledge ios project, or fledge android project."
 end

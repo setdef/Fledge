@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# Links SDL3 into the extension. On a phone, fledge build
-# runs this once for each target, with that target's
+# Links SDL3 into the extension. On a phone, fledge ios project
+# and fledge android project run this once for each target, with that target's
 # compiler in RbConfig, and passes it the options of
 # bundle config build.sdl_demo, which name the folder
 # sdl3/build.sh wrote: --with-sdl3-builds=DIR, holding a

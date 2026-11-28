@@ -25,7 +25,7 @@
 # host, at host/android/src/main/java/org/libsdl/app,
 # where SDL's own android-project holds them
 # (docs/README-android.md, line 124), so that fledge
-# build android copies them into the project with the
+# android project copies them into the project with the
 # host's MainActivity. Git ignores them there.
 #
 # Point the gem at OUT with Bundler: bundle config build.sdl_demo

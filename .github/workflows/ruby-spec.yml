@@ -242,7 +242,7 @@ jobs:
           retention-days: 14
 
   # The same in a phone app (tasks/ruby_spec/phone.rb): ruby/spec in an
-  # app built with fledge build ios, and its Xcode project with
+  # app built with fledge ios project, and its Xcode project with
   # xcodebuild, run in the iOS Simulator on an iPhone and an iPad, its
   # output read from os_log, and compared with ruby main.rb on this Mac's
   # stock Ruby, the release the arm64-darwin runtime is made from, which
@@ -291,7 +291,7 @@ jobs:
           sudo xcode-select -s "/Applications/Xcode_$xcode.app"
           xcrun simctl list runtimes
 
-      # XcodeGen writes the app's Xcode project in fledge build ios, as a
+      # XcodeGen writes the app's Xcode project in fledge ios project, as a
       # developer installs it; pinned by SHA-256.
       - name: Install XcodeGen
         run: |
@@ -331,7 +331,7 @@ jobs:
 
   # The same on Android emulators of API 36 with 4 KB and with 16 KB
   # pages, as ci.yml's Mobile apps jobs run theirs: the app built with
-  # fledge build android and its Gradle wrapper as a debug APK, and
+  # fledge android project and its Gradle wrapper as a debug APK, and
   # compared with ruby main.rb on this runner's stock Ruby, the release
   # the x86_64-linux runtime is made from. GitHub's Linux runners
   # emulate only x86_64.
@@ -414,7 +414,7 @@ jobs:
           bundle config set --local without development
           bundle install
 
-      - name: Run stock Ruby, and build the app with fledge build android and Gradle
+      - name: Run stock Ruby, and build the app with fledge android project and Gradle
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
         run: bundle exec ruby tasks/ruby_spec.rb android-build runtimes

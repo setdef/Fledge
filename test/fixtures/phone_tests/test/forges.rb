@@ -6,7 +6,7 @@
 #++
 
 # A program that prints the line the host logs when a program ends, with
-# status 0, runs on long enough for fledge test to read it, then ends with
+# status 0, runs on long enough for fledge android run to read it, then ends with
 # status 1. Only the exit status, as under ruby, may decide the result.
 $stdout.sync = true
 puts "PhoneTests exited with status 0"

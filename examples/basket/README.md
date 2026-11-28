@@ -35,7 +35,7 @@ $ bundle exec ruby main.rb
 
 A window opens with the screen of the system you run it on. A Linux computer needs GTK 4 and libadwaita installed. On Windows, a computer with the Windows App Runtime shows the WinUI screen (see below).
 
-The tests are in `test/`. On a Mac, `bundle exec ruby test/screen_test.rb` drives AppKit's widgets without showing a window. On a phone, `fledge test ios test/phone.rb` and `fledge test android test/phone.rb` run them inside the app.
+The tests are in `test/`. On a Mac, `bundle exec ruby test/screen_test.rb` drives AppKit's widgets without showing a window. On a phone, `fledge ios run test/phone.rb` and `fledge android run test/phone.rb` run them inside the app.
 
 ## Build it with Fledge
 
@@ -48,14 +48,14 @@ Basket's `Gemfile` does not list Fledge. Install Fledge as the README's [Install
 -->
 ```console
 $ bundle exec fledge build ~/Fledge/examples/basket
-$ bundle exec fledge build ios ~/Fledge/examples/basket
-$ bundle exec fledge build android ~/Fledge/examples/basket
+$ bundle exec fledge ios project ~/Fledge/examples/basket
+$ bundle exec fledge android project ~/Fledge/examples/basket
 ```
 <!-- SPDX-SnippetEnd -->
 
 `fledge build` with a path alone builds the desktop app for the system you run it on, and writes it to `dist`. [`fledge.kdl`](fledge.kdl) asks for every installer a desktop makes: a disk image on a Mac, a setup program and an `.msix` package on Windows, an AppImage and a `.deb` on Linux. The tools each needs are in the README's [Compatibility](../../README.md#compatibility). The `.deb` depends on `libgtk-4-1` and `libadwaita-1-0`, so `apt` installs them. A Basket that starts on Linux without them says which library is missing and exits with status 72.
 
-The other two write a project for a phone: an Xcode project from `fledge build ios` on a Mac, and a Gradle project from `fledge build android`. [Build for iPhone and Android](../../docs/how-to/phones.md) says how to build, sign, and run them.
+The other two write a project for a phone: an Xcode project from `fledge ios project` on a Mac, and a Gradle project from `fledge android project`. [Build for iPhone and Android](../../docs/how-to/phones.md) says how to build, sign, and run them.
 
 ## See each Windows screen
 

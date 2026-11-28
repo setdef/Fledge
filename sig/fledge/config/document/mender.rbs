@@ -28,6 +28,8 @@ module Fledge
         private def span: (KDL::Tokenizer tokenizer) -> Span
 
         private def refuse_comment: (Integer from) -> bot
+
+        private def unended_comment_at: (Integer from) -> Integer
       end
     end
   end

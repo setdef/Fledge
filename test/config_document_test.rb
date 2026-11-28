@@ -103,6 +103,16 @@ class ConfigDocumentTest < Minitest::Test
     assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 8", read(%(name x /* oops\n))
   end
 
+  def test_refuses_the_block_comment_with_no_end_after_a_closed_one_on_its_line
+    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 12", read(%(a /* ok */ /* x\n))
+    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 18", read(%(a /* /* in */ */ /* x\n))
+    assert_equal "fledge.kdl:3: this is not KDL 2: Unterminated multi-line comment at column 5", read(%(a\nb /* ok\n */ /* x\n))
+  end
+
+  def test_refuses_the_outer_block_comment_when_a_nested_one_ends_but_it_does_not
+    assert_equal "fledge.kdl:1: this is not KDL 2: Unterminated multi-line comment at column 3", read(%(a /* /* in */ x\n))
+  end
+
   def test_refuses_a_file_that_is_not_utf_8_at_its_line
     assert_equal "fledge.kdl:2: fledge.kdl must be UTF-8 text, and this line is not", read("name a\nname \"\xff\"\n".b)
   end

@@ -83,12 +83,28 @@ module Fledge
           Span.new(type:, from:, to: tokenizer.index)
         end
 
-        # Raises KDL::ParseError for the block comment that begins at or
-        # after +from+, where it begins.
+        # Raises KDL::ParseError for the block comment with no end that
+        # begins at or after +from+, where it begins.
         private def refuse_comment(from)
-          at = @text.index("/*", from).to_i
+          at = unended_comment_at(from)
           before = @text[0, at].to_s
           raise ::KDL::ParseError.new("Unterminated multi-line comment", nil, before.count("\n") + 1, at - (before.rindex("\n") || -1))
+        end
+
+        # Where the outermost block comment with no end begins, at or
+        # after +from+: the comments before it, nested or not, end.
+        private def unended_comment_at(from)
+          begun = [] # : Array[Integer]
+          index = from
+          while (at = @text.index(%r{/\*|\*/}, index))
+            if @text[at, 2] == "/*"
+              begun.push(at)
+            else
+              begun.pop
+            end
+            index = at + 2
+          end
+          begun.first.to_i
         end
       end
     end

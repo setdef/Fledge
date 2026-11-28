@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # What building the Android runtime and Android apps on an x86-64 Linux
 # computer needs, and running them on an emulator, as CI's Runtime
 # (android) and Mobile apps (Android emulator) jobs do: a JDK, for

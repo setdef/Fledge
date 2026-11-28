@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 Gem::Specification.new do |spec|
   spec.name = "fledge"
   # Read, not required: fledge build evaluates the gemspec of whatever

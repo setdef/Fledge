@@ -422,7 +422,8 @@ class MobileExtensionsTest < Minitest::Test
   def test_a_missing_ndk_says_what_to_install_and_where_it_looked
     error = assert_raises(Fledge::Error) { Fledge::MobileExtensions::NDK.find({ "HOME" => @dir }, host: Fledge::Platform.find("x86_64-linux")) }
 
-    assert_includes error.message, "needs the Android NDK"
+    assert_includes error.message, "fledge needs the Android NDK"
+    refute_includes error.message, "fledge build", "fledge android project raises this too"
     assert_includes error.message, "ANDROID_NDK_ROOT"
     assert_includes error.message, "sdkmanager"
   end

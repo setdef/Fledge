@@ -71,8 +71,8 @@ config {
         env "FLEDGE_RUNTIME_DIR_UNCHECKED"
         long_help """
             For a runtime you built yourself from Fledge's source. Any value but an empty one,
-            0, false, f, no, or n turns it on, and fledge says on standard error each time it
-            uses a runtime unchecked.
+            0, false, f, no, or n, in any case, turns it on, and fledge says on standard error
+            each time it uses a runtime unchecked.
             """
     }
     prop "runtime.mirror" type="url" help="A server that holds copies of Fledge's release files" {
@@ -119,8 +119,8 @@ config {
     prop "android.ndk" type="path" help="The Android NDK, which compiles a gem's extension for Android" {
         env "ANDROID_NDK_ROOT" "ANDROID_NDK_HOME"
         long_help """
-            Without it, fledge looks for the newest NDK in the ndk folder of the SDK that
-            ANDROID_HOME or ANDROID_SDK_ROOT points at, then in ~/Library/Android/sdk and
+            Without it, fledge takes the newest NDK in the ndk folders of the SDKs that
+            ANDROID_HOME and ANDROID_SDK_ROOT point at, ~/Library/Android/sdk, and
             ~/Android/Sdk.
             """
     }
@@ -135,8 +135,9 @@ cmd "build" effect="write" help="Build the app for this computer" {
         .sha256 added.
 
         Run fledge with the Ruby the runtime has, Ruby 4.1. A project with a Gemfile
-        needs its Gemfile.lock, locked for this computer's platform or for ruby, with a
-        checksum for every gem.
+        needs its Gemfile.lock, locked for ruby or for this computer's platform (on a Mac,
+        the same platform under another Darwin version counts too), with a checksum for
+        every gem from a gem server.
         """
 
     arg "[path]" default="." help="The program to ship, or its project's folder" {
@@ -161,8 +162,9 @@ cmd "build" effect="write" help="Build the app for this computer" {
 
     flag "-o --out <dir>" default="dist" help="Where to write the app" {
         long_help """
-            fledge makes the folder, and marks it with a CACHEDIR.TAG so that backups
-            and later builds skip it. It may not be the project's folder.
+            fledge makes the folder, and marks it with a CACHEDIR.TAG, when it made the
+            folder or found it empty, so that backups and later builds skip it. A folder
+            that holds anything already gets no tag. It may not be the project's folder.
             """
         warning "A build replaces the app, archive, and installers an earlier build of the same name wrote in this folder."
     }
@@ -199,9 +201,12 @@ cmd "build" effect="write" help="Build the app for this computer" {
         long_help """
             PROFILE is the name of the credentials you stored once with
             xcrun notarytool store-credentials PROFILE. fledge submits the disk image, or the
-            bundle when there is none, waits for Apple's answer, staples the ticket to each,
-            and only then packs the archive. --sign must name a Developer ID Application
-            identity: Apple notarizes no ad hoc signature.
+            bundle in a zip archive when there is none, or the folder of a console app in a
+            zip archive when there is no bundle, and waits for Apple's answer. It staples
+            the ticket to the disk image and the bundle, and only then packs the archive;
+            a console app's folder gets none, and Gatekeeper finds its ticket online.
+            --sign must name a Developer ID Application identity: Apple notarizes no ad hoc
+            signature.
             """
         note "Notarizing takes minutes, and needs the network."
     }

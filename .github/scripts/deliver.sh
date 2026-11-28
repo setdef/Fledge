@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery: runs a built app the way a person who has never
 # installed Ruby would, and fails unless it behaves. CI delivers two:

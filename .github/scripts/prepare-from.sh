@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Builds into dist/ the builder app that Delivery runs fledge build
 # --from inside (deliver-from.sh, deliver-from.ps1): packs this checkout

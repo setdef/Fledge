@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # Delivers apps in IMAGE, a Linux whose glibc the runtimes' floor admits,
 # with docker run, as a person who has no Ruby runs them there:
 # hello and the floor-built my_cool_app by .github/scripts/deliver.sh

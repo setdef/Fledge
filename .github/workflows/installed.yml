@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The shipped path, end to end: on a fresh runner of each platform, Fledge is
 # installed from its git tag with Bundler, never from RubyGems.org, with the line
 # README.md's Installation gives, in hello's own Gemfile, which builds hello

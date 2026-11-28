@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Basket on Linux, built: unpacks what fledge build wrote for
 # examples/basket, starts its program from / with no Ruby on its PATH,

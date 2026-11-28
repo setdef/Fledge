@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # The LibUI probe, built: unpacks what fledge build wrote for
 # test/fixtures/libui, starts its program from / with no Ruby on its

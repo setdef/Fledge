@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of one project's several programs on Windows:
 # unpacks what fledge build wrote for test/fixtures/programs, checks that the
 # folder holds one copy of the project and one Ruby, and runs both

@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Fails if anything a Windows Build job is about to upload holds a DLL
 # of Microsoft's Visual C++ runtime. The rule is that

@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # The HTTPS server Delivery's HTTPS probe asks (test/fixtures/https), on
 # this computer, so that the check needs no network and no server
 # anyone else runs:

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # build-cop.yml's one step. Asks tasks/build_cop.rb what to do next about the
 # oldest red full run on trunk after its newest green one, and does it:

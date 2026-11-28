@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The Android setup, from nothing, on a Linux runner: what CONTRIBUTING.md,
 # "Android on Linux", has a person type, MISE_ENV=android with
 # tasks/setup.rb, which installs every tool mise.android.toml pins (a JDK,

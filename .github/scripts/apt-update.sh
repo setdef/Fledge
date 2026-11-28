@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # apt-get update in a fresh Debian or Ubuntu container, as root, and the
 # download of every package a Delivery job's later steps have apt

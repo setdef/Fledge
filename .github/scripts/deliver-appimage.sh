@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of a windowed app's AppImage on Linux: the
 # .AppImage fledge build wrote for test/fixtures/windowed_app, downloaded,

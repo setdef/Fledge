@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of Pop, the Lota game of examples/lota_pop, on macOS and
 # Linux: unpacks what fledge build wrote, starts its program from / in an

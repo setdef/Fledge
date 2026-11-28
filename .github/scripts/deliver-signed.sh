@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of a signed macOS build: examples/hello and
 # test/fixtures/windowed_app, built with fledge build --sign and CI's test

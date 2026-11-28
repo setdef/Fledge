@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Copies each package manager's files from SRC, which holds one folder per
 # manager, to OUT, with the example release's address replaced by

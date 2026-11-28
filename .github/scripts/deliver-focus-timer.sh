@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of Focus Timer, the work timer of examples/libui_app, on macOS
 # and Linux: unpacks what fledge build wrote, starts its program from / in

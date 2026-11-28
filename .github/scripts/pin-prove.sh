@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # pin-watch.yml's proof of a move. Moves every pin the watch's REPORT found
 # behind, or only NAME, with tasks/pin_move.rb, regenerates

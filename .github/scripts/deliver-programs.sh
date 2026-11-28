@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of one project's several programs on macOS and
 # Linux: unpacks what fledge build wrote for test/fixtures/programs, checks

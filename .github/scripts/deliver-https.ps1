@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivers the HTTPS probe (test/fixtures/https) on Windows, as
 # deliver-https.sh does on macOS and Linux: unpacks ARCHIVE,
 # Https-PLATFORM.zip, under a folder named outside ASCII for each case,

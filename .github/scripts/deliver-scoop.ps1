@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Installs hello with Scoop from the manifest in
 # test/fixtures/package_managers, runs it by its command with no Ruby on PATH,
 # and uninstalls it.

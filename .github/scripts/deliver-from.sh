@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of fledge build --from, on a runner that never ran
 # fledge build, with no Ruby and no Fledge runtime anywhere: unpacks the

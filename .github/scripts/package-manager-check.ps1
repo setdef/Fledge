@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Runs the command a package manager installed, as someone with no Ruby
 # would: with a PATH of only Folder and Windows' own folders. It must
 # print hello's line, pass on its exit status, and leave no ruby command

@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # Makes every Gradle build on this runner patient with the Maven
 # repositories it downloads from. Each CI job that runs
 # Gradle runs it before Gradle starts:

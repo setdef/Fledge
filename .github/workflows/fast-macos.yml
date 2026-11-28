@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The fast tier's macOS leg: the unit tests (bundle exec rake test,
 # CONTRIBUTING.md, "The tests") on a Mac, on every push and pull
 # request, beside fast.yml's lint and its unit tests on Linux and

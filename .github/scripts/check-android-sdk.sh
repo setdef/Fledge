@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Checks that the Android SDK bin/android-sdk laid out holds what the
 # runtime's build and an emulator need, and that the tools mise.android.toml

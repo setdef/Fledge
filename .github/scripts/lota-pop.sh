@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Lays out examples/lota_pop for a build, as its README.md's "Get Lota's
 # gems" says: Lota is not on RubyGems.org, so each release of

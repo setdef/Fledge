@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of an app whose gem loads a library from the Linux
 # distribution on Debian and Ubuntu: test/fixtures/system_library,

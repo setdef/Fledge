@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Checks runtimes against the pins a commit ships: FOLDER must
 # hold exactly the release assets Fledge asks for at this checkout's

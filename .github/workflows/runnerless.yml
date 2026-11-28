@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Runs again the failed jobs of a run on trunk that is red only because
 # GitHub never gave a job a runner. Such a job waits, is cancelled with no
 # runner, no steps, and the annotation "The job was not acquired by

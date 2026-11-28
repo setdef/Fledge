@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # In an Arch Linux container, which has no Ruby: builds the PKGBUILD from
 # test/fixtures/package_managers with makepkg, as an AUR helper would, installs

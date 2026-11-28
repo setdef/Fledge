@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of examples/markdown_to_html on Windows: its NSIS setup
 # program, installed as a person installs it, with nothing of Fledge or
 # Ruby on this computer.

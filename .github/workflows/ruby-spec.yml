@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # ruby/spec on stock Ruby and in a built app, on the same runner, from
 # the same runtime (tasks/ruby_spec.rb): every example that fails on one
 # side only fails the job unless RubySpec::JUSTIFIED explains it.

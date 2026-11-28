@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Gathers Mesa's OpenGL for a Windows runner that has no GPU, into a
 # folder: opengl32.dll, its driver libgallium_wgl.dll, and

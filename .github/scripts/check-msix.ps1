@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Checks windowed_app's MSIX package on a contributor's Windows computer,
 # with no administrator: builds test/fixtures/windowed_app with the runtime in
 # RUNTIMES (bundle exec rake runtime, or one CI built), once unsigned and

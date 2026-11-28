@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The runtime's commit stage: on each push to trunk that changes what an
 # x86-64 Linux runtime, or an app built from it, is made from, the
 # proof a contributor runs before the push of a runtime change,

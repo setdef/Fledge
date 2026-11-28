@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The fast tier: on every push and pull request, the lint and the unit
 # tests (bundle exec rake test, CONTRIBUTING.md, "The tests"), in a few
 # minutes, so each push to trunk gets a verdict of its own while

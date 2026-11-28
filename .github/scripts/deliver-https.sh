@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # Delivers the HTTPS probe (test/fixtures/https), built with fledge
 # build, on macOS or Linux: unpacks ARCHIVE, Https-PLATFORM.tar.gz, in a
 # folder of its own for each case and runs the app with no Ruby of the

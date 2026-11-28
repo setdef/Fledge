@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of a windowed app's NSIS installer on Windows: the
 # setup program fledge build wrote for test/fixtures/windowed_app, run as a
 # person runs it, with nothing of Fledge or Ruby on this computer.

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # cut.yml's release of a commit CI has proven, with nobody in it, in
 # stages that its steps run one after another in one job, so that a token

@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # apt-get update on a GitHub Ubuntu runner, as a step's first line, before
 # it installs a package from Ubuntu's archive.

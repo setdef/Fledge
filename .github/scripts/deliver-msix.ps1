@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of a windowed app's MSIX package (Fledge::Msix) on Windows:
 # the packages fledge build wrote for test/fixtures/windowed_app, unsigned as
 # the Microsoft Store takes one and signed with a test certificate as a

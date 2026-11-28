@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Keeps RubyInstaller's signed head build of the day each Ruby 4.1
 # release appears: preview2, any later preview, each RC, and 4.1.0.
 # RubyInstaller publishes Ruby 4.1 for Windows only as its rolling

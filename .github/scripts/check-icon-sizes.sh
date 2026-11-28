@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # A Linux build takes the icon sizes a project has:
 # test/fixtures/windowed_app with only its 32-, 128-, and 256-pixel PNGs, as

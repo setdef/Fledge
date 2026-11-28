@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of a server (examples/file_drop, Drop, a file drop for the
 # computers and phones on a network) on Windows, as deliver-server.sh
 # delivers it on macOS and Linux: unpacks ARCHIVE, Drop-PLATFORM.zip, and

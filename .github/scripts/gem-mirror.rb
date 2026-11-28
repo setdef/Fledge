@@ -1,11 +1,6 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # A credentialed mirror of RubyGems.org on the loopback interface, for the
 # job that builds test/fixtures/real_gems: Bundler's own mirror setting
 # (BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/) points the fixture's Bundler and

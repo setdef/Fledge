@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Drives Basket's Mac screen as a person does, and quits. deliver-basket-mac.sh
 # puts it beside Basket's main.rb in a copy of the built app and names it
 # the entry in fledge.cfg, so the app's launcher runs it as the program,

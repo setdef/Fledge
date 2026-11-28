@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of a server (examples/file_drop, Drop, a file drop for the
 # computers and phones on a network) on macOS or Linux: unpacks ARCHIVE,

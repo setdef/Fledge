@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Installs hello with Homebrew from a local tap, from the formula in
 # test/fixtures/package_managers, runs it by its command with no Ruby on

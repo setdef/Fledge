@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Runs the command a package manager installed, as someone with no Ruby
 # would: with a PATH that holds only FOLDER, and an otherwise empty

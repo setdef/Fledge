@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of a windowed app's disk image on macOS: the .dmg
 # fledge build wrote for test/fixtures/windowed_app, opened and installed as

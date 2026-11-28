@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of examples/markdown_to_html on macOS and Linux: unpacks
 # "Markdown to HTML-PLATFORM.tar.gz", runs its console program, md2html,

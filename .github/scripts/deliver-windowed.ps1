@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of a windowed app on Windows: unpacks what
 # fledge build wrote for test/fixtures/windowed_app, checks the identity
 # Windows reads from the program with Windows' own means, and starts it

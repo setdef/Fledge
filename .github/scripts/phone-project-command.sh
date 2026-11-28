@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Prints the words after `fledge` that write PHONE's project, in the
 # Fledge that TAG names. Fledge after 0.17.0 refuses fledge build PHONE;

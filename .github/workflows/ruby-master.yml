@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Fledge against Ruby's master, every night. Fledge's releases pin
 # one Ruby; this builds the runtimes Fledge builds Ruby for itself, musl
 # Linux and the phones, from the day's snapshot of Ruby's master, with

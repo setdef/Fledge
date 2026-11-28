@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # Builds apps with fledge build in manylinux_2_28, the image the glibc
 # Linux runtimes are built in, so that a gem compiled from source there
 # needs no newer glibc than 2.28, the runtimes' floor, and the app runs

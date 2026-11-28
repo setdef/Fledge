@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 #--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # SPDX-FileComment: Adapted from .github/scripts/crypt_formats.rb on Fledge's
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 #++

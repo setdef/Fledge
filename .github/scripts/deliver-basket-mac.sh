@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Basket on a Mac, built: unpacks what fledge build wrote for
 # examples/basket, starts its program with no Ruby on its PATH, and

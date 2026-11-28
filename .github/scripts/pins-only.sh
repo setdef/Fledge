@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Prints true when the commit checked out is a pin commit: it
 # has one parent, and lib/fledge/SHA256SUMS is the only file it changes

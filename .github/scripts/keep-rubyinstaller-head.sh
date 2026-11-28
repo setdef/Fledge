@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Keeps RubyInstaller's signed head build of the day each Ruby 4.1
 # release appears. RubyInstaller publishes Ruby 4.1 for

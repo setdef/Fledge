@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Checks that opengl32.dll and glu32.dll are in this Windows computer's
 # System32 and that the machine type each file declares in its PE header
 # is ARM64 or ARM64X, read with the llvm-readobj this computer's runtime

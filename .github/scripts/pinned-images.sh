@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 # Prints the container images runtime/sources.yml pins under images, by
 # tag and digest, for a workflow to run them by:
 #

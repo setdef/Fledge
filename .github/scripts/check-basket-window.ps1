@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of Basket, the shopping list of examples/basket, on Windows:
 # unpacks what fledge build wrote, starts Basket.exe as Explorer would,
 # with no Ruby anywhere it can reach, and does what a person does at its

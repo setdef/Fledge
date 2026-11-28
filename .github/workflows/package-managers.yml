@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # The recipes in test/fixtures/package_managers, installed by each manager's
 # own tool on a fresh runner: Fledge installs from a tag with Bundler, as the
 # README says, and builds examples/hello with that version's published

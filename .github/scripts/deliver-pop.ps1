@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of Pop, the Lota game of examples/lota_pop, on Windows:
 # unpacks what fledge build wrote, starts Pop.exe as Explorer would, with
 # no Ruby anywhere it can reach, and clicks in its window as a person

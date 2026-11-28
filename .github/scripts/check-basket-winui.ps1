@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of Basket's WinUI 3 screen on Windows: registers the Windows App
 # Runtime for the account when it is not, unpacks what fledge build wrote,
 # starts Basket.exe as Explorer would, with no Ruby anywhere it can reach

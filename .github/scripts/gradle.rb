@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-#--
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-#++
-
 # Builds tasks with a project's own Gradle wrapper, for a workflow step:
 #
 #   ruby .github/scripts/gradle.rb PROJECT_DIR TASK...

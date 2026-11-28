@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of examples/lectern on macOS and Linux: unpacks
 # "Lectern-PLATFORM.tar.gz" in a folder whose name has a space and

@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of a signed Windows build: examples/hello and
 # test/fixtures/windowed_app, built with fledge build --sign and CI's test
 # certificate (make-test-identity.ps1), checked on a fresh Windows with

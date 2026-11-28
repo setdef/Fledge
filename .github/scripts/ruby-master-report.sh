@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # ruby-master.yml's report: reads each job's result from tmp/results
 # (ruby-master-result.sh), writes the night into the body of the one

@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery on Windows: runs a built app the way a person who
 # has never installed Ruby would, and fails unless it behaves. It is
 # deliver.sh's counterpart, with the same checks where Windows has them,

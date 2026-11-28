@@ -1,6 +1,4 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Delivery of the console: runs the console probe
 # (test/fixtures/console) in a terminal of its own, a pseudo-terminal

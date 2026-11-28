@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
-
 # Delivery of examples/lectern on Windows, as deliver-lectern.sh does on
 # macOS and Linux: unpacks ARCHIVE, Lectern-PLATFORM.zip, in a folder
 # whose name has a space and characters outside ASCII, and runs

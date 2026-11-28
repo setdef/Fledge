@@ -19,6 +19,42 @@ class RuntimesTest < Minitest::Test
       Fledge::Runtimes.file_name(Fledge::Platform.find("arm64-darwin"), version: "1.2.3")
   end
 
+  # The pins say which runtime a platform has, so a pin made by another
+  # Fledge's release is found by what it is for.
+  def test_the_pins_name_the_runtime_for_a_platform
+    Dir.mktmpdir do |dir|
+      pins = write_pins(dir, "fledge-runtime-9.9.9-x86_64-linux-lgpl-sources.tar.gz" => "sources",
+        "fledge-runtime-9.9.9-x86_64-linux-musl.tar.gz" => "musl", "fledge-runtime-9.9.9-x86_64-linux.spdx.json" => "sbom",
+        "fledge-runtime-9.9.9-x86_64-linux.tar.gz" => "linux", "fledge-runtime-9.9.9-ios.tar.gz" => "ios")
+      runtimes = Fledge::Runtimes.new(env: {}, pins:)
+
+      assert_equal "fledge-runtime-9.9.9-x86_64-linux.tar.gz", runtimes.archive_name(LINUX)
+      assert_equal "fledge-runtime-9.9.9-x86_64-linux-musl.tar.gz", runtimes.archive_name(Fledge::Platform.find("x86_64-linux-musl"))
+      assert_equal "fledge-runtime-9.9.9-ios.tar.gz", runtimes.archive_name(Fledge::MobilePlatform.find("ios"))
+    end
+  end
+
+  def test_a_platform_the_pins_hold_no_runtime_for_has_the_name_this_version_builds
+    Dir.mktmpdir do |dir|
+      [write_pins(dir, "other.tar.gz" => "other"), File.join(dir, "absent")].each do |pins|
+        assert_equal Fledge::Runtimes.file_name(LINUX), Fledge::Runtimes.new(env: {}, pins:).archive_name(LINUX)
+      end
+    end
+  end
+
+  def test_the_runtime_directory_holds_the_runtime_the_pins_name
+    Dir.mktmpdir do |dir|
+      name = "fledge-runtime-9.9.9-x86_64-linux.tar.gz"
+      archive = File.join(dir, name)
+      File.write(archive, "runtime")
+
+      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, pins: write_pins(dir, name => "runtime"))
+
+      assert_equal archive, runtimes.archive(LINUX)
+      assert_equal archive, runtimes.at_hand(LINUX)
+    end
+  end
+
   def test_the_runtime_directory_wins_and_is_the_only_place_looked
     Dir.mktmpdir do |dir|
       archive = FakeRuntime.write(dir, LINUX)

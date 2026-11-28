@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Boots an x86_64 Android emulator of API 36 with no window, from the
 # system image TARGET (google_apis, with 4 KB pages, or

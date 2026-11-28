@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-# SPDX-License-Identifier: MIT
 
 # Lays out ANDROID_HOME, the Android SDK, from the packages mise installs
 # from mise.android.toml, each checked there against its SHA-256. mise

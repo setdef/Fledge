@@ -48,6 +48,18 @@ class PhoneCommandTest < Minitest::Test
     end
   end
 
+  # fledge build ios wrote the phone's project; with no folder of that
+  # name, fledge build names the command that writes it now.
+  def test_build_with_a_phones_name_names_the_phones_command
+    Dir.chdir(@dir) do
+      out, err, status = fledge("build", "ios")
+
+      assert_equal [2, ""], [status, out]
+      assert_equal "fledge build: builds the app for this computer, and finds no ios here to build. " \
+        "Write the phone's project with fledge ios project.\n", err.lines.first
+    end
+  end
+
   # A phone's command needs one of its own, as Usage's
   # subcommand_required has it.
   def test_a_phone_without_a_command_is_a_usage_error

@@ -107,7 +107,7 @@ The CLI never takes a desktop platform from the developer: a build is always `Pl
 ## Traps
 
 - **A help header missing its markers or its `SYNOPSIS` is an error,** not an empty page: `CLI#help` and `CLI#usage` raise when they can't find them.
-- **`ios` and `android` are words, not paths, to `fledge build`.** `CLI::Build::Options` reads the first of them before any path as the phone, so a project folder named `ios` has to be given as `./ios`.
+- **A phone has its own command, not a word of `fledge build`'s.** `CLI::Phone` hands `CLI::Build` the phone, and `CLI::Build::Options` reads every operand as a path, so a folder named `ios` builds as any other. A phone's name with no such folder is the `fledge build ios` of 0.17.0 and earlier: `CLI::Build` refuses it as a usage error that names `fledge ios project`.
 - **The Ruby a build runs on must be the runtime's minor version.** `CLI::Build` compares `RUBY_VERSION` with the runtime's before it resolves a gem: a lockfile resolved on another Ruby, or a gem compiled for one, would not match the app's.
 - **`--out` may not be the project.** The app copies the project, so an output inside it would copy earlier builds; `--out .` is refused, and `dist` is marked with a `CACHEDIR.TAG` so that it skips itself.
 - **Arguments are values.** Command classes copy `argv` before parsing, and never change the caller's.

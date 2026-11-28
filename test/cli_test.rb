@@ -229,7 +229,7 @@ class CLITest < Minitest::Test
   end
 
   def test_the_command_table_names_every_command
-    assert_equal %w[build test ios android], Fledge::CLI::COMMANDS.keys
+    assert_equal %w[build ios android], Fledge::CLI::COMMANDS.keys
     assert_predicate Fledge::CLI::COMMANDS, :frozen?
   end
 

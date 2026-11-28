@@ -39,44 +39,27 @@ class MobileBuildTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def build(*argv, host: "x86_64-linux", ruby: RUBY_VERSION)
+  # Runs fledge PHONE project with +argv+, and returns its standard
+  # output, standard error, and exit status.
+  def build(phone, *argv, host: "x86_64-linux", ruby: RUBY_VERSION)
     out = StringIO.new
     err = StringIO.new
     env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
     command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), ruby:, pins: FakeRuntime.pins(@runtimes),
-      gemspec_loads: NO_GEMSPEC_LOADS)
+      gemspec_loads: NO_GEMSPEC_LOADS, phone: Fledge::MobilePlatform.new(name: phone))
     status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]
   end
 
-  # A phone's Ruby is the minor version that runs fledge build too;
+  # A phone's Ruby is the minor version that runs fledge too;
   # the fake runtimes are Ruby 4.1.0.
   def test_a_phone_project_on_another_ruby_minor_than_the_runtimes_fails
     script_app("identifier \"com.example.Hello\"\n")
     out, err, status = build("android", "hello", ruby: "4.2.0")
 
     assert_equal [1, ""], [status, out]
-    assert_includes err, "fledge build: You are running Ruby 4.2.0, and Fledge #{Fledge::VERSION}'s runtime for android is Ruby 4.1.0.\n"
+    assert_includes err, "fledge android project: You are running Ruby 4.2.0, and Fledge #{Fledge::VERSION}'s runtime for android is Ruby 4.1.0.\n"
     refute_path_exists File.join(@dir, "dist/Hello-android")
-  end
-
-  # fledge android project writes the project as the build for the phone
-  # does, with the phone given, and its errors name that command.
-  def test_a_phones_project_command_writes_its_project_and_names_itself_in_errors
-    root = script_app("identifier \"com.example.Hello\"\n")
-    env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
-    project = lambda do |ruby|
-      out = StringIO.new
-      err = StringIO.new
-      command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new("x86_64-linux"), ruby:, pins: FakeRuntime.pins(@runtimes),
-        gemspec_loads: NO_GEMSPEC_LOADS, phone: Fledge::MobilePlatform.new(name: "android"))
-      [Dir.chdir(@dir) { command.call([root]) }, out.string, err.string]
-    end
-
-    assert_equal [0, "dist/Hello-android\n", ""], project.call(RUBY_VERSION)
-    status, _, err = project.call("4.2.0")
-    assert_equal 1, status
-    assert_includes err, "fledge android project: You are running Ruby 4.2.0"
   end
 
   # A lone script with the fledge.kdl +config+ and, when +icons+ names
@@ -197,11 +180,11 @@ class MobileBuildTest < Minitest::Test
     _, err, status = build("android", root)
 
     assert_equal 1, status
-    assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: an Android app needs an identifier, the reverse-DNS name the " \
+    assert_equal "fledge android project: #{File.join(root, 'fledge.kdl')}: an Android app needs an identifier, the reverse-DNS name the " \
       "system and its store know the app by, such as identifier \"com.example.Hello\"\n", err
     File.write(File.join(root, "fledge.kdl"), "identifier \"com.example.Hello\"\nicon \"icons/app\"\n")
     _, err, = build("android", root)
-    assert_equal "fledge build: the icon icons/app-48.png does not exist. fledge.kdl's icon names the icon's files without an " \
+    assert_equal "fledge android project: the icon icons/app-48.png does not exist. fledge.kdl's icon names the icon's files without an " \
       "extension, as Briefcase's does. Android apps take one PNG of each size, -48, -72, -96, -144, -192, one for each screen density.\n", err
     refute_path_exists File.join(@dir, "dist/Hello-android")
   end
@@ -212,7 +195,7 @@ class MobileBuildTest < Minitest::Test
     _, err, status = build("android", root)
 
     assert_equal 1, status
-    assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: Android takes com.example.my-app.2d for no applicationId: each " \
+    assert_equal "fledge android project: #{File.join(root, 'fledge.kdl')}: Android takes com.example.my-app.2d for no applicationId: each " \
       "part between its dots must begin with a letter and hold only letters, digits, and underscores, such as " \
       "com.example.my_app.a2d\n", err
   end
@@ -223,11 +206,11 @@ class MobileBuildTest < Minitest::Test
     _, err, status = build("ios", root, host: "x86_64-linux")
     assert_equal [
       1,
-      "fledge build: An iOS app's project is built with Xcode, which runs only on macOS, and this computer is " \
+      "fledge ios project: An iOS app's project is built with Xcode, which runs only on macOS, and this computer is " \
         "x86_64-linux. Build it on arm64-darwin.\n",
 ], [status, err]
     _, err, = build("android", root, host: "aarch64-linux")
-    assert_equal "fledge build: An Android app's project is built with the Android SDK, which Google supports on macOS, Windows, " \
+    assert_equal "fledge android project: An Android app's project is built with the Android SDK, which Google supports on macOS, Windows, " \
       "and x86-64 Linux, and this computer is aarch64-linux. Build it on arm64-darwin, x86_64-linux, x64-mingw-ucrt.\n", err
     assert_equal 0, build("android", root, host: "arm64-darwin-24").last
   end
@@ -245,7 +228,7 @@ class MobileBuildTest < Minitest::Test
     project = File.join(@dir, "dist", "My App-ios")
     unless xcodegen?
       assert_equal 1, status
-      assert_match(/\Afledge build: fledge build needs xcodegen, which it could not run \(.*\)\. Install XcodeGen/, err)
+      assert_match(/\Afledge ios project: fledge build needs xcodegen, which it could not run \(.*\)\. Install XcodeGen/, err)
       return refute_path_exists(project)
     end
 
@@ -327,8 +310,8 @@ class MobileBuildTest < Minitest::Test
     assert_equal [
       1,
       [
-        "fledge build: MyApp can't ship for android:",
-        "fledge build:   drawn 1.0.0's lib/libdrawn.x86_64.so needs libc.so.6, which neither Android, nor Fledge's runtime, nor the " \
+        "fledge android project: MyApp can't ship for android:",
+        "fledge android project:   drawn 1.0.0's lib/libdrawn.x86_64.so needs libc.so.6, which neither Android, nor Fledge's runtime, nor the " \
           "app's own native libraries provide, so the app could not load it on a phone. Build the gem so that it carries the library, " \
           "or links it statically.",
           ],
@@ -346,15 +329,15 @@ class MobileBuildTest < Minitest::Test
     root = gem_project(dependencies: { "native" => ">= 0" }, locked: [native])
 
     _, err, status = build("android", root)
-    assert_equal [1, "fledge build: Gemfile.lock locks no gems for android. Run bundle lock --add-platform ruby, then build again.\n"],
+    assert_equal [1, "fledge android project: Gemfile.lock locks no gems for android. Run bundle lock --add-platform ruby, then build again.\n"],
       [status, err]
 
     gem_project(dependencies: { "native" => ">= 0" }, locked: [native], platforms: %w[ruby arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt])
     _, err, status = build("android", root)
     assert_equal 1, status
     assert_equal [
-      "fledge build: MyApp can't ship for android:",
-      "fledge build:   native 1.0.0 has an extension built by ext/native/CMakeLists.txt, and Fledge compiles for android only " \
+      "fledge android project: MyApp can't ship for android:",
+      "fledge android project:   native 1.0.0 has an extension built by ext/native/CMakeLists.txt, and Fledge compiles for android only " \
         "extensions that an extconf.rb or a Rakefile builds (an extconf.rb may run CMake first). Leave it out of the app's android " \
         "build (gem \"native\", platforms: [...] in the Gemfile), or ask its author for an extconf.rb.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
@@ -369,7 +352,7 @@ class MobileBuildTest < Minitest::Test
 
     assert_equal [
       1,
-      "fledge build: Gemfile.lock locks no build of binary for android, only for x86_64-linux-gnu. If binary has " \
+      "fledge android project: Gemfile.lock locks no build of binary for android, only for x86_64-linux-gnu. If binary has " \
         "one, run bundle lock --add-platform ruby, then build again.\n",
 ], [status, err]
   end
@@ -426,7 +409,7 @@ class MobileBuildTest < Minitest::Test
 
     _, err, status = build("android", root)
 
-    assert_equal [1, "fledge build: #{File.join(root, 'fledge.kdl')}: android's host, host/android, is not a folder in the project\n"],
+    assert_equal [1, "fledge android project: #{File.join(root, 'fledge.kdl')}: android's host, host/android, is not a folder in the project\n"],
       [status, err]
     refute_path_exists File.join(@dir, "dist/Hello-android")
     return if Gem.win_platform?
@@ -434,7 +417,7 @@ class MobileBuildTest < Minitest::Test
     FileUtils.mkdir_p([File.join(@dir, "elsewhere"), File.join(root, "host")])
     File.symlink(File.join(@dir, "elsewhere"), File.join(root, "host/android"))
     _, err, = build("android", root)
-    assert_equal "fledge build: #{File.join(root, 'fledge.kdl')}: android's host, host/android, is not a folder in the project\n", err
+    assert_equal "fledge android project: #{File.join(root, 'fledge.kdl')}: android's host, host/android, is not a folder in the project\n", err
   end
 
   # On iOS the host's files are in place before XcodeGen writes the
@@ -485,7 +468,7 @@ class MobileBuildTest < Minitest::Test
 
     assert_equal [
       1,
-      "host/ios replaces Fledge's project.yml\nfledge build: project.yml links FledgeRuby.xcframework without " \
+      "host/ios replaces Fledge's project.yml\nfledge ios project: project.yml links FledgeRuby.xcframework without " \
         "embedding it, and the runtime's Ruby is a framework the app must embed: give its dependency " \
         "embed: @@RUBY_EMBED@@, as Fledge's template does\n",
 ], [status, err]
@@ -573,8 +556,8 @@ class MobileBuildTest < Minitest::Test
 
     assert_equal [
       1,
-      "host/android replaces Fledge's build.gradle\nfledge build: Hello can't ship for android:\n" \
-        "fledge build:   host/android/build.gradle sets useLegacyPackaging = false, so " \
+      "host/android replaces Fledge's build.gradle\nfledge android project: Hello can't ship for android:\n" \
+        "fledge android project:   host/android/build.gradle sets useLegacyPackaging = false, so " \
         "the package installer extracts none of the app's native libraries, and Ruby's own extensions and encodings, which Ruby " \
         "loads from among them, would not load on a phone. Set useLegacyPackaging = true in its packaging { jniLibs { } } block, " \
         "as Fledge's own build.gradle does.\n",

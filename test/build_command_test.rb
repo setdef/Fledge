@@ -162,23 +162,43 @@ class BuildCommandTest < Minitest::Test
     assert_equal "../dist/Hello-x86_64-linux.tar.gz\n", out.string
   end
 
-  # A phone's name, first, asks for its project, as Briefcase's create
-  # iOS and Flutter's build ios do; after the PATH, or after
-  # --, it is a path, and ./ios names a folder called ios.
-  def test_a_phone_named_first_asks_for_its_project
+  # fledge build reads every operand as a path: a phone's project is
+  # fledge ios project's to write.
+  def test_a_phones_name_is_a_path
+    assert_equal "ios", Fledge::CLI::Build::Options.parse(%w[ios]).path
+    assert_equal "android", Fledge::CLI::Build::Options.parse(%w[-o out android]).path
+    error = assert_raises(Fledge::UsageError) { Fledge::CLI::Build::Options.parse(%w[ios hello]) }
+    assert_equal "takes one PATH, but got 'ios' and 'hello'", error.message
+  end
+
+  # A phone's name with no such folder is the phone's project asked for
+  # as fledge build ios asked for it, so the error names the command
+  # that writes it.
+  def test_a_phones_name_with_no_such_folder_names_the_phones_command
+    error = assert_raises(Fledge::UsageError) { build("android") }
+    assert_equal "builds the app for this computer, and finds no android here to build. " \
+      "Write the phone's project with fledge android project.", error.message
+  end
+
+  # A folder of that name is a project like any other.
+  def test_a_folder_named_for_a_phone_is_built
+    FileUtils.mkdir_p(File.join(@dir, "ios"))
+    _, err, status = build("ios")
+
+    assert_equal 1, status
+    assert_match(/\Afledge build: ios is a folder with no main\.rb/, err)
+  end
+
+  # A phone's project takes none of the options that sign or build from
+  # a desktop app.
+  def test_a_phones_project_refuses_the_desktops_options
     {
-      %w[ios] => [".", "ios"],
-      %w[android -o out hello] => ["hello", "android"],
-      %w[-o out ios hello] => ["hello", "ios"],
-      %w[./ios] => ["./ios", nil],
-      %w[-- ios] => ["ios", nil],
-      %w[ios -- android] => ["android", "ios"],
-    }.each do |argv, (path, phone)|
-      options = Fledge::CLI::Build::Options.parse(argv)
-      assert_equal [path, phone], [options.path, options.phone], argv.inspect
+      %w[--sign me] => "--sign signs desktop apps; sign a phone's app with Xcode or Gradle",
+      %w[--sign-command sign.cmd] => "--sign-command signs desktop apps; sign a phone's app with Xcode or Gradle",
+    }.each do |argv, message|
+      error = assert_raises(Fledge::UsageError, argv.inspect) { Fledge::CLI::Build::Options.parse(argv, phone: "ios") }
+      assert_equal message, error.message
     end
-    error = assert_raises(Fledge::UsageError) { Fledge::CLI::Build::Options.parse(%w[hello ios]) }
-    assert_equal "takes one PATH, but got 'hello' and 'ios'", error.message
   end
 
   # Usage errors are the command line's to report, with the usage and
@@ -193,8 +213,6 @@ class BuildCommandTest < Minitest::Test
       %w[hello other] => "takes one PATH, but got 'hello' and 'other'",
       %w[--sign] => "--sign needs an IDENTITY",
       %w[--sign=] => "--sign needs an IDENTITY",
-      %w[ios --sign me] => "--sign signs desktop apps; sign a phone's app with Xcode or Gradle",
-      %w[ios --sign-command sign.cmd] => "--sign-command signs desktop apps; sign a phone's app with Xcode or Gradle",
       %w[--sign-command] => "--sign-command needs a COMMAND",
       %w[--sign-command=] => "--sign-command needs a COMMAND",
       %w[--notarize] => "--notarize needs a PROFILE",

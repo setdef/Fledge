@@ -97,7 +97,7 @@ Fledge copies other people's programs, projects, and gems into apps that run on 
 
 ## Quality gates
 
-`bundle exec rake` runs the quality gates: the unit and integration tests, test coverage, RuboCop, Steep and the RBS checks, RubyCritic, RDoc coverage, `docs:placement` (which fails on a doc comment in a `.rb` file), `reuse lint`, Alibi, actionlint and shellcheck, clang-format, and the check of the packaged gem. Every change has to pass all of them, with zero errors and zero warnings. Their thresholds only ever go up. When a change fails a gate, fix the change; never lower a threshold, turn off a check, or exclude code to get it through.
+`bundle exec rake` runs the quality gates: the unit and integration tests, test coverage, RuboCop, Steep and the RBS checks, RubyCritic, RDoc coverage, `docs:placement` (which fails on a doc comment in a `.rb` file), `reuse lint`, actionlint and shellcheck, clang-format, and the check of the packaged gem. Every change has to pass all of them, with zero errors and zero warnings. Their thresholds only ever go up. When a change fails a gate, fix the change; never lower a threshold, turn off a check, or exclude code to get it through.
 
 Coverage is 100% for each file, on every system CI tests. A test skipped on one system can drop that system's branch coverage below 100% and turn its job red, even though every test passes. Never skip a test on one system to make it pass. Pass the system-dependent value in, such as a path separator or a platform flag, so the test runs everywhere.
 

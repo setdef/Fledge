@@ -1277,13 +1277,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # The tests need only Ruby, so mise installs only Ruby, at
-      # mise.toml's pin, as on a contributor's machine.
+      # The tests need only Ruby, and usage, which the command line's
+      # contract test runs, so mise installs only those, at mise.toml's
+      # pins, as on a contributor's machine.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache_save: ${{ github.ref == 'refs/heads/trunk' }}
           version: 2026.10.11
-          install_args: ruby
+          install_args: ruby usage
 
       # The bundle's compiled extensions target the image they were built
       # on, so the key names the runner's image (ImageOS, as mise-action
@@ -1459,11 +1460,11 @@ jobs:
         include:
           - platform: x64-mingw-ucrt
             os: windows-latest
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2 usage
           # Windows 11 on ARM64, with RubyInstaller's ARM64 Ruby.
           - platform: aarch64-mingw-ucrt
             os: windows-11-arm
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2 usage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -42,6 +42,10 @@ after_long_help """
 
 arg_required_else_help #true
 
+// fledge owns every flag it is given, so a word before -- that starts with a dash and
+// names none is a mistake, never a PATH.
+unknown_flags "error"
+
 example "fledge build" header="Build the app in this folder" help="Writes the app's archive, and a windowed app's installers, into dist."
 example "fledge build bin/greet" header="Build one program of a project"
 example "fledge ios project" header="Write the iOS app's Xcode project"

@@ -59,7 +59,7 @@ class RuntimesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       archive = FakeRuntime.write(dir, LINUX)
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, release_url: "http://127.0.0.1:1", log:,
+      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, releases: "http://127.0.0.1:1", log:,
         pins: write_pins(dir, File.basename(archive) => File.binread(archive)))
 
       assert_equal archive, runtimes.archive(LINUX)
@@ -153,10 +153,10 @@ class RuntimesTest < Minitest::Test
       FileUtils.mkdir_p(cache)
       cached = FakeRuntime.write(cache, LINUX)
       pins = write_pins(home, File.basename(cached) => File.binread(cached))
-      assert_equal cached, Fledge::Runtimes.new(env: { "HOME" => home }, release_url: "http://127.0.0.1:1", pins:).at_hand(LINUX)
+      assert_equal cached, Fledge::Runtimes.new(env: { "HOME" => home }, releases: "http://127.0.0.1:1", pins:).at_hand(LINUX)
 
       File.write(cached, "swapped in the cache")
-      assert_nil Fledge::Runtimes.new(env: { "HOME" => home }, release_url: "http://127.0.0.1:1", pins:).at_hand(LINUX)
+      assert_nil Fledge::Runtimes.new(env: { "HOME" => home }, releases: "http://127.0.0.1:1", pins:).at_hand(LINUX)
       assert_nil Fledge::Runtimes.new(env: { "HOME" => home }, pins: File.join(home, "none")).at_hand(LINUX)
     end
   end
@@ -175,7 +175,7 @@ class RuntimesTest < Minitest::Test
       archive = FakeRuntime.write(cache, LINUX)
       pins = write_pins(home, File.basename(archive) => File.binread(archive))
 
-      assert_equal archive, Fledge::Runtimes.new(env: { "HOME" => home }, release_url: "http://127.0.0.1:1", pins:).archive(LINUX)
+      assert_equal archive, Fledge::Runtimes.new(env: { "HOME" => home }, releases: "http://127.0.0.1:1", pins:).archive(LINUX)
     end
   end
 
@@ -184,19 +184,19 @@ class RuntimesTest < Minitest::Test
   def test_a_cached_runtime_that_does_not_match_its_pin_is_downloaded_again
     body = "the released runtime"
     name = Fledge::Runtimes.file_name(LINUX)
-    server = LoopbackServer.new("/v/#{name}" => [200, {}, body])
+    server = LoopbackServer.new("/r/v#{Fledge::VERSION}/#{name}" => [200, {}, body])
     Dir.mktmpdir do |home|
       cached = File.join(home, ".cache/fledge/runtimes", name)
       FileUtils.mkdir_p(File.dirname(cached))
       File.write(cached, "swapped in the cache")
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, release_url: server.url("/v"), log:,
+      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), log:,
         pins: write_pins(home, name => body))
 
       assert_equal cached, runtimes.archive(LINUX)
       assert_equal body, File.binread(cached)
       assert_equal "#{cached} does not match the SHA-256 this Fledge pins for it; downloading it again\n" \
-        "Downloading #{name} from #{server.url('/v')}\n", log.string
+        "Downloading #{name} from #{server.url('/r')}/v#{Fledge::VERSION}\n", log.string
     end
   ensure
     server&.stop
@@ -206,16 +206,16 @@ class RuntimesTest < Minitest::Test
     Dir.mktmpdir do |source|
       body = File.binread(FakeRuntime.write(source, LINUX))
       name = Fledge::Runtimes.file_name(LINUX)
-      server = LoopbackServer.new("/v/#{name}" => [200, {}, body])
+      server = LoopbackServer.new("/r/v#{Fledge::VERSION}/#{name}" => [200, {}, body])
       log = StringIO.new
       Dir.mktmpdir do |home|
         pins = write_pins(home, "other.tar.gz" => "other", name => body)
-        path = Fledge::Runtimes.new(env: { "HOME" => home }, release_url: server.url("/v"), log:, pins:).archive(LINUX)
+        path = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), log:, pins:).archive(LINUX)
 
         assert_equal File.join(home, ".cache/fledge/runtimes", name), path
         assert_equal body, File.binread(path)
-        assert_equal "Downloading #{name} from #{server.url('/v')}\n", log.string
-        assert_equal ["/v/#{name}"], server.requests
+        assert_equal "Downloading #{name} from #{server.url('/r')}/v#{Fledge::VERSION}\n", log.string
+        assert_equal ["/r/v#{Fledge::VERSION}/#{name}"], server.requests
       end
     ensure
       server&.stop
@@ -227,10 +227,10 @@ class RuntimesTest < Minitest::Test
   def test_a_release_whose_assets_and_sums_were_both_replaced_fails
     name = Fledge::Runtimes.file_name(LINUX)
     tampered = "tampered"
-    server = LoopbackServer.new("/v/SHA256SUMS" => [200, {}, "#{Digest::SHA256.hexdigest(tampered)}  #{name}\n"],
-      "/v/#{name}" => [200, {}, tampered])
+    server = LoopbackServer.new("/r/v#{Fledge::VERSION}/SHA256SUMS" => [200, {}, "#{Digest::SHA256.hexdigest(tampered)}  #{name}\n"],
+      "/r/v#{Fledge::VERSION}/#{name}" => [200, {}, tampered])
     Dir.mktmpdir do |home|
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, release_url: server.url("/v"),
+      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"),
         pins: write_pins(home, name => "the released runtime"))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
@@ -248,11 +248,11 @@ class RuntimesTest < Minitest::Test
     body = "the released runtime"
     name = Fledge::Runtimes.file_name(LINUX)
     mirror = LoopbackServer.new("/fledge/v#{Fledge::VERSION}/#{name}" => [200, {}, body])
-    release = LoopbackServer.new("/v/#{name}" => [200, {}, body])
+    release = LoopbackServer.new("/r/v#{Fledge::VERSION}/#{name}" => [200, {}, body])
     Dir.mktmpdir do |home|
       log = StringIO.new
       runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => "#{mirror.url('/fledge')}/" },
-        release_url: release.url("/v"), log:, pins: write_pins(home, name => body))
+        releases: release.url("/r"), log:, pins: write_pins(home, name => body))
 
       path = runtimes.archive(LINUX)
       assert_equal File.join(home, ".cache/fledge/runtimes", name), path
@@ -267,6 +267,29 @@ class RuntimesTest < Minitest::Test
     release&.stop
   end
 
+  # The release a runtime downloads from is the one its name says, which
+  # is the pins' release, not necessarily this Fledge's version.
+  def test_a_runtime_downloads_from_the_release_its_name_says
+    body = "the released runtime"
+    name = "fledge-runtime-9.9.9-x86_64-linux.tar.gz"
+    release = LoopbackServer.new("/r/v9.9.9/#{name}" => [200, {}, body])
+    mirror = LoopbackServer.new("/m/v9.9.9/#{name}" => [200, {}, body])
+    [[release, {}, "/r/v9.9.9/#{name}", release.url("/r")], [mirror, { "FLEDGE_RUNTIME_MIRROR" => mirror.url("/m") }, "/m/v9.9.9/#{name}", mirror.url("/m")]].each do |server, env, path, base|
+      Dir.mktmpdir do |home|
+        log = StringIO.new
+        runtimes = Fledge::Runtimes.new(env: env.merge("HOME" => home), releases: release.url("/r"), log:,
+          pins: write_pins(home, name => body))
+
+        assert_equal File.join(home, ".cache/fledge/runtimes", name), runtimes.archive(LINUX)
+        assert_equal "Downloading #{name} from #{base}/v9.9.9\n", log.string
+        assert_equal [path], server.requests
+      end
+    end
+  ensure
+    release&.stop
+    mirror&.stop
+  end
+
   # The pins make any host safe to download from; they also make a host
   # that serves other bytes plain to see.
   def test_a_mirror_that_serves_other_bytes_is_refused_naming_it_and_both_sha256s
@@ -275,7 +298,7 @@ class RuntimesTest < Minitest::Test
     mirror = LoopbackServer.new("/v#{Fledge::VERSION}/#{name}" => [200, {}, tampered])
     Dir.mktmpdir do |home|
       runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => mirror.url("") },
-        release_url: "http://127.0.0.1:1", pins: write_pins(home, name => "the released runtime"))
+        releases: "http://127.0.0.1:1", pins: write_pins(home, name => "the released runtime"))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
       assert_equal "FLEDGE_RUNTIME_MIRROR is #{mirror.url('')}, whose #{name} has SHA-256 " \
@@ -295,10 +318,10 @@ class RuntimesTest < Minitest::Test
     body = "the released runtime"
     name = Fledge::Runtimes.file_name(LINUX)
     mirror = LoopbackServer.new
-    release = LoopbackServer.new("/v/#{name}" => [200, {}, body])
+    release = LoopbackServer.new("/r/v#{Fledge::VERSION}/#{name}" => [200, {}, body])
     Dir.mktmpdir do |home|
       runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => mirror.url("/m") },
-        release_url: release.url("/v"), pins: write_pins(home, name => body))
+        releases: release.url("/r"), pins: write_pins(home, name => body))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
       assert_equal "FLEDGE_RUNTIME_MIRROR is #{mirror.url('/m')}: could not download " \
@@ -316,16 +339,16 @@ class RuntimesTest < Minitest::Test
     body = "the released runtime"
     name = Fledge::Runtimes.file_name(LINUX)
     answers = [[502, {}, "Bad Gateway"], [200, {}, body]]
-    server = LoopbackServer.new("/v/#{name}" => -> { answers.shift })
+    server = LoopbackServer.new("/r/v#{Fledge::VERSION}/#{name}" => -> { answers.shift })
     Dir.mktmpdir do |home|
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, release_url: server.url("/v"), log:,
+      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), log:,
         pins: write_pins(home, name => body), waits: [0, 0])
 
       assert_equal body, File.binread(runtimes.archive(LINUX))
-      assert_equal "Downloading #{name} from #{server.url('/v')}\n" \
-        "could not download #{server.url("/v/#{name}")}: 502 X; trying again in 0 seconds (2 of 3)\n", log.string
-      assert_equal ["/v/#{name}"] * 2, server.requests
+      assert_equal "Downloading #{name} from #{server.url('/r')}/v#{Fledge::VERSION}\n" \
+        "could not download #{server.url("/r/v#{Fledge::VERSION}/#{name}")}: 502 X; trying again in 0 seconds (2 of 3)\n", log.string
+      assert_equal ["/r/v#{Fledge::VERSION}/#{name}"] * 2, server.requests
     end
   ensure
     server&.stop
@@ -337,10 +360,10 @@ class RuntimesTest < Minitest::Test
     body = "the released runtime"
     name = Fledge::Runtimes.file_name(LINUX)
     mirror = LoopbackServer.new("/v#{Fledge::VERSION}/#{name}" => [503, {}, "down"])
-    release = LoopbackServer.new("/v/#{name}" => [200, {}, body])
+    release = LoopbackServer.new("/r/v#{Fledge::VERSION}/#{name}" => [200, {}, body])
     Dir.mktmpdir do |home|
       runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => mirror.url("") },
-        release_url: release.url("/v"), pins: write_pins(home, name => body), waits: [0, 0])
+        releases: release.url("/r"), pins: write_pins(home, name => body), waits: [0, 0])
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
       assert_equal "FLEDGE_RUNTIME_MIRROR is #{mirror.url('')}: could not download " \
@@ -366,7 +389,7 @@ class RuntimesTest < Minitest::Test
   def test_a_runtime_this_fledge_does_not_pin_fails_without_a_download
     Dir.mktmpdir do |home|
       [write_pins(home, "other.tar.gz" => "other"), File.join(home, "absent")].each do |pins|
-        runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, release_url: "http://127.0.0.1:1", pins:)
+        runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: "http://127.0.0.1:1", pins:)
 
         error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
         assert_equal "Fledge #{Fledge::VERSION} pins no SHA-256 for #{Fledge::Runtimes.file_name(LINUX)}, " \

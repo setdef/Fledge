@@ -81,7 +81,7 @@ An app of several programs gives each program a section, `[NAME]`, with its `ent
 
 When a person runs the app, the launcher:
 
-1. finds the folder it is in, through any links, and refuses to run from a folder named `bin` or `lib`;
+1. finds the folder it is in, through any links, and on macOS and Linux refuses to run from a folder named `bin` or `lib`;
 2. reads `fledge.cfg`;
 3. on Linux, checks that the computer has each `system_libraries` library and `system_typelibs` typelib, by loading it;
 4. on Windows, checks for each `visual_c_runtime` DLL in System32, gives the process the app's identifier as its AppUserModelID, so that the taskbar groups it with its shortcut, and limits where Windows looks for DLLs to the app's Ruby and the system;
@@ -106,7 +106,7 @@ Beside your program's statuses, a person can meet these, each with a message on 
 | Status | Meaning | What to tell them |
 | - | - | - |
 | 66 | The app is incomplete: `fledge.cfg` or the program's file is missing, or `fledge.cfg` has no section for a program of the launcher's name. | Unpack the archive again, whole. |
-| 70 | The app could not start: `fledge.cfg` is damaged, a file of Ruby's is missing, the app's folder is named `bin` or `lib`, or Ruby, RubyGems, or Bundler failed to start. | Read the message; unpack the archive again into a new folder. |
+| 70 | The app could not start: `fledge.cfg` is damaged, a file of Ruby's is missing, the app's folder is named `bin` or `lib` (on macOS and Linux), or Ruby, RubyGems, or Bundler failed to start. | Read the message; unpack the archive again into a new folder. |
 | 72 | The computer lacks something the app needs from its system: a Linux library or typelib, or Microsoft's Visual C++ Redistributable. | Install what the message says, from the distribution's packages or Microsoft's link in the message. |
 
 ## Notices

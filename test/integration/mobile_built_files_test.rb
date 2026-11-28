@@ -170,7 +170,7 @@ class MobileBuiltFilesTest < Minitest::Test
       BUNDLED WITH
         4.0.20
     LOCK
-    File.write(File.join(root, "fledge.yml"), "name: #{name}\nidentifier: com.setdef.fledge.#{name}\n")
+    File.write(File.join(root, "fledge.kdl"), "name #{name.inspect}\nidentifier \"com.setdef.fledge.#{name}\"\n")
     target = " for \#{(Tabled::ARCH == RbConfig::CONFIG['arch']) ? 'its own target' : Tabled::ARCH}" if own
     File.write(File.join(root, "main.rb"), "require \"tabled\"\nputs \"tabled says \#{Tabled.hello} and reads \#{Tabled::TABLE.strip}#{target}\"\n")
     MobileParity::App.new(path: root, name:, identifier: "com.setdef.fledge.#{name}", prints: /./)

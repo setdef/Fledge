@@ -11,8 +11,8 @@ require "open3"
 # A real gem that loads a typelib by name while the app runs:
 # test/fixtures/typelib, over ruby-gnome's gdk_pixbuf2, whose
 # extensions fledge build compiles here from source, as bundle install
-# does. Its fledge.yml lists GDK-PixBuf's typelib under linux:
-# system_typelibs, and the test shows the premise and the failure before
+# does. Its fledge.kdl lists GDK-PixBuf's typelib in its linux node's
+# system-typelibs, and the test shows the premise and the failure before
 # the fix: the program runs under bundle exec, and in the built app, where
 # libgirepository finds the typelib; and without the launcher's check, a
 # computer that lacks it meets Ruby's

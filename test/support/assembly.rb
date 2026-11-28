@@ -19,10 +19,10 @@ module AssemblyHelpers
   # A windowed app with an icon, whose name has a space, and, unless
   # +installers+ says otherwise, no installers.
   module WindowedApp
-    def self.write(dir, installers: "[]")
+    def self.write(dir, installers: "")
       root = FakeApp.write(dir, "window")
-      File.write(File.join(root, "fledge.yml"),
-        "name: Hello Window\nkind: windowed\nidentifier: com.example.HelloWindow\nicon: art\n#{"installers: #{installers}\n" if installers}")
+      File.write(File.join(root, "fledge.kdl"),
+        "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\nicon art\n#{"installers #{installers}\n" if installers}")
       FakeRuntime.icons(root, "art")
       root
     end
@@ -99,25 +99,18 @@ module AssemblyHelpers
   # A project of several programs: a windowed one, with an
   # icon, and two console ones, sharing one project.
   module Programs
-    def self.write(dir, installers: "[]")
+    def self.write(dir, installers: "")
       root = FakeApp.write(dir, "game")
       FileUtils.mkdir_p(File.join(root, "bin"))
       %w[gui.rb bin/cli bin/tui].each { |path| File.write(File.join(root, path), "") }
-      File.write(File.join(root, "fledge.yml"), <<~YAML)
-        name: Game
-        version: "1.2.3"
-        installers: #{installers}
-        programs:
-          - path: gui.rb
-            name: Play Game
-            kind: windowed
-            identifier: com.example.Game
-            icon: art
-          - path: bin/cli
-            name: game-cli
-          - path: bin/tui
-            identifier: com.example.GameTui
-      YAML
+      File.write(File.join(root, "fledge.kdl"), <<~KDL)
+        name Game
+        version "1.2.3"
+        installers #{installers}
+        program "gui.rb" name="Play Game" kind=windowed identifier="com.example.Game" icon=art
+        program "bin/cli" name="game-cli"
+        program "bin/tui" identifier="com.example.GameTui"
+      KDL
       FakeRuntime.icons(root, "art")
       root
     end

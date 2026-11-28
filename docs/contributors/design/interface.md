@@ -79,7 +79,7 @@ The options weighed:
 
 Revisit when a `kdl` release takes `bigdecimal` 4, which Ruby 4.1 has compiled already, or when the project decides that installing Fledge may not need a compiler.
 
-A project whose root has no `fledge.kdl` but a `fledge.yml`, the YAML file Fledge read before, is read from that file, through `Config::Yaml`, as the nodes `fledge.kdl` would hold; a root with both is refused, since one of them would be ignored.
+A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is refused, naming the file and the reference: a build that ignored it would quietly lose the app's name, identifier, and installers, and one that read it would keep a second format to test and document for good. The file still marks a folder as a project's root (`App::MARKERS`), so that a lone script's `fledge.yml` is refused too, not passed over for a folder further up.
 
 A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Two kinds of accessor shape how other parts read it:
 

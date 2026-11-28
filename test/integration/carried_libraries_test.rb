@@ -153,7 +153,7 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
     project = File.join(dir, "from")
     FileUtils.mkdir_p(project)
     FileUtils.cp(File.join(FIXTURE, "main.rb"), project)
-    File.write(File.join(project, "fledge.yml"), "name: From Carried\n")
+    File.write(File.join(project, "fledge.kdl"), "name \"From Carried\"\n")
     _, err, status = build(project, File.join(dir, "from-dist"), {}, "--from", bundle, "--sign", "-")
     assert_predicate status, :success?, err
     out, = run_app(File.join(dir, "from-dist", "From Carried-#{@platform}", "From Carried"))

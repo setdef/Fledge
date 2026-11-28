@@ -5,7 +5,7 @@
 # Builds into dist/ the builder app that Delivery runs fledge build
 # --from inside (deliver-from.sh, deliver-from.ps1): packs this checkout
 # as the fledge gem, unpacks it into WORK/fledge as a framework would
-# vendor it, copies the builder project beside it, whose fledge.yml sets
+# vendor it, copies the builder project beside it, whose fledge.kdl sets
 # build_tools, has Bundler lock it for PLATFORM, and builds it with the
 # runtime in FLEDGE_RUNTIME_DIR.
 #

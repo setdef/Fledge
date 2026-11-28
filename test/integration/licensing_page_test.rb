@@ -170,7 +170,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     assert_includes gems, "`bundle licenses`"
     refute_includes gems, "`BSD-3-Clause`"
     refute_includes gems, "GEMS.txt"
-    refute_includes gems, "fledge.yml"
+    refute_includes gems, "fledge.kdl"
   end
 
   def test_it_cites_the_license_sections_and_says_to_ask_a_lawyer

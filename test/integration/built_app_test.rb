@@ -109,7 +109,7 @@ class BuiltAppTest < Minitest::Test
       project = File.join(dir, "windowed-parity")
       FileUtils.mkdir_p(project)
       FileUtils.cp(File.join(PROBE, "main.rb"), project)
-      File.write(File.join(project, "fledge.yml"), "name: WindowedParity\nkind: windowed\nidentifier: com.setdef.fledge.WindowedParity\n")
+      File.write(File.join(project, "fledge.kdl"), "name WindowedParity\nkind windowed\nidentifier \"com.setdef.fledge.WindowedParity\"\n")
       program = build_and_unpack(dir, project, name: "WindowedParity")
       bundle = File.join(File.dirname(program), "WindowedParity.app", "Contents", "MacOS", "WindowedParity")
       (@platform.os == "darwin") ? bundle : program
@@ -311,11 +311,11 @@ class BuiltAppTest < Minitest::Test
         "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n#{platforms.map { |name| "  #{name}\n" }.join}\n" \
         "DEPENDENCIES\n  greeter!\n\nCHECKSUMS\n  greeter (1.0)\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
       File.write(File.join(player, "main.rb"), "require \"greeter\"\nputs Greeter.hi(\"the player\")\n")
-      File.write(File.join(player, "fledge.yml"), "name: Player\n")
+      File.write(File.join(player, "fledge.kdl"), "name \"Player\"\n")
       game = File.join(dir, "game")
       FileUtils.mkdir_p(File.join(game, ".git"))
       File.write(File.join(game, "main.rb"), "require \"greeter\"\nputs Greeter.hi(File.basename(__dir__))\n")
-      File.write(File.join(game, "fledge.yml"), "name: Game\n")
+      File.write(File.join(game, "fledge.kdl"), "name \"Game\"\n")
 
       env = { "FLEDGE_RUNTIME_DIR" => @runtimes }
       out, err, status = Open3.capture3(env, RbConfig.ruby, "-I", LIB, EXE, "build", "-o", File.join(dir, "players"), player)
@@ -354,7 +354,7 @@ class BuiltAppTest < Minitest::Test
         $stdout.flush
         system(RbConfig.ruby, File.join(__dir__, "digests.rb"), exception: true)
       RUBY
-      File.write(File.join(project, "fledge.yml"), "name: Digests\n")
+      File.write(File.join(project, "fledge.kdl"), "name \"Digests\"\n")
       launcher = build_and_unpack(dir, project, name: "Digests")
 
       out, err, status = run_app({ "HOME" => dir }, launcher, chdir: dir)
@@ -412,7 +412,7 @@ class BuiltAppTest < Minitest::Test
         system(RbConfig.ruby, File.join(__dir__, "acp.rb"), ARGV.fetch(0), exception: true)
       RUBY
       %w[console windowed].each do |kind|
-        File.write(File.join(project, "fledge.yml"), "name: Acp#{kind}\nkind: #{kind}\nidentifier: com.setdef.fledge.Acp#{kind}\n")
+        File.write(File.join(project, "fledge.kdl"), "name Acp#{kind}\nkind #{kind}\nidentifier \"com.setdef.fledge.Acp#{kind}\"\n")
         launcher = build_and_unpack(dir, project, name: "Acp#{kind}")
         report = File.join(dir, "#{kind}.txt")
 
@@ -443,7 +443,7 @@ class BuiltAppTest < Minitest::Test
       FileUtils.mkdir_p(File.join(project, "挨拶 ü"))
       FileUtils.cp(File.join(HELLO, "main.rb"), project)
       File.write(File.join(project, "挨拶 ü", "こんにちは.txt"), "hi\n")
-      File.write(File.join(project, "fledge.yml"), "name: #{name}\n")
+      File.write(File.join(project, "fledge.kdl"), "name #{name.inspect}\n")
       launcher = build_and_unpack(dir, project, name:)
 
       out, err, status = run_app({ "HOME" => dir }, launcher)
@@ -478,7 +478,7 @@ class BuiltAppTest < Minitest::Test
       project = File.join(dir, "mkmf-app")
       FileUtils.mkdir_p(project)
       File.write(File.join(project, "main.rb"), "require \"mkmf\"\nputs \"found \#{find_executable(ARGV.fetch(0))}\"\n")
-      File.write(File.join(project, "fledge.yml"), "name: MkmfApp\n")
+      File.write(File.join(project, "fledge.kdl"), "name \"MkmfApp\"\n")
       launcher = build_and_unpack(dir, project, name: "MkmfApp")
       program, folder = @platform.windows? ? ["cmd", ENV.fetch("SystemRoot", "C:\\Windows")] : ["sh", "/bin"]
       env = { "HOME" => dir, "PATH" => @platform.windows? ? File.join(folder, "System32") : folder }
@@ -519,7 +519,7 @@ class BuiltAppTest < Minitest::Test
       project = File.join(dir, "mkmf-link-app")
       FileUtils.mkdir_p(project)
       File.write(File.join(project, "main.rb"), code)
-      File.write(File.join(project, "fledge.yml"), "name: MkmfLinkApp\n")
+      File.write(File.join(project, "fledge.kdl"), "name \"MkmfLinkApp\"\n")
       # A person's TMP and TEMP, where MinGW's gcc writes its temporary
       # files; without them it tries C:\Windows.
       env = { "HOME" => dir, "PATH" => ENV.fetch("PATH"), "TMP" => dir, "TEMP" => dir }

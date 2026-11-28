@@ -91,6 +91,18 @@ class AppTest < Minitest::Test
     assert_equal [File.join(@dir, "outer/inner"), "Inner Game", nil], [app.root, app.name, app.gemfile]
   end
 
+  # A lone script's fledge.yml, the YAML file Fledge read before, still
+  # marks its root, so that it is refused, not passed over for the
+  # Gemfile above it.
+  def test_a_fledge_yml_marks_a_root_and_is_refused
+    write("outer/Gemfile")
+    write("outer/inner/fledge.yml", "name: Inner Game\n")
+    script = write("outer/inner/main.rb")
+
+    error = assert_raises(Fledge::Error) { at(script) }
+    assert error.message.start_with?("#{File.join(@dir, 'outer/inner/fledge.yml')}: Fledge reads fledge.kdl"), error.message
+  end
+
   def test_the_search_for_a_root_stops_at_a_repositorys_top
     write("Gemfile")
     FileUtils.mkdir_p(File.join(@dir, "repo/.git"))

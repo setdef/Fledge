@@ -516,17 +516,16 @@ class ConfigTest < Minitest::Test
     assert_refusals("build-tools rcedit\n" => /\Afledge\.kdl:1: build-tools takes #true or #false, such as build-tools #true, not "rcedit"\z/)
   end
 
-  # fledge.kdl is read in place of the YAML file Fledge read before, and a
-  # project that has both is refused, since the YAML file would be
-  # ignored.
-  def test_reads_fledge_kdl_and_refuses_a_fledge_yml_beside_it
+  # A fledge.yml, the YAML file Fledge read before, is refused, alone or
+  # beside a fledge.kdl, so that what it says is not quietly ignored.
+  def test_refuses_a_fledge_yml
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "fledge.yml"), "name: Old\n")
-      assert_equal "Old", Fledge::Config.load(dir).name
+      message = "#{File.join(dir, 'fledge.yml')}: Fledge reads fledge.kdl, a KDL 2 document, and not this file; write what it says as " \
+        "fledge.kdl's nodes, which https://github.com/setdef/Fledge/blob/trunk/docs/reference/fledge-kdl.md lists, and delete it"
+      assert_equal message, assert_raises(Fledge::Error) { Fledge::Config.load(dir) }.message
       File.write(File.join(dir, "fledge.kdl"), "name New\n")
-      error = assert_raises(Fledge::Error) { Fledge::Config.load(dir) }
-      assert_equal "#{File.join(dir, 'fledge.yml')}: Fledge reads #{File.join(dir, 'fledge.kdl')}, and this file beside it would be ignored; " \
-        "move what it says into fledge.kdl, and delete it", error.message
+      assert_equal message, assert_raises(Fledge::Error) { Fledge::Config.load(dir) }.message
     end
   end
 end

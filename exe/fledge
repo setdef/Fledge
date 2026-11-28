@@ -252,9 +252,9 @@
 #                        them each time it comes; any other may come
 #                        once. A node, property, or value fledge does
 #                        not know fails the build, naming the line.
-#                        A ROOT with no fledge.kdl is read from its
-#                        fledge.yml, the YAML file of the same keys
-#                        fledge read before; a ROOT with both fails.
+#                        A ROOT that holds a fledge.yml, the YAML file
+#                        of the same keys fledge read before, fails,
+#                        naming it: write its keys as these nodes.
 #                        name: the app's name (default: the gemspec's
 #                          name, or ROOT's folder name, camelized)
 #                        kind: console (default) or windowed; a phone

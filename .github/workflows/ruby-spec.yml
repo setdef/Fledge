@@ -177,6 +177,14 @@ jobs:
         if: runner.os == 'Windows'
         run: .github/scripts/windows-ruby-env.sh
 
+      # Fledge's own gems, without its development group's, which read the
+      # fledge.kdl of the project ruby_spec.rb writes.
+      - name: Install Fledge's gems
+        if: "!endsWith(matrix.platform, '-musl')"
+        run: |
+          bundle config set --local without development
+          bundle install
+
       - name: Compare stock Ruby and the built app
         if: "!endsWith(matrix.platform, '-musl')"
         env:
@@ -184,7 +192,7 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
           PLATFORM: ${{ matrix.platform }}
-        run: ruby tasks/ruby_spec.rb "$PLATFORM"
+        run: bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"
 
       # In Alpine, as the musl runtimes build and their parity runs (ci.yml),
       # with the runner's download folder mounted as the container's own,
@@ -201,7 +209,7 @@ jobs:
           -e XDG_CACHE_HOME=/cache
           "$ALPINE_RUBY"
           sh -c '.github/scripts/alpine-packages.sh apps && git config --global --add safe.directory /fledge &&
-          ruby tasks/ruby_spec.rb "$PLATFORM"'
+          bundle install && bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"'
 
       # The downloads less any pin changed since, saved under the digest
       # of the files they are, unless that is the set restored; keyed in
@@ -291,10 +299,17 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
           echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
+      # Fledge's own gems, without its development group's, which read the
+      # fledge.kdl of the project ruby_spec.rb writes.
+      - name: Install Fledge's gems
+        run: |
+          bundle config set --local without development
+          bundle install
+
       - name: Compare stock Ruby and the app in the iOS Simulator
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
-        run: ruby tasks/ruby_spec.rb ios runtimes
+        run: bundle exec ruby tasks/ruby_spec.rb ios runtimes
 
       - name: Key the downloads by the files they hold
         id: downloads-key
@@ -392,10 +407,17 @@ jobs:
           key: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-
 
+      # Fledge's own gems, without its development group's, which read the
+      # fledge.kdl of the project ruby_spec.rb writes.
+      - name: Install Fledge's gems
+        run: |
+          bundle config set --local without development
+          bundle install
+
       - name: Run stock Ruby, and build the app with fledge build android and Gradle
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
-        run: ruby tasks/ruby_spec.rb android-build runtimes
+        run: bundle exec ruby tasks/ruby_spec.rb android-build runtimes
 
       - name: Key the downloads by the files they hold
         id: downloads-key
@@ -425,7 +447,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: ruby tasks/ruby_spec.rb android
+          script: bundle exec ruby tasks/ruby_spec.rb android
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

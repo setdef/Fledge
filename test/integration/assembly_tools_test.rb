@@ -95,7 +95,7 @@ class AssemblyToolsTest < Minitest::Test
   def test_a_windows_runtime_without_nsis_fails_and_leaves_nothing
     windows!
     Dir.mktmpdir do |dir|
-      error = assert_raises(Fledge::Error) { assemble(dir, WindowedApp.write(dir, installers: "[nsis]"), platform: WINDOWS) }
+      error = assert_raises(Fledge::Error) { assemble(dir, WindowedApp.write(dir, installers: "nsis"), platform: WINDOWS) }
 
       assert_includes error.message, "the runtime has no tools/nsis"
       assert_empty left_in(dir)
@@ -148,14 +148,14 @@ class AssemblyToolsTest < Minitest::Test
     end
   end
 
-  # fledge.yml's macos: build is the bundle's CFBundleVersion, as plutil
+  # fledge.kdl's macos build is the bundle's CFBundleVersion, as plutil
   # reads it, and the version's numbers stay CFBundleShortVersionString;
   # without it, both are the version's.
   def test_a_macos_build_number_is_the_bundles_cfbundleversion
     mac!
     Dir.mktmpdir do |dir|
       root = WindowedApp.write(dir)
-      File.write(File.join(root, "fledge.yml"), "version: \"2.1.0.pre.3\"\n#{File.read(File.join(root, 'fledge.yml'))}")
+      File.write(File.join(root, "fledge.kdl"), "version \"2.1.0.pre.3\"\n#{File.read(File.join(root, 'fledge.kdl'))}")
       read = lambda do |key|
         runtime = FakeRuntime.write(dir, MACOS, launcher: File.binread("/usr/bin/true"))
         assemble(dir, root, platform: MACOS, runtime:)
@@ -166,7 +166,7 @@ class AssemblyToolsTest < Minitest::Test
       end
       assert_equal %w[2.1.0 2.1.0], [read.call("CFBundleVersion"), read.call("CFBundleShortVersionString")]
 
-      File.write(File.join(root, "fledge.yml"), "#{File.read(File.join(root, 'fledge.yml'))}macos:\n  build: \"2.1.417\"\n")
+      File.write(File.join(root, "fledge.kdl"), "#{File.read(File.join(root, 'fledge.kdl'))}macos {\n    build \"2.1.417\"\n}\n")
       assert_equal %w[2.1.417 2.1.0], [read.call("CFBundleVersion"), read.call("CFBundleShortVersionString")]
     end
   end

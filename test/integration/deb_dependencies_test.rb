@@ -38,7 +38,7 @@ class DebDependenciesTest < Minitest::Test
     path
   end
 
-  # A library fledge.yml lists as the distribution's becomes a
+  # A library fledge.kdl lists as the distribution's becomes a
   # dependency on the package that provides it, as dpkg-shlibdeps finds
   # it for the files that need it, beside glibc's, which stays the
   # runtime's. With nothing listed, glibc's stays the only one, whatever

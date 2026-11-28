@@ -23,7 +23,7 @@ class PhoneCommandTest < Minitest::Test
 
   def setup
     @dir = Dir.mktmpdir
-    File.write(File.join(@dir, "fledge.yml"), "name: Basket\nidentifier: com.example.Basket\n")
+    File.write(File.join(@dir, "fledge.kdl"), "name Basket\nidentifier \"com.example.Basket\"\n")
     FileUtils.mkdir_p(File.join(@dir, "test"))
     @program = File.join(@dir, "test", "phone.rb")
     File.write(@program, "puts 1\n")

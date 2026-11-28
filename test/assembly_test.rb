@@ -223,7 +223,7 @@ class AssemblyTest < Minitest::Test
     end
   end
 
-  # The libraries fledge.yml lists as the Linux distribution's
+  # The libraries fledge.kdl lists as the Linux distribution's
   # reach a Linux launcher, which says which one a computer lacks before
   # Ruby starts, once for all the programs; other systems' launchers are
   # not told.
@@ -231,7 +231,7 @@ class AssemblyTest < Minitest::Test
     unix!
     Dir.mktmpdir do |dir|
       hello = FakeApp.write(dir)
-      File.write(File.join(hello, "fledge.yml"), "linux:\n  system_libraries: [libgtk-3.so.0, libwebkit2gtk-4.1.so.0]\n")
+      File.write(File.join(hello, "fledge.kdl"), "linux {\n    system-libraries \"libgtk-3.so.0\" \"libwebkit2gtk-4.1.so.0\"\n}\n")
       assemble(dir, hello)
       assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\nentry = main.rb\n" \
         "system_libraries = libgtk-3.so.0 libwebkit2gtk-4.1.so.0\n", File.read(File.join(dir, "dist/Hello-x86_64-linux/fledge.cfg"))
@@ -240,14 +240,14 @@ class AssemblyTest < Minitest::Test
 
       root = Programs.write(dir)
       File.write(File.join(root, "Gemfile"), "")
-      File.write(File.join(root, "fledge.yml"), "#{File.read(File.join(root, 'fledge.yml'))}linux:\n  system_libraries: [libgtk-3.so.0]\n")
+      File.write(File.join(root, "fledge.kdl"), "#{File.read(File.join(root, 'fledge.kdl'))}linux {\n    system-libraries \"libgtk-3.so.0\"\n}\n")
       text = Fledge::Assembly.launch_config(Fledge::App.at(root), system_libraries: ["libgtk-3.so.0"])
       assert text.start_with?("# Written by fledge build: what this app's programs run.\ngemfile = Gemfile\n" \
         "system_libraries = libgtk-3.so.0\n\n[Play Game]\n"), text
     end
   end
 
-  # The typelibs fledge.yml lists as the Linux distribution's reach a
+  # The typelibs fledge.kdl lists as the Linux distribution's reach a
   # Linux launcher, after the libraries, which says which one a computer
   # lacks before Ruby starts, once for all the programs; other systems'
   # launchers are not told.
@@ -255,7 +255,7 @@ class AssemblyTest < Minitest::Test
     unix!
     Dir.mktmpdir do |dir|
       hello = FakeApp.write(dir)
-      File.write(File.join(hello, "fledge.yml"), "linux:\n  system_libraries: [libgirepository-1.0.so.1]\n  system_typelibs: [Gtk-4.0, GdkPixbuf-2.0]\n")
+      File.write(File.join(hello, "fledge.kdl"), "linux {\n    system-libraries \"libgirepository-1.0.so.1\"\n    system-typelibs \"Gtk-4.0\" \"GdkPixbuf-2.0\"\n}\n")
       assemble(dir, hello)
       assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\nentry = main.rb\n" \
         "system_libraries = libgirepository-1.0.so.1\nsystem_typelibs = Gtk-4.0 GdkPixbuf-2.0\n", File.read(File.join(dir, "dist/Hello-x86_64-linux/fledge.cfg"))
@@ -309,7 +309,7 @@ class AssemblyTest < Minitest::Test
     unix!
     Dir.mktmpdir do |dir|
       root = Programs.write(dir)
-      File.write(File.join(root, "fledge.yml"), File.read(File.join(root, "fledge.yml")).sub("name: game-cli", "name: Lib"))
+      File.write(File.join(root, "fledge.kdl"), File.read(File.join(root, "fledge.kdl")).sub('name="game-cli"', "name=Lib"))
 
       error = assert_raises(Fledge::Error) { assemble(dir, root) }
       assert_equal "an app named Lib would collide with the runtime's lib. Give it another name.", error.message
@@ -499,7 +499,7 @@ class AssemblyTest < Minitest::Test
     unix!
     Dir.mktmpdir do |dir|
       app = FakeApp.write(dir, "lib")
-      File.write(File.join(app, "fledge.yml"), "name: LIB\n")
+      File.write(File.join(app, "fledge.kdl"), "name \"LIB\"\n")
 
       error = assert_raises(Fledge::Error) { assemble(dir, app) }
 
@@ -512,7 +512,7 @@ class AssemblyTest < Minitest::Test
     Dir.mktmpdir do |dir|
       { "App" => "its own app folder", "fledge.cfg" => "the file that says what it runs" }.each do |name, what|
         app = FakeApp.write(dir, "x#{name.size}")
-        File.write(File.join(app, "fledge.yml"), "name: #{name}\n")
+        File.write(File.join(app, "fledge.kdl"), "name #{name.inspect}\n")
 
         error = assert_raises(Fledge::Error, name) { assemble(dir, app, runtime: "unused.tar.gz") }
         assert_equal "an app named #{name} would collide with #{what}. Give it another name.", error.message

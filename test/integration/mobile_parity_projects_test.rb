@@ -31,7 +31,7 @@ class MobileParityProjectsTest < Minitest::Test
       server = LoopbackServer.new({ "/gems/#{gem.file_name}" => [200, {}, File.binread(gem.path)] })
       begin
         root = FakeProject.write(dir, dependencies: { "pure" => ">= 0" }, locked: [gem], remote: server.url("/"), platforms: %w[ruby])
-        File.write(File.join(root, "fledge.yml"), "identifier: com.example.MyApp\n")
+        File.write(File.join(root, "fledge.kdl"), "identifier \"com.example.MyApp\"\n")
         app = MobileParity::App.new(path: root, name: "MyApp", identifier: "com.example.MyApp", prints: nil)
 
         projects = MobileParity.projects("android", runtimes: File.join(dir, "runtimes"), out: File.join(dir, "dist"), apps: [app],

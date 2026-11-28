@@ -36,7 +36,7 @@ class GemAppWindowsBuildTest < Minitest::Test
     root = project(dependencies: { "linked" => ">= 0" }, locked: [linked])
     folder = File.join(@dir, "dist/MyApp-x64-mingw-ucrt")
 
-    File.write(File.join(root, "fledge.yml"), "windows:\n  visual_c_runtime: central\n")
+    File.write(File.join(root, "fledge.kdl"), "windows {\n    visual-c-runtime central\n}\n")
     out, err, status = build(File.join(root, "exe/my_app"), host: "x64-mingw-ucrt")
     assert_equal [0, "dist/MyApp-x64-mingw-ucrt.zip\n"], [status, out], err
     assert_includes File.read(File.join(folder, "fledge.cfg")), "\nvisual_c_runtime = msvcp140.dll vcruntime140.dll vcruntime140_1.dll\n"

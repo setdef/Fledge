@@ -326,13 +326,13 @@ class RubySpec
 
   # A project in the new folder +into+: main.rb, with ruby/spec and MSpec
   # beside it as spec/ and mspec/, without their repositories' own files
-  # or MSpec's own specs, and a fledge.yml naming the app.
+  # or MSpec's own specs, and a fledge.kdl naming the app.
   private def project(into, sources)
     FileUtils.mkdir_p(into)
     FileUtils.cp(%w[main.rb listing_config.rb].map { |file| File.join(__dir__, "ruby_spec", file) }, into)
     sources.each { |name, folder| FileUtils.cp_r(folder, File.join(into, name)) }
     FileUtils.rm_rf(Dir.glob(File.join(into, "{spec,mspec}", ".git*")) + [File.join(into, "mspec", "spec")])
-    File.write(File.join(into, "fledge.yml"), "name: RubySpec\n")
+    File.write(File.join(into, "fledge.kdl"), "name \"RubySpec\"\n")
     into
   end
 

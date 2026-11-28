@@ -352,11 +352,11 @@ class RubySpec
       MobileParity::App.new(path:, name: NAME, identifier: IDENTIFIER, prints: nil)
     end
 
-    # RubySpec#project, with the phone's identifier in fledge.yml, and
+    # RubySpec#project, with the phone's identifier in fledge.kdl, and
     # the formatter and arguments.txt beside main.rb.
     private def project(into, sources)
       super
-      File.write(File.join(into, "fledge.yml"), "name: #{NAME}\nidentifier: #{IDENTIFIER}\n")
+      File.write(File.join(into, "fledge.kdl"), "name #{NAME.inspect}\nidentifier #{IDENTIFIER.inspect}\n")
       FileUtils.cp(File.join(__dir__, "phone_config.rb"), into)
       File.write(File.join(into, "arguments.txt"), "#{Phone.arguments(@phone).join("\n")}\n")
       into

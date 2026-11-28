@@ -156,7 +156,7 @@ Expect "the installer's version numbers" "$($info.FileMajorPart).$($info.FileMin
 if ([Fledge.Shell]::ExtractIconExW($Installer, -1, $null, $null, 0) -lt 1) { Fail 'the installer has no icon' }
 Write-Host 'ok: the installer has an icon'
 
-# The license page (fledge.yml's license_file), the first page a person
+# The license page (fledge.kdl's license-file), the first page a person
 # sees: started without /S, the setup program's window holds a rich edit
 # control whose text, read back with WM_GETTEXT, is the example's license.
 # Nothing is installed before the page is accepted, so closing it here
@@ -255,7 +255,7 @@ function CheckInstalled {
 Install
 CheckInstalled
 
-# What the app opens (fledge.yml's file_associations),
+# What the app opens (fledge.kdl's file-association nodes),
 # read back from the registry and through the shell's own API, and then
 # opened as the shell opens them, in a folder whose name has a space and
 # a character outside ASCII. A file's ProgID is in its extension's

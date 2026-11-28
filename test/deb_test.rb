@@ -52,7 +52,7 @@ class DebTest < Minitest::Test
     end
   end
 
-  # A typelib fledge.yml lists is a dependency on the package named for
+  # A typelib fledge.kdl lists is a dependency on the package named for
   # it as Debian's GObject introspection packages are, gir1.2- and the
   # namespace and version in lower case, which the package that holds
   # it is or provides: Gdk-4.0's is gir1.2-gtk-4.0, which provides
@@ -73,7 +73,7 @@ class DebTest < Minitest::Test
     assert_equal %w[gir1.2-gtk-4.0 gir1.2-foo-bar-1.0], Fledge::Deb.typelib_packages(%w[Gtk-4.0 Foo_Bar-1.0 Gtk-4.0])
   end
 
-  # A relationship fledge.yml lists under linux: deb_depends goes into
+  # A relationship fledge.kdl lists in linux's deb-depends goes into
   # Depends as written, after what the build found, for a library that
   # only the app's Ruby opens, which no compiled file names. One the
   # build found already, or listed twice, is named once.

@@ -70,7 +70,7 @@ class MobileFfiExtconfTest < Minitest::Test
     root = File.join(@dir, "apps", name)
     FileUtils.mkdir_p(File.dirname(root))
     FileUtils.cp_r(FIXTURE, root)
-    File.write(File.join(root, "fledge.yml"), "name: #{name}\nidentifier: com.setdef.fledge.#{name}\n")
+    File.write(File.join(root, "fledge.kdl"), "name #{name.inspect}\nidentifier \"com.setdef.fledge.#{name}\"\n")
     MobileParity::App.new(path: root, name:, identifier: "com.setdef.fledge.#{name}", prints: /./)
   end
 

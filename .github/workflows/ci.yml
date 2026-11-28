@@ -1738,7 +1738,7 @@ jobs:
 
       # examples/basket, Basket, whose own Ruby draws its screen on Linux
       # with GTK 4 and libadwaita, which it opens by soname with Fiddle
-      # and whose packages fledge.yml lists for its .deb alone. Delivery
+      # and whose packages fledge.kdl lists for its .deb alone. Delivery
       # runs it where they are.
       - name: Build Basket for ${{ matrix.platform }}
         if: runner.os == 'Linux'
@@ -1749,8 +1749,8 @@ jobs:
 
       # And on Windows, where Basket's Ruby draws its screen with Win32's
       # common controls, which every Windows has, or with WinUI 3 where the
-      # Windows App Runtime is installed, which fledge.yml's
-      # msix_dependencies asks an .msix to bring. Delivery starts it and
+      # Windows App Runtime is installed, which fledge.kdl's msix
+      # dependency asks an .msix to bring. Delivery starts it and
       # does what a person does.
       - name: Build Basket for ${{ matrix.platform }}
         if: runner.os == 'Windows'
@@ -1785,8 +1785,8 @@ jobs:
           echo "RustLengths binds rb_len_t in 8 bytes, finds 3 at -1 of [1, 2, 3], and takes 2 and 3 of 10 for 2..4 with its canaries whole" > dist/rust_lengths.expected
 
       # test/fixtures/system_library, whose png_version gem links the
-      # distribution's libpng, which fledge.yml lists under linux:
-      # system_libraries. Its headers come from libpng-dev at the version
+      # distribution's libpng, which fledge.kdl lists in its linux node's
+      # system-libraries. Its headers come from libpng-dev at the version
       # of the libpng the runner's image has; dpkg-dev, whose
       # dpkg-shlibdeps finds the package the .deb depends on, is on the
       # runner already. The same project without the list must fail,
@@ -2072,8 +2072,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # The LibUI probe and Focus Timer on Windows, whose fledge.yml files
-      # say windows: visual_c_runtime: local, so the apps carry the
+      # The LibUI probe and Focus Timer on Windows, whose fledge.kdl files
+      # say windows { visual-c-runtime local }, so the apps carry the
       # runner's copies of Microsoft's Visual C++ runtime, which setdef
       # may not publish (above). So they are built after every upload,
       # into a folder no upload or cache names, and the probe is run

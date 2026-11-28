@@ -12,7 +12,7 @@
 # and the system's temporary folder elsewhere.
 #
 # ARCHIVE is "Hello Window-x64-mingw-ucrt.zip", or aarch64-mingw-ucrt's. The program must be a GUI
-# program, as Windows' shell reads it, carry the version information fledge.yml
+# program, as Windows' shell reads it, carry the version information fledge.kdl
 # says, which (Get-Item).VersionInfo reads as Explorer and Task Manager
 # do, and an icon, which Windows extracts as Explorer does. Started with
 # Start-Process -Wait, through the shell as a double-click starts it, it

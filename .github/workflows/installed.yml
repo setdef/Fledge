@@ -758,9 +758,9 @@ jobs:
           unset FLEDGE_RUNTIME_DIR
           mkdir -p "$RUNNER_TEMP/player" "$RUNNER_TEMP/game"
           printf 'puts "player"\n' > "$RUNNER_TEMP/player/main.rb"
-          printf 'name: Player\nbuild_tools: true\n' > "$RUNNER_TEMP/player/fledge.yml"
+          printf 'name Player\nbuild-tools #true\n' > "$RUNNER_TEMP/player/fledge.kdl"
           printf 'puts "game"\n' > "$RUNNER_TEMP/game/main.rb"
-          printf 'name: Game\n' > "$RUNNER_TEMP/game/fledge.yml"
+          printf 'name Game\n' > "$RUNNER_TEMP/game/fledge.kdl"
           cd "$RUNNER_TEMP/project"
           XDG_CACHE_HOME="$RUNNER_TEMP/cache" bundle exec fledge build -o "$RUNNER_TEMP/from" "$RUNNER_TEMP/player"
           XDG_CACHE_HOME="$RUNNER_TEMP/empty" FLEDGE_RUNTIME_MIRROR=http://127.0.0.1:9 \
@@ -910,9 +910,9 @@ jobs:
           grep -F "https://github.com/setdef/Fledge/releases/download/$TAG" /tmp/build.err
           mkdir -p /tmp/player /tmp/game
           printf 'puts "player"\n' > /tmp/player/main.rb
-          printf 'name: Player\nbuild_tools: true\n' > /tmp/player/fledge.yml
+          printf 'name Player\nbuild-tools #true\n' > /tmp/player/fledge.kdl
           printf 'puts "game"\n' > /tmp/game/main.rb
-          printf 'name: Game\n' > /tmp/game/fledge.yml
+          printf 'name Game\n' > /tmp/game/fledge.kdl
           bundle exec fledge build -o /tmp/from /tmp/player
           XDG_CACHE_HOME=/tmp/empty FLEDGE_RUNTIME_MIRROR=http://127.0.0.1:9 \
             bundle exec fledge build --from "/tmp/from/Player-$PLATFORM" -o /tmp/from /tmp/game

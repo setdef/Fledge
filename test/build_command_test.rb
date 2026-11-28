@@ -113,7 +113,7 @@ class BuildCommandTest < Minitest::Test
 
   # --sign-command names the developer's own signing command,
   # and --notarize the keychain profile notarytool reads; neither is in
-  # fledge.yml, which other people build too.
+  # fledge.kdl, which other people build too.
   def test_sign_command_and_notarize_take_their_values_in_either_form
     options = Fledge::CLI::Build::Options.parse(["--sign-command", "signtool sign /a %1", "hello"])
     assert_equal ["signtool sign /a %1", nil], [options.sign_command, options.notarize]
@@ -267,7 +267,7 @@ class BuildCommandTest < Minitest::Test
     skip "an AppImage is built on Linux, with mksquashfs" unless RUBY_PLATFORM.include?("linux") && system("mksquashfs", "-version", out: File::NULL)
     linux = Fledge::Platform.find("x86_64-linux")
     FakeRuntime.write(@runtimes, linux, extra: [Fledge::Entry.file("tools/appimage-runtime", "\x7FELF", mode: 0o755)])
-    File.write(File.join(@app, "fledge.yml"), "name: Hello Window\nkind: windowed\nidentifier: com.example.HelloWindow\n")
+    File.write(File.join(@app, "fledge.kdl"), "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\n")
 
     out, err, status = build("hello")
 

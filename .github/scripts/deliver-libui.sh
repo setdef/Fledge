@@ -18,9 +18,9 @@
 # DISPLAY names, or on an Xvfb of its own when none is named, with the
 # distribution's GTK 3; with without-gtk, on a computer that has no GTK
 # 3 yet, its program must instead name a library it lacks and exit with
-# 72, naming no gem, as fledge.yml's linux: system_libraries makes it. On
+# 72, naming no gem, as fledge.kdl's linux system-libraries makes it. On
 # Windows the app must carry the three DLLs of Microsoft's Visual C++ runtime
-# that its fledge.yml asks for, in ruby\bin\ruby_builtin_dlls; it runs with
+# that its fledge.kdl asks for, in ruby\bin\ruby_builtin_dlls; it runs with
 # System32 alone on its PATH, since Windows needs some of its environment to
 # start a program. A run that has not ended after 90 seconds fails.
 #

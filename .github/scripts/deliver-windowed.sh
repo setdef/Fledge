@@ -12,7 +12,7 @@
 #
 # ARCHIVE is "Hello Window-PLATFORM.tar.gz". On macOS the app is an .app
 # bundle: codesign must verify it strictly and deeply, plutil must read
-# what fledge.yml says from its Info.plist, the files and folders it
+# what fledge.kdl says from its Info.plist, the files and folders it
 # opens among it, which Launch Services must then offer it for, and it
 # must run both through open -W, as Finder starts it, and through its
 # own program, and open -a with a document, as Finder's double-click on

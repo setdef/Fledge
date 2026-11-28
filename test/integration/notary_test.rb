@@ -51,7 +51,7 @@ class NotaryTest < Minitest::Test
     end
   end
 
-  # With no disk image (installers: [] in fledge.yml), the bundle goes in
+  # With no disk image (installers with no values in fledge.kdl), the bundle goes in
   # a zip archive, as ditto makes one for Apple, and is stapled.
   def test_a_bundle_alone_is_zipped_and_stapled
     StandInNotary.with do |calls, submitted|

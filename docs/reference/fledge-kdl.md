@@ -10,6 +10,7 @@ This page is the complete list of nodes. For a walk through the common ones, see
 - **Format:** [KDL 2](https://kdl.dev). Each line is a node: a name, then its values. A value is a string in double quotes (`"Cool App"`), a bare word where KDL allows one (`windowed`), or `#true` or `#false`. A property is written `key=value` after the node's name. Children go in braces.
 - **Strictness:** fledge refuses a node or property it does not know, a value of the wrong type, and a node given twice where it takes one value, and names the line and what it expected. A typo fails the build instead of being ignored.
 - **Lists:** a node that takes several values takes them all on one line (`installers dmg nsis`). Writing the node again adds its values to the list.
+- **A `fledge.yml`:** the YAML file of the same settings that Fledge 0.17.0 and earlier read. fledge refuses a project whose root holds one, so that its settings are not quietly ignored: write each key as the node of its name on this page, with hyphens for underscores, and delete the file.
 
 The examples on this page describe one app, Cool App, a notes app made by Example, Inc.
 

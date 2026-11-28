@@ -188,7 +188,7 @@ class MobileLinkedSymbolsTest < Minitest::Test
       BUNDLED WITH
         4.0.20
     LOCK
-    File.write(File.join(root, "fledge.yml"), "name: #{name}\nidentifier: com.setdef.fledge.#{name}\n")
+    File.write(File.join(root, "fledge.kdl"), "name #{name.inspect}\nidentifier \"com.setdef.fledge.#{name}\"\n")
     File.write(File.join(root, "main.rb"), "#{gems.map { |gem, _| "require #{gem.inspect}" }.join("\n")}\n" \
       "#{gems.map { |_, module_name| "puts #{module_name}.line" }.join("\n")}\n")
     MobileParity::App.new(path: root, name:, identifier: "com.setdef.fledge.#{name}", prints: /./)

@@ -73,7 +73,7 @@ class MobileParityTest < Minitest::Test
     assert_operator MobileParity.settled(interval: 0.01, limit: 0.05) { growing.next }, :>, 1
   end
 
-  # Each app the check builds names itself as its fledge.yml does, so its
+  # Each app the check builds names itself as its fledge.kdl does, so its
   # project, scheme, and log are found by those names.
   def test_each_app_is_named_as_its_fledge_yml_names_it
     MobileParity::APPS.each do |app|

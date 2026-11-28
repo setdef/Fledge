@@ -85,7 +85,9 @@ $ bundle install
 
 Bundler clones the repository with Git, and writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. Fledge ships exactly the gems `Gemfile.lock` locks, checks each `.gem` file against its checksum, and takes each gem from git at its locked commit, so the app holds what you tested.
 
-> **Why the tag?** Each Fledge release pins, by SHA-256, the runtimes it builds with. A release's tag gives you a Fledge whose pins match its release's runtimes. Fledge itself becomes one of the app's gems; it is plain Ruby, and the app never runs it.
+> **Why the tag?** Each Fledge release pins, by SHA-256, the runtimes it builds with. A release's tag gives you a Fledge whose pins match its release's runtimes.
+
+> **Does Fledge ship in the app?** Yes. A gem in the project's `Gemfile` is one of the app's gems, so the app holds Fledge and the gems it depends on, though your program never loads them. That costs this tutorial nothing. When you want them out, [Make your app smaller](how-to/smaller-apps.md) shows how to build with Fledge from a separate `Gemfile`.
 
 ## Build the app
 

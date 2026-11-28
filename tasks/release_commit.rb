@@ -43,6 +43,7 @@ class ReleaseCommit
     docs/README.md
     docs/tutorial.md
     docs/how-to/runtimes.md
+    docs/how-to/smaller-apps.md
     docs/reference/built-app.md
     docs/reference/platforms.md
     docs/reference/fledge.usage.kdl

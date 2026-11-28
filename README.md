@@ -163,7 +163,7 @@ fledge prints the path of each file it wrote, in `dist`, and writes each one's S
 ## Documentation
 
 - [The tutorial](docs/tutorial.md): build a command-line tool into an app, from nothing.
-- [How-to guides](docs/how-to/README.md): windowed apps, file associations, several programs, native gems, private gem servers, signing, phones, and building offline.
+- [How-to guides](docs/how-to/README.md): windowed apps, file associations, several programs, native gems, private gem servers, smaller apps, signing, phones, and building offline.
 - [The `fledge` command](docs/reference/fledge.usage.kdl): every command, flag, environment variable, and exit status, as a [Usage](https://usage.jdx.dev) spec.
 - [fledge.kdl](docs/reference/fledge-kdl.md): every node of the file that says how an app presents itself.
 - [Platforms](docs/reference/platforms.md) and [what a built app holds](docs/reference/built-app.md).

@@ -547,7 +547,8 @@ jobs:
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
-          read -ra project <<< "$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" "$PHONE")"
+          words=$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" "$PHONE") || exit
+          read -ra project <<< "$words"
           cd "$GITHUB_WORKSPACE/examples/hello"
           bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/dist" 2>> "$RUNNER_TEMP/build.err" || {
             cat "$RUNNER_TEMP/build.err"
@@ -794,7 +795,8 @@ jobs:
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
-          read -ra project <<< "$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" ios)"
+          words=$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" ios) || exit
+          read -ra project <<< "$words"
           cd "$RUNNER_TEMP/project"
           bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
           test -f "$RUNNER_TEMP/phones/Hello-ios/project.yml"
@@ -807,7 +809,8 @@ jobs:
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
-          read -ra project <<< "$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" android)"
+          words=$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" android) || exit
+          read -ra project <<< "$words"
           cd "$RUNNER_TEMP/project"
           bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/phones" "$GITHUB_WORKSPACE/examples/hello"
           test -x "$RUNNER_TEMP/phones/Hello-android/gradlew"

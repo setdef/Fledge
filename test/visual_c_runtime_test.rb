@@ -42,7 +42,7 @@ class VisualCRuntimeTest < Minitest::Test
   def test_names_a_dll_the_building_computer_lacks
     problems = runtime(["MSVCP140.dll"]).problems
     assert_equal [
-      "VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which windows: { visual_c_runtime: local } copies into the app from " \
+      "VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which windows { visual-c-runtime local } copies into the app from " \
         "#{@system32}, is not there. Install Microsoft's Visual C++ Redistributable on this computer, which puts it there.",
     ], problems
   end

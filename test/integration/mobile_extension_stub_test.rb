@@ -47,7 +47,7 @@ class MobileExtensionStubTest < Minitest::Test
       lib = File.join(dir, "gem", "lib")
       FileUtils.mkdir_p(File.join(lib, "stubbed"))
       File.write(File.join(lib, "stubbed.rb"), GEM)
-      File.write(File.join(lib, "stubbed", "stubbed.rb"), Fledge::MobileExtensions::Stub.source("stubbed/stubbed"))
+      File.write(File.join(lib, "stubbed", "stubbed.rb"), Fledge::MobileExtensions::Stub.source("stubbed/stubbed", Fledge::MobilePlatform.find("ios")))
 
       out, status = Open3.capture2e(RbConfig.ruby, "-I", lib, "-I", linked, "-e", SCRIPT, lib)
 

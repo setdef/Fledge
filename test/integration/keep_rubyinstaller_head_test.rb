@@ -307,8 +307,10 @@ class KeepRubyInstallerHeadTest < Minitest::Test
     assert_empty published
   end
 
-  # The schedule, the inputs, and the permissions the job may use. The
-  # script is the workflow's only step that does anything.
+  # The schedule, the inputs, and the permissions each job may use: the job
+  # that publishes writes contents, and the keepalive job, whose one step
+  # enables this workflow again (test/workflow_keepalive_test.rb), writes
+  # actions. The script is the workflow's only step that publishes.
   def test_the_workflow_runs_on_a_schedule_off_the_hour_and_writes_only_where_it_publishes
     workflow = YAML.load_file(File.join(ROOT, ".github", "workflows", "keep-rubyinstaller-head.yml"))
     triggers = workflow.fetch(true)
@@ -318,7 +320,8 @@ class KeepRubyInstallerHeadTest < Minitest::Test
     assert_equal true, triggers.dig("workflow_dispatch", "inputs", "dry-run", "default")
     assert_empty workflow.fetch("permissions")
     jobs = workflow.fetch("jobs")
-    assert_equal [{ "contents" => "write" }], jobs.values.map { |job| job.fetch("permissions") }
+    assert_equal({ "keep" => { "contents" => "write" }, "keepalive" => { "actions" => "write" } },
+      jobs.transform_values { |job| job.fetch("permissions") })
     uses = File.readlines(File.join(ROOT, ".github", "workflows", "keep-rubyinstaller-head.yml")).grep(/^\s*-? *uses:/)
     refute_empty uses
     uses.each { |line| assert_match(/uses: \S+@\h{40} # v\d/, line) }

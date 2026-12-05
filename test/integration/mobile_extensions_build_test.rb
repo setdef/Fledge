@@ -734,7 +734,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   # rb-sys names and is registered under the extension's name. rb-sys's
   # Makefile installs the extension where mkmf's does, so the app has a
   # Ruby file at that path that requires it (Stub).
-  def test_fledge_build_ios_links_a_rust_extension_built_for_each_slice
+  def test_fledge_ios_project_links_a_rust_extension_built_for_each_slice
     runtimes = real_runtimes("ios")
     rust_targets("ios", %w[aarch64-apple-ios aarch64-apple-ios-sim])
     project = build_example("ios", "rust_phone", runtimes, "RustPhone-ios")
@@ -758,7 +758,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   # The same for each Android ABI: libfledgeext.so defines the Init
   # function, takes Ruby from the runtime's library, and is for the
   # ABI's processor.
-  def test_fledge_build_android_links_a_rust_extension_built_for_each_abi
+  def test_fledge_android_project_links_a_rust_extension_built_for_each_abi
     runtimes = real_runtimes("android")
     ndk = android_ndk
     rust_targets("android", %w[aarch64-linux-android x86_64-linux-android])
@@ -785,7 +785,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   # there all the same, for a host that names it, needing only Ruby's
   # library; no Ruby file stands at the extension's path, and Fledge's
   # own MainActivity loads nothing, since the runtime loads it.
-  def test_fledge_build_android_ships_an_extension_as_a_native_library_linked_from_its_path
+  def test_fledge_android_project_ships_an_extension_as_a_native_library_linked_from_its_path
     runtimes = real_runtimes("android")
     ndk = android_ndk
 
@@ -819,7 +819,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   # native library of the app's own in each ABI, built for that ABI,
   # stripped, and aligned for 16 KB pages, linked from the path in the
   # gem where ffi-compiler's loader looks for it.
-  def test_fledge_build_android_ships_the_libraries_for_ffi_that_rakefiles_build
+  def test_fledge_android_project_ships_the_libraries_for_ffi_that_rakefiles_build
     runtimes = real_runtimes("android")
     ndk = android_ndk
 
@@ -863,7 +863,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   # loader looks for it leads to the framework in the built app. The
   # library and the object files llhttp-ffi's package holds, which its
   # author built on a Mac, are not in the app.
-  def test_fledge_build_ios_embeds_each_library_for_ffi_that_a_rakefile_builds_as_a_framework
+  def test_fledge_ios_project_embeds_each_library_for_ffi_that_a_rakefile_builds_as_a_framework
     runtimes = real_runtimes("ios")
 
     project = build_example("ios", "ffi_library_phone", runtimes, "FfiLibraryPhone-ios")

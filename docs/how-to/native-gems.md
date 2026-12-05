@@ -123,7 +123,7 @@ windows {
 ```
 <!-- SPDX-SnippetEnd -->
 
-- `central` ships none. The app checks for each DLL at start, and when one is missing, names it and says where to download Microsoft's Visual C++ Redistributable. The setup program installs the Redistributable when it is missing.
+- `central` ships none. The app checks for each DLL at start, and when one is missing, names it and says where to download Microsoft's Visual C++ Redistributable. The setup program downloads and installs the Redistributable when it is missing, and runs the download only when it carries Microsoft's valid signature.
 - `local` copies the DLLs from your computer's System32 into the app. Microsoft allows that only to licensed Visual Studio users.
 
 A gem built so that it links the runtime statically (`/MT`) needs neither.

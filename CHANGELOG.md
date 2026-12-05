@@ -96,6 +96,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Windows, a gem compiled from source against MSYS2's libffi or zlib loads in the app, as under `bundle exec`: the app's Ruby searches Ruby's architecture folder for DLLs, as RubyInstaller's start-up does, and the Windows runtimes carry the fiddle gem's `libffi-8.dll` in `ruby_builtin_dlls` too. Before, an app over ffi, and so over every gem that goes through it, or over rugged, stopped at `require` with "126: The specified module could not be found".
 - An unsigned `.msix` installs with `Add-AppxPackage -Path FILE -AllowUnsigned`: its manifest's `Publisher` now ends with the OID Microsoft requires of an unsigned package, where Windows refused it before. A signed package keeps its certificate's subject.
 
+### Security
+
+- The setup program of an app built with `windows { visual-c-runtime central }` runs the Visual C++ Redistributable it downloads only when Windows finds a valid signature on it from Microsoft Corporation. It deletes any other file without running it, and lets the person abort, retry, or install without the runtime, as when the download fails.
+
 ## [0.17.0] - 2026-11-22
 
 ### Added

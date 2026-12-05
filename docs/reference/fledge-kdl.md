@@ -317,7 +317,7 @@ How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp1
 | - | - |
 | none (the default) | fledge refuses a gem whose DLL needs the Visual C++ runtime, and says which DLL and what to set. |
 | `local` | fledge copies the DLLs the gems need, and the DLLs those need, from this computer's System32 into the app. Microsoft allows that only to licensed Visual Studio users. |
-| `central` | the app carries none. It checks at start for each DLL in System32, and, when one is missing, names it and says where to download the Visual C++ Redistributable. The setup program downloads and runs the Redistributable when a DLL is missing, and an MSIX package depends on Microsoft's framework package for it. |
+| `central` | the app carries none. It checks at start for each DLL in System32, and, when one is missing, names it and says where to download the Visual C++ Redistributable. The setup program downloads the Redistributable when a DLL is missing, and runs it only when Windows finds Microsoft Corporation's valid signature on it; it deletes any other file unrun, and lets the person abort, retry, or install without the runtime. An MSIX package depends on Microsoft's framework package for it. |
 
 ### msix
 

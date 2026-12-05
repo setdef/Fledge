@@ -67,8 +67,8 @@ class NsisTest < Minitest::Test
     assert_equal 2, section.count { |line| line.strip == "!insertmacro FledgeMissingVisualCRuntime" }, "it looks before and after"
     assert_includes section, "    System::Call 'urlmon::URLDownloadToFileW(p 0, w \"https://aka.ms/vc14/vc_redist.x64.exe\", " \
       "w \"$PLUGINSDIR\\vc_redist.x64.exe\", i 0, p 0) i .r1'"
-    assert_includes section, "        ExecWait '\"$PLUGINSDIR\\vc_redist.x64.exe\" /install /quiet /norestart' $1"
-    assert_includes section, "        ExecWait '\"$PLUGINSDIR\\vc_redist.x64.exe\" /install /passive /norestart' $1"
+    assert_includes section, "          ExecWait '\"$PLUGINSDIR\\vc_redist.x64.exe\" /install /quiet /norestart' $1"
+    assert_includes section, "          ExecWait '\"$PLUGINSDIR\\vc_redist.x64.exe\" /install /passive /norestart' $1"
     refute_match(/vc_redist|VisualCRuntime/, lines.drop_while { |line| line != "Section Uninstall" }.join("\n"), "the Redistributable is shared, so the uninstaller leaves it")
   end
 
@@ -87,9 +87,35 @@ class NsisTest < Minitest::Test
     assert_includes section[download..run], "    ${ElseIf} $2 = 0"
     assert_includes section, "      DetailPrint \"The download failed (HRESULT $1)\""
     assert_includes section, "      DetailPrint \"The download left no installer at $PLUGINSDIR\\vc_redist.x64.exe\""
-    assert_includes section[run..], "      ${If} ${Errors}"
-    assert_includes section, "        DetailPrint \"The Redistributable's installer could not be started\""
-    assert_equal "      ClearErrors", section[run - 2]
+    assert_includes section[run..], "        ${If} ${Errors}"
+    assert_includes section, "          DetailPrint \"The Redistributable's installer could not be started\""
+    assert_equal "        ClearErrors", section[run - 2]
+  end
+
+  # The download comes from outside the setup program, so it runs only
+  # when Windows' WinVerifyTrust finds a valid Authenticode signature on
+  # it whose signer is Microsoft Corporation: with no UI, no revocation
+  # check, and no URL retrieval but from the cache, so the check makes
+  # no network call of its own. Anything else is deleted unrun, and the
+  # details say why.
+  def test_a_central_app_runs_only_a_redistributable_microsoft_signed
+    assume_visual_c_runtime
+    lines = script.lines.map(&:chomp)
+    check = lines.drop_while { |line| line != "!macro FledgeMicrosoftSigned file" }.take_while { |line| line != "!macroend" }
+    section = visual_c_section(lines)
+    checked = section.index("      !insertmacro FledgeMicrosoftSigned \"$PLUGINSDIR\\vc_redist.x64.exe\"")
+    refused = section.index("      ${If} $4 != \"\"")
+
+    assert_includes check, "  System::Call '*(&g16 \"{00AAC56B-CD44-11d0-8CC2-00C04FC295EE}\") p .r7'"
+    assert_includes check, "  System::Call '*(i 52, p 0, p 0, i 2, i 0, i 1, p r6, i 1, p 0, p 0, i 0x1010, i 0, p 0) p .r8'"
+    assert_includes check, "  System::Call 'wintrust::WinVerifyTrust(p -1, p r7, p r8) i .r9'"
+    assert_includes check, "    System::Call 'crypt32::CertNameToStrW(i 1, p r9, i 0x2000003, w .r9, i 1024)'"
+    assert_includes check, "    ${IfNot} $9 S== \"CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US\""
+    assert_includes check, "  System::Call '*$8(i, p, p, i, i, i, p, i 2)'", "it closes what WinVerifyTrust opened"
+    assert_operator checked, :<, refused
+    assert_equal "        Delete \"$PLUGINSDIR\\vc_redist.x64.exe\"", section[refused + 2]
+    assert_match(/\A        DetailPrint "The download is not Microsoft's signed Redistributable \(\$4\)/, section[refused + 1])
+    assert_operator refused, :<, section.index { |line| line.include?("ExecWait") }
   end
 
   # When the Redistributable is still missing (no network, elevation

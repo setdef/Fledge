@@ -104,11 +104,11 @@ class MakensisTest < Minitest::Test
 
   # With visual_c_runtime: central, a setup program on a computer whose
   # System32 lacks a DLL the app needs downloads the Redistributable from
-  # its link and runs it quietly; when the DLL is still missing after
-  # that, a silent install aborts, before it installs anything. A
-  # loopback server stands in for Microsoft's link, and the DLL is one no
-  # computer has.
-  def test_a_setup_program_runs_the_redistributable_it_downloads_and_aborts_while_a_dll_is_missing
+  # its link, and runs it only when Microsoft signed it: a program
+  # nobody signed is never run, and with the DLL still missing, a silent
+  # install aborts, before it installs anything. A loopback server
+  # stands in for Microsoft's link, and the DLL is one no computer has.
+  def test_a_setup_program_never_runs_a_download_microsoft_did_not_sign
     with_tools do |dir, tools|
       server = LoopbackServer.new("/vc_redist.x64.exe" => [200, { "Cache-Control" => "no-store" }, stand_in_installer(dir, tools)])
       begin
@@ -123,7 +123,7 @@ class MakensisTest < Minitest::Test
         "installed #{File.exist?(File.join(dir, 'installed'))}"
 
       assert_equal ["/vc_redist.x64.exe"], server.requests, facts
-      assert_equal "/install /quiet /norestart", ran, facts
+      refute ran, "the unsigned stand-in never runs: #{facts}"
       assert_equal 2, status.exitstatus, "NSIS's status for an install its script aborted: #{facts}"
       refute_path_exists File.join(dir, "installed"), facts
     end

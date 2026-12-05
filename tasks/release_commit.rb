@@ -52,6 +52,11 @@ class ReleaseCommit
     body[0, body.index(/^## \[/) || body.index(/^\[Unreleased\]:/) || body.length]
   end
 
+  # What matches +version+ where a page names it: not as part of a longer
+  # version ("10.17.0", "0.17.0.1", "0.17.01"), but at the end of a
+  # sentence ("Fledge 0.17.0.").
+  def self.naming(version) = /(?<![\d.])#{Regexp.escape(version)}(?!\d|\.\d)/
+
   # Whether +text+, a CHANGELOG, has an entry under [Unreleased], which
   # a release is made to say.
   def self.pending?(text) = unreleased(text).match?(/^- /)
@@ -92,7 +97,7 @@ class ReleaseCommit
   # are unreleased, under a section for +version+ dated +date+.
   def write(version, date:, released: nil)
     old = current
-    pattern = /(?<![\d.])#{Regexp.escape(old)}(?![\d.])/
+    pattern = ReleaseCommit.naming(old)
     FILES.each do |file|
       text = read(file)
       raise Error, "#{file} names no #{old}: the release would leave it behind" unless text.match?(pattern)

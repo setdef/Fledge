@@ -108,6 +108,16 @@ class ReleaseCommitTest < Minitest::Test
     end
   end
 
+  # A sentence may end with the version, as docs/README.md's does, and
+  # the period that ends it is not part of a longer version.
+  def test_a_version_that_ends_a_sentence_is_named_and_is_replaced
+    in_tree do |release, root|
+      File.write(File.join(root, "docs/README.md"), "They describe Fledge 0.17.0. Not 0.17.0.1 or 0.17.01, nor 10.17.0.\n")
+      release.write("0.17.1", date: "2026-11-23")
+      assert_equal "They describe Fledge 0.17.1. Not 0.17.0.1 or 0.17.01, nor 10.17.0.\n", File.read(File.join(root, "docs/README.md"))
+    end
+  end
+
   def test_refuses_a_file_that_no_longer_names_the_version
     in_tree do |release, root|
       File.write(File.join(root, "README.rdoc"), "no version here\n")
@@ -120,7 +130,7 @@ class ReleaseCommitTest < Minitest::Test
   def test_every_file_the_release_rewrites_names_the_version_today
     root = File.expand_path("..", __dir__)
     version = ReleaseCommit.new(root:).current
-    ReleaseCommit::FILES.each { |file| assert_includes File.read(File.join(root, file)), version, file }
+    ReleaseCommit::FILES.each { |file| assert_match ReleaseCommit.naming(version), File.read(File.join(root, file)), file }
   end
 
   private def in_tree(changelog = CHANGELOG, version: "0.17.0")

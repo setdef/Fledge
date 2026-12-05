@@ -200,6 +200,8 @@ class WorkflowInstalledTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, "temp", "phones", path)))
         FileUtils.touch(File.join(dir, "temp", "phones", path))
       end
+      # On Windows, bash takes a file for executable by its first line, not by its mode.
+      File.write(File.join(dir, "temp", "phones", kept), "#!/bin/sh\n")
       FileUtils.chmod(0o755, File.join(dir, "temp", "phones", kept))
       File.write(File.join(dir, "bin", "bundle"), "#!/bin/sh\necho \"$@\"\n")
       File.chmod(0o755, File.join(dir, "bin", "bundle"))

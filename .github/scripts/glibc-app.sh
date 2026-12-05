@@ -12,15 +12,15 @@
 # runs the builds in the image with docker, on a computer of PLATFORM's
 # architecture (x86_64-linux or aarch64-linux): each PROJECT, a folder
 # of this checkout, is built with the runtime in RUNTIMES, a folder as
-# FLEDGE_RUNTIME_DIR names one, into OUT. The image has no Ruby, so the
-# platform's Ruby pin, which needs only glibc 2.17, runs fledge build
-# there, as it runs the runtime's build (glibc-runtime.sh); the
-# computer's own Ruby downloads it into the folder Fledge's builds keep
-# downloads in, checked by its SHA-256.
+# FLEDGE_RUNTIME_DIR names one, into OUT. The image has no Ruby, so
+# runtime/sources.yml's manylinux-ruby, which needs only glibc 2.17,
+# runs fledge build there, as it runs the runtime's build
+# (glibc-runtime.sh); the computer's own Ruby downloads it into the
+# folder Fledge's builds keep downloads in, checked by its SHA-256.
 #
 #   .github/scripts/glibc-app.sh --in-image PLATFORM ARCHIVE PROJECT...
 #
-# is what runs in the image: it checks ARCHIVE, the Ruby pin as the
+# is what runs in the image: it checks ARCHIVE, that Ruby as the
 # image sees it, by its SHA-256 again, and builds each PROJECT into
 # /out with the runtimes in /runtimes. It is for this image only.
 
@@ -54,7 +54,8 @@ same_machine() {
 in_image() {
   local archive=$1 sha256 driver=/tmp/driver status=0
   shift
-  sha256=$(sed -n "/^    $platform:\$/,/sha256:/{/sha256:/{s/^ *sha256: *//p;q;};}" runtime/sources.yml)
+  sha256=$(sed -n '/^manylinux-ruby:$/,/^[a-z]/p' runtime/sources.yml |
+    sed -n "/^    $platform:\$/,/sha256:/{/sha256:/{s/^ *sha256: *//p;q;};}")
   echo "$sha256  $archive" | sha256sum --strict -c -
   mkdir -p "$driver"
   tar -xzf "$archive" -C "$driver" --no-same-owner
@@ -84,7 +85,7 @@ on_host() {
   cd "$root"
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   mkdir -p "$cache"
-  archive=$(ruby .github/scripts/fetch_pin.rb ruby platforms "$platform")
+  archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
   case $archive in
     "$cache"/*) ;;
     *) echo "glibc-app.sh: $archive is not in $cache" >&2; exit 1 ;;

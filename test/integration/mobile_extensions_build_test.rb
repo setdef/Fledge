@@ -314,7 +314,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     ndk = android_ndk
     built = compile(runtimes, android, { tally_gem => Fledge::PathPackage.new(tally_gem) })
     registration = File.join(@dir, "registration.c")
-    File.write(registration, Fledge::MobileExtensions.registration_source(built.registrations))
+    File.write(registration, Fledge::MobileExtensions.registration_source(built.registrations, phone: android))
     compiler = Fledge::MobileExtensions.new(platform: android, packages: {}, build_args: {}, host: Fledge::Platform.local,
       runtimes: Fledge::Runtimes.new(env: ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes)), work: File.join(@dir, "work"), log: StringIO.new,
       gem_dir: "lib/ruby/gems/4.1.0+5")
@@ -675,7 +675,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     out = StringIO.new
     err = StringIO.new
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Build.new(out:, err:, env:, phone: Fledge::MobilePlatform.new(name: "ios")).call(["-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/native_phone", __dir__)])
+    status = Fledge::CLI::Phone.new(out:, err:, env:, phone: ios).call(["project", "-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/native_phone", __dir__)])
 
     assert_equal 0, status, err.string
     project = File.join(@dir, "dist", "NativePhone-ios")
@@ -683,7 +683,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     unit = File.read(File.join(project, "Host", "fledge_extensions.c"))
     assert_includes unit, 'fledge_ruby_add_extension("adder/adder", Init_fledge_0)'
     stub = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder", "adder.rb")
-    assert_equal Fledge::MobileExtensions::Stub.source("adder/adder"), File.read(stub), "lib/adder.rb's require_relative finds it"
+    assert_equal Fledge::MobileExtensions::Stub.source("adder/adder", ios), File.read(stub), "lib/adder.rb's require_relative finds it"
     yml = File.read(File.join(project, "project.yml"))
     assert_includes yml, "- framework: FledgeExtensions.xcframework"
     assert_includes yml, 'OTHER_LDFLAGS: "$(inherited) -lc++ -Wl,-stack_size,0x4000000"'
@@ -740,7 +740,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     project = build_example("ios", "rust_phone", runtimes, "RustPhone-ios")
 
     stub = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty", "rusty.rb")
-    assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty"), File.read(stub), "a require_relative of the extension finds it"
+    assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty", ios), File.read(stub), "a require_relative of the extension finds it"
     unit = File.read(File.join(project, "Host", "fledge_extensions.c"))
     assert_includes unit, 'fledge_ruby_add_extension("rusty/rusty", Init_rusty)'
     yml = File.read(File.join(project, "project.yml"))
@@ -765,7 +765,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     project = build_example("android", "rust_phone", runtimes, "RustPhone-android")
 
     stub = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty", "rusty.rb")
-    assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty"), File.read(stub), "a require_relative of the extension finds it"
+    assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty", android), File.read(stub), "a require_relative of the extension finds it"
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = { "arm64-v8a" => "AArch64", "x86_64" => "Advanced Micro Devices X86-64" }.to_h do |abi, machine|
       library = File.join(project, "src", "main", "jniLibs", abi, "libfledgeext.so")
@@ -896,14 +896,14 @@ class MobileExtensionsBuildTest < Minitest::Test
     names.each { |name| assert_includes spec, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false" }
   end
 
-  # Writes test/fixtures/+name+'s project for +phone+ with fledge build, from
+  # Writes test/fixtures/+name+'s project for +phone+ with fledge PHONE project, from
   # the runtimes in +runtimes+, and returns the project's folder, named
   # +project+.
   def build_example(phone, name, runtimes, project)
     out = StringIO.new
     err = StringIO.new
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Build.new(out:, err:, env:).call([phone, "-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/#{name}", __dir__)])
+    status = Fledge::CLI::Phone.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["project", "-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/#{name}", __dir__)])
 
     assert_equal 0, status, err.string
     File.join(@dir, "dist", project)

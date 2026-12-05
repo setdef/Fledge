@@ -1894,10 +1894,14 @@ jobs:
 
       # The same two apps signed through the developer's own
       # command, here the Windows SDK's signtool with the same
-      # certificate, as a developer runs a cloud signer's tool: hello
-      # with --sign-command, typed in PowerShell, and windowed_app with
-      # FLEDGE_SIGN_COMMAND. Delivery verifies them as it verifies
-      # --sign's.
+      # certificate, as a developer runs a cloud signer's tool, both
+      # through FLEDGE_SIGN_COMMAND. bundle is a .bat file on Windows, and
+      # PowerShell passes a .bat file's arguments with no escape for a
+      # quote, so a --sign-command whose command holds a quoted path with
+      # spaces reaches fledge split at its spaces; an environment variable
+      # arrives whole. test/integration/windows_signed_build_test.rb runs
+      # --sign-command with a quoted command. Delivery verifies the apps as it
+      # verifies --sign's.
       - name: Build hello and windowed_app, signed through a signing command, for ${{ matrix.platform }}
         if: runner.os == 'Windows'
         shell: pwsh
@@ -1908,9 +1912,9 @@ jobs:
           $signtool = ruby -I lib -r fledge -e 'print Fledge::Nsis.host_path(Fledge::WindowsSigning.signtool(ENV))'
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $command = "`"$signtool`" sign /sha1 $env:FLEDGE_TEST_SIGN_IDENTITY /fd sha256 /tr http://timestamp.digicert.com /td sha256 %1"
-          bundle exec ruby -I lib exe/fledge build --sign-command $command -o dist-signed/command examples/hello
-          if ($LASTEXITCODE -ne 0) { exit 1 }
           $env:FLEDGE_SIGN_COMMAND = $command
+          bundle exec ruby -I lib exe/fledge build -o dist-signed/command examples/hello
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           bundle exec ruby -I lib exe/fledge build -o dist-signed/command test/fixtures/windowed_app
           if ($LASTEXITCODE -ne 0) { exit 1 }
 

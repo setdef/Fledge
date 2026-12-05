@@ -54,14 +54,24 @@ class MakensisTest < Minitest::Test
     end
   end
 
+  # Compiles the NSIS script +text+ with the runtime's makensis, into
+  # the program +program+ it names in its OutFile.
+  def compile_nsis(text, program, tools)
+    script = program.sub(/\.exe\z/, ".nsi")
+    File.write(script, text)
+    nsis = File.join(tools, "nsis")
+    output, status = Open3.capture2e({ "NSISDIR" => Fledge::Nsis.host_path(nsis) }, File.join(nsis, Fledge::Nsis::MAKENSIS), "-V2", "-NOCONFIG",
+      Fledge::Nsis.host_path(script))
+    assert status.success?, output
+  end
+
   # A stand-in for Microsoft's Redistributable, compiled by the
   # runtime's makensis: a silent program that writes the arguments it
   # was run with to the file FLEDGE_STAND_IN_LOG names, and installs
   # nothing.
   def stand_in_installer(dir, tools)
-    script = File.join(dir, "stand-in.nsi")
     program = File.join(dir, "stand-in.exe")
-    File.write(script, <<~NSIS)
+    compile_nsis(<<~NSIS, program, tools)
       Unicode true
       RequestExecutionLevel user
       SilentInstall silent
@@ -75,10 +85,6 @@ class MakensisTest < Minitest::Test
         FileClose $1
       SectionEnd
     NSIS
-    nsis = File.join(tools, "nsis")
-    output, status = Open3.capture2e({ "NSISDIR" => Fledge::Nsis.host_path(nsis) }, File.join(nsis, Fledge::Nsis::MAKENSIS), "-V2", "-NOCONFIG",
-      Fledge::Nsis.host_path(script))
-    assert status.success?, output
     premise = File.join(dir, "premise.log")
     _, ran = Open3.capture2e({ "FLEDGE_STAND_IN_LOG" => Fledge::Nsis.host_path(premise) }, program, "/install", "/quiet", "/norestart")
     assert_equal [0, "/install /quiet /norestart"], [ran.exitstatus, File.file?(premise) && File.read(premise).strip], "the stand-in, run by itself, logs how it ran"
@@ -126,6 +132,59 @@ class MakensisTest < Minitest::Test
       refute ran, "the unsigned stand-in never runs: #{facts}"
       assert_equal 2, status.exitstatus, "NSIS's status for an install its script aborted: #{facts}"
       refute_path_exists File.join(dir, "installed"), facts
+    end
+  end
+
+  # The subject of the certificate that signs Windows' own files, as
+  # CertNameToStrW writes it.
+  WINDOWS_SIGNER = "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+
+  # What a program compiled from the signature check of a
+  # RedistributableSection that expects +signer+ concludes about
+  # kernel32.dll, the native System32's: "" for a file the signer signed,
+  # and otherwise why not. Every Windows carries that file with the
+  # signature of Microsoft Windows embedded in it (WinVerifyTrust, as
+  # the check calls it, does not read the catalogs that sign others).
+  def verdict_on_a_windows_file(signer, dir:, tools:)
+    program = File.join(dir, "verdict.exe")
+    verdict = File.join(dir, "verdict.log")
+    section = Fledge::Nsis::RedistributableSection.new(dlls: ["kernel32.dll"], url: "https://example.com/vc_redist.x64.exe", app: "My App", signer:)
+    compile_nsis(<<~NSIS, program, tools)
+      Unicode true
+      RequestExecutionLevel user
+      SilentInstall silent
+      OutFile "#{Fledge::Nsis.host_path(program)}"
+      !include LogicLib.nsh
+      #{section.lines.join("\n")}
+      Section
+        !insertmacro FledgeMicrosoftSigned "$WINDIR\\Sysnative\\kernel32.dll"
+        FileOpen $0 "#{Fledge::Nsis.host_path(verdict)}" w
+        FileWrite $0 $4
+        FileClose $0
+      SectionEnd
+    NSIS
+    _, status = Open3.capture2e(program)
+    assert status.success?, "the program that asks for the verdict runs"
+    File.read(verdict)
+  end
+
+  # A setup program that expects the signer of the file it checks
+  # accepts it. Without this, a check that refuses every file (a
+  # structure laid out wrongly, say) would pass every other test, and
+  # every setup program would be unable to run the Redistributable.
+  def test_the_signature_check_accepts_a_file_signed_by_the_signer_it_expects
+    with_tools do |dir, tools|
+      assert_equal "", verdict_on_a_windows_file(WINDOWS_SIGNER, dir:, tools:)
+    end
+  end
+
+  # Microsoft Corporation's own signer, the one every setup program
+  # expects, is not the one that signs Windows' files, so the check
+  # refuses one of them and names the signer it read.
+  def test_the_signature_check_refuses_a_file_signed_by_another_signer_than_the_one_it_expects
+    with_tools do |dir, tools|
+      assert_equal "signed by #{WINDOWS_SIGNER}",
+        verdict_on_a_windows_file(Fledge::Nsis::RedistributableSection::SIGNER, dir:, tools:)
     end
   end
 end

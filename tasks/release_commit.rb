@@ -4,7 +4,11 @@
 # it:
 # the next version, chosen from what CHANGELOG.md has under
 # [Unreleased], written wherever a release names
-# it, and the CHANGELOG's unreleased entries moved under the release.
+# it, the CHANGELOG's unreleased entries moved under the release, and
+# lib/fledge/SHA256SUMS emptied. Fledge looks for the runtime its pins
+# hold for a platform, and pins left from the last release hold that
+# release's runtimes, which the release commit's run never builds.
+# rake runtime:pin fills them in the commit after.
 # docs/reference/licensing.md, which names the version too, is regenerated after
 # it by rake licensing.
 #
@@ -43,6 +47,9 @@ class ReleaseCommit
     docs/reference/platforms.md
     docs/reference/fledge.usage.kdl
   ].freeze
+
+  # The pins of a release's runtimes, which a release commit empties.
+  PINS = "lib/fledge/SHA256SUMS"
 
   # The CHANGELOG's unreleased section, between its heading and the
   # next, of +text+.
@@ -93,8 +100,9 @@ class ReleaseCommit
   end
 
   # Writes +version+ in place of the current one in every file of FILES,
-  # and moves the CHANGELOG's +released+ entries, by default all that
-  # are unreleased, under a section for +version+ dated +date+.
+  # moves the CHANGELOG's +released+ entries, by default all that
+  # are unreleased, under a section for +version+ dated +date+, and
+  # empties PINS.
   def write(version, date:, released: nil)
     old = current
     pattern = ReleaseCommit.naming(old)
@@ -104,6 +112,7 @@ class ReleaseCommit
 
       File.write(path(file), text.gsub(pattern, version))
     end
+    File.write(path(PINS), "")
     File.write(path("CHANGELOG.md"), dated(changelog, old, version, date, released || ReleaseCommit.unreleased(changelog)))
   end
 

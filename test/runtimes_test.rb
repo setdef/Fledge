@@ -400,7 +400,8 @@ class RuntimesTest < Minitest::Test
   end
 
   # The pins the gem ships are SHA256SUMS lines, as sha256sum -c reads
-  # them, for one version's release assets.
+  # them, for one version's release assets, or none in a release commit,
+  # which the commit after it pins.
   def test_the_shipped_pins_are_one_releases_sha256sums
     lines = File.readlines(Fledge::Runtimes::PINS, chomp: true)
     versions = lines.map do |line|
@@ -408,8 +409,7 @@ class RuntimesTest < Minitest::Test
       line[/fledge-runtime-(\d+\.\d+\.\d+(?:\.pre\.\d+)?)-/, 1]
     end
 
-    refute_empty lines
-    assert_equal 1, versions.uniq.size, "the pins are for one version"
+    assert_operator versions.uniq.size, :<=, 1, "the pins are for one version"
     names = lines.map { |line| line.split("  ", 2).last }
     assert_equal names.sort, names
   end

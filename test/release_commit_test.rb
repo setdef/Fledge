@@ -78,6 +78,20 @@ class ReleaseCommitTest < Minitest::Test
     end
   end
 
+  # A Fledge looks for the runtime its pins hold for a platform. Pins left
+  # from the last release hold that release's runtimes, which the release
+  # commit's run never builds: it builds the release's runtimes. The
+  # commit after the release commit pins those.
+  def test_a_release_leaves_no_pins_of_the_release_before_it
+    in_tree do |release, root|
+      pins = File.join(root, "lib/fledge/SHA256SUMS")
+      File.write(pins, "#{'0' * 64}  fledge-runtime-0.17.0-x86_64-linux.tar.gz\n")
+      release.write("0.17.1", date: "2026-11-23")
+
+      assert_equal "", File.read(pins)
+    end
+  end
+
   # On trunk, after the tag: what was released moves under the release,
   # and what landed on trunk after the released commit stays unreleased.
   def test_records_on_a_later_trunk_only_what_was_released

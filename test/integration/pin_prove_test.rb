@@ -77,6 +77,19 @@ class PinProveTest < Minitest::Test
     assert_equal "base", result[:trunk_version]
   end
 
+  # A pin that could not be moved fails the job after the pins that
+  # moved are proved (the script's header), and it fails again when the
+  # move is made again, which is no reason to land nothing.
+  def test_a_move_that_left_a_pin_unmoved_lands_rebased_when_making_it_again_fails_the_same_way
+    result = prove(trunk_run: "completed success", partial: true)
+
+    assert_equal 1, result[:status], result[:stderr]
+    assert_includes result[:output], "proven=true"
+    assert_match(/^landed=\h{40}$/, result[:output])
+    refute_includes result[:summary], "Not landed"
+    assert_equal "changed", result[:trunk_version]
+  end
+
   def test_a_red_proof_fails_the_job_and_lands_nothing
     result = prove(branch_run: "completed failure", trunk_run: "completed success")
 
@@ -268,7 +281,7 @@ class PinProveTest < Minitest::Test
     none: "[]",
   }.freeze
 
-  private def prove(trunk_run: "completed success", branch_run: "completed success", trunk_list: :own, branch_list: :own, causes: [:real], trunk_causes: [:real], others: [], drift: false, recheck_fails: false)
+  private def prove(trunk_run: "completed success", branch_run: "completed success", trunk_list: :own, branch_list: :own, causes: [:real], trunk_causes: [:real], others: [], drift: false, recheck_fails: false, partial: false)
     Dir.mktmpdir do |dir|
       work = File.join(dir, "work")
       checkout = File.join(dir, "checkout")
@@ -280,6 +293,7 @@ class PinProveTest < Minitest::Test
       others.each { |number| FileUtils.touch(File.join(dir, "other-#{number}")) }
       FileUtils.touch(File.join(dir, "drift")) if drift
       FileUtils.touch(File.join(dir, "recheck-fails")) if recheck_fails
+      FileUtils.touch(File.join(dir, "partial")) if partial
       { 1 => branch_list, 2 => trunk_list }.each { |number, kind| File.binwrite(File.join(dir, "list-#{number}.json"), RUN_LISTS.fetch(kind).gsub("%d", number.to_s)) }
       env = {
         "PATH" => "#{bin}:#{ENV.fetch('PATH')}",
@@ -415,6 +429,7 @@ class PinProveTest < Minitest::Test
       if [ -e other ] && [ -e #{dir}/drift ]; then echo "changed for what landed" > version; fi
       printf 'chore: move zlib\\n' > "$4"
       echo "moved zlib"
+      if [ -e #{dir}/partial ]; then echo "failed   other 1 -> 2: the digest could not be read"; exit 1; fi
     SH
     shim(bin, "bundle", ": # rake licensing")
     # Builtins only where they can be: each process is a tenth of a

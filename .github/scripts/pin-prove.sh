@@ -124,16 +124,19 @@ settle() {
 # the move could not be made again, and says why in tmp/pin-recheck.txt.
 # It leaves HEAD at $1.
 recheck() {
-  local again=0
+  local again=0 redone
   git checkout --quiet --detach FETCH_HEAD
   ruby tasks/pin_move.rb "${args[@]}" >tmp/pin-recheck.txt 2>&1 || again=$?
+  redone=$(awk '$1 == "moved" { print $2 }' tmp/pin-recheck.txt)
   bundle exec rake licensing
   git add --all
   drift=$(git diff --cached --name-only "$1")
   git reset --quiet --hard "$1"
-  # A move that failed wrote nothing, so the tree differs from the
-  # commit's by the whole move: that difference says nothing.
-  if [ "$again" -ne 0 ]; then
+  # The move must end as it did the first time (with status 1 when a pin
+  # could not be moved) and move the same pins. Any other end means it
+  # could not be made again, and the tree differs from the commit's by
+  # what it did not write: that difference says nothing.
+  if [ "$again" -ne "$moving" ] || [ "$redone" != "$moved" ]; then
     drift=
     return 1
   fi

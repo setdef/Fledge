@@ -23,7 +23,7 @@ Code adapted from Ruby's `main.c` sits between SPDX snippet comments under Ruby'
 
 ## The start sequence
 
-Each step either succeeds or ends the process with a message naming the program and an exit status from `launcher.h`. When Bundler raises in step 8, Ruby reports the error and ends the process, as it does for any error a program doesn't rescue:
+Each step either succeeds or ends the process; when the launcher ends it, the launcher prints a message naming the program and exits with a status from `launcher.h`:
 
 1. **Find the app.** The launcher's path, links resolved, is the app's root; its file name (without `.exe`) is the program's name. On macOS and Linux, a root folder named `bin` or `lib` is refused.
 2. **Read `fledge.cfg`.** `fledge_parse_config` takes the top-level keys and the section named for the program, ignoring ASCII case. It refuses an unknown key, a key given twice, a path that could leave the app folder, and a value that isn't the shape its key takes.

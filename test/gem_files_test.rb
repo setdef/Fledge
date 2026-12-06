@@ -92,6 +92,21 @@ class GemFilesTest < Minitest::Test
     assert_equal package.folder_files.keys.sort, git_package(files: ["lib/alpha.rb"]).folder_files.keys.sort
   end
 
+  # The app carries a link, not the file it points to, so a link to a file
+  # outside the folder provides nothing for a compiled file to load.
+  def test_a_link_to_a_file_outside_the_folder_is_not_one_the_folder_ships
+    package = path_package(files: ["lib/alpha.rb"])
+    outside = File.join(@dir, "libelsewhere.so")
+    File.write(outside, "outside the folder\n")
+    File.symlink(outside, File.join(@dir, "alpha", "vendor/libelsewhere.so"))
+    File.symlink("libalpha.so", File.join(@dir, "alpha", "vendor/libalpha.so.1"))
+
+    files = package.folder_files
+
+    assert_includes files.keys, "vendor/libalpha.so.1"
+    refute_includes files.keys, "vendor/libelsewhere.so"
+  end
+
   def test_a_server_gem_is_judged_by_its_whole_package
     gem = FakeGem.build(@dir, "alpha", "1.0", files: { "lib/alpha.rb" => "# alpha\n" })
     package = Fledge::GemPackage.new(gem.path)

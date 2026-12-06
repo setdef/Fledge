@@ -182,22 +182,13 @@ class NativeBuildMsys2Test < Minitest::Test
   end
 
   # Neither tool is on a computer without MSYS2 or Scoop, and their
-  # absence answers nothing.
+  # absence answers nothing. The tools' names here exist on no computer,
+  # wherever Windows looks for programs.
   def test_scoop_and_locale_answer_nothing_when_missing
     Dir.mktmpdir do |dir|
       assert_nil MSYS2.locale(dir)
-      with_path(dir) do
-        assert_empty MSYS2.scoop
-        assert_equal "", MSYS2.reg_query("HKCU\\SOFTWARE")
-      end
     end
-  end
-
-  def with_path(path)
-    before = ENV.fetch("PATH", nil)
-    ENV["PATH"] = path
-    yield
-  ensure
-    ENV["PATH"] = before
+    assert_empty MSYS2.scoop(command: "fledge-no-such-scoop")
+    assert_equal "", MSYS2.reg_query("HKCU\\SOFTWARE", command: "fledge-no-such-reg")
   end
 end

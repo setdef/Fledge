@@ -91,6 +91,23 @@ class NativeBuildBuiltFilesTest < Minitest::Test
 ], loaded.map(&:path).sort
   end
 
+  # A build that leaves its tree in the gem's folder installs the
+  # extension from there into a require path, as Lota's CMake build
+  # installs ext/lota/build/lib/lota/native.bundle into lib/lota: Ruby
+  # loads the installed copy, whose run paths are relative to where it is
+  # installed, and the copy left in the build tree, byte for byte the same,
+  # is never loaded. A different library outside the require paths still
+  # may be, by ffi.
+  def test_a_build_trees_copy_of_a_library_it_installed_in_a_require_path_is_not_read
+    write("lib/greet/greet.bundle", "the extension")
+    write("ext/greet/build/lib/greet/greet.bundle", "the extension")
+    write("ext/x86_64-linux/libgreet.so", "a library for ffi")
+    entries = Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir)
+
+    assert_equal ["ext/x86_64-linux/libgreet.so", "lib/greet/greet.bundle"],
+      Fledge::NativeBuild::BuiltFiles.loaded(entries, ["lib"]).map(&:path).sort
+  end
+
   # A path gem builds in a copy of its folder, with the gemspec evaluated
   # (Fledge::PathPackage#copy_to), files the gemspec does not list
   # included, such as a submodule's sources, and git's files and a
@@ -98,8 +115,14 @@ class NativeBuildBuiltFilesTest < Minitest::Test
   # wrote is the build's, and the gemspec is Fledge's.
   def test_of_a_path_gems_copy_only_what_its_build_wrote_ships
     source = File.join(@dir, "greeter")
-    files = { "lib/greeter.rb" => "", "ext/greeter/extconf.rb" => "", "LICENSE" => "MIT\n", "vendor/engine/engine.h" => "unlisted\n",
-              ".git/HEAD" => "ref: refs/heads/trunk\n", "dist/old.tar.gz" => "an earlier build's" }
+    files = {
+"lib/greeter.rb" => "",
+"ext/greeter/extconf.rb" => "",
+"LICENSE" => "MIT\n",
+"vendor/engine/engine.h" => "unlisted\n",
+".git/HEAD" => "ref: refs/heads/trunk\n",
+"dist/old.tar.gz" => "an earlier build's",
+}
     Fledge::CacheTag.make_folder(File.join(source, "dist"))
     files.each do |path, content|
       FileUtils.mkdir_p(File.dirname(File.join(source, path)))

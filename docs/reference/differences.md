@@ -18,11 +18,10 @@ An app's Ruby behaves as it does under `ruby main.rb`, or `bundle exec` for a pr
 | [bootsnap and msgpack](#bootsnap-and-msgpack) | neither gem is installed | macOS, Linux |
 | [Bundler's settings](#bundlers-settings) | `Bundler.reset!` brings back the app's frozen settings, and `bundler/feature_flag.rb` never loads | apps with a `Gemfile` |
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
-| [`PKG_CONFIG_PATH`](#pkg_config_path) | Ruby's `lib/pkgconfig` is in it once, not twice | macOS, glibc Linux, apps with a `Gemfile` |
 | [The ANSI code page](#the-ansi-code-page) | the process's ANSI code page is UTF-8 | Windows |
 | [The locale of a windowed program](#the-locale-of-a-windowed-program) | `Encoding.find("locale")` is UTF-8 | Windows, windowed programs |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
-| [RubyInstaller's start-up](#rubyinstallers-start-up) | on x64, `RubyInstaller` and `Win32::DllDirectory` are not defined; on ARM64, Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
+| [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
 | [On both phones](#on-both-phones) | another `RUBY_PLATFORM`, `$stdout` writing each line as printed, and more | iOS, Android |
@@ -77,7 +76,7 @@ What to do: find a gem's files with `Gem.loaded_specs["rainbow"].full_gem_path` 
 
 ### Fledge's RubyGems defaults
 
-Each runtime carries `rubygems/defaults/operating_system.rb`, the file RubyGems loads as it starts so that whoever packages Ruby can change its defaults. Fledge's keeps `Gem.default_path` to the runtime's gem folder. On macOS, Linux, iOS, and Android, `$LOADED_FEATURES` lists it, where it doesn't under the Ruby you run, which ships no such file. On Windows on ARM64 it takes the place of RubyInstaller's file of the same name (see [RubyInstaller's start-up](#rubyinstallers-start-up)). The runtime for Windows on x64 has no file of RubyInstaller's, so Fledge's is the only one there.
+Each runtime carries `rubygems/defaults/operating_system.rb`, the file RubyGems loads as it starts so that whoever packages Ruby can change its defaults. Fledge's keeps `Gem.default_path` to the runtime's gem folder. On macOS, Linux, iOS, and Android, `$LOADED_FEATURES` lists it, where it doesn't under the Ruby you run, which ships no such file. On Windows it takes the place of RubyInstaller's file of the same name (see [RubyInstaller's start-up](#rubyinstallers-start-up)).
 
 The file also prepends an anonymous module to the singleton class of `Gem::BUNDLED_GEMS`, and, the first time a bundled gem that `Gemfile.lock` doesn't lock activates (as `binding.irb` activates `irb`), one to `Bundler`'s singleton class. They let that gem activate in the app's frozen bundle as it does under `bundle exec`. Each shows in `ancestors` of the singleton class, and defines no constant.
 
@@ -135,7 +134,7 @@ What to do: nothing, for a program that reads and writes UTF-8. A program that n
 
 ### bootsnap and msgpack
 
-Some prebuilt Rubies install two gems a standard Ruby 4.1 doesn't, bootsnap and msgpack: jdx/ruby's, which mise installs, and rv-ruby's. Fledge's runtimes hold neither. If the Ruby you run is one of those builds, `require "bootsnap"` and `require "msgpack"` succeed under `ruby main.rb` without a `Gemfile` and raise `LoadError` in the app.
+Some builds of Ruby install two gems a standard Ruby 4.1 doesn't, bootsnap and msgpack, and Fledge's runtimes have neither. If the Ruby you run is one of those builds (jdx/ruby's, or rv-ruby's), `require "bootsnap"` and `require "msgpack"` succeed under `ruby main.rb` without a `Gemfile` and raise `LoadError` in the app.
 
 What to do: add the gem to the `Gemfile` when your program needs it, as you would for any Ruby.
 
@@ -162,12 +161,6 @@ A gemspec in your project ships evaluated, as Bundler ships a git gem's, so a ge
 - a file outside your project that it loads.
 
 What to do: put what your program needs in a file the gemspec requires, as the gemspec that `bundle gem` writes requires `version.rb`.
-
-### `PKG_CONFIG_PATH`
-
-On macOS and glibc Linux, the Ruby a runtime is built from puts its `lib/pkgconfig` first in `PKG_CONFIG_PATH` each time it starts. `bundle exec` starts Ruby twice, once for `bundle` and once for your program, so `ENV["PKG_CONFIG_PATH"]` there starts with that folder twice. The app starts Ruby once, so it holds the folder once, then the rest of the value. pkg-config searches the same folders in the same order either way.
-
-What to do: nothing, unless your code compares `PKG_CONFIG_PATH` with an exact value.
 
 ## Windows
 
@@ -202,14 +195,12 @@ What to do: read a variable with `ENV["BUNDLE_GEMFILE"]`, which ignores case on 
 
 ### RubyInstaller's start-up
 
-The runtime for Windows on x64 carries Ruby as Fledge builds it from Ruby's source, with none of RubyInstaller's files. Where RubyInstaller's `ruby.exe` runs RubyInstaller's start-up, an app on x64 has none of it: `RubyInstaller` and `Win32::DllDirectory` are not defined, and `$LOADED_FEATURES` lists none of RubyInstaller's files.
-
-The runtime for Windows on ARM64 carries RubyInstaller's Ruby, whose `ruby.exe` runs RubyInstaller's start-up as RubyGems loads. The app loads the same library, so `RubyInstaller` and `Win32` are defined and `$LOADED_FEATURES` lists the same files as under `ruby.exe`, but it does only part of what the start-up does:
+RubyInstaller's `ruby.exe` runs RubyInstaller's start-up as RubyGems loads, and the app runs none of it:
 
 - Windows looks for a DLL that's loaded by name in System32 and Ruby's folders. RubyInstaller's start-up also adds each folder of `RUBY_DLL_PATH`, and the `bin` folder of an MSYS2 it finds; the app adds neither.
 - RubyGems writes nothing into the app's gem folder, sets no `GEM_HOME`, and creates no `%ProgramData%\gemrc`.
 
-What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path. On x64, call RubyInstaller's and `Win32::DllDirectory`'s methods only after `defined?` finds them.
+What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path.
 
 ### The AppUserModelID
 

@@ -90,7 +90,7 @@ gem "fledge", github: "setdef/Fledge", tag: "v0.17.0"
 
 Then run `bundle install` with Ruby 4.1. Bundler fetches a gem from GitHub with [Git](https://git-scm.com), so `git` has to be on your `PATH`, and compiles `bigdecimal`, which Fledge's KDL reader needs, so a C compiler has to be there too: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and RubyInstaller's MSYS2 toolchain (`ridk install`) on Windows.
 
-On macOS or Linux, a version manager installs Ruby 4.1: with [mise](https://mise.jdx.dev), run `mise use ruby@4.1.0-preview1`. On Windows, install the head build of [RubyInstaller](https://github.com/oneclick/rubyinstaller2), `rubyinstaller-head`, RubyInstaller's build of Ruby 4.1.
+On macOS or Linux, a version manager installs Ruby 4.1: with [mise](https://mise.jdx.dev), run `mise use ruby@4.1.0-preview1`. On Windows, install the head build of [RubyInstaller](https://github.com/oneclick/rubyinstaller2), `rubyinstaller-head`.
 
 ## Usage
 

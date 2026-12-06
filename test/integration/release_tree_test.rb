@@ -63,8 +63,9 @@ class ReleaseTreeTest < Minitest::Test
   end
 
   private def assert_pass(tests, dir, tree)
+    env = bundle_of(dir).merge(runtimes_of(dir))
     tests.each do |test|
-      out, status = Open3.capture2e(bundle_of(dir), RbConfig.ruby, "-Itest", "-Ilib", test, chdir: dir)
+      out, status = Open3.capture2e(env, RbConfig.ruby, "-Itest", "-Ilib", test, chdir: dir)
 
       assert_predicate status, :success?, "#{test} fails in #{tree}:\n#{out}"
     end
@@ -83,6 +84,20 @@ class ReleaseTreeTest < Minitest::Test
   # writes its bumped lock over the checkout's.
   private def bundle_of(dir)
     { "BUNDLE_GEMFILE" => File.join(dir, "Gemfile"), "BUNDLE_LOCKFILE" => File.join(dir, "Gemfile.lock") }
+  end
+
+  # Where the copy's tests find the real Windows runtime, on a computer
+  # that has one: the tests that run its launchers and rcedit fail or skip
+  # without it. They look for it by the copy's version, which the release
+  # bumped, and the runtime this checkout holds is named for the checkout's
+  # version, so the copy gets it under the name it looks for. Where there is
+  # no such runtime, the copy needs none.
+  private def runtimes_of(dir)
+    archive = FakeRuntime.windows_archive or return {}
+    folder = File.join(dir, "tmp", "runtime")
+    FileUtils.mkdir_p(folder)
+    FileUtils.cp(archive, File.join(folder, Fledge::Runtimes.file_name(Fledge::Platform.local, version: ReleaseCommit.new(root: dir).current)))
+    { "FLEDGE_RUNTIME_DIR" => folder }
   end
 
   private def next_patch(version) = version.sub(/\d+\z/) { |patch| patch.to_i + 1 }

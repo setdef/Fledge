@@ -122,16 +122,24 @@ class NativeBuildMsys2Test < Minitest::Test
     end
   end
 
-  # ARM64's environment is CLANGARM64; a PATH that already starts with
-  # the folders keeps them once; a temporary folder named outside ASCII
-  # moves to MSYS2's, which gcc's temporary files work in; and a locale
-  # without UTF-8 is C.
+  # ARM64's environment is CLANGARM64; RIDK_USE_PATH goes first on PATH;
+  # a temporary folder named outside ASCII moves to MSYS2's, which gcc's
+  # temporary files work in; and a locale without UTF-8 is C.
   def test_the_environment_of_an_arm64_build
-    found = MSYS2.variables({ "PATH" => "C:\\r\\bin;D:\\m\\clangarm64\\bin;D:\\m\\usr\\bin;X", "TMP" => "C:\\Tëmp", "RIDK_USE_PATH" => "C:\\r\\bin" },
+    found = MSYS2.variables({ "PATH" => "X", "TMP" => "C:\\Tëmp", "RIDK_USE_PATH" => "C:\\u" },
       root: "D:/m", platform: "aarch64-mingw-ucrt", ruby_bin: "C:/r/bin", locale: -> (_bin) { "C\n" })
 
-    assert_equal "C:\\r\\bin;C:\\r\\bin;D:\\m\\clangarm64\\bin;D:\\m\\usr\\bin;C:\\r\\bin;D:\\m\\clangarm64\\bin;D:\\m\\usr\\bin;X", found.fetch("PATH")
+    assert_equal "C:\\u;C:\\r\\bin;D:\\m\\clangarm64\\bin;D:\\m\\usr\\bin;X", found.fetch("PATH")
     assert_equal %w[CLANGARM64 aarch64 aarch64-w64-mingw32 D:\\m\\tmp C], found.values_at("MSYSTEM", "MSYSTEM_CARCH", "MINGW_CHOST", "TMP", "LANG")
+  end
+
+  # A PATH that already holds the folders, in their order, keeps them
+  # once, as when a build's script runs another.
+  def test_a_path_that_holds_the_folders_keeps_them_once
+    path = "C:\\r\\bin;D:\\m\\ucrt64\\bin;D:\\m\\usr\\bin;C:\\Windows"
+    found = MSYS2.variables({ "PATH" => path }, root: "D:/m", platform: "x64-mingw-ucrt", ruby_bin: "C:/r/bin", locale: -> (_bin) {})
+
+    assert_equal path, found.fetch("PATH")
   end
 
   # Windows' ENV.to_h names variables as Windows spells them, such as

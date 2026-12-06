@@ -369,7 +369,7 @@ class BuildFromTest < Minitest::Test
     assert_equal [1, ""], [status, out]
     assert_equal "fledge build: --from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
       "which #{from} has not, or else from Fledge #{Fledge::VERSION}'s runtime for x64-mingw-ucrt, which this computer has not: " \
-      "put #{Fledge::Runtimes.file_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
+      "put #{FakeRuntime.archive_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
     refute_path_exists File.join(@dir, "dist", "Game-x64-mingw-ucrt")
   end
 

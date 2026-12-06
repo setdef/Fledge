@@ -41,7 +41,7 @@ class BuildFromToolsTest < Minitest::Test
     FakeRuntime.write(@runtimes, Fledge::Platform.find("arm64-darwin"), launcher: File.binread("/usr/bin/true"))
     from = built_player("kind windowed\nidentifier \"com.example.Player\"\ninstallers\n", host: "arm64-darwin-25")
     game
-    FileUtils.rm_f(File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::Platform.find("arm64-darwin"))))
+    FileUtils.rm_f(File.join(@runtimes, FakeRuntime.archive_name(Fledge::Platform.find("arm64-darwin"))))
 
     _, err, status = build("--from", from, "game", host: "arm64-darwin-25")
 

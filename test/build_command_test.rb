@@ -255,7 +255,7 @@ class BuildCommandTest < Minitest::Test
   end
 
   def test_a_missing_runtime_is_an_error
-    FileUtils.rm_f(File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::Platform.find("aarch64-linux"))))
+    FileUtils.rm_f(File.join(@runtimes, FakeRuntime.archive_name(Fledge::Platform.find("aarch64-linux"))))
 
     _, err, status = build("hello", host: Gem::Platform.new("aarch64-linux"))
 
@@ -269,7 +269,7 @@ class BuildCommandTest < Minitest::Test
   # yourself builds, and standard error says it was not checked.
   def test_a_runtime_in_the_folder_that_does_not_match_its_pin_fails_unless_you_say_you_built_it
     pins = FakeRuntime.pins(@runtimes)
-    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::Platform.find("x86_64-linux")))
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::Platform.find("x86_64-linux")))
     pinned = Digest::SHA256.file(runtime).hexdigest
     File.binwrite(runtime, File.binread(runtime)[0, 200])
 

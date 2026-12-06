@@ -24,18 +24,58 @@ class ReleaseTreeTest < Minitest::Test
     test/integration/mobile_parity_projects_test.rb
   ].freeze
 
+  # Each of these writes fake runtimes for fledge build to find, and
+  # fledge build looks for the name the pins hold for a platform. The
+  # last two run it with the pins the gem ships.
+  WRITING_RUNTIMES = %w[
+    test/build_command_test.rb
+    test/build_from_test.rb
+    test/mobile_build_test.rb
+    test/integration/assembly_tools_test.rb
+    test/integration/build_from_tools_test.rb
+    test/integration/build_output_test.rb
+    test/integration/mobile_parity_projects_test.rb
+  ].freeze
+
   def test_the_tests_that_read_the_version_and_the_pins_pass_in_a_release_commit
     Dir.mktmpdir do |dir|
       copy_tracked_files(dir)
       release = ReleaseCommit.new(root: dir)
       release.write(next_patch(release.current), date: "2026-01-01")
 
-      TESTS.each do |test|
-        out, status = Open3.capture2e(bundle_of(dir), RbConfig.ruby, "-Itest", "-Ilib", test, chdir: dir)
-
-        assert_predicate status, :success?, "#{test} fails in a release commit:\n#{out}"
-      end
+      assert_pass(TESTS, dir, "a release commit")
     end
+  end
+
+  # A version bump reaches a tree before its pins do, and a test that
+  # writes a runtime for fledge build must not depend on the two
+  # agreeing: fledge build looks for the name the pins hold.
+  def test_the_tests_that_write_a_runtime_pass_after_a_version_bump_with_the_last_versions_pins
+    Dir.mktmpdir do |dir|
+      copy_tracked_files(dir)
+      release = ReleaseCommit.new(root: dir)
+      before = release.current
+      release.write(next_patch(before), date: "2026-01-01")
+      File.write(File.join(dir, ReleaseCommit::PINS), pins_of(before))
+
+      assert_pass(WRITING_RUNTIMES, dir, "a tree whose pins are #{before}'s")
+    end
+  end
+
+  private def assert_pass(tests, dir, tree)
+    tests.each do |test|
+      out, status = Open3.capture2e(bundle_of(dir), RbConfig.ruby, "-Itest", "-Ilib", test, chdir: dir)
+
+      assert_predicate status, :success?, "#{test} fails in #{tree}:\n#{out}"
+    end
+  end
+
+  # The pins of +version+'s runtimes, as a release's SHA256SUMS holds
+  # them.
+  private def pins_of(version)
+    (Fledge::Platform.names + Fledge::MobilePlatform.names).sort.map do |platform|
+      "#{'0' * 64}  #{Fledge::Runtimes.file_name(platform, version:)}\n"
+    end.join
   end
 
   # The environment that has the copy's Gemfile and lock be Bundler's. Bundler

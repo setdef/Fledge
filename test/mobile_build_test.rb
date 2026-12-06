@@ -144,7 +144,7 @@ class MobileBuildTest < Minitest::Test
     tool = FakeGem.build(@gems, "tool", "1.0.0", executables: %w[tool],
       files: { "lib/tool.rb" => "# tool\n", "exe/tool" => "#!/usr/bin/env ruby -w\nputs 'tool'\n" })
     root = gem_project(dependencies: { "tool" => ">= 0" }, locked: [tool], platforms: %w[ruby arm64-darwin x86_64-linux])
-    assert_equal ["fledge-runtime-#{Fledge::VERSION}-android.tar.gz", "fledge-runtime-#{Fledge::VERSION}-ios.tar.gz"],
+    assert_equal %w[android ios].map { |name| FakeRuntime.archive_name(Fledge::MobilePlatform.find(name)) }.sort,
       Dir.children(@runtimes).grep(/\.tar\.gz\z/).sort, "only the phones' runtimes are at hand"
 
     out, err, status = build("android", root)
@@ -770,7 +770,7 @@ class MobileBuildTest < Minitest::Test
     own = [Fledge::Entry.directory(gem), Fledge::Entry.file("#{gem}/lib/tabled.rb", "the gem's own\n")]
     left = [Fledge::Entry.file("#{gem}/data/table.txt", "from the build\n"), Fledge::Entry.file("#{gem}/lib/tabled.rb", "as the build rewrote it\n")]
     built = Fledge::MobileExtensions::Built.new(registrations: [], targets: {}, ndk: nil, stubs: [], left:, apart: {})
-    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find("android")))
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     project = Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), files: own, extensions: FakeExtensions.new(built)).call
 
     assert_equal ["from the build\n", "as the build rewrote it\n"], %w[data/table.txt lib/tabled.rb].map { |path| File.read(File.join(project, "fledge", gem, path)) }
@@ -791,7 +791,7 @@ class MobileBuildTest < Minitest::Test
     end
     apart = { "x86_64-linux-android" => [Fledge::Entry.file("#{gem}/data/arch.txt", "x86_64\n"), Fledge::Entry.file("#{gem}/ext/Makefile", "CC = x86_64\n")] }
     built = Fledge::MobileExtensions::Built.new(registrations: [], targets:, ndk: nil, stubs: [], left: [], apart:)
-    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find("android")))
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     project = Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), files: own, extensions: FakeExtensions.new(built)).call
     root = File.join(project, "fledge")
 
@@ -815,7 +815,7 @@ class MobileBuildTest < Minitest::Test
     end
     build = Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [], ffi_libraries: libraries)
     built = Fledge::MobileExtensions::Built.new(registrations: [], targets: { target.name => build }, ndk: nil, stubs: [], left: [], apart: {})
-    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find(phone)))
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find(phone)))
     project = (phone == "ios") ? Fledge::MobileProject::IOS : Fledge::MobileProject::Android
     project.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built)).call
   end
@@ -827,7 +827,7 @@ class MobileBuildTest < Minitest::Test
   private def android_project_with_gem_files(folder, label, files, links: [], config: "identifier \"com.example.Hello\"\n")
     app = Fledge::App.at(script_app(config))
     entries = [Fledge::Entry.directory(folder), *files.map { |path, content| Fledge::Entry.file("#{folder}/#{path}", content) }]
-    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find("android")))
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     unless links.empty?
       runtime = File.join(@dir, "linked", File.basename(runtime))
       FileUtils.mkdir_p(File.dirname(runtime))
@@ -853,7 +853,7 @@ class MobileBuildTest < Minitest::Test
     library = Fledge::MobileExtensions::Library.new(gem: "adder", feature:, path: shared, flags: [], links: ["app/gems/adder/lib/#{feature}.so"])
     build = Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [library], ffi_libraries: [])
     built = Fledge::MobileExtensions::Built.new(registrations: [], targets: { target.name => build }, ndk: nil, stubs: [], left: [], apart: {})
-    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find("android")))
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built), log:).call
   end
 

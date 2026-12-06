@@ -681,3 +681,16 @@
   checks:
   - script
   - bundle
+- fact: requireable
+  reference:
+  - '\A"(?<gem>win32-registry)"="Fiddle::DLError: dlopen\(kernel32\.dll, 0x0009\):
+    tried: ''[^'']*'' \([^)]*\)(?:, ''[^'']*'' \([^)]*\))*"\z'
+  app:
+  - '\A"(?<gem>win32-registry)"="Fiddle::DLError: dlopen\(kernel32\.dll, 0x0009\):
+    tried: ''[^'']*'' \([^)]*\)(?:, ''[^'']*'' \([^)]*\))*"\z'
+  platforms:
+  - arm64-ios
+  - arm64-ios-simulator
+  checks:
+  - script
+  - bundle

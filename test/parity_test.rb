@@ -193,6 +193,34 @@ class ParityTest < Minitest::Test
       :justified?
   end
 
+  # Requiring win32-registry fails alike on iOS and on the Mac, with
+  # Fiddle::DLError, and dlopen names the paths it tried, which differ
+  # (as a Mac and the iOS Simulator print them). Only those paths may
+  # differ: another gem, another error, or another library is still a
+  # difference.
+  def test_ios_may_differ_only_in_the_paths_dlopen_tried_for_win32_registry
+    tried = -> (*paths) { "Fiddle::DLError: dlopen(kernel32.dll, 0x0009): tried: #{paths.join(', ')}" }
+    simulator_root = "/Library/Developer/CoreSimulator/Volumes/iOS_23B86/Library/Developer/CoreSimulator/Profiles/Runtimes/" \
+      "iOS 26.1.simruntime/Contents/Resources/RuntimeRoot"
+    app_frameworks = "<home>/Library/Developer/CoreSimulator/Devices/AAC06DA1/data/Containers/Bundle/Application/B8CC4F16/" \
+      "Parity.app/Frameworks"
+    mac = tried.call("'kernel32.dll' (no such file)", "'/System/Volumes/Preboot/Cryptexes/OSkernel32.dll' (no such file)",
+      "'/usr/lib/kernel32.dll' (no such file, not in dyld cache)", "'kernel32.dll' (no such file)")
+    simulator = tried.call("'#{simulator_root}kernel32.dll' (no such file)", "'#{app_frameworks}/kernel32.dll' (no such file)",
+      "'/usr/lib/kernel32.dll' (no such file, not in dyld cache)", "'kernel32.dll' (no such file)",
+      "'#{simulator_root}/usr/lib/kernel32.dll' (no such file)")
+    compare = lambda do |app, platform = "arm64-ios-simulator"|
+      Parity::Reports.compare({ "requireable" => { "win32-registry" => mac } }, { "requireable" => app }, platform:)
+    end
+
+    assert compare.call({ "win32-registry" => simulator }).all?(&:justified?)
+    refute compare.call({ "win32-registry" => simulator }, "x86_64-linux-android").all?(&:justified?)
+    refute compare.call({ "win32-registry" => "LoadError: cannot load such file -- win32/registry" }).all?(&:justified?)
+    refute compare.call({ "win32-registry" => simulator.sub("Fiddle::DLError", "RuntimeError") }).all?(&:justified?)
+    refute compare.call({ "win32-registry" => simulator.sub("dlopen(kernel32.dll", "dlopen(advapi32.dll") }).all?(&:justified?)
+    refute compare.call({}).all?(&:justified?), "a gem missing from the app is a difference"
+  end
+
   # bundle exec runs the lockfile's Bundler from the person's gems, the
   # app from the runtime's, the same files paired one for one, but for
   # the feature flags only the person's Bundler asks.

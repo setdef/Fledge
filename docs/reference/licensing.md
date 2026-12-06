@@ -38,16 +38,16 @@ Each gem ships as RubyGems or Bundler installs it, with all of its own files, it
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | 0.17.0 | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb |
 | BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/digest/blake3.bundle |
-| jdx/ruby's additions to Ruby's openssl.rb and rbconfig.rb | 4.1.0-preview1-1 | `BSD-2-Clause` | lines of lib/ruby/4.1.0+5/openssl.rb and lib/ruby/4.1.0+5/arm64-darwin25/rbconfig.rb |
-| libffi, compiled into the fiddle gem's extension | 3.5.1 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.5 | `MIT` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/psych.bundle, and as include/yaml.h and lib/libyaml.a for fledge build to compile gems against |
-| Mozilla's CA certificates, as curl publishes them | cacert-2025-07-15 | `MPL-2.0` | libexec/cert.pem, unmodified |
-| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.5 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/openssl.bundle, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
+| jdx/ruby's lookup of CA certificates, in Ruby's openssl.rb and its openssl extension | 4.1.0-preview1-1 | `BSD-2-Clause` | lines of lib/ruby/4.1.0+5/openssl.rb, and compiled into lib/ruby/4.1.0+5/arm64-darwin25/openssl.bundle |
+| libffi, compiled into the fiddle gem's extension | 3.8.2 | `MIT` | compiled into the fiddle gem's extension |
+| libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/psych.bundle, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against |
+| Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
+| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/openssl.bundle, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
-| The Rust standard library, compiled into Ruby's YJIT | 1.58.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
-| zlib, compiled into Ruby's zlib extension | 1.3.1 | `Zlib` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/zlib.bundle |
+| The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.99.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
+| zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into lib/ruby/4.1.0+5/arm64-darwin25/zlib.bundle |
 
-Its 81 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
+Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 
 - `BSD-2-Clause`: rexml, rss
 - `BSD-2-Clause OR Ruby`: power_assert, rbs
@@ -55,7 +55,7 @@ Its 81 default and bundled gems, the ones its Ruby installs, by the license each
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1 AND CC-BY-2.5`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.
@@ -313,7 +313,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 
-Its 81 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
+Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 
 - `BSD-2-Clause`: rexml, rss
 - `BSD-2-Clause OR Ruby`: power_assert, rbs
@@ -321,7 +321,7 @@ Its 81 default and bundled gems, the ones its Ruby installs, by the license each
 - `Ruby`: json, readline
 - `Ruby AND BSD-3-Clause`: reline
 - `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1 AND CC-BY-2.5`: rdoc
-- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, yaml, zlib
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
 **What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.

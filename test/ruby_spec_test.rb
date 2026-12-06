@@ -316,20 +316,31 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
       differences.first.to_s.lines.first.chomp
   end
 
-  # With no locale, stock Ruby reads paths as US-ASCII where a built
-  # app, whose launcher takes a UTF-8 locale, reads them as
-  # UTF-8, so examples that need an ASCII-compatible encoding other than
-  # UTF-8 fail under stock Ruby only, and only on macOS and Linux.
+  # Stock RubyInstaller head cannot require zlib in the comparison's
+  # clean environment, where the runtime can, so an example that
+  # requires it fails under stock Ruby only, and only on Windows.
   def test_a_justified_difference_names_its_reason_and_holds_only_where_listed
+    name = "Refinement#import_methods when methods are not defined in Ruby code raises ArgumentError when importing methods from C extension"
+    runs = results(stock: [name], app: [])
+
+    difference = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "x64-mingw-ucrt").first
+    assert_predicate difference, :justified?
+    assert_includes difference.to_s, "why: "
+    refute_predicate RubySpec::Results.compare(runs.fetch(:app), runs.fetch(:stock), platform: "x64-mingw-ucrt").first, :justified?,
+      "the same failure in the app only is not justified"
+    refute_predicate RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").first, :justified?
+  end
+
+  # Stock Ruby on a desktop is the runtime's own Ruby, whose bin/ruby
+  # takes a UTF-8 locale where none is set, as the launcher does
+  # (runtime/launcher/locale.c), so an example of a path in another
+  # ASCII-compatible encoding fails on neither side, and failing under
+  # stock Ruby alone is a difference.
+  def test_a_non_utf8_path_failing_under_stock_ruby_alone_is_a_difference
     name = "Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters"
     runs = results(stock: [name], app: [])
 
-    difference = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").first
-    assert_predicate difference, :justified?
-    assert_includes difference.to_s, "why: "
-    refute_predicate RubySpec::Results.compare(runs.fetch(:app), runs.fetch(:stock), platform: "arm64-darwin").first, :justified?,
-      "the same failure in the app only is not justified"
-    refute_predicate RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "x64-mingw-ucrt").first, :justified?
+    refute RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").any?(&:justified?)
   end
 
   # A justification names the examples it explains, each of which must
@@ -337,15 +348,15 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
   # failing and its pattern still passed every run, and the setuid
   # pattern explained any failure of six predicates.
   def test_a_justification_must_explain_each_example_it_names_in_every_run_of_its_platforms
-    chdir = "Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters"
-    runs = results(stock: [chdir], app: [])
+    grpowned = "File.grpowned? takes non primary groups into account"
+    runs = results(stock: [], app: [grpowned])
 
-    unused = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").reject(&:justified?)
+    unused = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-ios-simulator").reject(&:justified?)
     assert_equal [
-      "DIFFERENT: a justification for stock Ruby explains no difference of this run: core: Dir.chdir #{chdir.delete_prefix('Dir.chdir ')} when given a block",
-      "DIFFERENT: a justification for stock Ruby explains no difference of this run: core: File.readlink #{chdir.delete_prefix('Dir.chdir ')}",
-      "DIFFERENT: a justification for stock Ruby explains no difference of this run: core: File.realpath #{chdir.delete_prefix('Dir.chdir ')}",
-    ], unused.map(&:to_s)
+      "DIFFERENT: a justification for the built app explains no difference of this run: core: File::Stat##{grpowned.delete_prefix('File.')}",
+      "DIFFERENT: a justification for the built app explains no difference of this run: core: FileTest.#{grpowned.delete_prefix('File.')}",
+      "DIFFERENT: a justification for the built app explains no difference of this run: core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid",
+    ], unused.map(&:to_s).grep(/grpowned|euid=/)
     setgid = results(stock: [], app: ["File.setgid? returns true when the gid bit is set"])
     refute_predicate RubySpec::Results.compare(setgid.fetch(:stock), setgid.fetch(:app), platform: "arm64-ios-simulator").first, :justified?
   end

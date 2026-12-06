@@ -241,10 +241,11 @@ jobs:
   # The same in a phone app (tasks/ruby_spec/phone.rb): ruby/spec in an
   # app built with fledge ios project, and its Xcode project with
   # xcodebuild, run in the iOS Simulator on an iPhone and an iPad, its
-  # output read from os_log, and compared with ruby main.rb on this Mac's
-  # stock Ruby, the release the arm64-darwin runtime is made from, which
-  # must be the phone runtime's version and revision. What no phone can
-  # run is left out of both runs (RubySpec::Phone::EXCLUDED).
+  # output read from os_log, and compared with ruby main.rb on stock
+  # Ruby: the arm64-darwin runtime's Ruby, which its Runtime job built
+  # from Ruby's source, and which must be the phone runtime's version
+  # and revision. What no phone can run is left out of both runs
+  # (RubySpec::Phone::EXCLUDED).
   ios:
     name: ruby/spec (iOS Simulator, iPhone and iPad)
     needs: plan
@@ -265,6 +266,21 @@ jobs:
         if: needs.plan.outputs.run != ''
         with:
           name: runtime-ios
+          path: runtimes
+          run-id: ${{ needs.plan.outputs.run }}
+          github-token: ${{ github.token }}
+
+      # This Mac's runtime, whose Ruby is stock Ruby (Parity#unpack_reference).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.run == ''
+        with:
+          name: runtime-arm64-darwin
+          path: runtimes
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.run != ''
+        with:
+          name: runtime-arm64-darwin
           path: runtimes
           run-id: ${{ needs.plan.outputs.run }}
           github-token: ${{ github.token }}

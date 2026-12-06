@@ -12,9 +12,28 @@ require_relative "../../tasks/licensing_page"
 # docs/reference/licensing.md differs.
 class LicensingPageFromRuntimesTest < Minitest::Test
   # The Rust that compiled the YJIT of jdx/ruby's macOS and glibc Linux
-  # builds, which runtime/sources.yml pins for arm64-darwin,
-  # x86_64-linux, and aarch64-linux.
+  # builds, and the Rust that compiles YJIT and ZJIT in Fledge's own
+  # (runtime/sources.yml's ruby-build), each by the path its standard
+  # library's code holds.
   JDX_RUST = "/rustc/db9d1b20bba1968c1ec1fc49616d4742c1725b4b/"
+  FLEDGE_RUST = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
+
+  # Whether runtime/sources.yml has +platform+ build its Ruby (build:
+  # fledge) rather than take jdx/ruby's.
+  def fledge?(platform)
+    YAML.safe_load_file(LicenseAudit::SOURCES).dig("ruby", "platforms", platform, "build") == "fledge"
+  end
+
+  # The Rust and the CA bundle a macOS or glibc Linux runtime holds, by
+  # whose Ruby its pin takes.
+  def rust(platform) = fledge?(platform) ? FLEDGE_RUST : JDX_RUST
+
+  def certificates(platform) = fledge?(platform) ? CaBundles.curl : CaBundles.jdx
+
+  # A macOS runtime's launcher or bin/ruby, with +more+ in it.
+  def darwin_binary(more)
+    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "2d08b5f42f #{rust('arm64-darwin')}#{more}")
+  end
 
   # The revision of Ruby's master the musl runtimes' Ruby is built from,
   # which the license audit looks for in their programs.
@@ -56,9 +75,10 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   def page
     TestReaders.need(self, :elf, :macho, :pe)
     Dir.mktmpdir do |directory|
-      runtime(directory, "arm64-darwin", unix(-> (more) { Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "2d08b5f42f #{JDX_RUST}#{more}") }))
+      runtime(directory, "arm64-darwin", unix(method(:darwin_binary), certificates("arm64-darwin")))
       %w[x86_64-linux aarch64-linux].each do |platform|
-        runtime(directory, platform, unix(-> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{JDX_RUST} GCC: (#{more}") }).merge(
+        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{rust(platform)} GCC: (#{more}") }
+        runtime(directory, platform, unix(elf, certificates(platform)).merge(
           "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
           "notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz" => "pretend libxcrypt",
           "notices/sources/libxcrypt/BUILD.txt" => "how it was built\n"
@@ -188,7 +208,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   def test_a_runtime_that_breaks_the_policy_makes_no_page
     TestReaders.need(self, :macho)
     Dir.mktmpdir do |directory|
-      runtime(directory, "arm64-darwin", unix(-> (more) { Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "2d08b5f42f #{JDX_RUST}#{more}") }).merge(
+      runtime(directory, "arm64-darwin", unix(method(:darwin_binary), certificates("arm64-darwin")).merge(
         "stray.txt" => "hello\n"
       ))
 

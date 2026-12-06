@@ -98,18 +98,6 @@ class RubySpec
   JUSTIFIED = [
     Justification.new(
       examples: [
-        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters when given a block",
-        "core: File.readlink accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: File.realpath accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-      ],
-      side: :stock, platforms: %w[arm64-darwin],
-      reason: "With no locale, stock Ruby takes the C locale and reads paths as US-ASCII, and these macOS-only " \
-        "examples fail converting one; the built app's launcher takes a UTF-8 locale in place of a bare C one " \
-        "(Parity::JUSTIFIED), so they pass there.",
-    ),
-    Justification.new(
-      examples: [
         "core: Refinement#import_methods when methods are not defined in Ruby code raises ArgumentError when importing methods from C extension",
       ],
       side: :stock, platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],

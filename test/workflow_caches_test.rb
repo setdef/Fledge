@@ -120,16 +120,33 @@ class WorkflowCachesTest < Minitest::Test
       assert_match(/\Abuilt-rubies-.+-files-\z/, prefix, where)
       assert_equal "rubies", restore["id"], where
       assert_equal "#{prefix}#{RUBIES}", save.dig("with", "key"), where
-      assert_includes save["if"], "steps.rubies.outputs.cache-matched-key !=", where
-      assert_includes save["if"], "steps.rubies-key.outputs.files != ''", where
       keyer = job.fetch("steps").find { |step| step["id"] == "rubies-key" }
 
       assert_includes keyer.fetch("run"), "ruby .github/scripts/built_rubies_key.rb", where
       # A Ruby compiled in a job that fails later is as good as one in a
       # job that passes, and the next run would otherwise compile it again.
-      [save, keyer].each { |step| assert_includes step["if"].to_s, "!cancelled()", "#{where} keeps its Rubies only when everything before passed" }
+      keyer_if, save_if = RUBIES_CONDITIONS.fetch(where.split.first)
+
+      assert_equal keyer_if, keyer["if"], "#{where} keys its Rubies"
+      assert_equal save_if, save["if"], "#{where} saves its Rubies"
     end
   end
+
+  # When each workflow's job keys and saves the Rubies it kept: whenever
+  # the job was not canceled, on trunk, with something kept and not the
+  # set restored; ci.yml's only where its restore step ran.
+  RUBIES_CONDITIONS = {
+    "ci.yml" => [
+      "${{ !cancelled() && steps.rubies.outcome == 'success' }}",
+      "${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && " \
+        "steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.platform, steps.rubies-key.outputs.files) }}",
+    ],
+    "runtime-proof.yml" => [
+      "${{ !cancelled() }}",
+      "${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && " \
+        "steps.rubies.outputs.cache-matched-key != format('built-rubies-x86_64-linux-files-{0}', steps.rubies-key.outputs.files) }}",
+    ],
+  }.freeze
 
   def test_every_job_that_restores_pinned_downloads_keys_them_with_the_script
     download_cache_jobs.each do |where, _steps, job|

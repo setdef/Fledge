@@ -212,6 +212,34 @@ class GemAppBuildTest < Minitest::Test
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
   end
 
+  # A path gem ships its whole folder, and its compiled file may load a
+  # library from there that its gemspec does not list, such as one a task
+  # of the gem's repository built under tmp/. The app then carries what
+  # the file loads, as a library no folder holds is refused.
+  def test_a_library_in_a_path_gems_folder_provides_what_its_compiled_file_loads
+    TestReaders.need(self, :elf)
+    folder = File.join(@dir, "elsewhere")
+    FileUtils.mkdir_p(File.join(folder, "lib"))
+    File.write(File.join(folder, "elsewhere.gemspec"),
+      "Gem::Specification.new { |s| s.name = 'elsewhere'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = [] }\n")
+    File.binwrite(File.join(folder, "lib/loads.so"), Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
+    root = FakeProject.write(@dir, dependencies: {}, locked: [], remote: @server.url("/"), gemfile: "gem \"elsewhere\", path: \"../elsewhere\"\n",
+      lock_dependencies: ["elsewhere!"])
+    lock = File.join(root, "Gemfile.lock")
+    File.write(lock, "PATH\n  remote: ../elsewhere\n  specs:\n    elsewhere (1.0)\n\n" \
+      "#{File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  elsewhere (1.0)\n")}")
+
+    _, err, status = build(File.join(root, "exe/my_app"))
+    assert_equal 1, status
+    assert_includes err, "elsewhere 1.0's lib/loads.so needs libxml2.so.2"
+
+    FileUtils.mkdir_p(File.join(folder, "tmp/lib"))
+    File.binwrite(File.join(folder, "tmp/lib/libxml2.so.2"), Binaries.elf(needed: %w[libc.so.6]))
+
+    out, err, status = build(File.join(root, "exe/my_app"))
+    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+  end
+
   # The gems an app depends on, and their licenses, are its developer's
   # choice and responsibility, not Fledge's. So every one of these ships: a GPL
   # gem, an AGPL native gem shaped like Tokra, a gem that declares no license, a

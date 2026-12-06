@@ -9,7 +9,8 @@
 # as ruby main.rb, and compares the two reports.
 #
 # With no command, it prints one line, "FLEDGE-PARITY " followed by a
-# JSON object of facts: the globals an app sees, what is loaded and
+# JSON object of facts (and a second line, "FLEDGE-PARITY-SHA256 " and
+# the object's SHA-256): the globals an app sees, what is loaded and
 # loadable, the constants defined at the top level (RubyInstaller on
 # Windows, which gems test for, and those a gemspec's requires define),
 # RubyGems' paths, the encodings, whether $stdout writes through or
@@ -536,7 +537,7 @@ def facts
 end
 
 # The report: the facts, then what requiring changes, as one line,
-# "FLEDGE-PARITY " followed by JSON.
+# "FLEDGE-PARITY " followed by JSON, and a line of its digest.
 def parity_line
   report = facts
   # After the facts, since requiring changes $LOADED_FEATURES, and before
@@ -561,7 +562,12 @@ def parity_line
   # In a C locale, ARGV and paths outside ASCII are US-ASCII strings with
   # bytes outside it, which JSON refuses; the encodings are among the
   # facts.
-  "FLEDGE-PARITY #{JSON.generate(utf8(report))}"
+  json = JSON.generate(utf8(report))
+  # A phone's log can lose an entry from the middle of this line and
+  # leave text that is still JSON, so the line after it holds its
+  # SHA-256, for the phone's check to know the report whole.
+  require "digest/sha2"
+  "FLEDGE-PARITY #{json}\nFLEDGE-PARITY-SHA256 #{Digest::SHA256.hexdigest(json)}"
 end
 
 case ARGV.first

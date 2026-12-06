@@ -11,15 +11,36 @@ require_relative "../tasks/mobile_parity"
 # command make the apps' projects, and CI's Mobile apps jobs build the apps
 # with it and run them in the iOS Simulator and Android emulators.
 class MobileParityTest < Minitest::Test
+  # The line the probe prints after its report: the SHA-256 of the
+  # report's JSON.
+  def self.digest_line(json) = "FLEDGE-PARITY-SHA256 #{Digest::SHA256.hexdigest(json)}"
+
   # The embedding API sends a line longer than a log entry holds as
   # several entries in a row, so the report is the entries from its
-  # first, joined, up to where they make a JSON object, but for the
-  # host's status line, which its thread may log among them.
+  # first, joined, up to the probe's digest, but for the host's status
+  # line, which its thread may log among them.
   def test_reads_the_report_from_the_log_entries_it_was_split_into
     json = JSON.generate({ "ARGV" => [], "long" => "é" * 900 })
-    entries = ["booting", "FLEDGE-PARITY #{json[0, 700]}", json[700, 1000], "Parity exited with status 0", json[1700..]]
+    entries = ["booting", "FLEDGE-PARITY #{json[0, 700]}", json[700, 100], "Parity exited with status 0", json[800..], self.class.digest_line(json)]
 
     assert_equal JSON.parse(json), MobileParity.report(entries)
+  end
+
+  # Android's liblog drops an entry when logd's socket is full and tells
+  # the app nothing. An entry lost from inside a long string, with the
+  # next entries still inside another long string, leaves text that is
+  # still JSON, with one value's start joined to another's end, so a
+  # report whose pieces do not make the digest the probe printed after it
+  # is cut short, as one that ends early is.
+  def test_a_report_that_lost_a_log_entry_is_cut_short_though_it_is_still_json
+    json = JSON.generate({ "ARGV" => [], "a" => "x" * 1500, "b" => "y" * 1500 })
+    first, lost, *rest = json.scan(/.{1,1000}/m)
+    entries = ["FLEDGE-PARITY #{first}", *rest, self.class.digest_line(json)]
+
+    assert JSON.parse(first + rest.join), "what the entries join to is JSON"
+    refute_includes entries, lost
+    failure = assert_raises(MobileParity::CutShort) { MobileParity.report(entries) }
+    assert_match(/the probe's report lost a log entry/, failure.message)
   end
 
   # A line of standard error, which the embedding API logs from a thread
@@ -31,12 +52,13 @@ class MobileParityTest < Minitest::Test
       { "processID" => 7, "messageType" => "Default", "eventMessage" => "FLEDGE-PARITY #{json[0, 700]}" },
       { "processID" => 7, "messageType" => "Error", "eventMessage" => "warning: something on standard error" },
       { "processID" => 7, "messageType" => "Default", "eventMessage" => json[700..] },
+      { "processID" => 7, "messageType" => "Default", "eventMessage" => self.class.digest_line(json) },
       { "processID" => 7, "messageType" => "Default", "eventMessage" => "Parity exited with status 0" },
     ].map { |entry| JSON.generate(entry) }.join("\n")
     logged = MobileParity::Logged.new(entries: MobileParity::IOS.messages(ndjson, 7),
       output: MobileParity::IOS.messages(ndjson, 7, standard_error: false))
 
-    refute_equal JSON.parse(json), MobileParity.report(logged.entries)
+    assert_raises(MobileParity::CutShort) { MobileParity.report(logged.entries) }
     assert_equal JSON.parse(json), MobileParity.report(logged.output)
     assert_includes logged.entries, "warning: something on standard error"
   end
@@ -46,6 +68,7 @@ class MobileParityTest < Minitest::Test
   # launches the probe again (MobileParity::Android#check_launch).
   def test_a_log_without_a_whole_report_fails
     assert_raises(MobileParity::CutShort) { MobileParity.report(["FLEDGE-PARITY {\"ARGV\":"]) }
+    assert_raises(MobileParity::CutShort, "a report without its digest") { MobileParity.report(['FLEDGE-PARITY {"ARGV":[]}']) }
     assert_raises(MobileParity::CutShort) { MobileParity.report(["nothing here"]) }
   end
 
@@ -806,7 +829,7 @@ class MobileParityTest < Minitest::Test
   def test_a_failed_check_keeps_logcat_and_liblogs_drops
     app = MobileParity.apps("android").find { |each| each.prints.nil? }
     Dir.mktmpdir do |work|
-      emulator = Emulator.new(app, work:, finishes: 0, said: ['FLEDGE-PARITY {"ARGV":[]}'], dropped: 3)
+      emulator = Emulator.new(app, work:, finishes: 0, said: ['FLEDGE-PARITY {"ARGV":[]}', self.class.digest_line('{"ARGV":[]}')], dropped: 3)
 
       failure = assert_raises(RuntimeError) { emulator.check_launch(app, Comparing.new(same: true, work:), "from its release bundle", interval: 0) }
 
@@ -836,7 +859,7 @@ class MobileParityTest < Minitest::Test
   # What the probe's host logs of its environment, and a report whole
   # and cut short, as the log's entries hold them.
   PROBE_HOST = ["FLEDGE-ENVIRON PATH=/system/bin", "FLEDGE-ENVIRON HOME=/data/user/0/com.setdef.fledge.Parity/files"].freeze
-  WHOLE = [*PROBE_HOST, 'FLEDGE-PARITY {"ARGV":[],', '"long":"tail"}'].freeze
+  WHOLE = [*PROBE_HOST, 'FLEDGE-PARITY {"ARGV":[],', '"long":"tail"}', digest_line('{"ARGV":[],"long":"tail"}')].freeze
   CUT = [*PROBE_HOST, 'FLEDGE-PARITY {"ARGV":[],'].freeze
 
   # liblog drops an entry when logd is busy and tells the app nothing, so a
@@ -856,6 +879,25 @@ class MobileParityTest < Minitest::Test
       assert_includes File.read(File.join(work, "logcat-#{app.identifier}-1.txt")), "Start proc #{Emulator::PID}:#{app.identifier}"
       assert_includes File.read(File.join(work, "logcat-#{app.identifier}-1-liblog.txt")), "I liblog  : 3"
       assert_match(/\AParity, from its release bundle, launch 1 of 3: the probe's report ends before it is whole/, out.string)
+    end
+  end
+
+  # A report that lost an entry from its middle but is still JSON is no
+  # more compared than one that ends early: the probe is launched again.
+  def test_a_report_that_lost_an_entry_launches_the_probe_again
+    app = MobileParity.apps("android").find { |each| each.prints.nil? }
+    json = JSON.generate({ "ARGV" => [], "a" => "x" * 1500, "b" => "y" * 1500 })
+    first, _lost, *rest = json.scan(/.{1,1000}/m)
+    spliced = [*PROBE_HOST, "FLEDGE-PARITY #{first}", *rest, self.class.digest_line(json)]
+    Dir.mktmpdir do |work|
+      out = StringIO.new
+      emulator = Emulator.new(app, work:, finishes: 0, launched: [spliced, WHOLE], out:)
+      parity = Comparing.new(same: true, work:)
+
+      assert emulator.check_launch(app, parity, "from its debug APK", interval: 0)
+      assert_equal 2, emulator.launches
+      assert_equal [{ "ARGV" => [], "long" => "tail" }], parity.compared.map(&:first)
+      assert_match(/launch 1 of 3: the probe's report lost a log entry/, out.string)
     end
   end
 

@@ -118,6 +118,17 @@ class NativeBuildMsys2Test < Minitest::Test
     assert_equal %w[CLANGARM64 aarch64 aarch64-w64-mingw32 D:\\m\\tmp C], found.values_at("MSYSTEM", "MSYSTEM_CARCH", "MINGW_CHOST", "TMP", "LANG")
   end
 
+  # Windows' ENV.to_h names variables as Windows spells them, such as
+  # Path and Tmp, and Windows reads every name in any case, so they are
+  # read as PATH and TMP.
+  def test_variables_are_read_in_any_case
+    found = MSYS2.variables({ "Path" => "C:\\Windows", "Tmp" => "C:\\Temp", "ridk_use_path" => "C:\\x" }, root: "D:/m",
+      platform: "x64-mingw-ucrt", ruby_bin: "C:/r/bin", locale: -> (_bin) {})
+
+    assert_equal "C:\\x;C:\\r\\bin;D:\\m\\ucrt64\\bin;D:\\m\\usr\\bin;C:\\Windows", found.fetch("PATH")
+    refute found.key?("TMP")
+  end
+
   def test_no_tmp_and_no_locale
     found = MSYS2.variables({}, root: "D:/m", platform: "x64-mingw-ucrt", ruby_bin: "C:/r/bin", locale: -> (_bin) {})
 

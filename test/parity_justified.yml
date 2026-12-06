@@ -594,8 +594,7 @@
   reference:
   - \A"ruby 4\.1\.0preview1 \(2026-10-11 master 2d08b5f42f\) (?<features>[^\[]*)\[(?:arm64-darwin\d+|x86_64-linux|aarch64-linux)\]"\z
   app:
-  - \A"ruby 4\.1\.0(?:dev \(\d{4}-\d\d-\d\d master \h+\)|preview1 \(2026-10-11 master
-    2d08b5f42f\)) (?<features>[^\[]*)\[(?:arm64-darwin|x86_64-linux-android|aarch64-linux-android)\]"\z
+  - \A"ruby 4\.1\.0dev \(\d{4}-\d\d-\d\d master \h+\) (?<features>[^\[]*)\[(?:arm64-darwin|x86_64-linux-android|aarch64-linux-android)\]"\z
   platforms:
   - arm64-ios
   - arm64-ios-simulator

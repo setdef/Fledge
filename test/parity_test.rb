@@ -119,6 +119,19 @@ class ParityTest < Minitest::Test
     refute compare.call("RUBY_DESCRIPTION" => "ruby 4.1.0dev (2026-12-01 master 9edafa91ca) +PRISM +GC [arm64-darwin]").all?(&:justified?)
   end
 
+  # The difference is justified only while the two Rubies are two points
+  # in Ruby's source: with one revision on both sides, a phone whose
+  # gems' versions differ from its desktop's is a real difference.
+  def test_a_phone_on_the_desktops_revision_gets_no_allowance_for_other_versions
+    description = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) +PRISM"
+    reference = { "RUBY_DESCRIPTION" => "#{description} [arm64-darwin25]", "gems" => ["json 3.0.2 (default)"] }
+    app = { "RUBY_DESCRIPTION" => "#{description} [arm64-darwin]", "gems" => ["json 3.2.0 (default)"] }
+
+    differences = Parity::Reports.compare(reference, app, platform: "arm64-ios-simulator")
+
+    assert_equal ["gems"], differences.reject(&:justified?).map(&:fact)
+  end
+
   # A justification whose patterns name groups on both sides pairs what
   # it explains: Android's Ruby records each extension's file in the
   # folder of its own platform where a desktop's records the file in

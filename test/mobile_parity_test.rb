@@ -941,6 +941,42 @@ class MobileParityTest < Minitest::Test
     assert_includes message, "SpringBoard: denied com.example.App\nFrontBoard: busy"
   end
 
+  # A host app's process ends with its program, so one that runs to its
+  # end before SpringBoard has answered simctl's request is denied it
+  # (run 47588024334's log of FfiLibraryPhone: the process exited a
+  # moment after SpringBoard readied its scene). The app's own log says
+  # whether it ran, and the check takes that, saying the launch was denied.
+  def test_ios_launch_denied_for_an_app_that_ran_to_its_end_passes_on_its_log
+    entries = ["FfiLibraryPhone: llhttp-ffi parses GET /hello", "FfiLibraryPhone exited with status 0"]
+    ios, out = ios_launching(nil, "denied by service delegate", entries)
+
+    logged = launch(ios, 1)
+
+    assert_equal entries, logged.entries
+    assert_equal ["FfiLibraryPhone: the system denied the launch, and the app ran all the same\n"], out.string.lines
+  end
+
+  # A denied launch of an app that logs no status is still a failure, as
+  # any launch of an app that never finishes is, and it carries the denial.
+  def test_ios_launch_denied_for_an_app_that_never_ran_fails_with_the_denial
+    ios, out = ios_launching(nil, "denied by service delegate", [])
+
+    error = assert_raises(RuntimeError) { launch(ios, -1) }
+
+    assert_includes error.message, "FfiLibraryPhone did not finish in -1 seconds:\ndenied by service delegate"
+    assert_empty out.string
+  end
+
+  # A launch simctl answered with a process ID reads that process's log, and says nothing of denial.
+  def test_ios_launch_that_simctl_answered_reads_the_process_s_log
+    entries = ["FfiLibraryPhone exited with status 0"]
+    ios, out = ios_launching(4321, nil, entries)
+
+    assert_equal entries, launch(ios, 1).entries
+    assert_equal [4321], ios.pids_read
+    assert_empty out.string
+  end
+
   # On Android the embedding API logs standard error as warnings and
   # standard output as information, as the host logs its status, which
   # logcat -v tag prints before each message, an empty one included.
@@ -981,5 +1017,28 @@ class MobileParityTest < Minitest::Test
     assert_equal "NUL: before\0after", MobileParity.printed("NUL: before\xC0\x80after".b)
     assert_equal "NUL: before\0after", MobileParity.printed("NUL: before␀after", MobileParity::IOS_NUL)
     assert_equal "e\u0301 \u00c0", MobileParity.printed("e\u0301 \u00c0")
+  end
+
+  private def launch(ios, timeout)
+    app = MobileParity::APPS.find { |candidate| candidate.name == "FfiLibraryPhone" }
+    ios.__send__(:launch, "UDID", app, timeout)
+  end
+
+  # An iOS check whose simctl launch gives +pid+ and +refusal+ (as
+  # IOS#launch_app does), and whose log holds +entries+, in place of a
+  # Simulator. Returns it, and what it prints; it keeps the process IDs
+  # it read the log for in pids_read.
+  private def ios_launching(pid, refusal, entries)
+    out = StringIO.new
+    ios = MobileParity::IOS.new(runtimes: "unused", work: "unused", out:)
+    pids = []
+    logged = MobileParity::Logged.new(entries:, output: entries)
+    ios.define_singleton_method(:launch_app) { |*| [pid, refusal] }
+    ios.define_singleton_method(:messages) { |_udid, _since, read_pid, _app| logged.tap { pids << read_pid } }
+    ios.define_singleton_method(:settled_messages) { |*args| ios.__send__(:messages, *args) }
+    ios.define_singleton_method(:diagnosis) { |*| "no diagnosis" }
+    ios.define_singleton_method(:system) { |*| true }
+    ios.define_singleton_method(:pids_read) { pids.uniq }
+    [ios, out]
   end
 end

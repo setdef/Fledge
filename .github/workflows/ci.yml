@@ -939,7 +939,7 @@ jobs:
   # runner's C compiler. test/fixtures/sdl_phone's SDL3 is built with
   # the NDK above and its script, and the check taps the game's screen
   # on each emulator. examples/lota_pop, a Lota game, is
-  # laid out from Lota's gem, compiled with the NDK, CMake and Rice, and
+  # laid out from a clone of Lota, compiled with the NDK, CMake and Rice, and
   # must log its third dot on each emulator. The Android
   # integration tests run here too, the one job with the Android runtime,
   # the NDK, CMake, Rust's Android targets, and an emulator: those that
@@ -1685,7 +1685,7 @@ jobs:
           - os: macos-26
             platform: arm64-darwin
             rust: ""
-            mise: ruby
+            mise: ruby http:cmake http:ccache
     steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1873,25 +1873,53 @@ jobs:
           bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/libui
           bundle exec ruby -I lib exe/fledge build -o dist examples/libui_app
 
-      # examples/lota_pop, Pop, a game written with Lota, whose gem is
-      # not on RubyGems.org: the script takes it from Lota's release,
-      # checked against the SHA-256 it pins, into the project's
-      # vendor/cache. Delivery plays it (.github/scripts/deliver-pop.sh
-      # and deliver-pop.ps1), and a release carries it. Not on
-      # musl Linux (build-musl): Lota publishes no gem for it.
+      # examples/lota_pop, Pop, a game written with Lota, whose Gemfile
+      # takes Lota from a clone of its repository, since Lota publishes
+      # its gems for one Ruby per platform: the script clones Lota at the
+      # commit it pins and builds LÖVE's libraries with Lota's tasks, and
+      # fledge build compiles LÖVE's engine and Lota's extension for the
+      # runtime's Ruby, through ccache, which Lota's extconf.rb hands CMake
+      # as the compilers' launcher. The clone, with those libraries, Lota's
+      # bundle, and ccache's cache are kept between runs, as a developer's
+      # computer keeps them: the clone by the script, which pins Lota's
+      # commit, and ccache's cache, which judges each compile itself, saved
+      # from trunk alone. fledge build compiles in a new folder under
+      # Ruby's temporary folder each time, so ccache takes paths relative
+      # to that (CCACHE_BASEDIR). Delivery plays it
+      # (.github/scripts/deliver-pop.sh and deliver-pop.ps1), and a release
+      # carries it. Not on musl Linux (build-musl): Lota's tasks build
+      # LÖVE's libraries for glibc.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            examples/lota_pop/vendor/lota
+            examples/lota_pop/vendor/bundle
+          key: lota-pop-${{ matrix.platform }}-${{ hashFiles('.github/scripts/lota-pop.sh') }}
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
+          restore-keys: lota-pop-ccache-${{ matrix.platform }}-
+
       - name: Build Pop, a Lota game, for ${{ matrix.platform }}
         shell: bash
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 2G
         run: |
-          case "${{ matrix.platform }}" in
-            x86_64-linux) gem_platform=x86_64-linux-gnu ;;
-            aarch64-linux) gem_platform=aarch64-linux-gnu ;;
-            *) gem_platform=${{ matrix.platform }} ;;
-          esac
-          .github/scripts/lota-pop.sh examples/lota_pop "$gem_platform"
-          bundle exec ruby -I lib exe/fledge build -o dist examples/lota_pop
+          .github/scripts/lota-pop.sh examples/lota_pop
+          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          CCACHE_BASEDIR=$(ruby -rtmpdir -e 'print Dir.tmpdir') bundle exec ruby -I lib exe/fledge build -o dist examples/lota_pop
+          ccache --show-stats
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/trunk'
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
 
       # A Linux build takes the icon sizes a developer has:
       # windowed_app with only three of its PNGs builds, warns, and ships
@@ -2152,7 +2180,7 @@ jobs:
           - os: ubuntu-24.04
             platform: x86_64-linux
             rust: ""
-            mise: ruby
+            mise: ruby http:cmake http:ccache
     steps: *build-steps
 
   build-aarch64-linux:
@@ -2167,7 +2195,7 @@ jobs:
           - os: ubuntu-24.04-arm
             platform: aarch64-linux
             rust: ""
-            mise: ruby
+            mise: ruby http:cmake http:ccache
     steps: *build-steps
 
   build-x64-mingw-ucrt:
@@ -2185,7 +2213,7 @@ jobs:
           - os: windows-latest
             platform: x64-mingw-ucrt
             rust: -x86_64-pc-windows-gnu
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2 http:cmake http:ninja http:ccache
     steps: *build-steps
 
   build-aarch64-mingw-ucrt:
@@ -2210,7 +2238,7 @@ jobs:
           - os: windows-11-arm
             platform: aarch64-mingw-ucrt
             rust: ""
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2 http:cmake http:ninja http:ccache
     steps: *build-steps
 
   # musl Linux's apps, built in Alpine with Ruby, as a developer

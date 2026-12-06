@@ -50,11 +50,12 @@ class BuiltAppTest < Minitest::Test
     "Hello from Ruby 4.1.0 on #{expected_platform}\n"
   end
 
-  # RUBY_PLATFORM as the runtime's Ruby reports it, which
-  # runtime/licenses.yml's platforms give: a macOS build carries the
-  # Darwin version of the macOS it was built on.
+  # RUBY_PLATFORM as the runtime's Ruby reports it: the architecture its
+  # rbconfig.rb records. A macOS runtime carries the Darwin version of the
+  # Mac that built it (arm64-darwin27 from macOS 27), so no map of
+  # platforms can say it for every Mac.
   def expected_platform
-    YAML.safe_load_file(File.expand_path("../../runtime/licenses.yml", __dir__)).dig("platforms", @platform.name, "arch")
+    Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).arch
   end
 
   # What test/fixtures/my_cool_app prints: the versions of i18n and sqlite3 its

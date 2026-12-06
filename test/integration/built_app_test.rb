@@ -1022,19 +1022,67 @@ class BuiltAppTest < Minitest::Test
   # as that version, and the app's own Bundler then starts the app. A
   # runtime read as plain 4.1.0 would build an app its Bundler refuses.
   def test_an_app_whose_gemfile_names_the_runtimes_ruby_by_its_ruby_version_file_starts
-    version = Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).ruby_version
     Dir.mktmpdir do |dir|
-      project = File.join(dir, "named_ruby")
-      FileUtils.mkdir_p(project)
-      File.write(File.join(project, ".ruby-version"), "#{version.sub(/\A(\d+\.\d+\.\d+)\./, '\1-')}\n")
-      File.write(File.join(project, "Gemfile"), "ruby file: \".ruby-version\"\n")
-      File.write(File.join(project, "Gemfile.lock"), "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n\nRUBY VERSION\n  ruby #{version}\n")
-      File.write(File.join(project, "main.rb"), "puts Gem.ruby_version\n")
-
-      out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, project))
+      version = runtime_ruby_version
+      out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, named_ruby_project(dir, version)))
 
       assert_equal ["#{version}\n", "", 0], [out, err, status.exitstatus]
     end
+  end
+
+  # Windows' Ruby takes its locale from the console's code page, and where
+  # the process has no console, as under a CI runner's shell, from the
+  # ANSI code page, which both launchers' manifests make UTF-8. Under
+  # UTF-8, Ruby kept the $LOAD_PATH entries it makes itself with no
+  # encoding, and Bundler, setting up an app unpacked under "Ünïcödé 日本",
+  # stopped with "incompatible character encodings: UTF-8 and BINARY"
+  # (Bundler::SharedHelpers#clean_load_path), which a console on code
+  # page 437 hid.
+  def test_a_bundler_app_unpacked_outside_ascii_starts_under_a_utf8_console_code_page
+    skip "console code pages are Windows'" unless @platform.windows?
+
+    Dir.mktmpdir do |dir|
+      version = runtime_ruby_version
+      program = build_and_unpack(dir, named_ruby_project(dir, version))
+
+      out, err, status = under_code_page(65_001) { run_app({ "HOME" => dir }, program) }
+
+      assert_equal ["#{version}\n", "", 0], [out, err, status.exitstatus]
+    end
+  end
+
+  def runtime_ruby_version
+    Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).ruby_version
+  end
+
+  # A project whose Gemfile has no gems and asks for the Ruby the app runs
+  # on by its .ruby-version, written into +dir+.
+  def named_ruby_project(dir, version)
+    project = File.join(dir, "named_ruby")
+    FileUtils.mkdir_p(project)
+    File.write(File.join(project, ".ruby-version"), "#{version.sub(/\A(\d+\.\d+\.\d+)\./, '\1-')}\n")
+    File.write(File.join(project, "Gemfile"), "ruby file: \".ruby-version\"\n")
+    File.write(File.join(project, "Gemfile.lock"), "GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n\nRUBY VERSION\n  ruby #{version}\n")
+    File.write(File.join(project, "main.rb"), "puts Gem.ruby_version\n")
+    project
+  end
+
+  # Runs the block with this process's console on code page +code_page+,
+  # where the app's Ruby reads its locale from, and puts the console's
+  # code page back after. Windows' chcp sets it. Where this process has
+  # no console, chcp does nothing and the app's Ruby reads the ANSI code
+  # page, which is UTF-8 as well.
+  def under_code_page(code_page)
+    before = chcp
+    chcp(code_page)
+    yield
+  ensure
+    chcp(before) if before
+  end
+
+  def chcp(code_page = nil)
+    out, = Open3.capture2e(File.join(ENV.fetch("SystemRoot", "C:\\Windows"), "System32", "chcp.com"), *code_page&.to_s)
+    out[/Active code page: (\d+)/, 1]&.to_i
   end
 
   # Bundler raises when it cannot set up the app's gems, here because the

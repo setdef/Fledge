@@ -142,6 +142,26 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     assert_equal ["data/table.txt"], Fledge::NativeBuild::BuiltFiles.of(package, copy).map(&:path)
   end
 
+  # The wrappers of a path gem's executables need what gem build packs,
+  # the files its gemspec lists, so that a project that is itself a gem
+  # does not have the rest of its folder copied for them.
+  def test_a_path_gems_listed_copy_holds_only_what_its_gemspec_lists
+    source = File.join(@dir, "tool")
+    FileUtils.mkdir_p(File.join(source, "lib"))
+    FileUtils.mkdir_p(File.join(source, "vendor/bundle"))
+    File.write(File.join(source, "lib/tool.rb"), "")
+    File.write(File.join(source, "vendor/bundle/big.so"), "installed gems")
+    File.write(File.join(source, "tool.gemspec"), "Gem::Specification.new { |s| s.name = 'tool'; s.version = '1.0'; s.summary = 'x'; " \
+      "s.authors = ['x']; s.files = ['lib/tool.rb', 'tool.gemspec', 'missing.rb'] }\n")
+    package = Fledge::PathPackage.new(Fledge::PathGem.new(name: "tool", version: "1.0", folder: source, app_path: "vendor/cache/tool",
+      glob: "{,*,*/*}.gemspec", inside: false))
+
+    copy = package.copy_listed_to(File.join(@dir, "listed"))
+
+    assert_equal ["lib/tool.rb", "tool.gemspec"], Dir.glob("**/*", base: copy).reject { |path| File.directory?(File.join(copy, path)) }.sort
+    assert_includes File.read(File.join(copy, "tool.gemspec")), "# stub: tool 1.0"
+  end
+
   # The compiled gem holds all of it, and the linkage check, which reads
   # its gem files, reads only what Ruby may load.
   def test_a_compiled_gem_holds_what_the_build_left_and_gives_the_linkage_check_what_ruby_loads

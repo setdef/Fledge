@@ -247,18 +247,18 @@ class ParityTest < Minitest::Test
       :justified?
   end
 
-  # rv-ruby has no RubyGems defaults file, nor has the Ruby Fledge builds,
-  # so on macOS, Linux, and x64 Windows only the app loads Fledge's;
-  # RubyInstaller has one at the same path, and on Windows on ARM64 both
-  # load what RubyInstaller's start-up loads, so none of it may differ
-  # there.
+  # The Ruby Fledge builds has no RubyGems defaults file, so on every
+  # desktop only the app loads Fledge's; a Ruby that has one at the same
+  # path, as RubyInstaller's does, loads it on both sides, so none of it
+  # may differ there. The RubyInstaller files and constants below are
+  # such differences wherever they appear.
   def test_a_justification_holds_only_on_its_platforms
     defaults = { "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb"] }
     none = { "$LOADED_FEATURES" => [] }
 
     assert_predicate Parity::Reports.compare(none, defaults, platform: "x86_64-linux").first, :justified?
     assert_predicate Parity::Reports.compare(none, defaults, platform: "x64-mingw-ucrt").first, :justified?
-    refute_predicate Parity::Reports.compare(none, defaults, platform: "aarch64-mingw-ucrt").first, :justified?
+    assert_predicate Parity::Reports.compare(none, defaults, platform: "aarch64-mingw-ucrt").first, :justified?
     installer_files = [
       "site_ruby/4.0.0/ruby_installer/runtime.rb",
       "site_ruby/4.0.0/ruby_installer/runtime/msys2_installation.rb",

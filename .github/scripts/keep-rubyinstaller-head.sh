@@ -33,8 +33,8 @@
 #                           4.1.0-rc2 4.1.0
 #   KEEP_RUBY_RELEASES_URL  https://cache.ruby-lang.org/pub/ruby/4.1
 #   KEEP_HEAD_URL           RubyInstaller's rubyinstaller-head downloads
-#   KEEP_SOURCES            runtime/sources.yml, whose Windows pins name
-#                           the signing key
+#   KEEP_SOURCES            runtime/sources.yml, whose rubyinstaller-head
+#                           pin names the signing key
 #   GITHUB_API_URL          https://api.github.com
 #   GITHUB_REPOSITORY       setdef/Fledge, where the pre-releases go
 #   GITHUB_SHA              the commit the pre-release's tag names:
@@ -72,15 +72,11 @@ sha256() {
   if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
 
-# The signing key every Windows pin of a RubyInstaller archive names,
-# which must be one key. A platform whose pin builds Ruby from source
-# names none.
+# The key RubyInstaller signs its archives with, which runtime/sources.yml
+# pins as rubyinstaller-head's, the build mise.toml installs on Windows.
 read -r key_url key_sha256 fingerprint < <(ruby -ryaml -e '
-  platforms = YAML.safe_load_file(ARGV[0], aliases: true).dig("ruby", "platforms")
-  keys = %w[x64-mingw-ucrt aarch64-mingw-ucrt].filter_map { |platform| platforms.dig(platform, "signature", "key") }
-  abort "#{ARGV[0]} pins no signing key for RubyInstaller" if keys.empty?
-  abort "#{ARGV[0]} pins two signing keys for RubyInstaller" unless keys.map { |key| key.slice("url", "sha256", "fingerprint") }.uniq.size == 1
-  puts keys[0].values_at("url", "sha256", "fingerprint").join(" ")
+  key = YAML.safe_load_file(ARGV[0], aliases: true).dig("rubyinstaller-head", "key") or abort "#{ARGV[0]} pins no signing key for RubyInstaller"
+  puts key.values_at("url", "sha256", "fingerprint").join(" ")
 ' "$sources")
 [ -n "$fingerprint" ] || fail "no signing key in $sources"
 

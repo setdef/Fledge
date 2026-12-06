@@ -69,7 +69,7 @@ on:
     # several macOS and Windows runners, and a branch's run is started on
     # purpose (gh workflow run ci.yml --ref BRANCH), as pin-watch.yml and
     # cut.yml start theirs.
-    branches: [trunk]
+    branches: [trunk, probe/pop-lota-source]
   pull_request:
   # pin-watch.yml starts a run on the branch pin-move to prove a move of
   # the pins, and on trunk after it lands a move rebased there, since a

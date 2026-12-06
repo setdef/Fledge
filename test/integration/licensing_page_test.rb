@@ -3,6 +3,7 @@
 require_relative "../test_helper"
 require_relative "../support/binaries"
 require_relative "../support/ca_bundles"
+require_relative "../support/ruby_source_pin"
 require_relative "../../tasks/licensing_page"
 
 # The licensing page from runtime archives for all nine platforms, small
@@ -32,7 +33,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
 
   # A macOS runtime's launcher or bin/ruby, with +more+ in it.
   def darwin_binary(more)
-    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "2d08b5f42f #{rust('arm64-darwin')}#{more}")
+    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{rust('arm64-darwin')}#{more}")
   end
 
   # The revision of Ruby's master the musl runtimes' Ruby is built from,
@@ -77,7 +78,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     Dir.mktmpdir do |directory|
       runtime(directory, "arm64-darwin", unix(method(:darwin_binary), certificates("arm64-darwin")))
       %w[x86_64-linux aarch64-linux].each do |platform|
-        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "2d08b5f42f #{rust(platform)} GCC: (#{more}") }
+        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust(platform)} GCC: (#{more}") }
         runtime(directory, platform, unix(elf, certificates(platform)).merge(
           "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
           "notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz" => "pretend libxcrypt",

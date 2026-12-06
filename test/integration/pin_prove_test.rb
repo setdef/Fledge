@@ -48,6 +48,35 @@ class PinProveTest < Minitest::Test
     assert_equal "changed", result[:trunk_version]
   end
 
+  # What trunk gained while the move was proved can change what the move
+  # writes (a new entry in a file the move edits), and a rebase replays
+  # the old diff over it. The script makes the move again on trunk's tip
+  # and lands the rebased commit only when that leaves exactly the tree
+  # the commit has: the run of ci.yml proved the old diff, so a result
+  # that differs from it is for the next run of the watch to prove.
+  def test_a_move_whose_rerun_on_trunk_changes_a_file_is_not_landed
+    result = prove(trunk_run: "completed success", drift: true)
+
+    assert_equal 0, result[:status], result[:stderr]
+    assert_includes result[:output], "proven=true"
+    assert_includes result[:summary], "zlib"
+    assert_includes result[:summary], "version"
+    assert_includes result[:summary], "Not landed"
+    assert_includes result[:stdout], "::warning::"
+    refute_match(/^(release|landed)=/, result[:output])
+    assert_equal "base", result[:trunk_version]
+  end
+
+  def test_a_move_that_cannot_be_made_again_on_trunk_is_not_landed
+    result = prove(trunk_run: "completed success", recheck_fails: true)
+
+    assert_equal 0, result[:status], result[:stderr]
+    assert_includes result[:summary], "zlib"
+    assert_includes result[:summary], "Not landed"
+    refute_match(/^(release|landed)=/, result[:output])
+    assert_equal "base", result[:trunk_version]
+  end
+
   def test_a_red_proof_fails_the_job_and_lands_nothing
     result = prove(branch_run: "completed failure", trunk_run: "completed success")
 
@@ -239,7 +268,7 @@ class PinProveTest < Minitest::Test
     none: "[]",
   }.freeze
 
-  private def prove(trunk_run: "completed success", branch_run: "completed success", trunk_list: :own, branch_list: :own, causes: [:real], trunk_causes: [:real], others: [])
+  private def prove(trunk_run: "completed success", branch_run: "completed success", trunk_list: :own, branch_list: :own, causes: [:real], trunk_causes: [:real], others: [], drift: false, recheck_fails: false)
     Dir.mktmpdir do |dir|
       work = File.join(dir, "work")
       checkout = File.join(dir, "checkout")
@@ -249,6 +278,8 @@ class PinProveTest < Minitest::Test
       write_shims(bin, dir, work)
       server = github({ 1 => [branch_run, causes, "pin-move"], 2 => [trunk_run, trunk_causes, "trunk"] }, dir)
       others.each { |number| FileUtils.touch(File.join(dir, "other-#{number}")) }
+      FileUtils.touch(File.join(dir, "drift")) if drift
+      FileUtils.touch(File.join(dir, "recheck-fails")) if recheck_fails
       { 1 => branch_list, 2 => trunk_list }.each { |number, kind| File.binwrite(File.join(dir, "list-#{number}.json"), RUN_LISTS.fetch(kind).gsub("%d", number.to_s)) }
       env = {
         "PATH" => "#{bin}:#{ENV.fetch('PATH')}",
@@ -378,7 +409,10 @@ class PinProveTest < Minitest::Test
   private def write_shims(bin, dir, work)
     shim(bin, "ruby", <<~SH)
       if [ "$1" = tasks/runnerless_runs.rb ]; then shift; exec #{RbConfig.ruby} #{TASK} "$@"; fi
+      # Trunk's tip has the file other, which the base the move was first made on lacks.
+      if [ -e other ] && [ -e #{dir}/recheck-fails ]; then echo "failed   zlib 1 -> 2: the digest could not be read"; exit 1; fi
       echo changed > version
+      if [ -e other ] && [ -e #{dir}/drift ]; then echo "changed for what landed" > version; fi
       printf 'chore: move zlib\\n' > "$4"
       echo "moved zlib"
     SH

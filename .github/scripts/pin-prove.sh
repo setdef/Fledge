@@ -6,9 +6,13 @@
 # pushes it to the branch pin-move, which only this script writes. It then
 # starts a full run of ci.yml on that branch, waits for it, and deletes the
 # branch. Green, it puts the move on trunk: as it is when trunk has not moved,
-# and rebased onto trunk otherwise, when that rebases cleanly, with a run of
+# and rebased onto trunk otherwise, when that rebases cleanly and making
+# the move again on trunk's tip leaves exactly the rebased tree, with a run of
 # ci.yml started on trunk to judge the two together, since a push made with
-# the workflow's token starts none.
+# the workflow's token starts none. When making the move again changes a
+# file, or fails, nothing lands: the summary lists the pins and the files,
+# the job ends as if it were green, and the next run of the watch moves and
+# proves the pin on trunk as it stands then.
 #
 #   .github/scripts/pin-prove.sh REPORT [NAME]
 #
@@ -111,6 +115,29 @@ settle() {
       --jq '.status + " " + (.conclusion // "-") + " " + (.attempt | tostring)') || attempt=0
     { [ "$state" = completed ] && [ "$attempt" -ge "$1" ]; } || sleep "$run_seconds"
   done
+}
+
+# Makes the move again on trunk's tip (FETCH_HEAD), the way the proof's move was
+# made, and compares the result with the tree of commit $1, the proven
+# move rebased onto that tip. Returns 0 when the two trees are the same.
+# Otherwise it leaves the paths that differ in drift, or nothing when
+# the move could not be made again, and says why in tmp/pin-recheck.txt.
+# It leaves HEAD at $1.
+recheck() {
+  local again=0
+  git checkout --quiet --detach FETCH_HEAD
+  ruby tasks/pin_move.rb "${args[@]}" >tmp/pin-recheck.txt 2>&1 || again=$?
+  bundle exec rake licensing
+  git add --all
+  drift=$(git diff --cached --name-only "$1")
+  git reset --quiet --hard "$1"
+  # A move that failed wrote nothing, so the tree differs from the
+  # commit's by the whole move: that difference says nothing.
+  if [ "$again" -ne 0 ]; then
+    drift=
+    return 1
+  fi
+  [ -z "$drift" ]
 }
 
 # Asks tasks/runnerless_runs.rb whether the red run's only red jobs are
@@ -253,6 +280,30 @@ for _ in 1 2 3; do
   if [ -n "$(git status --porcelain)" ]; then
     git add --all
     git "${bot[@]}" commit --quiet --amend --no-edit
+  fi
+  # The proof was of the diff as computed on the older trunk. What
+  # trunk gained meanwhile can change what the move writes, which the
+  # rebase does not see, so the move lands only when making it again on
+  # trunk's tip leaves exactly this tree. Otherwise nothing lands, and
+  # the next run of the watch moves and proves the pin on trunk as it
+  # stands then.
+  if ! recheck "$(git rev-parse HEAD)"; then
+    pins=${moved//$'\n'/, }
+    if [ -n "$drift" ]; then
+      why="making the move again on trunk's tip changes ${drift//$'\n'/, }, which the proof did not see"
+    else
+      why="the move could not be made again on trunk's tip"
+    fi
+    echo "::warning::The proven move of $pins was not landed: $why"
+    {
+      echo "Not landed: the move of $pins passed its proof, yet $why. The next run of the watch moves and proves it on trunk as it stands then."
+      if [ -z "$drift" ]; then
+        echo '```'
+        cat tmp/pin-recheck.txt
+        echo '```'
+      fi
+    } | tee -a "$summary"
+    exit "$moving"
   fi
   if git push --quiet origin HEAD:refs/heads/trunk; then
     landed=$(git rev-parse HEAD)

@@ -36,6 +36,11 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{rust('arm64-darwin')}#{more}")
   end
 
+  # The revision of Ruby's master the musl runtimes' Ruby is built from,
+  # which the license audit looks for in their programs.
+  MUSL_REVISION = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby-musl" }
+    .fetch("embedded").first.fetch("evidence")
+
   def runtime(directory, platform, files)
     top = "fledge-runtime-0.0.0-#{platform}"
     FakeRuntime.pack(File.join(directory, "#{top}.tar.gz"), top, files.map { |path, bytes| Fledge::Entry.file(path, bytes) })
@@ -82,7 +87,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
       end
       %w[x86_64-linux-musl aarch64-linux-musl].each do |platform|
         runtime(directory, platform, unix(lambda do |more|
-          Binaries.elf(needed: %w[libc.so], payload: "#{RubySourcePin.revision} /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/ GCC: (Alpine 15.2.0) 15.2.0#{more}")
+          Binaries.elf(needed: %w[libc.so], payload: "#{MUSL_REVISION} /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/ GCC: (Alpine 15.2.0) 15.2.0#{more}")
         end, CaBundles.curl))
       end
       %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|

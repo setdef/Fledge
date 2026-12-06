@@ -10,7 +10,8 @@
 # the move again on trunk's tip leaves exactly the rebased tree, with a run of
 # ci.yml started on trunk to judge the two together, since a push made with
 # the workflow's token starts none. When making the move again changes a
-# file, or fails, nothing lands: the summary lists the pins and the files,
+# file, or ends with another status than the first move did, or moves other
+# pins, nothing lands: the summary lists the pins and the files,
 # the job ends as if it were green, and the next run of the watch moves and
 # proves the pin on trunk as it stands then.
 #

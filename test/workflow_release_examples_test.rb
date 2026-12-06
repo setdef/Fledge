@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require "yaml"
+require_relative "../tasks/release_examples"
 
 # The workflows that carry the example apps into a release: ci.yml's jobs stage
 # each platform's examples, release.yml checks and attaches them, and
@@ -10,7 +11,7 @@ class WorkflowReleaseExamplesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
   def test_every_desktop_build_job_stages_its_examples_and_uploads_them_by_platform
-    builds = jobs("ci.yml").select { |name, _| name.start_with?("build-") }
+    builds = jobs("ci.yml").select { |name, _| name.start_with?("build-") && !name.start_with?("build-pop-") }
 
     assert_equal 7, builds.values.sum { |job| (job.dig("strategy", "matrix", "include") || []).size }
     builds.each do |name, job|
@@ -22,16 +23,50 @@ class WorkflowReleaseExamplesTest < Minitest::Test
     end
   end
 
+  # Pop, built apart from the Build jobs because its engine takes long to
+  # compile, stages and uploads what only it makes, on each platform that
+  # carries it, and every platform whose Build job does not make Pop is a
+  # platform that has no Pop job.
+  def test_pop_is_built_staged_and_uploaded_by_a_job_of_its_own_on_each_platform_that_carries_it
+    pops = jobs("ci.yml").select { |name, _| name.start_with?("build-pop-") }
+    platforms = pops.values.flat_map { |job| job.dig("strategy", "matrix", "include").map { |leg| leg["platform"] } }
+
+    assert_equal ReleaseExamples::OWN_JOB, %w[lota_pop]
+    assert_equal %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin x64-mingw-ucrt x86_64-linux], platforms.sort
+    assert_equal platforms.sort, Fledge::Platform.names.reject { |name| ReleaseExamples::NOT_BUILT_ON.fetch("lota_pop").include?(name) }.sort
+    pops.each do |name, job|
+      assert(runs(job).any? { |run| run.include?("fledge build -o dist examples/lota_pop") }, "#{name} does not build Pop")
+      assert(runs(job).any? { |run| run.include?("release_examples.rb stage-own-job") }, "#{name} does not stage Pop")
+      refute(runs(job).any? { |run| run.include?("release_examples.rb stage-desktop") }, "#{name} stages the Build job's examples")
+      assert_includes uploads(job).map { |with| with["name"] }, "apps-pop-${{ matrix.platform }}"
+      assert_includes uploads(job).map { |with| with["name"] }, "example-pop-${{ matrix.platform }}"
+    end
+  end
+
+  # Delivery plays Pop from the artifact Pop's job uploads, and starts
+  # only once that job has finished.
+  def test_each_delivery_job_that_plays_pop_waits_for_pops_job_and_downloads_its_apps
+    %w[arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].zip(
+      %w[delivery-games-arm64-darwin delivery-games-x86_64-linux delivery-games-aarch64-linux delivery-windows-x64-mingw-ucrt delivery-windows-aarch64-mingw-ucrt]
+    ).each do |platform, name|
+      job = jobs("ci.yml").fetch(name)
+
+      assert_includes Array(job["needs"]), "build-pop-#{platform}", "#{name} does not wait for Pop's job"
+      assert(job.fetch("steps").any? { |step| step.dig("with", "name") == "apps-pop-${{ matrix.platform }}" }, "#{name} does not download Pop's apps")
+    end
+  end
+
   # A release carries Focus Timer and Pop (issue 154), so the Build job
-  # leaves each in dist, where Delivery and the staging read it, and a
-  # Delivery job runs each on every platform that carries it. Focus
-  # Timer's x64 Windows app carries Microsoft's Visual C++ runtime, so
-  # that build stays outside dist.
+  # leaves Focus Timer in dist, Pop's job leaves Pop in the dist of that job, where
+  # Delivery and the staging read them, and a Delivery job runs each on
+  # every platform that carries it. Focus Timer's x64 Windows app
+  # carries Microsoft's Visual C++ runtime, so that build stays outside
+  # dist.
   def test_focus_timer_and_pop_are_built_into_dist_and_delivered_on_every_platform_that_carries_them
     steps = jobs("ci.yml").fetch("build-arm64-darwin").fetch("steps").filter_map { |step| step["run"] }.join("\n")
 
     assert_includes steps, "fledge build -o dist examples/libui_app"
-    assert_includes steps, "fledge build -o dist examples/lota_pop"
+    refute_includes steps, "examples/lota_pop", "Pop has a job of its own"
     refute_match(/libui-example|lota-pop"/, steps)
     windows = jobs("ci.yml").fetch("build-x64-mingw-ucrt").fetch("steps").filter_map { |step| step["run"] }.join("\n")
     assert_includes windows, 'fledge build -o "$(cygpath -w "$probe")" examples/libui_app'

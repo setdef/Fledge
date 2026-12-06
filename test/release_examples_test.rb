@@ -92,9 +92,34 @@ class ReleaseExamplesTest < Minitest::Test
 
       staged = ReleaseExamples.stage_desktop(dist, File.join(dir, "out"), platform: "x64-mingw-ucrt", version: VERSION)
 
-      assert_equal ReleaseExamples.desktop("x64-mingw-ucrt", version: VERSION).map(&:last), staged
+      assert_equal ReleaseExamples.desktop("x64-mingw-ucrt", version: VERSION, folders: ReleaseExamples::DESKTOP - ReleaseExamples::OWN_JOB).map(&:last), staged
       assert_equal staged.sort, Dir.children(File.join(dir, "out")).sort
       assert_equal "Hello-x64-mingw-ucrt.zip", File.read(File.join(dir, "out", "fledge-example-hello-1.2.3-x64-mingw-ucrt.zip"))
+    end
+  end
+
+  # Pop's job makes Pop alone, and the Build job makes the rest: each
+  # stages only its own, and the two together are every desktop example.
+  def test_an_example_built_in_a_job_of_its_own_is_staged_by_that_job_alone
+    in_tmp do |dir|
+      everything = ReleaseExamples.desktop("x64-mingw-ucrt", version: VERSION)
+      dist = populate(dir, "dist", everything.map(&:first))
+
+      rest = ReleaseExamples.stage_desktop(dist, File.join(dir, "rest"), platform: "x64-mingw-ucrt", version: VERSION)
+      own = ReleaseExamples.stage_own_job(dist, File.join(dir, "own"), platform: "x64-mingw-ucrt", version: VERSION)
+
+      assert_equal %w[fledge-example-pop-1.2.3-x64-mingw-ucrt.zip fledge-example-pop-1.2.3-x64-mingw-ucrt-setup.exe], own
+      assert_equal everything.map(&:last).sort, (rest + own).sort
+      assert_empty rest.grep(/-pop-/)
+    end
+  end
+
+  def test_what_a_job_of_its_own_built_is_staged_without_any_other_example_in_dist
+    in_tmp do |dir|
+      dist = populate(dir, "dist", ["Pop-x64-mingw-ucrt.zip", "Pop-x64-mingw-ucrt-setup.exe"])
+
+      assert_equal 2, ReleaseExamples.stage_own_job(dist, File.join(dir, "out"), platform: "x64-mingw-ucrt", version: VERSION).size
+      assert_raises(ReleaseExamples::Mismatch) { ReleaseExamples.stage_desktop(dist, File.join(dir, "rest"), platform: "x64-mingw-ucrt", version: VERSION) }
     end
   end
 

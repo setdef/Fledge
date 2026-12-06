@@ -12,6 +12,7 @@ require_relative "mobile_parity"
 # commit, and attaches them.
 #
 #   ruby tasks/release_examples.rb stage-desktop DIST OUT PLATFORM
+#   ruby tasks/release_examples.rb stage-own-job DIST OUT PLATFORM
 #   ruby tasks/release_examples.rb stage-android APKS OUT
 #   ruby tasks/release_examples.rb stage-ios PROJECTS OUT
 #   ruby tasks/release_examples.rb check FOLDER
@@ -41,6 +42,11 @@ module ReleaseExamples
   # +dist+ of its job.
   DESKTOP = %w[hello file_drop markdown_to_html lectern basket libui_app lota_pop].freeze
 
+  # The folders of DESKTOP that ci.yml builds in a job of their own, with
+  # an artifact of their own, so that the slow build of one example does
+  # not hold up the Build job that makes every other.
+  OWN_JOB = %w[lota_pop].freeze
+
   # The platforms no Build job builds an example for, by folder.
   # Basket's Ruby draws its window with GTK 4 and libadwaita on Linux,
   # which musl Linux's job does not build it for (ci.yml's Build (musl)
@@ -67,10 +73,11 @@ module ReleaseExamples
   # The files of the desktop examples on +platform+, each as the pair of
   # the name CI's Build job leaves it under in +dist+ and the name the
   # release gives it: an archive, and every installer the example's
-  # <tt>fledge.kdl</tt> lists for the platform (Fledge::Installers).
-  def self.desktop(platform, version: Fledge::VERSION, root: ROOT)
+  # <tt>fledge.kdl</tt> lists for the platform (Fledge::Installers). Of
+  # the +folders+ given, every one of DESKTOP by default.
+  def self.desktop(platform, version: Fledge::VERSION, root: ROOT, folders: DESKTOP)
     platform = Fledge::Platform.find(platform)
-    carried = DESKTOP.reject { |folder| NOT_BUILT_ON.fetch(folder, []).include?(platform.name) || LEFT_OUT.fetch(folder, {}).key?(platform.name) }
+    carried = folders.reject { |folder| NOT_BUILT_ON.fetch(folder, []).include?(platform.name) || LEFT_OUT.fetch(folder, {}).key?(platform.name) }
     carried.flat_map do |folder|
       app = Fledge::App.at(File.join(root, "examples", folder))
       base = "#{app.name}-#{platform.name}"
@@ -105,10 +112,22 @@ module ReleaseExamples
   end
 
   # Copies from +dist+ into +out+, under the release's names, every file
-  # of the desktop examples on +platform+. Raises Mismatch, and copies
-  # nothing, when +dist+ lacks one.
+  # of the desktop examples on +platform+ that the Build job makes, which
+  # is every one but OWN_JOB's. Raises Mismatch, and copies nothing, when
+  # +dist+ lacks one.
   def self.stage_desktop(dist, out, platform:, version: Fledge::VERSION, root: ROOT)
-    files = desktop(platform, version:, root:)
+    stage(dist, out, desktop(platform, version:, root:, folders: DESKTOP - OWN_JOB), platform)
+  end
+
+  # Copies from +dist+ into +out+, as stage_desktop does, every file of the
+  # examples of OWN_JOB on +platform+, which their own job makes.
+  def self.stage_own_job(dist, out, platform:, version: Fledge::VERSION, root: ROOT)
+    stage(dist, out, desktop(platform, version:, root:, folders: OWN_JOB), platform)
+  end
+
+  # Copies the +files+, pairs of the name in +dist+ and the name in
+  # +out+, and returns the names in +out+.
+  def self.stage(dist, out, files, platform)
     missing = files.map(&:first).reject { |file| File.file?(File.join(dist, file)) }
     raise Mismatch, "#{dist} lacks the examples' files for #{platform}: #{missing.join(', ')}" unless missing.empty?
 
@@ -116,6 +135,7 @@ module ReleaseExamples
     files.each { |file, asset| FileUtils.cp(File.join(dist, file), File.join(out, asset)) }
     files.map(&:last)
   end
+  private_class_method :stage
 
   # Copies from +apks+ into +out+ the debug APK of each phone example,
   # which CI's Android job names after the app's identifier
@@ -168,13 +188,14 @@ if $PROGRAM_NAME == __FILE__
   begin
     case command
     when "stage-desktop" then puts ReleaseExamples.stage_desktop(args.fetch(0), args.fetch(1), platform: args.fetch(2))
+    when "stage-own-job" then puts ReleaseExamples.stage_own_job(args.fetch(0), args.fetch(1), platform: args.fetch(2))
     when "stage-android" then puts ReleaseExamples.stage_android(args.fetch(0), args.fetch(1))
     when "stage-ios" then puts ReleaseExamples.stage_ios(args.fetch(0), args.fetch(1))
     when "check"
       ReleaseExamples.check(args.fetch(0))
       puts Dir.children(args.fetch(0)).sort
     when "names" then puts ReleaseExamples.assets
-    else abort "usage: release_examples.rb stage-desktop DIST OUT PLATFORM | stage-android APKS OUT | stage-ios PROJECTS OUT | check FOLDER | names"
+    else abort "usage: release_examples.rb stage-desktop DIST OUT PLATFORM | stage-own-job DIST OUT PLATFORM | stage-android APKS OUT | stage-ios PROJECTS OUT | check FOLDER | names"
     end
   rescue ReleaseExamples::Mismatch => e
     abort "error: #{e.message}"

@@ -41,7 +41,7 @@ class WorkflowRetentionTest < Minitest::Test
     end
     released = uploads.select { |name, _| RELEASED.keys.any? { |prefix| name.start_with?(prefix) } }
 
-    assert_equal %w[example-${{ example-android example-ios runtime-${{].sort, released.map(&:first).map { |name| name.sub(/\$\{\{.*\z/, "${{") }.uniq.sort
+    assert_equal %w[example-${{ example-android example-ios example-pop-${{ runtime-${{].sort, released.map(&:first).map { |name| name.sub(/\$\{\{.*\z/, "${{") }.uniq.sort
     released.each { |name, days| assert_equal 90, days, "#{name}, which release.yml reads, is kept #{days.inspect} days" }
   end
 

@@ -766,7 +766,7 @@ class MobileParityTest < Minitest::Test
     running = ["Pop: 1 dot, 0 popped", "Pop: 2 dots, 0 popped", "Pop: 3 dots, 0 popped"]
 
     assert_equal "examples/lota_pop", app.path
-    assert_equal [".github/scripts/lota-pop.sh", "examples/lota_pop"], app.prepare
+    assert_equal [".github/scripts/lota-pop.sh", "examples/lota_pop", "phone"], app.prepare
     assert_equal %w[android], app.phones, "Lota 0.8.0's iOS host does not fit this runtime yet"
     refute_includes MobileParity.apps("ios").map(&:name), "Pop"
     assert parity.check(app, MobileParity::Logged.new(entries: running, output: []), "an emulator")

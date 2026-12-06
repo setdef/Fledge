@@ -939,7 +939,7 @@ jobs:
   # runner's C compiler. test/fixtures/sdl_phone's SDL3 is built with
   # the NDK above and its script, and the check taps the game's screen
   # on each emulator. examples/lota_pop, a Lota game, is
-  # laid out from Lota's gem, compiled with the NDK, CMake and Rice, and
+  # laid out from a clone of Lota, compiled with the NDK, CMake and Rice, and
   # must log its third dot on each emulator. The Android
   # integration tests run here too, the one job with the Android runtime,
   # the NDK, CMake, Rust's Android targets, and an emulator: those that
@@ -2193,16 +2193,24 @@ jobs:
             mise: http:rubyinstaller-head http:msys2-zlib http:msys2
     steps: *build-steps
 
-  # examples/lota_pop, Pop, a game written with Lota, whose gem is not on
-  # RubyGems.org: the script takes it from Lota's release, checked
-  # against the SHA-256 it pins, into the project's vendor/cache. Pop
-  # is a job of its own for each platform, so that its build, which has
-  # to compile an engine, neither holds up nor shares the time limit of
-  # the Build job that makes every other example, and the steps are
-  # written once and shared through a YAML anchor (&pop-steps, *pop-steps).
-  # Delivery plays it (.github/scripts/deliver-pop.sh and
+  # examples/lota_pop, Pop, a game written with Lota, whose Gemfile
+  # takes Lota from a clone of its repository, since Lota publishes
+  # its gems for one Ruby per platform: the script clones Lota at the
+  # commit it pins and builds LÖVE's libraries with Lota's tasks, and
+  # fledge build compiles LÖVE's engine and Lota's extension for the
+  # runtime's Ruby. That compile took from 9 to 22 minutes with empty
+  # caches, so Pop is a job of its own for each platform, with a time
+  # limit set from that, and the Build job that makes every other
+  # example does not wait for it. The steps are written once and shared
+  # through a YAML anchor (&pop-steps, *pop-steps). A job's limit is
+  # 1.6 times the minutes the job needs with empty caches, which is the
+  # time of Pop's step in the Build jobs of CI's run 47685305019 plus
+  # two for setup, rounded up to a multiple of five: x64 Windows
+  # 22 + 2 = 24 (40), ARM64 Windows 16 + 2 = 18 (30), x86_64 Linux
+  # 14 + 2 = 16 (30), aarch64 Linux 11 + 2 = 13 (25), macOS 9 + 2 = 11
+  # (20). Delivery plays it (.github/scripts/deliver-pop.sh and
   # deliver-pop.ps1), and a release carries it. Not on musl Linux
-  # (build-musl): Lota publishes no gem for it.
+  # (build-musl): Lota's tasks build LÖVE's libraries for glibc.
   build-pop-arm64-darwin:
     name: Build Pop (${{ matrix.platform }})
     needs: runtime
@@ -2215,7 +2223,7 @@ jobs:
           # macos-26, the macOS floor (the header).
           - os: macos-26
             platform: arm64-darwin
-            mise: ruby
+            mise: ruby http:cmake http:ccache
     steps: &pop-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -2255,19 +2263,64 @@ jobs:
           .github/scripts/runner-apt-update.sh
           sudo apt-get install -y -qq squashfs-tools=1:4.6.1-1build1
 
+      # Lota's clone with the libraries Lota's tasks build in it, and
+      # Lota's bundle, kept by the hash of the script that pins Lota's
+      # commit, as a developer's computer keeps them. Only trunk's runs
+      # save them, straight after the script, so a build that runs out
+      # of time still leaves them for the next run; the save is skipped
+      # when the script failed, which leaves a clone half built.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: lota
+        with:
+          path: |
+            tmp/lota
+            examples/lota_pop/vendor/bundle
+          key: lota-pop-${{ matrix.platform }}-${{ hashFiles('.github/scripts/lota-pop.sh') }}
+
+      # ccache's cache judges each compile itself, so any earlier run's
+      # is a start; only trunk's runs save one.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
+          restore-keys: lota-pop-ccache-${{ matrix.platform }}-
+
+      - name: Clone Lota and build its libraries
+        shell: bash
+        run: .github/scripts/lota-pop.sh examples/lota_pop
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/trunk' && steps.lota.outputs.cache-hit != 'true'
+        with:
+          path: |
+            tmp/lota
+            examples/lota_pop/vendor/bundle
+          key: lota-pop-${{ matrix.platform }}-${{ hashFiles('.github/scripts/lota-pop.sh') }}
+
+      # fledge build compiles LÖVE's engine and Lota's extension for the
+      # runtime's Ruby, through ccache, which Lota's extconf.rb hands CMake
+      # as the compilers' launcher, in a new folder under Ruby's temporary
+      # folder each time, so ccache takes paths relative to that
+      # (CCACHE_BASEDIR).
       - name: Build Pop, a Lota game, for ${{ matrix.platform }}
         shell: bash
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 2G
         run: |
-          case "${{ matrix.platform }}" in
-            x86_64-linux) gem_platform=x86_64-linux-gnu ;;
-            aarch64-linux) gem_platform=aarch64-linux-gnu ;;
-            *) gem_platform=${{ matrix.platform }} ;;
-          esac
-          .github/scripts/lota-pop.sh examples/lota_pop "$gem_platform"
-          bundle exec ruby -I lib exe/fledge build -o dist examples/lota_pop
+          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          CCACHE_BASEDIR=$(ruby -rtmpdir -e 'print Dir.tmpdir') bundle exec ruby -I lib exe/fledge build -o dist examples/lota_pop
+          ccache --show-stats
+
+      # After a build that failed too, since each compile ccache kept is
+      # right, however the build ended.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && github.ref == 'refs/heads/trunk'
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
 
       - name: Check that no app to upload holds Microsoft's Visual C++ runtime
         if: runner.os == 'Windows'
@@ -2303,56 +2356,56 @@ jobs:
     name: Build Pop (${{ matrix.platform }})
     needs: runtime
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04
             platform: x86_64-linux
-            mise: ruby
+            mise: ruby http:cmake http:ccache
     steps: *pop-steps
 
   build-pop-aarch64-linux:
     name: Build Pop (${{ matrix.platform }})
     needs: runtime
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04-arm
             platform: aarch64-linux
-            mise: ruby
+            mise: ruby http:cmake http:ccache
     steps: *pop-steps
 
   build-pop-x64-mingw-ucrt:
     name: Build Pop (${{ matrix.platform }})
     needs: runtime
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             platform: x64-mingw-ucrt
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2 http:cmake http:ninja http:ccache
     steps: *pop-steps
 
   build-pop-aarch64-mingw-ucrt:
     name: Build Pop (${{ matrix.platform }})
     needs: runtime
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-11-arm
             platform: aarch64-mingw-ucrt
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2 http:cmake http:ninja http:ccache
     steps: *pop-steps
 
   # musl Linux's apps, built in Alpine with Ruby, as a developer

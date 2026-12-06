@@ -247,19 +247,20 @@ class ContributorToolsTest < Minitest::Test
 
   # test/fixtures/cmake_phone's extconf.rb needs CMake 3.21 or later, which
   # a stock Mac or Linux computer lacks and CI's runner images happen to
-  # have. mise installs Kitware's release on both, by its SHA-256, and
-  # puts the folder that holds cmake first on PATH.
-  def test_mise_installs_on_linux_and_macos_the_cmake_cmake_phone_needs
+  # have, and examples/lota_pop's Lota builds with CMake on Windows too.
+  # mise installs Kitware's release on each, by its SHA-256, and puts the
+  # folder that holds cmake first on PATH.
+  def test_mise_installs_on_every_desktop_the_cmake_cmake_phone_and_pop_need
     section = mise_toml[/^\[tools\."http:cmake"\]\n(?:(?!\n\n).)*/m] or flunk "mise.toml pins no CMake"
     version = section[/^version = "(\d+)\.(\d+)\.\d+"$/, 0] or flunk "no version"
     major, minor = section.match(/^version = "(\d+)\.(\d+)\./).captures.map(&:to_i)
 
-    assert_includes section, %(os = ["linux", "macos"])
+    assert_includes section, %(os = ["linux", "macos", "windows"])
     assert_operator([major, minor] <=> [3, 21], :>=, 0, version)
-    %w[linux-x64 linux-arm64 macos-arm64 macos-x64].each do |platform|
+    %w[linux-x64 linux-arm64 macos-arm64 macos-x64 windows-x64 windows-arm64].each do |platform|
       line = section.lines.grep(/^platforms\.#{platform} = /).first or flunk "no CMake for #{platform}"
 
-      assert_match(%r{url = "https://github\.com/Kitware/CMake/releases/download/v[\d.]+/cmake-[\d.]+-[\w.-]+\.tar\.gz"}, line)
+      assert_match(%r{url = "https://github\.com/Kitware/CMake/releases/download/v[\d.]+/cmake-[\d.]+-[\w.-]+\.(?:tar\.gz|zip)"}, line)
       assert_match(/checksum = "sha256:\h{64}"/, line)
       assert_match(%r{bin_path = "(?:bin|CMake\.app/Contents/bin)", strip_components = 1 \}$}, line)
     end

@@ -7,7 +7,16 @@
 
 source "https://rubygems.org"
 
-# Lota is not on RubyGems.org. Each release of github.com/setdef/Lota
-# carries its gems, which a build takes from vendor/cache
-# (README.md, "Get Lota's gems").
-gem "lota", "0.8.0"
+# Lota from a clone of github.com/setdef/Lota at v0.8.0, with the
+# submodules its build needs, which Lota's extension compiles from for
+# whichever Ruby runs the game: Lota publishes its gems for one Ruby per
+# platform, and its source gem cannot build outside a clone
+# (ext/lota/extconf.rb in Lota's repository). The clone is outside the
+# project, as Lota's development guide has a game name its checkout
+# (doc/contributors/development.md in Lota's repository): in Fledge's
+# tmp folder, which .github/scripts/lota-pop.sh lays it out in.
+gem "lota", path: "../../tmp/lota"
+
+# Rice, the C++ library Lota's extension compiles against, at the version
+# Lota's extconf.rb activates.
+gem "rice", "4.12.0"

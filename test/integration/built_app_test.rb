@@ -1036,6 +1036,31 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # Bundler raises when it cannot set up the app's gems, here because the
+  # app's Gemfile has moved past its lockfile, which Bundler, frozen as
+  # the app's .bundle/config makes it, refuses. Under bundle exec, Ruby
+  # reports the error as it reports any it doesn't rescue, and exits with
+  # status 1; so does the app, whichever launcher started it.
+  def test_an_app_whose_bundler_cannot_set_up_its_gems_ends_as_ruby_ends_for_an_error_it_does_not_rescue
+    Dir.mktmpdir do |dir|
+      project = File.join(dir, "moved_on")
+      FileUtils.mkdir_p(project)
+      File.write(File.join(project, "Gemfile"), "source \"https://rubygems.org\"\n")
+      File.write(File.join(project, "Gemfile.lock"), "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n")
+      File.write(File.join(project, "main.rb"), "puts :ran\n")
+      program = build_and_unpack(dir, project)
+      File.write(File.join(File.dirname(program), "app", "Gemfile"), "source \"https://rubygems.org\"\ngem \"rake\"\n")
+
+      out, err, status = run_app({ "HOME" => dir }, program)
+      report = err.gsub("\r\n", "\n")
+
+      assert_equal ["", 1], [out, status.exitstatus], err
+      assert_match(/^.+: The dependencies in your gemfile changed, but the lockfile can't be updated because frozen mode is set \(Bundler::ProductionError\)$/, report)
+      assert_includes report, "You have added to the Gemfile:\n* rake\n"
+      refute_includes report, "could not set up this app's gems"
+    end
+  end
+
   def test_a_gem_shaped_app_without_its_program_exits_with_ex_noinput
     program = File.join(File.realpath(File.dirname(my_cool_app)), "app", "exe", "my_cool_app")
     File.rename(program, "#{program}.away")

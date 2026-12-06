@@ -122,8 +122,10 @@ fledge_ruby_certificates(void)
 
 /*
  * Has Bundler, bundle_bundler's or the runtime's own, set up the gems of
- * bundle_gemfile (the launcher's bundler.c), and returns 0, or prints why
- * it could not and returns -1.
+ * bundle_gemfile (the launcher's bundler.c), and returns 0; or, when
+ * Bundler raised, returns Ruby's state for the error, which
+ * ruby_cleanup reports as Ruby reports an error a program leaves
+ * unrescued; or prints why it could not and returns -1.
  */
 static int
 setup_bundler(void)
@@ -139,8 +141,7 @@ setup_bundler(void)
     if (state == 0) rb_eval_string_protect(require_bundler, &state);
     if (state == 0 && setenv("BUNDLE_GEMFILE", bundle_gemfile, 1) != 0) state = -1;
     if (state == 0) rb_eval_string_protect(bundler_setup, &state);
-    if (state == 0) return 0;
-    rb_set_errinfo(Qnil);
+    if (state >= 0) return state;
     fputs("fledge_ruby_run_app: could not set up this app's gems\n", stderr);
     return -1;
 }
@@ -269,9 +270,16 @@ run_ruby(int argc, char **argv)
     void *node = ruby_options(argc, argv);
     write_lines_as_printed();
     register_extensions();
-    if (ruby_executable_node(node, NULL) &&
-        (put_ruby_on_path() != 0 || (bundle_gemfile != NULL && setup_bundler() != 0))) {
-        int status = ruby_cleanup(FLEDGE_RUBY_SOFTWARE);
+    int state = 0;
+    if (ruby_executable_node(node, NULL)) {
+        if (put_ruby_on_path() != 0) {
+            state = -1;
+        } else if (bundle_gemfile != NULL) {
+            state = setup_bundler();
+        }
+    }
+    if (state != 0) {
+        int status = ruby_cleanup(state > 0 ? state : FLEDGE_RUBY_SOFTWARE);
         fledge_output_drain();
         return status;
     }

@@ -345,9 +345,13 @@ static char app_folder[PATH_MAX];
  * the runtime's own (bundler.c). It is required first, so the environment
  * it records as the one it started from (Bundler.original_env) is the one
  * Ruby booted with, without the launcher's two variables, which
- * bundle_environment then completes with the person's own.
+ * bundle_environment then completes with the person's own. It returns
+ * 0, or Ruby's state for the error Bundler raised, which run_ruby hands
+ * to ruby_cleanup: Ruby then reports it, and ends the program with the
+ * status it gives any error left unrescued, as bundle exec's
+ * -rbundler/setup does (bundler.c).
  */
-static void
+static int
 setup_bundler(void)
 {
     static char gemfile[PATH_MAX];
@@ -372,8 +376,9 @@ setup_bundler(void)
         fail("could not set up Bundler: %s", strerror(errno));
     }
     rb_eval_string_protect(bundler_setup, &state);
-    if (state != 0) fail("could not set up this app's gems");
+    if (state != 0) return state;
     if (unsetenv("BUNDLE_USER_CONFIG") != 0) fail("could not clear the environment: %s", strerror(errno));
+    return 0;
 }
 
 /*
@@ -537,7 +542,8 @@ run_ruby(int argc, char **argv)
         pin_rubygems();
         put_ruby_on_path();
         if (app_config.gemfile != NULL) {
-            setup_bundler();
+            int state = setup_bundler();
+            if (state != 0) return ruby_cleanup(state);
             pin_rubygems();
             bundle_environment();
         }

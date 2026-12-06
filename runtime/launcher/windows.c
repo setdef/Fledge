@@ -466,8 +466,9 @@ restore_environment(void)
 }
 
 /*
- * The five functions Ruby's main.c calls, and the two the launcher calls
- * between ruby_options and ruby_run_node, typed by Ruby's own headers.
+ * The five functions Ruby's main.c calls, and the three the launcher calls
+ * between ruby_options and ruby_run_node, or in their place, typed by
+ * Ruby's own headers.
  */
 static struct {
     __typeof__(ruby_sysinit) *sysinit;
@@ -477,6 +478,7 @@ static struct {
     __typeof__(ruby_executable_node) *executable_node;
     __typeof__(rb_eval_string_protect) *eval_string_protect;
     __typeof__(ruby_run_node) *run_node;
+    __typeof__(ruby_cleanup) *cleanup;
 } ruby_api;
 
 /*
@@ -559,6 +561,7 @@ load_ruby(const wchar_t *folder)
     ruby_api.executable_node = (__typeof__(ruby_api.executable_node))RUBY_FUNCTION(ruby_executable_node);
     ruby_api.eval_string_protect = (__typeof__(ruby_api.eval_string_protect))RUBY_FUNCTION(rb_eval_string_protect);
     ruby_api.run_node = (__typeof__(ruby_api.run_node))RUBY_FUNCTION(ruby_run_node);
+    ruby_api.cleanup = (__typeof__(ruby_api.cleanup))RUBY_FUNCTION(ruby_cleanup);
 }
 
 /*
@@ -795,9 +798,10 @@ find_visual_c_runtime(void)
  * fledge.cfg names, or the runtime's own (bundler.c). It is required
  * first, so the environment it records as the one it started from is the
  * one Ruby booted with, which bundle_environment then completes with the
- * person's own.
+ * person's own. It returns 0, or Ruby's state for the error Bundler
+ * raised, as unix.c does.
  */
-static void
+static int
 setup_bundler(void)
 {
     static char require_bundler[FLEDGE_BUNDLER_CODE_MAX];
@@ -816,11 +820,11 @@ setup_bundler(void)
     set(L"BUNDLE_GEMFILE", gemfile_path);
     set(L"BUNDLE_USER_CONFIG", settings);
     ruby_api.eval_string_protect(bundler_setup, &state);
-    if (state != 0) fail(L"could not set up this app's gems");
-    unset(L"BUNDLE_USER_CONFIG");
+    if (state == 0) unset(L"BUNDLE_USER_CONFIG");
     free(app);
     free(gemfile_path);
     free(settings);
+    return state;
 }
 
 /*
@@ -915,7 +919,8 @@ run_ruby(int argc, char **argv)
         pin_rubygems();
         put_ruby_on_path();
         if (gemfile != NULL) {
-            setup_bundler();
+            int state = setup_bundler();
+            if (state != 0) return ruby_api.cleanup(state);
             pin_rubygems();
             bundle_environment();
         }

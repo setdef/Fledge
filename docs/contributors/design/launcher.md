@@ -23,7 +23,7 @@ Code adapted from Ruby's `main.c` sits between SPDX snippet comments under Ruby'
 
 ## The start sequence
 
-Each step either succeeds or ends the process with a message naming the program and an exit status from `launcher.h`:
+Each step either succeeds or ends the process with a message naming the program and an exit status from `launcher.h`. When Bundler raises in step 8, Ruby reports the error and ends the process, as it does for any error a program doesn't rescue:
 
 1. **Find the app.** The launcher's path, links resolved, is the app's root; its file name (without `.exe`) is the program's name. On macOS and Linux, a root folder named `bin` or `lib` is refused.
 2. **Read `fledge.cfg`.** `fledge_parse_config` takes the top-level keys and the section named for the program, ignoring ASCII case. It refuses an unknown key, a key given twice, a path that could leave the app folder, and a value that isn't the shape its key takes.
@@ -54,7 +54,7 @@ A program that starts `RbConfig.ruby` on its program file, to restart itself or 
 | Status | Name | When |
 | - | - | - |
 | 66 | `FLEDGE_EXIT_NO_APP` | `fledge.cfg` or the program's file is missing, or `fledge.cfg` has no section for the program |
-| 70 | `FLEDGE_EXIT_SOFTWARE` | anything else that stops the start: a damaged `fledge.cfg`, a missing file of Ruby's, Bundler failing to set up |
+| 70 | `FLEDGE_EXIT_SOFTWARE` | anything else that stops the start: a damaged `fledge.cfg`, a missing file of Ruby's |
 | 72 | `FLEDGE_EXIT_OSFILE` | a system library, typelib, or Visual C++ DLL the app needs is missing |
 
 The phone runtimes use 66 and 70 with the same meanings.

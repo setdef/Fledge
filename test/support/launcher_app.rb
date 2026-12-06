@@ -62,14 +62,14 @@ module LauncherApp
     program
   end
 
-  # Runs +program+ with +arguments+, and returns its standard output, its
-  # standard error, and its status, failing the test when it has not
-  # exited within +seconds+.
-  def run_for(program, *, seconds:)
+  # Runs +program+ with +arguments+ and +options+ for Process.spawn, and
+  # returns its standard output, its standard error, and its status,
+  # failing the test when it has not exited within +seconds+.
+  def run_for(program, *, seconds:, **)
     Dir.mktmpdir do |dir|
       out = File.join(dir, "out")
       err = File.join(dir, "err")
-      pid = Process.spawn(program, *, out:, err:, in: File::NULL)
+      pid = Process.spawn(program, *, out:, err:, in: File::NULL, **)
       deadline = Time.now + seconds
       until (done = Process.wait2(pid, Process::WNOHANG))
         if Time.now > deadline

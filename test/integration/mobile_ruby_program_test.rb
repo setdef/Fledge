@@ -139,6 +139,26 @@ class MobileRubyProgramTest < Minitest::Test
     assert_equal "unset", run_program("-e", 'print ENV.fetch("SSL_CERT_FILE", "unset")', env: unset)
   end
 
+  # When Bundler cannot set up the app's gems, here because its Gemfile
+  # has moved past its lockfile, which Bundler, frozen as the app's
+  # .bundle/config makes it, refuses, the host gets what bundle exec's
+  # Ruby gives: the error reported by Ruby, and status 1.
+  def test_ruby_reports_the_error_that_stops_bundler_setting_up_the_apps_gems
+    File.write(File.join(@root, "fledge.cfg"), "entry = main.rb\ngemfile = Gemfile\n")
+    FileUtils.mkdir_p(File.join(@root, "app", ".bundle"))
+    File.write(File.join(@root, "app", "Gemfile"), "source \"https://rubygems.org\"\ngem \"rake\"\n")
+    File.write(File.join(@root, "app", "Gemfile.lock"), "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n  ruby\n\n" \
+      "DEPENDENCIES\n\nBUNDLED WITH\n  #{Bundler::VERSION}\n")
+    File.write(File.join(@root, "app", ".bundle", "config"), Fledge::Bundle::SETTINGS)
+
+    out, err, status = Open3.capture3({ "PATH" => ENV.fetch("PATH"), "HOME" => @dir }, @host, @root, "ruby", File.join(@root, "app", "main.rb"),
+      chdir: @dir, unsetenv_others: true)
+
+    assert_equal ["", 1], [out, status.exitstatus], err
+    assert_match(/: The dependencies in your gemfile changed, but the lockfile can't be updated because frozen mode is set \(Bundler::ProductionError\)$/, err)
+    refute_includes err, "could not set up this app's gems"
+  end
+
   # Runs the program as ruby ARGS, with RUBYOPT=-rdate and +env+, and
   # standard output a pipe, and returns what it printed, failing unless
   # it exited 0.

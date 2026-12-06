@@ -141,8 +141,11 @@ static const char code_after_variables[] =
  * library, where RUBYLIB adds nothing. Either is required by its path:
  * by name, RubyGems would activate the bundler gem first, loading what
  * bundle exec does not. bundler/setup prints its own message and exits
- * when standard output is a terminal; otherwise it raises, quietly, and
- * the code prints what went wrong.
+ * when standard output is a terminal; otherwise it raises, and the code
+ * leaves the error to the launcher, which has Ruby report it as it
+ * reports any error a program leaves unrescued and ends with Ruby's
+ * status for it, as the -rbundler/setup of bundle exec's RUBYOPT does
+ * (setup_bundler in unix.c and windows.c, fledge_ruby.c on a phone).
  *
  * Bundler takes the app's settings from the environment while it sets
  * the app up, not from a file. Bundler reads a settings file with
@@ -194,7 +197,6 @@ static const char code_after_variables[] =
     "begin\n  require File.join("
 #define SETUP_AFTER                                                                                                    \
     ", 'bundler/setup')\n  ENV.delete('BUNDLE_FROZEN')\n  Bundler.reset_settings_and_root!\n  Bundler.settings\n"      \
-    "rescue StandardError => e\n  $stderr.puts(e.message)\n  raise\n"                                                  \
     "ensure\n  fledge.each_key { |name| ENV.delete(name) }\nend\n"
 
 int

@@ -65,6 +65,13 @@ else
   chmod -R a-w "$work/apps"
   set -- env -i PATH="$work/empty-path" HOME="$home" "$app"
   label="the built app"
+
+  # Puma's extension serves TLS only when it linked OpenSSL, and an
+  # extconf.rb that finds none compiles it without, so that the build
+  # succeeds. The app's own Ruby asks.
+  ssl=$(env -i PATH="$work/empty-path" HOME="$home" "$work/apps/$folder/bin/ruby" -e 'require "puma"; print Puma::HAS_SSL' 2>&1) || true
+  [ "$ssl" = true ] || fail "$label's Puma was compiled without SSL (Puma::HAS_SSL answers: $ssl)"
+  echo "ok: $label's Puma has SSL"
 fi
 
 show() {

@@ -56,6 +56,9 @@ class FileDropTest < Minitest::Test
           report, status = Open3.capture2e(gemfile, DELIVER, *arguments)
           assert_predicate status, :success?, report
           assert_includes report, "ok: a second client found the file listed and fetched it byte for byte"
+          # Puma has SSL only when its extension linked OpenSSL, which no
+          # build error tells; the built app's Ruby is asked.
+          assert_includes report, "ok: the built app's Puma has SSL" unless arguments.first == "--reference"
         end
       end
     end

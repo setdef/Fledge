@@ -164,6 +164,13 @@ if ($Reference) {
   $app = Join-Path (Join-Path $folder 'apps') $name
   $command = @(Join-Path $app 'Drop.exe')
   $before = @(Get-ChildItem -LiteralPath $app -Recurse -Force | ForEach-Object FullName)
+
+  # Puma's extension serves TLS only when it linked OpenSSL, and an
+  # extconf.rb that finds none compiles it without, so that the build
+  # succeeds. The app's own Ruby asks.
+  $ssl = (& (Join-Path $app 'ruby\bin\ruby.exe') -e 'require %q(puma); print Puma::HAS_SSL' 2>&1) -join ''
+  if ($ssl -ne 'true') { Fail "$label's Puma was compiled without SSL (Puma::HAS_SSL answers: $ssl)" }
+  Write-Host "ok: $label's Puma has SSL"
 }
 Set-Content -LiteralPath (Join-Path $folder 'command.txt') -Value $command -Encoding utf8
 

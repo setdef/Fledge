@@ -20,13 +20,18 @@ class MobileDefaultGemsTest < Minitest::Test
     RuntimeBuilder.platform(name)
   end
 
-  # A phone's Ruby is built in its source folder, as rv-ruby builds a
-  # desktop's, so that its default gems' specifications list the files a
-  # desktop's do. Built beside its source, tool/rbinstall.rb put
+  # A phone's default gems list their files as a desktop's of the same
+  # Ruby do, so a phone's Ruby is built in its source folder, as rv-ruby
+  # builds a desktop's. Built beside its source, tool/rbinstall.rb put
   # lib/ before each extconf.rb a gemspec lists, and RubyGems'
   # register_default_spec then took io-nonblock for a gem whose files sit
   # under lib/ and left out io/nonblock.bundle, so require "io/nonblock"
   # did not activate the gem; bundler's listed none of its manual pages.
+  # So a stray lib/ (lib/ext/) or a doubled one (lib/lib/) fails. Where
+  # the extension is listed depends on the Ruby: 4.1.0-preview1 lists
+  # io/nonblock.bundle, and Ruby's master, since ruby/ruby 2cdfc0d20e
+  # ([Bug #22420]), lists an extension it collects under lib/ as
+  # lib/io/nonblock.bundle, on a desktop as on a phone.
   # These read the runtimes rake runtime[ios] and runtime[android] write,
   # and skip without them.
   def test_an_ios_runtimes_default_gems_list_their_files_as_a_desktops_do
@@ -86,8 +91,8 @@ class MobileDefaultGemsTest < Minitest::Test
     slices.each do |slice, specs|
       nonblock = specs.fetch("io-nonblock").files
       assert_includes nonblock, "ext/io/nonblock/extconf.rb", slice
-      assert_empty nonblock.grep(%r{\Alib/}), slice
-      assert nonblock.any? { |file| file.match?(%r{\Aio/nonblock\.(?:bundle|so)\z}) }, "#{slice}: #{nonblock.inspect}"
+      assert_empty nonblock.grep(%r{\Alib/(?:ext|lib)/}), slice
+      assert nonblock.any? { |file| file.match?(%r{\A(?:lib/)?io/nonblock\.(?:bundle|so)\z}) }, "#{slice}: #{nonblock.inspect}"
       assert_includes specs.fetch("bundler").files, "lib/bundler/man/bundle.1", slice
       specs.each { |gem, spec| assert_empty spec.files.grep(%r{\Alib/ext/}), "#{slice}: #{gem}" }
     end

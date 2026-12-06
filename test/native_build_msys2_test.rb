@@ -142,6 +142,19 @@ class NativeBuildMsys2Test < Minitest::Test
     end
   end
 
+  # The pkg-config files the runtime holds for gems (OpenSSL's and
+  # libyaml's) are looked in before MSYS2's, which has its own OpenSSL
+  # on some computers, as the other desktops' builds find the runtime's.
+  def test_the_runtimes_pkg_config_folder_comes_before_msys2s
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p([File.join(dir, "ruby", "bin"), File.join(dir, "ruby", "lib", "pkgconfig")])
+      found = MSYS2.variables({ "PATH" => "X" }, root: "D:/m", platform: "x64-mingw-ucrt", ruby_bin: File.join(dir, "ruby", "bin"),
+        locale: -> (_bin) {})
+
+      assert_equal "#{File.join(dir, 'ruby', 'lib', 'pkgconfig')};/ucrt64/lib/pkgconfig:/ucrt64/share/pkgconfig", found.fetch("PKG_CONFIG_PATH")
+    end
+  end
+
   # ARM64's environment is CLANGARM64; RIDK_USE_PATH goes first on PATH;
   # a temporary folder named outside ASCII moves to MSYS2's, which gcc's
   # temporary files work in; and a locale without UTF-8 is C.

@@ -53,6 +53,23 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     end
   end
 
+  # A Windows runtime holds them in its ruby folder, beside bin\ruby.exe,
+  # and a gem's build finds them there as on every other desktop.
+  def test_a_windows_runtimes_libraries_for_gems_come_before_the_computers
+    Dir.mktmpdir do |dir|
+      ruby_folder = File.join(dir, "fledge-runtime", "ruby")
+      FileUtils.mkdir_p([File.join(ruby_folder, "lib", "pkgconfig"), File.join(ruby_folder, "include", "openssl"), File.join(ruby_folder, "bin")])
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), runtimes: Fledge::Runtimes.new(env: {}),
+        work: dir, log: StringIO.new, env: { "PKG_CONFIG_PATH" => "C:/tools/pkgconfig", "CPATH" => "C:/tools/include" }, prefix: "C:/Ruby")
+      ruby.instance_variable_set(:@ruby, File.join(ruby_folder, "bin", "ruby.exe"))
+
+      found = ruby.env
+
+      assert_equal [File.join(ruby_folder, "lib", "pkgconfig"), "C:/tools/pkgconfig"].join(File::PATH_SEPARATOR), found.fetch("PKG_CONFIG_PATH")
+      assert_equal [File.join(ruby_folder, "include"), "C:/tools/include"].join(File::PATH_SEPARATOR), found.fetch("CPATH")
+    end
+  end
+
   def test_a_runtime_with_no_libraries_for_gems_leaves_the_search_paths_alone
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "fledge-runtime", "bin"))

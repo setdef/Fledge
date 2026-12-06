@@ -214,7 +214,8 @@ jobs:
   # checked as release.yml checks them. On any other commit those steps
   # are skipped and the job passes. It is one job that always runs, not
   # a second one skipped on every other commit, because release.yml
-  # requires the release commit's run to have skipped no job.
+  # requires the release commit's run to have skipped no job, but the
+  # ones CIRuns::SKIPPED_ON_EVERY_PUSH names.
   changes:
     name: Changes, and a pin commit's pins
     runs-on: ubuntu-24.04

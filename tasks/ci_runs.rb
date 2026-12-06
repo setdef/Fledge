@@ -19,7 +19,7 @@ require "uri"
 # ci.yml chooses its jobs from the commit alone; never a pull request's,
 # which checks out a merge of it. A run counts when it has
 # finished and the latest attempt of every one of its jobs passed, or,
-# where allowed, was skipped, so a run whose failed jobs were run again
+# where allowed, was skipped or neutral, so a run whose failed jobs were run again
 # counts once they pass. release.yml and the pin commit's CI ask it for
 # the run whose runtimes they check against the pins, and rake
 # runtime:pin asks it for the run whose runtimes it pins, so all three
@@ -53,6 +53,22 @@ class CIRuns
   # started, and only its head has a run of its own.
   NO_RUN = "a commit pushed with others after it, or whose waiting run a newer push replaced, " \
     "has none of its own; push it alone, as the head of its push, and wait for CI to pass"
+
+  # The conclusions of a job that let its run count. GitHub's job
+  # conclusions are success, failure, neutral, cancelled, skipped,
+  # timed_out, action_required, and stale. A skipped job did not fail:
+  # its own +if:+ chose not to run it, as a pin commit's short CI does
+  # to most jobs, and a run is red only for a job that went wrong. A
+  # neutral one did not fail either, and tasks/runnerless_runs.rb counts
+  # it the same way. A failed, cancelled, timed-out, or stale job, or one
+  # that wants a person's action, keeps a run from counting.
+  PASSED = %w[success skipped neutral].freeze
+
+  # Jobs that are skipped on every push of any commit, so a run that
+  # needs every job to have run still counts with them skipped: named as
+  # the run lists them, the calling job's name and the called workflow's.
+  # ruby-spec.yml's keepalive job runs only on that workflow's schedule.
+  SKIPPED_ON_EVERY_PUSH = ["ruby/spec / Keep this workflow enabled"].freeze
 
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4
@@ -88,19 +104,24 @@ class CIRuns
   # job whose latest attempt neither passed nor, with +skipped+, was
   # skipped.
   private def problems(run, skipped:)
-    @problems[[run.fetch("id"), skipped]] ||= begin
-      allowed = skipped ? %w[success skipped] : %w[success]
-      if run.fetch("status") == "completed"
-        jobs = all("actions/runs/#{run.fetch('id')}/jobs", "jobs", filter: "latest")
-        failed = jobs.reject { |job| job.fetch("status") == "completed" && allowed.include?(job["conclusion"]) }
-        list = failed.map { |job| "#{job.fetch('name')}: #{job['conclusion'] || job.fetch('status')}" }
-        list << "the run's conclusion is #{run['conclusion']}" if list.empty? && run["conclusion"] != "success"
-        list << "the run has no jobs" if jobs.empty?
-        list
-      else
-        ["the run is #{run.fetch('status')}; wait for it to finish, then try again"]
-      end
+    @problems[[run.fetch("id"), skipped]] ||= if run.fetch("status") == "completed"
+      jobs = all("actions/runs/#{run.fetch('id')}/jobs", "jobs", filter: "latest")
+      failed = jobs.reject { |job| job.fetch("status") == "completed" && passed?(job, skipped:) }
+      list = failed.map { |job| "#{job.fetch('name')}: #{job['conclusion'] || job.fetch('status')}" }
+      list << "the run's conclusion is #{run['conclusion']}" if list.empty? && run["conclusion"] != "success"
+      list << "the run has no jobs" if jobs.empty?
+      list
+    else
+      ["the run is #{run.fetch('status')}; wait for it to finish, then try again"]
     end
+  end
+
+  # Whether +job+ passed: with +skipped+, as PASSED says; without, only
+  # a success, or a job SKIPPED_ON_EVERY_PUSH.
+  private def passed?(job, skipped:)
+    return PASSED.include?(job["conclusion"]) if skipped
+
+    job["conclusion"] == "success" || (job["conclusion"] == "skipped" && SKIPPED_ON_EVERY_PUSH.include?(job.fetch("name")))
   end
 
   # Every item under +key+ on every page of the API's answer at +path+.

@@ -65,6 +65,24 @@ class LinkageTest < Minitest::Test
     assert_includes refused.first, "linked 1.0.0's tmp/installdir/lib/libxml2.so.2 needs libpq.so.5, which neither linux"
   end
 
+  # The app carries the libraries beside the gem's files that provided a
+  # need, with what they load in turn, and no other file of the folder.
+  def test_the_libraries_beside_the_gems_files_that_provided_a_need_are_named_for_the_gem
+    TestReaders.need(self, :elf)
+    ext = { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) }
+    beside = {
+      "tmp/lib/libxml2.so.2" => -> { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6]) },
+      "tmp/lib/libcrypt.so.2" => -> { Binaries.elf(needed: ["libm.so.6"]) },
+      "test/fixtures/unloaded.so" => -> { raise "never read" },
+    }
+    linkage = Fledge::Linkage.new(os: "linux", readers: TestReaders.all)
+
+    assert_empty linkage.problems("linked 1.0.0", ext, beside:)
+
+    assert_equal %w[tmp/lib/libcrypt.so.2 tmp/lib/libxml2.so.2], linkage.libraries("linked 1.0.0").sort
+    assert_empty linkage.libraries("another 1.0.0")
+  end
+
   # On macOS a library beside the gem's files provides a need only where
   # dyld would look for it, and a library of that name elsewhere does not.
   def test_a_dylib_beside_the_gems_files_provides_the_need_only_where_dyld_looks

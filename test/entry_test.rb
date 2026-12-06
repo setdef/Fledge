@@ -111,4 +111,23 @@ class EntryTest < Minitest::Test
       assert_equal %w[a a/out out], asked.sort, "prune is asked of folders only"
     end
   end
+
+  def test_at_reads_only_the_paths_it_is_given_with_the_folders_above_them
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "b/c"))
+      File.write(File.join(root, "b/c/z.rb"), "z")
+      File.write(File.join(root, "b/c/unwanted.rb"), "unwanted")
+      File.write(File.join(root, "a.sh"), "#!/bin/sh\n")
+      File.chmod(0o700, File.join(root, "a.sh"))
+      File.symlink("z.rb", File.join(root, "b/c/link")) unless Gem.win_platform?
+
+      entries = Fledge::Entry.at(root, [*("b/c/link" unless Gem.win_platform?), "b/c/z.rb", "a.sh"])
+
+      by_path = entries.to_h { |entry| [entry.path, entry] }
+      assert_equal Gem.win_platform? ? %w[a.sh b b/c b/c/z.rb] : %w[a.sh b b/c b/c/link b/c/z.rb], entries.map(&:path)
+      assert_equal [:directory, :file, "z"], [by_path.fetch("b/c").type, by_path.fetch("b/c/z.rb").type, by_path.fetch("b/c/z.rb").content]
+      assert_equal 0o755, by_path.fetch("a.sh").mode unless Gem.win_platform?
+      assert_equal [:symlink, "z.rb"], [by_path.fetch("b/c/link").type, by_path.fetch("b/c/link").link] unless Gem.win_platform?
+    end
+  end
 end

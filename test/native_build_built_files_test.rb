@@ -112,7 +112,9 @@ class NativeBuildBuiltFilesTest < Minitest::Test
   # (Fledge::PathPackage#copy_to), files the gemspec does not list
   # included, such as a submodule's sources, and git's files and a
   # build's output folder left out: of the copy, only what the build
-  # wrote is the build's, and the gemspec is Fledge's.
+  # wrote is the build's, and the gemspec is Fledge's. A link the folder
+  # holds is the developer's too, even one into a submodule that was never
+  # checked out, as a link in Lota's repository leads.
   def test_of_a_path_gems_copy_only_what_its_build_wrote_ships
     source = File.join(@dir, "greeter")
     files = {
@@ -128,6 +130,7 @@ class NativeBuildBuiltFilesTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(File.join(source, path)))
       File.write(File.join(source, path), content)
     end
+    File.symlink("../fixtures/game/product.env", File.join(source, "vendor/product.env"))
     File.write(File.join(source, "greeter.gemspec"), "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; " \
       "s.authors = ['x']; s.files = ['lib/greeter.rb', 'ext/greeter/extconf.rb', 'LICENSE', 'greeter.gemspec'] }\n")
     package = Fledge::PathPackage.new(Fledge::PathGem.new(name: "greeter", version: "1.0", folder: source, app_path: "vendor/cache/greeter",
@@ -135,11 +138,13 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     copy = package.copy_to(File.join(@dir, "copy"))
     FileUtils.mkdir_p(File.join(copy, "data"))
     File.write(File.join(copy, "data/table.txt"), "from the build")
+    File.symlink("table.txt", File.join(copy, "data/latest.txt"))
 
     assert_equal "unlisted\n", File.read(File.join(copy, "vendor/engine/engine.h"))
+    assert_equal "../fixtures/game/product.env", File.readlink(File.join(copy, "vendor/product.env"))
     refute_path_exists File.join(copy, ".git")
     refute_path_exists File.join(copy, "dist")
-    assert_equal ["data/table.txt"], Fledge::NativeBuild::BuiltFiles.of(package, copy).map(&:path)
+    assert_equal ["data/latest.txt", "data/table.txt"], Fledge::NativeBuild::BuiltFiles.of(package, copy).map(&:path).sort
   end
 
   # The wrappers of a path gem's executables need what gem build packs,

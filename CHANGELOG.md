@@ -62,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Windows setup program's finish page shows a plain white bitmap down its left side, where it showed NSIS's own.
 - libffi 3.8.2, from 3.5.2.
 - Gradle 9.9.3, from 9.8.2.
-- The macOS, musl Linux, iOS, and Android runtimes carry OpenSSL 3.5.10, from 3.6.5, in their openssl extensions and, for a gem that links it, in what `fledge build` compiles against: OpenSSL no longer supports 3.6, so its 1 December 2026 security fixes were for 4.1, 4.0, 3.5, and older lines, and 3.5 is its long-term support release, supported until 2030-04-08.
+- The musl Linux, iOS, and Android runtimes carry OpenSSL 3.5.10, from 3.6.5, in their openssl extensions and, on musl Linux, for a gem that links it, in what `fledge build` compiles against; the macOS and glibc Linux runtimes keep jdx/ruby's OpenSSL 3.5.5. OpenSSL no longer supports 3.6: its 1 December 2026 security fixes were for 4.1, 4.0, 3.5, and older lines, and 3.5 is its long-term support release, supported until 2030-04-08.
 
 ### Removed
 

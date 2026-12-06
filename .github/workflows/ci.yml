@@ -422,12 +422,12 @@ jobs:
       # hold their inputs' digests, unless that is the set restored. The
       # folder keeps each platform's four used last.
       - name: Key the built Rubies by the files they are
-        if: steps.rubies.outcome == 'success'
+        if: ${{ !cancelled() && steps.rubies.outcome == 'success' }}
         id: rubies-key
         run: echo "files=$(ruby .github/scripts/built_rubies_key.rb)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.platform, steps.rubies-key.outputs.files)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.platform, steps.rubies-key.outputs.files) }}
         with:
           path: ~/.cache/fledge/rubies
           key: built-rubies-${{ matrix.platform }}-files-${{ steps.rubies-key.outputs.files }}

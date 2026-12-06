@@ -122,8 +122,12 @@ class WorkflowCachesTest < Minitest::Test
       assert_equal "#{prefix}#{RUBIES}", save.dig("with", "key"), where
       assert_includes save["if"], "steps.rubies.outputs.cache-matched-key !=", where
       assert_includes save["if"], "steps.rubies-key.outputs.files != ''", where
-      assert_includes job.fetch("steps").find { |step| step["id"] == "rubies-key" }.fetch("run"),
-        "ruby .github/scripts/built_rubies_key.rb", where
+      keyer = job.fetch("steps").find { |step| step["id"] == "rubies-key" }
+
+      assert_includes keyer.fetch("run"), "ruby .github/scripts/built_rubies_key.rb", where
+      # A Ruby compiled in a job that fails later is as good as one in a
+      # job that passes, and the next run would otherwise compile it again.
+      [save, keyer].each { |step| assert_includes step["if"].to_s, "!cancelled()", "#{where} keeps its Rubies only when everything before passed" }
     end
   end
 

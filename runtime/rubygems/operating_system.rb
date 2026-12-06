@@ -69,7 +69,14 @@ end
 # DllDirectory, which requires win32/dll_directory, loads the files
 # RubyInstaller's call loads, and DllDirectory.new converts the path to
 # UTF-16LE for AddDllDirectory, which loads the same encodings.
-if Gem.win_platform?
+#
+# A Ruby Fledge builds itself has no RubyInstaller library, and keeps no
+# DLL in its archdir: its extensions link their libraries statically,
+# and the DLLs a gem compiled against MSYS2's libraries imports are in
+# ruby_builtin_dlls (RuntimeBuilder::WindowsRuby::GEM_DLLS), which the
+# launcher and ruby.exe add to Windows' search. Over such a Ruby these
+# defaults add no folder to that search, as stock Ruby adds none.
+if Gem.win_platform? && $LOAD_PATH.resolve_feature_path("ruby_installer/runtime")
   require "rbconfig"
   require "ruby_installer/runtime"
   RubyInstaller::Runtime.const_get(:Msys2Installation)

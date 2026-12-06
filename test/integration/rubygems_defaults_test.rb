@@ -71,15 +71,18 @@ class RubygemsDefaultsTest < Minitest::Test
   # from RubyInstaller, which loads RubyInstaller's own
   # operating_system.rb with RubyGems, defines nothing before the
   # defaults do; Gem is a stand-in that answers win_platform? as
-  # +windows+ says.
-  private def ruby_installer_after_boot(windows:)
+  # +windows+ says. The stand-in is the only RubyInstaller library it
+  # can load: a RubyInstaller Ruby's own site_ruby, which holds the real
+  # one, leaves its load path.
+  private def ruby_installer_after_boot(windows:, library: FAKE_RUBY_INSTALLER)
     Dir.mktmpdir do |dir|
       site_ruby = File.realpath(dir)
-      FAKE_RUBY_INSTALLER.each do |path, source|
+      library.each do |path, source|
         FileUtils.mkdir_p(File.dirname(File.join(site_ruby, path)))
         File.write(File.join(site_ruby, path), source)
       end
-      code = "module Gem; def self.win_platform? = #{windows}; end; $LOAD_PATH.unshift(ARGV[0]); load ARGV[1]; " \
+      code = "module Gem; def self.win_platform? = #{windows}; end; $LOAD_PATH.reject! { _1.include?('site_ruby') }; " \
+        "$LOAD_PATH.unshift(ARGV[0]); load ARGV[1]; " \
         "p $LOADED_FEATURES.filter_map { _1.dup.delete_prefix!(ARGV[0] + '/') }.sort, " \
         "defined?(RubyInstaller), defined?(Win32), $LOADED_FEATURES.grep(%r{/enc/utf_16le\\.[^/]+\\z}).size, " \
         "$dll_directories.to_a"
@@ -110,6 +113,13 @@ class RubygemsDefaultsTest < Minitest::Test
     assert_equal '"constant"', win32
     assert_equal "1", utf16le
     assert_equal [File.expand_path(RbConfig::CONFIG["rubyarchdir"])].inspect, folders
+  end
+
+  # A Ruby Fledge builds for Windows carries no RubyInstaller library and
+  # keeps no DLL in its archdir, so on Windows too the defaults load
+  # nothing and add no folder to the DLL search, as stock Ruby adds none.
+  def test_on_windows_a_ruby_without_rubyinstallers_library_searches_no_more_folders
+    assert_equal ["[]", "nil", "nil", "0", "[]"], ruby_installer_after_boot(windows: true, library: {})
   end
 
   def test_elsewhere_rubyinstallers_library_is_not_looked_for

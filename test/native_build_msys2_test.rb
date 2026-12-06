@@ -26,6 +26,22 @@ class NativeBuildMsys2Test < Minitest::Test
     end
   end
 
+  # After MSYS2_PATH, an MSYS2 inside the Ruby's folder, then beside it,
+  # each as msys64 and then msys32, as RubyInstaller's installer puts one,
+  # and only then C:\msys64, C:\msys32, and the installer's record.
+  def test_an_msys2_in_or_beside_the_rubys_folder_comes_next
+    Dir.mktmpdir do |dir|
+      topdir = File.join(dir, "Ruby41-x64")
+      beside = msys2(dir, "msys32")
+      registry = -> { raise "not asked" }
+
+      assert_equal beside, MSYS2.find({}, topdir:, installed: registry, scoop: NONE)
+      inside = msys2(topdir, "msys64")
+      assert_equal inside, MSYS2.find({}, topdir:, installed: registry, scoop: NONE)
+      assert_equal beside, MSYS2.find({ "MSYS2_PATH" => beside }, topdir:, installed: registry, scoop: NONE)
+    end
+  end
+
   # The MSYS2 installer records its folder in the registry, as the
   # current user's uninstall entry or the computer's, which reg query
   # prints one key at a time, and an entry of another program, or of an

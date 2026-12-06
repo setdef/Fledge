@@ -1439,16 +1439,18 @@ jobs:
   # below leave room for.
   #
   # Each platform's tests run in two shards, two jobs at once on runners
-  # of their own: shard 1 runs the tests of built_app_test.rb that
-  # SHARD_1_TESTS matches, about two fifths of the time, and the parity
-  # check; shard 2 every other test, and the console checks. One pattern
-  # serves both, as minitest's -i in one and -x in the other
+  # of their own: shard 1 runs the tests of BuiltAppTest, which build and
+  # run whole apps, and the parity check; shard 2 every other test, and
+  # the console checks. The two halves were measured on ARM64, the
+  # slower runner, as the times the tests print: BuiltAppTest took 793
+  # seconds of 1,660, so the halves come out near equal, where shard 1
+  # once held 172 seconds of them and shard 2 ran out the step's limit.
+  # One pattern serves both, as minitest's -i in one and -x in the other
   # (test/workflow_shards_test.rb), so that together they run every test
   # once. Minitest::TestTask passes it through Shellwords.escape, whose
   # backslashes no shell removes on Windows, so it is written in
-  # characters that escape leaves alone. Unsplit, ARM64's tests took 26
-  # minutes on one runner and ran out the step's 35-minute limit on a
-  # slower one.
+  # characters that escape leaves alone, which leaves it no way to name
+  # two classes: it names the one class that holds half the time.
   test-windows:
     name: Test (${{ matrix.platform }}, ${{ matrix.shard }} of 2)
     needs: runtime
@@ -1545,7 +1547,7 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
           FLEDGE_REQUIRE_RUNTIME: "1"
           SHARD: ${{ matrix.shard }}
-          SHARD_1_TESTS: /BuiltAppTest.test_.+bundle/
+          SHARD_1_TESTS: /BuiltAppTest/
           MSYS2_ENV_CONV_EXCL: N;X
         run: |
           case "$SHARD" in

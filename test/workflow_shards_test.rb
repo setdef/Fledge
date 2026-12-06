@@ -43,11 +43,12 @@ class WorkflowShardsTest < Minitest::Test
     # shard 1 runs nothing.
     assert_equal pattern, Shellwords.escape(pattern), "a pattern escaping changes means another thing on Windows"
     regexp = Regexp.new(pattern[1..-2])
-    names = File.read(File.join(ROOT, "test/integration/built_app_test.rb")).scan(/^\s*def (test_\w+)/).flatten
-    chosen = names.count { |name| regexp.match?("BuiltAppTest##{name}") }
+    names = test_names("built_app_test.rb")
+    others = test_names("native_build_test.rb")
 
-    assert_operator chosen, :>, 0, "shard 1 runs no test"
-    assert_operator chosen, :<, names.size, "shard 1 runs all of built_app_test.rb"
+    assert_operator names.size, :>, 0
+    assert_equal names.size, names.count { |name| regexp.match?("BuiltAppTest##{name}") }, "shard 1 loses a test of BuiltAppTest"
+    assert_equal 0, others.count { |name| regexp.match?("NativeBuildTest##{name}") }, "shard 1 runs a test of NativeBuildTest, which only shard 2 may run"
   end
 
   def test_each_step_after_the_tests_runs_in_one_shard
@@ -58,6 +59,10 @@ class WorkflowShardsTest < Minitest::Test
     refute_empty after
     assert_empty after.zip(shards).filter_map { |step, shard| step["name"] if shard.nil? }, "steps that run in both shards"
     assert_equal %w[1 2], shards.uniq.sort, "the steps after the tests are shared between the shards"
+  end
+
+  private def test_names(file)
+    File.read(File.join(ROOT, "test/integration", file)).scan(/^\s*def (test_\w+)/).flatten
   end
 
   private def job

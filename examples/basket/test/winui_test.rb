@@ -347,6 +347,23 @@ class WinUIFallbackTest < Minitest::Test
     assert_equal 1, rows
     assert_match(/\ABasket could not start WinUI \(.*\), so it draws Win32's screen\n\z/, output)
   end
+
+  # A start after one whose launch failed calls its block and returns when
+  # its application exits, as WinUIScreenTest's start does after this
+  # class's tests in a run whose seed puts them first.
+  def test_a_start_after_a_failed_one_returns_when_its_application_exits
+    skip WINUI_UNAVAILABLE if WINUI_UNAVAILABLE
+
+    with_markup(BROKEN_MARKUP) { printed { Basket::WinUI.run(@list) { nil } } }
+    launched = false
+    Basket::WinRT.start do
+      launched = true
+    ensure
+      Basket::WinRT.quit
+    end
+
+    assert launched
+  end
 end
 
 # What chooses the screen, which every Windows and every other system can ask.

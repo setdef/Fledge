@@ -399,16 +399,19 @@ module Basket
 
     # Gives this thread to WinUI, which calls the block on it once the
     # application has started, with Fluent's styles merged in, and
-    # returns when the application exits.
+    # returns when the application exits. When the block, or the merging
+    # of the styles, raises, the application exits and +start+ raises
+    # that error; it raises nothing of an earlier call's.
     def self.start(&launched)
       initialize_runtime
       Win.function("user32.dll", "SetProcessDpiAwarenessContext", [INT64], INT).call(-4) # per monitor, version 2
+      failure = nil
       callback = delegate(IID_INIT_CALLBACK, [POINTER]) do |_params|
-        application = make_application(&launched)
+        application = make_application { failure = on_launched(&launched) }
         Implementation::KEEP << application
       end
       factory("Microsoft.UI.Xaml.Application", IID_APPLICATION_STATICS).hr(7, [POINTER], callback.ptr, what: "Application.Start")
-      raise @failure if @failure
+      raise failure if failure
     end
 
     # Ends the application, which makes +start+ return.
@@ -420,7 +423,8 @@ module Basket
     # by aggregation: the outer object answers IApplicationOverrides, so
     # that WinUI calls OnLaunched, and IXamlMetadataProvider, by handing
     # each call to the provider of the controls' types, and hands every
-    # other interface to the inner object that WinUI made.
+    # other interface to the inner object that WinUI made. OnLaunched
+    # calls +launched+.
     def self.make_application(&launched)
       provider = nil
       forward = lambda do |slot|
@@ -432,8 +436,12 @@ module Basket
           end,
 ]
       end
+      launch = lambda do |_this, _args|
+        launched.call
+        0
+      end
       overrides = {
-        IID_APPLICATION_OVERRIDES => [[[POINTER], -> (_this, _args) { on_launched(&launched) }]],
+        IID_APPLICATION_OVERRIDES => [[[POINTER], launch]],
         IID_METADATA_PROVIDER => [forward.call(6), forward.call(7), forward.call(8)],
       }
       outer = Implementation.new("Basket.App", overrides)
@@ -445,15 +453,17 @@ module Basket
 
     # What OnLaunched does: merges Fluent's styles into the application's
     # resources, as a WinUI app's App.xaml does, and calls +launched+.
+    # Returns nil, or, when either fails, ends the application and returns
+    # the error, for +start+ to raise once Application.Start returns: a
+    # Ruby exception cannot unwind through WinUI's frames.
     def self.on_launched(&launched)
       resources = activate("Microsoft.UI.Xaml.Controls.XamlControlsResources").qi(IID_RESOURCE_DICTIONARY)
       factory("Microsoft.UI.Xaml.Application", IID_APPLICATION_STATICS).out_object(6, what: "Application.Current").qi(IID_APPLICATION).hr(7, [POINTER], resources.ptr, what: "put_Resources")
       launched.call
-      0
+      nil
     rescue => e
-      @failure = e
       quit
-      0
+      e
     end
   end
 end

@@ -209,6 +209,13 @@ def popen_says(*command)
   says { [IO.popen(command, err: File::NULL, &:read), $?.success?] }
 end
 
+# How +status+ says its process ended, without the process's ID, which no
+# two runs share. An abnormal exit leaves success? nil, which says
+# nothing of how it ended.
+def ended(status)
+  { "to_i" => status.to_i, "exitstatus" => status.exitstatus, "termsig" => status.termsig, "inspect" => status.inspect.sub(/pid \d+ /, "") }
+end
+
 # What system prints for +command+, and what it returned: nil when the
 # command could not start.
 def system_says(*command)
@@ -225,19 +232,22 @@ end
 # through ruby -S, which searches PATH itself; and by the file
 # Gem.bin_path names. Each says which Ruby ran it and which rake
 # that Ruby loaded. And ruby by its name, which a gem's command
-# runs when no ruby is beside it. Under bundle exec PATH finds the
-# bundle's commands, and the Ruby they run is the program's own.
+# runs when no ruby is beside it, and how that child ended. Under
+# bundle exec PATH finds the bundle's commands, and the Ruby they run is
+# the program's own.
 def gem_commands
   require "open3"
-  {
+  ruby_status = nil
+  commands = {
     "system" => system_says("rake", "--execute", RAKE_SAYS),
     "backquotes" => says { [`rake --execute "#{RAKE_SAYS}" 2>#{File::NULL}`, $?.success?] },
     "Open3" => says { Open3.capture2("rake", "--execute", RAKE_SAYS, err: File::NULL).then { |out, status| [out, status.success?] } },
     "a child Ruby" => child_ruby("print IO.popen(['rake', '--execute', #{RAKE_SAYS.inspect}], err: File::NULL, &:read)"),
     "ruby -S" => popen_says(RbConfig.ruby, "-S", "rake", "--execute", RAKE_SAYS),
     "Gem.bin_path" => says { [IO.popen([RbConfig.ruby, Gem.bin_path("rake", "rake"), "--execute", RAKE_SAYS], err: File::NULL, &:read), $?.success?] },
-    "ruby" => popen_says("ruby", "-e", "print RbConfig.ruby"),
+    "ruby" => says { [IO.popen(["ruby", "-e", "print RbConfig.ruby"], err: File::NULL, &:read), (ruby_status = $?).success?] },
   }
+  commands.merge("ruby's status" => ruby_status && ended(ruby_status))
 end
 
 # Collects what Ruby warns, in place of $stderr.

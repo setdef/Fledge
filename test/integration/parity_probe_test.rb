@@ -60,6 +60,31 @@ class ParityProbeTest < Minitest::Test
     end
   end
 
+  # A child that ends abnormally leaves an empty output and a nil
+  # success?, which says nothing of how it ended, so the probe also
+  # reports the status of the child that ruby, started by its name,
+  # runs. The status leaves out the child's process ID, which no two
+  # runs share.
+  def test_the_probe_says_how_the_child_started_by_the_name_ruby_ended
+    assert_equal({ "to_i" => 0, "exitstatus" => 0, "termsig" => nil, "inspect" => "#<Process::Status: exit 0>" }, ruby_by_its_name_ended)
+    Dir.mktmpdir do |dir|
+      exits = File.join(dir, "exits_three.rb")
+      File.write(exits, "exit 3 if $0 == '-e'\n")
+
+      assert_equal({ "to_i" => 768, "exitstatus" => 3, "termsig" => nil, "inspect" => "#<Process::Status: exit 3>" }, ruby_by_its_name_ended("RUBYOPT" => "-r#{exits}"))
+    end
+  end
+
+  # How the child ended, as the probe reports it, with PATH finding
+  # this Ruby by the name ruby.
+  def ruby_by_its_name_ended(env = {})
+    path = [File.dirname(RbConfig.ruby), ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
+    out, err, status = probe(env: env.merge("PATH" => path))
+
+    assert_predicate status, :success?, err
+    Parity::Reports.report(out).fetch("gem commands").fetch("ruby's status")
+  end
+
   # rv-ruby's openssl.rb names the CA certificates it carries in ENV as
   # openssl loads, and so do the phones' (RuntimeBuilder::Certificates),
   # so the probe reports what require "openssl" adds to ENV, here from

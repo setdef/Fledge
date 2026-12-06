@@ -79,11 +79,26 @@ class FastCheckTest < Minitest::Test
     write("sig/old.rbs" => "class Old\n  def x: () -> void\nend\n")
     check = FastCheck.new(root: @root)
 
-    assert_equal %w[README.md lib/new.rb sig/old.rbs], check.changed
+    assert_equal %w[README.md gone.rb lib/new.rb sig/old.rbs], check.changed
     assert_predicate check, :typed?
     assert_predicate check, :documented?
     refute_predicate check, :restyled?
-    assert_equal %w[lib/new.rb], check.among(%w[lib/new.rb Rakefile gone.rb])
+    assert_equal %w[lib/new.rb], check.among(%w[lib/new.rb Rakefile])
+  end
+
+  # A change that deletes a file, or moves one, touches the file's old
+  # path as much as its new one, so a check that reads the old path is
+  # one the change reaches; what is lint is only the files still there.
+  def test_a_deleted_file_and_both_paths_of_a_rename_are_among_the_changed
+    git("update-ref", "refs/remotes/origin/trunk", @base)
+    git("mv", "README.md", "docs.md")
+    commit("docs: move the readme\n\nProvenance: requested\n#{FOOTER}\n")
+    File.delete(File.join(@root, "sig", "old.rbs"))
+    check = FastCheck.new(root: @root)
+
+    assert_equal %w[README.md docs.md sig/old.rbs], check.changed
+    assert_equal %w[docs.md], check.present
+    assert_predicate check, :typed?
   end
 
   # A new file nobody has run git add on yet is one the check lints: the
@@ -94,7 +109,7 @@ class FastCheckTest < Minitest::Test
     write("test/integration/new_test.rb" => "1\n", "tmp/ignored.rb" => "1\n", ".gitignore" => "tmp/\n")
     git("add", ".gitignore")
 
-    assert_equal %w[.gitignore README.md lib/new.rb test/integration/new_test.rb], FastCheck.new(root: @root).changed
+    assert_equal %w[.gitignore README.md gone.rb lib/new.rb test/integration/new_test.rb], FastCheck.new(root: @root).changed
   end
 
   # The shell scripts, workflows, and C the gate lints (LintFiles) that

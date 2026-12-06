@@ -16,7 +16,7 @@ class WorkflowRuntimeProofTest < Minitest::Test
     commands = workflow.fetch("jobs").values.flat_map { |job| job.fetch("steps").filter_map { |step| step["run"] } }
 
     assert_includes commands, COMMAND
-    assert_includes File.read(File.join(ROOT, "bin", "check")), "\"runtime:prove[\#{platform}]\""
+    assert_includes File.read(File.join(ROOT, "bin", "check")), "\"runtime:prove[\#{platform},\#{arguments.first}]\""
     assert_equal %w[ubuntu-24.04], workflow.fetch("jobs").values.map { |job| job.fetch("runs-on") }
   end
 

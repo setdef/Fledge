@@ -294,10 +294,10 @@ components:
 
   - id: compiler-rt
     name: LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw
-    version: "20261020"
+    version: "20261202"
     license: Apache-2.0 WITH LLVM-exception
     kind: program
-    download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261020
+    download: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202
     ships: compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
@@ -468,30 +468,30 @@ components:
   # runtimes' Ruby takes.
   - id: zlib-fledge
     name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
+    version: 1.4
     license: Zlib
     kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.3.2 "
+        evidence: "deflate 1.4 "
 
   - id: zlib-musl
     name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
+    version: 1.4
     license: Zlib
     kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.so"]
-        evidence: "deflate 1.3.2 "
+        evidence: "deflate 1.4 "
 
   # BLAKE3's reference C implementation, which Ruby 4.1 vendors in
   # ext/digest/blake3 for Digest::BLAKE3 (ruby/ruby df881376ca, "initial
@@ -676,17 +676,17 @@ components:
   # build_llvm_release.bat builds it.
   - id: llvm-readobj
     name: llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import
-    version: 23.1.4
+    version: 23.1.7
     license: Apache-2.0 WITH LLVM-exception
     kind: program
-    download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.4
+    download: https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7
     notice: llvm
     ships: tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: [tools/llvm-readobj.exe]
     binaries: [tools/llvm-readobj.exe]
     sha256:
-      tools/llvm-readobj.exe: a8349b85026d5468a94e8334a63bb85c6edb860f4f479c1fba29385c4ef7d36a
+      tools/llvm-readobj.exe: 343b50e99a7b5364174339469b47bfc75c77e3c4dcdd49768adac06b4e883aed
 
   - id: zlib-llvm-readobj
     name: zlib, linked into llvm-readobj
@@ -812,43 +812,43 @@ components:
   # musl runtimes' Ruby takes.
   - id: libffi-fledge
     name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   - id: libffi-musl
     name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.so"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   - id: libffi-mobile
     name: libffi, compiled into the mobile runtimes' fiddle extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [ios, android]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/{extensions/{gem_arch}/*/fiddle-*,gems/fiddle-*/lib}/fiddle.{so}"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   # The NDK's clang links its own runtime into every library it links:
   # compiler-rt's builtins and LLVM's libunwind, under LLVM's exception,
@@ -991,10 +991,10 @@ components:
 
   - id: ca-certificates
     name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-03-19
+    version: cacert-2026-12-03
     license: MPL-2.0
     kind: files
-    download: https://curl.se/ca/cacert-2026-03-19.pem
+    download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
     ships: libexec/cert.pem, unmodified
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
@@ -1003,7 +1003,7 @@ components:
     # The pin's own SHA-256 in runtime/sources.yml (musl-ruby and mobile
     # pin one extract), which a move of the pin rewrites here too.
     sha256:
-      "{prefix}libexec/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
+      "{prefix}libexec/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
   - id: ca-certificates-msys2
     name: Mozilla's CA certificates, as MSYS2 packages them
@@ -1335,45 +1335,45 @@ components:
 
   - id: zlib-windows
     name: zlib, compiled into Ruby's zlib extension
-    version: 1.3.2
+    version: 1.4
     license: Zlib
     kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: "compiled into ruby/lib/ruby/{abi}/{arch}/zlib.so"
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.3.2 "
+        evidence: "deflate 1.4 "
 
   - id: libffi-windows
     name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.2
+    version: 3.8.3
     license: MIT
     kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.2\0"
+        evidence: "3.8.3\0"
 
   - id: ca-certificates-windows
     name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-03-19
+    version: cacert-2026-12-03
     license: MPL-2.0
     kind: files
-    download: https://curl.se/ca/cacert-2026-03-19.pem
+    download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
     ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where RubyInstaller's Ruby keeps its bundle
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
     files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
     sha256:
-      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
+      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
   # The DLLs of MSYS2's zlib and libffi, the environment's own that built
   # the Ruby, for gems compiled against MSYS2's libraries

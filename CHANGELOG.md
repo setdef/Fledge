@@ -61,9 +61,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Windows, `fledge build` counts a DLL of the runtime's as provided only where the app's Ruby looks for it, in `ruby_builtin_dlls`, Ruby's architecture folder, and Ruby's own DLL, and refuses a gem that needs one the runtime holds only elsewhere, such as beside another gem's extension, which before built an app that stopped at `require`.
 - libyaml 0.2.7, from 0.2.5.
 - A Windows setup program's finish page shows a plain white bitmap down its left side, where it showed NSIS's own.
-- libffi 3.8.2, from 3.5.2.
+- libffi 3.8.3, from 3.5.2.
 - Gradle 9.9.3, from 9.8.2.
 - The musl Linux, iOS, and Android runtimes carry OpenSSL 3.5.10, from 3.6.5, in their openssl extensions and, on musl Linux, for a gem that links it, in what `fledge build` compiles against. OpenSSL no longer supports 3.6: its 1 December 2026 security fixes were for 4.1, 4.0, 3.5, and older lines, and 3.5 is its long-term support release, supported until 2030-04-08.
+- manylinux_2_28 2026.12.05-4, from 2026.11.21-1.
+- llvm-mingw 20261202, from 20261020.
+- llvm-readobj 23.1.7, from 23.1.4.
+- zlib 1.4, from 1.3.2.
+- Mozilla's CA certificates 2026-12-03, from 2026-03-19.
+- Android Gradle plugin 9.5.3, from 9.4.1.
 
 ### Removed
 

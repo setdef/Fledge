@@ -159,7 +159,7 @@ Its 81 default and bundled gems, the ones its Ruby installs, by the license each
 | mimalloc, the memory allocator linked into the AppImage runtime | 2.1.7 | `MIT` | linked into tools/appimage-runtime |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.5 | `MIT` | linked into tools/appimage-runtime |
-| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.6.5 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/x86_64-linux-musl/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
+| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/x86_64-linux-musl/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby, and its standard library in lib/ruby/ |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.5.2 | `BSD-2-Clause` | linked into tools/appimage-runtime |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.96.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
@@ -197,7 +197,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | mimalloc, the memory allocator linked into the AppImage runtime | 2.1.7 | `MIT` | linked into tools/appimage-runtime |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.5 | `MIT` | linked into tools/appimage-runtime |
-| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.6.5 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/aarch64-linux-musl/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
+| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/aarch64-linux-musl/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby, and its standard library in lib/ruby/ |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.5.2 | `BSD-2-Clause` | linked into tools/appimage-runtime |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.96.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
@@ -310,7 +310,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | libffi, compiled into the mobile runtimes' fiddle extension | 3.8.2 | `MIT` | compiled into the fiddle gem's extension |
 | libyaml, compiled into the mobile runtimes' psych extension | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+5/arm64-darwin/psych.bundle |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
-| OpenSSL, compiled into the mobile runtimes' openssl extension | 3.6.5 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
+| OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 
 Its 81 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
@@ -337,7 +337,7 @@ Its 81 default and bundled gems, the ones its Ruby installs, by the license each
 | libyaml, compiled into the mobile runtimes' psych extension | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+5/{aarch64,x86_64}-linux-android/psych.so |
 | LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so, the ruby program libfledgerubyexe.so, and each of Ruby's extensions |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
-| OpenSSL, compiled into the mobile runtimes' openssl extension | 3.6.5 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/{aarch64,x86_64}-linux-android/openssl.so, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
+| OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+5/{aarch64,x86_64}-linux-android/openssl.so, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.99.1 | `MIT OR Apache-2.0` | compiled into libfledgeruby.so |
 

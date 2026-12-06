@@ -9,7 +9,7 @@
  *
  * OpenSSL reads no environment variable in an Android app: it reads
  * them only through ossl_safe_getenv, which refuses them in a process
- * whose AT_SECURE is set (crypto/uid.c, OPENSSL_issetugid, at 3.6.5),
+ * whose AT_SECURE is set (crypto/uid.c, OPENSSL_issetugid, at 3.5.10),
  * and every app inherits AT_SECURE from zygote, which Android starts in
  * an SELinux domain of its own. So PORTABLE_RUBY_SSL_CERT_FILE, which
  * openssl.rb sets and OpenSSL reads on iOS, as on a desktop

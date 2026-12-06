@@ -2,7 +2,10 @@
 #
 # SPDX-License-Identifier: MIT-0
 
-# Lota's gems, from a release of Lota, and the host files that are in
-# its source gem (README.md).
+# What a build of Pop lays out from Lota, which is Lota's: its gems or a
+# clone of its repository, the gems Lota's tasks run with, Rice for a
+# phone's build, and the host files.
+/vendor/lota/
+/vendor/bundle/
 /vendor/cache/
 /host/

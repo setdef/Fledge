@@ -63,8 +63,8 @@ class RubySpec
   # Examples left out of both runs, by platform, each because it stops
   # the process for stock Ruby and the app alike (mspec-run -E). None
   # now: the musl runtimes, which are stock Ruby there too, crashed in
-  # Thread#to_s's example until they took the thread_c edit
-  # (RuntimeBuilder::Musl::EDITS).
+  # Thread#to_s's example until their Ruby had ruby/ruby 6fdd452087,
+  # which their snapshot of Ruby's master holds.
   EXCLUDED = {}.freeze
 
   # The platforms of the phones' runs, as the mobile parity check names

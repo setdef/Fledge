@@ -94,6 +94,39 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
+  # The digest of the names of the Rubies a job's builds kept.
+  RUBIES = "${{ steps.rubies-key.outputs.files }}"
+
+  # The Rubies runtimes' builds keep (RuntimeBuilder::BuiltRuby) are
+  # restored by their platform's prefix, the newest set saved under it,
+  # and saved under that prefix and the digest of their names, which the
+  # script prints, only when that is not the key restored: in ci.yml's
+  # Runtime job, and in runtime-proof.yml's, which builds x86_64-linux's
+  # in the same image and so shares its set.
+  def test_built_rubies_are_restored_by_prefix_and_saved_under_what_they_are
+    jobs = workflows.flat_map do |name, workflow|
+      workflow.fetch("jobs").filter_map do |id, job|
+        steps = job.fetch("steps", []).select { |step| step.dig("with", "path") == "~/.cache/fledge/rubies" }
+        ["#{name} #{id}", steps, job] unless steps.empty?
+      end
+    end
+
+    assert_equal 2, jobs.size, jobs.map(&:first).inspect
+    jobs.each do |where, (restore, save), job|
+      prefix = restore.dig("with", "key")
+
+      assert restore.fetch("uses").start_with?("actions/cache/restore@"), where
+      assert save.fetch("uses").start_with?("actions/cache/save@"), where
+      assert_match(/\Abuilt-rubies-.+-files-\z/, prefix, where)
+      assert_equal "rubies", restore["id"], where
+      assert_equal "#{prefix}#{RUBIES}", save.dig("with", "key"), where
+      assert_includes save["if"], "steps.rubies.outputs.cache-matched-key !=", where
+      assert_includes save["if"], "steps.rubies-key.outputs.files != ''", where
+      assert_includes job.fetch("steps").find { |step| step["id"] == "rubies-key" }.fetch("run"),
+        "ruby .github/scripts/built_rubies_key.rb", where
+    end
+  end
+
   def test_every_job_that_restores_pinned_downloads_keys_them_with_the_script
     download_cache_jobs.each do |where, _steps, job|
       keyer = job.fetch("steps").find { |step| step["id"] == "downloads-key" }

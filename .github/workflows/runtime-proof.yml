@@ -114,6 +114,15 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: runtime-proof-downloads-x86_64-linux-files-
 
+      # The Rubies built for x86_64-linux runtimes, by the digest of their
+      # inputs (RuntimeBuilder::BuiltRuby): the newest set ci.yml's Runtime
+      # job or this one saved, since both build in the same image.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rubies
+        with:
+          path: ~/.cache/fledge/rubies
+          key: built-rubies-x86_64-linux-files-
+
       # Delivery of build --from writes an AppImage and a .deb, as ci.yml's
       # job of it installs them for.
       - name: Install mksquashfs
@@ -133,3 +142,13 @@ jobs:
         with:
           path: ~/.cache/fledge/downloads
           key: runtime-proof-downloads-x86_64-linux-files-${{ steps.downloads-key.outputs.files }}
+
+      - name: Key the built Rubies by the files they are
+        id: rubies-key
+        run: echo "files=$(ruby .github/scripts/built_rubies_key.rb)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && steps.rubies.outputs.cache-matched-key != format('built-rubies-x86_64-linux-files-{0}', steps.rubies-key.outputs.files)
+        with:
+          path: ~/.cache/fledge/rubies
+          key: built-rubies-x86_64-linux-files-${{ steps.rubies-key.outputs.files }}

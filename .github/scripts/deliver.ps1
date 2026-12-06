@@ -136,13 +136,18 @@ foreach ($pair in @(@('FileDescription', $appName), @('ProductName', $appName), 
 Write-Host "ok: $appName.exe names itself $appName, version $($info.ProductVersion)"
 
 # The app carries the notices the license audit wrote: every
-# component and license text, GMP's replaceability and source among them,
-# and the SBOM.
+# component and license text, the replaceability and source of GMP in a
+# runtime that ships it, and the SBOM. The ARM64 runtime's Ruby is
+# RubyInstaller's, which ships GMP; the x64 runtime's Ruby is Fledge's own
+# build, which has none.
+$shipsGmp = $Platform -eq 'aarch64-mingw-ucrt'
 $notices = Join-Path $root 'notices\NOTICES.txt'
 if (-not (Test-Path -LiteralPath (Join-Path $root 'notices\sbom.spdx.json') -PathType Leaf)) { Fail "the app has no notices\sbom.spdx.json" }
 if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) { Fail "the app has no notices\NOTICES.txt" }
 $text = Get-Content -LiteralPath $notices -Raw
-foreach ($line in @('This app was built with Fledge', '  ruby/bin/ruby_builtin_dlls/libgmp-10.dll', "-$Platform-lgpl-sources.tar.gz")) {
+$lines = @('This app was built with Fledge', "-$Platform-lgpl-sources.tar.gz")
+if ($shipsGmp) { $lines += '  ruby/bin/ruby_builtin_dlls/libgmp-10.dll' }
+foreach ($line in $lines) {
   if (-not $text.Contains($line)) { Fail "notices\NOTICES.txt does not say '$line'" }
 }
 Write-Host "ok: the app carries its notices and SBOM"
@@ -150,7 +155,9 @@ Write-Host "ok: the app carries its notices and SBOM"
 # The source of each component whose license asks for it travels in the
 # app, in notices\sources\ID\: the archive whose SHA-256 its BUILD.txt names,
 # and NOTICES.txt names the folder.
-foreach ($id in @('gmp', 'nsis')) {
+$sourceIds = @('nsis')
+if ($shipsGmp) { $sourceIds = @('gmp') + $sourceIds }
+foreach ($id in $sourceIds) {
   $folder = Join-Path $root "notices\sources\$id"
   $build = Join-Path $folder 'BUILD.txt'
   if (-not (Test-Path -LiteralPath $build -PathType Leaf)) { Fail "the app has no notices\sources\$id\BUILD.txt" }

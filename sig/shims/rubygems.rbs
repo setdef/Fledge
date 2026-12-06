@@ -22,6 +22,8 @@ module Gem
 
     def required_ruby_version: () -> Gem::Requirement
 
+    def dependencies: () -> Array[Gem::Dependency]
+
     def runtime_dependencies: () -> Array[Gem::Dependency]
 
     def file_name: () -> String

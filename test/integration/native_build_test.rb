@@ -318,8 +318,10 @@ class NativeBuildTest < Minitest::Test
   # to the project), holding +files+ at @dir/+folder+. +stale+ is a file
   # the developer compiled there for their own Ruby, in the gem's lib.
   # +unlisted+ are files in the folder that its gemspec does not list,
-  # such as a submodule's.
-  def path_project(path:, folder:, stale: nil, files: FILES, unlisted: {})
+  # such as a submodule's. +development+ is a gem from the test's server
+  # that greeter's gemspec lists as a development dependency, which the
+  # project's Gemfile and lockfile name too.
+  def path_project(path:, folder:, stale: nil, files: FILES, unlisted: {}, development: nil)
     source = File.join(@dir, folder)
     files.merge(stale || {}, unlisted).each do |file, content|
       FileUtils.mkdir_p(File.dirname(File.join(source, file)))
@@ -333,9 +335,12 @@ class NativeBuildTest < Minitest::Test
         s.authors = ["Fledge"]
         s.files = #{files.keys.inspect}
         s.extensions = ["ext/greeter/extconf.rb"]
+        #{development ? "s.add_development_dependency #{development.name.inspect}, #{development.version.inspect}" : ''}
       end
     GEMSPEC
-    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], gemfile: "gem \"greeter\", path: #{path.inspect}\n", lock_dependencies: ["greeter!"])
+    gemfile = "gem \"greeter\", path: #{path.inspect}\n#{development ? "gem #{development.name.inspect}, #{development.version.inspect}\n" : ''}"
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [*development], remote: @server.url("/"),
+      gemfile:, lock_dependencies: ["greeter!", *(development && "#{development.name} (= #{development.version})")])
     lock = File.join(root, "Gemfile.lock")
     text = File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  greeter (1.0)\n")
     File.write(lock, "PATH\n  remote: #{path}\n  specs:\n    greeter (1.0)\n\n#{text}")
@@ -380,6 +385,23 @@ class NativeBuildTest < Minitest::Test
     FileUtils.rm_rf(File.join(@dir, "greeter"))
     out, ran, = run_app
     assert_equal ["hello-from-the-folder\n", true], [out, ran.success?]
+  end
+
+  # Lota's extconf.rb activates Rice, which its gemspec lists as a
+  # development dependency, as gem install --development installs one
+  # before it builds the gem. A lockfile that locks it has it installed
+  # for the build.
+  def test_an_extension_that_activates_a_development_dependency_the_lockfile_locks_compiles
+    helper = FakeGem.build(@dir, "helper", "1.0.0", files: { "lib/helper.rb" => "module Helper; GREETING = 'hello-from-helper'; end\n" })
+    @routes["/gems/#{helper.file_name}"] = [200, {}, File.binread(helper.path)]
+    files = FILES.merge("ext/greeter/extconf.rb" => "gem \"helper\", \"1.0.0\"\nrequire \"helper\"\n#{EXTCONF.sub('"hello"', 'Helper::GREETING')}")
+    root = path_project(path: "../greeter", folder: "greeter", files:, development: helper)
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    out, ran, = run_app
+    assert_equal ["hello-from-helper\n", true], [out, ran.success?]
   end
 
   def test_a_file_a_gems_build_writes_outside_its_require_paths_ships_where_its_ruby_reads_it

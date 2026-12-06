@@ -163,31 +163,25 @@ class ParityTest < Minitest::Test
       .all?(&:justified?)
   end
 
-  # The reference is jdx/ruby, built without ZJIT and with no
-  # certificate variable of its own, where an Android app's Ruby has ZJIT
-  # compiled in and off, and a phone's Ruby sets rv-ruby's variable: the
-  # three are allowed on Android, the variable alone on iOS, whose Ruby
-  # has no JIT, and nothing beside them.
-  def test_android_parity_allows_a_reference_built_without_zjit_or_rv_rubys_certificate_variable
-    reference = {
-      "RubyVM::ZJIT.enabled?" => nil,
-      "RbConfig::CONFIG's JITs" => { "YJIT_SUPPORT" => "yes", "ZJIT_SUPPORT" => "no" },
-      "ENV from require 'openssl'" => {},
-    }
-    app = {
-      "RubyVM::ZJIT.enabled?" => false,
-      "RbConfig::CONFIG's JITs" => { "YJIT_SUPPORT" => "yes", "ZJIT_SUPPORT" => "yes" },
-      "ENV from require 'openssl'" => { "PORTABLE_RUBY_SSL_CERT_FILE" => "<prefix>/libexec/cert.pem" },
-    }
+  # The reference, the desktop's Ruby that Fledge builds, has ZJIT
+  # compiled in and off, as an Android app's Ruby does, and sets no
+  # certificate variable of its own, where a phone's Ruby sets rv-ruby's:
+  # the variable alone is allowed, on every phone, and a JIT that differs
+  # is a difference.
+  def test_phone_parity_allows_rv_rubys_certificate_variable_and_no_jit_difference_on_android
+    jits = { "RubyVM::ZJIT.enabled?" => false, "RbConfig::CONFIG's JITs" => { "YJIT_SUPPORT" => "yes", "ZJIT_SUPPORT" => "yes" } }
+    reference = jits.merge("ENV from require 'openssl'" => {})
+    app = jits.merge("ENV from require 'openssl'" => { "PORTABLE_RUBY_SSL_CERT_FILE" => "<prefix>/libexec/cert.pem" })
     compare = -> (changed, platform = "x86_64-linux-android") { Parity::Reports.compare(reference, app.merge(changed), platform:) }
 
     differences = compare.call({})
-    assert_equal 3, differences.size
+    assert_equal ["ENV from require 'openssl'"], differences.map(&:fact)
     assert differences.all?(&:justified?), differences.inspect
     assert_equal ["ENV from require 'openssl'"], compare.call({}, "arm64-ios-simulator").select(&:justified?).map(&:fact)
     changed = -> (fact, value) { compare.call(fact => value).find { |difference| difference.fact == fact } }
-    refute_predicate changed.call("RubyVM::ZJIT.enabled?", true), :justified?
-    refute_predicate changed.call("RbConfig::CONFIG's JITs", { "YJIT_SUPPORT" => "no", "ZJIT_SUPPORT" => "yes" }), :justified?
+    without_zjit = reference.merge("RubyVM::ZJIT.enabled?" => nil, "RbConfig::CONFIG's JITs" => { "YJIT_SUPPORT" => "yes", "ZJIT_SUPPORT" => "no" })
+    refute Parity::Reports.compare(without_zjit, app, platform: "x86_64-linux-android").any? { |difference| difference.fact.include?("JIT") && difference.justified? },
+      "a reference built without ZJIT is a difference"
     refute_predicate changed.call("ENV from require 'openssl'", { "PORTABLE_RUBY_SSL_CERT_FILE" => "/elsewhere/cert.pem" }), :justified?
     refute_predicate changed.call("ENV from require 'openssl'", app.fetch("ENV from require 'openssl'").merge("SSL_CERT_DIR" => "/x")),
       :justified?
@@ -219,6 +213,24 @@ class ParityTest < Minitest::Test
     refute compare.call({ "win32-registry" => simulator.sub("Fiddle::DLError", "RuntimeError") }).all?(&:justified?)
     refute compare.call({ "win32-registry" => simulator.sub("dlopen(kernel32.dll", "dlopen(advapi32.dll") }).all?(&:justified?)
     refute compare.call({}).all?(&:justified?), "a gem missing from the app is a difference"
+  end
+
+  # Requiring win32-registry fails alike on Android and on glibc Linux,
+  # with Fiddle::DLError, in the words each dynamic linker gives (as the
+  # emulator and the desktop print them); another gem, error, or library
+  # is still a difference, and so is the same pair on iOS.
+  def test_android_may_differ_only_in_the_words_its_linker_gives_for_win32_registry
+    linux = "Fiddle::DLError: kernel32.dll: cannot open shared object file: No such file or directory"
+    android = 'Fiddle::DLError: dlopen failed: library "kernel32.dll" not found'
+    compare = lambda do |app, platform = "x86_64-linux-android"|
+      Parity::Reports.compare({ "requireable" => { "win32-registry" => linux } }, { "requireable" => app }, platform:)
+    end
+
+    assert compare.call({ "win32-registry" => android }).all?(&:justified?)
+    refute compare.call({ "win32-registry" => android }, "arm64-ios-simulator").all?(&:justified?)
+    refute compare.call({ "win32-registry" => "LoadError: cannot load such file -- win32/registry" }).all?(&:justified?)
+    refute compare.call({ "win32-registry" => android.sub("kernel32.dll", "advapi32.dll") }).all?(&:justified?)
+    refute compare.call({ "fiddle" => android }).all?(&:justified?)
   end
 
   # bundle exec runs the lockfile's Bundler from the person's gems, the
@@ -313,28 +325,6 @@ class ParityTest < Minitest::Test
     assert Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :spelled).all?(&:justified?)
     refute Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :bundle).all?(&:justified?)
     refute Parity::Reports.compare(reference, elsewhere, platform: "x64-mingw-ucrt", check: :spelled).all?(&:justified?)
-  end
-
-  # jdx/ruby's rbconfig.rb puts its prefix's pkgconfig folder first in
-  # PKG_CONFIG_PATH each time a Ruby loads it, and bundle exec runs one
-  # Ruby more than the app: so on macOS and glibc Linux, whose Ruby is
-  # jdx/ruby's, under the bundle check, the reference may repeat that
-  # folder, but the rest must be the same.
-  def test_a_repeated_pkgconfig_folder_is_justified_only_with_the_same_rest_on_jdx_rubys_platforms
-    facts = ["ENV", "child ENV", "Bundler.original_env", "Bundler.unbundled_env", "original child ENV", "unbundled child ENV"]
-    pkgconfig = "<prefix>/lib/pkgconfig"
-    reference = facts.to_h { |fact| [fact, { "PKG_CONFIG_PATH" => "#{pkgconfig}:#{pkgconfig}:/usr/lib/pkgconfig" }] }
-    app = facts.to_h { |fact| [fact, { "PKG_CONFIG_PATH" => "#{pkgconfig}:/usr/lib/pkgconfig" }] }
-    unset = facts.to_h { |fact| [fact, { "PKG_CONFIG_PATH" => pkgconfig }] }
-    other = facts.to_h { |fact| [fact, { "PKG_CONFIG_PATH" => "#{pkgconfig}:/opt/lib/pkgconfig" }] }
-
-    assert Parity::Reports.compare(reference, app, platform: "x86_64-linux", check: :bundle).all?(&:justified?)
-    assert Parity::Reports.compare(facts.to_h { |fact| [fact, { "PKG_CONFIG_PATH" => "#{pkgconfig}:#{pkgconfig}" }] }, unset,
-      platform: "aarch64-linux", check: :bundle).all?(&:justified?)
-    refute Parity::Reports.compare(reference, other, platform: "x86_64-linux", check: :bundle).any?(&:justified?)
-    refute Parity::Reports.compare(reference, app, platform: "x86_64-linux", check: :script).any?(&:justified?)
-    assert Parity::Reports.compare(reference, app, platform: "arm64-darwin", check: :bundle).all?(&:justified?)
-    refute Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :bundle).any?(&:justified?)
   end
 
   # A desktop may start a windowed app with no locale, as Launch Services

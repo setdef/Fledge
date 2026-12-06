@@ -135,7 +135,7 @@ What to do: nothing, for a program that reads and writes UTF-8. A program that n
 
 ### bootsnap and msgpack
 
-The macOS and Linux runtimes are built from Rubies that install two gems a standard Ruby 4.1 doesn't, bootsnap and msgpack, and Fledge removes both. If the Ruby you run is one of those builds (jdx/ruby's, or rv-ruby's), `require "bootsnap"` and `require "msgpack"` succeed under `ruby main.rb` without a `Gemfile` and raise `LoadError` in the app.
+Some prebuilt Rubies install two gems a standard Ruby 4.1 doesn't, bootsnap and msgpack: jdx/ruby's, which mise installs, and rv-ruby's. Fledge's runtimes hold neither. If the Ruby you run is one of those builds, `require "bootsnap"` and `require "msgpack"` succeed under `ruby main.rb` without a `Gemfile` and raise `LoadError` in the app.
 
 What to do: add the gem to the `Gemfile` when your program needs it, as you would for any Ruby.
 

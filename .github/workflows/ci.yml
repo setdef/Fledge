@@ -3599,13 +3599,10 @@ jobs:
           grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$RUNNER_TEMP/tampered.txt"
 
   # The same audit of the whole tree each runtime comes from, where it
-  # comes from another project's build, jdx/ruby's or RubyInstaller's
-  # (a runtime that builds its Ruby has no such tree), bundled gems,
-  # bin/ruby, and all: it
-  # must find exactly what .github/license-expectations/ lists, which is
-  # what the runtime builder removes (rv-ruby's and jdx/ruby's bin/ruby,
-  # which link libxcrypt statically, and their libcrypt.a; nkf's Java
-  # sources; MSYS2's keyring).
+  # comes from another project's build, RubyInstaller's (a runtime that
+  # builds its Ruby has no such tree), bundled gems and all: it must find
+  # exactly what .github/license-expectations/ lists, which is what the
+  # runtime builder removes (nkf's Java sources; MSYS2's keyring).
   # It shows the audit catching the real thing, not only planted files.
   licenses-upstream:
     name: Licenses of the whole upstream tree (${{ matrix.platform }})
@@ -3616,7 +3613,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
+        platform: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

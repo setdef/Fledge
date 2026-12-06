@@ -345,9 +345,9 @@ jobs:
   # The same on Android emulators of API 36 with 4 KB and with 16 KB
   # pages, as ci.yml's Mobile apps jobs run theirs: the app built with
   # fledge android project and its Gradle wrapper as a debug APK, and
-  # compared with ruby main.rb on this runner's stock Ruby, the release
-  # the x86_64-linux runtime is made from. GitHub's Linux runners
-  # emulate only x86_64.
+  # compared with ruby main.rb on stock Ruby: the x86_64-linux runtime's
+  # Ruby, which its Runtime job built from Ruby's source. GitHub's Linux
+  # runners emulate only x86_64.
   android:
     name: ruby/spec (Android emulator, API 36, ${{ matrix.target }})
     needs: plan
@@ -372,6 +372,21 @@ jobs:
         if: needs.plan.outputs.run != ''
         with:
           name: runtime-android
+          path: runtimes
+          run-id: ${{ needs.plan.outputs.run }}
+          github-token: ${{ github.token }}
+
+      # This runner's runtime, whose Ruby is stock Ruby (Parity#unpack_reference).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.run == ''
+        with:
+          name: runtime-x86_64-linux
+          path: runtimes
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.run != ''
+        with:
+          name: runtime-x86_64-linux
           path: runtimes
           run-id: ${{ needs.plan.outputs.run }}
           github-token: ${{ github.token }}

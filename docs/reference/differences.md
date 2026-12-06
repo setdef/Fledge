@@ -22,7 +22,7 @@ An app's Ruby behaves as it does under `ruby main.rb`, or `bundle exec` for a pr
 | [The ANSI code page](#the-ansi-code-page) | the process's ANSI code page is UTF-8 | Windows |
 | [The locale of a windowed program](#the-locale-of-a-windowed-program) | `Encoding.find("locale")` is UTF-8 | Windows, windowed programs |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
-| [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
+| [RubyInstaller's start-up](#rubyinstallers-start-up) | on x64, `RubyInstaller` and `Win32::DllDirectory` are not defined; on ARM64, Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
 | [On both phones](#on-both-phones) | another `RUBY_PLATFORM`, `$stdout` writing each line as printed, and more | iOS, Android |
@@ -202,12 +202,14 @@ What to do: read a variable with `ENV["BUNDLE_GEMFILE"]`, which ignores case on 
 
 ### RubyInstaller's start-up
 
-The Windows runtimes' Ruby is RubyInstaller's, whose `ruby.exe` runs RubyInstaller's start-up as RubyGems loads. The app loads the same library, so `RubyInstaller` and `Win32` are defined and `$LOADED_FEATURES` lists the same files as under `ruby.exe`, but it does only part of what the start-up does:
+The runtime for Windows on x64 carries Ruby as Fledge builds it from Ruby's source, with none of RubyInstaller's files. Where RubyInstaller's `ruby.exe` runs RubyInstaller's start-up, an app on x64 has none of it: `RubyInstaller` and `Win32::DllDirectory` are not defined, and `$LOADED_FEATURES` lists none of RubyInstaller's files.
+
+The runtime for Windows on ARM64 carries RubyInstaller's Ruby, whose `ruby.exe` runs RubyInstaller's start-up as RubyGems loads. The app loads the same library, so `RubyInstaller` and `Win32` are defined and `$LOADED_FEATURES` lists the same files as under `ruby.exe`, but it does only part of what the start-up does:
 
 - Windows looks for a DLL that's loaded by name in System32 and Ruby's folders. RubyInstaller's start-up also adds each folder of `RUBY_DLL_PATH`, and the `bin` folder of an MSYS2 it finds; the app adds neither.
 - RubyGems writes nothing into the app's gem folder, sets no `GEM_HOME`, and creates no `%ProgramData%\gemrc`.
 
-What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path.
+What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path. On x64, call RubyInstaller's and `Win32::DllDirectory`'s methods only after `defined?` finds them.
 
 ### The AppUserModelID
 

@@ -386,7 +386,9 @@ class BuiltAppTest < Minitest::Test
   # under code page 1252 finds no DLL under a folder named outside ASCII,
   # as every app here is unpacked under "Ünïcödé 日本". The runtime's
   # ruby.exe, which RbConfig.ruby names, declares it too, so a Ruby the
-  # app starts reads it the same way.
+  # app starts reads it the same way. The DLL loaded is the runtime's
+  # libz-1.dll, in ruby_builtin_dlls where Ruby is Fledge's build, and in
+  # Ruby's architecture folder where it is RubyInstaller's.
   def test_a_windows_app_reads_a_narrow_strings_path_as_utf8
     skip "the ANSI code page is Windows'" unless @platform.windows?
 
@@ -398,7 +400,7 @@ class BuiltAppTest < Minitest::Test
         kernel32 = Fiddle.dlopen("kernel32.dll")
         acp = Fiddle::Function.new(kernel32["GetACP"], [], Fiddle::TYPE_INT).call
         load = Fiddle::Function.new(kernel32["LoadLibraryExA"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT], Fiddle::TYPE_VOIDP)
-        dll = Dir.glob(File.join(RbConfig::TOPDIR, "lib", "ruby", "*", "*-mingw-ucrt", "libz-1.dll")).fetch(0)
+        dll = Dir.glob(["bin/ruby_builtin_dlls/libz-1.dll", "lib/ruby/*/*-mingw-ucrt/libz-1.dll"], base: RbConfig::TOPDIR).map { |found| File.join(RbConfig::TOPDIR, found) }.fetch(0)
         handle = load.call(dll, nil, 8) # LOAD_WITH_ALTERED_SEARCH_PATH, as ffi passes for a full path
         File.write(ARGV.fetch(0), "code page \#{acp}, \#{handle.null? ? "no DLL" : "loaded"} from \#{dll.encoding}\\n", mode: "a")
       RUBY

@@ -15,7 +15,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 
 ## What a report holds
 
-The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has.
+The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has. Where the runtime's Ruby is another project's build (RubyInstaller's, for Windows on ARM64), the reference is that build as it ships. Where Fledge builds the Ruby (macOS, Linux, and x64 Windows), it is the runtime's `ruby`, without Fledge's RubyGems defaults, so parity checks what Fledge adds, the launcher and Bundler's setup, and not the Ruby; on Windows it stays so until the reference is ruby-lang.org's Windows build of Ruby.
 
 ## Justifications
 

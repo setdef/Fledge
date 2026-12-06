@@ -14,11 +14,14 @@
 #
 # The macOS and Linux runtimes build on each platform's own runner
 # (macos-26 is Apple Silicon, ubuntu-24.04-arm is aarch64), because their
-# launchers link Ruby itself. The Windows runtime builds on Linux: its
-# launcher loads Ruby's DLL when it runs, so it cross-compiles with a
-# pinned llvm-mingw from Ruby's headers alone (runtime/sources.yml), and
-# Windows runners test it, build apps with it, and deliver them. Each
-# platform's apps are built on that platform, as developers build them.
+# launchers link Ruby itself. The x64 Windows runtime builds on a Windows
+# runner too, where a pinned MSYS2 compiles its Ruby from source
+# (RuntimeBuilder::WindowsRuby). The ARM64 Windows runtime, over
+# RubyInstaller's Ruby, builds on Linux: its launcher loads Ruby's DLL
+# when it runs, so it cross-compiles with a pinned llvm-mingw from Ruby's
+# headers alone (runtime/sources.yml). Windows runners test both, build
+# apps with them, and deliver them. Each platform's apps are built on that
+# platform, as developers build them.
 #
 # Each macOS job names the label whose Xcode or macOS is part of what it
 # proves, never macos-latest, which moves: macos-26, the macOS 26
@@ -291,8 +294,9 @@ jobs:
   # One runtime per platform (rake runtime): the launcher compiled with
   # warnings as errors and the compiler's static analyzer, the pinned
   # Ruby's standard library pruned beside it (rv-ruby's on macOS,
-  # jdx/ruby's on glibc Linux, or for Windows RubyInstaller's, checked
-  # against its PGP signature), and the license
+  # jdx/ruby's on glibc Linux, or for Windows on ARM64 RubyInstaller's,
+  # checked against its PGP signature, or one compiled from Ruby's
+  # source), and the license
   # audit, which fails the build of a runtime that breaks
   # Fledge's license policy and writes its NOTICES and SBOM. Beside each
   # archive go the release assets that describe it: the SBOM, the
@@ -302,7 +306,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.pins-only != 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.timeout || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -314,10 +318,15 @@ jobs:
             platform: x86_64-linux
           - os: ubuntu-24.04-arm
             platform: aarch64-linux
-          # Cross-compiled; the runner's 7z unpacks RubyInstaller's archive
-          # and its gpgv checks the signature. Windows on ARM64 too.
-          - os: ubuntu-24.04
+          # Ruby compiled from source in MSYS2, which runs only on Windows
+          # (a runner of four cores), with the Ruby mise.toml installs there
+          # to run the builder; Git's gpgv checks MSYS2's signatures.
+          - os: windows-latest
             platform: x64-mingw-ucrt
+            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc
+            timeout: 120
+          # Cross-compiled; the runner's 7z unpacks RubyInstaller's archive
+          # and its gpgv checks the signature.
           - os: ubuntu-24.04
             platform: aarch64-mingw-ucrt
     steps:
@@ -326,12 +335,12 @@ jobs:
           persist-credentials: false
 
       # The builder needs only Ruby's standard library, so mise installs
-      # only Ruby, and no bundle.
+      # only Ruby (on Windows, mise.toml's tables for it), and no bundle.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache_save: ${{ github.ref == 'refs/heads/trunk' }}
           version: 2026.10.11
-          install_args: ruby
+          install_args: ${{ matrix.mise || 'ruby' }}
 
       # The Xcode whose clang and linker build the launcher and bin/ruby:
       # the one the iOS runtime is built with (runtime/sources.yml,
@@ -371,23 +380,19 @@ jobs:
             *) ruby tasks/runtime_builder.rb "$PLATFORM" ;;
           esac
 
-      # The Windows source bundle holds MSYS2's source package of GMP as
-      # the exact source of RubyInstaller's libgmp-10.dll. That holds only
-      # if MSYS2's binary package of that build holds the very file the
-      # runtime ships, byte for byte.
+      # The ARM64 Windows source bundle holds MSYS2's source package of GMP
+      # as the exact source of RubyInstaller's libgmp-10.dll. That holds
+      # only if MSYS2's binary package of that build holds the very file
+      # the runtime ships, byte for byte. The x64 runtime's Ruby is built
+      # without GMP.
       - name: Check that MSYS2's GMP package holds the runtime's libgmp-10.dll
-        if: endsWith(matrix.platform, '-mingw-ucrt')
-        env:
-          PLATFORM: ${{ matrix.platform }}
+        if: matrix.platform == 'aarch64-mingw-ucrt'
         run: |
-          case "$PLATFORM" in
-            x64-mingw-ucrt) package=$(ruby .github/scripts/fetch_pin.rb gmp package) folder=ucrt64 ;;
-            aarch64-mingw-ucrt) package=$(ruby .github/scripts/fetch_pin.rb gmp arm64 package) folder=clangarm64 ;;
-          esac
+          package=$(ruby .github/scripts/fetch_pin.rb gmp arm64 package)
           mkdir -p "$RUNNER_TEMP/gmp-package"
-          tar --zstd -xf "$package" -C "$RUNNER_TEMP/gmp-package" "$folder/bin/libgmp-10.dll"
-          cmp "$RUNNER_TEMP/gmp-package/$folder/bin/libgmp-10.dll" tmp/runtime/"$PLATFORM"/stage/fledge-runtime-*/ruby/bin/ruby_builtin_dlls/libgmp-10.dll
-          sha256sum "$RUNNER_TEMP/gmp-package/$folder/bin/libgmp-10.dll"
+          tar --zstd -xf "$package" -C "$RUNNER_TEMP/gmp-package" clangarm64/bin/libgmp-10.dll
+          cmp "$RUNNER_TEMP/gmp-package/clangarm64/bin/libgmp-10.dll" tmp/runtime/aarch64-mingw-ucrt/stage/fledge-runtime-*/ruby/bin/ruby_builtin_dlls/libgmp-10.dll
+          sha256sum "$RUNNER_TEMP/gmp-package/clangarm64/bin/libgmp-10.dll"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1439,10 +1444,11 @@ jobs:
       full: ${{ needs.changes.outputs.release == 'true' }}
 
   # The tests on Windows, with the Windows runtime, on RubyInstaller's
-  # Ruby, which the runtime ships too: the very build the
-  # runtime came from, with the DLLs it lacks and the MSYS2 that compiles
-  # gems for it, which mise installs at mise.toml's pins, as on a
-  # contributor's Windows computer (matrix.mise names those tools).
+  # head build, with the DLLs it lacks and the MSYS2 that compiles gems
+  # for it, which mise installs at mise.toml's pins, as on a
+  # contributor's Windows computer (matrix.mise names those tools). On
+  # ARM64 it is the very build the runtime came from; on x64 the same
+  # day's x64 build, while the runtime carries Ruby compiled from source.
   # test/integration/built_app_test.rb unpacks hello and my_cool_app
   # with Windows' own Expand-Archive, from the .zip Windows' own tar
   # wrote, and runs Hello.exe and MyCoolApp.exe. As on the other
@@ -1569,7 +1575,9 @@ jobs:
           bundle exec rake test:all
 
       # The parity check: the probe app, built from this runtime,
-      # against RubyInstaller's own ruby.exe running the same main.rb, then
+      # against the reference ruby.exe (RubyInstaller's own on ARM64, the
+      # runtime's on x64; docs/contributors/design/parity.md) running the
+      # same main.rb, then
       # both again under code page 437, then the probe as
       # test/fixtures/my_cool_app's program against bundle exec (on ARM64, that
       # app without the sqlite3 that cannot be installed there). The report
@@ -1788,8 +1796,9 @@ jobs:
       # test/fixtures/rust_lengths, a Rust gem on rb-sys alone, which says
       # how its bindings declare rb_len_t and calls two functions whose
       # results differ when that is not the runtime's Ruby's, on every platform
-      # with Rust here. Its Delivery prints what a person with no Ruby sees,
-      # which no bundle exec can: Bundler compiles no path gem's extension, and
+      # with Rust here. rb_len_t is long: 8 bytes, and 4 on x64 Windows,
+      # whose Ruby Fledge builds with MinGW's defaults. Its Delivery
+      # prints what a person with no Ruby sees, which no bundle exec can: Bundler compiles no path gem's extension, and
       # on Windows gem install binds rb_len_t 4 bytes wide.
       - name: Build rust_lengths for ${{ matrix.platform }}
         if: matrix.platform != 'aarch64-mingw-ucrt'
@@ -1798,7 +1807,9 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
           bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/rust_lengths
-          echo "RustLengths binds rb_len_t in 8 bytes, finds 3 at -1 of [1, 2, 3], and takes 2 and 3 of 10 for 2..4 with its canaries whole" > dist/rust_lengths.expected
+          width=8
+          [ "${{ matrix.platform }}" != x64-mingw-ucrt ] || width=4
+          echo "RustLengths binds rb_len_t in $width bytes, finds 3 at -1 of [1, 2, 3], and takes 2 and 3 of 10 for 2..4 with its canaries whole" > dist/rust_lengths.expected
 
       # test/fixtures/system_library, whose png_version gem links the
       # distribution's libpng, which fledge.kdl lists in its linux node's
@@ -2152,7 +2163,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # RubyInstaller's Ruby is a MinGW build, and rb-sys refuses to
+          # The runtime's Ruby is a MinGW build, and rb-sys refuses to
           # build for it with Rust's MSVC target (Ferro's ci.yml), so
           # Windows takes the GNU host toolchain.
           - os: windows-latest
@@ -3200,7 +3211,7 @@ jobs:
 
       # The HTTPS probe asks a server on the runner, as on macOS and
       # Linux, with the test authority nowhere, in SSL_CERT_FILE, in the
-      # bundle RubyInstaller's OpenSSL reads, and in Windows' own store,
+      # bundle the runtime's OpenSSL reads, and in Windows' own store,
       # which it must not read (.github/scripts/deliver-https.ps1).
       - name: Ask a server on this runner over HTTPS as someone with no Ruby would
         shell: pwsh
@@ -3614,7 +3625,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+        platform: [aarch64-mingw-ucrt]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -3785,8 +3796,9 @@ jobs:
             platform: aarch64-linux
     steps: *replace-libcrypt-steps
 
-  # Another GNU MP for Windows, cross-built with the pinned llvm-mingw
-  # against the UCRT, for Replace GMP to swap in.
+  # Another GNU MP for Windows on ARM64, cross-built with the pinned
+  # llvm-mingw against the UCRT, for Replace GMP to swap in. The x64
+  # runtime's Ruby is built without GMP.
   gmp-replacement:
     name: Build a replacement libgmp-10.dll (${{ matrix.platform }})
     needs: changes
@@ -3797,8 +3809,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: x64-mingw-ucrt
-            triple: x86_64-w64-mingw32
           - platform: aarch64-mingw-ucrt
             triple: aarch64-w64-mingw32
     env:
@@ -3841,23 +3851,23 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Whoever receives a Windows app may replace
+  # Whoever receives an ARM64 Windows app may replace
   # ruby\bin\ruby_builtin_dlls\libgmp-10.dll (LGPL-3.0, section 4(d)(1)),
   # as docs/reference/licensing.md tells app developers: the built hello must
   # load the replacement (Integer::GMP_VERSION changes) and compute the same
   # big numbers (.github/scripts/replace-gmp.ps1).
-  replace-gmp-x64-mingw-ucrt:
+  replace-gmp-aarch64-mingw-ucrt:
     name: Replace GMP (${{ matrix.platform }})
-    needs: [build-x64-mingw-ucrt, gmp-replacement]
+    needs: [build-aarch64-mingw-ucrt, gmp-replacement]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            platform: x64-mingw-ucrt
-    steps: &replace-gmp-steps
+          - os: windows-11-arm
+            platform: aarch64-mingw-ucrt
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -3881,15 +3891,3 @@ jobs:
           -Archive "$env:RUNNER_TEMP/delivered/Hello-${{ matrix.platform }}.zip"
           -Dll "$env:RUNNER_TEMP/gmp-dll/libgmp-10.dll" -Version 6.2.1
 
-  replace-gmp-aarch64-mingw-ucrt:
-    name: Replace GMP (${{ matrix.platform }})
-    needs: [build-aarch64-mingw-ucrt, gmp-replacement]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-11-arm
-            platform: aarch64-mingw-ucrt
-    steps: *replace-gmp-steps

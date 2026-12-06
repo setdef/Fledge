@@ -31,9 +31,9 @@ Every runtime is a Ruby 4.1, but not every one is the same build of it:
 
 | Runtimes | Ruby |
 | - | - |
-| macOS, glibc Linux (`x86_64-linux` and `aarch64-linux`), iOS, and Android | Ruby 4.1.0-preview1 |
+| macOS, glibc Linux (`x86_64-linux` and `aarch64-linux`), Windows on x64 (`x64-mingw-ucrt`), iOS, and Android | Ruby 4.1.0-preview1 |
 | musl Linux (`x86_64-linux-musl` and `aarch64-linux-musl`) | Ruby 4.1.0dev, which Fledge builds from Ruby's master branch at commit `9edafa91ca` of 2026-11-30 |
-| `x64-mingw-ucrt` and `aarch64-mingw-ucrt` | RubyInstaller's head build of 2026-11-10: Ruby 4.1.0dev, from Ruby's master branch at commit `0e25874222` |
+| Windows on ARM64 (`aarch64-mingw-ucrt`) | RubyInstaller's head build of 2026-11-10: Ruby 4.1.0dev, from Ruby's master branch at commit `0e25874222` |
 
 The three are built from different points in Ruby's source, so a program can meet a change in Ruby's behavior on one platform that it does not meet on another. Of the three, only the build of `9edafa91ca` has the fixes for [Ruby's security advisory of 2026-11-18](https://www.ruby-lang.org/en/news/2026/11/18/multiple-vulnerabilities-in-regexp-and-string/). Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 

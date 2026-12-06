@@ -6,10 +6,11 @@ require "stringio"
 
 # fledge build compiling test/fixtures/rust_lengths, a Rust gem on rb-sys
 # alone, against the real runtime's own Ruby, and the built app saying
-# its bindings give rb_len_t the runtime's Ruby's width: 8 bytes on every
-# platform Fledge builds for, so that rb_ary_entry finds 3 at -1 of
-# [1, 2, 3] and rb_range_beg_len leaves the canaries beside its lengths
-# whole. On Windows bindings of 4 bytes say 4, nil, and overwritten.
+# its bindings give rb_len_t the runtime's Ruby's width: long's, 8 bytes on
+# macOS and Linux and 4 on Windows, where Ruby's configure leaves it long
+# on MinGW, so that rb_ary_entry finds 3 at -1 of [1, 2, 3] and
+# rb_range_beg_len leaves the canaries beside its lengths whole. Bindings
+# of the wrong width say another width, nil, and overwritten.
 # It exits with the status its argument names, as every app Delivery
 # runs does (.github/scripts/deliver.sh, "exit status 3 reaches the
 # caller").
@@ -28,7 +29,8 @@ class RustLengthsTest < Minitest::Test
   # The Rust mise.toml pins.
   RUST = File.read(File.expand_path("../../mise.toml", __dir__))[/^rust = \{ version = "([^"]+)"/, 1]
 
-  EXPECTED = "RustLengths binds rb_len_t in 8 bytes, finds 3 at -1 of [1, 2, 3], " \
+  # What the app says on a platform whose rb_len_t is +width+ bytes wide.
+  def self.expected(width) = "RustLengths binds rb_len_t in #{width} bytes, finds 3 at -1 of [1, 2, 3], " \
     "and takes 2 and 3 of 10 for 2..4 with its canaries whole"
 
   def setup
@@ -73,6 +75,6 @@ class RustLengthsTest < Minitest::Test
       unsetenv_others: !Gem.win_platform?)
 
     assert_equal 3, ran.exitstatus, out
-    assert_equal EXPECTED, out.strip
+    assert_equal RustLengthsTest.expected(@platform.windows? ? 4 : 8), out.strip
   end
 end

@@ -369,9 +369,11 @@ def child_narrow_load(folder)
   RUBY
 end
 
-# A DLL of Ruby's, which RubyInstaller's tree and a runtime both hold.
+# A DLL of Ruby's: the first in ruby_builtin_dlls, which RubyInstaller's
+# tree and every Windows runtime hold, whatever each keeps there
+# (libgmp-10.dll in RubyInstaller's, libffi-8.dll in Fledge's build).
 def rubys_dll
-  File.join(RbConfig::CONFIG["bindir"], "ruby_builtin_dlls", "libwinpthread-1.dll")
+  Dir.glob(File.join(RbConfig::CONFIG["bindir"], "ruby_builtin_dlls", "*.dll")).min or raise "no DLL in ruby_builtin_dlls"
 end
 
 # The UTF-16 string of +length+ characters at +pointer+, as UTF-8.

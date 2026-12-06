@@ -94,12 +94,12 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
-  # The digest of the names of the Rubies a job's builds kept.
+  # The digest of the names and records of the Rubies a job's builds kept.
   RUBIES = "${{ steps.rubies-key.outputs.files }}"
 
   # The Rubies runtimes' builds keep (RuntimeBuilder::BuiltRuby) are
   # restored by their platform's prefix, the newest set saved under it,
-  # and saved under that prefix and the digest of their names, which the
+  # and saved under that prefix and the digest of their names and records, which the
   # script prints, only when that is not the key restored: in ci.yml's
   # Runtime job, and in runtime-proof.yml's, which builds x86_64-linux's
   # in the same image and so shares its set.

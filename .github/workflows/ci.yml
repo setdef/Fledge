@@ -418,9 +418,10 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: runtime-downloads-${{ matrix.platform }}-files-${{ steps.downloads-key.outputs.files }}
 
-      # The built Rubies, saved under the digest of their names, which
-      # hold their inputs' digests, unless that is the set restored. The
-      # folder keeps each platform's four used last.
+      # The built Rubies, saved under the digest of their names, which hold
+      # their inputs' digests, and of their records of the archives'
+      # SHA-256s, unless that is the set restored. The folder keeps each
+      # platform's four used last.
       - name: Key the built Rubies by the files they are
         if: ${{ !cancelled() && steps.rubies.outcome == 'success' }}
         id: rubies-key

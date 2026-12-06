@@ -6,9 +6,8 @@ require "yaml"
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
 # Each is pinned by SHA-256, and the Ruby is the one the runtimes come
 # from on each platform: runtime/sources.yml's release on macOS and
-# Linux, and on Windows RubyInstaller's head build, the very archive the
-# ARM64 Windows runtime is built from, by the same URL and SHA-256, and
-# its x64 twin of the same day, which no runtime is built from.
+# Linux, and on Windows the very archive of RubyInstaller's head build
+# the Windows runtimes are built from, by the same URL and SHA-256.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -33,13 +32,14 @@ class ContributorToolsTest < Minitest::Test
     assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
   end
 
-  def test_mise_installs_on_windows_the_archive_the_arm64_windows_runtime_is_built_from
-    pin = ruby_pins.fetch("platforms").fetch("aarch64-mingw-ucrt")
-    release = pin.fetch("url")[%r{\A.*/inputs-rubyinstaller-head-\d{8}/}]
+  def test_mise_installs_on_windows_the_archive_the_windows_runtimes_are_built_from
+    { "windows-x64" => "x64-mingw-ucrt", "windows-arm64" => "aarch64-mingw-ucrt" }.each do |mise, platform|
+      pin = ruby_pins.fetch("platforms").fetch(platform)
+      line = %(platforms.#{mise} = { url = "#{pin.fetch('url')}", checksum = "sha256:#{pin.fetch('sha256')}" }\n)
 
-    assert_includes mise_toml, %(platforms.windows-arm64 = { url = "#{pin.fetch('url')}", checksum = "sha256:#{pin.fetch('sha256')}" }\n)
-    assert_includes mise_toml, %(platforms.windows-x64 = { url = "#{release}rubyinstaller-head-x64.7z", )
-    day = release[/inputs-rubyinstaller-head-(\d{8})/, 1]
+      assert_includes mise_toml, line
+    end
+    day = ruby_pins.dig("platforms", "x64-mingw-ucrt", "url")[/inputs-rubyinstaller-head-(\d{8})/, 1]
 
     assert_includes mise_toml, %([tools."http:rubyinstaller-head"]\nversion = "#{day}"\nos = ["windows"]\n)
   end

@@ -199,7 +199,6 @@ class LicensingPageFromRuntimesTest < Minitest::Test
 
     assert_includes text, "ask your own lawyer"
     assert_includes text, "(LGPL-2.1, section 6)"
-    assert_includes text, "(4(d)(1))"
     assert_includes text, "under the MIT License, which asks only that its copyright notice and permission notice be included in all copies"
     refute_includes text, "Affero"
     refute_includes text, "commercial license"

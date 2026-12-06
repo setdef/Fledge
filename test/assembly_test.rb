@@ -101,6 +101,32 @@ class AssemblyTest < Minitest::Test
     end
   end
 
+  # A Windows runtime holds Ruby in its ruby folder, and so holds there
+  # what it keeps for compiling gems, which stays out of the app as well.
+  def test_what_a_windows_runtime_holds_for_compiling_gems_stays_out_of_the_app
+    Dir.mktmpdir do |dir|
+      platform = Fledge::Platform.find("x64-mingw-ucrt")
+      extra = %w[
+        ruby/include/ruby-4.1.0+5/ruby.h
+        ruby/include/openssl/ssl.h
+        ruby/include/yaml.h
+        ruby/lib/libx64-ucrt-ruby410.dll.a
+        ruby/lib/libssl.a
+        ruby/lib/libcrypto.a
+        ruby/lib/pkgconfig/libcrypto.pc
+      ].map { |path| Fledge::Entry.file(path, "x") }
+      archive = FakeRuntime.write(dir, platform, extra:)
+
+      folder = Fledge::Assembly::RuntimeFolder.new(archive, platform:, app_names: ["Hello"], work: File.join(dir, "work"))
+      folder.move_into(File.join(dir, "app"))
+
+      held = Dir.glob("**/*", base: File.join(dir, "app")).select { |path| File.file?(File.join(dir, "app", path)) }
+      assert_includes held, "ruby/include/ruby-4.1.0+5/ruby.h"
+      assert_includes held, "ruby/lib/libx64-ucrt-ruby410.dll.a"
+      assert_empty held.grep(%r{\Aruby/(?:include/(?:openssl|yaml)|lib/(?:libssl|libcrypto|pkgconfig))})
+    end
+  end
+
   # The launcher reads fledge.cfg, beside it, to learn what to run
   # (runtime/launcher/config.c).
   def test_fledge_cfg_names_the_entry_point_and_a_gemfile

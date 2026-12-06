@@ -91,12 +91,17 @@ class NativeBuildBuiltFilesTest < Minitest::Test
 ], loaded.map(&:path).sort
   end
 
-  # A path gem builds in a copy of the files its gemspec lists, with the
-  # gemspec evaluated (Fledge::PathPackage#copy_to): of the copy, only
-  # what the build wrote is the build's, and the gemspec is Fledge's.
+  # A path gem builds in a copy of its folder, with the gemspec evaluated
+  # (Fledge::PathPackage#copy_to), files the gemspec does not list
+  # included, such as a submodule's sources, and git's files and a
+  # build's output folder left out: of the copy, only what the build
+  # wrote is the build's, and the gemspec is Fledge's.
   def test_of_a_path_gems_copy_only_what_its_build_wrote_ships
     source = File.join(@dir, "greeter")
-    { "lib/greeter.rb" => "", "ext/greeter/extconf.rb" => "", "LICENSE" => "MIT\n" }.each do |path, content|
+    files = { "lib/greeter.rb" => "", "ext/greeter/extconf.rb" => "", "LICENSE" => "MIT\n", "vendor/engine/engine.h" => "unlisted\n",
+              ".git/HEAD" => "ref: refs/heads/trunk\n", "dist/old.tar.gz" => "an earlier build's" }
+    Fledge::CacheTag.make_folder(File.join(source, "dist"))
+    files.each do |path, content|
       FileUtils.mkdir_p(File.dirname(File.join(source, path)))
       File.write(File.join(source, path), content)
     end
@@ -108,6 +113,9 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     FileUtils.mkdir_p(File.join(copy, "data"))
     File.write(File.join(copy, "data/table.txt"), "from the build")
 
+    assert_equal "unlisted\n", File.read(File.join(copy, "vendor/engine/engine.h"))
+    refute_path_exists File.join(copy, ".git")
+    refute_path_exists File.join(copy, "dist")
     assert_equal ["data/table.txt"], Fledge::NativeBuild::BuiltFiles.of(package, copy).map(&:path)
   end
 

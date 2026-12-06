@@ -317,9 +317,11 @@ class NativeBuildTest < Minitest::Test
   # A project whose Gemfile takes greeter from the folder +path+ (relative
   # to the project), holding +files+ at @dir/+folder+. +stale+ is a file
   # the developer compiled there for their own Ruby, in the gem's lib.
-  def path_project(path:, folder:, stale: nil, files: FILES)
+  # +unlisted+ are files in the folder that its gemspec does not list,
+  # such as a submodule's.
+  def path_project(path:, folder:, stale: nil, files: FILES, unlisted: {})
     source = File.join(@dir, folder)
-    files.merge(stale || {}).each do |file, content|
+    files.merge(stale || {}, unlisted).each do |file, content|
       FileUtils.mkdir_p(File.dirname(File.join(source, file)))
       File.write(File.join(source, file), content)
     end
@@ -360,6 +362,24 @@ class NativeBuildTest < Minitest::Test
     assert_includes File.read(File.join(copy, "greeter.gemspec")), "s.name = \"greeter\""
     assert_path_exists File.join(copy, "ext/greeter/Makefile"), "the build's folder ships as RubyGems leaves it"
     assert_empty Dir.glob(File.join(copy, "ext/greeter/*.#{RbConfig::CONFIG['OBJEXT']}")), "make clean removes the objects, as gem install runs it"
+  end
+
+  # A gem can build only in its repository, from files its gemspec does
+  # not list: Lota's extconf.rb compiles LÖVE from vendor/love, a git
+  # submodule, and links libraries a task built under tmp/. Under bundle
+  # exec, a path gem's extension is whatever its developer built in that
+  # folder, so Fledge builds it from the folder as the developer has it.
+  def test_a_path_gems_extension_builds_from_files_in_its_folder_that_its_gemspec_does_not_list
+    greeting = 'File.read(File.join(__dir__, "../../vendor/greeting.txt")).strip'
+    files = FILES.merge("ext/greeter/extconf.rb" => EXTCONF.sub('"hello"', greeting))
+    root = path_project(path: "../greeter", folder: "greeter", files:, unlisted: { "vendor/greeting.txt" => "hello-from-the-folder\n" })
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    FileUtils.rm_rf(File.join(@dir, "greeter"))
+    out, ran, = run_app
+    assert_equal ["hello-from-the-folder\n", true], [out, ran.success?]
   end
 
   def test_a_file_a_gems_build_writes_outside_its_require_paths_ships_where_its_ruby_reads_it

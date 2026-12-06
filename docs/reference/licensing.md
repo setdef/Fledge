@@ -43,7 +43,7 @@ Each gem ships as RubyGems or Bundler installs it, with all of its own files, it
 | libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+7/arm64-darwin25/psych.bundle, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/arm64-darwin25/openssl.bundle, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.99.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
 | zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into lib/ruby/4.1.0+7/arm64-darwin25/zlib.bundle |
 
@@ -81,7 +81,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.5 | `MIT` | linked into tools/appimage-runtime |
 | OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/x86_64-linux/openssl.so, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.5.2 | `BSD-2-Clause` | linked into tools/appimage-runtime |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.99.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
 | zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into lib/ruby/4.1.0+7/x86_64-linux/zlib.so |
@@ -122,7 +122,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.5 | `MIT` | linked into tools/appimage-runtime |
 | OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/aarch64-linux/openssl.so, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.5.2 | `BSD-2-Clause` | linked into tools/appimage-runtime |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.99.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
 | zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into lib/ruby/4.1.0+7/aarch64-linux/zlib.so |
@@ -160,7 +160,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.5 | `MIT` | linked into tools/appimage-runtime |
 | OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/x86_64-linux-musl/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.5.2 | `BSD-2-Clause` | linked into tools/appimage-runtime |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.96.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
 | zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into lib/ruby/4.1.0+7/x86_64-linux-musl/zlib.so |
@@ -198,7 +198,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.5 | `MIT` | linked into tools/appimage-runtime |
 | OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/aarch64-linux-musl/openssl.so, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.5.2 | `BSD-2-Clause` | linked into tools/appimage-runtime |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.96.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
 | zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into lib/ruby/4.1.0+7/aarch64-linux-musl/zlib.so |
@@ -222,24 +222,28 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | 0.17.0 | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and ruby/lib/ruby/4.1.0+7/rubygems/defaults/operating_system.rb |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+7/x64-mingw-ucrt/digest/blake3.so |
+| Fledge launcher and RubyGems defaults | 0.17.0 | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and ruby/lib/ruby/4.1.0+6/rubygems/defaults/operating_system.rb |
+| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+6/x64-mingw-ucrt/digest/blake3.so |
 | GCC's runtime library (libgcc), linked statically by MSYS2's GCC into Ruby's DLL and extensions | 13 to 16 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the DLLs and extensions in ruby/, which MSYS2's GCC built |
-| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi |
-| libffi, compiled into the fiddle gem's extension | 3.8.2 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into Ruby's psych extension | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+7/x64-mingw-ucrt/psych.so |
+| GCC's runtime library (libgcc_s_seh-1.dll), from MSYS2's libgcc 16.2.0-6 | 16.2.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | ruby/bin/ruby_builtin_dlls/libgcc_s_seh-1.dll, a shared library digest/blake3.so loads |
+| GNU MP's source code, as MSYS2 packaged it, and how the runtime's copy was built | 6.3.0 | `LGPL-3.0-or-later OR GPL-2.0-or-later` | notices/sources/gmp/, in every app |
+| GNU MP, which Ruby's Integer uses for arithmetic on large numbers | 6.3.0 | `LGPL-3.0-or-later OR GPL-2.0-or-later` | ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads |
+| libffi (libffi-8.dll, beside the fiddle gem's extension and in ruby_builtin_dlls) | 3.8.0 | `MIT` | a shared library beside the fiddle gem's extension, and a copy in ruby/bin/ruby_builtin_dlls/ for gems compiled against libffi |
+| libyaml (libyaml-0-2.dll) | 0.2.5 | `MIT` | a shared library in ruby/lib/ruby/4.1.0+6/x64-mingw-ucrt/ |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261020 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.4 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | ruby/lib/ruby/4.1.0+7/etc/ssl/cert.pem, unmodified, where RubyInstaller's Ruby keeps its bundle |
+| Mozilla's CA certificates, as MSYS2 packages them | Mozilla's data of 2026-10-21 | `MPL-2.0` | ruby/lib/ruby/4.1.0+6/etc/ssl/cert.pem, unmodified |
 | NSIS's source code, as its authors released it | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | notices/sources/nsis/, in every app |
 | NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools |
-| OpenSSL, compiled into Ruby's openssl extension | 3.5.10 | `Apache-2.0` | compiled into ruby/lib/ruby/4.1.0+7/x64-mingw-ucrt/openssl.so |
+| OpenSSL (libcrypto-3-x64.dll, libssl-3-x64.dll, and its engines and providers) | 3.6.5 | `Apache-2.0` | shared libraries in ruby/lib/ruby/4.1.0+6/x64-mingw-ucrt/ and ruby/lib/ruby/4.1.0+6/lib/ |
 | rcedit, which fledge build runs to write an app's version information and icon into its program | 2.0.0 | `MIT` | tools/rcedit.exe, which fledge build runs on the app's program, and in its folder and archive only when fledge.kdl sets build-tools |
-| Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0-preview1 | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0dev (master 0e25874222) | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 0e25874222) | `Ruby OR BSD-2-Clause` | compiled into Ruby's DLL in ruby/bin/ and, as main.c, into ruby.exe and rubyw.exe beside it, and its standard library in ruby/lib/ruby/ |
+| RubyInstaller's runtime files, manifests, and tools | head (92a692c, 2026-11-10) | `BSD-3-Clause` | the files RubyInstaller adds to Ruby (ruby/LICENSE.txt, the DLL manifests, ruby/lib/ruby/site_ruby/) |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-2 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
-| zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+7/x64-mingw-ucrt/zlib.so |
+| winpthreads (libwinpthread-1.dll), from MinGW-w64 | 14.0.0 | `MIT AND BSD-3-Clause` | a shared library in ruby/bin/ruby_builtin_dlls/ and ruby/lib/ruby/4.1.0+6/x64-mingw-ucrt/ |
+| zlib (libz-1.dll), from MSYS2's zlib 1.4-2 | 1.4 | `Zlib` | a shared library in ruby/lib/ruby/4.1.0+6/x64-mingw-ucrt/, beside zlib.so, which imports it |
+| zlib (zlib1.dll) | 1.4 | `Zlib` | a shared library in ruby/lib/ruby/4.1.0+6/x64-mingw-ucrt/ |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |
 
@@ -254,7 +258,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, win32ole, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.
+**What you must do on this platform:** keep the notices, and meet the LGPL for GNU MP (`ruby/bin/ruby_builtin_dlls/libgmp-10.dll`), as [below](#libraries-under-the-lgpl) says. The source is in every app, in `notices/sources/`, and in Fledge's release as `fledge-runtime-0.17.0-x64-mingw-ucrt-lgpl-sources.tar.gz`.
 
 ## Windows on ARM64 (aarch64-mingw-ucrt)
 
@@ -307,7 +311,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | libyaml, compiled into the mobile runtimes' psych extension | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+7/arm64-darwin/psych.bundle |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/arm64-darwin/openssl.bundle, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 
@@ -334,7 +338,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so, the ruby program libfledgerubyexe.so, and each of Ruby's extensions |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+7/{aarch64,x86_64}-linux-android/openssl.so, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 9edafa91ca) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Android, libfledgeruby), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.99.1 | `MIT OR Apache-2.0` | compiled into libfledgeruby.so |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
@@ -352,7 +356,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## Libraries under the LGPL
 
-Three libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, and GNU MP (GMP), in apps for Windows on ARM64, as `ruby\bin\ruby_builtin_dlls\libgmp-10.dll`, each its own shared library, which the app loads when it starts, and which CI proves on every push can be replaced with another build (`ci.yml`, Replace libcrypt and Replace GMP); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
+Three libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, and GNU MP (GMP), in Windows apps, as `ruby\bin\ruby_builtin_dlls\libgmp-10.dll`, each its own shared library, which the app loads when it starts, and which CI proves on every push can be replaced with another build (`ci.yml`, Replace libcrypt and Replace GMP); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
 ### libxcrypt (LGPL-2.1-or-later)
 
@@ -381,7 +385,7 @@ GMP offers a choice of licenses; under the LGPL-3.0 option:
 - Installation Information (4(e)) is needed only where GPL-3.0, section 6, would require it, which is when the app is conveyed in, with, or specifically for use in a "User Product", such as a consumer device it comes installed on.
 - Your app's terms must not restrict modification of the library's portions and reverse engineering for debugging such modifications (section 4, first paragraph).
 
-Some companies' open-source policies forbid LGPL-3.0 components; if yours does, GMP in apps for Windows on ARM64 is the one to raise.
+Some companies' open-source policies forbid LGPL-3.0 components; if yours does, GMP in Windows apps is the one to raise.
 
 ## Where this comes from
 

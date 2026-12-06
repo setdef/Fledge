@@ -395,7 +395,9 @@ class KeepRubyInstallerHeadTest < Minitest::Test
   private def sources
     path = File.join(@dir, "sources.yml")
     key = { "url" => @server.url("/key.asc"), "sha256" => @key_sha256, "fingerprint" => @fingerprint }
-    platforms = %w[x64-mingw-ucrt aarch64-mingw-ucrt].to_h { |platform| [platform, { "signature" => { "key" => key } }] }
+    # The pins' real shape: x64 builds Ruby from source and pins nothing of
+    # RubyInstaller's, and ARM64's pin names RubyInstaller's archive and key.
+    platforms = { "x64-mingw-ucrt" => { "build" => "fledge" }, "aarch64-mingw-ucrt" => { "signature" => { "key" => key } } }
     File.write(path, YAML.dump("ruby" => { "platforms" => platforms }))
     path
   end

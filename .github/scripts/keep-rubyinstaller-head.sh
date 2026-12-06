@@ -72,11 +72,13 @@ sha256() {
   if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
 
-# The signing key both Windows pins name, which must be one key.
+# The signing key every Windows pin of a RubyInstaller archive names,
+# which must be one key. A platform whose pin builds Ruby from source
+# names none.
 read -r key_url key_sha256 fingerprint < <(ruby -ryaml -e '
-  keys = %w[x64-mingw-ucrt aarch64-mingw-ucrt].map do |platform|
-    YAML.safe_load_file(ARGV[0], aliases: true).dig("ruby", "platforms", platform, "signature", "key") or abort "#{ARGV[0]} pins no signing key for #{platform}"
-  end
+  platforms = YAML.safe_load_file(ARGV[0], aliases: true).dig("ruby", "platforms")
+  keys = %w[x64-mingw-ucrt aarch64-mingw-ucrt].filter_map { |platform| platforms.dig(platform, "signature", "key") }
+  abort "#{ARGV[0]} pins no signing key for RubyInstaller" if keys.empty?
   abort "#{ARGV[0]} pins two signing keys for RubyInstaller" unless keys.map { |key| key.slice("url", "sha256", "fingerprint") }.uniq.size == 1
   puts keys[0].values_at("url", "sha256", "fingerprint").join(" ")
 ' "$sources")

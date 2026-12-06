@@ -260,23 +260,26 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge launcher and RubyGems defaults | 0.17.0 | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and ruby/lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+5/aarch64-mingw-ucrt/digest/blake3.so |
-| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi |
-| libffi, compiled into the fiddle gem's extension | 3.8.2 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into Ruby's psych extension | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+5/aarch64-mingw-ucrt/psych.so |
+| Fledge launcher and RubyGems defaults | 0.17.0 | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and ruby/lib/ruby/4.1.0+6/rubygems/defaults/operating_system.rb |
+| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+6/aarch64-mingw-ucrt/digest/blake3.so |
+| GNU MP's source code, as MSYS2 packaged it, and how the runtime's copy was built | 6.3.0 | `LGPL-3.0-or-later OR GPL-2.0-or-later` | notices/sources/gmp/, in every app |
+| GNU MP, which Ruby's Integer uses for arithmetic on large numbers | 6.3.0 | `LGPL-3.0-or-later OR GPL-2.0-or-later` | ruby/bin/ruby_builtin_dlls/libgmp-10.dll, a shared library Ruby's DLL loads |
+| libffi (libffi-8.dll, beside the fiddle gem's extension and in ruby_builtin_dlls) | 3.8.0 | `MIT` | a shared library beside the fiddle gem's extension, and a copy in ruby/bin/ruby_builtin_dlls/ for gems compiled against libffi |
+| libyaml (libyaml-0-2.dll) | 0.2.5 | `MIT` | a shared library in ruby/lib/ruby/4.1.0+6/x64-mingw-ucrt/ |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261020 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.4 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-03-19 | `MPL-2.0` | ruby/lib/ruby/4.1.0+5/etc/ssl/cert.pem, unmodified, where RubyInstaller's Ruby keeps its bundle |
+| Mozilla's CA certificates, as MSYS2 packages them | Mozilla's data of 2026-10-21 | `MPL-2.0` | ruby/lib/ruby/4.1.0+6/etc/ssl/cert.pem, unmodified |
 | NSIS's source code, as its authors released it | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | notices/sources/nsis/, in every app |
 | NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools |
-| OpenSSL, compiled into Ruby's openssl extension | 3.5.10 | `Apache-2.0` | compiled into ruby/lib/ruby/4.1.0+5/aarch64-mingw-ucrt/openssl.so |
+| OpenSSL (libcrypto-3-x64.dll, libssl-3-x64.dll, and its engines and providers) | 3.6.5 | `Apache-2.0` | shared libraries in ruby/lib/ruby/4.1.0+6/aarch64-mingw-ucrt/ and ruby/lib/ruby/4.1.0+6/lib/ |
 | rcedit, which fledge build runs to write an app's version information and icon into its program | 2.0.0 | `MIT` | tools/rcedit.exe, which fledge build runs on the app's program, and in its folder and archive only when fledge.kdl sets build-tools |
-| Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0-preview1 | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0dev (master 0e25874222) | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 0e25874222) | `Ruby OR BSD-2-Clause` | compiled into Ruby's DLL in ruby/bin/ and, as main.c, into ruby.exe and rubyw.exe beside it, and its standard library in ruby/lib/ruby/ |
+| RubyInstaller's runtime files, manifests, and tools | head (92a692c, 2026-11-10) | `BSD-3-Clause` | the files RubyInstaller adds to Ruby (ruby/LICENSE.txt, the DLL manifests, ruby/lib/ruby/site_ruby/) |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-2 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
-| zlib, compiled into Ruby's zlib extension | 1.3.2 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+5/aarch64-mingw-ucrt/zlib.so |
+| winpthreads (libwinpthread-1.dll), from MinGW-w64 | 14.0.0 | `MIT AND BSD-3-Clause` | a shared library in ruby/bin/ruby_builtin_dlls/ and ruby/lib/ruby/4.1.0+6/aarch64-mingw-ucrt/ |
+| zlib (libz-1.dll), from MSYS2's zlib 1.4-2 | 1.4 | `Zlib` | a shared library in ruby/lib/ruby/4.1.0+6/aarch64-mingw-ucrt/, beside zlib.so, which imports it |
+| zlib (zlib1.dll) | 1.4 | `Zlib` | a shared library in ruby/lib/ruby/4.1.0+6/aarch64-mingw-ucrt/ |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |
 
@@ -291,7 +294,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, win32ole, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.
+**What you must do on this platform:** keep the notices, and meet the LGPL for GNU MP (`ruby/bin/ruby_builtin_dlls/libgmp-10.dll`), as [below](#libraries-under-the-lgpl) says. The source is in every app, in `notices/sources/`, and in Fledge's release as `fledge-runtime-0.17.0-aarch64-mingw-ucrt-lgpl-sources.tar.gz`.
 
 ## iOS and iPadOS (arm64-ios, arm64-ios-simulator)
 
@@ -349,7 +352,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## Libraries under the LGPL
 
-Two libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, a separate shared library, which the app loads when it starts and which can be replaced with another build; and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
+Three libraries are under the GNU Lesser General Public License: libxcrypt, in Linux apps, as `lib/libcrypt.so.2`, and GNU MP (GMP), in apps for Windows on ARM64, as `ruby\bin\ruby_builtin_dlls\libgmp-10.dll`, each its own shared library, which the app loads when it starts, and which CI proves on every push can be replaced with another build (`ci.yml`, Replace libcrypt and Replace GMP); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
 ### libxcrypt (LGPL-2.1-or-later)
 
@@ -366,6 +369,19 @@ libfuse is linked into AppImage's runtime (MIT), a program of its own that is no
 - A prominent notice that the library is used and is covered by the LGPL, and a copy of the license (LGPL-2.1, section 6). Fledge's `notices/NOTICES.txt`, which the AppImage holds, does this, and so does the runtime's own `--appimage-help`.
 - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every Linux app, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit it was built from, with its build scripts and its patch to libfuse) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` beside each Linux runtime.
 - Terms that permit modification of the runtime for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph) concern the runtime, which is MIT and permits both; your app's own terms need say nothing of it.
+
+### GNU MP (LGPL-3.0-or-later OR GPL-2.0-or-later)
+
+GMP offers a choice of licenses; under the LGPL-3.0 option:
+
+- A prominent notice that the library is used and is covered by the LGPL (LGPL-3.0, section 4(a)), and copies of the GNU GPL and the LGPL (4(b)). Fledge's `notices/NOTICES.txt` does this.
+- If your app displays copyright notices while it runs, include the library's, with a reference to those licenses (4(c)).
+- Use a suitable shared library mechanism (4(d)(1)). Fledge's layout does this: leave `libgmp-10.dll` a separate file in `ruby\bin\ruby_builtin_dlls\`.
+- Convey the library's Corresponding Source as GNU GPL version 3, section 6 describes, as for libxcrypt above; the source then reaches each person in the same download, or on the same medium, as the app. Every Windows app holds, in `notices\sources\gmp\`, MSYS2's source package of the very build RubyInstaller ships, which CI checks byte for byte, and Fledge's Windows release asset holds it too.
+- Installation Information (4(e)) is needed only where GPL-3.0, section 6, would require it, which is when the app is conveyed in, with, or specifically for use in a "User Product", such as a consumer device it comes installed on.
+- Your app's terms must not restrict modification of the library's portions and reverse engineering for debugging such modifications (section 4, first paragraph).
+
+Some companies' open-source policies forbid LGPL-3.0 components; if yours does, GMP in apps for Windows on ARM64 is the one to raise.
 
 ## Where this comes from
 

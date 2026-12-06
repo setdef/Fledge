@@ -4,9 +4,11 @@ require_relative "test_helper"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
-# Each is pinned by SHA-256, and the Ruby is runtime/sources.yml's release
-# on macOS and Linux, and on Windows RubyInstaller's head build, which no
-# runtime is built from: every runtime's Ruby is Fledge's own build.
+# Each is pinned by SHA-256, and the Ruby is the one the runtimes come
+# from on each platform: runtime/sources.yml's release on macOS and
+# Linux, and on Windows RubyInstaller's head build, the very archive the
+# ARM64 Windows runtime is built from, by the same URL and SHA-256, and
+# its x64 twin of the same day, which no runtime is built from.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -31,19 +33,21 @@ class ContributorToolsTest < Minitest::Test
     assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
   end
 
-  def test_mise_installs_on_windows_the_head_build_of_one_day_on_each_architecture
-    day = mise_toml[/^\[tools\."http:rubyinstaller-head"\]\nversion = "(\d{8})"\nos = \["windows"\]\n/, 1]
-    release = "https://github.com/setdef/Fledge/releases/download/inputs-rubyinstaller-head-#{day}/"
+  def test_mise_installs_on_windows_the_archive_the_arm64_windows_runtime_is_built_from
+    pin = ruby_pins.fetch("platforms").fetch("aarch64-mingw-ucrt")
+    release = pin.fetch("url")[%r{\A.*/inputs-rubyinstaller-head-\d{8}/}]
 
-    refute_nil day
+    assert_includes mise_toml, %(platforms.windows-arm64 = { url = "#{pin.fetch('url')}", checksum = "sha256:#{pin.fetch('sha256')}" }\n)
     assert_includes mise_toml, %(platforms.windows-x64 = { url = "#{release}rubyinstaller-head-x64.7z", )
-    assert_includes mise_toml, %(platforms.windows-arm64 = { url = "#{release}rubyinstaller-head-arm.7z", )
+    day = release[/inputs-rubyinstaller-head-(\d{8})/, 1]
+
+    assert_includes mise_toml, %([tools."http:rubyinstaller-head"]\nversion = "#{day}"\nos = ["windows"]\n)
   end
 
   # The DLLs the head build needs and does not ship come from the MSYS2
-  # packages runtime/sources.yml pins for them, in the folder each pin
+  # packages a Windows runtime takes them from, in the folder each pin
   # names, which RUBY_DLL_PATH names too.
-  def test_mise_installs_on_windows_the_packages_of_the_dlls_the_head_build_lacks
+  def test_mise_installs_on_windows_the_packages_of_the_dlls_the_runtimes_add
     { "libz-1.dll" => "msys2-zlib", "libgcc_s_seh-1.dll" => "msys2-libgcc" }.each do |dll, tool|
       sources.fetch("windows-dlls").fetch(dll).fetch("platforms").each do |platform, pin|
         mise = { "x64-mingw-ucrt" => "windows-x64", "aarch64-mingw-ucrt" => "windows-arm64" }.fetch(platform)

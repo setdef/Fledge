@@ -76,6 +76,22 @@ class GemFilesTest < Minitest::Test
     assert_equal ["lib/alpha.rb", "lib/alpha/alpha.so", "vendor/libalpha.so"], package.gem_files.keys.sort
   end
 
+  # What a compiled file of a git or path gem may load from its folder
+  # beyond its gem files (Fledge::Linkage#problems, +beside+): every file
+  # the folder ships, by path, without git's files, and without reading
+  # one.
+  def test_a_git_or_path_gems_folder_files_are_every_file_it_ships_but_gits
+    package = path_package(files: ["lib/alpha.rb"])
+    FileUtils.mkdir_p(File.join(@dir, "alpha", ".git"))
+    File.write(File.join(@dir, "alpha", ".git", "HEAD"), "ref: refs/heads/trunk\n")
+
+    files = package.folder_files
+    assert_equal File.join(@dir, "alpha", "test/fixtures/broken.so"), files.fetch("test/fixtures/broken.so")
+    assert_includes files.keys, "lib/alpha/alpha.so"
+    refute(files.keys.any? { |path| path.start_with?(".git/") })
+    assert_equal package.folder_files.keys.sort, git_package(files: ["lib/alpha.rb"]).folder_files.keys.sort
+  end
+
   def test_a_server_gem_is_judged_by_its_whole_package
     gem = FakeGem.build(@dir, "alpha", "1.0", files: { "lib/alpha.rb" => "# alpha\n" })
     package = Fledge::GemPackage.new(gem.path)

@@ -35,6 +35,49 @@ class LinkageTest < Minitest::Test
 ], linux
   end
 
+  # A git or path gem ships its whole folder, and its compiled file may
+  # load a library from there that its gemspec does not list: Lota's
+  # extension, built in a clone of Lota, loads the libraries a task of
+  # Lota's built under tmp/. Such a library provides the need and is
+  # judged in turn, and a file of the folder that no judged file loads is
+  # never read.
+  def test_a_library_beside_the_gems_files_that_a_file_loads_provides_the_need_and_is_judged
+    TestReaders.need(self, :elf)
+    ext = { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2 libxml2.so.2 libown.so]) }
+    read = []
+    beside = lambda do |files|
+      files.to_h { |path, content| [path, -> { (read << path) && content }] }
+    end
+    linkage = -> { Fledge::Linkage.new(os: "linux", provided: ["libcrypt.so.2"], readers: TestReaders.all) }
+
+    assert_empty linkage.call.problems("linked 1.0.0", ext, beside: beside.call(
+      "tmp/installdir/lib/libxml2.so.2" => Binaries.elf(needed: ["libm.so.6"]),
+      "tmp/installdir/lib/libown.so" => Binaries.elf(needed: ["libm.so.6"]),
+      "test/fixtures/unloaded.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2 libpq.so.5]),
+    ))
+    assert_equal ["tmp/installdir/lib/libown.so", "tmp/installdir/lib/libxml2.so.2"], read.sort, "the fixture no file loads is never read"
+
+    refused = linkage.call.problems("linked 1.0.0", ext, beside: beside.call(
+      "tmp/installdir/lib/libxml2.so.2" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2 libpq.so.5]),
+      "tmp/installdir/lib/libown.so" => Binaries.elf(needed: ["libm.so.6"]),
+    ))
+    assert_equal 1, refused.size, refused.join("\n")
+    assert_includes refused.first, "linked 1.0.0's tmp/installdir/lib/libxml2.so.2 needs libpq.so.5, which neither linux"
+  end
+
+  # On macOS a library beside the gem's files provides a need only where
+  # dyld would look for it, and a library of that name elsewhere does not.
+  def test_a_dylib_beside_the_gems_files_provides_the_need_only_where_dyld_looks
+    TestReaders.need(self, :macho)
+    raygui = { "lib/raygui.arm64.dylib" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @loader_path/libraylib.600.dylib]) }
+    raylib = Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], install_name: "@loader_path/libraylib.600.dylib")
+    linkage = Fledge::Linkage.new(os: "darwin", readers: TestReaders.all)
+
+    assert_empty linkage.problems("linked 1.0.0", raygui, beside: { "lib/libraylib.600.dylib" => -> { raylib } })
+    refused = linkage.problems("linked 1.0.0", raygui, beside: { "vendor/libraylib.600.dylib" => -> { raylib } })
+    assert_equal 1, refused.size, refused.join("\n")
+  end
+
   # A file that needs several libraries nothing provides is one entry,
   # naming the gem and the file once, then the libraries, and the
   # advice once, as the same file needs every one of them rebuilt.

@@ -301,7 +301,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.pins-only != 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -394,16 +394,6 @@ jobs:
           path: tmp/runtime/fledge-runtime-*-${{ matrix.platform }}*
           if-no-files-found: error
           retention-days: 90
-
-      # The logs of the Ruby a macOS or glibc Linux runtime builds
-      # (RuntimeBuilder::RubyBuild), which the step prints only the end of.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: logs-runtime-${{ matrix.platform }}
-          path: tmp/runtime/${{ matrix.platform }}/ruby-build/${{ matrix.platform }}/logs
-          if-no-files-found: ignore
-          retention-days: 14
 
       # The downloads less any pin changed since, saved under the digest
       # of the files they are, unless that is the set restored.
@@ -3596,10 +3586,8 @@ jobs:
           grep -F "VIOLATION: unlisted-binary: $extension:" "$RUNNER_TEMP/tampered.txt"
           grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$RUNNER_TEMP/tampered.txt"
 
-  # The same audit of the whole tree each runtime comes from, where it
-  # comes from another project's build, jdx/ruby's or RubyInstaller's
-  # (a runtime that builds its Ruby has no such tree), bundled gems,
-  # bin/ruby, and all: it
+  # The same audit of the whole tree each runtime comes from, rv-ruby's,
+  # jdx/ruby's, or RubyInstaller's, bundled gems, bin/ruby, and all: it
   # must find exactly what .github/license-expectations/ lists, which is
   # what the runtime builder removes (rv-ruby's and jdx/ruby's bin/ruby,
   # which link libxcrypt statically, and their libcrypt.a; nkf's Java
@@ -3614,7 +3602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
+        platform: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

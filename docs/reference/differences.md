@@ -77,7 +77,7 @@ What to do: find a gem's files with `Gem.loaded_specs["rainbow"].full_gem_path` 
 
 ### Fledge's RubyGems defaults
 
-Each runtime carries `rubygems/defaults/operating_system.rb`, the file RubyGems loads as it starts so that whoever packages Ruby can change its defaults. Fledge's keeps `Gem.default_path` to the runtime's gem folder. On macOS, Linux, iOS, and Android, `$LOADED_FEATURES` lists it, where it doesn't under the Ruby you run, which ships no such file. On Windows it takes the place of RubyInstaller's file of the same name (see [RubyInstaller's start-up](#rubyinstallers-start-up)).
+Each runtime carries `rubygems/defaults/operating_system.rb`, the file RubyGems loads as it starts so that whoever packages Ruby can change its defaults. Fledge's keeps `Gem.default_path` to the runtime's gem folder. On macOS, Linux, iOS, and Android, `$LOADED_FEATURES` lists it, where it doesn't under the Ruby you run, which ships no such file. On Windows on ARM64 it takes the place of RubyInstaller's file of the same name (see [RubyInstaller's start-up](#rubyinstallers-start-up)). The runtime for Windows on x64 has no file of RubyInstaller's, so Fledge's is the only one there.
 
 The file also prepends an anonymous module to the singleton class of `Gem::BUNDLED_GEMS`, and, the first time a bundled gem that `Gemfile.lock` doesn't lock activates (as `binding.irb` activates `irb`), one to `Bundler`'s singleton class. They let that gem activate in the app's frozen bundle as it does under `bundle exec`. Each shows in `ancestors` of the singleton class, and defines no constant.
 

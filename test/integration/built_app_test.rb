@@ -1565,6 +1565,6 @@ class BuiltAppTest < Minitest::Test
   # What fledge build wrote on standard error but the line saying that
   # the runtime it took, this checkout's own, is unchecked.
   def but_unchecked(err)
-    err.lines.grep_v(/ is used unchecked$/).join
+    err.lines.grep_v(/ is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set$/).join
   end
 end

@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require "yaml"
+require_relative "../tasks/runtime_builder"
 
 # What CI's artifacts are named: ci.yml's release-files job and release.yml
 # each download every artifact of a run named runtime-*, and refuse
@@ -21,6 +22,29 @@ class WorkflowArtifactsTest < Minitest::Test
       assert upload.fetch("path").start_with?(ASSETS),
         "#{upload.fetch('name')} uploads #{upload.fetch('path')}, which is no release asset; name it otherwise, " \
           "or the pin and the release take it for one"
+    end
+  end
+
+  # A runtime build leaves the record of its key beside its archive
+  # (RuntimeBuilder#key_path), which the build reuses and no release
+  # publishes. The upload's patterns take, of each platform's work folder,
+  # exactly the files a release publishes for it.
+  def test_a_runtime_upload_takes_the_releases_files_of_its_platform_and_not_its_key_record
+    named = uploads("ci.yml").select { |upload| upload.fetch("name").start_with?("runtime-") }
+
+    [*Fledge::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |platform|
+      builder = RuntimeBuilder.new(platform: RuntimeBuilder.platform(platform))
+      published = builder.assets.values
+      folder = [*published, File.basename(builder.key_path)]
+
+      named.each do |upload|
+        include, exclude = upload.fetch("path").gsub("${{ matrix.platform }}", platform).lines(chomp: true).partition { |line| !line.start_with?("!") }
+        taken = folder.select do |name|
+          path = File.join("tmp/runtime", name)
+          include.any? { |glob| File.fnmatch?(glob, path) } && exclude.none? { |glob| File.fnmatch?(glob.delete_prefix("!"), path) }
+        end
+        assert_equal published.sort, taken.sort, "#{upload.fetch('name')} takes #{taken.sort} of #{platform}'s work folder"
+      end
     end
   end
 

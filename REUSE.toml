@@ -8,7 +8,8 @@ version = 1
 [[annotations]]
 path = ['lib/**', 'sig/**', 'tasks/**', '.github/**', 'bin/**', 'exe/**',
   '.config/**', '.clang-format', '.gitattributes', '.gitignore', '.rubocop.yml', 'Gemfile', 'Rakefile', 'Steepfile',
-  'fledge.gemspec', 'mise.toml', 'mise.android.toml', 'mise.rust.toml']
+  'fledge.gemspec', 'mise.toml', 'mise.android.toml', 'mise.rust.toml',
+  'runtime/mobile/android/gradle/verification-metadata.xml', 'runtime/mobile/android-app-verification-metadata.xml']
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
 SPDX-License-Identifier = "MIT"

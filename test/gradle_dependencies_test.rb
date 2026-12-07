@@ -1,0 +1,212 @@
+# frozen_string_literal: true
+
+require "stringio"
+require_relative "test_helper"
+require_relative "../tasks/gradle_dependencies"
+
+# How CI keeps its Gradle builds off Maven Central and Google's
+# repository: a read-only dependency cache seeded once, builds that run
+# --offline from it, and metadata that checks every artifact's SHA-256.
+# Gradle itself runs in CI's gradle-dependencies job and in the jobs that
+# restore its store; here a runner stands in for it.
+class GradleDependenciesTest < Minitest::Test
+  AGP = "7.7.7"
+
+  def test_a_build_runs_offline_exactly_when_a_read_only_cache_holds_its_dependencies
+    assert_equal ["--offline"], GradleDependencies.offline_arguments({ "GRADLE_RO_DEP_CACHE" => "/store" })
+    assert_empty GradleDependencies.offline_arguments({})
+  end
+
+  def test_the_metadata_goes_into_a_project_whose_plugin_is_the_pinned_one
+    in_tmp do |dir|
+      project = write_project(dir, "app", AGP)
+      GradleDependencies.verify(project, sources: sources(dir), metadata: metadata(dir))
+
+      assert_equal "<metadata/>", File.read(File.join(project, "gradle", "verification-metadata.xml"))
+    end
+  end
+
+  def test_a_project_of_another_plugin_gets_no_metadata_because_it_lists_another_projects_dependencies
+    in_tmp do |dir|
+      project = write_project(dir, "old", "6.6.6")
+      GradleDependencies.verify(project, sources: sources(dir), metadata: metadata(dir))
+
+      refute_path_exists File.join(project, "gradle", "verification-metadata.xml")
+    end
+  end
+
+  def test_a_project_with_metadata_of_its_own_keeps_it
+    in_tmp do |dir|
+      project = write_project(dir, "app", AGP)
+      FileUtils.mkdir_p(File.join(project, "gradle"))
+      File.write(File.join(project, "gradle", "verification-metadata.xml"), "mine")
+      GradleDependencies.verify(project, sources: sources(dir), metadata: metadata(dir))
+
+      assert_equal "mine", File.read(File.join(project, "gradle", "verification-metadata.xml"))
+    end
+  end
+
+  def test_the_seeder_builds_the_aar_then_the_app_and_stores_the_cache_and_the_wrappers_distribution
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls).seed(File.join(dir, "store"))
+
+      aar, app = calls
+      assert_equal %w[assembleRelease], aar[:tasks]
+      assert_equal %w[assembleDebug assembleRelease bundleDebug bundleRelease], app[:tasks]
+      assert_includes aar[:command], "-Pfledge.agp=#{AGP}"
+      assert_equal "", aar[:env]["GRADLE_RO_DEP_CACHE"].to_s, "it fetches, so no read-only cache stands in for the network"
+      assert_equal calls.map { |call| call[:env]["GRADLE_USER_HOME"] }.uniq.size, 1, "both builds share a home, so the second fetches what the first did not"
+      assert_equal "jar", File.read(File.join(dir, "store", "modules-2", "files-2.1", "a.jar"))
+      assert_path_exists File.join(dir, "store", "wrapper", "dists", "gradle", "ok")
+      refute_path_exists File.join(dir, "store", "modules-2", "modules-2.lock")
+      refute_path_exists File.join(dir, "store", "modules-2", "gc.properties")
+    end
+  end
+
+  def test_the_seeder_builds_the_template_with_its_marks_filled_and_the_metadata_in_it
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls).seed(File.join(dir, "store"))
+
+      app = calls.last
+      assert_includes app[:settings], "version '#{AGP}'"
+      assert_equal "<metadata/>", app[:started_with]
+      assert app[:aar], "the AAR project's AAR is the app's runtime"
+    end
+  end
+
+  def test_the_seeder_asks_gradle_for_patience_with_the_repositories
+    in_tmp do |dir|
+      homes = []
+      seeder(dir, [], on_run: -> (env) { homes << File.read(File.join(env["GRADLE_USER_HOME"], "gradle.properties")) }).seed(File.join(dir, "store"))
+
+      assert_includes homes.first, "systemProp.org.gradle.internal.repository.max.tentatives=7"
+      assert_includes homes.first, "systemProp.org.gradle.internal.repository.initial.backoff=10000"
+    end
+  end
+
+  def test_a_build_that_fails_is_tried_again_in_the_same_home_and_the_seeder_says_so
+    in_tmp do |dir|
+      out = StringIO.new
+      failures = [true, true]
+      calls = []
+      seeder(dir, calls, out:, fail_when: -> (call) { failures.shift && call[:tasks] == %w[assembleRelease] }).seed(File.join(dir, "store"))
+
+      assert_equal 4, calls.size
+      assert_includes out.string, "Try 1 of 3 failed"
+      assert_includes out.string, "Try 2 of 3 failed"
+    end
+  end
+
+  def test_a_build_that_never_succeeds_raises_and_stores_nothing
+    in_tmp do |dir|
+      error = assert_raises(RuntimeError) { seeder(dir, [], fail_when: -> (_) { true }).seed(File.join(dir, "store"), tries: 2) }
+
+      assert_equal "Gradle failed 2 times", error.message
+      refute_path_exists File.join(dir, "store")
+    end
+  end
+
+  def test_writing_makes_gradle_write_the_metadata_and_keeps_the_apps_for_the_next_system
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls, write: true).seed(File.join(dir, "store"), write: true)
+
+      calls.each { |call| assert_includes call[:command].join(" "), "--write-verification-metadata sha256" }
+      assert_equal "<written/>", File.read(metadata(dir)), "the generated metadata replaces the one the next system adds to"
+      assert_equal "<metadata/>", calls.last[:started_with], "what other systems' builds wrote is the start of this one's"
+    end
+  end
+
+  METADATA = [File.join(GradleDependencies::AAR_PROJECT, GradleDependencies::VERIFICATION), GradleDependencies::APP_METADATA].freeze
+
+  # Gradle refuses a file whose XML is malformed ("Unable to read
+  # dependency verification metadata"), and XML forbids two hyphens inside
+  # a comment, which a command's option is easy to write there.
+  def test_the_metadata_files_comments_hold_no_two_hyphens_in_a_row
+    METADATA.each do |path|
+      comments = File.read(path).scan(/<!--(.*?)-->/m).flatten
+
+      refute_empty comments, path
+      comments.each { |comment| refute_includes comment, "--", path }
+    end
+  end
+
+  # The plugin fetches aapt2 for the system it runs on, and CI builds on all
+  # three, so each file checks all three.
+  def test_the_metadata_files_check_aapt2_for_every_system_ci_builds_on
+    METADATA.each do |path|
+      text = File.read(path)
+
+      %w[linux osx windows].each do |system|
+        assert_match(/<artifact name="aapt2-[\d.-]+-#{system}\.jar">\s*<sha256 value="\h{64}"/, text, "#{path} lacks aapt2 for #{system}")
+      end
+    end
+  end
+
+  private def in_tmp(&) = Dir.mktmpdir("gradle-dependencies-test", &)
+
+  private def sources(dir)
+    File.join(dir, "sources.yml").tap { |path| File.write(path, YAML.dump("mobile" => { "agp" => AGP })) }
+  end
+
+  private def metadata(dir)
+    File.join(dir, "metadata.xml").tap { |path| File.write(path, "<metadata/>") unless File.exist?(path) }
+  end
+
+  private def write_project(dir, name, plugin)
+    FileUtils.mkdir_p(File.join(dir, name))
+    File.write(File.join(dir, name, "settings.gradle"), "plugins { id 'com.android.application' version '#{plugin}' }\n")
+    File.join(dir, name)
+  end
+
+  # A template and an AAR project in +dir+, and a seeder whose runner
+  # records each build, makes what Gradle would (the AAR, a dependency
+  # cache, a distribution, and, when asked to write, the metadata), and
+  # fails when +fail_when+ says so.
+  private def seeder(dir, calls, out: StringIO.new, fail_when: -> (_) { false }, on_run: -> (_) {}, write: false)
+    template = File.join(dir, "template")
+    FileUtils.mkdir_p(template)
+    File.write(File.join(template, "settings.gradle"), "plugins { id 'com.android.application' version '@@AGP@@' }\nrootProject.name = '@@PROJECT_NAME@@'\n")
+    File.write(File.join(template, "gradlew"), "")
+    File.binwrite(File.join(template, "wrapper.jar"), "@@AGP@@")
+    runner = lambda do |env, wrapper, *command|
+      call = record(env, wrapper, command, metadata(dir))
+      calls << call
+      on_run.call(env)
+      next false if fail_when.call(call)
+
+      produce(env, command, call, dir, write)
+      true
+    end
+    GradleDependencies.new(runner:, out:, sources: sources(dir), metadata: metadata(dir), aar_project: File.join(dir, "aar"), template:)
+  end
+
+  private def record(env, wrapper, command, metadata)
+    project = command[command.index("--project-dir") + 1]
+    tasks = command.grep(/\Aassemble|\Abundle/)
+    started = File.read(File.join(project, "gradle", "verification-metadata.xml")) if File.exist?(File.join(project, "gradle", "verification-metadata.xml"))
+    settings = File.read(File.join(project, "settings.gradle")) if File.exist?(File.join(project, "settings.gradle"))
+    { env:, wrapper:, command:, project:, tasks:, started_with: started, metadata:, settings:, aar: File.exist?(File.join(project, "libs", "FledgeRuby.aar")) }
+  end
+
+  private def produce(env, command, call, dir, write)
+    home = env.fetch("GRADLE_USER_HOME")
+    FileUtils.mkdir_p(File.join(home, "caches", "modules-2", "files-2.1"))
+    File.write(File.join(home, "caches", "modules-2", "files-2.1", "a.jar"), "jar")
+    File.write(File.join(home, "caches", "modules-2", "modules-2.lock"), "")
+    File.write(File.join(home, "caches", "modules-2", "gc.properties"), "")
+    FileUtils.mkdir_p(File.join(home, "wrapper", "dists", "gradle"))
+    File.write(File.join(home, "wrapper", "dists", "gradle", "ok"), "")
+    build = command.grep(/\A-Pfledge\.buildDir=/).first&.delete_prefix("-Pfledge.buildDir=")
+    if build
+      FileUtils.mkdir_p(File.join(build, "outputs", "aar"))
+      File.write(File.join(build, "outputs", "aar", "FledgeRuby-release.aar"), "aar")
+    end
+    return unless write && call[:tasks] != %w[assembleRelease]
+
+    FileUtils.mkdir_p(File.join(call[:project], "gradle"))
+    File.write(File.join(call[:project], "gradle", "verification-metadata.xml"), "<written/>")
+  end
+end

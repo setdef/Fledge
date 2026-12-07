@@ -551,6 +551,52 @@ class MobileParityTest < Minitest::Test
     end
   end
 
+  # A build with a read-only dependency cache runs --offline, and the
+  # project's dependencies are checked against the metadata CI keeps for
+  # the template's (tasks/gradle_dependencies.rb), whichever way it runs.
+  def test_a_gradle_build_runs_offline_when_a_read_only_cache_holds_the_dependencies_and_with_the_metadata_in_the_project
+    pinned = YAML.safe_load_file(File.join(MobileParity::ROOT, "runtime", "sources.yml")).dig("mobile", "agp")
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "settings.gradle"), "plugins { id 'com.android.application' version '#{pinned}' }\n")
+      File.write(File.join(dir, "gradlew"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/arguments\"\n")
+      File.chmod(0o755, File.join(dir, "gradlew"))
+      File.write(File.join(dir, "gradlew.bat"), "@echo %* > \"%~dp0arguments\"\r\n")
+      log = File.join(dir, "gradle.log")
+
+      with_environment("GRADLE_RO_DEP_CACHE" => File.join(dir, "store")) do
+        assert MobileParity::Android.gradle(dir, "assembleDebug", log:, out: StringIO.new)
+      end
+
+      assert_includes File.read(File.join(dir, "arguments")), "--offline"
+      assert_includes File.read(File.join(dir, "arguments")), "assembleDebug"
+      assert_path_exists File.join(dir, "gradle", "verification-metadata.xml")
+    end
+  end
+
+  def test_a_gradle_build_with_no_read_only_cache_may_reach_the_repositories
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "settings.gradle"), "plugins { id 'com.android.application' version '1.0.0' }\n")
+      File.write(File.join(dir, "gradlew"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/arguments\"\n")
+      File.chmod(0o755, File.join(dir, "gradlew"))
+      File.write(File.join(dir, "gradlew.bat"), "@echo %* > \"%~dp0arguments\"\r\n")
+
+      with_environment("GRADLE_RO_DEP_CACHE" => nil) do
+        assert MobileParity::Android.gradle(dir, "assembleDebug", log: File.join(dir, "gradle.log"), out: StringIO.new)
+      end
+
+      refute_includes File.read(File.join(dir, "arguments")), "--offline"
+      refute_path_exists File.join(dir, "gradle", "verification-metadata.xml"), "a plugin the metadata does not list is not checked against it"
+    end
+  end
+
+  private def with_environment(changes)
+    saved = changes.keys.to_h { |name| [name, ENV.fetch(name, nil)] }
+    changes.each { |name, value| ENV[name] = value }
+    yield
+  ensure
+    saved.each { |name, value| ENV[name] = value }
+  end
+
   # An app that never finished is diagnosed from logcat's lines about it:
   # those naming it, those of its process, by the ID ActivityManager
   # started it with, and the crash reporters', not the system's chatter.

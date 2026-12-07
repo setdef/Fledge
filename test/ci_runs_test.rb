@@ -47,12 +47,13 @@ class CIRunsTest < Minitest::Test
       assert_includes error.message, "https://github.com/setdef/Fledge/actions/runs/7"
       assert_includes error.message, "Replace libcrypt (x86_64-linux): failure"
       refute_includes error.message, "Gate"
+      refute_kind_of CIRuns::Unfinished, error
     end
   end
 
   def test_refuses_a_run_that_has_not_finished
     with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Gate", nil, status: "in_progress")] }) do |_, runs|
-      error = assert_raises(CIRuns::NotGreen) { runs.green(SHA) }
+      error = assert_raises(CIRuns::Unfinished) { runs.green(SHA) }
       assert_includes error.message, "actions/runs/7"
       assert_includes error.message, "in_progress"
     end

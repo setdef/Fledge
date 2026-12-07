@@ -193,20 +193,26 @@ jobs:
             exit 1
           fi
 
-  # What kind of commit this is, from the commit alone, and the images
-  # the jobs whose container one is run in.
+  # What kind of commit this is, from the commit alone, whether its run has
+  # nothing new to prove, and the images the jobs whose container one is
+  # run in.
   changes:
     name: Changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
+      # Finding the parent's run, for a version commit.
+      actions: read
     outputs:
       release: ${{ steps.kind.outputs.release }}
+      proven: ${{ steps.proven.outputs.proven }}
       images: ${{ steps.images.outputs.images }}
     steps:
+      # The parent comes too, for the check of what a version commit changes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       # The images runtime/sources.yml pins, by key, for the jobs whose
@@ -230,6 +236,34 @@ jobs:
           fi
           echo "Release commit: $release"
           echo "release=$release" >> "$GITHUB_OUTPUT"
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        if: steps.kind.outputs.release == 'true'
+        with:
+          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          version: 2026.10.11
+          install_args: ruby
+
+      # A run proves nothing new when its commit is Cutter's version commit
+      # (it writes the version and nothing else) and its parent's run passed
+      # every job (tasks/version_commit.rb). The parent's run may still be
+      # ending, since the release job that wrote the commit is its last, so
+      # the step waits for it. When either cannot be told, `proven` is
+      # false, and every job does all its work.
+      - name: Tell whether this run proves nothing its parent's run did not
+        id: proven
+        timeout-minutes: 20
+        env:
+          RELEASE: ${{ steps.kind.outputs.release }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          proven=false
+          if [ "$RELEASE" = true ] && run=$(ruby tasks/version_commit.rb proven HEAD); then
+            proven=true
+            echo "Proven by the parent's run $run"
+          fi
+          echo "Proven: $proven"
+          echo "proven=$proven" >> "$GITHUB_OUTPUT"
 
   # One runtime per platform (rake runtime): the launcher compiled with
   # warnings as errors and the compiler's static analyzer, the pinned

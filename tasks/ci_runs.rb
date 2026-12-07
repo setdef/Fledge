@@ -43,6 +43,9 @@ class CIRuns
   # The commit has no run of the workflow that is green.
   class NotGreen < Error; end
 
+  # The newest run has not finished, so it may yet be green.
+  class Unfinished < NotGreen; end
+
   # The workflow whose runs count.
   WORKFLOW = "ci.yml"
 
@@ -95,7 +98,8 @@ class CIRuns
     return found.fetch("id") if found
 
     newest = runs.first
-    raise NotGreen, "CI run #{newest.fetch('html_url')} of #{commit} is not green: #{problems(newest, skipped:).join('; ')}"
+    error = (newest.fetch("status") == "completed") ? NotGreen : Unfinished
+    raise error, "CI run #{newest.fetch('html_url')} of #{commit} is not green: #{problems(newest, skipped:).join('; ')}"
   end
 
   # The ID of the newest run of ci.yml on a push or a dispatch of +commit+

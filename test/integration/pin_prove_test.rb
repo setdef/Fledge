@@ -308,12 +308,16 @@ class PinProveTest < Minitest::Test
         "PIN_PROVE_RUN_SECONDS" => "0",
       }
       FileUtils.touch([env["GITHUB_OUTPUT"], env["GITHUB_STEP_SUMMARY"]])
-      out, err, status = Open3.capture3(env, "bash", SCRIPT, "report.json", chdir: checkout)
+      out, err, status = Open3.capture3(env, "bash", "-x", SCRIPT, "report.json", chdir: checkout)
+      # On Windows, bash that a native exception ended (an access violation
+      # in Git for Windows' fork, say) has no exit status, and what a test
+      # asserts about status then says only "Expected: 0, Actual: nil".
+      assert status.exited?, "pin-prove.sh did not exit: #{status.inspect}, raw status 0x#{status.to_i.to_s(16)}\n#{err.lines.last(25).join}"
       git(work, "pull", "--quiet", "origin", "trunk")
       {
         later: File.exist?(File.join(dir, "later-sha")) ? File.read(File.join(dir, "later-sha")).strip : nil,
         status: status.exitstatus,
-        stderr: err,
+        stderr: err.lines.last(25).join,
         stdout: out,
         summary: File.read(env["GITHUB_STEP_SUMMARY"]),
         output: File.read(env["GITHUB_OUTPUT"]),

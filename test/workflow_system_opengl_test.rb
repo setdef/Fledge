@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/proven_runs"
 require "yaml"
 
 # lib/fledge/linkage/windows.yml lets an ARM64 gem's DLL need opengl32.dll
@@ -19,7 +20,7 @@ class WorkflowSystemOpenglTest < Minitest::Test
     assert_includes job.dig("strategy", "matrix", "include").map { |entry| entry["os"] }, "windows-11-arm"
     assert_equal 1, steps.size
     assert_nil steps.first["continue-on-error"]
-    assert_equal "matrix.platform == 'aarch64-mingw-ucrt' && matrix.shard == 1", steps.first["if"]
+    assert_equal "matrix.platform == 'aarch64-mingw-ucrt' && matrix.shard == 1", ProvenRuns.own(steps.first["if"])
     assert_equal "ruby #{SCRIPT}", steps.first["run"]
   end
 

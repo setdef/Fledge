@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/proven_runs"
 require "shellwords"
 require "yaml"
 
@@ -54,7 +55,7 @@ class WorkflowShardsTest < Minitest::Test
   def test_each_step_after_the_tests_runs_in_one_shard
     steps = job.fetch("steps")
     after = steps.drop(steps.index(tests_step) + 1)
-    shards = after.map { |step| step["if"].to_s[/\Amatrix\.shard == ([12])\z/, 1] }
+    shards = after.map { |step| ProvenRuns.own(step["if"])[/\Amatrix\.shard == ([12])\z/, 1] }
 
     refute_empty after
     assert_empty after.zip(shards).filter_map { |step, shard| step["name"] if shard.nil? }, "steps that run in both shards"

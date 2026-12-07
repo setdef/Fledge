@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/proven_runs"
 require "yaml"
 
 # What CI's caches are keyed by, and what each falls back to. A
@@ -261,7 +262,7 @@ class WorkflowCachesTest < Minitest::Test
   # The labels a job runs on, its matrix's included.
   private def runners(job)
     matrix = job.dig("strategy", "matrix") || {}
-    labels = Array(job["runs-on"]) + Array(matrix["os"]) + Array(matrix["include"]).filter_map { |entry| entry["os"] }
+    labels = Array(job["runs-on"]).map { |label| ProvenRuns.runner(label) } + Array(matrix["os"]) + Array(matrix["include"]).filter_map { |entry| entry["os"] }
     labels.grep_v(/\$\{\{/)
   end
 end

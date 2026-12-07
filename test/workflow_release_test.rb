@@ -75,14 +75,15 @@ class WorkflowReleaseTest < Minitest::Test
     assert_equal({ "contents" => "write", "actions" => "write", "issues" => "write" }, release.fetch("permissions"))
   end
 
-  # The environment release lets only runs for trunk use it, and Cutter's
-  # release job names the environment in every run it gets, so a run for
-  # another ref (the build cop's bisect branches, a dispatch on a pin-move
-  # branch) would fail at the environment. Cutter previews nothing there.
-  def test_the_release_job_names_the_environment_only_in_a_run_for_trunk
+  # The environment release lets only runs for trunk, a release/ branch, and
+  # a version tag use it, and Cutter's release job names the environment in
+  # every run it gets, so a run for another ref (the build cop's bisect
+  # branches, a dispatch on the pin-move branch) would fail at the
+  # environment. Cutter previews nothing there.
+  def test_the_release_job_names_the_environment_only_in_a_run_for_a_ref_it_allows
     release = jobs.fetch("release")
 
-    assert_equal "${{ github.ref == 'refs/heads/trunk' && 'release' || '' }}", release.dig("with", "app-environment")
+    assert_equal "${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}", release.dig("with", "app-environment")
     assert_equal "release", YAML.load_file(File.join(ROOT, ".github/workflows/cut.yml"), aliases: true).dig("jobs", "cut", "environment")
   end
 

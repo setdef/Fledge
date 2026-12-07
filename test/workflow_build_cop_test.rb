@@ -47,8 +47,8 @@ class WorkflowBuildCopTest < Minitest::Test
     assert_equal false, job.fetch("steps").first.dig("with", "persist-credentials")
   end
 
-  # The App's secrets belong to the environment release, which only runs
-  # of trunk may use, as cut.yml's do.
+  # The App's key belongs to the environment release, which only runs for
+  # trunk, a release branch, and a version tag may use, as cut.yml's does.
   def test_it_names_the_environment_that_holds_the_apps_secrets
     assert_equal "release", workflow("build-cop.yml").dig("jobs", "cop", "environment")
     assert_equal "release", workflow("cut.yml").dig("jobs", "cut", "environment")

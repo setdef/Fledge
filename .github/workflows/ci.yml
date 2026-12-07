@@ -4413,8 +4413,9 @@ jobs:
   # build-cop.yml mint tokens from tags it instead. The App's ID is a
   # repository variable, since a job that calls a workflow can't read a
   # secret for an input, and its key is a secret of the environment
-  # release, which only runs for trunk may use: a run for another ref
-  # names no environment, and Cutter previews nothing there. The App's
+  # release, which only runs for trunk, a release/ branch, and a version
+  # tag may use: a run for another ref (a bisect/ branch, pin-move) names
+  # no environment, and Cutter previews nothing there. The App's
   # tag starts release.yml, which leaves the tag to this run (its cutter
   # job finds the run still going).
   release:
@@ -4448,7 +4449,7 @@ jobs:
     with:
       artifact: release-files
       app-id: ${{ vars.RELEASE_APP_ID }}
-      app-environment: ${{ github.ref == 'refs/heads/trunk' && 'release' || '' }}
+      app-environment: ${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 

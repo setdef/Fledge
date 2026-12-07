@@ -1499,6 +1499,7 @@ jobs:
     uses: ./.github/workflows/ruby-spec.yml
     with:
       full: ${{ needs.changes.outputs.release == 'true' }}
+      proven: ${{ needs.changes.outputs.proven == 'true' }}
 
   # The tests on Windows, with the Windows runtime, on RubyInstaller's
   # Ruby, which the runtime ships too: the very build the

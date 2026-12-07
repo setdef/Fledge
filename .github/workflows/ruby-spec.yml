@@ -22,6 +22,10 @@ on:
         description: Run on all seven desktop platforms, not only x86_64-linux and arm64-darwin
         type: boolean
         default: false
+      proven:
+        description: The calling run proves nothing its parent's run did not (ci.yml's Changes job), so every job starts, takes a Linux runner, and skips every step
+        type: boolean
+        default: false
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:
@@ -112,28 +116,29 @@ jobs:
   specs:
     name: ruby/spec (${{ matrix.platform }})
     needs: plan
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.proven && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: inputs.proven != true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Read the pinned images
-        if: endsWith(matrix.platform, '-musl')
+        if: inputs.proven != true && (endsWith(matrix.platform, '-musl'))
         run: .github/scripts/pinned-images.sh env >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run == ''
+        if: inputs.proven != true && (needs.plan.outputs.run == '')
         with:
           name: runtime-${{ matrix.platform }}
           path: runtimes
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run != ''
+        if: inputs.proven != true && (needs.plan.outputs.run != '')
         with:
           name: runtime-${{ matrix.platform }}
           path: runtimes
@@ -144,7 +149,8 @@ jobs:
       # the newest set saved for this platform, which the comparison takes
       # a file from only when its SHA-256 is the pin's, downloading the
       # rest. The job's last steps save what it holds.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: inputs.proven != true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: downloads
         with:
           path: ~/.cache/fledge/downloads
@@ -154,7 +160,7 @@ jobs:
       # runtime came from, with the DLLs it lacks and its MSYS2, named by
       # matrix.mise, and PATH holds the tools' own folders, not shims.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
-        if: "!endsWith(matrix.platform, '-musl')"
+        if: inputs.proven != true && (!endsWith(matrix.platform, '-musl'))
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
         # Windows, then renames it into mise_dir; a rename cannot leave
         # its drive, so the unpacking happens on mise_dir's drive too.
@@ -171,19 +177,19 @@ jobs:
       # What setup-ruby gave a Windows job beyond mise.toml's environment
       # (TMPDIR above all), so builds see what they saw under it.
       - name: Give Windows' Ruby the rest of setup-ruby's environment
-        if: runner.os == 'Windows'
+        if: inputs.proven != true && (runner.os == 'Windows')
         run: .github/scripts/windows-ruby-env.sh
 
       # Fledge's own gems, without its development group's, which read the
       # fledge.kdl of the project ruby_spec.rb writes.
       - name: Install Fledge's gems
-        if: "!endsWith(matrix.platform, '-musl')"
+        if: inputs.proven != true && (!endsWith(matrix.platform, '-musl'))
         run: |
           bundle config set --local without development
           bundle install
 
       - name: Compare stock Ruby and the built app
-        if: "!endsWith(matrix.platform, '-musl')"
+        if: inputs.proven != true && (!endsWith(matrix.platform, '-musl'))
         env:
           FLEDGE_RUNTIME_DIR: runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -195,7 +201,7 @@ jobs:
       # with the runner's download folder mounted as the container's own,
       # which nothing would save.
       - name: Compare stock Ruby and the built app, in Alpine
-        if: endsWith(matrix.platform, '-musl')
+        if: inputs.proven != true && (endsWith(matrix.platform, '-musl'))
         env:
           PLATFORM: ${{ matrix.platform }}
         run: >-
@@ -211,7 +217,8 @@ jobs:
       # The downloads less any pin changed since, saved under the digest
       # of the files they are, unless that is the set restored; keyed in
       # Alpine's container for a musl job, whose runner has no mise Ruby.
-      - name: Key the downloads by the files they hold
+      - if: inputs.proven != true
+        name: Key the downloads by the files they hold
         id: downloads-key
         shell: bash
         env:
@@ -225,13 +232,13 @@ jobs:
           fi
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('ruby-spec-downloads-{0}-files-{1}', matrix.platform, steps.downloads-key.outputs.files)
+        if: inputs.proven != true && (github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('ruby-spec-downloads-{0}-files-{1}', matrix.platform, steps.downloads-key.outputs.files))
         with:
           path: ~/.cache/fledge/downloads
           key: ruby-spec-downloads-${{ matrix.platform }}-files-${{ steps.downloads-key.outputs.files }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: inputs.proven != true && (always())
         with:
           name: ruby-spec-${{ matrix.platform }}
           path: ${{ runner.temp }}/ruby-spec
@@ -249,21 +256,22 @@ jobs:
   ios:
     name: ruby/spec (iOS Simulator, iPhone and iPad)
     needs: plan
-    runs-on: macos-26
+    runs-on: ${{ inputs.proven && 'ubuntu-24.04' || 'macos-26' }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: inputs.proven != true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run == ''
+        if: inputs.proven != true && (needs.plan.outputs.run == '')
         with:
           name: runtime-ios
           path: runtimes
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run != ''
+        if: inputs.proven != true && (needs.plan.outputs.run != '')
         with:
           name: runtime-ios
           path: runtimes
@@ -272,13 +280,13 @@ jobs:
 
       # This Mac's runtime, whose Ruby is stock Ruby (Parity#unpack_reference).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run == ''
+        if: inputs.proven != true && (needs.plan.outputs.run == '')
         with:
           name: runtime-arm64-darwin
           path: runtimes
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run != ''
+        if: inputs.proven != true && (needs.plan.outputs.run != '')
         with:
           name: runtime-arm64-darwin
           path: runtimes
@@ -286,19 +294,22 @@ jobs:
           github-token: ${{ github.token }}
 
       # The pinned downloads, as the specs job keeps its own.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: inputs.proven != true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: downloads
         with:
           path: ~/.cache/fledge/downloads
           key: ruby-spec-downloads-ios-files-
 
-      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+      - if: inputs.proven != true
+        uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache_save: ${{ github.ref == 'refs/heads/trunk' }}
           version: 2026.10.11
           install_args: ruby
 
-      - name: Select the pinned Xcode
+      - if: inputs.proven != true
+        name: Select the pinned Xcode
         run: |
           xcode=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcode")')
           sudo xcode-select -s "/Applications/Xcode_$xcode.app"
@@ -306,7 +317,8 @@ jobs:
 
       # XcodeGen writes the app's Xcode project in fledge ios project, as a
       # developer installs it; pinned by SHA-256.
-      - name: Install XcodeGen
+      - if: inputs.proven != true
+        name: Install XcodeGen
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
           unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
@@ -314,28 +326,31 @@ jobs:
 
       # Fledge's own gems, without its development group's, which read the
       # fledge.kdl of the project ruby_spec.rb writes.
-      - name: Install Fledge's gems
+      - if: inputs.proven != true
+        name: Install Fledge's gems
         run: |
           bundle config set --local without development
           bundle install
 
-      - name: Compare stock Ruby and the app in the iOS Simulator
+      - if: inputs.proven != true
+        name: Compare stock Ruby and the app in the iOS Simulator
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
         run: bundle exec ruby tasks/ruby_spec.rb ios runtimes
 
-      - name: Key the downloads by the files they hold
+      - if: inputs.proven != true
+        name: Key the downloads by the files they hold
         id: downloads-key
         run: ruby .github/scripts/download_cache_key.rb
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('ruby-spec-downloads-ios-files-{0}', steps.downloads-key.outputs.files)
+        if: inputs.proven != true && (github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('ruby-spec-downloads-ios-files-{0}', steps.downloads-key.outputs.files))
         with:
           path: ~/.cache/fledge/downloads
           key: ruby-spec-downloads-ios-files-${{ steps.downloads-key.outputs.files }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: inputs.proven != true && (always())
         with:
           name: ruby-spec-ios
           path: ${{ runner.temp }}/ruby-spec
@@ -371,18 +386,19 @@ jobs:
       matrix:
         target: [google_apis, google_apis_ps16k]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: inputs.proven != true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run == ''
+        if: inputs.proven != true && (needs.plan.outputs.run == '')
         with:
           name: runtime-android
           path: runtimes
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run != ''
+        if: inputs.proven != true && (needs.plan.outputs.run != '')
         with:
           name: runtime-android
           path: runtimes
@@ -391,13 +407,13 @@ jobs:
 
       # This runner's runtime, whose Ruby is stock Ruby (Parity#unpack_reference).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run == ''
+        if: inputs.proven != true && (needs.plan.outputs.run == '')
         with:
           name: runtime-x86_64-linux
           path: runtimes
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.run != ''
+        if: inputs.proven != true && (needs.plan.outputs.run != '')
         with:
           name: runtime-x86_64-linux
           path: runtimes
@@ -406,60 +422,70 @@ jobs:
 
       # The pinned downloads, as the specs job keeps its own, saved once
       # the app is built, which is after the last of them.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: inputs.proven != true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: downloads
         with:
           path: ~/.cache/fledge/downloads
           key: ruby-spec-downloads-android-files-
 
-      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+      - if: inputs.proven != true
+        uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache_save: ${{ github.ref == 'refs/heads/trunk' }}
           version: 2026.10.11
           install_args: ruby
 
-      - name: Use Java 21
+      - if: inputs.proven != true
+        name: Use Java 21
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
 
       # Every Gradle wrapper in a project fledge build writes must be the
       # one Gradle released (runtime/sources.yml pins its SHA-256 too).
-      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - if: inputs.proven != true
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       # The Gradle dependencies the gradle-dependencies job cached for
       # this system: the build below runs offline, so Maven Central and
       # Google's repository are asked for nothing.
-      - uses: ./.github/actions/gradle-dependencies
+      - if: inputs.proven != true
+        uses: ./.github/actions/gradle-dependencies
 
       # Fledge's own gems, without its development group's, which read the
       # fledge.kdl of the project ruby_spec.rb writes.
-      - name: Install Fledge's gems
+      - if: inputs.proven != true
+        name: Install Fledge's gems
         run: |
           bundle config set --local without development
           bundle install
 
-      - name: Run stock Ruby, and build the app with fledge android project and Gradle
+      - if: inputs.proven != true
+        name: Run stock Ruby, and build the app with fledge android project and Gradle
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
         run: bundle exec ruby tasks/ruby_spec.rb android-build runtimes
 
-      - name: Key the downloads by the files they hold
+      - if: inputs.proven != true
+        name: Key the downloads by the files they hold
         id: downloads-key
         run: ruby .github/scripts/download_cache_key.rb
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('ruby-spec-downloads-android-files-{0}', steps.downloads-key.outputs.files)
+        if: inputs.proven != true && (github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('ruby-spec-downloads-android-files-{0}', steps.downloads-key.outputs.files))
         with:
           path: ~/.cache/fledge/downloads
           key: ruby-spec-downloads-android-files-${{ steps.downloads-key.outputs.files }}
 
-      - name: Enable KVM
+      - if: inputs.proven != true
+        name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       # 4 GB of RAM, as ci.yml's Mobile apps jobs give theirs.
-      - name: Compare stock Ruby and the app on the emulator
+      - if: inputs.proven != true
+        name: Compare stock Ruby and the app on the emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec
@@ -473,7 +499,7 @@ jobs:
           script: bundle exec ruby tasks/ruby_spec.rb android
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: inputs.proven != true && (always())
         with:
           name: ruby-spec-android-${{ matrix.target }}
           path: |

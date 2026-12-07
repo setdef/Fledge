@@ -96,6 +96,23 @@ class WorkflowProvenTest < Minitest::Test
     assert_equal %w[google_apis google_apis_ps16k], job.dig("strategy", "matrix", "target")
   end
 
+  # ruby/spec's jobs check what a release's runtimes hold, which a proven
+  # run rebuilds and the parent's run checked, so they do as the others
+  # that only check do, by the input the calling run passes.
+  def test_the_ruby_spec_jobs_skip_every_step_of_a_proven_run
+    workflow = YAML.load_file(File.join(ROOT, ".github/workflows/ruby-spec.yml"), aliases: true)
+    guard = "inputs.proven != true"
+
+    assert_equal "${{ needs.changes.outputs.proven == 'true' }}", jobs.fetch("ruby-spec").dig("with", "proven")
+    assert_equal false, workflow.dig(true, "workflow_call", "inputs", "proven", "default")
+    %w[specs ios android].each do |id|
+      job = workflow.fetch("jobs").fetch(id)
+
+      assert_match(/\A\$\{\{ inputs\.proven && 'ubuntu-24\.04' \|\| .+ \}\}\z|\Aubuntu-24\.04\z/, job.fetch("runs-on"), id)
+      job.fetch("steps").each { |step| assert_match(/\A#{Regexp.escape(guard)}( && \(.*\))?\z/, step["if"].to_s, "#{id}: #{label(step)}") }
+    end
+  end
+
   # The jobs that build a runtime start at once and keep every step, since
   # a runtime carries the version in its name and its notices.
   RUNTIMES = /\Aruntime/

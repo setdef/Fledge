@@ -1,0 +1,94 @@
+# Fetches, once for each input that decides it, what CI's Gradle builds
+# resolve (the Android Gradle plugin and what it builds with), so that no
+# check depends on Google's Maven repository or Maven Central answering:
+# they refuse GitHub's runners with 404 for files they hold and 429 for
+# minutes at a time (issues 27 and 280). Each system has a set of its
+# own, as the plugin fetches aapt2 for the system it runs on. The jobs
+# that run Gradle come after this one and restore the set it saves
+# (.github/actions/gradle-dependencies), then build with --offline; every
+# artifact is checked against the SHA-256 in the projects'
+# verification-metadata.xml (tasks/gradle_dependencies.rb).
+#
+# ci.yml and ruby-spec.yml call it, so a push that changes no input finds
+# the set cached, and restoring it keeps GitHub from removing a set
+# nothing has used for seven days. Every day it runs by itself for the
+# same reason, and when run by hand. A set is never
+# saved when its build failed, and a set that the cache lost is fetched
+# again here, with Gradle patient with the repositories, never by a job
+# that checks something.
+
+name: Gradle dependencies
+
+on:
+  workflow_call:
+    inputs:
+      systems:
+        description: The runners to fetch for, as a JSON list
+        type: string
+        default: '["ubuntu-24.04", "macos-26", "windows-latest"]'
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  fetch:
+    name: Gradle dependencies (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.systems || '["ubuntu-24.04", "macos-26", "windows-latest"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The seeder is plain Ruby, and nothing else here needs Fledge's own.
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: "3.4"
+
+      - name: Use Java 21
+        run: echo "JAVA_HOME=${JAVA_HOME_21_X64:-$JAVA_HOME_21_arm64}" >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/gradle-dependencies
+        id: cached
+        with:
+          fail-on-miss: "false"
+
+      # Only trunk saves: a run of any other branch restores what trunk
+      # saved, and never one saved by a branch.
+      - name: Fetch the dependencies and check each against its SHA-256
+        if: github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'
+        run: ruby tasks/gradle_dependencies.rb seed "${{ steps.cached.outputs.store }}"
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'
+        with:
+          path: ${{ steps.cached.outputs.store }}
+          key: ${{ steps.cached.outputs.key }}
+
+  # GitHub disables a public repository's scheduled workflows after 60
+  # days with no activity in it, and a disabled schedule fails no run.
+  # This job enables the workflow again each time its schedule starts
+  # it, which the action's README says keeps GitHub from disabling it
+  # (liskin/gh-workflow-keepalive, whose one step is a request to the
+  # workflow's enable endpoint). A workflow a person disabled never
+  # runs, so this leaves it disabled.
+  keepalive:
+    name: Keep this workflow enabled
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1

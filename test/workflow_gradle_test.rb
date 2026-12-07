@@ -3,14 +3,19 @@
 require_relative "test_helper"
 require "yaml"
 
-# Maven Central refuses some of GitHub's runners for minutes at a time,
-# and Gradle's own retries give up after three seconds, so every CI job
-# that runs Gradle first makes it patient, with
-# .github/scripts/gradle-patience.sh. The jobs that run
-# Gradle are the jobs that restore its dependency cache.
+# Maven Central refuses some of GitHub's runners for minutes at a time
+# (issues 27 and 280), so no check of ci.yml's asks it for anything: the
+# gradle-dependencies job fetches what Gradle resolves, and each job that
+# runs Gradle restores that and builds offline. installed.yml builds the
+# template of a tag, whose dependencies those are not, so its jobs fetch
+# their own, and make Gradle patient first, with
+# .github/scripts/gradle-patience.sh; they are the jobs that restore
+# Gradle's dependency cache.
 class WorkflowGradleTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
-  WORKFLOWS = %w[ci.yml ruby-spec.yml installed.yml].freeze
+  WORKFLOWS = %w[installed.yml].freeze
+  ACTION = "./.github/actions/gradle-dependencies"
+  CHECKS = %w[ci.yml ruby-spec.yml].freeze
   SCRIPT = File.join(ROOT, ".github", "scripts", "gradle-patience.sh")
   CACHE = "~/.gradle/caches/modules-2"
 
@@ -30,6 +35,59 @@ class WorkflowGradleTest < Minitest::Test
   # build run again passes (issue 27), so a step builds with Gradle only
   # through .github/scripts/gradle.rb, which calls the one method that
   # holds the second try, and never runs a wrapper itself.
+  def test_no_check_restores_gradles_cache_itself_or_makes_gradle_patient_with_repositories_it_never_asks
+    CHECKS.each do |file|
+      workflow(file).fetch("jobs").each do |name, job|
+        steps = job.fetch("steps", [])
+
+        assert steps.none? { |step| step.dig("with", "path").to_s.include?(CACHE) }, "#{file} #{name} restores or saves Gradle's own cache, which a check fills by asking Maven Central"
+        assert steps.none? { |step| step["run"].to_s.include?("gradle-patience.sh") }, "#{file} #{name} makes Gradle patient with repositories it never asks"
+      end
+    end
+  end
+
+  def test_each_job_that_restores_the_dependencies_comes_after_the_job_that_fetches_them
+    users = CHECKS.flat_map { |file| workflow(file).fetch("jobs").map { |name, job| [file, name, job] } }.select { |_, _, job| job.fetch("steps", []).any? { |step| step["uses"] == ACTION } }
+    # The runtime jobs share their steps, and the iOS one never runs this.
+    users.reject! { |_, _, job| job.dig("strategy", "matrix", "include")&.all? { |each| each["platform"] && each["platform"] != "android" } }
+
+    assert_operator users.size, :>=, 4
+    users.each do |file, name, job|
+      assert_includes Array(job["needs"]), "gradle-dependencies", "#{file} #{name} restores the dependencies without waiting for the job that fetches them"
+      restore = job["steps"].index { |step| step["uses"] == ACTION }
+      checkout = job["steps"].index { |step| step["uses"].to_s.start_with?("actions/checkout@") }
+
+      assert_operator checkout, :<, restore, "#{file} #{name} uses a local action before it checks the repository out"
+      assert_nil job["steps"][restore].dig("with", "fail-on-miss"), "#{file} #{name} lets a missing set through to a build that would fetch it"
+    end
+  end
+
+  # Only the job that fetches the set may run without it.
+  def test_the_job_that_fetches_the_dependencies_is_the_one_that_may_miss_them
+    steps = workflow("gradle-dependencies.yml").dig("jobs", "fetch", "steps")
+    cached = steps.find { |step| step["uses"] == ACTION }
+
+    assert_equal "false", cached.dig("with", "fail-on-miss")
+    seed = steps.find { |step| step["run"].to_s.include?("tasks/gradle_dependencies.rb seed") }
+    save = steps.find { |step| step["uses"].to_s.start_with?("actions/cache/save@") }
+
+    assert_equal "github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'", seed["if"]
+    assert_equal seed["if"], save["if"]
+    assert_operator steps.index(seed), :<, steps.index(save), "a set is saved only once its build passed"
+  end
+
+  # What decides what Gradle resolves is what keys the set.
+  def test_the_set_is_keyed_by_everything_that_decides_what_gradle_resolves
+    key = File.read(File.join(ROOT, ".github", "actions", "gradle-dependencies", "action.yml"))[/echo "key=(.*)" >> /, 1]
+
+    pins = File.read(File.join(ROOT, ".github", "actions", "gradle-dependencies", "action.yml"))[/pins=\$\(ruby.*$/]
+    assert_includes pins, "agp-#"
+    assert_includes pins, "-gradle-#"
+    ["runner.os", "$pins", "templates/android/*.gradle", "runtime/mobile/android/*.gradle", "verification-metadata.xml", "android-app-verification-metadata.xml", "tasks/gradle_dependencies.rb"].each do |part|
+      assert_includes key, part
+    end
+  end
+
   def test_no_workflow_step_runs_a_gradle_wrapper_itself
     runs = Dir[File.join(ROOT, ".github", "workflows", "*.yml")].flat_map do |file|
       YAML.safe_load_file(file, aliases: true).fetch("jobs").values.flat_map { |job| job.fetch("steps", []).filter_map { |step| step["run"] } }
@@ -61,6 +119,8 @@ class WorkflowGradleTest < Minitest::Test
     line = File.read(SCRIPT)[/systemProp\.org\.gradle\.internal\.repository\.#{Regexp.escape(name)}=(\d+)/, 1]
     Integer(line || flunk("gradle-patience.sh sets no #{name}"))
   end
+
+  private def workflow(file) = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", file), aliases: true)
 
   private def gradle_jobs
     jobs.filter_map do |name, job|

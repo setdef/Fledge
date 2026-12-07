@@ -532,6 +532,22 @@ jobs:
           path: tmp/runtime/${{ matrix.platform }}/logs
           retention-days: 14
 
+  # What the Gradle builds below resolve, fetched once for each system
+  # and each input that decides it (gradle-dependencies.yml), so that
+  # none of them asks Maven Central or Google's repository for a file: those
+  # refuse GitHub's runners with 404 for files they hold and 429 for
+  # minutes at a time (issues 27 and 280). Every job that runs Gradle
+  # comes after this one and builds offline.
+  gradle-dependencies:
+    name: Gradle dependencies
+    needs: changes
+    if: needs.changes.outputs.pins-only != 'true'
+    permissions:
+      contents: read
+      # Only for gradle-dependencies.yml's keepalive job, as ruby-spec's.
+      actions: write
+    uses: ./.github/workflows/gradle-dependencies.yml
+
   # The mobile runtimes (ADR 099): CRuby built from its pinned source for
   # iOS and iPadOS, on a Mac with the pinned Xcode, and for Android, on
   # Linux with the pinned NDK and Gradle, each audited like every other
@@ -584,45 +600,13 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: runtime-downloads-${{ matrix.platform }}-files-
 
-      # Gradle's dependency cache for the AAR's own project, which the
-      # Android Gradle plugin packs, keyed on what decides its set: that
-      # project's Gradle files and the pinned Gradle and plugin. A key the cache
-      # lacks restores the newest set for the same pins, which is saved again,
-      # with what Gradle added, under it, or, when the build failed, under a key
-      # of its run, as the apps' jobs below do.
-      # Gradle retries what a repository refused, patiently
-      # (.github/scripts/gradle-patience.sh says how).
-      - name: Make Gradle patient with refused downloads
+      # The Gradle dependencies the gradle-dependencies job cached, which
+      # the AAR project's build reads, offline.
+      - uses: ./.github/actions/gradle-dependencies
         if: matrix.platform == 'android'
-        run: .github/scripts/gradle-patience.sh
-
-      - name: Key Gradle's dependency cache
-        if: matrix.platform == 'android'
-        id: gradle-key
-        run: ruby -ryaml -e 'm = YAML.safe_load_file("runtime/sources.yml").fetch("mobile"); print "pins=agp-#{m.fetch("agp")}-gradle-#{m.dig("gradle", "version")}"' >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.platform == 'android'
-        id: gradle-cache
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: gradle-modules-${{ runner.os }}-runtime-${{ steps.gradle-key.outputs.pins }}-${{ hashFiles('runtime/mobile/android/*.gradle', 'runtime/mobile/android/gradle.properties') }}
-          restore-keys: gradle-modules-${{ runner.os }}-runtime-${{ steps.gradle-key.outputs.pins }}-
 
       - name: Build the runtime
         run: ruby tasks/runtime_builder.rb "${{ matrix.platform }}"
-
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ github.ref == 'refs/heads/trunk' && !cancelled() && steps.gradle-cache.outputs.cache-primary-key != '' && matrix.platform == 'android' && steps.gradle-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: ${{ job.status == 'success' && steps.gradle-cache.outputs.cache-primary-key || format('{0}-partial-{1}-{2}', steps.gradle-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -655,7 +639,7 @@ jobs:
   # the iOS runtime, 12 minutes later in CI's run 47703732145.
   runtime-mobile-android:
     name: Runtime (${{ matrix.platform }})
-    needs: changes
+    needs: [changes, gradle-dependencies]
     if: needs.changes.outputs.pins-only != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -987,7 +971,7 @@ jobs:
   # of these, so a green job means every one of them ran.
   mobile-apps-android:
     name: Mobile apps (Android emulator, API 36, ${{ matrix.target }})
-    needs: [runtime, runtime-mobile-android]
+    needs: [runtime, runtime-mobile-android, gradle-dependencies]
     runs-on: ubuntu-24.04
     # The job took 21 and 25 minutes before test/fixtures/sdl_phone and
     # Pop joined it. Pop's build, which compiles Lota's extension with
@@ -1043,39 +1027,10 @@ jobs:
           jar=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)
           echo "BUNDLETOOL=$jar" >> "$GITHUB_ENV"
 
-      # Gradle's dependency cache, the files and metadata Gradle downloaded
-      # for the Android Gradle plugin and what it builds with, restored so
-      # that Gradle asks Maven Central nothing it has already answered.
-      # Maven Central refuses some of GitHub's runners' shared addresses,
-      # with a 429, or with a 404 for files it has, which Gradle reports
-      # as "Could not find". The key is everything that decides
-      # what Gradle resolves: the template's Gradle files, the plugin's
-      # version, and the runner's system; the cache is the folder
-      # Gradle's guide says may be copied, without its lock files. A key
-      # the cache lacks restores the newest set for the same system and
-      # plugin, and Gradle asks the repositories only for what that set
-      # lacks. These jobs build every variant, so theirs is the set the
-      # other jobs that build the template restore
-      # (mobile-apps-android-hosts saves its own system's; ruby-spec.yml
-      # and installed.yml only restore).
-      # Gradle retries what a repository refused, patiently
-      # (.github/scripts/gradle-patience.sh says how).
-      - name: Make Gradle patient with refused downloads
-        run: .github/scripts/gradle-patience.sh
-
-      - name: Key Gradle's dependency cache
-        id: gradle-key
-        run: echo "agp=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "agp")')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: gradle-cache
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-
+      # The Gradle dependencies the gradle-dependencies job cached for
+      # this system: every build below runs offline, so Maven Central and
+      # Google's repository are asked for nothing.
+      - uses: ./.github/actions/gradle-dependencies
 
       - name: Place Bundler outside the checkout
         id: paths
@@ -1094,23 +1049,6 @@ jobs:
 
       - name: Build the apps with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit
         run: bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes"
-
-      # Saved once Gradle has built every app, whatever the emulators do
-      # after, unless the exact key was restored (an older set restored
-      # through restore-keys is saved again, with what Gradle added, under
-      # this key); the other target's job may save the same key first. A
-      # build that failed saves what it fetched under a key of its own run
-      # (the key, "-partial-", the run and its attempt), which the next run
-      # restores through restore-keys and completes, so a Maven Central
-      # that refuses a runner is asked for less each time.
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ github.ref == 'refs/heads/trunk' && !cancelled() && steps.gradle-cache.outputs.cache-primary-key != '' && steps.gradle-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: ${{ job.status == 'success' && steps.gradle-cache.outputs.cache-primary-key || format('{0}-partial-{1}-{2}', steps.gradle-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
 
       # The tests' own gems, from the cache the jobs on ubuntu-24.04 save
       # under the same key, of the same Ruby on the same image: Test
@@ -1191,7 +1129,7 @@ jobs:
   # which is signed, validated, and made into Play's APKs with bundletool.
   mobile-apps-android-hosts:
     name: Mobile apps (Android project on ${{ matrix.host }})
-    needs: runtime-mobile-android
+    needs: [runtime-mobile-android, gradle-dependencies]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -1271,29 +1209,9 @@ jobs:
           jar=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)
           echo "BUNDLETOOL=$jar" >> "$GITHUB_ENV"
 
-      # Gradle's dependency cache for this system, keyed as the emulator
-      # jobs key theirs: the plugin fetches aapt2 for the
-      # system it runs on, so each system has a set of its own. A key the
-      # cache lacks restores the newest set for the same system and
-      # plugin, which is saved again, with what Gradle added, under it.
-      # Gradle retries what a repository refused, patiently
-      # (.github/scripts/gradle-patience.sh says how).
-      - name: Make Gradle patient with refused downloads
-        run: .github/scripts/gradle-patience.sh
-
-      - name: Key Gradle's dependency cache
-        id: gradle-key
-        run: echo "agp=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "agp")')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: gradle-cache
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-
+      # The Gradle dependencies the gradle-dependencies job cached for
+      # this system (the plugin fetches aapt2 for the system it runs on).
+      - uses: ./.github/actions/gradle-dependencies
 
       - name: Build it with its Gradle wrapper and check the APK and the bundle
         run: |
@@ -1302,15 +1220,6 @@ jobs:
           ruby .github/scripts/gradle.rb "dist/Mobile App-android" assembleDebug bundleRelease
           ruby tasks/mobile_parity.rb android-check "dist/Mobile App-android/build/outputs/apk/debug/Mobile App-debug.apk"
           ruby tasks/mobile_parity.rb android-bundle "dist/Mobile App-android/build/outputs/bundle/release/Mobile App-release.aab"
-
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ github.ref == 'refs/heads/trunk' && !cancelled() && steps.gradle-cache.outputs.cache-primary-key != '' && steps.gradle-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: ${{ job.status == 'success' && steps.gradle-cache.outputs.cache-primary-key || format('{0}-partial-{1}-{2}', steps.gradle-cache.outputs.cache-primary-key, github.run_id, github.run_attempt) }}
 
   # Every test, both tiers, on each platform, with that platform's
   # runtime, so test/integration/built_app_test.rb builds and runs a
@@ -1497,7 +1406,7 @@ jobs:
   # seven desktop platforms too, which also run every night.
   ruby-spec:
     name: ruby/spec
-    needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
+    needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android, gradle-dependencies]
     permissions:
       contents: read
       # Only for ruby-spec.yml's keepalive job, which runs on that

@@ -342,6 +342,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The Android job's Gradle dependencies, as ci.yml's job of the same
+  # name has them cached: found there when ci.yml calls this, fetched here
+  # when this runs by itself and the cache lost them.
+  gradle-dependencies:
+    name: Gradle dependencies
+    permissions:
+      contents: read
+      # Only for gradle-dependencies.yml's keepalive job.
+      actions: write
+    uses: ./.github/workflows/gradle-dependencies.yml
+    with:
+      systems: '["ubuntu-24.04"]'
+
   # The same on Android emulators of API 36 with 4 KB and with 16 KB
   # pages, as ci.yml's Mobile apps jobs run theirs: the app built with
   # fledge android project and its Gradle wrapper as a debug APK, and
@@ -350,7 +363,7 @@ jobs:
   # runners emulate only x86_64.
   android:
     name: ruby/spec (Android emulator, API 36, ${{ matrix.target }})
-    needs: plan
+    needs: [plan, gradle-dependencies]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -412,28 +425,10 @@ jobs:
       # one Gradle released (runtime/sources.yml pins its SHA-256 too).
       - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # Gradle's dependency cache that ci.yml's Mobile apps (Android
-      # emulator) jobs save, under the same key, for the same template:
-      # they build every variant, so it holds what a debug APK needs. Only
-      # restored, so this job's smaller set never takes the key. Before those
-      # jobs have saved the key, the newest set for the same system and plugin
-      # is restored instead. Gradle retries what a repository refused, patiently
-      # (.github/scripts/gradle-patience.sh says how).
-      - name: Make Gradle patient with refused downloads
-        run: .github/scripts/gradle-patience.sh
-
-      - name: Key Gradle's dependency cache
-        id: gradle-key
-        run: echo "agp=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "agp")')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/*.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-modules-${{ runner.os }}-agp-${{ steps.gradle-key.outputs.agp }}-
+      # The Gradle dependencies the gradle-dependencies job cached for
+      # this system: the build below runs offline, so Maven Central and
+      # Google's repository are asked for nothing.
+      - uses: ./.github/actions/gradle-dependencies
 
       # Fledge's own gems, without its development group's, which read the
       # fledge.kdl of the project ruby_spec.rb writes.

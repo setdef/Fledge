@@ -1,0 +1,65 @@
+# Gives a job's Gradle the dependencies that the gradle-dependencies
+# workflow fetched and cached for this system, so that none of its builds
+# asks Google's Maven repository or Maven Central for anything
+# (tasks/gradle_dependencies.rb says why, and how). It restores the cache
+# entry named for every input that decides what Gradle resolves, points
+# Gradle's read-only dependency cache at it (GRADLE_RO_DEP_CACHE, which
+# makes the tasks that run Gradle build with --offline), and gives
+# Gradle a home that holds the distribution the wrapper would
+# download. The job runs after the gradle-dependencies job, so the entry
+# exists; a job that finds it missing fails here, at once and with that
+# reason, instead of minutes into a build.
+#
+# With fail-on-miss false, as the gradle-dependencies job itself runs it,
+# a missing entry is no failure, and the job fills it.
+
+name: Restore the Gradle dependencies
+description: Restores the cached dependencies of CI's Gradle builds and points Gradle at them.
+
+inputs:
+  fail-on-miss:
+    description: Fail when the cache holds no entry for this key
+    default: "true"
+
+outputs:
+  cache-hit:
+    description: Whether the cache held the entry
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: The cache entry's key
+    value: ${{ steps.key.outputs.key }}
+  store:
+    description: The folder the entry is restored to
+    value: ${{ steps.key.outputs.store }}
+
+runs:
+  using: composite
+  steps:
+    # The key is every input that decides what Gradle resolves: the
+    # system, the Android Gradle plugin and Gradle (runtime/sources.yml),
+    # the two projects' Gradle files and verification metadata, and the
+    # seeder itself.
+    - name: Key the Gradle dependencies
+      id: key
+      shell: bash
+      run: |
+        pins=$(ruby -ryaml -e 'm = YAML.safe_load_file("runtime/sources.yml").fetch("mobile"); print "agp-#{m.fetch("agp")}-gradle-#{m.dig("gradle", "version")}"')
+        echo "key=gradle-dependencies-${{ runner.os }}-$pins-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties', 'runtime/mobile/android/*.gradle', 'runtime/mobile/android/gradle.properties', 'runtime/mobile/android/gradle/verification-metadata.xml', 'runtime/mobile/android-app-verification-metadata.xml', 'tasks/gradle_dependencies.rb') }}" >> "$GITHUB_OUTPUT"
+        echo "store=$RUNNER_TEMP/gradle-dependencies" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: restore
+      with:
+        path: ${{ steps.key.outputs.store }}
+        key: ${{ steps.key.outputs.key }}
+        fail-on-cache-miss: ${{ inputs.fail-on-miss }}
+
+    - name: Point Gradle at the dependencies
+      if: steps.restore.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        home="$RUNNER_TEMP/gradle-home"
+        mkdir -p "$home"
+        cp -R "$RUNNER_TEMP/gradle-dependencies/wrapper" "$home/wrapper"
+        echo "GRADLE_USER_HOME=$home" >> "$GITHUB_ENV"
+        echo "GRADLE_RO_DEP_CACHE=$RUNNER_TEMP/gradle-dependencies" >> "$GITHUB_ENV"

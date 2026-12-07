@@ -373,7 +373,9 @@ class NativeBuildTest < Minitest::Test
   # not list: Lota's extconf.rb compiles LÖVE from vendor/love, a git
   # submodule, and links libraries a task built under tmp/. Under bundle
   # exec, a path gem's extension is whatever its developer built in that
-  # folder, so Fledge builds it from the folder as the developer has it.
+  # folder, so Fledge builds it from the folder as the developer has it,
+  # and ships what gem install of the gem would leave, with what the
+  # build wrote.
   def test_a_path_gems_extension_builds_from_files_in_its_folder_that_its_gemspec_does_not_list
     greeting = 'File.read(File.join(__dir__, "../../vendor/greeting.txt")).strip'
     files = FILES.merge("ext/greeter/extconf.rb" => EXTCONF.sub('"hello"', greeting))
@@ -383,8 +385,11 @@ class NativeBuildTest < Minitest::Test
 
     assert_equal 0, status, err
     FileUtils.rm_rf(File.join(@dir, "greeter"))
-    out, ran, = run_app
+    out, ran, folder = run_app
     assert_equal ["hello-from-the-folder\n", true], [out, ran.success?]
+    copy = File.join(folder, "app", "vendor", "cache", "greeter")
+    refute_path_exists File.join(copy, "vendor", "greeting.txt"), "a file the gemspec does not list builds the extension, and does not ship"
+    assert_path_exists File.join(copy, "lib", "greeter", "greeter.#{RbConfig::CONFIG['DLEXT']}"), "the extension the build installed ships"
   end
 
   # Lota's extconf.rb activates Rice, which its gemspec lists as a

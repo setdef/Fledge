@@ -610,7 +610,7 @@ class BuiltAppTest < Minitest::Test
 
   # A project whose Gemfile takes Fledge from git, as the README's line
   # does, here from this checkout's commit, builds, and its app runs
-  # with Fledge's whole checkout in it, as bundle exec has it: the
+  # with the files Fledge's gemspec lists in it: the
   # program requires fledge, which Bundler sets up with the gems it
   # depends on, and reads its own fledge.kdl with the kdl gem those
   # bring. On macOS the build signs every Mach-O

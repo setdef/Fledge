@@ -72,7 +72,7 @@ The app's `.bundle/config` holds the setting, so `bundle exec` inside the app se
 
 ## Build with Fledge from a separate Gemfile
 
-With `gem "fledge"` in the project's `Gemfile`, as the tutorial has it, Fledge is one of the app's gems. fledge ships it in the app, and from GitHub that is Fledge's whole repository, with its documentation, examples, and tests. It ships every gem Fledge depends on too: `kdl`, which reads `fledge.kdl`, and the gems `kdl` needs. Your program loads none of them.
+With `gem "fledge"` in the project's `Gemfile`, as the tutorial has it, Fledge is one of the app's gems. fledge ships it in the app. It ships every gem Fledge depends on too: `kdl`, which reads `fledge.kdl`, and the gems `kdl` needs. Your program loads none of them.
 
 Their requirements also hold two of your program's gems back. `kdl` 2.2 requires `bigdecimal` 3.1 and `base64` 0.2, older than the versions the runtime's Ruby has, and Bundler resolves all of a project's gems together, so it locks the older versions for your program as well. `bigdecimal` is a C extension, so fledge compiles it for the app at every build, on every platform you build for, a phone's included.
 

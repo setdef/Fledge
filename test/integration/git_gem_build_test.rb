@@ -56,11 +56,11 @@ class GitGemBuildTest < Minitest::Test
   end
 
   # The linkage check reads what a git gem holds as a gem: the files its
-  # gemspec lists, and those under its require paths. A test's compiled
-  # fixture elsewhere in the checkout, which no install of the gem holds,
-  # ships, as bundle exec has it, and is not judged, as Fledge's own
-  # test/fixtures/binaries were judged; a file under lib/ is.
-  def test_a_git_gems_compiled_test_fixture_ships_unjudged
+  # gemspec lists, and those under its require paths, which are what the
+  # app ships of it. A test's compiled fixture elsewhere in the checkout,
+  # which no install of the gem holds, neither ships nor is judged, as
+  # Fledge's own test/fixtures/binaries were judged; a file under lib/ is.
+  def test_a_git_gems_compiled_test_fixture_neither_ships_nor_is_judged
     TestReaders.need(self, :elf)
     fixture = Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])
     files = { "lib/alpha.rb" => "# alpha\n", "test/fixtures/broken.so" => fixture }
@@ -70,9 +70,9 @@ class GitGemBuildTest < Minitest::Test
     _, err, status = build(root)
 
     assert_equal 0, status, err
-    shipped = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/bundler/gems", "Monorepo-#{revision[0, 12]}",
-      "gems/alpha/test/fixtures/broken.so")
-    assert_equal fixture, File.binread(shipped)
+    alpha = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/bundler/gems", "Monorepo-#{revision[0, 12]}", "gems/alpha")
+    assert_equal "# alpha\n", File.read(File.join(alpha, "lib/alpha.rb"))
+    refute_path_exists File.join(alpha, "test")
 
     FileUtils.rm_rf([File.join(@dir, "Monorepo"), File.join(@dir, "dist"), File.join(@dir, "cache"), root])
     repo, revision = FakeRepo.write(@dir, "Monorepo", gems: { "alpha" => files.merge("lib/alpha/broken.so" => fixture) })

@@ -192,6 +192,30 @@ class MobileParityTest < Minitest::Test
     assert_includes MobileParity.apps("android").map(&:name), "MobileCommands"
   end
 
+  def test_a_release_carries_the_apps_of_examples_for_each_phone
+    assert_equal %w[examples/hello examples/basket], MobileParity.examples("ios").map(&:path)
+    assert_equal %w[examples/hello examples/basket examples/lota_pop], MobileParity.examples("android").map(&:path)
+    assert_equal MobileParity.examples("android"), MobileParity.examples
+  end
+
+  # CI's proven run publishes the iOS examples' projects, and checks and
+  # runs none of them.
+  def test_the_projects_of_the_examples_are_written_alone
+    asked = nil
+    MobileParity.singleton_class.alias_method(:written_projects, :projects)
+    MobileParity.define_singleton_method(:projects) { |*args, **options| asked = [args, options] }
+    Dir.mktmpdir do |work|
+      FileUtils.mkdir_p(File.join(work, "stale"))
+
+      assert MobileParity::IOS.write_example_projects(runtimes: "runtimes", work:)
+      refute File.exist?(File.join(work, "stale"))
+      assert_equal [["ios"], { runtimes: File.expand_path("runtimes"), out: File.join(work, "projects"), apps: MobileParity.examples("ios") }], asked
+    end
+  ensure
+    MobileParity.singleton_class.alias_method(:projects, :written_projects)
+    MobileParity.singleton_class.remove_method(:written_projects)
+  end
+
   # Fledge's own manifest gives the reasons the check expects, and a
   # manifest that names a category with another reason fails it.
   def test_the_privacy_manifest_check_compares_reasons

@@ -91,7 +91,7 @@ module ReleaseExamples
   # job builds and runs. Each is carried for the phones it runs on
   # (MobileParity::App#phones), +phone+ if it is given.
   def self.phones(phone = nil, root: ROOT)
-    MobileParity::APPS.select { |app| app.path.start_with?("examples/") && (phone.nil? || app.phones.include?(phone)) }.map do |app|
+    MobileParity.examples(phone).map do |app|
       [app, Fledge::App.at(File.join(root, app.path)).name]
     end
   end

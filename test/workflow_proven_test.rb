@@ -75,8 +75,26 @@ class WorkflowProvenTest < Minitest::Test
     /\Abuild-pop-/ => [CHECKOUT, MISE, "Give Windows' Ruby the rest of setup-ruby's environment", DOWNLOAD, "Install Fledge's gems", "Install mksquashfs",
       CACHE_RESTORE, CACHE_RESTORE, "Clone Lota and build its libraries", CACHE_SAVE, "Build Pop, a Lota game, for ${{ matrix.platform }}", CACHE_SAVE,
       "Check that no app to upload holds Microsoft's Visual C++ runtime", "Stage Pop for a release", UPLOAD],
+    "mobile-apps-ios" => [CHECKOUT, MISE, "Select the pinned Xcode", CACHE_RESTORE, "Install XcodeGen", DOWNLOAD, DOWNLOAD, "Install Fledge's gems",
+      "Write the examples' Xcode projects with fledge ios project", "Stage the examples' Xcode projects for a release", UPLOAD,
+      "Key the downloads by the files they hold", CACHE_SAVE],
+    "mobile-apps-android" => [CHECKOUT, MISE, "Use Java 21", "gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c", DOWNLOAD, DOWNLOAD,
+      "Install the pinned NDK", "Fetch the pinned bundletool", "./.github/actions/gradle-dependencies", "Place Bundler outside the checkout", CACHE_RESTORE,
+      "Install the bundle", "Build the examples with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit",
+      "Stage the examples' APKs for a release", UPLOAD],
     "build-musl" => [CHECKOUT, "Read the pinned images", DOWNLOAD, "Build the examples in Alpine, and run my_cool_app and ffi_libc with bundle exec", UPLOAD],
   }.freeze
+
+  # Both Android emulators' jobs build the same files, so a proven run
+  # has the second skip all it does: each step it keeps names the first.
+  def test_a_proven_run_makes_the_android_examples_once
+    job = jobs.fetch("mobile-apps-android")
+
+    job.fetch("steps").reject { |step| step["if"].to_s.start_with?(GUARD) }.each do |step|
+      assert_includes step["if"].to_s, "matrix.target == 'google_apis'", label(step)
+    end
+    assert_equal %w[google_apis google_apis_ps16k], job.dig("strategy", "matrix", "target")
+  end
 
   # The jobs that build a runtime start at once and keep every step, since
   # a runtime carries the version in its name and its notices.

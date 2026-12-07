@@ -68,20 +68,71 @@ class WorkflowProvenTest < Minitest::Test
   # it is listed here, so that listing it is a decision that the release
   # needs it. Everything else of the job only checks the commit.
   KEPT_STEPS = {
-    /\Abuild-(?!pop-|musl)/ => [CHECKOUT, MISE, "Give Windows' Ruby the rest of setup-ruby's environment", DOWNLOAD, "Install Fledge's gems",
-      "Install mksquashfs", "Build hello, the parity, console, and HTTPS probes, my_cool_app, windowed_app, programs, Drop, markdown_to_html, lectern, and native_app for ${{ matrix.platform }}",
-      BASKET, BASKET, BASKET, "Build the LibUI probe and Focus Timer for ${{ matrix.platform }}",
-      "Check that no app to upload holds Microsoft's Visual C++ runtime", "Stage the examples for a release", UPLOAD],
-    /\Abuild-pop-/ => [CHECKOUT, MISE, "Give Windows' Ruby the rest of setup-ruby's environment", DOWNLOAD, "Install Fledge's gems", "Install mksquashfs",
-      CACHE_RESTORE, CACHE_RESTORE, "Clone Lota and build its libraries", CACHE_SAVE, "Build Pop, a Lota game, for ${{ matrix.platform }}", CACHE_SAVE,
-      "Check that no app to upload holds Microsoft's Visual C++ runtime", "Stage Pop for a release", UPLOAD],
-    "mobile-apps-ios" => [CHECKOUT, MISE, "Select the pinned Xcode", CACHE_RESTORE, "Install XcodeGen", DOWNLOAD, DOWNLOAD, "Install Fledge's gems",
-      "Write the examples' Xcode projects with fledge ios project", "Stage the examples' Xcode projects for a release", UPLOAD,
-      "Key the downloads by the files they hold", CACHE_SAVE],
-    "mobile-apps-android" => [CHECKOUT, MISE, "Use Java 21", "gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c", DOWNLOAD, DOWNLOAD,
-      "Install the pinned NDK", "Fetch the pinned bundletool", "./.github/actions/gradle-dependencies", "Place Bundler outside the checkout", CACHE_RESTORE,
-      "Install the bundle", "Build the examples with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit",
-      "Stage the examples' APKs for a release", UPLOAD],
+    /\Abuild-(?!pop-|musl)/ => [
+      CHECKOUT,
+      MISE,
+      "Give Windows' Ruby the rest of setup-ruby's environment",
+      DOWNLOAD,
+      "Install Fledge's gems",
+      "Install mksquashfs",
+      "Build hello, the parity, console, and HTTPS probes, my_cool_app, windowed_app, programs, Drop, markdown_to_html, lectern, and native_app for ${{ matrix.platform }}",
+      BASKET,
+      BASKET,
+      BASKET,
+      "Build the LibUI probe and Focus Timer for ${{ matrix.platform }}",
+      "Check that no app to upload holds Microsoft's Visual C++ runtime",
+      "Stage the examples for a release",
+      UPLOAD,
+],
+    /\Abuild-pop-/ => [
+      CHECKOUT,
+      MISE,
+      "Give Windows' Ruby the rest of setup-ruby's environment",
+      DOWNLOAD,
+      "Install Fledge's gems",
+      "Install mksquashfs",
+      CACHE_RESTORE,
+      CACHE_RESTORE,
+      "Clone Lota and build its libraries",
+      CACHE_SAVE,
+      "Build Pop, a Lota game, for ${{ matrix.platform }}",
+      CACHE_SAVE,
+      "Check that no app to upload holds Microsoft's Visual C++ runtime",
+      "Stage Pop for a release",
+      UPLOAD,
+],
+    "mobile-apps-ios" => [
+      CHECKOUT,
+      MISE,
+      "Select the pinned Xcode",
+      CACHE_RESTORE,
+      "Install XcodeGen",
+      DOWNLOAD,
+      DOWNLOAD,
+      "Install Fledge's gems",
+      "Write the examples' Xcode projects with fledge ios project",
+      "Stage the examples' Xcode projects for a release",
+      UPLOAD,
+      "Key the downloads by the files they hold",
+      CACHE_SAVE,
+],
+    "mobile-apps-android" => [
+      CHECKOUT,
+      MISE,
+      "Use Java 21",
+      "gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c",
+      DOWNLOAD,
+      DOWNLOAD,
+      "Install the pinned NDK",
+      "Fetch the pinned bundletool",
+      "./.github/actions/gradle-dependencies",
+      "Place Bundler outside the checkout",
+      CACHE_RESTORE,
+      "Install the bundle",
+      "Build the examples with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit",
+      "Stage the examples' APKs for a release",
+      UPLOAD,
+],
     "build-musl" => [CHECKOUT, "Read the pinned images", DOWNLOAD, "Build the examples in Alpine, and run my_cool_app and ffi_libc with bundle exec", UPLOAD],
   }.freeze
 
@@ -116,7 +167,6 @@ class WorkflowProvenTest < Minitest::Test
   # The jobs that build a runtime start at once and keep every step, since
   # a runtime carries the version in its name and its notices.
   RUNTIMES = /\Aruntime/
-
 
   def label(step) = step["name"] || step["uses"].to_s.sub(/@.*/, "@")
 
@@ -169,26 +219,103 @@ class WorkflowProvenTest < Minitest::Test
     assert_operator step("proven").fetch("timeout-minutes"), :>, VersionCommit::WAIT / 60
   end
 
+  EXAMPLES = %w[examples/hello examples/file_drop examples/markdown_to_html examples/lectern].freeze
+
+  # The scripts of the Build jobs, as YAML parsed them, with a bundle and a
+  # ruby that log what they are asked.
+  def test_a_proven_run_builds_the_examples_a_release_carries_and_no_fixture
+    proven = builds("build-x86_64-linux", /\ABuild hello, the parity/, "true")
+    whole = builds("build-x86_64-linux", /\ABuild hello, the parity/, "false")
+
+    assert_equal EXAMPLES, proven.grep(/fledge build/).map { |line| line[/-o dist (\S+)/, 1] }
+    refute(proven.any? { |line| line.start_with?("ruby -e") })
+    assert_includes whole.grep(/fledge build/).map { |line| line[/-o dist (\S+)/, 1] }, "test/fixtures/native_app"
+    assert(whole.any? { |line| line.start_with?("ruby -e") })
+    assert_equal 2, builds("build-x86_64-linux", /\ABuild the LibUI probe/, "false").size, "the probe, and Focus Timer"
+    assert_equal ["bundle exec ruby -I lib exe/fledge build -o dist examples/libui_app"], builds("build-x86_64-linux", /\ABuild the LibUI probe/, "true")
+  end
+
+  def test_a_proven_run_builds_the_examples_in_alpine_and_stages_them
+    proven = alpine("true")
+
+    assert_equal EXAMPLES, proven.grep(/fledge build/).map { |line| line[/-o dist (\S+)/, 1] }
+    assert_equal "bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples x86_64-linux-musl", proven.last
+    assert_includes alpine("false").join("\n"), "test/fixtures/my_cool_app"
+  end
+
+  private def builds(id, name, proven)
+    step = jobs.fetch(id).fetch("steps").find { |each| each["name"].to_s.match?(name) }
+    run_script(step.fetch("run"), step.fetch("env", {}).merge("PROVEN" => proven, "RUNNER_TEMP" => "/tmp/fledge-runner"))
+  end
+
+  # The Alpine step writes its script and hands it to docker, which runs it
+  # as the container's shell would, with the same stand-ins.
+  private def alpine(proven)
+    step = jobs.fetch("build-musl").fetch("steps").find { |each| each["name"].to_s.start_with?("Build the examples in Alpine") }
+    Dir.mktmpdir do |dir|
+      script = step.fetch("run").sub(/^\s*docker run .*\z/m, "sh \"$RUNNER_TEMP/build-apps.sh\"\n")
+      run_script(script, { "PROVEN" => proven, "RUNNER_TEMP" => dir, "PLATFORM" => "x86_64-linux-musl" })
+    end
+  end
+
+  # The stand-ins for +ruby+, +bundle+, and +git+ that log what they are
+  # asked to $STUB_LOG, and for .github/scripts/alpine-packages.sh, made
+  # once for all the tests, since a new executable is slow to start.
+  def self.stand_ins
+    @stand_ins ||= Dir.mktmpdir.tap do |dir|
+      FileUtils.mkdir_p(File.join(dir, "bin"))
+      %w[ruby bundle git].each do |tool|
+        File.write(File.join(dir, "bin", tool), "#!/bin/sh\necho \"#{tool} $*\" >> \"$STUB_LOG\"\nexit \"${STUB_EXIT:-0}\"\n")
+        File.chmod(0o755, File.join(dir, "bin", tool))
+      end
+      File.write(File.join(dir, "alpine-packages.sh"), "#!/bin/sh\n")
+      File.chmod(0o755, File.join(dir, "alpine-packages.sh"))
+      Minitest.after_run { FileUtils.rm_rf(dir) }
+    end
+  end
+
+  # Runs +script+ in a folder of its own with the stand-ins, and returns
+  # the lines they logged.
+  private def run_script(script, env)
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, "log")
+      FileUtils.mkdir_p(File.join(dir, ".github/scripts"))
+      FileUtils.ln_s(File.join(self.class.stand_ins, "alpine-packages.sh"), File.join(dir, ".github/scripts/alpine-packages.sh"))
+      %w[dist test/fixtures/my_cool_app test/fixtures/ffi_libc examples/markdown_to_html examples/lectern].each { |folder| FileUtils.mkdir_p(File.join(dir, folder)) }
+      FileUtils.mkdir_p(env.fetch("RUNNER_TEMP"))
+      out, status = Open3.capture2e({ "PATH" => "#{File.join(self.class.stand_ins, 'bin')}:#{ENV.fetch('PATH')}", "STUB_LOG" => log }.merge(env.transform_values(&:to_s)),
+        "bash", "-e", "-o", "pipefail", "-c", script.gsub("${{ matrix.platform }}", "x86_64-linux"), chdir: dir)
+
+      assert_predicate status, :success?, out
+      File.exist?(log) ? File.readlines(log, chomp: true) : []
+    end
+  end
+
   def test_a_commit_is_proven_only_when_the_task_says_so
-    assert_equal "true", output("true", release: "true")
-    assert_equal "false", output("false", release: "true")
+    assert_equal "true", output(0, release: "true")
+    assert_equal "false", output(1, release: "true")
   end
 
   def test_a_commit_that_is_no_release_commit_asks_nothing
-    assert_equal "false", output("flunk", release: "false")
+    assert_equal "false", output(0, release: "false")
   end
 
-  # The step's script, as YAML parsed it, with a ruby that answers +answer+
-  # to the task, which must be asked for HEAD.
-  private def output(answer, release:)
+  # The step's script, as YAML parsed it, with a ruby that exits +status+
+  # for the task and logs how it was asked, which must be for HEAD.
+  private def output(status, release:)
     Dir.mktmpdir do |dir|
-      File.write(File.join(dir, "ruby"), "#!/bin/sh\n[ \"$*\" = \"tasks/version_commit.rb proven HEAD\" ] || exit 2\n[ #{answer} = true ] && { echo 7; exit 0; }\n[ #{answer} = false ] && exit 1\necho asked; exit 3\n")
-      File.chmod(0o755, File.join(dir, "ruby"))
       github_output = File.join(dir, "output")
-      out, status = Open3.capture2e({ "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "RELEASE" => release, "GITHUB_OUTPUT" => github_output },
-        "bash", "-e", "-o", "pipefail", "-c", step("proven").fetch("run"))
+      log = File.join(dir, "log")
+      out, result = Open3.capture2e({
+"PATH" => "#{File.join(self.class.stand_ins, 'bin')}:#{ENV.fetch('PATH')}",
+"RELEASE" => release,
+"GITHUB_OUTPUT" => github_output,
+"STUB_LOG" => log,
+"STUB_EXIT" => status.to_s,
+}, "bash", "-e", "-o", "pipefail", "-c", step("proven").fetch("run"))
 
-      assert_predicate status, :success?, out
+      assert_predicate result, :success?, out
+      assert_equal((release == "true") ? ["ruby tasks/version_commit.rb proven HEAD"] : [], File.exist?(log) ? File.readlines(log, chomp: true) : [])
       File.read(github_output)[/^proven=(.*)$/, 1]
     end
   end

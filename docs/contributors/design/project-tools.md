@@ -35,8 +35,16 @@
 
 ## Releasing
 
+Fledge releases with [setdef/Cutter](https://github.com/setdef/Cutter)'s reusable workflows, which `ci.yml`'s last jobs call. A run on trunk whose every other job passed releases its commit when `CHANGELOG.md` lists something new since the last release: Cutter works out the version from the changelog's entries, tags the commit, publishes the files that run built and tested with a `SHA256SUMS` of them, and dates the changelog on trunk. So the runtimes a release publishes are the ones its own commit's run tested, and the gem of that version checks each runtime it downloads against that `SHA256SUMS`, which no tree can hold, since the run comes after the commit.
+
+A tag's tree has to state its version, for whoever installs Fledge from the tag with Bundler. When the files `.config/cutter.yml` lists don't state the version a run would release, Cutter writes it into them in a commit of its own, `chore: write vX.Y.Z into the version files`, and that commit's run releases it. Cutter rewrites only the lines declared there, and runs no generator, so `docs/reference/licensing.md` names Fledge's version on its first line alone. A version that a hyphen or a period follows, as in a runtime's file name, can't be declared, since a version may hold either character: such a line in the documentation keeps the version it was written with.
+
+Cutter tags with the run's token, and no GitHub App: GitHub refuses that token a tag at a commit whose workflow files differ from trunk's tip, so a run that ends after a change to `.github/workflows/` landed releases nothing, and the next commit's run releases its changes. An App would release those runs too, at the cost of a stored key that can change workflows, and of a full run of `ci.yml` for each tag its token pushes, were `ci.yml` to run on tags. It doesn't: before 1.0.0 nobody pushes a release's tag, and a tag pushed with the run's token starts no workflow.
+
 | File | Role |
 | - | - |
+| `.config/cutter.yml` | the release's title, and each line that states the version |
+| `release_files.rb` | gathers the run's runtimes, examples, and gem into the artifact Cutter publishes, refusing a set that isn't exactly the release's |
 | `release_commit.rb` | picks the next version from the changelog's unreleased entries (a patch for fixes and moved pins; before 1.0, a minor for a breaking change or a removal), writes it in every file that holds the version, and dates the changelog |
 | `runtime_pins.rb` (`rake runtime:pin`) | writes `lib/fledge/SHA256SUMS` from the runtimes a CI run built, refusing assets that aren't exactly the release's |
 | `release_examples.rb`, `release_archive.rb` | stage the example apps built for each platform as release assets, and check the set is exact |

@@ -110,8 +110,14 @@ class BuildCopScriptTest < Minitest::Test
     assert_includes File.read(File.join(@dir, "gh.log")), "workflow run ci.yml --ref trunk"
   end
 
-  def test_a_release_pin_record_or_revert_is_a_persons_to_revert
-    ["chore: release 0.9.0", "chore: pin runtimes", "chore: record 0.9.0 on trunk", "revert: feat: bad"].each_with_index do |subject, index|
+  def test_a_release_pin_record_version_or_revert_commit_is_a_persons_to_revert
+    [
+      "chore: release 0.9.0",
+      "chore: pin runtimes",
+      "chore: record 0.9.0 on trunk",
+      "chore: write v0.9.0 into the version files",
+      "revert: feat: bad",
+].each_with_index do |subject, index|
       bad = commit(subject, "s#{index}.txt" => "x\n")
       git(@work, "push", "--quiet", "origin", "trunk")
       before = origin_head

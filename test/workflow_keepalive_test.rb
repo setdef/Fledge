@@ -26,10 +26,15 @@ class WorkflowKeepaliveTest < Minitest::Test
 
       assert_equal 1, jobs.size, "#{file} runs the action in #{jobs.size} jobs"
       job = jobs.first
-      assert_equal "github.event_name == 'schedule'", job["if"], file
       assert_equal({ "actions" => "write" }, job["permissions"], file)
       assert_equal "ubuntu-24.04", job["runs-on"], file
-      assert_equal [{ "uses" => ACTION }], job["steps"], file
+      if triggers(workflow).key?("workflow_call")
+        assert_nil job["if"], "#{file}: a job skipped in its caller's run keeps Cutter from releasing that run's commit"
+        assert_equal [{ "if" => "github.event_name == 'schedule'", "uses" => ACTION }], job["steps"], file
+      else
+        assert_equal "github.event_name == 'schedule'", job["if"], file
+        assert_equal [{ "uses" => ACTION }], job["steps"], file
+      end
     end
   end
 

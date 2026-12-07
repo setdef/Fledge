@@ -64,12 +64,6 @@ class CIRuns
   # that wants a person's action, keeps a run from counting.
   PASSED = %w[success skipped neutral].freeze
 
-  # Jobs that are skipped on every push of any commit, so a run that
-  # needs every job to have run still counts with them skipped: named as
-  # the run lists them, the calling job's name and the called workflow's.
-  # ruby-spec.yml's keepalive job runs only on that workflow's schedule.
-  SKIPPED_ON_EVERY_PUSH = ["ruby/spec / Keep this workflow enabled"].freeze
-
   # How many times a request is made when GitHub fails on its side (5xx).
   ATTEMPTS = 4
 
@@ -117,11 +111,11 @@ class CIRuns
   end
 
   # Whether +job+ passed: with +skipped+, as PASSED says; without, only
-  # a success, or a job SKIPPED_ON_EVERY_PUSH.
+  # a success.
   private def passed?(job, skipped:)
     return PASSED.include?(job["conclusion"]) if skipped
 
-    job["conclusion"] == "success" || (job["conclusion"] == "skipped" && SKIPPED_ON_EVERY_PUSH.include?(job.fetch("name")))
+    job["conclusion"] == "success"
   end
 
   # Every item under +key+ on every page of the API's answer at +path+.

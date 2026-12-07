@@ -82,13 +82,16 @@ jobs:
   # it, which the action's README says keeps GitHub from disabling it
   # (liskin/gh-workflow-keepalive, whose one step is a request to the
   # workflow's enable endpoint). A workflow a person disabled never
-  # runs, so this leaves it disabled.
+  # runs, so this leaves it disabled. The job runs in ci.yml's runs too,
+  # doing nothing there, since its step runs only on the schedule:
+  # Cutter releases a run's commit only when no job of the run was
+  # skipped (Cutter's docs/reference/release.md, "What a run does").
   keepalive:
     name: Keep this workflow enabled
-    if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
     steps:
-      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1
+      - if: github.event_name == 'schedule'
+        uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1

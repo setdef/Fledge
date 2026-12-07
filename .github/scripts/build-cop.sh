@@ -116,10 +116,11 @@ revert)
     exit 0
   fi
   subject=$(git log -1 --format=%s "$commit")
-  # A release's commits are tagged and published, and a revert of the
+  # A release's commits are tagged and published, Cutter writes a version
+  # commit again when it is reverted, and a revert of the
   # cop's own revert would undo its work: a person decides those.
   case "$subject" in
-  "chore: release "* | "chore: pin "* | "chore: record "* | "revert: "* | "Revert \""*)
+  "chore: release "* | "chore: pin "* | "chore: record "* | "chore: write v"* | "revert: "* | "Revert \""*)
     echo "::warning::The build cop would revert $commit ($subject), which is a person's to revert: $reason"
     exit 0
     ;;

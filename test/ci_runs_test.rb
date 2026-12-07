@@ -30,22 +30,6 @@ class CIRunsTest < Minitest::Test
     end
   end
 
-  # ruby-spec.yml's keepalive job is skipped on every push, so a release
-  # (--every-job) was refused for it (run 47598008729). Any other skipped
-  # job still keeps out a run that needs every job to have run.
-  def test_a_job_skipped_on_every_push_does_not_keep_a_run_from_needing_every_job
-    keepalive = a_job("ruby/spec / Keep this workflow enabled", "skipped")
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), keepalive] }) do |_, runs|
-      assert_equal 7, runs.green(SHA, skipped: false)
-      assert_equal 7, runs.green(SHA)
-    end
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), keepalive, a_job("Build (arm64-darwin)", "skipped")] }) do |_, runs|
-      error = assert_raises(CIRuns::NotGreen) { runs.green(SHA, skipped: false) }
-      assert_includes error.message, "Build (arm64-darwin): skipped"
-      refute_includes error.message, "Keep this workflow enabled"
-    end
-  end
-
   def test_neutral_and_skipped_jobs_pass_and_a_failed_cancelled_or_timed_out_one_does_not
     with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), a_job("Docs", "neutral"), a_job("Build", "skipped")] }) do |_, runs|
       assert_equal 7, runs.green(SHA)

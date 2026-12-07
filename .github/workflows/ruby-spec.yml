@@ -5,7 +5,8 @@
 # ci.yml calls this on every push, once its runtimes are built, for
 # x86_64-linux and arm64-darwin and in phone apps, in the iOS Simulator
 # and on Android emulators (tasks/ruby_spec/phone.rb), and for all seven
-# desktop platforms too on a release commit ("chore: release X.Y.Z"),
+# desktop platforms too on a release commit ("chore: release X.Y.Z", or
+# Cutter's "chore: write vX.Y.Z into the version files"),
 # whose run a release publishes from. Every night, and when
 # run by hand, it runs all of them on the runtimes of the newest commit
 # on trunk with a green run of ci.yml. A desktop run costs about 3 to 4 minutes on
@@ -488,13 +489,16 @@ jobs:
   # it, which the action's README says keeps GitHub from disabling it
   # (liskin/gh-workflow-keepalive, whose one step is a request to the
   # workflow's enable endpoint). A workflow a person disabled never
-  # runs, so this leaves it disabled.
+  # runs, so this leaves it disabled. The job runs in ci.yml's runs too,
+  # doing nothing there, since its step runs only on the schedule:
+  # Cutter releases a run's commit only when no job of the run was
+  # skipped (Cutter's docs/reference/release.md, "What a run does").
   keepalive:
     name: Keep this workflow enabled
-    if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
     steps:
-      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1
+      - if: github.event_name == 'schedule'
+        uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1

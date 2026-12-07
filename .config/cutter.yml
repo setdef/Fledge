@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/384e866f012ad1e7eaca9d17eeb85ccf7104005b/schema/cutter.schema.json
+#
+# Cutter's settings, which ci.yml's version and release jobs read
+# (docs/contributors/design/project-tools.md, "Releasing").
+#
+# Cutter writes a release's version into each line below, in a commit of
+# its own, before the run of that commit releases it, so that a tag's
+# tree states its version: lib/fledge/version.rb and Gemfile.lock for
+# Bundler, which refuses a lockfile that disagrees with the gemspec, and
+# docs/reference/licensing.md for ci.yml's check that the page is the
+# runtimes'. A version followed by a hyphen or a period, as in
+# fledge-runtime-0.17.0-x86_64-linux.tar.gz or at the end of a sentence,
+# isn't declared: a version may hold either character, so no texts around
+# it would tell it apart.
+title: Fledge
+version-files:
+  - path: lib/fledge/version.rb
+    kind: version.rb
+  - path: Gemfile.lock
+    before: "    fledge ("
+    after: ")"
+  - path: Gemfile.lock
+    below: CHECKSUMS
+    before: "  fledge ("
+    after: ")"
+  - path: docs/reference/licensing.md
+    before: "This page lists, for Fledge "
+    after: ", every third-party"
+  - path: docs/reference/fledge.usage.kdl
+    below: "bin "
+    before: 'version "'
+    after: '"'
+  - path: docs/reference/fledge.usage.kdl
+    before: "MIRROR/v"
+    after: "/NAME"
+  - path: README.md
+    before: 'tag: "v'
+    after: '"'
+  - path: README.rdoc
+    before: 'tag: "v'
+    after: '"'
+  - path: README.rdoc
+    before: "the Ruby every Fledge "
+    after: ""
+  - path: docs/README.md
+    before: "These pages describe Fledge "
+    after: " for the developers"
+  - path: docs/tutorial.md
+    before: 'tag: "v'
+    after: '"'
+  - path: docs/tutorial.md
+    before: "# Written by fledge build "
+    after: " for x86_64-linux"
+  - path: docs/tutorial.md
+    below: "## Use a gem"
+    before: 'tag: "v'
+    after: '"'
+  - path: docs/how-to/smaller-apps.md
+    before: 'tag: "v'
+    after: '"'
+  - path: docs/how-to/smaller-apps.md
+    before: '>   gem "fledge", github: "setdef/Fledge", tag: "v'
+    after: '"'
+  - path: docs/how-to/runtimes.md
+    before: "releases/tag/v"
+    after: ")"
+  - path: docs/how-to/runtimes.md
+    before: "`MIRROR/v"
+    after: "/NAME`"
+  - path: docs/reference/built-app.md
+    before: "# Written by fledge build "
+    after: " for x86_64-linux"
+  - path: docs/reference/platforms.md
+    before: "Fledge "
+    after: " builds apps for these platforms"
+  - path: docs/reference/platforms.md
+    before: "Every runtime of Fledge "
+    after: " is a Ruby"

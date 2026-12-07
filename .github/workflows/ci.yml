@@ -307,9 +307,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-26 for Xcode 26.5 (the Select the pinned Xcode step).
-          - os: macos-26
-            platform: arm64-darwin
           - os: ubuntu-24.04
             platform: x86_64-linux
           - os: ubuntu-24.04-arm
@@ -320,7 +317,7 @@ jobs:
             platform: x64-mingw-ucrt
           - os: ubuntu-24.04
             platform: aarch64-mingw-ucrt
-    steps:
+    steps: &runtime-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -444,6 +441,25 @@ jobs:
         with:
           path: ~/.cache/fledge/rubies
           key: built-rubies-${{ matrix.platform }}-files-${{ steps.rubies-key.outputs.files }}
+
+  # The Mac's runtime has a job of its own, with the other runtimes' steps,
+  # so that the Mac's jobs, the scarcest runners, start when it is built and
+  # not when the slowest Linux runner has built the last of the others
+  # (5 minutes later in CI's run 47703732145).
+  runtime-arm64-darwin:
+    name: Runtime (${{ matrix.platform }})
+    needs: changes
+    if: needs.changes.outputs.pins-only != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-26 for Xcode 26.5 (the Select the pinned Xcode step).
+          - os: macos-26
+            platform: arm64-darwin
+    steps: *runtime-steps
 
   # The musl Linux runtimes: CRuby built from its pinned source
   # in Alpine, on a runner of each architecture, as rv-ruby builds its
@@ -679,7 +695,7 @@ jobs:
   # difference justified for a phone (tasks/mobile_parity.rb).
   mobile-apps-ios:
     name: Mobile apps (iOS Simulator, iPhone and iPad)
-    needs: [runtime, runtime-mobile-ios]
+    needs: [runtime-arm64-darwin, runtime-mobile-ios]
     runs-on: macos-26
     # The long step has a limit of its own, so that a slow runner cancels
     # the step, which the run's annotation names, and not the job at some
@@ -833,7 +849,7 @@ jobs:
   # these, so a green job means every one of them ran.
   mobile-tests-ios:
     name: iOS integration tests (iOS Simulator, ${{ matrix.leg }})
-    needs: [runtime, runtime-mobile-ios]
+    needs: [runtime-arm64-darwin, runtime-mobile-ios]
     runs-on: macos-26
     # Each leg takes a third to a half of the 24 minutes the one job's
     # step took; the step's limit is 25, and the job's that with the
@@ -1317,14 +1333,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-26, the macOS floor (the header).
-          - os: macos-26
-            platform: arm64-darwin
           - os: ubuntu-24.04
             platform: x86_64-linux
           - os: ubuntu-24.04-arm
             platform: aarch64-linux
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -1429,6 +1442,21 @@ jobs:
       - name: Interrupt ruby main.rb in a terminal
         run: .github/scripts/deliver-console.sh --reference "$(command -v ruby)" test/fixtures/console/main.rb
 
+  # The Mac's tests, a job of its own for the reason its runtime is.
+  test-arm64-darwin:
+    name: Test (${{ matrix.platform }})
+    needs: runtime-arm64-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-26, the macOS floor (the header).
+          - os: macos-26
+            platform: arm64-darwin
+    steps: *test-steps
+
   # The parity check on musl Linux: the probe app, built from this
   # runtime in Alpine, against the Ruby the runtime build compiled, as
   # ruby main.rb, then as my_cool_app's program against bundle exec.
@@ -1469,7 +1497,7 @@ jobs:
   # seven desktop platforms too, which also run every night.
   ruby-spec:
     name: ruby/spec
-    needs: [changes, runtime, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
+    needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     permissions:
       contents: read
       # Only for ruby-spec.yml's keepalive job, which runs on that
@@ -1691,7 +1719,7 @@ jobs:
   # own platform's build only.
   build-arm64-darwin:
     name: Build (${{ matrix.platform }})
-    needs: runtime
+    needs: runtime-arm64-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -2230,7 +2258,7 @@ jobs:
   # (build-musl): Lota's tasks build LÖVE's libraries for glibc.
   build-pop-arm64-darwin:
     name: Build Pop (${{ matrix.platform }})
-    needs: runtime
+    needs: runtime-arm64-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -3774,7 +3802,7 @@ jobs:
   # every platform.
   licenses:
     name: Licenses (${{ matrix.platform }})
-    needs: [runtime, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
+    needs: [runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -3937,7 +3965,7 @@ jobs:
   # longer matches them, and uploads the files it expected.
   licensing-page:
     name: Licensing page is current
-    needs: [runtime, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
+    needs: [runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

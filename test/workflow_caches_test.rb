@@ -101,7 +101,7 @@ class WorkflowCachesTest < Minitest::Test
   # restored by their platform's prefix, the newest set saved under it,
   # and saved under that prefix and the digest of their names and records, which the
   # script prints, only when that is not the key restored: in ci.yml's
-  # Runtime job, and in runtime-proof.yml's, which builds x86_64-linux's
+  # Runtime jobs (the Mac's and the others'), and in runtime-proof.yml's, which builds x86_64-linux's
   # in the same image and so shares its set.
   def test_built_rubies_are_restored_by_prefix_and_saved_under_what_they_are
     jobs = workflows.flat_map do |name, workflow|
@@ -111,7 +111,7 @@ class WorkflowCachesTest < Minitest::Test
       end
     end
 
-    assert_equal 2, jobs.size, jobs.map(&:first).inspect
+    assert_equal 3, jobs.size, jobs.map(&:first).inspect
     jobs.each do |where, (restore, save), job|
       prefix = restore.dig("with", "key")
 

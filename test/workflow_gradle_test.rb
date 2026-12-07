@@ -5,8 +5,8 @@ require "yaml"
 
 # Maven Central refuses some of GitHub's runners for minutes at a time
 # (issues 27 and 280), so no check of ci.yml's asks it for anything: the
-# gradle-dependencies job fetches what Gradle resolves, and each job that
-# runs Gradle restores that and builds offline. installed.yml builds the
+# gradle-dependencies job fetches what Gradle resolves and uploads it to
+# its run, and each job that runs Gradle downloads that and builds offline. installed.yml builds the
 # template of a tag, whose dependencies those are not, so its jobs fetch
 # their own, and make Gradle patient first, with
 # .github/scripts/gradle-patience.sh; they are the jobs that restore
@@ -46,41 +46,76 @@ class WorkflowGradleTest < Minitest::Test
     end
   end
 
-  def test_each_job_that_restores_the_dependencies_comes_after_the_job_that_fetches_them
+  def test_each_job_that_downloads_the_dependencies_comes_after_the_job_that_fetches_them
     users = CHECKS.flat_map { |file| workflow(file).fetch("jobs").map { |name, job| [file, name, job] } }.select { |_, _, job| job.fetch("steps", []).any? { |step| step["uses"] == ACTION } }
     # The runtime jobs share their steps, and the iOS one never runs this.
     users.reject! { |_, _, job| job.dig("strategy", "matrix", "include")&.all? { |each| each["platform"] && each["platform"] != "android" } }
 
     assert_operator users.size, :>=, 4
     users.each do |file, name, job|
-      assert_includes Array(job["needs"]), "gradle-dependencies", "#{file} #{name} restores the dependencies without waiting for the job that fetches them"
+      assert_includes Array(job["needs"]), "gradle-dependencies", "#{file} #{name} downloads the dependencies without waiting for the job that fetches them"
       restore = job["steps"].index { |step| step["uses"] == ACTION }
       checkout = job["steps"].index { |step| step["uses"].to_s.start_with?("actions/checkout@") }
 
       assert_operator checkout, :<, restore, "#{file} #{name} uses a local action before it checks the repository out"
-      assert_nil job["steps"][restore].dig("with", "fail-on-miss"), "#{file} #{name} lets a missing set through to a build that would fetch it"
     end
   end
 
-  # Only the job that fetches the set may run without it.
-  def test_the_job_that_fetches_the_dependencies_is_the_one_that_may_miss_them
-    steps = workflow("gradle-dependencies.yml").dig("jobs", "fetch", "steps")
-    cached = steps.find { |step| step["uses"] == ACTION }
+  # A job takes the set from its run's artifact, which the cache cannot
+  # evict (issue 304), so no job but the one that fetches it asks the
+  # cache for it.
+  def test_no_job_but_the_one_that_fetches_the_dependencies_restores_them_from_the_cache
+    CHECKS.each do |file|
+      workflow(file).fetch("jobs").each do |name, job|
+        assert job.fetch("steps", []).none? { |step| step["uses"].to_s.start_with?("actions/cache/restore@") && step.dig("with", "key").to_s.include?("gradle-dependencies") }, "#{file} #{name} restores the dependencies from the cache"
+      end
+    end
+  end
 
-    assert_equal "false", cached.dig("with", "fail-on-miss")
+  # Only trunk fetches the set, and the artifact holds what the build
+  # passed, whether the cache had it or the build made it.
+  def test_the_job_that_fetches_the_dependencies_uploads_them_once_they_are_in_hand
+    steps = workflow("gradle-dependencies.yml").dig("jobs", "fetch", "steps")
     seed = steps.find { |step| step["run"].to_s.include?("tasks/gradle_dependencies.rb seed") }
     save = steps.find { |step| step["uses"].to_s.start_with?("actions/cache/save@") }
+    upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
 
     assert_equal "github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'", seed["if"]
     assert_equal seed["if"], save["if"]
     assert_operator steps.index(seed), :<, steps.index(save), "a set is saved only once its build passed"
+    assert_operator steps.index(save), :<, steps.index(upload), "a set is uploaded only once its build passed"
+    assert_nil upload["if"]
+    assert_equal 1, upload.dig("with", "retention-days")
+    assert_equal "error", upload.dig("with", "if-no-files-found")
+  end
+
+  # The jobs that run Gradle download the set under the name its job
+  # uploaded it, and ruby-spec.yml names its own so that a call from
+  # ci.yml's run does not upload the same name twice.
+  def test_each_job_that_runs_gradle_downloads_the_artifact_that_its_runs_job_uploaded
+    default = workflow("gradle-dependencies.yml").dig(true, "workflow_call", "inputs", "name", "default")
+    action = YAML.safe_load_file(File.join(ROOT, ".github", "actions", "gradle-dependencies", "action.yml"))
+
+    assert_equal default, action.dig("inputs", "name", "default")
+    assert_includes action.fetch("runs").fetch("steps").first.dig("with", "name"), "inputs.name"
+    ruby_spec = workflow("ruby-spec.yml").fetch("jobs")
+    named = ruby_spec.fetch("gradle-dependencies").dig("with", "name")
+
+    refute_equal default, named
+    ruby_spec.each_value do |job|
+      job.fetch("steps", []).select { |step| step["uses"] == ACTION }.each { |step| assert_equal named, step.dig("with", "name") }
+    end
+    workflow("ci.yml").fetch("jobs").each_value do |job|
+      job.fetch("steps", []).select { |step| step["uses"] == ACTION }.each { |step| assert_nil step["with"] }
+    end
   end
 
   # What decides what Gradle resolves is what keys the set.
   def test_the_set_is_keyed_by_everything_that_decides_what_gradle_resolves
-    key = File.read(File.join(ROOT, ".github", "actions", "gradle-dependencies", "action.yml"))[/echo "key=(.*)" >> /, 1]
+    text = File.read(File.join(ROOT, ".github", "workflows", "gradle-dependencies.yml"))
+    key = text[/echo "key=(.*)" >> /, 1]
 
-    pins = File.read(File.join(ROOT, ".github", "actions", "gradle-dependencies", "action.yml"))[/pins=\$\(ruby.*$/]
+    pins = text[/pins=\$\(ruby.*$/]
     assert_includes pins, "agp-#"
     assert_includes pins, "-gradle-#"
     ["runner.os", "$pins", "templates/android/*.gradle", "runtime/mobile/android/*.gradle", "verification-metadata.xml", "android-app-verification-metadata.xml", "tasks/gradle_dependencies.rb"].each do |part|

@@ -364,7 +364,8 @@ jobs:
 
   # The Android job's Gradle dependencies, as ci.yml's job of the same
   # name has them cached: found there when ci.yml calls this, fetched here
-  # when this runs by itself and the cache lost them.
+  # when this runs by itself and the cache lost them. The artifact has a
+  # name of its own, since ci.yml's job uploads one to the same run.
   gradle-dependencies:
     name: Gradle dependencies
     permissions:
@@ -374,6 +375,7 @@ jobs:
     uses: ./.github/workflows/gradle-dependencies.yml
     with:
       systems: '["ubuntu-24.04"]'
+      name: ruby-spec-gradle-dependencies
 
   # The same on Android emulators of API 36 with 4 KB and with 16 KB
   # pages, as ci.yml's Mobile apps jobs run theirs: the app built with
@@ -450,11 +452,13 @@ jobs:
       - if: inputs.proven != true
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # The Gradle dependencies the gradle-dependencies job cached for
-      # this system: the build below runs offline, so Maven Central and
-      # Google's repository are asked for nothing.
+      # The Gradle dependencies the gradle-dependencies job uploaded to
+      # this run for this system: the build below runs offline, so Maven
+      # Central and Google's repository are asked for nothing.
       - if: inputs.proven != true
         uses: ./.github/actions/gradle-dependencies
+        with:
+          name: ruby-spec-gradle-dependencies
 
       # Fledge's own gems, without its development group's, which read the
       # fledge.kdl of the project ruby_spec.rb writes.

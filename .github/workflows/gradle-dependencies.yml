@@ -3,19 +3,25 @@
 # check depends on Google's Maven repository or Maven Central answering:
 # they refuse GitHub's runners with 404 for files they hold and 429 for
 # minutes at a time (issues 27 and 280). Each system has a set of its
-# own, as the plugin fetches aapt2 for the system it runs on. The jobs
-# that run Gradle come after this one and restore the set it saves
-# (.github/actions/gradle-dependencies), then build with --offline; every
-# artifact is checked against the SHA-256 in the projects'
-# verification-metadata.xml (tasks/gradle_dependencies.rb).
+# own, as the plugin fetches aapt2 for the system it runs on. Each run's
+# job uploads its system's set as an artifact of the run, with a
+# retention of one day. The jobs that run Gradle come after this one and
+# download it from their own run (.github/actions/gradle-dependencies),
+# then build with --offline; every artifact is checked against the
+# SHA-256 in the projects' verification-metadata.xml
+# (tasks/gradle_dependencies.rb).
 #
-# ci.yml and ruby-spec.yml call it, so a push that changes no input finds
-# the set cached, and restoring it keeps GitHub from removing a set
-# nothing has used for seven days. Every day it runs by itself for the
-# same reason, and when run by hand. A set is never
-# saved when its build failed, and a set that the cache lost is fetched
-# again here, with Gradle patient with the repositories, never by a job
-# that checks something.
+# A job takes the set from its run's artifact and never from the cache,
+# because the cache evicts its least recently used entries when the
+# repository's caches pass their limit, and can lose an entry between
+# this job's restore and a later job's (issue 304). The cache only spares
+# this job a fetch across runs: ci.yml and ruby-spec.yml call it, so a
+# push that changes no input finds the set cached, and restoring it keeps
+# GitHub from removing a set nothing has used for seven days. Every day
+# it runs by itself for the same reason, and when run by hand. A set is
+# never saved or uploaded when its build failed, and a set that the cache
+# lost is fetched again here, with Gradle patient with the repositories,
+# never by a job that checks something.
 
 name: Gradle dependencies
 
@@ -26,6 +32,10 @@ on:
         description: The runners to fetch for, as a JSON list
         type: string
         default: '["ubuntu-24.04", "macos-26", "windows-latest"]'
+      name:
+        description: The artifact's name before the system's, which a run's two calls of this workflow give differently
+        type: string
+        default: gradle-dependencies
   schedule:
     - cron: "23 6 * * *"
   workflow_dispatch:
@@ -59,22 +69,50 @@ jobs:
       - name: Use Java 21
         run: echo "JAVA_HOME=${JAVA_HOME_21_X64:-$JAVA_HOME_21_arm64}" >> "$GITHUB_ENV"
 
-      - uses: ./.github/actions/gradle-dependencies
+      # The key is every input that decides what Gradle resolves: the
+      # system, the Android Gradle plugin and Gradle (runtime/sources.yml),
+      # the two projects' Gradle files and verification metadata, and the
+      # seeder itself.
+      - name: Key the Gradle dependencies
+        id: key
+        run: |
+          pins=$(ruby -ryaml -e 'm = YAML.safe_load_file("runtime/sources.yml").fetch("mobile"); print "agp-#{m.fetch("agp")}-gradle-#{m.dig("gradle", "version")}"')
+          echo "key=gradle-dependencies-${{ runner.os }}-$pins-${{ hashFiles('lib/fledge/templates/android/*.gradle', 'lib/fledge/templates/android/gradle.properties', 'lib/fledge/templates/android/gradle/wrapper/gradle-wrapper.properties', 'runtime/mobile/android/*.gradle', 'runtime/mobile/android/gradle.properties', 'runtime/mobile/android/gradle/verification-metadata.xml', 'runtime/mobile/android-app-verification-metadata.xml', 'tasks/gradle_dependencies.rb') }}" >> "$GITHUB_OUTPUT"
+          echo "store=$RUNNER_TEMP/gradle-dependencies" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: cached
         with:
-          fail-on-miss: "false"
+          path: ${{ steps.key.outputs.store }}
+          key: ${{ steps.key.outputs.key }}
 
       # Only trunk saves: a run of any other branch restores what trunk
       # saved, and never one saved by a branch.
       - name: Fetch the dependencies and check each against its SHA-256
         if: github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'
-        run: ruby tasks/gradle_dependencies.rb seed "${{ steps.cached.outputs.store }}"
+        run: ruby tasks/gradle_dependencies.rb seed "${{ steps.key.outputs.store }}"
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'
         with:
-          path: ${{ steps.cached.outputs.store }}
-          key: ${{ steps.cached.outputs.key }}
+          path: ${{ steps.key.outputs.store }}
+          key: ${{ steps.key.outputs.key }}
+
+      # One tar file, so that the artifact keeps the files' modes as the
+      # cache does, and a relative path, since GNU tar reads a drive
+      # letter's colon as a host.
+      - name: Pack the dependencies
+        working-directory: ${{ runner.temp }}
+        run: |
+          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.key.outputs.key }}, and only trunk fetches a set"; exit 1; }
+          tar -cf gradle-dependencies.tar -C gradle-dependencies .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.name || 'gradle-dependencies' }}-${{ runner.os }}
+          path: ${{ runner.temp }}/gradle-dependencies.tar
+          if-no-files-found: error
+          retention-days: 1
 
   # GitHub disables a public repository's scheduled workflows after 60
   # days with no activity in it, and a disabled schedule fails no run.

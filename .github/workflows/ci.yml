@@ -603,8 +603,8 @@ jobs:
           path: ~/.cache/fledge/rubies
           key: built-rubies-${{ matrix.platform }}-files-
 
-      # The Gradle dependencies the gradle-dependencies job cached, which
-      # the AAR project's build reads, offline.
+      # The Gradle dependencies the gradle-dependencies job uploaded to
+      # this run, which the AAR project's build reads, offline.
       - uses: ./.github/actions/gradle-dependencies
         if: matrix.platform == 'android'
 
@@ -1073,8 +1073,8 @@ jobs:
           jar=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)
           echo "BUNDLETOOL=$jar" >> "$GITHUB_ENV"
 
-      # The Gradle dependencies the gradle-dependencies job cached for
-      # this system: every build below runs offline, so Maven Central and
+      # The Gradle dependencies the gradle-dependencies job uploaded to
+      # this run for this system: every build below runs offline, so Maven Central and
       # Google's repository are asked for nothing.
       - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
         uses: ./.github/actions/gradle-dependencies
@@ -1275,8 +1275,9 @@ jobs:
           jar=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)
           echo "BUNDLETOOL=$jar" >> "$GITHUB_ENV"
 
-      # The Gradle dependencies the gradle-dependencies job cached for
-      # this system (the plugin fetches aapt2 for the system it runs on).
+      # The Gradle dependencies the gradle-dependencies job uploaded to
+      # this run for this system (the plugin fetches aapt2 for the system
+      # it runs on).
       - if: needs.changes.outputs.proven != 'true'
         uses: ./.github/actions/gradle-dependencies
 

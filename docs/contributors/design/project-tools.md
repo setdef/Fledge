@@ -28,24 +28,15 @@
 
 | File | Role |
 | - | - |
-| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a release, version, or revert commit |
+| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
 | each scheduled workflow's `keepalive` job | enables its own workflow again whenever its schedule starts it, with [liskin/gh-workflow-keepalive](https://github.com/liskin/gh-workflow-keepalive) pinned by commit; the action's README says this keeps GitHub from disabling a scheduled workflow for a repository's inactivity |
 
 ## Releasing
 
-Fledge releases with [setdef/Cutter](https://github.com/setdef/Cutter)'s reusable workflows, which `ci.yml`'s last jobs call. A run on trunk whose every other job passed releases its commit when `CHANGELOG.md` lists something new since the last release: Cutter works out the version from the changelog's entries, tags the commit, publishes the files that run built and tested with a `SHA256SUMS` of them, and dates the changelog on trunk. So the runtimes a release publishes are the ones its own commit's run tested, and the gem of that version checks each runtime it downloads against that `SHA256SUMS`, which no tree can hold, since the run comes after the commit.
-
-A tag's tree has to state its version, for whoever installs Fledge from the tag with Bundler. When the files `.config/cutter.yml` lists don't state the version a run would release, Cutter writes it into them in a commit of its own, `chore: write vX.Y.Z into the version files`, and that commit's run releases it. Cutter rewrites only the lines declared there, and runs no generator, so `docs/reference/licensing.md` names Fledge's version on its first line alone. A version that a hyphen or a period follows, as in a runtime's file name, can't be declared, since a version may hold either character: such a line in the documentation keeps the version it was written with.
-
-Cutter tags with the run's token, and no GitHub App: GitHub refuses that token a tag at a commit whose workflow files differ from trunk's tip, so a run that ends after a change to `.github/workflows/` landed releases nothing, and the next commit's run releases its changes. An App would release those runs too, at the cost of a stored key that can change workflows, and of a full run of `ci.yml` for each tag its token pushes, were `ci.yml` to run on tags. It doesn't: before 1.0.0 nobody pushes a release's tag, and a tag pushed with the run's token starts no workflow.
-
 | File | Role |
 | - | - |
-| `.config/cutter.yml` | the release's title, and each line that states the version |
-| `release_files.rb` | gathers the run's runtimes, examples, and gem into the artifact Cutter publishes, refusing a set that isn't exactly the release's |
-| `cut.yml`, `release-cut.sh`, `release.yml` | release by hand a trunk commit whose run passed on every job and whose files state a version no tag holds, as Cutter's version commit does, when Cutter's release job didn't publish it: the tag's push starts `release.yml`, which publishes what that run built, and Cutter's next run on trunk records the release |
 | `release_examples.rb`, `release_archive.rb` | stage the example apps built for each platform as release assets, and check the set is exact |
 | `ruby_archive.rb` | builds and publishes a Ruby archive of Fledge's as a pre-release, never overwriting one |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
@@ -54,6 +45,6 @@ Cutter tags with the run's token, and no GitHub App: GitHub refuses that token a
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
 - **A keepalive job keeps only its own workflow enabled.** The action enables the workflow it runs in. A workflow that is already disabled never runs, so its job cannot enable it again, whether GitHub or a person disabled it: someone enables it by hand. A new scheduled workflow gets the job, and `test/workflow_keepalive_test.rb` fails when one lacks it, runs it on another trigger, or asks the token for more than `actions: write`. A workflow that other workflows call (`ruby-spec.yml`) asks for the right in its job, and each caller grants it.
-- **A release's commits are a person's to revert.** `build_cop` never reverts a release commit, Cutter's version or record commit, or a revert; it says so and leaves it. A reverted version commit would come back with the next passing run.
+- **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **Pins live in several files.** A move rewrites every place `upstreams.yml` lists for its pin, and `test/pin_move_test.rb` checks that each movable pin is named where the move will look.

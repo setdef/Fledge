@@ -1,6 +1,6 @@
 # Build without reaching GitHub
 
-Each app carries a Fledge runtime, a Ruby built to run from any folder. `fledge build` downloads the runtime for its platform from the GitHub release of its own version the first time it needs it, checks it against the SHA-256 that the release's `SHA256SUMS` lists for it, and keeps both files in its cache. This guide covers building on a computer that can't, or shouldn't, reach GitHub.
+Each app carries a Fledge runtime, a Ruby built to run from any folder. `fledge build` downloads the runtime for its platform from Fledge's GitHub release the first time it needs it, checks its SHA-256, and keeps it in its cache. This guide covers building on a computer that can't, or shouldn't, reach GitHub.
 
 ## Where fledge looks
 
@@ -11,11 +11,11 @@ fledge takes the first of these that applies:
 3. **`FLEDGE_RUNTIME_MIRROR`**, when it is set: a server that holds copies of the release's files, which fledge downloads from into the cache, in place of GitHub.
 4. **Fledge's release** on GitHub, downloaded into the cache.
 
-Whichever it is, fledge checks the runtime against the SHA-256 that the release's `SHA256SUMS` lists for it, and refuses one that differs: a runtime in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build, naming both hashes. fledge reads `SHA256SUMS` from the release on GitHub, never from a mirror, the first time it needs it, and keeps it in the cache, in a folder named for the release's tag.
+Whichever it is, fledge checks the runtime's SHA-256, and refuses one that differs: a runtime in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build, naming both hashes.
 
 ## Fill the cache ahead of time
 
-On a computer that can reach GitHub, one build fills the cache for its platform. Copy `~/.cache/fledge/runtimes` to the same place on the offline computer, and its builds find the runtime and the release's `SHA256SUMS` there. A runtime's file name carries its version and platform, such as `fledge-runtime-0.17.0-x86_64-linux.tar.gz`, so runtimes of several versions and platforms can share a cache.
+On a computer that can reach GitHub, one build fills the cache for its platform. Copy `~/.cache/fledge/runtimes` to the same place on the offline computer, and its builds find the runtime there. A runtime's file name carries its version and platform, such as `fledge-runtime-0.17.0-x86_64-linux.tar.gz`, so runtimes of several versions and platforms can share a cache.
 
 ## Keep the runtimes in a folder
 
@@ -32,7 +32,7 @@ $ bundle exec fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge then takes no runtime from the cache and downloads none. It checks the folder's runtime against the release's `SHA256SUMS`, which it reads from the cache, or once from GitHub, so copy the cache's folder of that release to an offline computer too. A folder that lacks the platform's runtime fails the build, naming the file it expected.
+A folder that lacks the platform's runtime fails the build, naming the file it expected.
 
 ## Mirror the release
 
@@ -50,11 +50,11 @@ Downloading fledge-runtime-0.17.0-x86_64-linux.tar.gz from https://artifacts.exa
 ```
 <!-- SPDX-SnippetEnd -->
 
-A mirror that lacks the file, or serves other bytes, fails the build. fledge never downloads a runtime from GitHub when a mirror is set, so a build that passes got its runtime from the mirror. It still reads the release's `SHA256SUMS` from GitHub, or from its cache, since that file says which bytes the release holds.
+A mirror that lacks the file, or serves other bytes, fails the build. fledge never falls back to GitHub when a mirror is set, so a build that passes got its runtime from the mirror.
 
 ## A runtime you built yourself
 
-A runtime built from Fledge's source has a SHA-256 no release lists. Put it in `FLEDGE_RUNTIME_DIR`, and tell fledge to use it unchecked:
+A runtime built from Fledge's source has a SHA-256 no release pins. Put it in `FLEDGE_RUNTIME_DIR`, and tell fledge to use it unchecked:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -67,7 +67,7 @@ $ export FLEDGE_RUNTIME_DIR_UNCHECKED=1
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge then reads nothing from GitHub, and says on standard error that it used the runtime unchecked. A Fledge whose version has no release, such as one installed from a commit between releases, downloads no runtime, and builds only from a runtime folder used unchecked.
+fledge says on standard error, each time, that it used a runtime unchecked. A Fledge that has no SHA-256 for its platform's runtime downloads none, and builds only from a runtime folder.
 
 ## Gems
 

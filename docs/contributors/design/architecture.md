@@ -10,7 +10,7 @@ When two parts of the design pull apart, these settle it:
 2. **The app's Ruby runs as it does under `ruby main.rb`, or `bundle exec`,** on every desktop and every phone. A difference is a bug unless Fledge records why it must be (see [Parity](parity.md)).
 3. **Fledge gives the app nothing to call.** No helpers, no bridges, no APIs. When an app's pure Ruby can't do something on a platform, the fix is a truer Ruby there, never a library of Fledge's (ADR 105). A GUI toolkit, a game framework, or a bridge to Objective-C or Java is the app's or a gem's.
 4. **Each platform's app is built on a computer of that platform, with that platform's tools.** No cross-building, and no emulated toolchains.
-5. **Every external input is pinned** by version, and by SHA-256 where it is downloaded: gems, Ruby's source, toolchains, container images. A runtime is checked against the `SHA256SUMS` of the release its Fledge's version names, since no tree can hold the checksums of what its own CI run builds.
+5. **Every external input is pinned** by version, and by SHA-256 where it is downloaded: gems, Ruby's source, toolchains, container images.
 6. **Code is a liability.** Use a maintained tool or gem before writing one; what Fledge writes is the order of other tools' commands, and the checks between them.
 7. **A runtime carries no copyleft obligation beyond its notices** (see [License audit](license-audit.md)). The gems an app depends on are the app developer's, and Fledge judges none by its license.
 
@@ -28,7 +28,7 @@ When two parts of the design pull apart, these settle it:
 | Phone runtimes | Ruby as a library for iOS and Android, and the C and Java that embed it | `runtime/mobile`, `tasks/runtime_builder/{mobile,ios,android}.rb` | [phone-runtimes.md](phone-runtimes.md) |
 | License audit | refuses a runtime that breaks the license policy, and writes its notices and SBOM | `tasks/license_audit*`, `runtime/licenses.yml`, `runtime/audited.yml`, `lib/fledge/license_policy.rb`, `tasks/licensing_page.rb` | [license-audit.md](license-audit.md) |
 | Parity | compares what a built app's Ruby sees with `ruby main.rb` | `tasks/parity*`, `tasks/mobile_parity*`, `tasks/ruby_spec*` | [parity.md](parity.md) |
-| Project tools | keeps pins current, keeps `trunk` green, and cuts releases | `tasks/pin_*`, `runtime/upstreams.yml`, `tasks/build_cop.rb`, `tasks/ci_runs.rb`, `tasks/release_*`, `.config/cutter.yml`, `tasks/setup.rb`, `tasks/fast_check.rb`, `tasks/test_tiers.rb` | [project-tools.md](project-tools.md) |
+| Project tools | keeps pins current, keeps `trunk` green, and cuts releases | `tasks/pin_*`, `runtime/upstreams.yml`, `tasks/build_cop.rb`, `tasks/ci_runs.rb`, `tasks/release_*`, `tasks/setup.rb`, `tasks/fast_check.rb`, `tasks/test_tiers.rb` | [project-tools.md](project-tools.md) |
 
 Everything under `lib/` ships in the gem and runs on the developer's computer. `runtime/` holds two kinds of file. The code in `runtime/launcher`, `runtime/mobile`, and `runtime/rubygems` is compiled or installed into a runtime when one is built, and so reaches every app. The YAML files beside those folders never reach an app: `sources.yml` pins the inputs a runtime build reads, `licenses.yml` is the license map the audit checks a runtime against, `audited.yml` is generated with what the audit found, and `upstreams.yml` lists where the project behind each pin publishes its releases. Everything under `tasks/` is Fledge's tooling, run by its CI and contributors, and never ships.
 
@@ -73,7 +73,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 ## Concepts
 
 - **Platform:** where an app runs, named as RubyGems names it (`x86_64-linux`, `arm64-darwin`, `x64-mingw-ucrt`), or `ios` or `android`. `Platform` and `MobilePlatform` answer each part's questions about it: its archive format, its executables' names, its oldest macOS or glibc, its lockfile names.
-- **Runtime:** an archive of a relocatable CRuby, Fledge's launchers, the tools a build needs on that platform, and notices, built by Fledge's CI and pinned by SHA-256 in the gem.
+- **Runtime:** an archive of a relocatable CRuby, Fledge's launchers, the tools a build needs on that platform, and notices, built by Fledge's CI.
 - **Project:** the folder an app's files come from, found from the path the developer gives. It is copied whole into the app's `app` folder, less `.git`, Bundler's folders, and folders a `CACHEDIR.TAG` marks.
 - **Program:** one file of the project that a launcher runs, with its **identity**: name, kind, identifier, version, icon, and what the systems show. A project has one program, or the several `fledge.kdl` lists.
 - **App:** the folder a build writes, in which every program shares one runtime, one project, and one set of gems.

@@ -3,12 +3,13 @@
 require_relative "test_helper"
 
 # Every example's Gemfile.lock holds a checksum for the Bundler its
-# BUNDLED WITH names. CI builds every example on Windows, whose runtime
-# carries another Bundler than the other desktops' Ruby 4.1.0-preview1,
-# so there the app ships the lockfile's Bundler, and fledge build refuses
-# a lockfile without its checksum. A lockfile written by a Ruby's own Bundler, a
-# default gem, has none, and examples/lota_pop landed so; only the
-# Windows Build jobs said so, an hour after the push.
+# BUNDLED WITH names. A runtime carries the Bundler its Ruby comes with
+# (4.1.1 in a snapshot of Ruby's master, and 4.1.0.beta2 in
+# 4.1.0-preview1), and an app whose lockfile names another ships the
+# lockfile's Bundler, for which fledge build requires a checksum. A
+# lockfile written by a Ruby's own Bundler, a default gem, has none, and
+# examples/lota_pop landed so; only the Windows Build jobs said so, an
+# hour after the push.
 class ExamplesLockfilesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 

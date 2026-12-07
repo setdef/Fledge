@@ -116,20 +116,20 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     linux = section(text, "Linux on x86-64 (x86_64-linux)")
 
     assert_includes text, "for Fledge 9.8.7, every third-party component"
-    assert_includes darwin, "| Fledge launcher and RubyGems defaults | 9.8.7 | `MIT` |"
+    assert_includes darwin, "| Fledge launcher and RubyGems defaults | VERSION | `MIT` |"
     assert_includes darwin, "no LGPL library ships on this platform"
     refute_includes darwin, "libxcrypt"
     assert_includes linux, "| libxcrypt, which backs String#crypt | 4.5.2 | `LGPL-2.1-or-later` |"
     assert_includes linux, "meet the LGPL for libxcrypt (`lib/libcrypt.so.2`), as"
     assert_includes linux, "| libxcrypt's source code, as its authors released it, and how the runtime's copy was built | 4.5.2 | `LGPL-2.1-or-later` |"
     assert_includes linux, "The source is in every app, in `notices/sources/`, and in Fledge's release as " \
-      "`fledge-runtime-9.8.7-x86_64-linux-lgpl-sources.tar.gz`."
+      "`fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz`."
     refute_includes linux, "LGPL for libxcrypt's source"
     assert_includes linux, "- `MIT`: rake"
     assert_includes linux, "- `Ruby OR BSD-2-Clause`: csv"
     refute_empty section(text, "Windows on x64 (x64-mingw-ucrt)")
     android = section(text, "Android (aarch64-linux-android, x86_64-linux-android)")
-    assert_includes android, "| Fledge's embedding API, and the library and packages it is built into | 9.8.7 | `MIT` |"
+    assert_includes android, "| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` |"
     assert_includes android, "no LGPL library ships on this platform"
     refute_empty section(text, "iOS and iPadOS (arm64-ios, arm64-ios-simulator)")
   end

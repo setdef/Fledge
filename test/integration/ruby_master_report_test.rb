@@ -55,13 +55,20 @@ class RubyMasterReportTest < Minitest::Test
       "DATE" => date,
       "RUN" => "https://example.test/runs/#{revision}",
       "GITHUB_STEP_SUMMARY" => File.join(@work, "summary"),
+      "GITHUB_OUTPUT" => File.join(@work, "output"),
     }
+    FileUtils.rm_f(File.join(@work, "output"))
     output, status = Open3.capture2e(env, "bash", File.join(ROOT, ".github", "scripts", "ruby-master-report.sh"), *JOBS, chdir: @work)
     [status.exitstatus, output]
   end
 
   def body
     File.read(File.join(@fake, "body"))
+  end
+
+  # What the night told the job that commits its snapshot.
+  def passed
+    File.read(File.join(@work, "output"))
   end
 
   def log
@@ -72,15 +79,18 @@ class RubyMasterReportTest < Minitest::Test
     status, output = night("aaaaaaaaaa", "2026-11-20", JOBS.to_h { [it, "success"] })
     assert_equal 0, status, output
     assert_includes body, "Fledge last passed on Ruby's master of 2026-11-20, aaaaaaaaaa"
+    assert_equal "passed=true\n", passed
     assert_equal 1, log.grep(/\Aissue create /).size
 
     status, output = night("bbbbbbbbbb", "2026-11-21", { "Runtime (ios)" => "failure", "Runtime (android)" => "success" })
     assert_equal 1, status, output
     assert_includes output, "::error::A job failed on Ruby's master that had not been failing: Runtime (ios)"
+    assert_equal "passed=false\n", passed
     assert_includes body, "https://github.com/ruby/ruby/compare/aaaaaaaaaa...bbbbbbbbbb"
 
     status, output = night("cccccccccc", "2026-11-22", { "Runtime (ios)" => "failure", "Runtime (android)" => "success" })
     assert_equal 0, status, output
+    assert_equal "passed=false\n", passed
     assert_includes body, "Failing since Ruby's master of 2026-11-21, bbbbbbbbbb"
     assert_equal 1, log.grep(/\Aissue create /).size
     assert_equal 2, log.grep(/\Aissue edit 7 /).size
@@ -90,6 +100,7 @@ class RubyMasterReportTest < Minitest::Test
     status, output = night("aaaaaaaaaa", "2026-11-20", { "Runtime (ios)" => "success" })
 
     assert_equal 1, status, output
+    assert_equal "passed=false\n", passed
     assert_includes body, "Runtime (android)"
   end
 end

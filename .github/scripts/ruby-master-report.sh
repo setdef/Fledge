@@ -12,6 +12,10 @@
 # and RUN name the night; GH_TOKEN and GITHUB_REPOSITORY the issue's
 # repository. An edit of the body sends no notification; only the
 # issue's opening, and a run that fails, do.
+#
+# It writes passed=true to GITHUB_OUTPUT when every job succeeded, and
+# passed=false when one did not, for the job that commits the night's
+# snapshot to trunk.
 set -euo pipefail
 
 title="Ruby's master: nightly status"
@@ -32,6 +36,7 @@ else
   : >"$body"
 fi
 
+echo "passed=$([ ${#failed[@]} -eq 0 ] && echo true || echo false)" >>"${GITHUB_OUTPUT:-/dev/null}"
 status=0
 # macOS's bash 3.2, which runs this script's test there, takes an empty
 # array's "${failed[@]}" for an unset variable under set -u.

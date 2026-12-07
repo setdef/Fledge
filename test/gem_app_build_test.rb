@@ -212,17 +212,22 @@ class GemAppBuildTest < Minitest::Test
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
   end
 
-  # A path gem's compiled file may load a library from its folder that
-  # its gemspec does not list, such as one a task of the gem's repository
-  # built under tmp/. The app then carries what the file loads, as a
-  # library no folder holds is refused.
+  # A path gem ships its whole folder, and its compiled file may load a
+  # library from there that its gemspec does not list, such as one a task
+  # of the gem's repository built under tmp/. The app then carries what
+  # the file loads, as a library no folder holds is refused.
   def test_a_library_in_a_path_gems_folder_provides_what_its_compiled_file_loads
     TestReaders.need(self, :elf)
     folder = File.join(@dir, "elsewhere")
     FileUtils.mkdir_p(File.join(folder, "lib"))
-    write_gemspec(folder, files: ["lib/loads.so"])
+    File.write(File.join(folder, "elsewhere.gemspec"),
+      "Gem::Specification.new { |s| s.name = 'elsewhere'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = [] }\n")
     File.binwrite(File.join(folder, "lib/loads.so"), Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
-    root = path_gem_project("elsewhere")
+    root = FakeProject.write(@dir, dependencies: {}, locked: [], remote: @server.url("/"), gemfile: "gem \"elsewhere\", path: \"../elsewhere\"\n",
+      lock_dependencies: ["elsewhere!"])
+    lock = File.join(root, "Gemfile.lock")
+    File.write(lock, "PATH\n  remote: ../elsewhere\n  specs:\n    elsewhere (1.0)\n\n" \
+      "#{File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  elsewhere (1.0)\n")}")
 
     _, err, status = build(File.join(root, "exe/my_app"))
     assert_equal 1, status
@@ -233,57 +238,6 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(File.join(root, "exe/my_app"))
     assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
-  end
-
-  # A build sees a path gem's whole folder, but the app ships what
-  # gem install of the gem would leave: the files its gemspec lists, and
-  # the libraries its compiled file loads from the folder, with the links
-  # among them. Not the sources it vendors, a library nothing loads, nor
-  # a large file of the developer's.
-  def test_a_path_gem_ships_its_listed_files_and_the_libraries_it_loads_and_not_the_rest_of_its_folder
-    TestReaders.need(self, :elf)
-    folder = File.join(@dir, "elsewhere")
-    {
-      "lib/elsewhere.rb" => "module Elsewhere; end\n",
-      "lib/loads.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]),
-      "tmp/lib/libxml2.so.2.9.14" => Binaries.elf(needed: %w[libc.so.6], payload: "the library"),
-      "tmp/lib/libother.so.1" => Binaries.elf(needed: %w[libc.so.6], payload: "no file loads it"),
-      "vendor/love/src/engine.cpp" => "// sources a build compiles from\n",
-      "notes/profile.bin" => "\0" * 2_000_000,
-    }.each do |path, content|
-      FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
-      File.binwrite(File.join(folder, path), content)
-    end
-    File.symlink("libxml2.so.2.9.14", File.join(folder, "tmp/lib/libxml2.so.2"))
-    File.symlink("libxml2.so.2", File.join(folder, "tmp/lib/libxml2.so"))
-    write_gemspec(folder, files: %w[lib/elsewhere.rb lib/loads.so])
-    root = path_gem_project("elsewhere")
-
-    out, err, status = build(File.join(root, "exe/my_app"))
-
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
-    shipped = File.join(@dir, "dist/MyApp-x86_64-linux/app/vendor/cache/elsewhere")
-    found = Dir.glob("**/*", File::FNM_DOTMATCH, base: shipped).reject { |path| File.basename(path) == "." || File.directory?(File.join(shipped, path)) }
-    assert_equal %w[elsewhere.gemspec lib/elsewhere.rb lib/loads.so tmp/lib/libxml2.so.2 tmp/lib/libxml2.so.2.9.14], found.sort
-    assert_equal "libxml2.so.2.9.14", File.readlink(File.join(shipped, "tmp/lib/libxml2.so.2"))
-    assert_equal Binaries.elf(needed: %w[libc.so.6], payload: "the library"), File.binread(File.join(shipped, "tmp/lib/libxml2.so.2.9.14"))
-  end
-
-  # A gemspec that is a gem's own, listing +files+.
-  def write_gemspec(folder, files:)
-    File.write(File.join(folder, "elsewhere.gemspec"),
-      "Gem::Specification.new { |s| s.name = 'elsewhere'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = #{files.inspect} }\n")
-  end
-
-  # A project whose Gemfile takes +name+ (1.0) from the folder of that name
-  # beside it.
-  def path_gem_project(name)
-    root = FakeProject.write(@dir, dependencies: {}, locked: [], remote: @server.url("/"), gemfile: "gem \"#{name}\", path: \"../#{name}\"\n",
-      lock_dependencies: ["#{name}!"])
-    lock = File.join(root, "Gemfile.lock")
-    File.write(lock, "PATH\n  remote: ../#{name}\n  specs:\n    #{name} (1.0)\n\n" \
-      "#{File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  #{name} (1.0)\n")}")
-    root
   end
 
   # The gems an app depends on, and their licenses, are its developer's

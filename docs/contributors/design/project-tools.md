@@ -28,8 +28,8 @@
 
 | File | Role |
 | - | - |
-| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit |
-| `ci_runs.rb`, `green_walk.rb`, `github_api.rb` | find a commit's green run, walk to the first green commit after a change, and talk to GitHub's API with retries |
+| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a release, version, or revert commit |
+| `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
 | each scheduled workflow's `keepalive` job | enables its own workflow again whenever its schedule starts it, with [liskin/gh-workflow-keepalive](https://github.com/liskin/gh-workflow-keepalive) pinned by commit; the action's README says this keeps GitHub from disabling a scheduled workflow for a repository's inactivity |
 
@@ -45,8 +45,7 @@ Cutter tags with the run's token, and no GitHub App: GitHub refuses that token a
 | - | - |
 | `.config/cutter.yml` | the release's title, and each line that states the version |
 | `release_files.rb` | gathers the run's runtimes, examples, and gem into the artifact Cutter publishes, refusing a set that isn't exactly the release's |
-| `release_commit.rb` | picks the next version from the changelog's unreleased entries (a patch for fixes and moved pins; before 1.0, a minor for a breaking change or a removal), writes it in every file that holds the version, and dates the changelog |
-| `runtime_pins.rb` (`rake runtime:pin`) | writes `lib/fledge/SHA256SUMS` from the runtimes a CI run built, refusing assets that aren't exactly the release's |
+| `cut.yml`, `release-cut.sh`, `release.yml` | release by hand a trunk commit whose run passed on every job and whose files state a version no tag holds, as Cutter's version commit does, when Cutter's release job didn't publish it: the tag's push starts `release.yml`, which publishes what that run built, and Cutter's next run on trunk records the release |
 | `release_examples.rb`, `release_archive.rb` | stage the example apps built for each platform as release assets, and check the set is exact |
 | `ruby_archive.rb` | builds and publishes a Ruby archive of Fledge's as a pre-release, never overwriting one |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
@@ -55,6 +54,6 @@ Cutter tags with the run's token, and no GitHub App: GitHub refuses that token a
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
 - **A keepalive job keeps only its own workflow enabled.** The action enables the workflow it runs in. A workflow that is already disabled never runs, so its job cannot enable it again, whether GitHub or a person disabled it: someone enables it by hand. A new scheduled workflow gets the job, and `test/workflow_keepalive_test.rb` fails when one lacks it, runs it on another trigger, or asks the token for more than `actions: write`. A workflow that other workflows call (`ruby-spec.yml`) asks for the right in its job, and each caller grants it.
-- **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it.
+- **A release's commits are a person's to revert.** `build_cop` never reverts a release commit, Cutter's version or record commit, or a revert; it says so and leaves it. A reverted version commit would come back with the next passing run.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **Pins live in several files.** A move rewrites every place `upstreams.yml` lists for its pin, and `test/pin_move_test.rb` checks that each movable pin is named where the move will look.

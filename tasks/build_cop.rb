@@ -169,9 +169,7 @@ class BuildCop
     [:unknown, run]
   end
 
-  # Whether +run+ passed every job it has. A pin commit's short run
-  # passes the gate and skips the rest (releases.md, "A pin commit's
-  # short CI"), and says nothing of what a full run covers.
+  # Whether +run+ passed every job it has, a run that skipped none.
   private def green?(run)
     return false unless run["conclusion"] == "success"
 

@@ -84,9 +84,8 @@ jobs:
             # The newest commit on trunk's first-parent line with a green
             # run of ci.yml, as tasks/ci_runs.rb counts runs: a push's or
             # a dispatch's, on any branch, so a pin move that landed as
-            # proven, whose only run is the proof's on pin-move, counts. A
-            # pin commit's short run passes too, and holds no runtimes: take
-            # the newest commit whose green run has them. GITHUB_ACTIONS is
+            # proven, whose only run is the proof's on pin-move, counts.
+            # GITHUB_ACTIONS is
             # unset for ci_runs.rb so that a commit without a green run is
             # skipped, not annotated as an error.
             for commit in $(git rev-list --first-parent -n 50 trunk); do

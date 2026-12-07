@@ -5,7 +5,7 @@ require_relative "support/loopback_server"
 require_relative "../tasks/ci_runs"
 require "json"
 
-# How release.yml, and rake runtime:pin, learn that a commit passed CI
+# How release.yml and cut.yml learn that a commit passed CI
 # without running CI again: GitHub's REST API, served
 # here by a loopback server that answers as GitHub's does, read through
 # Net::HTTP itself.
@@ -101,7 +101,7 @@ class CIRunsTest < Minitest::Test
 
   # Runs come newest first. A commit is tested once any of its runs is
   # green; of two green runs, the newest one's runtimes are the pinned
-  # ones, as rake runtime:pin picks it.
+  # ones, as release.yml picks it.
   def test_takes_the_newest_green_run_of_several
     jobs = { 9 => [a_job("Gate", "cancelled")], 8 => [a_job("Gate")], 7 => [a_job("Gate")] }
     with_api(runs: [a_run(9, conclusion: "cancelled"), a_run(8), a_run(7)], jobs:) do |_, runs|

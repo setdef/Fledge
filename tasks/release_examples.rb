@@ -2,7 +2,6 @@
 
 require "fileutils"
 require_relative "runtime_builder"
-require_relative "runtime_pins"
 require_relative "mobile_parity"
 
 # The example apps a release carries, built. CI's jobs stage each example's
@@ -174,10 +173,13 @@ module ReleaseExamples
   # +version+ carries, and none of them empty.
   def self.check(folder, version: Fledge::VERSION, root: ROOT)
     found = Dir.children(folder).sort
-    RuntimePins.check(found, assets(version:, root:))
-  rescue RuntimePins::Mismatch => e
-    raise Mismatch, e.message.sub("The assets", "The examples")
-  else
+    expected = assets(version:, root:)
+    missing = expected - found
+    unexpected = found - expected
+    unless missing.empty? && unexpected.empty?
+      raise Mismatch, "The examples are not the release's (missing: #{missing.join(', ')}; unexpected: #{unexpected.join(', ')})"
+    end
+
     empty = found.select { |name| File.size(File.join(folder, name)).zero? }
     raise Mismatch, "Empty examples: #{empty.join(', ')}" unless empty.empty?
   end

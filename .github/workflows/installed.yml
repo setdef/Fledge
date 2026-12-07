@@ -5,42 +5,29 @@
 # apps by their paths
 # (test/workflow_installed_test.rb); fledge build, with no FLEDGE_RUNTIME_DIR and an empty
 # cache, downloads that version's runtime from the GitHub Release and
-# checks it against the SHA-256 the gem pins, and compiles
+# checks it against the release's SHA256SUMS, and compiles
 # test/fixtures/native_app's gems from source against that runtime alone; and
 # each app it builds is delivered as CI delivers every push's
 # (.github/scripts/deliver.sh, or deliver.ps1 on Windows). The windowed app's installer, made with the
 # runtime's own tools, is installed and its app run, as CI installs every
 # push's. Another job writes phones' projects from
 # the tag and builds them with Xcode and Gradle, and another
-# downloads every runtime of the release and checks it against SHA256SUMS,
-# which must be the tag's lib/fledge/SHA256SUMS, the pins the gem ships.
+# downloads every file of the release and checks it against its
+# SHA256SUMS, which must list every runtime the tag's Fledge downloads.
 # The next jobs build the .gem from the tag and install that file instead
 # of the tag on each platform, which proves what the gemspec packs; and
 # package-managers.yml installs hello with Scoop, Homebrew, winget,
 # Chocolatey, and pacman, from the recipes in test/fixtures/package_managers.
 #
-# release.yml calls this after it publishes a release, with the tag
-# alone; run it by hand (workflow_dispatch) to check any published tag
-# again. Run by hand with a commit too, whose Fledge::VERSION is the
-# tag's, it installs that commit in place of the tag, with the README's
-# line naming the commit's ref where it names the tag; the package
-# managers' job, which installs only the tag, is skipped.
-#
-# cut.yml runs it so on a release's pin commit, before the tag exists,
-# with runtimes: the CI run that built the runtimes the commit pins.
-# Each job serves its platform's runtime from that run where fledge
-# build looks when FLEDGE_RUNTIME_MIRROR is set (serve-runtimes.sh), so
-# every step runs as it will on the tag, with the Fledge, the commands,
-# and the runtimes the tag will publish; only the host they download
-# from differs. The sums job, which reads the published release, is
-# skipped: the pin commit's CI checks those runtimes against its pins.
-# A run that paired a release's Fledge with the last release's runtimes
-# would prove a pairing no one installs, and fails once the release
-# changes a command these steps run or what its Fledge needs of a
-# runtime. With a commit and no runtimes, the tag's release serves them,
-# as for a trunk commit whose version and pins are still the last
-# release's. The tag's call never has a commit or runtimes:
-# workflow_call declares neither (test/workflow_installed_test.rb).
+# ci.yml starts this after Cutter's release job publishes a release, and
+# release.yml calls it after it publishes one, with the tag alone; run it
+# by hand (workflow_dispatch) to check any published tag again. Run by
+# hand with a commit too, whose Fledge::VERSION is the tag's, it installs
+# that commit in place of the tag, with the README's line naming the
+# commit's ref where it names the tag, and builds with the tag's
+# runtimes; the package managers' job, which installs only the tag, is
+# skipped. Before a release exists, nothing can run this: its Fledge
+# checks every runtime against the release's SHA256SUMS.
 
 name: Installed from a tag
 
@@ -62,16 +49,9 @@ on:
         required: false
         default: ""
         type: string
-      runtimes:
-        description: The ID of the CI run that built the runtimes the commit pins, to serve in place of the tag's release
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
-  # Downloading the runtimes of the run named by runtimes.
-  actions: read
 
 defaults:
   run:
@@ -92,27 +72,39 @@ jobs:
       tag: ${{ inputs.tag }}
 
   sums:
-    name: The release's assets match its SHA256SUMS and the gem's pins
-    if: ${{ !inputs.runtimes }}
+    name: The release's files match its SHA256SUMS
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Download every runtime and check it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit || inputs.tag }}
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          version: 2026.10.11
+          install_args: ruby
+
+      # Every file the release holds matches the SHA-256 its SHA256SUMS
+      # lists, every file is listed, and every runtime asset the tag's
+      # Fledge asks for (RuntimeBuilder.release_assets) is there.
+      - name: Download every file and check it
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-          COMMIT: ${{ inputs.commit }}
         run: |
+          ruby -r ./tasks/runtime_builder -e 'puts RuntimeBuilder.release_assets' | LC_ALL=C sort > "$RUNNER_TEMP/expected"
           mkdir -p "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'fledge-runtime-*' --pattern SHA256SUMS
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
           ls -l
           sha256sum --strict -c SHA256SUMS
-          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/lib/fledge/SHA256SUMS?ref=${COMMIT:-$TAG}" |
-            diff - SHA256SUMS
           for asset in *; do
             [ "$asset" = SHA256SUMS ] || grep -q "  $asset\$" SHA256SUMS || { echo "::error::$asset is not in SHA256SUMS"; exit 1; }
           done
+          printf "%s\n" fledge-runtime-* | LC_ALL=C sort | diff "$RUNNER_TEMP/expected" -
 
   installed:
     name: Install, build, and deliver (${{ matrix.platform }})
@@ -172,20 +164,6 @@ jobs:
         run: |
           mkdir -p .github
           cp -R checks/.github/scripts .github/scripts
-
-      # Before the tag's release exists, its runtime comes from the CI run
-      # that built it, served as the release will serve it.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.runtimes
-        with:
-          name: runtime-${{ matrix.platform }}
-          path: ${{ runner.temp }}/mirror/${{ inputs.tag }}
-          run-id: ${{ inputs.runtimes }}
-          github-token: ${{ github.token }}
-
-      - name: Serve the run's runtime as the release will
-        if: inputs.runtimes
-        run: .github/scripts/serve-runtimes.sh "$RUNNER_TEMP/mirror"
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         if: runner.os != 'Windows'
@@ -262,7 +240,7 @@ jobs:
           sudo apt-get install -y -qq squashfs-tools=1:4.6.1-1build1
 
       # No FLEDGE_RUNTIME_DIR and an empty cache: the runtime must come
-      # from the release, checked against the gem's pins.
+      # from the release, checked against its SHA256SUMS.
       # hello in its own folder, whose Gemfile has Fledge; the others by
       # their paths from Fledge's own folder.
       - name: Build hello, my_cool_app, windowed_app, and the parity probe with runtimes from the release
@@ -394,7 +372,7 @@ jobs:
   # musl Linux from the tag: in Alpine with Ruby, as a developer
   # on Alpine installs Fledge, with Bundler, from the tag, fledge build
   # downloads the musl runtime from the release, checked against the
-  # gem's pins, and builds hello and my_cool_app; then a bare Alpine with
+  # release's SHA256SUMS, and builds hello and my_cool_app; then a bare Alpine with
   # no Ruby runs each, as ci.yml's Delivery does.
   installed-musl:
     name: Install, build, and deliver (${{ matrix.platform }})
@@ -431,21 +409,6 @@ jobs:
       # The images of the workflow's own commit, as its scripts are.
       - name: Read the pinned images
         run: checks/.github/scripts/pinned-images.sh env checks/runtime/sources.yml >> "$GITHUB_ENV"
-
-      # Before the tag's release exists, its runtime comes from the CI run
-      # that built it, served on the runner as the release will serve it,
-      # and the container shares the runner's network to reach it.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.runtimes
-        with:
-          name: runtime-${{ matrix.platform }}
-          path: ${{ runner.temp }}/mirror/${{ inputs.tag }}
-          run-id: ${{ inputs.runtimes }}
-          github-token: ${{ github.token }}
-
-      - name: Serve the run's runtime as the release will
-        if: inputs.runtimes
-        run: checks/.github/scripts/serve-runtimes.sh "$RUNNER_TEMP/mirror"
 
       - name: Install Fledge from the tag in Alpine, and build hello, the parity probe, and my_cool_app
         env:
@@ -498,7 +461,7 @@ jobs:
   # A phone's project from the tag: fledge ios project on a Mac and
   # fledge android project on Linux, installed from the tag with Bundler,
   # download that version's mobile runtime from the release, checked
-  # against the gem's pins, and write the projects of examples/hello and
+  # against its SHA256SUMS, and write the projects of examples/hello and
   # test/fixtures/mobile_app, which each system's own tools then build, as a
   # developer builds them: xcodebuild for the iOS Simulator, unsigned,
   # with XcodeGen installed as the README says; and each project's Gradle
@@ -533,31 +496,16 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # The script that says which command the tag's Fledge takes, as
-      # trunk has it: a tag up to 0.17.0 has none. And the scripts that
-      # serve a runtime in place of the release.
+      # trunk has it: a tag up to 0.17.0 has none. And the script that
+      # serves a package manager's recipe.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: checks
           sparse-checkout: |
             .github/scripts/phone-project-command.sh
-            .github/scripts/serve-runtimes.sh
             .github/scripts/package-manager-serve.sh
           sparse-checkout-cone-mode: false
-
-      # Before the tag's release exists, its runtime comes from the CI run
-      # that built it, served as the release will serve it.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.runtimes
-        with:
-          name: runtime-${{ matrix.phone }}
-          path: ${{ runner.temp }}/mirror/${{ inputs.tag }}
-          run-id: ${{ inputs.runtimes }}
-          github-token: ${{ github.token }}
-
-      - name: Serve the run's runtime as the release will
-        if: inputs.runtimes
-        run: checks/.github/scripts/serve-runtimes.sh "$RUNNER_TEMP/mirror"
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
@@ -604,7 +552,7 @@ jobs:
           done
 
       # No FLEDGE_RUNTIME_DIR and an empty cache: the runtime must come
-      # from the release, checked against the gem's pins.
+      # from the release, checked against its SHA256SUMS.
       - name: Write hello's and mobile_app's projects with the runtime from the release
         env:
           TAG: ${{ inputs.tag }}
@@ -770,20 +718,6 @@ jobs:
           mkdir -p .github
           cp -R checks/.github/scripts .github/scripts
 
-      # Before the tag's release exists, its runtime comes from the CI run
-      # that built it, served as the release will serve it.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.runtimes
-        with:
-          name: runtime-${{ matrix.platform }}
-          path: ${{ runner.temp }}/mirror/${{ inputs.tag }}
-          run-id: ${{ inputs.runtimes }}
-          github-token: ${{ github.token }}
-
-      - name: Serve the run's runtime as the release will
-        if: inputs.runtimes
-        run: .github/scripts/serve-runtimes.sh "$RUNNER_TEMP/mirror"
-
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         if: runner.os != 'Windows'
         with:
@@ -858,15 +792,6 @@ jobs:
           XDG_CACHE_HOME="$RUNNER_TEMP/empty" FLEDGE_RUNTIME_MIRROR=http://127.0.0.1:9 \
             bundle exec fledge build --from "$RUNNER_TEMP/from/Player-${{ matrix.platform }}" -o "$RUNNER_TEMP/from" "$RUNNER_TEMP/game"
           [ "$("$RUNNER_TEMP/from/Game-${{ matrix.platform }}/Game" | tr -d '\r')" = game ]
-
-      # The phone's runtime, beside the desktop's the run already serves.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.runtimes && (matrix.platform == 'arm64-darwin' || matrix.platform == 'x86_64-linux')
-        with:
-          name: runtime-${{ matrix.platform == 'arm64-darwin' && 'ios' || 'android' }}
-          path: ${{ runner.temp }}/mirror/${{ inputs.tag }}
-          run-id: ${{ inputs.runtimes }}
-          github-token: ${{ github.token }}
 
       - name: Install XcodeGen, pinned by SHA-256
         if: matrix.platform == 'arm64-darwin'
@@ -989,21 +914,6 @@ jobs:
       # The images of the workflow's own commit, as its scripts are.
       - name: Read the pinned images
         run: checks/.github/scripts/pinned-images.sh env checks/runtime/sources.yml >> "$GITHUB_ENV"
-
-      # Before the tag's release exists, its runtime comes from the CI run
-      # that built it, served on the runner as the release will serve it,
-      # and the container shares the runner's network to reach it.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.runtimes
-        with:
-          name: runtime-${{ matrix.platform }}
-          path: ${{ runner.temp }}/mirror/${{ inputs.tag }}
-          run-id: ${{ inputs.runtimes }}
-          github-token: ${{ github.token }}
-
-      - name: Serve the run's runtime as the release will
-        if: inputs.runtimes
-        run: checks/.github/scripts/serve-runtimes.sh "$RUNNER_TEMP/mirror"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

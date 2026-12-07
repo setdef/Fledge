@@ -341,7 +341,7 @@ class RunnerlessRunsTest < Minitest::Test
   def test_it_knows_the_concurrency_group_of_every_workflow_it_follows
     trunk_group = "${{ github.workflow }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.sha || 'branch' }}"
     groups = {
-      "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || startsWith(github.event.head_commit.message, 'chore: pin ') || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
+      "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
       "fast.yml" => trunk_group,
       "fast-macos.yml" => trunk_group,
       "ruby-spec.yml" => nil,
@@ -350,7 +350,7 @@ class RunnerlessRunsTest < Minitest::Test
       concurrency = YAML.load_file(File.join(File.expand_path("..", __dir__), ".github/workflows", file), aliases: true)["concurrency"]
       group ? assert_equal(group, concurrency.fetch("group"), file) : assert_nil(concurrency, file)
     end
-    assert_equal ["chore: release ", "chore: pin "], RunnerlessRuns::OWN_GROUP
+    assert_equal ["chore: release "], RunnerlessRuns::OWN_GROUP
   end
 
   # With dry_run, it says what it would do and asks GitHub for nothing

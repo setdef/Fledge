@@ -1,44 +1,28 @@
 #!/usr/bin/env bash
 
-# cut.yml's release of a commit CI has proven, with nobody in it, in
-# stages that its steps run one after another in one job, so that a token
-# can be minted just before each push.
+# cut.yml's release of a trunk commit whose CI run passed on every job,
+# by a person, for a release that Cutter's release job in ci.yml didn't
+# publish: it tags the commit, and release.yml publishes what that run
+# built. Cutter's next run on trunk records the release in CHANGELOG.md.
+# Each stage runs as a step of one job, so that a token can be minted just
+# before the push.
 #
-#   .github/scripts/release-cut.sh branch COMMIT
-#   .github/scripts/release-cut.sh wait
-#   .github/scripts/release-cut.sh pin
+#   .github/scripts/release-cut.sh check COMMIT
 #   .github/scripts/release-cut.sh tag
-#   .github/scripts/release-cut.sh clean
 #
-# branch: COMMIT must have a run of ci.yml that passed on every job. It
-# writes the release commit (tasks/release_commit.rb, the version by
-# releases.md's rule, and rake licensing), pushes it to the branch
-# release-next, which only this script writes, and starts a full run of
-# ci.yml there. wait: waits for it. pin: writes the pin commit from the
-# release commit's run (rake runtime:pin), pushes it to the branch, and
-# starts and waits for its short run and for installed.yml on the pin
-# commit, which installs the Fledge the tag will name and builds with
-# the runtimes that run built, served in place of the release that
-# doesn't exist yet. tag: tags the pin commit and pushes the
-# tag, which starts release.yml by itself, and waits for that run,
-# writing version and pin to GITHUB_OUTPUT for release-record.sh. clean:
-# deletes the branch. Nothing is pushed to trunk.
+# check: COMMIT must be on trunk, its run of ci.yml must have passed on
+# every job, and its tree must state a version that no tag holds yet, as
+# Cutter's version commit makes it. tag: tags COMMIT with that version and
+# pushes the tag, which starts release.yml by itself, and waits for that
+# run, writing the version to GITHUB_OUTPUT.
 #
-# What the stages share is in tmp/release-cut.env, and the commits are in
-# the checkout. The branch and the tag are pushed with RELEASE_PUSH_TOKEN,
-# a token of the GitHub App that may push workflow files and whose pushes
-# start the workflows they should; the run's own token does neither
-# (releases.md, "How a release is made"). GH_TOKEN is the token gh uses.
-#
-# RELEASE_CUT_STOP=local writes the release commit in the checkout and
-# stops, fetching, pushing, and starting nothing. RELEASE_CUT_STOP=tag
-# ends the pin stage with a note that the tag would go next; the workflow
-# then runs no tag stage, so nothing is published.
+# What the stages share is in tmp/release-cut.env. The tag is pushed with
+# RELEASE_PUSH_TOKEN, a token of the GitHub App whose pushes start the
+# workflows they should; a push with the run's own token starts none.
+# GH_TOKEN is the token gh uses.
 set -euo pipefail
 
-stage=${1:?usage: release-cut.sh branch COMMIT | wait | pin | tag | clean}
-stop=${RELEASE_CUT_STOP:-}
-branch="release-next"
+stage=${1:?usage: release-cut.sh check COMMIT | tag}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 server=${GITHUB_SERVER_URL:-https://github.com}
 repository=${GITHUB_REPOSITORY:-setdef/Fledge}
@@ -53,122 +37,34 @@ touch "$state"
 . "$state"
 save() { echo "$1=$2" >>"$state"; }
 
-# Pushes to the repository with the App's token, which the step before
-# has just minted.
-push() {
-  : "${RELEASE_PUSH_TOKEN:?RELEASE_PUSH_TOKEN is not set}"
-  git push --quiet "https://x-access-token:${RELEASE_PUSH_TOKEN}@${server#https://}/$repository" "$@"
-}
-
-# Starts WORKFLOW on the branch, whose head is HEAD, with the inputs
-# after them, and sets run to the run it started.
-start() {
-  local workflow=$1 head=$2
-  shift 2
-  gh workflow run "$workflow" --ref "$branch" "$@"
-  run=
-  for _ in $(seq 60); do
-    run=$(gh run list --workflow "$workflow" --branch "$branch" --event workflow_dispatch --commit "$head" \
-      --json databaseId --jq '.[0].databaseId // empty')
-    [ -n "$run" ] && break
-    sleep 10
-  done
-  if [ -z "$run" ]; then
-    echo "::error::No run of $workflow started on $branch for $head"
-    exit 1
-  fi
-}
-
-# Waits for run RUN, and fails naming WHAT and the run unless it passed.
-wait_for() {
-  if ! gh run watch "$1" --exit-status --interval 60 >"tmp/release-cut-$1.txt" 2>&1; then
-    say "Red: $2, $server/$repository/actions/runs/$1"
-    echo "::error::$2 did not pass: $server/$repository/actions/runs/$1"
-    exit 1
-  fi
-  say "Green: $2, $server/$repository/actions/runs/$1"
-}
-
 case "$stage" in
-branch)
-  commit=${2:?usage: release-cut.sh branch COMMIT}
-  git checkout --quiet --detach "$commit"
-  if [ "$stop" != local ]; then
-    run=$(ruby tasks/ci_runs.rb green "$commit" --every-job)
-    say "Releasing $commit, proven by $server/$repository/actions/runs/$run."
+check)
+  commit=${2:?usage: release-cut.sh check COMMIT}
+  git fetch --quiet --tags origin trunk
+  if ! git merge-base --is-ancestor "$commit" FETCH_HEAD; then
+    echo "::error::$commit is not on trunk"
+    exit 1
   fi
-  last=$(ruby -e 'print File.read("lib/fledge/version.rb")[/VERSION = "(.+)"/, 1]')
-  version=$(ruby tasks/release_commit.rb next)
-  if [ "$stop" != local ]; then git fetch --quiet --tags origin; fi
+  run=$(ruby tasks/ci_runs.rb green "$commit" --every-job)
+  version=$(git show "$commit:lib/fledge/version.rb" | ruby -e 'print STDIN.read[/VERSION = "(.+)"/, 1]')
   if git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
     echo "::error::v$version is tagged already"
     exit 1
   fi
-  cp CHANGELOG.md tmp/released-changelog.md
-  ruby tasks/release_commit.rb write "$version"
-  bundle exec rake licensing
-  git add --all
-  git "${bot[@]}" commit --quiet --file - <<EOF
-chore: release $version
-
-Released with nobody in the loop from $commit, whose CI passed on
-every job, by cut.yml.
-
-Provenance: requested
-EOF
-  release=$(git rev-parse HEAD)
-  git log -1 --stat --format='%h %s' | cat
-  if [ "$stop" = local ]; then
-    say "Stopped as asked: would release $version, after $last, from $release on $commit."
-    exit 0
-  fi
   save commit "$commit"
   save version "$version"
-  save release "$release"
-  push --force "HEAD:refs/heads/$branch"
-  start ci.yml "$release"
-  ci=$run
-  save ci "$ci"
-  ;;
-
-wait)
-  wait_for "$ci" "the release commit's CI"
-  ;;
-
-pin)
-  git checkout --quiet --detach "$release"
-  bundle exec rake runtime:pin
-  git "${bot[@]}" commit --quiet --file - lib/fledge/SHA256SUMS <<EOF
-chore: pin $version's runtimes
-
-The runtimes $server/$repository/actions/runs/$ci built from the
-release commit.
-
-Provenance: requested
-EOF
-  pin=$(git rev-parse HEAD)
-  save pin "$pin"
-  push --force "HEAD:refs/heads/$branch"
-  start ci.yml "$pin"
-  short=$run
-  start installed.yml "$pin" -f tag="v$version" -f commit="$pin" -f runtimes="$ci"
-  installed=$run
-  wait_for "$short" "the pin commit's short CI"
-  wait_for "$installed" "installed.yml on $pin"
-  if [ "$stop" = tag ]; then
-    say "Stopped as asked before the tag: v$version would go on $pin."
-  fi
+  say "Would release $commit as v$version, proven by $server/$repository/actions/runs/$run."
   ;;
 
 tag)
-  git checkout --quiet --detach "$pin"
-  git "${bot[@]}" tag --annotate "v$version" --message "Fledge $version" "$pin"
+  : "${RELEASE_PUSH_TOKEN:?RELEASE_PUSH_TOKEN is not set}"
+  git "${bot[@]}" tag --annotate "v$version" --message "v$version" "$commit"
   # The push starts release.yml on the tag by itself, as an App's pushes
   # do, so no second run is started.
-  push "refs/tags/v$version"
+  git push --quiet "https://x-access-token:${RELEASE_PUSH_TOKEN}@${server#https://}/$repository" "refs/tags/v$version"
   run=
   for _ in $(seq 60); do
-    run=$(gh run list --workflow release.yml --event push --commit "$pin" --json databaseId --jq '.[0].databaseId // empty')
+    run=$(gh run list --workflow release.yml --event push --commit "$commit" --json databaseId --jq '.[0].databaseId // empty')
     [ -n "$run" ] && break
     sleep 10
   done
@@ -176,15 +72,13 @@ tag)
     echo "::error::No run of release.yml started for v$version"
     exit 1
   fi
-  wait_for "$run" "release.yml on v$version"
-
+  if ! gh run watch "$run" --exit-status --interval 60 >"tmp/release-cut-$run.txt" 2>&1; then
+    say "Red: release.yml on v$version, $server/$repository/actions/runs/$run"
+    echo "::error::release.yml on v$version did not pass: $server/$repository/actions/runs/$run"
+    exit 1
+  fi
   echo "version=$version" >>"${GITHUB_OUTPUT:-/dev/null}"
-  echo "pin=$pin" >>"${GITHUB_OUTPUT:-/dev/null}"
-  say "Released v$version from $pin."
-  ;;
-
-clean)
-  if [ -n "$(git ls-remote --heads origin "$branch")" ]; then push --delete "$branch"; fi
+  say "Released v$version from $commit."
   ;;
 
 *)

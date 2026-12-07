@@ -140,34 +140,37 @@ class WorkflowReleaseExamplesTest < Minitest::Test
     end
   end
 
-  def test_release_takes_the_examples_from_the_run_that_built_the_runtimes_and_checks_them
-    steps = jobs("release.yml").fetch("check").fetch("steps")
-    runtimes = steps.find { |step| step.dig("with", "pattern") == "runtime-*" }
-    examples = steps.find { |step| step.dig("with", "pattern") == "example-*" }
+  # Cutter's release, from ci.yml's release-files job, and release.yml's,
+  # each take the examples from the run that built the runtimes, and
+  # gather them with tasks/release_files.rb, which checks they are
+  # exactly the release's.
+  def test_each_release_takes_the_examples_from_the_run_that_built_the_runtimes_and_checks_them
+    [jobs("ci.yml").fetch("release-files"), jobs("release.yml").fetch("check")].each do |job|
+      steps = job.fetch("steps")
+      runtimes = steps.find { |step| step.dig("with", "pattern") == "runtime-*" }
+      examples = steps.find { |step| step.dig("with", "pattern") == "example-*" }
+      gather = steps.find { |step| step["run"].to_s.include?("ruby tasks/release_files.rb") }
 
-    assert_equal runtimes.dig("with", "run-id"), examples.dig("with", "run-id")
-    assert_equal true, examples.dig("with", "merge-multiple")
-    assert(steps.index(examples) > steps.index(runtimes))
-    check = steps.find { |step| step["run"].to_s.include?("ruby tasks/release_examples.rb check release-examples") }
-
-    refute_nil check, "release.yml does not check the examples with the tagged commit's code"
-    assert_operator steps.index(check), :>, steps.index(examples)
-    assert(steps.any? { |step| step.dig("with", "name") == "release-examples" })
+      assert(runtimes.dig("with", "run-id") == examples.dig("with", "run-id"), "the examples come from another run than the runtimes")
+      assert_equal true, examples.dig("with", "merge-multiple")
+      refute_nil gather
+      assert_operator steps.index(gather), :>, steps.index(examples)
+    end
   end
 
-  def test_the_publish_job_attaches_the_examples_beside_the_runtimes
+  def test_release_yml_publishes_every_file_it_gathered_with_their_sums
     steps = jobs("release.yml").fetch("release").fetch("steps")
     create = steps.find { |step| step["run"].to_s.include?("gh release create") }.fetch("run")
 
-    assert(steps.any? { |step| step.dig("with", "name") == "release-examples" })
-    assert_includes create, "release-examples/fledge-example-*"
-    assert_includes create, "release/fledge-runtime-*"
+    assert(steps.any? { |step| step["run"].to_s.include?("sha256sum --strict -c SHA256SUMS") })
+    assert_includes create, "release/*"
   end
 
-  def test_the_runtimes_sums_check_downloads_runtimes_alone
-    download = jobs("installed.yml").fetch("sums").fetch("steps").first.fetch("run")
+  def test_installed_yml_checks_every_file_of_the_release_against_its_sums
+    download = jobs("installed.yml").fetch("sums").fetch("steps").find { |step| step["run"].to_s.include?("gh release download") }.fetch("run")
 
-    assert_includes download, "--pattern 'fledge-runtime-*' --pattern SHA256SUMS"
+    assert_includes download, "sha256sum --strict -c SHA256SUMS"
+    assert_includes download, "RuntimeBuilder.release_assets"
   end
 
   private def jobs(file) = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", file), aliases: true).fetch("jobs")

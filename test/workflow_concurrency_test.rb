@@ -30,14 +30,14 @@ class WorkflowConcurrencyTest < Minitest::Test
 
   # Every other push to trunk shares one group, so GitHub keeps one run
   # going and one waiting, and a newer push replaces the waiting one.
-  # A release or pin commit's run gets a group of its own, named for its
+  # A release commit's run gets a group of its own, named for its
   # commit, so it starts at once and nothing replaces it.
-  def test_ci_gives_release_and_pin_commits_a_group_of_their_own
+  def test_ci_gives_release_commits_a_group_of_their_own
     group = workflow("ci.yml").dig("concurrency", "group")
 
     assert_includes group, "${{ github.workflow }}-${{ github.ref }}"
     assert_includes group, "startsWith(github.event.head_commit.message, 'chore: release ')"
-    assert_includes group, "startsWith(github.event.head_commit.message, 'chore: pin ')"
+    refute_includes group, "chore: pin "
     assert_includes group, "format('-{0}', github.sha)"
   end
 

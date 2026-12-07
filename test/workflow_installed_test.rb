@@ -161,30 +161,6 @@ class WorkflowInstalledTest < Minitest::Test
     assert_equal "${{ !inputs.commit }}", workflow.dig("jobs", "package-managers", "if"), "the recipes' job, which installs the tag, runs with a commit"
   end
 
-  # cut.yml runs the workflow on a pin commit before its release exists,
-  # with the CI run whose runtimes the commit pins. Each job then serves
-  # those runtimes where fledge build downloads from, and every step that
-  # reads the run runs only when one is given, so the tag's call, which
-  # can't give one, runs as it would without it.
-  def test_a_run_of_runtimes_is_served_only_when_one_is_given
-    triggers = workflow.fetch(true)
-
-    refute triggers.dig("workflow_dispatch", "inputs", "runtimes", "required"), "a dispatch needs no runtimes"
-    refute_includes triggers.dig("workflow_call", "inputs").keys, "runtimes"
-    assert_equal "${{ !inputs.runtimes }}", workflow.dig("jobs", "sums", "if"), "the sums job reads a release that doesn't exist yet"
-    (JOBS + %w[installed-gem installed-gem-musl]).each do |job|
-      job_steps = workflow.dig("jobs", job, "steps")
-      downloads = job_steps.select { |step| step.dig("with", "run-id") }
-      serve = job_steps.find { |step| step["run"].to_s.include?("serve-runtimes.sh") }
-
-      refute_empty downloads, "#{job} downloads no runtime from the run"
-      refute_nil serve, "#{job} serves no runtime"
-      (downloads + [serve]).each { |step| assert step["if"].to_s.start_with?("inputs.runtimes"), "#{job} reads the run when none is given" }
-      downloads.each { |step| assert_equal "${{ inputs.runtimes }}", step.dig("with", "run-id") }
-      downloads.each { |step| assert_equal "${{ runner.temp }}/mirror/${{ inputs.tag }}", step.dig("with", "path"), "#{job} serves the runtime outside the tag\x27s folder" }
-    end
-  end
-
   # Served from a mirror, the runtime's download names the mirror, and
   # the step looks for it there.
   def test_the_phone_step_finds_the_download_from_a_mirror

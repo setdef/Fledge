@@ -17,8 +17,8 @@
 # jobs use there, and on macOS in fast-macos.yml, a workflow of its own
 # for the same reason this one is: a macOS job waits for a runner far
 # longer than these do, and as a job here it held every push's verdict
-# for that wait. Nothing here builds a runtime, so the integration tier,
-# the gate in full, and the pin commit's check stay in ci.yml.
+# for that wait. Nothing here builds a runtime, so the integration tier
+# and the gate in full stay in ci.yml.
 
 name: Fast
 

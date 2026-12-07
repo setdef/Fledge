@@ -20,10 +20,9 @@ require "uri"
 # which checks out a merge of it. A run counts when it has
 # finished and the latest attempt of every one of its jobs passed, or,
 # where allowed, was skipped or neutral, so a run whose failed jobs were run again
-# counts once they pass. release.yml and the pin commit's CI ask it for
-# the run whose runtimes they check against the pins, and rake
-# runtime:pin asks it for the run whose runtimes it pins, so all three
-# take the same one.
+# counts once they pass. release.yml and cut.yml ask it for the run whose
+# files a release publishes, in which every job passed, so both take the
+# same one.
 #
 #   ruby tasks/ci_runs.rb green COMMIT [--every-job]
 #
@@ -57,8 +56,8 @@ class CIRuns
   # The conclusions of a job that let its run count. GitHub's job
   # conclusions are success, failure, neutral, cancelled, skipped,
   # timed_out, action_required, and stale. A skipped job did not fail:
-  # its own +if:+ chose not to run it, as a pin commit's short CI does
-  # to most jobs, and a run is red only for a job that went wrong. A
+  # its own +if:+ chose not to run it, and a run is red only for a job
+  # that went wrong. A
   # neutral one did not fail either, and tasks/runnerless_runs.rb counts
   # it the same way. A failed, cancelled, timed-out, or stale job, or one
   # that wants a person's action, keeps a run from counting.

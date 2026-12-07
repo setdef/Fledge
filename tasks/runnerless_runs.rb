@@ -44,8 +44,8 @@ class RunnerlessRuns
   PROOF_BRANCH = "pin-move"
 
   # How the message of a commit starts whose push gets a concurrency
-  # group of its own in ci.yml: a release commit's and a pin commit's.
-  OWN_GROUP = ["chore: release ", "chore: pin "].freeze
+  # group of its own in ci.yml: a release commit's.
+  OWN_GROUP = ["chore: release "].freeze
 
   # Items asked for on each page of the API's answers.
   PER_PAGE = GitHubAPI::PER_PAGE
@@ -127,7 +127,7 @@ class RunnerlessRuns
   # +nil+ for none, and :unknown for a workflow this does not follow.
   # The API names no run's group, so this reads it from the run's event,
   # attempt, commit, and message, as the block does. In ci.yml, a push
-  # whose message starts as a release or pin commit's, a dispatched run,
+  # whose message starts as a release commit's, a dispatched run,
   # and every attempt after a run's first have a group named for their
   # commit, and every other run shares trunk's; in fast.yml and
   # fast-macos.yml every run of trunk has its commit's own; ruby-spec.yml

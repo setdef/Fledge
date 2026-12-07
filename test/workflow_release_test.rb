@@ -15,9 +15,26 @@ class WorkflowReleaseTest < Minitest::Test
   end
 
   # A job left out of its needs could still be running when the release
-  # job starts, and Cutter would hold the release for it.
+  # job starts, and Cutter would hold the release for it. A job that
+  # needs the release job comes after it, and Cutter doesn't wait for it.
   def test_the_release_job_needs_every_other_job
-    assert_equal (jobs.keys - ["release"]).sort, Array(jobs.fetch("release").fetch("needs")).sort
+    after = jobs.select { |_, job| Array(job["needs"]).include?("release") }.keys
+
+    assert_equal ["installed"], after
+    assert_equal (jobs.keys - ["release", *after]).sort, Array(jobs.fetch("release").fetch("needs")).sort
+  end
+
+  # installed.yml checks a release once it is published, as a workflow of
+  # its own, from a job that skips no run: a skipped job keeps a run from
+  # counting as passed on every job.
+  def test_installed_yml_is_started_for_a_release_cutter_published
+    job = jobs.fetch("installed")
+    step = job.fetch("steps").first
+
+    assert_nil job["if"]
+    assert_equal "needs.release.outputs.published == 'true'", step["if"]
+    assert_includes step["run"], "gh workflow run installed.yml"
+    assert_equal({ "actions" => "write" }, job["permissions"])
   end
 
   # Cutter releases nothing when the two pin different commits of it.

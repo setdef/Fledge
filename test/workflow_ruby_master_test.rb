@@ -58,4 +58,32 @@ class WorkflowRubyMasterTest < Minitest::Test
       assert steps.any? { |step| step.dig("with", "name").to_s.start_with?("result-") && step["if"] == "always()" }, "#{name} keeps no result"
     end
   end
+
+  # A night in which every job passed keeps its snapshot and commits the
+  # pins that name it: the one job that can write to the repository, only
+  # on trunk, and only after the report says nothing failed.
+  def test_a_passing_night_on_trunk_commits_the_snapshot_it_tested
+    jobs = workflow.fetch("jobs")
+    land = jobs.fetch("land")
+
+    assert_equal %w[report snapshot], land.fetch("needs").sort
+    assert_equal "needs.report.outputs.passed == 'true' && github.ref == 'refs/heads/trunk'", land.fetch("if")
+    assert_equal({ "contents" => "write" }, land.fetch("permissions"))
+    assert_equal "${{ steps.report.outputs.passed }}", jobs.dig("report", "outputs", "passed")
+    assert_equal "${{ steps.snapshot.outputs.sha256 }}", jobs.dig("snapshot", "outputs", "sha256")
+    assert_equal "trunk", land.fetch("steps").first.dig("with", "ref")
+    commit = land.fetch("steps").find { |step| step["run"] == ".github/scripts/ruby-master-land.sh" }
+    assert_equal %w[DATE GH_TOKEN REVISION SHA256], commit.fetch("env").keys.sort
+    downloads = land.fetch("steps").select { |step| step["uses"].to_s.start_with?("actions/download-artifact@") }
+    assert_equal [{ "name" => "ruby-master", "path" => "tmp/ruby-master" }], downloads.map { |step| step.fetch("with") }
+    others = jobs.except("land").values.filter_map { |job| job.dig("permissions", "contents") }
+
+    assert_equal ["read"], others.uniq
+  end
+
+  # The commit is the repository activity a schedule needs, so the
+  # workflow has no keepalive job (test/workflow_keepalive_test.rb).
+  def test_the_workflow_asks_nobody_to_keep_it_enabled
+    refute_includes workflow.fetch("jobs").keys, "keepalive"
+  end
 end

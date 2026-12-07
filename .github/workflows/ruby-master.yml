@@ -4,10 +4,16 @@
 # the scripted edits and the license audit, and checks each musl
 # runtime's parity with its own Ruby, so a change in Ruby that
 # breaks them shows within a day, not on the day of the next Ruby
-# release. It changes no pin on trunk: tasks/ruby_snapshot.rb rewrites
-# runtime/sources.yml and runtime/licenses.yml in this run's checkout
-# only, once, and every job takes that one copy, so all of them test the
-# same Ruby commit.
+# release. tasks/ruby_snapshot.rb rewrites runtime/sources.yml and
+# runtime/licenses.yml in this run's checkout, once, and every job takes
+# that one copy, so all of them test the same Ruby commit. When every
+# build and parity check passes, the run keeps that snapshot as a
+# pre-release of this repository and commits the pins that name it to
+# trunk (.github/scripts/ruby-master-land.sh), so trunk carries a Ruby
+# master that passed Fledge's checks within a day. GitHub disables a
+# schedule after 60 days with no repository activity and doesn't define
+# the term; that commit is activity on any plain reading of it, so this
+# workflow has no keepalive job.
 #
 # It reports to one issue, "Ruby's master: nightly status", whose body
 # says the newest master Fledge passed on and what has failed since,
@@ -50,6 +56,7 @@ jobs:
     outputs:
       date: ${{ steps.snapshot.outputs.date }}
       revision: ${{ steps.snapshot.outputs.revision }}
+      sha256: ${{ steps.snapshot.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -246,6 +253,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+    outputs:
+      passed: ${{ steps.report.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -264,6 +273,7 @@ jobs:
           merge-multiple: true
 
       - name: Update the issue, and fail on news
+        id: report
         env:
           GH_TOKEN: ${{ github.token }}
           REVISION: ${{ needs.snapshot.outputs.revision }}
@@ -274,19 +284,43 @@ jobs:
           "Runtime (x86_64-linux-musl)" "Parity (x86_64-linux-musl)" "Runtime (aarch64-linux-musl)" "Parity (aarch64-linux-musl)"
           "Runtime (ios)" "Runtime (android)"
 
-  # GitHub disables a public repository's scheduled workflows after 60
-  # days with no activity in it, and a disabled schedule fails no run.
-  # This job enables the workflow again each time its schedule starts
-  # it, which the action's README says keeps GitHub from disabling it
-  # (liskin/gh-workflow-keepalive, whose one step is a request to the
-  # workflow's enable endpoint). A workflow a person disabled never
-  # runs, so this leaves it disabled.
-  keepalive:
-    name: Keep this workflow enabled
-    if: github.event_name == 'schedule'
+  # Only a night on trunk in which every job passed, as the report says.
+  # A run on another branch lands nothing. It checks out trunk as it stands, not the commit the night ran on,
+  # because the commit it makes goes on trunk's tip.
+  land:
+    name: Commit the snapshot to trunk
+    needs: [snapshot, report]
+    if: needs.report.outputs.passed == 'true' && github.ref == 'refs/heads/trunk'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
-      actions: write
+      contents: write
     steps:
-      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          version: 2026.10.11
+          install_args: ruby
+
+      - name: Install the bundle
+        env:
+          BUNDLE_FROZEN: "true"
+        run: bundle install
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ruby-master
+          path: tmp/ruby-master
+
+      - name: Keep the snapshot, and commit the pins that name it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATE: ${{ needs.snapshot.outputs.date }}
+          REVISION: ${{ needs.snapshot.outputs.revision }}
+          SHA256: ${{ needs.snapshot.outputs.sha256 }}
+        run: .github/scripts/ruby-master-land.sh

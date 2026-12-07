@@ -12,12 +12,16 @@ require "yaml"
 class WorkflowKeepaliveTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
+  # Scheduled workflows whose passing run commits to trunk, so that the
+  # repository is active through that work and they need no action.
+  COMMITTING = %w[ruby-master.yml].freeze
+
   # The action at the commit of its v1.2.1 tag, which the comment on the
   # step names.
   ACTION = "liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c"
 
   def test_every_scheduled_workflow_runs_the_action_on_its_schedule_with_no_right_but_actions_write
-    scheduled = workflows.select { |_, workflow| triggers(workflow).key?("schedule") }
+    scheduled = workflows.select { |file, workflow| triggers(workflow).key?("schedule") && !COMMITTING.include?(file) }
 
     assert_includes scheduled.keys, "pin-watch.yml"
     assert_operator scheduled.size, :>=, 6
@@ -41,6 +45,19 @@ class WorkflowKeepaliveTest < Minitest::Test
   def test_an_unscheduled_workflow_does_not_run_the_action
     workflows.reject { |_, workflow| triggers(workflow).key?("schedule") }.each do |file, workflow|
       assert_empty keepalive_jobs(workflow), file
+    end
+  end
+
+  # A workflow that commits when it passes keeps the repository active
+  # itself: its commit job writes to the repository, and it runs no
+  # action.
+  def test_a_scheduled_workflow_that_commits_when_it_passes_runs_no_action
+    COMMITTING.each do |file|
+      workflow = workflows.fetch(file)
+
+      assert triggers(workflow).key?("schedule"), file
+      assert_empty keepalive_jobs(workflow), file
+      assert(workflow.fetch("jobs").values.any? { |job| job.dig("permissions", "contents") == "write" }, "#{file} commits nothing")
     end
   end
 

@@ -109,10 +109,10 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 ADRs live in [`docs/contributors/adr`](../adr). Each records one decision that is expensive to undo, its drivers, the options weighed, and its consequences:
 
 - [ADR 001](../adr/001.md): ship an app as a C launcher that embeds CRuby, beside a relocatable Ruby.
-- [ADR 093](../adr/093.md): prebuild each platform's runtime in Fledge's CI, and publish it with the release, pinned by SHA-256 in the gem.
 - [ADR 099](../adr/099.md): on a phone, build Ruby from source with Ruby's `configure` and `make`, as an XCFramework and an AAR.
 - [ADR 105](../adr/105.md): on a phone, the app's Ruby drives the platform's widgets from the main thread, with only what Ruby gives every program.
 - [ADR 107](../adr/107.md), proposed: Fledge's CI builds the Ruby in every runtime from pinned source, and with each release Fledge publishes the runtimes CI tested.
 - [ADR 108](../adr/108.md), proposed: the runtime a developer gets by default contains only permissively licensed code, and copyleft components come only in an opt-in variant.
+- [ADR 109](../adr/109.md), proposed: prebuild each platform's runtime in Fledge's CI, publish it with the release of the commit whose run tested it, and check it against that release's `SHA256SUMS`.
 
 Software design that refactoring can change cheaply belongs in these design documents, not in an ADR. Write an ADR only for a decision whose reversal would mean rebuilding a part, such as the shape of a runtime or what an app may call.

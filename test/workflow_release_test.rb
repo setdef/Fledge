@@ -60,8 +60,8 @@ class WorkflowReleaseTest < Minitest::Test
   # differ from trunk's tip, as a commit's do whenever a workflow file
   # changed while its run's hours went by, and Cutter then releases
   # nothing. The release job gives it the GitHub App that cut.yml and
-  # build-cop.yml mint tokens from, with its key kept in the environment
-  # release, as they keep it.
+  # build-cop.yml mint tokens from: its ID in the repository variable they
+  # read, and its key kept in the environment release, as they keep it.
   def test_the_release_job_gives_cutter_the_app_cut_yml_and_the_build_cop_use
     release = jobs.fetch("release")
     minted = %w[cut.yml build-cop.yml].map do |name|
@@ -69,6 +69,7 @@ class WorkflowReleaseTest < Minitest::Test
     end
 
     assert_equal "${{ vars.RELEASE_APP_ID }}", release.dig("with", "app-id")
+    assert_equal ["${{ vars.RELEASE_APP_ID }}"], minted.map { |with| with.fetch("app-id") }.uniq
     assert_equal({ "app-private-key" => "${{ secrets.RELEASE_APP_PRIVATE_KEY }}" }, release.fetch("secrets"))
     assert_equal ["${{ secrets.RELEASE_APP_PRIVATE_KEY }}"], minted.map { |with| with.fetch("private-key") }.uniq
     assert_equal({ "contents" => "write", "actions" => "write", "issues" => "write" }, release.fetch("permissions"))

@@ -161,6 +161,18 @@ class WorkflowInstalledTest < Minitest::Test
     assert_equal "${{ !inputs.commit }}", workflow.dig("jobs", "package-managers", "if"), "the recipes' job, which installs the tag, runs with a commit"
   end
 
+  # The built gem depends on gems that only a repository holds, such as
+  # kdl, so gem install --local refuses the file alone. Installed from its
+  # path, fledge comes from the file and its dependencies from RubyGems.org.
+  def test_each_gem_job_installs_the_built_file_with_its_dependencies
+    %w[installed-gem installed-gem-musl].each do |job|
+      step = steps(job).find { |run| run.match?(/gem install .*fledge\.gem/) }
+
+      refute_nil step, "#{job} installs no built gem"
+      refute_match(/gem install --local/, step, "#{job} installs the built gem without its dependencies")
+    end
+  end
+
   # The phone step's script, as YAML parsed it, run by bash with a stand-in
   # for bundle that prints its arguments and says what the step greps for.
   private def run_phone_step(tag, fail:, checks_script: nil)

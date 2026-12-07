@@ -724,12 +724,14 @@ jobs:
           name: fledge-gem
           path: ${{ runner.temp }}/gem
 
-      # --local, and bundle install --local: only this file can answer.
+      # Installed from its path, fledge comes from this file alone and its
+      # dependencies from RubyGems.org; bundle install --local then
+      # resolves from the gems that put in place.
       - name: Install the built gem, and name it in a Gemfile as RubyGems would resolve it
         env:
           TAG: ${{ inputs.tag }}
         run: |
-          gem install --local --no-document "$RUNNER_TEMP/gem/fledge.gem"
+          gem install --no-document "$RUNNER_TEMP/gem/fledge.gem"
           mkdir -p "$RUNNER_TEMP/project"
           cd "$RUNNER_TEMP/project"
           printf 'source "https://rubygems.org"\ngem "fledge", "%s"\n' "${TAG#v}" > Gemfile
@@ -910,7 +912,7 @@ jobs:
           cat > "$RUNNER_TEMP/install.sh" <<'SH'
           set -eu
           /checks/.github/scripts/alpine-packages.sh apps
-          gem install --local --no-document /work/gem/fledge.gem
+          gem install --no-document /work/gem/fledge.gem
           mkdir -p /project
           printf 'source "https://rubygems.org"\ngem "fledge", "%s"\n' "${TAG#v}" > /project/Gemfile
           cd /project

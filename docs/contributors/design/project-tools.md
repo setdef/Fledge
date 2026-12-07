@@ -22,16 +22,16 @@
 | `pin_watch.rb` | reads every upstream, reports a newer release in the pinned line as the next version and a newer line as news, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
 | `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest or a download |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
-| `ruby_snapshot.rb`, `ruby_master_status.rb` | build against a snapshot of Ruby's master each night, commit the pins of a night that passed, and open one issue when something breaks |
+| `ruby_snapshot.rb`, `ruby_master_status.rb` | build against a snapshot of Ruby's master each night, and open one issue when something breaks |
 
 ## Keeping trunk green
 
 | File | Role |
 | - | - |
 | `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit |
-| `ci_runs.rb`, `github_api.rb` | find a commit's green run, or its run that has not finished, and talk to GitHub's API with retries |
+| `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
-| each scheduled workflow's `keepalive` job, except `ruby-master.yml`'s | enables its own workflow again whenever its schedule starts it, with [liskin/gh-workflow-keepalive](https://github.com/liskin/gh-workflow-keepalive) pinned by commit; the action's README says this keeps GitHub from disabling a scheduled workflow for a repository's inactivity |
+| a scheduled workflow's `keepalive` job | enables its own workflow again whenever its schedule starts it, with [liskin/gh-workflow-keepalive](https://github.com/liskin/gh-workflow-keepalive) pinned by commit; the action's README says this keeps GitHub from disabling a scheduled workflow for a repository's inactivity |
 
 ## Releasing
 
@@ -44,7 +44,7 @@
 ## Traps
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
-- **A keepalive job keeps only its own workflow enabled.** The action enables the workflow it runs in. A workflow that is already disabled never runs, so its job cannot enable it again, whether GitHub or a person disabled it: someone enables it by hand. A new scheduled workflow gets the job, and `test/workflow_keepalive_test.rb` fails when one lacks it, runs it on another trigger, or asks the token for more than `actions: write`. A workflow whose passing run commits to trunk (`ruby-master.yml`) is the exception: its commit is the repository activity, so it has no job, and the test lists it as one that commits. A workflow that other workflows call (`ruby-spec.yml`) asks for the right in its job, and each caller grants it.
+- **A keepalive job keeps only its own workflow enabled.** The action enables the workflow it runs in. A workflow that is already disabled never runs, so its job cannot enable it again, whether GitHub or a person disabled it: someone enables it by hand. A new scheduled workflow gets the job, and `test/workflow_keepalive_test.rb` checks the trigger the job runs on and the rights it asks the token for. A workflow that other workflows call (`ruby-spec.yml`) asks for the right in its job, and each caller grants it.
 - **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **Pins live in several files.** A move rewrites every place `upstreams.yml` lists for its pin, and `test/pin_move_test.rb` checks that each movable pin is named where the move will look.

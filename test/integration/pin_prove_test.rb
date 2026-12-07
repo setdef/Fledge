@@ -4,6 +4,7 @@ require_relative "../test_helper"
 require "open3"
 require "json"
 require_relative "../support/loopback_server"
+require_relative "../support/quarantine"
 require_relative "../../tasks/runnerless_runs"
 
 # What .github/scripts/pin-prove.sh reports once a proven move is on
@@ -25,6 +26,8 @@ require_relative "../../tasks/runnerless_runs"
 # The test that proves a move once for each of two kinds of head runs
 # the script twice, and takes twice that.
 class PinProveTest < Minitest::Test
+  include Quarantine
+
   SCRIPT = File.expand_path("../../.github/scripts/pin-prove.sh", __dir__)
 
   def test_a_move_rebased_onto_a_red_trunk_has_landed_and_its_job_is_green
@@ -312,7 +315,15 @@ class PinProveTest < Minitest::Test
       # On Windows, bash that a native exception ended (an access violation
       # in Git for Windows' fork, say) has no exit status, and what a test
       # asserts about status then says only "Expected: 0, Actual: nil".
-      assert status.exited?, "pin-prove.sh did not exit: #{status.inspect}, raw status 0x#{status.to_i.to_s(16)}\n#{err.lines.last(25).join}"
+      #
+      # On Windows on ARM64 in CI, bash has ended so in different tests of
+      # this file, with a cause not yet known (setdef/Fledge#289). Only
+      # there is that failure quarantined: the tests run, Minitest reports
+      # each such result, and it fails nothing. Take the quarantine out
+      # once the cause is fixed.
+      quarantined(issue: 289, on: "aarch64-mingw-ucrt") do
+        assert status.exited?, "pin-prove.sh did not exit: #{status.inspect}, raw status 0x#{status.to_i.to_s(16)}\n#{err.lines.last(25).join}"
+      end
       git(work, "pull", "--quiet", "origin", "trunk")
       {
         later: File.exist?(File.join(dir, "later-sha")) ? File.read(File.join(dir, "later-sha")).strip : nil,

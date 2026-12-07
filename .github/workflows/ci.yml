@@ -524,7 +524,7 @@ jobs:
   # has none (spike/mobile/FINDINGS.txt). Android's Ruby has YJIT, which
   # rustc compiles, so its job installs mise.toml's Rust with the
   # Android targets' standard libraries.
-  runtime-mobile:
+  runtime-mobile-ios:
     name: Runtime (${{ matrix.platform }})
     needs: changes
     if: needs.changes.outputs.pins-only != 'true'
@@ -537,10 +537,7 @@ jobs:
           - os: macos-26
             platform: ios
             mise: ruby
-          - os: ubuntu-24.04
-            platform: android
-            mise: ruby rust
-    steps:
+    steps: &runtime-mobile-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -635,6 +632,26 @@ jobs:
           path: tmp/runtime/${{ matrix.platform }}/logs
           retention-days: 14
 
+  # The Android runtime has a job of its own, with the iOS job's steps.
+  # A job's needs cannot name one leg of a matrix, so as a leg beside the
+  # iOS runtime it held back every job that needs only it (the emulators'
+  # and the Mac's and Windows' Android projects) until a Mac had built
+  # the iOS runtime, 12 minutes later in CI's run 47703732145.
+  runtime-mobile-android:
+    name: Runtime (${{ matrix.platform }})
+    needs: changes
+    if: needs.changes.outputs.pins-only != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: android
+            mise: ruby rust
+    steps: *runtime-mobile-steps
+
   # Delivery on phones: apps built as a
   # developer builds them, with fledge ios project, and their Xcode projects
   # built with xcodebuild for the Simulator and, unsigned, for devices, to
@@ -662,7 +679,7 @@ jobs:
   # difference justified for a phone (tasks/mobile_parity.rb).
   mobile-apps-ios:
     name: Mobile apps (iOS Simulator, iPhone and iPad)
-    needs: [runtime, runtime-mobile]
+    needs: [runtime, runtime-mobile-ios]
     runs-on: macos-26
     # The long step has a limit of its own, so that a slow runner cancels
     # the step, which the run's annotation names, and not the job at some
@@ -816,7 +833,7 @@ jobs:
   # these, so a green job means every one of them ran.
   mobile-tests-ios:
     name: iOS integration tests (iOS Simulator, ${{ matrix.leg }})
-    needs: [runtime, runtime-mobile]
+    needs: [runtime, runtime-mobile-ios]
     runs-on: macos-26
     # Each leg takes a third to a half of the 24 minutes the one job's
     # step took; the step's limit is 25, and the job's that with the
@@ -954,7 +971,7 @@ jobs:
   # of these, so a green job means every one of them ran.
   mobile-apps-android:
     name: Mobile apps (Android emulator, API 36, ${{ matrix.target }})
-    needs: [runtime, runtime-mobile]
+    needs: [runtime, runtime-mobile-android]
     runs-on: ubuntu-24.04
     # The job took 21 and 25 minutes before test/fixtures/sdl_phone and
     # Pop joined it. Pop's build, which compiles Lota's extension with
@@ -1158,7 +1175,7 @@ jobs:
   # which is signed, validated, and made into Play's APKs with bundletool.
   mobile-apps-android-hosts:
     name: Mobile apps (Android project on ${{ matrix.host }})
-    needs: runtime-mobile
+    needs: runtime-mobile-android
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -1452,7 +1469,7 @@ jobs:
   # seven desktop platforms too, which also run every night.
   ruby-spec:
     name: ruby/spec
-    needs: [changes, runtime, runtime-musl, runtime-mobile]
+    needs: [changes, runtime, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     permissions:
       contents: read
       # Only for ruby-spec.yml's keepalive job, which runs on that
@@ -3757,7 +3774,7 @@ jobs:
   # every platform.
   licenses:
     name: Licenses (${{ matrix.platform }})
-    needs: [runtime, runtime-musl, runtime-mobile]
+    needs: [runtime, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -3920,7 +3937,7 @@ jobs:
   # longer matches them, and uploads the files it expected.
   licensing-page:
     name: Licensing page is current
-    needs: [runtime, runtime-musl, runtime-mobile]
+    needs: [runtime, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

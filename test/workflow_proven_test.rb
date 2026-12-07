@@ -54,6 +54,62 @@ class WorkflowProvenTest < Minitest::Test
     changes.fetch("steps").find { |step| step["id"] == id }
   end
 
+  CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+  MISE = "jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e"
+  DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+  UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+  CACHE_RESTORE = "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+  CACHE_SAVE = "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+  BASKET = "Build Basket for ${{ matrix.platform }}"
+
+  # The steps of each job that makes the release's files that a proven run
+  # keeps, in order: what builds, stages, and uploads them, and what that
+  # needs. A step added to such a job is skipped on a proven run unless
+  # it is listed here, so that listing it is a decision that the release
+  # needs it. Everything else of the job only checks the commit.
+  KEPT_STEPS = {
+    /\Abuild-(?!pop-|musl)/ => [CHECKOUT, MISE, "Give Windows' Ruby the rest of setup-ruby's environment", DOWNLOAD, "Install Fledge's gems",
+      "Install mksquashfs", "Build hello, the parity, console, and HTTPS probes, my_cool_app, windowed_app, programs, Drop, markdown_to_html, lectern, and native_app for ${{ matrix.platform }}",
+      BASKET, BASKET, BASKET, "Build the LibUI probe and Focus Timer for ${{ matrix.platform }}",
+      "Check that no app to upload holds Microsoft's Visual C++ runtime", "Stage the examples for a release", UPLOAD],
+    /\Abuild-pop-/ => [CHECKOUT, MISE, "Give Windows' Ruby the rest of setup-ruby's environment", DOWNLOAD, "Install Fledge's gems", "Install mksquashfs",
+      CACHE_RESTORE, CACHE_RESTORE, "Clone Lota and build its libraries", CACHE_SAVE, "Build Pop, a Lota game, for ${{ matrix.platform }}", CACHE_SAVE,
+      "Check that no app to upload holds Microsoft's Visual C++ runtime", "Stage Pop for a release", UPLOAD],
+    "build-musl" => [CHECKOUT, "Read the pinned images", DOWNLOAD, "Build the examples in Alpine, and run my_cool_app and ffi_libc with bundle exec", UPLOAD],
+  }.freeze
+
+  # The jobs that build a runtime start at once and keep every step, since
+  # a runtime carries the version in its name and its notices.
+  RUNTIMES = /\Aruntime/
+
+
+  def label(step) = step["name"] || step["uses"].to_s.sub(/@.*/, "@")
+
+  def test_a_job_that_makes_the_releases_files_keeps_only_the_steps_that_make_them
+    KEPT_STEPS.each do |pattern, kept|
+      ids = producers.grep(pattern)
+
+      refute_empty ids
+      ids.each do |id|
+        job = jobs.fetch(id)
+        unguarded = job.fetch("steps").reject { |step| step["if"].to_s.start_with?(GUARD) }
+
+        assert_includes Array(job["needs"]), "changes", id
+        assert_equal kept.map { |each| each.sub(/@.*/, "@") }, unguarded.map { |step| label(step) }, id
+      end
+    end
+  end
+
+  def test_a_job_that_builds_a_runtime_does_every_step_and_waits_for_nothing_of_the_run
+    ids = producers.grep(RUNTIMES)
+
+    refute_empty ids
+    ids.each do |id|
+      refute_includes Array(jobs.fetch(id)["needs"]), "changes", id
+      jobs.fetch(id).fetch("steps").each { |step| refute_includes step["if"].to_s, "proven", "#{id}: #{label(step)}" }
+    end
+  end
+
   def test_the_job_outputs_what_its_step_says_and_may_read_runs
     assert_equal "${{ steps.proven.outputs.proven }}", changes.dig("outputs", "proven")
     assert_equal "read", changes.dig("permissions", "actions")

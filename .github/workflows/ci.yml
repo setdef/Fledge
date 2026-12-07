@@ -1686,7 +1686,7 @@ jobs:
   # own platform's build only.
   build-arm64-darwin:
     name: Build (${{ matrix.platform }})
-    needs: runtime-arm64-darwin
+    needs: [changes, runtime-arm64-darwin]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -1729,7 +1729,7 @@ jobs:
         run: .github/scripts/windows-ruby-env.sh
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
-        if: matrix.platform != 'aarch64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform != 'aarch64-mingw-ucrt')
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}${{ matrix.rust }}
 
@@ -1745,7 +1745,7 @@ jobs:
       #   ef2407b1f44cd3c23d98c5085042857761598b85 (setdef/Ferro), its step
       #   "Point bindgen at Ruby's MSYS2 headers".
       - name: Point bindgen and RubyInstaller at MSYS2
-        if: matrix.platform == 'x64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'x64-mingw-ucrt')
         run: |
           sysroot="${MSYS2_PATH:?mise did not set MSYS2_PATH}"
           sysroot="${sysroot//\\//}/ucrt64"
@@ -1783,10 +1783,16 @@ jobs:
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          PROVEN: ${{ needs.changes.outputs.proven }}
         run: |
-          ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle", source: Parity.gem_app(ARGV.fetch(1)))' "$RUNNER_TEMP/parity-bundle" "${{ matrix.platform }}"
-          apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with)
-          [ "${{ matrix.platform }}" != aarch64-mingw-ucrt ] || apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern)
+          if [ "$PROVEN" = true ]; then
+            # A proven run builds the examples a release publishes, and none of the fixtures.
+            apps=(examples/hello examples/file_drop examples/markdown_to_html examples/lectern)
+          else
+            ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle", source: Parity.gem_app(ARGV.fetch(1)))' "$RUNNER_TEMP/parity-bundle" "${{ matrix.platform }}"
+            apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with)
+            [ "${{ matrix.platform }}" != aarch64-mingw-ucrt ] || apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern)
+          fi
           for app in "${apps[@]}"; do
             bundle exec ruby -I lib exe/fledge build -o dist "$app"
           done
@@ -1831,7 +1837,7 @@ jobs:
       # which no bundle exec can: Bundler compiles no path gem's extension, and
       # on Windows gem install binds rb_len_t 4 bytes wide.
       - name: Build rust_lengths for ${{ matrix.platform }}
-        if: matrix.platform != 'aarch64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform != 'aarch64-mingw-ucrt')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1847,7 +1853,7 @@ jobs:
       # runner already. The same project without the list must fail,
       # naming the key.
       - name: Build system_library for ${{ matrix.platform }}, and refuse it without its list
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Linux')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1881,15 +1887,16 @@ jobs:
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          PROVEN: ${{ needs.changes.outputs.proven }}
         run: |
-          bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/libui
+          [ "$PROVEN" = true ] || bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/libui
           bundle exec ruby -I lib exe/fledge build -o dist examples/libui_app
 
       # A Linux build takes the icon sizes a developer has:
       # windowed_app with only three of its PNGs builds, warns, and ships
       # three icons in its .deb and AppImage; with none it fails.
       - name: Build windowed_app with three icon sizes, and with none, for ${{ matrix.platform }}
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Linux')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1902,20 +1909,20 @@ jobs:
       # identity made for this run, as a developer signs with their own;
       # Delivery verifies them on a fresh runner with the certificate.
       - name: Make a code signing identity
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'macOS')
         run: |
           mkdir -p dist-signed
           .github/scripts/make-test-identity.sh dist-signed/certificate.pem
 
       - name: Make a code signing certificate
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist-signed | Out-Null
           pwsh -NoProfile -File .github/scripts/make-test-identity.ps1 -Certificate dist-signed/certificate.cer
 
       - name: Build hello and windowed_app, signed, for ${{ matrix.platform }}
-        if: runner.os != 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os != 'Linux')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1935,7 +1942,7 @@ jobs:
       # --sign-command with a quoted command. Delivery verifies the apps as it
       # verifies --sign's.
       - name: Build hello and windowed_app, signed through a signing command, for ${{ matrix.platform }}
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         shell: pwsh
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
@@ -1956,11 +1963,11 @@ jobs:
       # Windows, no file, and no file in an archive, of what it uploads may be
       # one of its DLLs.
       - name: Check that nothing signed holds Microsoft's Visual C++ runtime
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         run: .github/scripts/check-no-visual-c-runtime.sh dist-signed
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os != 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os != 'Linux')
         with:
           name: signed-${{ matrix.platform }}
           path: |
@@ -1977,7 +1984,7 @@ jobs:
           retention-days: 3
 
       - name: Build nokogiri_app from source for ${{ matrix.platform }}
-        if: matrix.platform == 'arm64-darwin' || matrix.platform == 'x64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'arm64-darwin' || matrix.platform == 'x64-mingw-ucrt')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1991,7 +1998,8 @@ jobs:
       # git with a submodule (the experiment/submodule-gem branch); and an
       # optional group. Its Delivery prints what a person with no Ruby sees,
       # which no bundle exec can: Bundler compiles no path gem's extension.
-      - name: Build real_gems through a credentialed mirror for ${{ matrix.platform }}
+      - if: needs.changes.outputs.proven != 'true'
+        name: Build real_gems through a credentialed mirror for ${{ matrix.platform }}
         shell: bash
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
@@ -2019,12 +2027,12 @@ jobs:
       # Ruby, the Rust, and each lockfile and Bundler setting, and only an
       # exact match restores.
       - name: Read the runner's Ruby
-        if: matrix.platform != 'aarch64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform != 'aarch64-mingw-ucrt')
         id: host
         run: echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.platform != 'aarch64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform != 'aarch64-mingw-ucrt')
         with:
           path: ${{ runner.temp }}/examples-bundle
           key: examples-bundle-${{ runner.os }}-${{ runner.arch }}-${{ steps.host.outputs.ruby }}-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('test/fixtures/my_cool_app/Gemfile.lock', 'test/fixtures/native_app/Gemfile.lock', 'test/fixtures/nokogiri_app/Gemfile.lock', 'test/fixtures/nokogiri_app/.bundle/config') }}
@@ -2032,7 +2040,7 @@ jobs:
       # What each app prints as its developer runs it, which its built app
       # must print too.
       - name: Run the examples with bundle exec
-        if: matrix.platform != 'aarch64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform != 'aarch64-mingw-ucrt')
         env:
           BUNDLE_PATH: ${{ runner.temp }}/examples-bundle
         run: |
@@ -2050,7 +2058,8 @@ jobs:
       # The HTML Markdown to HTML's md2html prints for its sample file
       # under bundle exec, which the built md2html must print too. Its
       # gems are pure Ruby, so this runs on every platform.
-      - name: Run Markdown to HTML's md2html with bundle exec
+      - if: needs.changes.outputs.proven != 'true'
+        name: Run Markdown to HTML's md2html with bundle exec
         env:
           BUNDLE_GEMFILE: ${{ github.workspace }}/examples/markdown_to_html/Gemfile
           BUNDLE_PATH: ${{ runner.temp }}/markdown-bundle
@@ -2061,7 +2070,8 @@ jobs:
       # What Lectern prints for its own README under bundle exec, as a
       # pipe gets it and with --color=always, which the built app must
       # print too. Its gems are pure Ruby, so this runs on every platform.
-      - name: Run Lectern with bundle exec
+      - if: needs.changes.outputs.proven != 'true'
+        name: Run Lectern with bundle exec
         env:
           BUNDLE_GEMFILE: ${{ github.workspace }}/examples/lectern/Gemfile
           BUNDLE_PATH: ${{ runner.temp }}/lectern-bundle
@@ -2073,7 +2083,7 @@ jobs:
       # The builder app Delivery runs fledge build --from inside, on one
       # platform of each operating system.
       - name: Build the app that builds apps, with build_tools and Fledge as a gem
-        if: matrix.platform == 'arm64-darwin' || matrix.platform == 'x86_64-linux' || matrix.platform == 'x64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'arm64-darwin' || matrix.platform == 'x86_64-linux' || matrix.platform == 'x64-mingw-ucrt')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -2083,7 +2093,8 @@ jobs:
         if: runner.os == 'Windows'
         run: .github/scripts/check-no-visual-c-runtime.sh dist
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: needs.changes.outputs.proven != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apps-${{ matrix.platform }}
           path: |
@@ -2122,7 +2133,7 @@ jobs:
       # the app holds its copies, not that it runs where Windows has
       # none.
       - name: Build the LibUI probe and Focus Timer outside dist, and run the probe, uploading none of them
-        if: matrix.platform == 'x64-mingw-ucrt'
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'x64-mingw-ucrt')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -2134,7 +2145,7 @@ jobs:
 
   build-x86_64-linux:
     name: Build (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -2149,7 +2160,7 @@ jobs:
 
   build-aarch64-linux:
     name: Build (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -2164,7 +2175,7 @@ jobs:
 
   build-x64-mingw-ucrt:
     name: Build (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -2182,7 +2193,7 @@ jobs:
 
   build-aarch64-mingw-ucrt:
     name: Build (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -2225,7 +2236,7 @@ jobs:
   # (build-musl): Lota's tasks build LÖVE's libraries for glibc.
   build-pop-arm64-darwin:
     name: Build Pop (${{ matrix.platform }})
-    needs: runtime-arm64-darwin
+    needs: [changes, runtime-arm64-darwin]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -2339,7 +2350,8 @@ jobs:
         run: .github/scripts/check-no-visual-c-runtime.sh dist
 
       # What Delivery plays, beside the Build job's apps.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: needs.changes.outputs.proven != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apps-pop-${{ matrix.platform }}
           path: |
@@ -2366,7 +2378,7 @@ jobs:
 
   build-pop-x86_64-linux:
     name: Build Pop (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -2380,7 +2392,7 @@ jobs:
 
   build-pop-aarch64-linux:
     name: Build Pop (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -2394,7 +2406,7 @@ jobs:
 
   build-pop-x64-mingw-ucrt:
     name: Build Pop (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -2408,7 +2420,7 @@ jobs:
 
   build-pop-aarch64-mingw-ucrt:
     name: Build Pop (${{ matrix.platform }})
-    needs: runtime
+    needs: [changes, runtime]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -2430,7 +2442,7 @@ jobs:
   # needs Rust, which the apps set leaves out.
   build-musl:
     name: Build (${{ matrix.platform }})
-    needs: runtime-musl
+    needs: [changes, runtime-musl]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -2455,6 +2467,8 @@ jobs:
           path: runtimes
 
       - name: Build the examples in Alpine, and run my_cool_app and ffi_libc with bundle exec
+        env:
+          PROVEN: ${{ needs.changes.outputs.proven }}
         run: |
           cat > "$RUNNER_TEMP/build-apps.sh" <<'SH'
           set -eu
@@ -2463,6 +2477,14 @@ jobs:
           # Fledge's own bundle, whole: the image's BUNDLE_APP_CONFIG
           # would hold a without setting for every app's bundle here.
           bundle install
+          if [ "$PROVEN" = true ]; then
+            # A proven run builds the examples a release publishes, and none of the fixtures.
+            for app in examples/hello examples/file_drop examples/markdown_to_html examples/lectern; do
+              bundle exec ruby -I lib exe/fledge build -o dist "$app"
+            done
+            bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "$PLATFORM"
+            exit 0
+          fi
           ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle")' /tmp/parity-bundle
           for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https /tmp/parity-bundle test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/ffi_libc; do
             bundle exec ruby -I lib exe/fledge build -o dist "$app"
@@ -2481,9 +2503,10 @@ jobs:
           bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "$PLATFORM"
           SH
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -w /fledge -e FLEDGE_RUNTIME_DIR=/fledge/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
-            -e BUNDLE_FROZEN -e PLATFORM="${{ matrix.platform }}" "$ALPINE_RUBY" sh /scripts/build-apps.sh
+            -e BUNDLE_FROZEN -e PLATFORM="${{ matrix.platform }}" -e PROVEN "$ALPINE_RUBY" sh /scripts/build-apps.sh
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: needs.changes.outputs.proven != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apps-${{ matrix.platform }}
           path: |

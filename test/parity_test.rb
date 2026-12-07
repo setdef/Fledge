@@ -86,43 +86,10 @@ class ParityTest < Minitest::Test
     refute_predicate Parity::Reports.compare(reference, { "gems" => ["json 2.18.0 (default)"] }, platform: "arm64-darwin").first, :justified?
   end
 
-  # While the phones build Ruby's master and the desktop reference is
-  # jdx/ruby's 4.1.0-preview1 (Parity::MASTER_AGAINST_PREVIEW), the two
-  # Rubies' versions, ABI folders, and gems' versions differ, as the iOS
-  # Simulator's run showed; a gem or a file on one side only still does
-  # not pass.
-  def test_a_phone_on_rubys_master_differs_from_the_preview_only_in_its_versions
-    reference = {
-      "RUBY_DESCRIPTION" => "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) +PRISM [arm64-darwin25]",
-      "$LOAD_PATH" => ["<prefix>/lib/ruby/site_ruby/4.1.0+5", "<prefix>/lib/ruby/4.1.0+5", "<prefix>/lib/ruby/4.1.0+5/arm64-darwin25"],
-      "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.1.0+5/arm64-darwin25/json/ext/parser.bundle", "<prefix>/lib/ruby/4.1.0+5/json.rb"],
-      "Gem.dir" => "<prefix>/lib/ruby/gems/4.1.0+5",
-      "gems" => ["csv 3.3.6", "json 3.0.2 (default)"],
-      "requireable" => { "csv" => "loads", "io-console" => "loads, but not its gem" },
-    }
-    app = {
-      "RUBY_DESCRIPTION" => "ruby 4.1.0dev (2026-12-01 master 9edafa91ca) +PRISM [arm64-darwin]",
-      "$LOAD_PATH" => ["<prefix>/lib/ruby/site_ruby/4.1.0+7", "<prefix>/lib/ruby/4.1.0+7", "<prefix>/lib/ruby/4.1.0+7/arm64-darwin"],
-      "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.1.0+7/arm64-darwin/json/ext/parser.bundle", "<prefix>/lib/ruby/4.1.0+7/json.rb"],
-      "Gem.dir" => "<prefix>/lib/ruby/gems/4.1.0+7",
-      "gems" => ["csv 3.3.7", "json 3.2.0 (default)"],
-      "requireable" => { "csv" => "loads", "io-console" => "loads" },
-    }
-    compare = -> (changed) { Parity::Reports.compare(reference, app.merge(changed), platform: "arm64-ios-simulator") }
-
-    assert compare.call({}).all?(&:justified?)
-    refute compare.call("gems" => ["json 3.2.0 (default)"]).all?(&:justified?)
-    refute compare.call("gems" => ["csv 3.3.7"]).all?(&:justified?)
-    refute compare.call("gems" => ["csv 3.3.7", "json 3.2.0"]).all?(&:justified?)
-    refute compare.call("$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.1.0+7/json.rb"]).all?(&:justified?)
-    refute compare.call("requireable" => { "csv" => "LoadError: no", "io-console" => "loads" }).all?(&:justified?)
-    refute compare.call("RUBY_DESCRIPTION" => "ruby 4.1.0dev (2026-12-01 master 9edafa91ca) +PRISM +GC [arm64-darwin]").all?(&:justified?)
-  end
-
-  # The difference is justified only while the two Rubies are two points
-  # in Ruby's source: with one revision on both sides, a phone whose
-  # gems' versions differ from its desktop's is a real difference.
-  def test_a_phone_on_the_desktops_revision_gets_no_allowance_for_other_versions
+  # A phone's Ruby and its desktop's are built from one revision of
+  # Ruby's source, so a phone whose gems' versions differ from its
+  # desktop's is a real difference.
+  def test_a_phone_whose_gems_versions_differ_from_its_desktops_is_a_difference
     description = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) +PRISM"
     reference = { "RUBY_DESCRIPTION" => "#{description} [arm64-darwin25]", "gems" => ["json 3.0.2 (default)"] }
     app = { "RUBY_DESCRIPTION" => "#{description} [arm64-darwin]", "gems" => ["json 3.2.0 (default)"] }

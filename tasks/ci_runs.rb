@@ -81,16 +81,20 @@ class CIRuns
   # with +skipped+, a success or skipped. Raises NotGreen naming the
   # newest run and what is wrong with it when no run is green.
   def green(commit, skipped: true)
-    runs = all("actions/workflows/#{WORKFLOW}/runs", "workflow_runs", head_sha: commit)
-    runs = runs.select { |run| EVENTS.include?(run.fetch("event")) }
+    runs = runs_of(commit)
     raise NotGreen, "#{commit} has no run of #{WORKFLOW} on a push or a dispatch: #{NO_RUN}" if runs.empty?
 
-    runs = runs.sort_by { |run| -run.fetch("id") }
     found = runs.find { |run| problems(run, skipped:).empty? }
     return found.fetch("id") if found
 
     newest = runs.first
     raise NotGreen, "CI run #{newest.fetch('html_url')} of #{commit} is not green: #{problems(newest, skipped:).join('; ')}"
+  end
+
+  # The runs of ci.yml on a push or a dispatch of +commit+, newest first.
+  private def runs_of(commit)
+    runs = all("actions/workflows/#{WORKFLOW}/runs", "workflow_runs", head_sha: commit)
+    runs.select { |run| EVENTS.include?(run.fetch("event")) }.sort_by { |run| -run.fetch("id") }
   end
 
   # What keeps +run+ from counting: that it has not finished, and each

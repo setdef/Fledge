@@ -579,8 +579,10 @@
 #                        Runtimes downloaded from Fledge's GitHub
 #                        Release for this version (or from
 #                        FLEDGE_RUNTIME_MIRROR), each checked
-#                        against the SHA-256 this Fledge pins for it,
-#                        in the cache too. A runtime's
+#                        against the SHA-256 the release's
+#                        SHA256SUMS lists for it, in the cache too,
+#                        and in vVERSION/SHA256SUMS that file, read
+#                        from GitHub. A runtime's
 #                        tools/ (rcedit and NSIS on Windows, AppImage's
 #                        runtime on Linux) never ships in an app.
 #     ~/.cache/fledge/gems/
@@ -596,23 +598,23 @@
 #     FLEDGE_RUNTIME_DIR Take runtimes from this folder of
 #                        fledge-runtime-VERSION-PLATFORM.tar.gz files,
 #                        and never download them. Each is checked
-#                        against the SHA-256 this Fledge pins, and one
-#                        that does not match fails the build; one this
-#                        Fledge pins nothing for is used, and the build
-#                        says it is unchecked.
+#                        against the SHA-256 the release's SHA256SUMS
+#                        lists, and one that does not match fails the
+#                        build.
 #     FLEDGE_RUNTIME_DIR_UNCHECKED
 #                        Set to any value but an empty one, 0, false, f,
 #                        no, or n, in any case, to use a runtime from
-#                        FLEDGE_RUNTIME_DIR that does not match its
-#                        pin, such as one you built with rake runtime.
-#                        The build says it is unchecked.
+#                        FLEDGE_RUNTIME_DIR without checking it, such
+#                        as one you built with rake runtime. The build
+#                        says it is unchecked.
 #     FLEDGE_RUNTIME_MIRROR
 #                        Download runtimes from this server instead
 #                        of Fledge's GitHub Release, as
 #                        MIRROR/vVERSION/NAME, the release's own
 #                        paths. Every file is checked against the
-#                        SHA-256 this Fledge pins, and a file the
-#                        mirror lacks fails the build.
+#                        release's SHA256SUMS, which fledge still
+#                        reads from GitHub, and a file the mirror
+#                        lacks fails the build.
 #     FLEDGE_SIGN_COMMAND
 #                        On Windows, the COMMAND of --sign-command for
 #                        a build whose command line gives neither

@@ -40,7 +40,7 @@ module GemAppBuild
     out = StringIO.new
     err = StringIO.new
     env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
-    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), pins: FakeRuntime.pins(@runtimes),
+    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums: FakeRuntime.sums(@runtimes),
       gemspec_loads: NO_GEMSPEC_LOADS)
     status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]

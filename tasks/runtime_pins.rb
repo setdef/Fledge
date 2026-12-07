@@ -21,7 +21,7 @@ module RuntimePins
   # +folder+ (or in the folders inside it, one per artifact) to +to+,
   # one sha256sum line each, sorted by name. Raises Mismatch, and writes
   # nothing, unless the assets are exactly RuntimeBuilder.release_assets.
-  def self.write(folder, to: Fledge::Runtimes::PINS, version: Fledge::VERSION)
+  def self.write(folder, to: File.expand_path("../lib/fledge/SHA256SUMS", __dir__), version: Fledge::VERSION)
     found = Dir.glob("**/*", base: folder).select { |path| File.file?(File.join(folder, path)) }
     by_name = found.to_h { |path| [File.basename(path), File.join(folder, path)] }
     check(by_name.keys, RuntimeBuilder.release_assets(version:))

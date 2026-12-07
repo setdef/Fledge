@@ -22,10 +22,10 @@ module BuildFromHelpers
     FileUtils.rm_rf(@dir)
   end
 
-  def build(*argv, host: LINUX, env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, pins: FakeRuntime.pins(env.fetch("FLEDGE_RUNTIME_DIR", @runtimes)))
+  def build(*argv, host: LINUX, env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, sums: FakeRuntime.sums(env.fetch("FLEDGE_RUNTIME_DIR", @runtimes)))
     out = StringIO.new
     err = StringIO.new
-    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), pins:,
+    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums:,
       gemspec_loads: NO_GEMSPEC_LOADS)
     status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]

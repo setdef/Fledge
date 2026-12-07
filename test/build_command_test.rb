@@ -19,11 +19,11 @@ class BuildCommandTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def build(*argv, host: Gem::Platform.new("x86_64-linux"), env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, ruby: RUBY_VERSION, pins: nil)
+  def build(*argv, host: Gem::Platform.new("x86_64-linux"), env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, ruby: RUBY_VERSION, sums: nil)
     out = StringIO.new
     err = StringIO.new
-    pins ||= FakeRuntime.pins(@runtimes)
-    status = Dir.chdir(@dir) { Fledge::CLI::Build.new(out:, err:, env:, host:, ruby:, pins:).call(argv) }
+    sums ||= FakeRuntime.sums(@runtimes)
+    status = Dir.chdir(@dir) { Fledge::CLI::Build.new(out:, err:, env:, host:, ruby:, sums:).call(argv) }
     [out.string, err.string, status]
   end
 
@@ -159,7 +159,7 @@ class BuildCommandTest < Minitest::Test
     out = StringIO.new
     status = Dir.chdir(@app) do
       Fledge::CLI::Build.new(out:, err: StringIO.new, env: { "FLEDGE_RUNTIME_DIR" => @runtimes },
-        host: Gem::Platform.new("x86_64-linux"), pins: FakeRuntime.pins(@runtimes)).call(["-o", "../dist"])
+        host: Gem::Platform.new("x86_64-linux"), sums: FakeRuntime.sums(@runtimes)).call(["-o", "../dist"])
     end
 
     assert_equal 0, status
@@ -267,27 +267,28 @@ class BuildCommandTest < Minitest::Test
   # A copy of a release in FLEDGE_RUNTIME_DIR that is not the release's
   # stops the build before anything is written; one you say you built
   # yourself builds, and standard error says it was not checked.
-  def test_a_runtime_in_the_folder_that_does_not_match_its_pin_fails_unless_you_say_you_built_it
-    pins = FakeRuntime.pins(@runtimes)
+  def test_a_runtime_in_the_folder_that_does_not_match_the_release_fails_unless_you_say_you_built_it
+    sums = FakeRuntime.sums(@runtimes)
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::Platform.find("x86_64-linux")))
     pinned = Digest::SHA256.file(runtime).hexdigest
     File.binwrite(runtime, File.binread(runtime)[0, 200])
 
-    out, err, status = build("hello", pins:)
+    out, err, status = build("hello", sums:)
 
     assert_equal [1, ""], [status, out]
     assert_equal "fledge build: FLEDGE_RUNTIME_DIR is #{@runtimes}, whose #{File.basename(runtime)} has SHA-256 " \
-      "#{Digest::SHA256.file(runtime).hexdigest}, but Fledge #{Fledge::VERSION} pins #{pinned} for it. Copy it again " \
+      "#{Digest::SHA256.file(runtime).hexdigest}, but the v#{Fledge::VERSION} release's SHA256SUMS lists #{pinned} for it. " \
+      "Copy it again " \
       "from the v#{Fledge::VERSION} release, or, if you built it yourself (rake runtime), set " \
       "FLEDGE_RUNTIME_DIR_UNCHECKED=1 to use it unchecked.\n", err
     refute_path_exists File.join(@dir, "dist")
 
     FakeRuntime.write(@runtimes, Fledge::Platform.find("x86_64-linux"), extra: [Fledge::Entry.file("built-here", "")])
-    out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, pins:)
+    out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, sums:)
 
     assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n"], [status, out]
-    assert_equal "#{File.basename(runtime)} in FLEDGE_RUNTIME_DIR (#{@runtimes}) does not match the SHA-256 Fledge " \
-      "#{Fledge::VERSION} pins for it; FLEDGE_RUNTIME_DIR_UNCHECKED is set, so it is used unchecked\n", err
+    assert_equal "#{File.basename(runtime)} in FLEDGE_RUNTIME_DIR (#{@runtimes}) is used unchecked, " \
+      "since FLEDGE_RUNTIME_DIR_UNCHECKED is set\n", err
   end
 
   # A windowed app's installer is printed after its archive.
@@ -310,7 +311,7 @@ class BuildCommandTest < Minitest::Test
 
     Dir.chdir(@dir) do
       Fledge::CLI::Build.new(out: StringIO.new, err: StringIO.new, env: { "FLEDGE_RUNTIME_DIR" => @runtimes },
-        pins: FakeRuntime.pins(@runtimes)).call(argv)
+        sums: FakeRuntime.sums(@runtimes)).call(argv)
     end
 
     assert_equal %w[-o dist hello], argv

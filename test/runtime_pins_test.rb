@@ -57,7 +57,7 @@ class RuntimePinsTest < Minitest::Test
   # pins until the next, whose release.yml checks the pins are exactly
   # its assets.
   def test_the_shipped_pins_name_assets_of_one_release
-    names = File.readlines(Fledge::Runtimes::PINS, chomp: true).map { |line| line.split("  ", 2).last }
+    names = File.readlines(File.expand_path("../lib/fledge/SHA256SUMS", __dir__), chomp: true).map { |line| line.split("  ", 2).last }
     version = names.first.to_s[/\Afledge-runtime-(.+?)-(?:aarch64|x86_64|arm64|x64|ios|android)/, 1]
 
     assert_empty names - RuntimeBuilder.release_assets(version:)

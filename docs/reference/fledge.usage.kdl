@@ -67,7 +67,7 @@ config {
             says on standard error that it went unchecked.
             """
     }
-    prop "runtime.unchecked" type="bool" default=#false help="Use a runtime from runtime.dir whose SHA-256 differs from the pin" {
+    prop "runtime.unchecked" type="bool" default=#false help="Use a runtime from runtime.dir without checking its SHA-256" {
         env "FLEDGE_RUNTIME_DIR_UNCHECKED"
         long_help """
             For a runtime you built yourself from Fledge's source. Any value but an empty one,

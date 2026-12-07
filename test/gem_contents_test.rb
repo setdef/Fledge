@@ -14,7 +14,6 @@ class GemContentsTest < Minitest::Test
   # Each file the code reads from beside itself, by the constant that
   # holds its path, and for a folder every file git tracks in it.
   READ_BESIDE_THE_CODE = [
-    Fledge::Runtimes::PINS,
     Fledge::Linkage::WINDOWS_DLLS,
     Fledge::MacSigning::ENTITLEMENTS,
     Fledge::MobileProject::TEMPLATES,
@@ -68,7 +67,6 @@ class GemContentsTest < Minitest::Test
       %(lib/fledge/mobile_project.rb: TEMPLATES = File.join(File.dirname(__FILE__), "templates")),
       %(lib/fledge/native_build.rb: BINDGEN = File.join(File.dirname(__FILE__), "native_build", "bindgen.rb")),
       %(lib/fledge/native_build.rb: MSYS2 = File.join(File.dirname(__FILE__), "native_build", "msys2.rb")),
-      %(lib/fledge/runtimes.rb: PINS = File.join(File.dirname(__FILE__), "SHA256SUMS")),
     ], readers.sort
   end
 end

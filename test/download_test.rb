@@ -128,6 +128,21 @@ class DownloadTest < Minitest::Test
     assert_equal ["/hop", "/file"], @server.requests
   end
 
+  # A read asks again as #save does, when it is given waits, and only
+  # for what a moment may cure.
+  def test_a_read_that_fails_for_a_moment_is_asked_again_when_given_waits
+    answers = [[503, {}, "down"], [200, {}, "sums"]]
+    server = LoopbackServer.new("/sums" => -> { answers.shift }, "/gone" => [404, {}, ""])
+    log = StringIO.new
+
+    assert_equal "sums", Fledge::Download.read(server.url("/sums"), waits: [0], log:)
+    assert_equal "could not download #{server.url('/sums')}: 503 X; trying again in 0 seconds (2 of 2)\n", log.string
+    assert_raises(Fledge::Download::Missing) { Fledge::Download.read(server.url("/gone"), waits: [0]) }
+    assert_equal ["/sums", "/sums", "/gone"], server.requests
+  ensure
+    server&.stop
+  end
+
   def test_redirect_loops_end
     error = assert_raises(Fledge::Error) { Fledge::Download.read(@server.url("/loop")) }
 

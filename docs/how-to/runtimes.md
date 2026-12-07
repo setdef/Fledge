@@ -54,7 +54,7 @@ A mirror that lacks the file, or serves other bytes, fails the build. fledge nev
 
 ## A runtime you built yourself
 
-A runtime built from Fledge's source has a SHA-256 no release pins. Put it in `FLEDGE_RUNTIME_DIR`, and tell fledge to use it unchecked:
+A runtime built from Fledge's source has a SHA-256 no release lists. Put it in `FLEDGE_RUNTIME_DIR`, and tell fledge to use it unchecked:
 
 <!-- SPDX-SnippetBegin -->
 <!--

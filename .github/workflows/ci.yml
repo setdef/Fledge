@@ -533,6 +533,18 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: runtime-downloads-${{ matrix.platform }}-files-
 
+      # The Ruby the iOS runtime's build compiled, named for the digest of
+      # its inputs (RuntimeBuilder::BuiltRuby): the newest set saved for
+      # this platform, from which the build unpacks the Ruby whose inputs
+      # it has, and compiles any other. The job's last steps save what it
+      # holds. Android's Ruby is compiled every time.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.platform == 'ios'
+        id: rubies
+        with:
+          path: ~/.cache/fledge/rubies
+          key: built-rubies-${{ matrix.platform }}-files-
+
       # The Gradle dependencies the gradle-dependencies job cached, which
       # the AAR project's build reads, offline.
       - uses: ./.github/actions/gradle-dependencies
@@ -557,6 +569,21 @@ jobs:
         with:
           path: ~/.cache/fledge/downloads
           key: runtime-downloads-${{ matrix.platform }}-files-${{ steps.downloads-key.outputs.files }}
+
+      # The Ruby kept, saved under the digest of its name, which holds its
+      # inputs' digest, and of its record of the archive's SHA-256, unless
+      # that is the set restored. A Ruby compiled in a job that fails later
+      # is as good as one in a job that passes.
+      - name: Key the built Rubies by the files they are
+        if: ${{ !cancelled() && steps.rubies.outcome == 'success' }}
+        id: rubies-key
+        run: echo "files=$(ruby .github/scripts/built_rubies_key.rb)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.platform, steps.rubies-key.outputs.files) }}
+        with:
+          path: ~/.cache/fledge/rubies
+          key: built-rubies-${{ matrix.platform }}-files-${{ steps.rubies-key.outputs.files }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

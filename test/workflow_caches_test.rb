@@ -101,8 +101,9 @@ class WorkflowCachesTest < Minitest::Test
   # restored by their platform's prefix, the newest set saved under it,
   # and saved under that prefix and the digest of their names and records, which the
   # script prints, only when that is not the key restored: in ci.yml's
-  # Runtime jobs (the Mac's and the others'), and in runtime-proof.yml's, which builds x86_64-linux's
-  # in the same image and so shares its set.
+  # Runtime jobs (the Mac's, the others', and the phones', whose Android
+  # leg restores nothing), and in runtime-proof.yml's, which builds
+  # x86_64-linux's in the same image and so shares its set.
   def test_built_rubies_are_restored_by_prefix_and_saved_under_what_they_are
     jobs = workflows.flat_map do |name, workflow|
       workflow.fetch("jobs").filter_map do |id, job|
@@ -111,7 +112,7 @@ class WorkflowCachesTest < Minitest::Test
       end
     end
 
-    assert_equal 3, jobs.size, jobs.map(&:first).inspect
+    assert_equal 5, jobs.size, jobs.map(&:first).inspect
     jobs.each do |where, (restore, save), job|
       prefix = restore.dig("with", "key")
 
@@ -129,6 +130,20 @@ class WorkflowCachesTest < Minitest::Test
 
       assert_equal keyer_if, keyer["if"], "#{where} keys its Rubies"
       assert_equal save_if, save["if"], "#{where} saves its Rubies"
+    end
+  end
+
+  # The phones' Runtime jobs share their steps, and only iOS's Ruby is
+  # kept: the restore step asks for its platform, so that the keying and
+  # saving that follow it have nothing to do for Android's.
+  def test_only_the_ios_runtime_restores_a_kept_ruby_among_the_phones
+    jobs = workflows.fetch("ci.yml").fetch("jobs").slice("runtime-mobile-ios", "runtime-mobile-android")
+
+    assert_equal 2, jobs.size
+    jobs.each do |id, job|
+      restore = job.fetch("steps").find { |step| step["id"] == "rubies" }
+
+      assert_equal "matrix.platform == 'ios'", restore["if"], id
     end
   end
 

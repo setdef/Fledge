@@ -117,6 +117,46 @@ class CIRunsTest < Minitest::Test
     end
   end
 
+  # A tag Cutter's release job makes in a run of ci.yml starts release.yml
+  # while that run is still going: the run's own release job is what
+  # publishes the release, so the commit's run is the one release.yml
+  # leaves it to.
+  def test_names_the_run_that_has_not_finished_when_none_is_green
+    with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Gate", nil, status: "in_progress")] }) do |_, runs|
+      assert_equal 7, runs.pending(SHA)
+    end
+  end
+
+  def test_names_no_run_when_the_commit_has_none
+    with_api(runs: [], jobs: {}) do |_, runs|
+      assert_nil runs.pending(SHA)
+    end
+  end
+
+  # A run started again, or by hand, beside a run that passed leaves the
+  # commit released by hand as it was: the green run is what release.yml
+  # publishes.
+  def test_names_no_run_when_one_is_green_beside_one_that_has_not_finished
+    with_api(runs: [a_run(9, status: "queued", conclusion: nil), a_run(7)], jobs: { 7 => [a_job("Gate")] }) do |_, runs|
+      assert_nil runs.pending(SHA)
+    end
+  end
+
+  # release.yml takes only a run in which every job passed, so a skipped
+  # job doesn't make a run the green one.
+  def test_a_run_with_a_skipped_job_is_not_green_for_the_release
+    jobs = { 7 => [a_job("Gate"), a_job("Install the release", "skipped")] }
+    with_api(runs: [a_run(9, status: "in_progress", conclusion: nil), a_run(7)], jobs:) do |_, runs|
+      assert_equal 9, runs.pending(SHA)
+    end
+  end
+
+  def test_names_no_run_when_every_run_has_finished_and_none_is_green
+    with_api(runs: [a_run(7, conclusion: "failure")], jobs: { 7 => [a_job("Gate", "failure")] }) do |_, runs|
+      assert_nil runs.pending(SHA)
+    end
+  end
+
   def test_says_what_the_api_answered_when_it_refuses
     server = LoopbackServer.new
     runs = CIRuns.new(repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0)

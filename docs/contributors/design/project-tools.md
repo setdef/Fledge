@@ -29,7 +29,7 @@
 | File | Role |
 | - | - |
 | `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit |
-| `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
+| `ci_runs.rb`, `github_api.rb` | find a commit's green run, or its run that has not finished, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
 | each scheduled workflow's `keepalive` job | enables its own workflow again whenever its schedule starts it, with [liskin/gh-workflow-keepalive](https://github.com/liskin/gh-workflow-keepalive) pinned by commit; the action's README says this keeps GitHub from disabling a scheduled workflow for a repository's inactivity |
 

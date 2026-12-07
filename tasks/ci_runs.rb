@@ -24,11 +24,18 @@ require "uri"
 # files a release publishes, in which every job passed, so both take the
 # same one.
 #
-#   ruby tasks/ci_runs.rb green COMMIT [--every-job]
+# A tag that Cutter's release job makes starts release.yml while the run
+# that made it is still going, and that run's release job publishes the
+# release, so release.yml first asks which run of the commit has not
+# finished.
 #
-# prints the run's ID, or fails saying which run is not green and why.
-# It reads GITHUB_REPOSITORY, GITHUB_API_URL, and GH_TOKEN or
-# GITHUB_TOKEN, as a workflow's steps have them.
+#   ruby tasks/ci_runs.rb green COMMIT [--every-job]
+#   ruby tasks/ci_runs.rb pending COMMIT
+#
+# green prints the run's ID, or fails saying which run is not green and why.
+# pending prints the ID of the run that has not finished, and nothing when
+# there is none. Both read GITHUB_REPOSITORY, GITHUB_API_URL, and GH_TOKEN
+# or GITHUB_TOKEN, as a workflow's steps have them.
 class CIRuns
   # GitHub's API answered something other than success.
   class Error < StandardError; end
@@ -89,6 +96,16 @@ class CIRuns
 
     newest = runs.first
     raise NotGreen, "CI run #{newest.fetch('html_url')} of #{commit} is not green: #{problems(newest, skipped:).join('; ')}"
+  end
+
+  # The ID of the newest run of ci.yml on a push or a dispatch of +commit+
+  # that has not finished, or nil when one of its runs finished with every
+  # job a success, or every run has finished.
+  def pending(commit)
+    runs = runs_of(commit)
+    return if runs.any? { |run| problems(run, skipped: false).empty? }
+
+    runs.find { |run| run.fetch("status") != "completed" }&.fetch("id")
   end
 
   # The runs of ci.yml on a push or a dispatch of +commit+, newest first.
@@ -159,12 +176,17 @@ end
 
 if $PROGRAM_NAME == __FILE__
   command, commit = ARGV.shift(2)
-  abort "usage: ruby tasks/ci_runs.rb green COMMIT [--every-job]" unless command == "green" && commit
+  abort "usage: ruby tasks/ci_runs.rb green COMMIT [--every-job] | pending COMMIT" unless %w[green pending].include?(command) && commit
   every = ARGV.delete("--every-job")
   token = ENV["GH_TOKEN"] || ENV.fetch("GITHUB_TOKEN")
   runs = CIRuns.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token:, api: ENV.fetch("GITHUB_API_URL", "https://api.github.com"))
   begin
-    puts runs.green(commit, skipped: !every)
+    if command == "pending"
+      pending = runs.pending(commit)
+      puts pending if pending
+    else
+      puts runs.green(commit, skipped: !every)
+    end
   rescue CIRuns::Error => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end

@@ -1,7 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/384e866f012ad1e7eaca9d17eeb85ccf7104005b/schema/cutter.schema.json
 #
-# Cutter's settings, which ci.yml's version and release jobs read
-# (docs/contributors/design/project-tools.md, "Releasing").
+# Cutter's settings, which ci.yml's version and release jobs read.
 #
 # Cutter writes a release's version into each line below, in a commit of
 # its own, before the run of that commit releases it, so that a tag's

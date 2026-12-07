@@ -104,7 +104,7 @@ dist/Greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first line is the slow one. A Fledge runtime is a complete Ruby, built to run from any folder, and fledge downloads it once per platform, checks it against the SHA-256 this Fledge pins for it, and keeps it in `~/.cache/fledge`. Later builds reuse it.
+The first line is the slow one. A Fledge runtime is a complete Ruby, built to run from any folder, and fledge downloads it once per platform, checks its SHA-256, and keeps it in `~/.cache/fledge`. Later builds reuse it.
 
 The last line is the only one on standard output: the path of each file fledge wrote that you would hand to someone. Everything else is on standard error, so a script can read the paths alone.
 

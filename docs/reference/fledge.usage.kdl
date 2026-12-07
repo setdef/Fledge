@@ -62,9 +62,7 @@ config {
             A folder of runtime archives, named as in Fledge's release, such as
             fledge-runtime-0.17.0-x86_64-linux.tar.gz. When it is set, fledge looks for a
             runtime there and nowhere else: it neither downloads nor reads its cache.
-            A runtime there must have the SHA-256 this Fledge pins for it, unless
-            runtime.unchecked is set; one this Fledge pins nothing for is used, and fledge
-            says on standard error that it went unchecked.
+            fledge checks a runtime there against its SHA-256, unless runtime.unchecked is set.
             """
     }
     prop "runtime.unchecked" type="bool" default=#false help="Use a runtime from runtime.dir without checking its SHA-256" {
@@ -79,7 +77,7 @@ config {
         env "FLEDGE_RUNTIME_MIRROR"
         long_help """
             fledge downloads a runtime from MIRROR/v0.17.0/NAME in place of Fledge's release,
-            and checks it against the SHA-256 this Fledge pins. A mirror that lacks the file,
+            and checks its SHA-256. A mirror that lacks the file,
             or serves other bytes, fails the build: fledge never falls back to the release.
             runtime.dir wins over a mirror.
             """
@@ -93,9 +91,9 @@ config {
             git gems in fledge/git. When XDG_CACHE_HOME is unset or empty, fledge uses .cache in your
             home folder, on macOS and Windows as well as Linux.
 
-            fledge uses a runtime or a gem from its cache only when the file's SHA-256 is
-            the one this Fledge pins or the lockfile locks, and downloads it again when it
-            is not. A clone that lacks the commit the lockfile locks is fetched again.
+            fledge uses a runtime or a gem from its cache only when the file's SHA-256 matches
+            its checksum, and downloads it again when it does not. A clone that lacks the
+            commit the lockfile locks is fetched again.
             """
     }
     prop "sign.command" type="string" help="The Windows signing command to use when the build gives none" {

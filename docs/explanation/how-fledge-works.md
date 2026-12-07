@@ -37,7 +37,7 @@ A phone is the exception, because it builds nothing itself: Fledge writes the ph
 
 ## Runtimes come from Fledge's release
 
-Fledge's CI builds each platform's runtime, checks what it holds against Fledge's license policy, and publishes it with each release. Each version of the `fledge` gem pins the SHA-256 of its release's runtimes, and `fledge build` downloads the one it needs once, checks it against that pin, and caches it. So every app built with one version of Fledge carries the same runtime, byte for byte, and you need no toolchain to build a Ruby.
+Fledge's CI builds each platform's runtime, checks what it holds against Fledge's license policy, and publishes it with each release. `fledge build` downloads the one it needs once, checks its SHA-256, and caches it. So every app built with one version of Fledge carries the same runtime, byte for byte, and you need no toolchain to build a Ruby.
 
 Fledge builds its runtimes to a license policy: no GPL code, and LGPL libraries only as separate files a person may replace, with their source published beside the runtime. Each app carries the runtime's notices. Your gems are yours to choose, and their licenses yours to comply with: Fledge judges no gem by its license.
 

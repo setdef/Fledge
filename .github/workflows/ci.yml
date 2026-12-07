@@ -4013,10 +4013,9 @@ jobs:
             platform: aarch64-mingw-ucrt
     steps: *replace-gmp-steps
 
-  # Releasing, with setdef/Cutter's workflows (docs/contributors/design/
-  # project-tools.md, "Releasing"). A run for trunk whose every other job
-  # passed releases its commit when CHANGELOG.md lists something new since
-  # the last release: Cutter tags the commit, publishes the files this run
+  # Releasing, with setdef/Cutter's workflows. A run for trunk whose every
+  # other job passed releases its commit when CHANGELOG.md lists something
+  # new since the last release: Cutter tags the commit, publishes the files this run
   # built and tested, with a SHA256SUMS of them, and dates the changelog
   # on trunk. A run whose commit doesn't state that version in the files
   # .config/cutter.yml lists releases nothing: Cutter writes the version

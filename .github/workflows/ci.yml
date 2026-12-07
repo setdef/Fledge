@@ -4104,6 +4104,18 @@ jobs:
   # test/workflow_release_test.rb keeps this list whole. !cancelled()
   # starts it after a job failed, so that Cutter says why it holds the
   # release, where GitHub would skip it with no word.
+  #
+  # GitHub refuses the run's token a tag at a commit whose workflow files
+  # differ from those on trunk's tip, and a run of this file takes hours,
+  # in which a push to trunk can change a workflow file: Cutter then
+  # releases nothing from the commit. The GitHub App that cut.yml and
+  # build-cop.yml mint tokens from tags it instead. The App's ID is a
+  # repository variable, since a job that calls a workflow can't read a
+  # secret for an input, and its key is a secret of the environment
+  # release, which only runs for trunk may use: a run for another ref
+  # names no environment, and Cutter previews nothing there. The App's
+  # tag starts release.yml, which leaves the tag to this run (its cutter
+  # job finds the run still going).
   release:
     needs: [
       gate, changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android,
@@ -4134,6 +4146,10 @@ jobs:
       issues: write
     with:
       artifact: release-files
+      app-id: ${{ vars.RELEASE_APP_ID }}
+      app-environment: ${{ github.ref == 'refs/heads/trunk' && 'release' || '' }}
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # After Cutter publishes a release, installed.yml installs Fledge from
   # its tag on a fresh runner of each platform and builds apps with the

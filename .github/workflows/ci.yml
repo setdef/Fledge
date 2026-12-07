@@ -1484,7 +1484,8 @@ jobs:
   # ruby/spec on stock Ruby and in a built app (ruby-spec.yml): on every
   # push for x86_64-linux and arm64-darwin and in phone apps in the iOS
   # Simulator and on Android emulators, and on a release commit for all
-  # seven desktop platforms too, which also run every night.
+  # seven desktop platforms too, which also run every night. A proven run's
+  # jobs start and skip every step.
   ruby-spec:
     name: ruby/spec
     needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android, gradle-dependencies]

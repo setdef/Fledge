@@ -12,6 +12,11 @@
 # on trunk with a green run of ci.yml. A desktop run costs about 3 to 4 minutes on
 # Linux and macOS and 12 to 16 on Windows (experiment/ruby-spec, run
 # 41776558621).
+#
+# A call with proven set (ci.yml's run of a version commit whose parent's
+# run passed) does none of this: each job starts, takes a Linux runner,
+# and skips every step, since Cutter counts a skipped job as one that
+# didn't pass.
 
 name: ruby/spec
 

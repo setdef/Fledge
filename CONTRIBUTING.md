@@ -64,21 +64,25 @@ For example: `fix(runtime): ask only a live pipe how much output is pending`, or
 
 ## Writing things down
 
-| Axis | As it is | As it will be |
-| - | - | - |
-| Requirements: what the software does for its users | User documentation† | Issues |
-| Contract: what a caller can rely on | Doc comments; the changelog, for changes over time | Issues |
-| Architecture: the few decisions the structure rests on | Accepted ADRs | Proposed ADRs |
-| Design: how each part works, and why | Design documents | Nowhere |
-| Behavior: what the code does | Tests | Nowhere |
-| Facts that constrain the design | The design document or ADR they constrain; until that exists, the issue whose work they constrain | Nowhere |
+This is an exclusive list. If it isn't here, it doesn't go into the repository.
+
+| Axis | As it was | As it is | As it will be |
+| - | - | - | - |
+| Requirements: what the software does for its users | Git history | User documentation† | Issues |
+| Contract: what a caller can rely on | Git history; the changelog, for changes over time | RDoc comments | Issues |
+| Architecture: the few decisions the structure rests on | Git history | Accepted ADRs | Proposed ADRs |
+| Design: how each part works, and why | Git history | Design documents | Nowhere |
+| Behavior: what the code does | Git history | Tests | Nowhere |
+| Facts that constrain the design | Git history | Code comments; documents for contributors (e.g. ADRs, design documents), subject to the bullets below | The issue whose work they constrain |
 
 - **Decide a design at the last responsible moment,** while building it, with the facts in hand, then record it as it is. Never write a design, or a behavior, ahead of the code, in an issue or anywhere else.
 - **A design document explains a part to the people who change it:** its concepts, how its pieces fit, why it is shaped this way, its traps, and what it deliberately doesn't do. It doesn't restate the code: no fields, option types, step-by-step restatements of the code, or private call graphs.
 - **Change a design document when a design decision changes,** never because behavior did. The two vary independently.
-- **A doc comment describes the contract from the caller's side,** never how the code does the work inside.
+- **Documentation for contributors must not re-state** the code, tests, RDoc comments, or code comments. If anybody who knows the language, libraries, and framework who reads the code, tests, and comments is confused or is curious (without the ability to answer their curiosity) or thinks another alternative is better (even when the maintainer knows it's worse), the contributor docs should assuage them. If they are instead bored because they've seen it before, the contributor docs should not include that information. This includes but is not limited to design documents.
+- **Documents for contributors other than ADRs must only hold** information that can't live in a single place nearer the code, such as a code comment. Non-exhaustive examples include explanations of the interaction between multiple files, or information that is about something other than code or API contracts.
+- **An RDoc comment describes the contract from the caller's side,** never how the code does the work inside.
 - **Check a fact at its source before anything rests on it,** on the platform it's about. A decision that rests on an unchecked fact waits.
-- **Record a fact found before its design exists as a fact, not a decision:** what was spiked or checked, how, on which platform and version, and the result. It waits in the issue whose work it constrains. When the design or architecture is decided, the relevant facts go in that design document or ADR.
+- **Record a fact found before its design exists as a fact, not a decision:** what was spiked or checked, how, on which platform and version, and the result. It waits in the issue whose work it constrains. The relevant facts go where the table above puts them.
 - **Issues may represent proposed or accepted** requirements or contracts, and an issue that doesn't specify which can't be assumed to have already been accepted or denied.
 - **`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).** It lists only what changes for the people who use the project: new commands, flags, and public APIs; behavior they can observe; deprecations; removals; and breaking changes. Write each entry for them, never as a restatement of a diff or a commit message. Tests, documentation, refactorings, examples, tooling, CI, and style changes stay out. New entries go under Unreleased, which covers the time since the last tag, so a commit that undoes an earlier unreleased change removes its entry. Once a release's section is dated, never edit it.
 - † **In a project being built under README-Driven Development,** the user documentation is written ahead of the code, as its requirements. Everywhere else, it describes only what the software does today.

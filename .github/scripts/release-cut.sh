@@ -13,11 +13,13 @@
 # branch: COMMIT must have a run of ci.yml that passed on every job. It
 # writes the release commit (tasks/release_commit.rb, the version by
 # releases.md's rule, and rake licensing), pushes it to the branch
-# release-next, which only this script writes, starts a full run of
-# ci.yml there, and installed.yml on COMMIT against the last release.
-# wait: waits for both. pin: writes the pin commit from the release
-# commit's run (rake runtime:pin), pushes it to the branch, and starts
-# and waits for its short run. tag: tags the pin commit and pushes the
+# release-next, which only this script writes, and starts a full run of
+# ci.yml there. wait: waits for it. pin: writes the pin commit from the
+# release commit's run (rake runtime:pin), pushes it to the branch, and
+# starts and waits for its short run and for installed.yml on the pin
+# commit, which installs the Fledge the tag will name and builds with
+# the runtimes that run built, served in place of the release that
+# doesn't exist yet. tag: tags the pin commit and pushes the
 # tag, which starts release.yml by itself, and waits for that run,
 # writing version and pin to GITHUB_OUTPUT for release-record.sh. clean:
 # deletes the branch. Nothing is pushed to trunk.
@@ -121,21 +123,16 @@ EOF
     exit 0
   fi
   save commit "$commit"
-  save last "$last"
   save version "$version"
   save release "$release"
   push --force "HEAD:refs/heads/$branch"
   start ci.yml "$release"
   ci=$run
   save ci "$ci"
-  start installed.yml "$release" -f tag="v$last" -f commit="$commit"
-  installed=$run
-  save installed "$installed"
   ;;
 
 wait)
   wait_for "$ci" "the release commit's CI"
-  wait_for "$installed" "installed.yml on $commit"
   ;;
 
 pin)
@@ -153,7 +150,11 @@ EOF
   save pin "$pin"
   push --force "HEAD:refs/heads/$branch"
   start ci.yml "$pin"
-  wait_for "$run" "the pin commit's short CI"
+  short=$run
+  start installed.yml "$pin" -f tag="v$version" -f commit="$pin" -f runtimes="$ci"
+  installed=$run
+  wait_for "$short" "the pin commit's short CI"
+  wait_for "$installed" "installed.yml on $pin"
   if [ "$stop" = tag ]; then
     say "Stopped as asked before the tag: v$version would go on $pin."
   fi

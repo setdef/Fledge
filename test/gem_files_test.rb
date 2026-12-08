@@ -182,6 +182,25 @@ class GemFilesTest < Minitest::Test
     end
   end
 
+  # A git gem builds in a copy of the whole checkout, as Bundler keeps it,
+  # since its build may need the repository's other files; git's own are
+  # left out.
+  def test_a_checked_out_gems_copy_holds_its_whole_checkout_but_git
+    checkout = File.join(@dir, "repository")
+    write(File.join(checkout, "gems/alpha"), files: ["lib/alpha.rb"])
+    FileUtils.mkdir_p(File.join(checkout, ".git"))
+    File.write(File.join(checkout, ".git/HEAD"), "ref: refs/heads/trunk\n")
+    File.write(File.join(checkout, "shared.h"), "// shared\n")
+    gem = Fledge::GitGem.new(name: "alpha", version: "1.0", uri: "https://example.com/alpha.git", revision: "a" * 40,
+      glob: "gems/*/*.gemspec", ref: nil, submodules: false)
+
+    copy = Fledge::GitPackage.new(gem, checkout).copy_to(File.join(@dir, "copy"))
+
+    assert_equal "// shared\n", File.read(File.join(copy, "shared.h"))
+    assert_path_exists File.join(copy, "gems/alpha/lib/alpha.rb")
+    refute_path_exists File.join(copy, ".git")
+  end
+
   def test_a_library_asked_for_that_the_folder_does_not_hold_is_left_out
     assert_empty Fledge::GemFiles.library_entries(Fledge::GemFolder.new(@dir), ["tmp/lib/libgone.so.1"])
   end

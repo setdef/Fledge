@@ -52,6 +52,24 @@ class GemFolderTest < Minitest::Test
     assert_equal "# alpha\n", folder.entries(["lib/alpha.rb"]).last.content
   end
 
+  # A build compiles a gem in a copy of its folder, which holds no git
+  # files and no folder a build's output tag marks, and keeps each file's
+  # time, so that what the build changed is told by its time.
+  def test_a_copy_holds_the_folder_less_git_and_tagged_output_with_its_times
+    Fledge::CacheTag.make_folder(File.join(@dir, "dist"))
+    write("dist/old.tar.gz", "an earlier build's")
+    File.utime(Time.at(1_000_000_000), Time.at(1_000_000_000), File.join(@dir, "lib/alpha.rb"))
+
+    copy = Fledge::GemFolder.new(@dir).copy_to(File.join(@dir, "..", "#{File.basename(@dir)}-copy"))
+
+    assert_equal ["lib", "lib/alpha.rb", "lib/latest.rb", "vendor", "vendor/engine", "vendor/engine/engine.h"],
+      Dir.glob("**/*", File::FNM_DOTMATCH, base: copy).reject { |path| File.basename(path) == "." }.sort
+    assert_equal "alpha.rb", File.readlink(File.join(copy, "lib/latest.rb"))
+    assert_equal Time.at(1_000_000_000), File.mtime(File.join(copy, "lib/alpha.rb"))
+  ensure
+    FileUtils.rm_rf(copy) if copy
+  end
+
   def test_a_link_to_a_file_outside_the_folder_is_not_loadable_from_it
     outside = File.join(@dir, "..", "#{File.basename(@dir)}-outside.so")
     File.binwrite(outside, "outside")

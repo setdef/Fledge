@@ -5,7 +5,7 @@
 # BUNDLER_VERSION names for a Ruby it starts: under bundle exec, the
 # Bundler that wrote Gemfile.lock, and so in the built app. Pass
 # a number to exit with it, as examples/hello does, for Delivery.
-require "concurrent"
+require "glossary"
 
-puts "Bundler #{Bundler::VERSION} set up concurrent-ruby #{Concurrent::VERSION}, and BUNDLER_VERSION is #{ENV.fetch('BUNDLER_VERSION')}"
+puts "Bundler #{Bundler::VERSION} set up glossary #{Glossary::VERSION}, and BUNDLER_VERSION is #{ENV.fetch('BUNDLER_VERSION')}"
 exit Integer(ARGV.fetch(0, "0"))

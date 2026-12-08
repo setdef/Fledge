@@ -38,13 +38,13 @@ class TestGemsTest < Minitest::Test
   end
 
   # Every gem the lockfile's CHECKSUMS hold for any platform or for this
-  # computer's, Bundler among them: what any build here can take, the
-  # source build too. A gem from a folder has no checksum, and nothing to
-  # fetch.
+  # computer's: what any build here can take, the source build too. A
+  # gem from a folder has no checksum, and nothing to fetch, and Bundler
+  # comes from where Fledge's setup installed it.
   def test_it_fetches_each_checksummed_gem_built_for_any_platform_or_for_this_ones
     paths = TestGems.new(lockfiles: [lockfile("app", SUMS)], platform: Gem::Platform.new("x86_64-linux"), fetcher: @fetcher).fetch
 
-    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-gnu.gem", "i18n-1.15.2.gem", "bundler-4.0.20.gem"],
+    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-gnu.gem", "i18n-1.15.2.gem"],
       @fetcher.fetched.map(&:file_name)
     assert_equal ["2" * 64, "https://rubygems.org/"], [@fetcher.fetched[1].sha256, @fetcher.fetched[1].remote]
     assert_equal @fetcher.fetched.map { |gem| "/cache/#{gem.file_name}" }, paths
@@ -53,7 +53,7 @@ class TestGemsTest < Minitest::Test
   def test_a_mac_takes_the_build_for_its_processor_whatever_its_darwin_version
     TestGems.new(lockfiles: [lockfile("app", SUMS)], platform: Gem::Platform.new("arm64-darwin-25"), fetcher: @fetcher).fetch
 
-    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-arm64-darwin.gem", "i18n-1.15.2.gem", "bundler-4.0.20.gem"],
+    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-arm64-darwin.gem", "i18n-1.15.2.gem"],
       @fetcher.fetched.map(&:file_name)
   end
 
@@ -63,7 +63,7 @@ class TestGemsTest < Minitest::Test
 
     TestGems.new(lockfiles:, platform: Gem::Platform.new("x86_64-linux-musl"), fetcher: @fetcher).fetch
 
-    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-musl.gem", "i18n-1.15.2.gem", "bundler-4.0.20.gem", "rake-13.4.2.gem"],
+    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-musl.gem", "i18n-1.15.2.gem", "rake-13.4.2.gem"],
       @fetcher.fetched.map(&:file_name)
   end
 
@@ -77,7 +77,7 @@ class TestGemsTest < Minitest::Test
 
     TestGems.new(lockfiles: [path], platform: Gem::Platform.new("x86_64-linux"), fetcher: @fetcher).fetch
 
-    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-gnu.gem", "bundler-4.0.20.gem"], @fetcher.fetched.map(&:file_name)
+    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-gnu.gem"], @fetcher.fetched.map(&:file_name)
   end
 
   # The fixtures it reads by default are those of the builds of

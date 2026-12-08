@@ -1023,7 +1023,7 @@ class BuiltAppTest < Minitest::Test
 
       out, err, status = run_app({ "HOME" => dir, "BUNDLER_VERSION" => "2.1.0" }, program, "4")
 
-      assert_equal ["Bundler 4.0.19 set up concurrent-ruby 1.3.8, and BUNDLER_VERSION is 4.0.19\n", "", 4], [out, err, status.exitstatus]
+      assert_equal ["Bundler 4.0.20 set up glossary 1.0.0, and BUNDLER_VERSION is 4.0.20\n", "", 4], [out, err, status.exitstatus]
     end
   end
 

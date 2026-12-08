@@ -454,4 +454,13 @@ class ParityTest < Minitest::Test
     assert_equal full.specs.find { |spec| spec.name == "my_cool_app" }.dependencies.map(&:name) - ["ledger"],
       without.specs.find { |spec| spec.name == "my_cool_app" }.dependencies.map(&:name)
   end
+
+  # The gem-shaped checks install the Bundler their lockfiles name from
+  # the .gem file Fledge's setup installed it from: the Bundler running
+  # these tests, which Fledge's own Gemfile.lock locks.
+  def test_the_bundler_gem_is_the_one_fledges_bundle_runs
+    path = Parity.bundler_gem
+
+    assert_equal ["bundler-#{Bundler::VERSION}.gem", Bundler::VERSION], [File.basename(path), Gem::Package.new(path).spec.version.to_s]
+  end
 end

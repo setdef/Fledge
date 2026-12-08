@@ -1,11 +1,10 @@
 // The LibUI probe: a window from a third party's GUI gem,
-// which CI builds and runs on each platform LibUI has a
-// library for. On Linux, libui-ng's library links GTK 3,
-// its Pango and Cairo, and GDK, which the desktop provides
-// and no gem carries, so the app names them as the
-// distribution's. On Windows, its DLL needs Microsoft's
-// Visual C++ runtime, which the app carries from the
-// building computer; so CI uploads none of that build
+// which CI builds and runs on Windows. On Linux, libui-ng's
+// library links GTK 3, its Pango and Cairo, and GDK, which
+// the desktop provides and no gem carries, so the app names
+// them as the distribution's. On Windows, its DLL needs
+// Microsoft's Visual C++ runtime, which the app carries from
+// the building computer; so CI uploads none of that build
 // (ci.yml, the x64 Windows leg).
 name LibUIProbe
 kind windowed
@@ -13,9 +12,6 @@ identifier "com.setdef.fledge.LibUIProbe"
 version "1.0.0"
 publisher setdef
 installers
-// The probe's own files, so that deliver-libui.sh on macOS can open one with it
-// through Launch Services and see LibUI still show its window once the
-// launcher has taken the document's Apple event (deliver-libui.sh).
 file-association "LibUI probe report" {
     extensions libuiprobe
 }

@@ -8,9 +8,9 @@
 require_relative "lib/my_cool_app/version"
 
 # test/fixtures/my_cool_app's gemspec
-# without sqlite3, for the gem-shaped parity
-# run on a platform where sqlite3 cannot be
-# installed (Parity::WITHOUT_SQLITE3).
+# without ledger, for the gem-shaped parity
+# run on a platform where CI builds no
+# my_cool_app (Parity::WITHOUT_LEDGER).
 Gem::Specification.new do |spec|
   spec.name = "my_cool_app"
   spec.version = MyCoolApp::VERSION
@@ -18,7 +18,7 @@ Gem::Specification.new do |spec|
   spec.email = ["kerrick@setdef.com"]
 
   spec.summary = "Says hello through a pure-Ruby gem."
-  spec.homepage = "https://github.com/setdef/Fledge/tree/trunk/test/fixtures/my_cool_app_without_sqlite3"
+  spec.homepage = "https://github.com/setdef/Fledge/tree/trunk/test/fixtures/my_cool_app_without_ledger"
   spec.license = "MIT-0"
   spec.required_ruby_version = ">= 4.0.1"
 
@@ -29,6 +29,6 @@ Gem::Specification.new do |spec|
   spec.executables = ["my_cool_app"]
   spec.require_paths = ["lib"]
 
-  # i18n is pure Ruby and depends on concurrent-ruby.
-  spec.add_dependency "i18n", "~> 1.15"
+  # phrasebook is pure Ruby and depends on glossary.
+  spec.add_dependency "phrasebook", "~> 1.0"
 end

@@ -190,9 +190,15 @@ def main_bundle
   identifier.null? ? nil : message.call(identifier, selector.call("UTF8String")).to_s
 end
 
-# What rake prints to say who ran it: the Ruby, and the version of rake
-# that Ruby loaded.
-RAKE_SAYS = "print RbConfig.ruby, 32.chr, Rake::VERSION"
+# The gem command the probe runs, and the constant that holds its gem's
+# version: rake, which every Ruby carries, or, under a bundle that sets up
+# chores, the development gem test/fixtures/my_cool_app locks in its place,
+# chores.
+GEM_COMMAND, GEM_VERSION = Gem.loaded_specs.key?("chores") ? %w[chores Chores::VERSION] : %w[rake Rake::VERSION]
+
+# What the command prints to say who ran it: the Ruby, and the version of
+# its gem that Ruby loaded.
+COMMAND_SAYS = "print RbConfig.ruby, 32.chr, #{GEM_VERSION}"
 
 # What the block's command printed, and whether it succeeded, or what
 # went wrong when it could not start, as on a phone, or RubyGems found no
@@ -230,8 +236,8 @@ end
 # A gem's command run as programs run one: by its name, which PATH
 # finds, through system, backquotes, Open3, and a child Ruby;
 # through ruby -S, which searches PATH itself; and by the file
-# Gem.bin_path names. Each says which Ruby ran it and which rake
-# that Ruby loaded. And ruby by its name, which a gem's command
+# Gem.bin_path names. Each says which Ruby ran it and which version of
+# the command's gem that Ruby loaded. And ruby by its name, which a gem's command
 # runs when no ruby is beside it, and how that child ended. Under
 # bundle exec PATH finds the bundle's commands, and the Ruby they run is
 # the program's own.
@@ -239,12 +245,12 @@ def gem_commands
   require "open3"
   ruby_status = nil
   commands = {
-    "system" => system_says("rake", "--execute", RAKE_SAYS),
-    "backquotes" => says { [`rake --execute "#{RAKE_SAYS}" 2>#{File::NULL}`, $?.success?] },
-    "Open3" => says { Open3.capture2("rake", "--execute", RAKE_SAYS, err: File::NULL).then { |out, status| [out, status.success?] } },
-    "a child Ruby" => child_ruby("print IO.popen(['rake', '--execute', #{RAKE_SAYS.inspect}], err: File::NULL, &:read)"),
-    "ruby -S" => popen_says(RbConfig.ruby, "-S", "rake", "--execute", RAKE_SAYS),
-    "Gem.bin_path" => says { [IO.popen([RbConfig.ruby, Gem.bin_path("rake", "rake"), "--execute", RAKE_SAYS], err: File::NULL, &:read), $?.success?] },
+    "system" => system_says(GEM_COMMAND, "--execute", COMMAND_SAYS),
+    "backquotes" => says { [`#{GEM_COMMAND} --execute "#{COMMAND_SAYS}" 2>#{File::NULL}`, $?.success?] },
+    "Open3" => says { Open3.capture2(GEM_COMMAND, "--execute", COMMAND_SAYS, err: File::NULL).then { |out, status| [out, status.success?] } },
+    "a child Ruby" => child_ruby("print IO.popen([#{GEM_COMMAND.inspect}, '--execute', #{COMMAND_SAYS.inspect}], err: File::NULL, &:read)"),
+    "ruby -S" => popen_says(RbConfig.ruby, "-S", GEM_COMMAND, "--execute", COMMAND_SAYS),
+    "Gem.bin_path" => says { [IO.popen([RbConfig.ruby, Gem.bin_path(GEM_COMMAND, GEM_COMMAND), "--execute", COMMAND_SAYS], err: File::NULL, &:read), $?.success?] },
     "ruby" => says { [IO.popen(["ruby", "-e", "print RbConfig.ruby"], err: File::NULL, &:read), (ruby_status = $?).success?] },
   }
   commands.merge("ruby's status" => ruby_status && ended(ruby_status))

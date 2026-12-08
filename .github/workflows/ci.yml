@@ -1436,9 +1436,9 @@ jobs:
   # into a failure); on Linux with squashfs-tools' mksquashfs, which
   # writes an AppImage's file system, and with GObject
   # introspection, so test/integration/typelib_test.rb builds an app
-  # over ruby-gnome's gems. No sqlite3 gem is built for Ruby 4.1 yet, so the
-  # builds of test/fixtures/my_cool_app and the gem-shaped probe compile it
-  # from source, which the limits below leave room for. The Mac's tests
+  # over ruby-gnome's gems. The builds of test/fixtures/my_cool_app and the
+  # gem-shaped probe compile its ledger from source, as a runtime's Ruby
+  # takes no precompiled build of it. The Mac's tests
   # took 17 and 19 minutes in the runs that passed, and the macOS
   # runner's speed varies: the limit of its tests step is half again
   # what they take, so that a slow runner is not a red job.
@@ -1676,8 +1676,7 @@ jobs:
   # test/integration/built_app_test.rb unpacks hello and my_cool_app
   # with Windows' own Expand-Archive, from the .zip Windows' own tar
   # wrote, and runs Hello.exe and MyCoolApp.exe. As on the other
-  # platforms, sqlite3 compiles from source on Ruby 4.1, which the limits
-  # below leave room for.
+  # platforms, my_cool_app's ledger compiles from source.
   #
   # Each platform's tests run in two shards, two jobs at once on runners
   # of their own: shard 1 runs the tests of BuiltAppTest, which build and
@@ -1810,7 +1809,8 @@ jobs:
       # against RubyInstaller's own ruby.exe running the same main.rb, then
       # both again under code page 437, then the probe as
       # test/fixtures/my_cool_app's program against bundle exec (on ARM64, that
-      # app without the sqlite3 that cannot be installed there). The report
+      # app without its native gem, as the Build job builds no my_cool_app
+      # there). The report
       # lands in the job summary; an unjustified difference fails the job.
       - name: Check parity with ruby main.rb and bundle exec
         if: needs.changes.outputs.proven != 'true' && (matrix.shard == 1)
@@ -1854,8 +1854,9 @@ jobs:
   # probe as a gem-shaped app's program (Parity.gem_probe), which Delivery asks
   # what Bundler.with_original_env and with_unbundled_env give a child; the
   # HTTPS probe (test/fixtures/https), which asks rubygems.org over HTTPS;
-  # test/fixtures/my_cool_app, whose gems come from RubyGems.org, each checked
-  # against its Gemfile.lock's checksum, precompiled for the platform;
+  # test/fixtures/my_cool_app, whose gems, written for the tests, come from
+  # its vendor/cache, each checked against its Gemfile.lock's checksum, one
+  # compiled from source for the platform;
   # test/fixtures/bundled_with, whose Gemfile.lock names a Bundler no runtime
   # ships; test/fixtures/windowed_app, a
   # windowed app with its installer;
@@ -2423,11 +2424,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Windows on ARM64 builds no my_cool_app: sqlite3
-          # publishes no aarch64-mingw-ucrt build and its source does not
-          # configure there, mini_portile2 passing configure clang's name
-          # for the target, so the gem-shaped probe is that app
-          # without sqlite3 (Parity.gem_app). It builds no native_app
+          # Windows on ARM64 builds no my_cool_app, so the gem-shaped
+          # probe is that app without its native gem, ledger
+          # (Parity.gem_app). It builds no native_app
           # either: the job installs no Rust, and ferro-idna's rb-sys would
           # need Rust's aarch64-pc-windows-gnullvm target, which no job of
           # Fledge's has tried; and no nokogiri_app, as on Linux. real_gems,
@@ -2668,7 +2667,7 @@ jobs:
 
   # musl Linux's apps, built in Alpine with Ruby, as a developer
   # on Alpine builds them: hello, the parity and console probes, the
-  # probe as a gem-shaped app's program, my_cool_app, whose sqlite3
+  # probe as a gem-shaped app's program, my_cool_app, whose ledger
   # compiles from source, windowed_app, with its AppImage, programs, Drop,
   # the server example, markdown_to_html, and ffi_libc, whose ffi
   # compiles from source with the libffi it carries, which needs
@@ -3668,7 +3667,7 @@ jobs:
   # glibc floor"), in the oldest systems it admits, each pinned by
   # digest, with no Ruby installed: AlmaLinux 8 (glibc 2.28), Amazon
   # Linux 2023 (2.34), Ubuntu 22.04 (2.35), and Debian 12 (2.36). hello
-  # comes from the Build job; my_cool_app, whose sqlite3 compiles from
+  # comes from the Build job; my_cool_app, whose ledger compiles from
   # source, is built here in manylinux_2_28, as a developer who follows
   # fledge build's warning about a gem compiled on a newer glibc builds
   # it (.github/scripts/glibc-app.sh), so that its floor is the image's;

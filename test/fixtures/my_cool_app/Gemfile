@@ -5,12 +5,16 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-source "https://rubygems.org"
+# Its gems are gems written for Fledge's tests (test/fixtures/gems),
+# which no server serves: their .gem files are in vendor/cache, where
+# bundle install and fledge build look first, and no name server answers
+# for this source's host.
+source "https://gems.fledge.invalid"
 
 gemspec
 
-# A built app sets up the groups bundle exec does, so rake ships too, and
-# require "rake" works in the app as under bundle exec.
+# A built app sets up the groups bundle exec does, so chores ships too,
+# and its command runs in the app as under bundle exec.
 group :development do
-  gem "rake", "~> 13.0"
+  gem "chores", "~> 1.0"
 end

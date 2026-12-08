@@ -29,8 +29,8 @@ Gem::Specification.new do |spec|
   spec.executables = ["my_cool_app"]
   spec.require_paths = ["lib"]
 
-  # i18n is pure Ruby and depends on concurrent-ruby; sqlite3 is native,
-  # precompiled for every platform Fledge builds for.
-  spec.add_dependency "i18n", "~> 1.15"
-  spec.add_dependency "sqlite3", "~> 2.10"
+  # phrasebook is pure Ruby and depends on glossary; ledger is a C
+  # extension that links a C library it carries, as sqlite3 links SQLite.
+  spec.add_dependency "ledger", "~> 1.0"
+  spec.add_dependency "phrasebook", "~> 1.0"
 end

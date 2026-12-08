@@ -5,8 +5,9 @@ require_relative "../lib/fledge/gem_fetcher"
 require_relative "../lib/fledge/locked_gem"
 
 # The gems the builds of test/integration/built_app_test.rb take from
-# RubyGems.org, fetched before the integration tests start (rake
-# test:gems, which rake test:integration and rake test:all run first)
+# RubyGems.org, rather than from the fixture's vendor/cache, fetched
+# before the integration tests start (rake test:gems, which rake
+# test:integration and rake test:all run first)
 # into a cache folder of the checkout, so that no test reaches the
 # internet: the test gives each build this folder as its cache
 # (XDG_CACHE_HOME), where Fledge::GemFetcher finds them, and a proxy at a
@@ -52,10 +53,14 @@ class TestGems
     gems.map { |gem| @fetcher.fetch(gem) }
   end
 
-  # The Fledge::LockedGem of each gem to fetch, each once.
+  # The Fledge::LockedGem of each gem to fetch, each once: none the
+  # fixture keeps in its vendor/cache, as it keeps the gems written for the
+  # tests (tasks/fixture_gems.rb), where the build finds it first.
   private def gems
-    @lockfiles.flat_map { |path| checksums(File.read(path)) }.uniq.select { |gem| here?(gem.platform) }
+    @lockfiles.flat_map { |path| checksums(File.read(path)).reject { |gem| kept?(path, gem) } }.uniq.select { |gem| here?(gem.platform) }
   end
+
+  private def kept?(lockfile, gem) = File.file?(File.join(File.dirname(lockfile), "vendor", "cache", gem.file_name))
 
   private def checksums(lockfile)
     section = lockfile[/^CHECKSUMS\n((?:  .*\n)*)/, 1].to_s

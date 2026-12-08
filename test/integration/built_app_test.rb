@@ -19,10 +19,11 @@ require "stringio"
 # runtime is.
 #
 # No build here reaches the internet, so nothing outside the run can turn
-# the test red: each takes the gems its lockfile locks from RubyGems.org
-# out of tmp/cache, where rake test:gems puts them before the
-# integration tests start (tasks/test_gems.rb), and is told to connect
-# through a proxy at a port no server listens on (OFFLINE).
+# the test red: each takes the gems its lockfile locks from the fixture's
+# vendor/cache (tasks/fixture_gems.rb), or, for the gems still locked from
+# RubyGems.org, out of tmp/cache, where rake test:gems puts them before
+# the integration tests start (tasks/test_gems.rb), and is told to
+# connect through a proxy at a port no server listens on (OFFLINE).
 #
 # The runtime comes from FLEDGE_RUNTIME_DIR, or from tmp/runtime, where
 # rake runtime writes it. Without one the test skips, unless
@@ -73,13 +74,10 @@ class BuiltAppTest < Minitest::Test
     Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).arch
   end
 
-  # What test/fixtures/my_cool_app prints: the versions of i18n and sqlite3 its
-  # Gemfile.lock locks, and the SQLite that sqlite3 carries.
+  # What test/fixtures/my_cool_app prints: the gems it went through, and
+  # the version of the C library ledger's extension links.
   def my_cool_app_line
-    lock = File.read(File.join(MY_COOL_APP, "Gemfile.lock"))
-    i18n = lock[/^    i18n \(([^)]+)\)$/, 1]
-    sqlite3 = lock[/^    sqlite3 \(([\d.]+)-/, 1]
-    /\AMyCoolApp 0\.1\.0 says hello through i18n #{Regexp.escape(i18n.to_s)} and sqlite3 #{Regexp.escape(sqlite3.to_s)} \(SQLite 3\.\d+\.\d+\)\n\z/
+    "MyCoolApp 0.1.0 says hello through phrasebook 1.0.0 and ledger 1.0.0 (abacus 1.2.3)\n"
   end
 
   # One build of each app serves every test: building takes seconds.
@@ -90,12 +88,11 @@ class BuiltAppTest < Minitest::Test
     built(MY_COOL_APP)
   end
 
-  # test/fixtures/my_cool_app's Gemfile, which the gem-shaped probe shares,
-  # locks sqlite3, which has no build for some platforms and does not
-  # compile there (Parity::WITHOUT_SQLITE3).
+  # CI builds no test/fixtures/my_cool_app, whose Gemfile the gem-shaped
+  # probe shares, on some platforms (Parity::WITHOUT_LEDGER).
   def gem_shaped!
-    skip "sqlite3, which test/fixtures/my_cool_app locks, does not install on #{@platform}" if
-      Parity::WITHOUT_SQLITE3.include?(@platform.name)
+    skip "CI builds no test/fixtures/my_cool_app on #{@platform}" if
+      Parity::WITHOUT_LEDGER.include?(@platform.name)
   end
 
   def probe = built(PROBE)
@@ -705,7 +702,7 @@ class BuiltAppTest < Minitest::Test
         "BUNDLE_GEMFILE" => File.join(evil, "Gemfile"), "RUBYGEMS_GEMDEPS" => "-")
       programs = [probe]
       programs << windowed_probe if @platform.os == "darwin" || @platform.windows?
-      programs << bundled_probe unless Parity::WITHOUT_SQLITE3.include?(@platform.name)
+      programs << bundled_probe unless Parity::WITHOUT_LEDGER.include?(@platform.name)
 
       programs.product([{ "HOME" => dir }, person, hostile]).each do |program, env|
         out, err, status = run_app(env, program, "restart")
@@ -967,13 +964,13 @@ class BuiltAppTest < Minitest::Test
     File.binwrite(config, original) if config && original
   end
 
-  # The gem-shaped app: exe/my_cool_app, with i18n and the
-  # runtime's own build of sqlite3 set up by Bundler as bundle exec would.
+  # The gem-shaped app: exe/my_cool_app, with phrasebook and the
+  # runtime's own build of ledger set up by Bundler as bundle exec would.
   def test_the_gem_shaped_app_runs_with_its_gems_and_its_status
     Dir.mktmpdir do |dir|
       out, err, status = run_app({ "HOME" => dir }, my_cool_app, "5")
 
-      assert_match my_cool_app_line, out
+      assert_equal my_cool_app_line, out
       assert_equal ["", 5], [err, status.exitstatus]
     end
   end
@@ -1009,7 +1006,7 @@ class BuiltAppTest < Minitest::Test
 
       out, err, status = run_app(env, my_cool_app)
 
-      assert_match my_cool_app_line, out
+      assert_equal my_cool_app_line, out
       assert_equal ["", 0], [err, status.exitstatus]
       assert_equal before, snapshot(root)
     end

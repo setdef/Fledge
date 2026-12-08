@@ -67,6 +67,19 @@ class TestGemsTest < Minitest::Test
       @fetcher.fetched.map(&:file_name)
   end
 
+  # A gem the fixture keeps in its vendor/cache, as it keeps the gems
+  # written for the tests (tasks/fixture_gems.rb), is the build's already,
+  # and RubyGems.org has no such gem to fetch.
+  def test_a_gem_in_the_fixtures_vendor_cache_is_not_fetched
+    path = lockfile("app", SUMS)
+    FileUtils.mkdir_p(File.join(File.dirname(path), "vendor", "cache"))
+    File.write(File.join(File.dirname(path), "vendor", "cache", "i18n-1.15.2.gem"), "")
+
+    TestGems.new(lockfiles: [path], platform: Gem::Platform.new("x86_64-linux"), fetcher: @fetcher).fetch
+
+    assert_equal ["sqlite3-2.10.2.gem", "sqlite3-2.10.2-x86_64-linux-gnu.gem", "bundler-4.0.20.gem"], @fetcher.fetched.map(&:file_name)
+  end
+
   # The fixtures it reads by default are those of the builds of
   # test/integration/built_app_test.rb, and each has a lockfile.
   def test_the_lockfiles_it_reads_by_default_are_there

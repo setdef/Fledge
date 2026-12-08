@@ -47,6 +47,24 @@ class BinaryTest < Minitest::Test
     assert_nil one(Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib])).soname
   end
 
+  # Where Linux's loader looks for the libraries an ELF file needs: the
+  # folders its RUNPATH names, in order, as the linker wrote them.
+  def test_reads_the_folders_an_elf_files_run_path_names
+    TestReaders.need(self, :elf)
+
+    assert_equal ["$ORIGIN/../tmp/installdir/lib", "/opt/xml/lib"],
+      one(Binaries.elf(needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib")).rpaths
+    assert_empty one(Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])).rpaths
+  end
+
+  # The older RPATH is read where a file has no RUNPATH, as GNU's and
+  # LLVM's objdump print either.
+  def test_reads_an_older_rpath_where_a_file_has_no_runpath
+    section = "x.so:     file format elf64-x86-64\n\nDynamic Section:\n  NEEDED               libc.so.6\n  RPATH                $ORIGIN/lib\n"
+
+    assert_equal ["$ORIGIN/lib"], Fledge::Binary::Objdump.binary(section).rpaths
+  end
+
   # The processor each file's code is for, by Fledge::Platform#cpu's
   # names, whichever processor the computer reading it has: an ELF
   # file's from its header, which GNU's objdump names only for its own

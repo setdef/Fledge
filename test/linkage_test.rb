@@ -83,6 +83,25 @@ class LinkageTest < Minitest::Test
     assert_empty linkage.libraries("another 1.0.0")
   end
 
+  # On Linux a file loads a library from the folders its run path names
+  # before any other: Lota's extension finds LÖVE's libraries in
+  # tmp/dependencies/installdir/lib, where $ORIGIN leads, though copies of
+  # them sit in each dependency's build tree. The app carries that one;
+  # a file whose run path leads to none still finds one of that name.
+  def test_a_library_beside_the_gems_files_is_the_one_a_linux_files_run_path_leads_to
+    TestReaders.need(self, :elf)
+    xml = -> { Binaries.elf(needed: ["libm.so.6"]) }
+    beside = { "tmp/build/libxml2.so.2" => xml, "tmp/installdir/lib/libxml2.so.2" => xml, "vendor/libxml2.so.2" => xml }
+    led = { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib") }
+    linkage = Fledge::Linkage.new(os: "linux", readers: TestReaders.all)
+
+    assert_empty linkage.problems("led 1.0.0", led, beside:)
+    assert_empty linkage.problems("unled 1.0.0", { "lib/ext.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) }, beside:)
+
+    assert_equal ["tmp/installdir/lib/libxml2.so.2"], linkage.libraries("led 1.0.0")
+    assert_equal beside.keys.sort, linkage.libraries("unled 1.0.0")
+  end
+
   # On macOS a library beside the gem's files provides a need only where
   # dyld would look for it, and a library of that name elsewhere does not.
   def test_a_dylib_beside_the_gems_files_provides_the_need_only_where_dyld_looks

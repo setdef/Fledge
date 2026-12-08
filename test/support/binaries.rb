@@ -28,7 +28,7 @@ module Binaries
   # Every file the tests use, as what build.rb makes it from: its format
   # and the libraries it needs, the processor it is for when that is not
   # its format's usual one (CPUS), and for ELF the glibc symbol versions it
-  # needs and the SONAME it gives itself, if any, for Mach-O the platform
+  # needs, the SONAME it gives itself and its RUNPATH, if any, for Mach-O the platform
   # and oldest version it is built for and, for a dylib rather than a
   # bundle, its install name,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
@@ -117,6 +117,7 @@ needed: [
     { format: "elf", needed: %w[libc.so.6 libxml2.so.2 libSDL3.so] },
     { format: "pe", needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll] },
     { format: "pe", needed: %w[KERNEL32.dll MSVCP140.dll VCRUNTIME140.dll libgmp-10.dll] },
+    { format: "elf", needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib" },
   ].freeze
 
   # The processor each format's files are for unless a spec names
@@ -134,9 +135,10 @@ needed: [
   # An ELF shared object for +cpu+ (x86_64 unless given: aarch64, i386,
   # arm) that needs +needed+, and from libc.so.6 the symbol versions
   # +versions+, such as "GLIBC_2.34", whose SONAME is +soname+ (none
-  # when +nil+), followed by +payload+.
-  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil)
-    file({ format: "elf", needed:, versions:, soname:, cpu: }.compact, payload)
+  # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+),
+  # followed by +payload+.
+  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil)
+    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath: }.compact, payload)
   end
 
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads

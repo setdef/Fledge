@@ -83,7 +83,8 @@ class FixtureBuilder
       elf_stub(dir, library, exported, (library == "libc.so.6") ? versions : [], target)
     end
     soname = spec[:soname] ? ["-soname", spec.fetch(:soname)] : []
-    run(tool("ld.lld"), "-shared", "--no-as-needed", "--hash-style=gnu", *soname, object, *stubs, "-o", output)
+    runpath = spec[:runpath] ? ["--enable-new-dtags", "-rpath", spec.fetch(:runpath)] : []
+    run(tool("ld.lld"), "-shared", "--no-as-needed", "--hash-style=gnu", *soname, *runpath, object, *stubs, "-o", output)
   end
 
   # A shared object named +library+ that defines +symbols+, the last of

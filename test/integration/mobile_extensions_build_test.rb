@@ -940,7 +940,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   end
 
   def rakesum_gem
-    folder = File.expand_path("../fixtures/rakesum", __dir__)
+    folder = File.expand_path("../fixtures/rake_phone/gems/rakesum", __dir__)
     Fledge::PathGem.new(name: "rakesum", version: "1.0.0", folder:, app_path: "vendor/cache/rakesum", glob: "{,*,*/*}.gemspec", inside: true)
   end
 

@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.name = "rakesum"
   spec.version = "1.0.0"
   spec.authors = ["Kerrick Long"]
-  spec.summary = "Two C extensions a Rakefile builds, for test/integration/mobile_extensions_build_test.rb"
+  spec.summary = "Two C extensions a Rakefile builds, for test/fixtures/rake_phone"
   spec.license = "MIT-0"
   spec.files = [
     "lib/rakesum.rb",

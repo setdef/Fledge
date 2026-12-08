@@ -5,10 +5,11 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# digest-crc, whose gemspec names a Rakefile, not an extconf.rb: the
-# Rakefile runs an extconf.rb and make for each of its CRCs. fledge ios
-# project and fledge android project run it with RubyGems' own builder, aimed
-# at each of the phone's targets.
-source "https://rubygems.org"
+# A path gem, rakesum, whose gemspec names a Rakefile, not an
+# extconf.rb: the Rakefile runs an extconf.rb and make for each of its
+# checksums, as digest-crc's does for its CRCs. fledge ios project and
+# fledge android project run it with RubyGems' own builder, aimed at each
+# of the phone's targets. No name server answers for this source's host.
+source "https://gems.fledge.invalid"
 
-gem "digest-crc", "0.7.0"
+gem "rakesum", path: "gems/rakesum"

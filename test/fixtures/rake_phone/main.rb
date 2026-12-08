@@ -6,12 +6,9 @@
 #++
 
 # The app that proves a Rakefile's extensions on iOS, iPadOS, and
-# Android: digest-crc, whose Rakefile builds a C extension for each CRC.
-# digest-crc falls back to Ruby when an extension does not load, so the
-# line says which ran: its C extension defines Digest::CRC32#update,
-# which then has no Ruby source.
-require "digest/crc32"
+# Android: rakesum, whose Rakefile builds a C extension for each
+# checksum, from which the line's numbers come.
+require "rakesum"
 
-language = Digest::CRC32.instance_method(:update).source_location ? "Ruby" : "C"
-puts "RakePhone: CRC32 of hello is #{Digest::CRC32.hexdigest('hello')} in #{language}, " \
-  "from digest-crc #{Gem.loaded_specs.fetch('digest-crc').version}'s Rakefile, on #{RUBY_PLATFORM}"
+puts "RakePhone: Adler-32 of hello is #{Rakesum.adler32('hello').to_s(16)} and Fletcher-16 is " \
+  "#{Rakesum.fletcher16('hello').to_s(16)}, from rakesum's Rakefile, on #{RUBY_PLATFORM}"

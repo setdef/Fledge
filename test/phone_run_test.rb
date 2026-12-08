@@ -122,6 +122,14 @@ class PhoneRunTest < Minitest::Test
     assert_match(/2 Simulators are booted \(iPhone 17, iPad\)/, two.message)
   end
 
+  # What simctl says when SpringBoard denies a launch, as run 47991459423
+  # printed it for PhoneTests.
+  DENIAL = <<~DENIAL
+    An error was encountered processing the command (domain=FBSOpenApplicationServiceErrorDomain, code=1):
+    Simulator device failed to launch com.example.Basket.
+    The request was denied by service delegate (SBMainWorkspace).
+  DENIAL
+
   # A Simulator that answers +launch+ (a process ID, or simctl's failure
   # as Fledge::Command raises it) and whose log holds +logs+, one read
   # each, the last again once they run out, for PhoneRun::IOS. Returns
@@ -137,7 +145,7 @@ class PhoneRunTest < Minitest::Test
     end
     clock = Time.at(0)
     device = Fledge::PhoneRun::IOS.new(name: "Basket", identifier: "com.example.Basket", udid: "U1",
-      alive: -> (pid) { asked << pid }, clock: -> { clock += 1 }, simctl:)
+      alive: -> (pid) { asked << pid }, clock: -> { clock += 1 }, sleeper: -> (_) {}, simctl:)
     [device, asked]
   end
 
@@ -154,6 +162,43 @@ class PhoneRunTest < Minitest::Test
     assert_equal 0, device.logged.status
     assert_empty device.logged.lines
     assert_equal [4321], asked
+  end
+
+  # SpringBoard denies simctl's request when the app's process has ended
+  # before it answered, as a program that ends at once ends it (run
+  # 47588024334's Simulator log, issue 165), so the app ran, and its log
+  # says which process it was.
+  def test_ios_follows_the_process_the_log_shows_when_the_system_denied_the_launch_of_an_app_that_ran
+    denied = Fledge::Error.new("xcrun failed (pid 1 exit 1):\n#{DENIAL}")
+    ran = ndjson(
+      { "processID" => 9, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 3" },
+      { "processID" => 12, "category" => "ruby", "messageType" => "Default", "eventMessage" => "1 runs, 0 failures" },
+      { "processID" => 12, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0" },
+    )
+    device, asked = ios_device(launch: denied, logs: [ndjson, ran])
+
+    device.launch("Basket.app")
+    device.running?
+
+    assert_equal 0, device.logged.status
+    assert_equal ["1 runs, 0 failures"], device.logged.lines.map(&:text)
+    assert_equal [12], asked
+  end
+
+  def test_ios_fails_with_the_denial_when_an_app_whose_launch_was_denied_logs_nothing
+    device, = ios_device(launch: Fledge::Error.new("xcrun failed (pid 1 exit 1):\n#{DENIAL}"))
+
+    error = assert_raises(Fledge::Error) { device.launch("Basket.app") }
+
+    assert_match(/\AThe Simulator denied the launch of Basket, and it logged nothing in \d+ seconds:\n/, error.message)
+    assert_includes error.message, "The request was denied by service delegate (SBMainWorkspace)."
+  end
+
+  def test_ios_passes_on_any_other_failure_of_the_launch
+    failed = Fledge::Error.new("xcrun failed (pid 1 exit 1):\nNo such device")
+    device, = ios_device(launch: failed)
+
+    assert_same failed, assert_raises(Fledge::Error) { device.launch("Basket.app") }
   end
 
   def test_android_reads_its_tags_lines_and_the_hosts_status

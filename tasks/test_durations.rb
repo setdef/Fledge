@@ -10,15 +10,15 @@ require_relative "test_tiers"
 #
 #   ruby tasks/test_durations.rb LOG...
 #
-# reads each job log (gh run view --job ID --log) whose lines start with
-# the job's name, "Test (PLATFORM" and the like, and writes, for each
+# reads each job log (gh run view --job ID --log) whose lines hold, in
+# the step's name, "Run the tests (PLATFORM)", and writes, for each
 # platform and file, the median of the file's seconds in the runs that
 # ran it. Run it on trunk's runs of the last 30 days when a job's
 # processes drift apart.
 class TestDurations
-  # A test's line in a job's log: the job's platform, the test's class,
-  # and its seconds.
-  LINE = /\A[^\t(]*\(([\w-]+)[^\t]*\t[^\t]*\t\S+ (\w+)#\w+ = ([\d.]+) s = /
+  # A test's line in a job's log: the platform the step's name gives, the
+  # test's class, and its seconds.
+  LINE = /\A[^\t]*\t[^\t(]*\(([\w-]+)\)\t\S+ (\w+)#\w+ = ([\d.]+) s = /
 
   # Every test class's file under +root+, by the class's own name.
   def self.classes(root)

@@ -500,12 +500,12 @@ jobs:
       # otherwise.
       - name: Make a code signing identity
         if: runner.os == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
-        run: .github/scripts/make-test-identity.sh "$RUNNER_TEMP/certificate.pem"
+        run: .github/scripts/make-test-identity.sh
 
       - name: Make a code signing certificate
         if: runner.os == 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
         shell: pwsh
-        run: pwsh -NoProfile -File .github/scripts/make-test-identity.ps1 -Certificate "$env:RUNNER_TEMP/certificate.cer"
+        run: pwsh -NoProfile -File .github/scripts/make-test-identity.ps1
 
       # lib/fledge/linkage/windows.yml lets an ARM64 gem's DLL need
       # opengl32.dll and glu32.dll, because Windows 11 on ARM64 has both

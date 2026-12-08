@@ -5,14 +5,10 @@
 # certificate authority issued; this proves the signing that does not
 # need one.
 #
-#   pwsh -NoProfile -File make-test-identity.ps1 -Certificate CERTIFICATE.cer
+#   pwsh -NoProfile -File make-test-identity.ps1
 #
-# Writes the certificate, without its key, to CERTIFICATE.cer, and
-# FLEDGE_TEST_SIGN_IDENTITY, its SHA-1 thumbprint, to $env:GITHUB_ENV.
-
-param(
-  [Parameter(Mandatory)] [string] $Certificate
-)
+# Writes FLEDGE_TEST_SIGN_IDENTITY, the certificate's SHA-1 thumbprint, to
+# $env:GITHUB_ENV.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -23,6 +19,5 @@ $store = [Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalM
 $store.Open('ReadWrite')
 $store.Add($made)
 $store.Close()
-Export-Certificate -Cert $made -FilePath $Certificate | Out-Null
 Add-Content -LiteralPath $env:GITHUB_ENV -Value "FLEDGE_TEST_SIGN_IDENTITY=$($made.Thumbprint)"
 Write-Host "Made Fledge Test Signing, $($made.Thumbprint)"

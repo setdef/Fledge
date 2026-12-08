@@ -7,10 +7,10 @@
 # an identity Apple issued; this proves the signing that does not need
 # one.
 #
-#   make-test-identity.sh CERTIFICATE
+#   make-test-identity.sh
 #
-# Writes the certificate, without its key, to CERTIFICATE, and
-# FLEDGE_TEST_SIGN_IDENTITY, the name codesign finds it by, to $GITHUB_ENV.
+# Writes FLEDGE_TEST_SIGN_IDENTITY, the name codesign finds the identity
+# by, to $GITHUB_ENV.
 
 set -eu
 
@@ -36,5 +36,4 @@ security list-keychains -d user -s "$keychain" $(security list-keychains -d user
 sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$work/certificate.pem"
 security find-identity -v -p codesigning "$keychain" | grep -F "\"$name\""
 
-cp "$work/certificate.pem" "$1"
 echo "FLEDGE_TEST_SIGN_IDENTITY=$name" >>"$GITHUB_ENV"

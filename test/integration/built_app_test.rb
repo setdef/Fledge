@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../../tasks/parity"
+require_relative "../../tasks/test_gems"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/stand_in_notary"
@@ -13,9 +14,15 @@ require "stringio"
 # examples/hello and test/fixtures/my_cool_app, built by fledge build from a
 # real runtime for this computer, unpacked by the system's own tool (tar,
 # or Expand-Archive on Windows), and run in a clean and in a hostile
-# environment. Building my_cool_app downloads its gems from RubyGems.org.
-# .github/scripts/deliver.sh and deliver.ps1 run the same checks on fresh
-# computers with no Ruby; this test runs them wherever a runtime is.
+# environment. .github/scripts/deliver.sh and deliver.ps1 run the same
+# checks on fresh computers with no Ruby; this test runs them wherever a
+# runtime is.
+#
+# No build here reaches the internet, so nothing outside the run can turn
+# the test red: each takes the gems its lockfile locks from RubyGems.org
+# out of tmp/cache, where rake test:gems puts them before the
+# integration tests start (tasks/test_gems.rb), and is told to connect
+# through a proxy at a port no server listens on (OFFLINE).
 #
 # The runtime comes from FLEDGE_RUNTIME_DIR, or from tmp/runtime, where
 # rake runtime writes it. Without one the test skips, unless
@@ -32,6 +39,14 @@ class BuiltAppTest < Minitest::Test
   DELIVER_CONSOLE = File.expand_path("../../.github/scripts/deliver-console.sh", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
+  # What every build here gets in its environment: Fledge's cache in
+  # tmp/cache (XDG_CACHE_HOME), and a proxy on a port no server listens
+  # on, which Ruby's Net::HTTP takes from http_proxy for https too, as git
+  # and curl take https_proxy, with no host in no_proxy to bypass it. When
+  # tmp/cache lacks a gem, the build then fails on this computer instead
+  # of downloading it from RubyGems.org.
+  REFUSED = "http://127.0.0.1:1"
+  OFFLINE = { "XDG_CACHE_HOME" => TestGems::CACHE, "http_proxy" => REFUSED, "https_proxy" => REFUSED, "no_proxy" => "" }.freeze
 
   def setup
     @platform = Fledge::Platform.local
@@ -1504,15 +1519,16 @@ class BuiltAppTest < Minitest::Test
 
   def build_into(out_dir, source)
     out, err, status = fledge("build", "-o", out_dir, source)
-    assert_predicate status, :success?, err
+    assert_predicate status, :success?, "#{err}\nA build here takes its gems only from #{TestGems::CACHE}, which rake test:gems fills"
     out.lines.map { |line| File.expand_path(line.chomp, Dir.pwd) }
   end
 
   # Runs the fledge executable of this checkout with the arguments given,
-  # as a person would, with this computer's runtime, and returns what it
-  # wrote on standard output and standard error, and its status.
+  # as a person would, with this computer's runtime and OFFLINE, and
+  # returns what it wrote on standard output and standard error, and its
+  # status.
   def fledge(*)
-    Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes }, RbConfig.ruby, "-I", LIB, EXE, *)
+    Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes, **OFFLINE }, RbConfig.ruby, "-I", LIB, EXE, *)
   end
 
   # Windows' own Expand-Archive for a .zip, as a person on Windows has

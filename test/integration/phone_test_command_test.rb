@@ -8,10 +8,11 @@ require "tmpdir"
 require_relative "../support/android"
 require_relative "../support/ios"
 
-# fledge ios run and fledge android run, as a developer runs them: examples/basket's test program, whose
-# tests of its screen make UIKit's or Android's own widgets, and
-# test/fixtures/phone_tests' programs, one that passes, one that fails,
-# and, on Android, one that prints the host's status line and then fails,
+# fledge ios run and fledge android run, as a developer runs them:
+# test/fixtures/phone_tests' programs, one whose Ruby makes a view of
+# UIKit's or Android's own with Fiddle alone (ADR 105), one that passes,
+# one that fails, and, on Android, one that prints the host's status line
+# and then fails,
 # each built into its app and run on a Simulator of the test's own, or
 # on the Android emulator ANDROID_SERIAL names, with the command's
 # status and output checked. Without the runtime, the tools, or a
@@ -23,7 +24,7 @@ class PhoneTestCommandTest < Minitest::Test
 
   ROOT = File.expand_path("../..", __dir__)
 
-  BASKET = File.join(ROOT, "examples", "basket", "test", "phone.rb")
+  VIEWS = File.join(ROOT, "test", "fixtures", "phone_tests", "test", "views.rb")
   PASSES = File.join(ROOT, "test", "fixtures", "phone_tests", "test", "passes.rb")
   FORGES = File.join(ROOT, "test", "fixtures", "phone_tests", "test", "forges.rb")
   FAILS = File.join(ROOT, "test", "fixtures", "phone_tests", "test", "fails.rb")
@@ -40,7 +41,7 @@ class PhoneTestCommandTest < Minitest::Test
     ios_missing("Xcode builds an iOS app on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"
     runtimes("ios")
     simulator do |udid|
-      assert_passes fledge_test("ios", "-d", udid, BASKET), runs: 30
+      assert_passes fledge_test("ios", "-d", udid, VIEWS), runs: 1
       assert_passes fledge_test("ios", "-d", udid, PASSES), runs: 1, warns: true
       assert_fails fledge_test("ios", "-d", udid, FAILS)
     end
@@ -50,7 +51,7 @@ class PhoneTestCommandTest < Minitest::Test
     android_missing("no Android device or emulator: set ANDROID_SERIAL, as bin/android-emulator does") unless ENV["ANDROID_SERIAL"]
     runtimes("android")
     uninstall_android_apps
-    assert_passes fledge_test("android", BASKET), runs: 24
+    assert_passes fledge_test("android", VIEWS), runs: 1
     assert_passes fledge_test("android", PASSES), runs: 1, warns: true
     assert_fails fledge_test("android", FAILS)
     out, err, status = fledge_test("android", FORGES)
@@ -60,15 +61,12 @@ class PhoneTestCommandTest < Minitest::Test
     uninstall_android_apps if ENV["ANDROID_SERIAL"]
   end
 
-  # Uninstalls the apps the Android test installs, before it and after.
+  # Uninstalls PhoneTests, the app the Android test installs, before it
+  # and after.
   # Before, because a copy signed with another key cannot be replaced,
-  # and fledge android run then stops and uninstalls nothing: the
-  # mobile parity check, run first on CI's emulator, leaves Basket there
-  # installed from its release bundle, signed with its own upload key.
+  # and fledge android run then stops and uninstalls nothing.
   private def uninstall_android_apps
-    %w[Basket PhoneTests].each do |name|
-      system("adb", "uninstall", "com.setdef.fledge.#{name}", out: File::NULL, err: File::NULL)
-    end
+    system("adb", "uninstall", "com.setdef.fledge.PhoneTests", out: File::NULL, err: File::NULL)
   end
 
   # Runs fledge PHONE run with +arguments+, PHONE first, and returns its standard output,

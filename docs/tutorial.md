@@ -67,7 +67,7 @@ Fledge is a gem, and a project's gems are listed in its `Gemfile`. Save this as 
 ```ruby
 source "https://rubygems.org"
 
-gem "fledge", github: "setdef/Fledge", tag: "v0.17.0"
+gem "fledge", github: "setdef/Fledge", tag: "v0.18.0"
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -222,7 +222,7 @@ Here is what the launcher reads:
 -->
 ```console
 $ cat /tmp/elsewhere/greet-x86_64-linux/fledge.cfg
-# Written by fledge build 0.17.0 for x86_64-linux: what this app's program runs.
+# Written by fledge build 0.18.0 for x86_64-linux: what this app's program runs.
 # Needs glibc 2.28 or newer, the newest any of its compiled files needs.
 entry = main.rb
 gemfile = Gemfile
@@ -246,7 +246,7 @@ Most programs need gems. Let's color the greeting with [Rainbow](https://rubygem
 source "https://rubygems.org"
 
 gem "rainbow"
-gem "fledge", github: "setdef/Fledge", tag: "v0.17.0"
+gem "fledge", github: "setdef/Fledge", tag: "v0.18.0"
 ```
 <!-- SPDX-SnippetEnd -->
 

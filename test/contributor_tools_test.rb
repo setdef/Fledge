@@ -119,19 +119,15 @@ class ContributorToolsTest < Minitest::Test
   # searched after every other where it is installed, and a missing
   # compiler leaves the variable as it was rather than failing every mise
   # command. Where LLVM is installed, on Windows, clang is pointed at
-  # MinGW and the MSYS2 that mise installs, with the x64 Windows leg's very
-  # arguments, so that a contributor's bindgen reads Ruby's headers as
-  # CI's does.
+  # MinGW and the MSYS2 that mise installs.
   def test_bindgen_gets_the_c_compilers_headers_where_the_wheel_is_installed
     lines = mise_toml.lines.grep(/\ABINDGEN_EXTRA_CLANG_ARGS = /)
     line = lines.first
-    ci = File.read(File.join(ROOT, ".github", "workflows", "ci.yml"))[/echo "BINDGEN_EXTRA_CLANG_ARGS=(.*)"$/, 1]
 
     assert_equal 1, lines.size
     assert_includes line, %({% if tools["http:libclang"] is defined %}{% set include = exec(command="cc -print-file-name=include 2>/dev/null || true") %}{% if include %}-idirafter {{ include }} {% endif %})
     windows = %(--target=x86_64-pc-windows-gnu --sysroot={{ tools["http:msys2"].path | replace(from="\\\\", to="/") }}/ucrt64 -D__AVX512VLFP16INTRIN_H -D__AVX512FP16INTRIN_H)
     assert_includes line, %({% elif tools["http:llvm"] is defined %}#{windows} {% endif %})
-    assert_equal(ci.sub("$sysroot") { %({{ tools["http:msys2"].path | replace(from="\\\\", to="/") }}/ucrt64) }, windows)
     assert_includes line, %({{ get_env(name="BINDGEN_EXTRA_CLANG_ARGS", default="") }}', tools = true }\n)
   end
 

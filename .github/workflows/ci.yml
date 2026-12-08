@@ -639,31 +639,6 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}-x86_64-pc-windows-gnu
 
-      # bindgen, which rb-sys runs, parses Ruby's MinGW headers, so clang
-      # must target MinGW and find the MSYS2 tree mise installs, as
-      # Ferro's CI sets it up (after oxidize-rb/actions' setup-ruby-and-rust,
-      # with its two AVX-512 defines, rust-bindgen #2500); libclang comes
-      # from the LLVM the runner image ships.
-      # SPDX-SnippetBegin
-      # SPDX-License-Identifier: MIT
-      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-SnippetComment: Adapted from Ferro's .github/workflows/ci.yml at
-      #   ef2407b1f44cd3c23d98c5085042857761598b85 (setdef/Ferro), its step
-      #   "Point bindgen at Ruby's MSYS2 headers".
-      - name: Point bindgen and RubyInstaller at MSYS2
-        if: matrix.leg == 'windows-x64' && (contains(steps.plan.outputs.apps, 'test/fixtures/native_app') || contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths'))
-        run: |
-          sysroot="${MSYS2_PATH:?mise did not set MSYS2_PATH}"
-          sysroot="${sysroot//\\//}/ucrt64"
-          libclang="C:/Program Files/LLVM/bin"
-          test -f "$sysroot/include/stdio.h" || { echo "::error::no C headers (stdio.h) in $sysroot/include"; exit 1; }
-          test -f "$libclang/libclang.dll" || { echo "::error::no libclang.dll in $libclang"; exit 1; }
-          {
-            echo "BINDGEN_EXTRA_CLANG_ARGS=--target=x86_64-pc-windows-gnu --sysroot=$sysroot -D__AVX512VLFP16INTRIN_H -D__AVX512FP16INTRIN_H"
-            echo "LIBCLANG_PATH=$libclang"
-          } >> "$GITHUB_ENV"
-      # SPDX-SnippetEnd
-
       - name: Build the apps whose files changed (${{ matrix.platform }})
         if: steps.plan.outputs.apps != ''
         env:

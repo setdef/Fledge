@@ -797,8 +797,8 @@ jobs:
           export SOURCE_DATE_EPOCH
           mkdir -p "$HOME/.cache/fledge/downloads"
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -w /fledge \
-            -e SOURCE_DATE_EPOCH -e PLATFORM="$PLATFORM-musl" -e XDG_CACHE_HOME=/cache "$ALPINE_RUBY" \
-            sh -c '.github/scripts/alpine-packages.sh build && ruby tasks/runtime_builder.rb "$PLATFORM"'
+            -e SOURCE_DATE_EPOCH -e PLATFORM="$PLATFORM-musl" -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
+            sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/runtime_builder.rb "$PLATFORM"'
 
       - if: runner.os == 'Linux'
         uses: ./.github/actions/runtime
@@ -824,6 +824,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/musl-apps.sh" <<'SH'
           set -eu
+          trap '.github/scripts/hand-back.sh /fledge' EXIT
           .github/scripts/alpine-packages.sh apps
           .github/scripts/alpine-packages.sh parity
           git config --global --add safe.directory /fledge
@@ -835,7 +836,7 @@ jobs:
           FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby -I test test/integration/built_app_test.rb -n test_an_https_request_trusts_the_certificate_authorities_its_runtime_finds
           SH
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
-            -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 -e BUNDLE_FROZEN "$ALPINE_RUBY" sh /scripts/musl-apps.sh
+            -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 -e BUNDLE_FROZEN -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" sh /scripts/musl-apps.sh
 
       - name: Compare stock Ruby and the built app with ruby/spec, in Alpine (${{ matrix.platform }}-musl)
         if: runner.os == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
@@ -844,8 +845,8 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/out" -v "$GITHUB_STEP_SUMMARY:/summary.md" \
             -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
             -e PLATFORM="$PLATFORM-musl" -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
-            -e RUBY_SPEC_OUT="/out/ruby-spec/$PLATFORM-musl" -e GITHUB_STEP_SUMMARY=/summary.md -e XDG_CACHE_HOME=/cache "$ALPINE_RUBY" \
-            sh -c '.github/scripts/alpine-packages.sh apps && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"'
+            -e RUBY_SPEC_OUT="/out/ruby-spec/$PLATFORM-musl" -e GITHUB_STEP_SUMMARY=/summary.md -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
+            sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge /out" EXIT; .github/scripts/alpine-packages.sh apps && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"'
 
       # Whoever receives a Linux app may replace lib/libcrypt.so.2
       # (LGPL-2.1, section 6(b)), as docs/reference/licensing.md tells app

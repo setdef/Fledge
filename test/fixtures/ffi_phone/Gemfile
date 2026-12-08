@@ -5,10 +5,15 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# The ffi gem, whose extconf.rb builds the libffi it bundles before its
-# own extension, and adds that library to the Makefile mkmf wrote.
-# fledge ios project and fledge android project compile both for each of the
-# phone's targets and link them into the app.
-source "https://rubygems.org"
+# tally, written for the tests, whose extconf.rb appends to the Makefile
+# mkmf wrote a rule that builds the C library the gem carries before its
+# own extension, and adds that library to LOCAL_LIBS, as the ffi gem's
+# does with libffi. fledge ios project and fledge android project compile
+# both for each of the phone's targets and link them into the app. And
+# fiddle, which Ruby bundles and every runtime carries. No server serves
+# either: no name server answers for this source's host, and tally's .gem
+# is in vendor/cache.
+source "https://gems.fledge.invalid"
 
-gem "ffi", "1.17.4"
+gem "fiddle", "1.1.8"
+gem "tally", "1.0.0"

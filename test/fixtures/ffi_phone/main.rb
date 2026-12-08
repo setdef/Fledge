@@ -5,26 +5,25 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# The app that proves the ffi gem on iOS, iPadOS, and Android: it calls
-# the C library's strlen by name, and its qsort with a Ruby block as the
-# comparison, a callback libffi makes at run time. iOS lets no app write
-# code into memory and run it, so there libffi makes each callback from
-# a page of trampolines compiled into the app.
-require "ffi"
+# The app that proves, on iOS, iPadOS, and Android, an extension linked
+# with a library its Makefile built, and C calling Ruby: tally sums in
+# libtally, and the C library's qsort sorts with a Ruby block as the
+# comparison, through Fiddle, a callback libffi makes at run time. iOS
+# lets no app write code into memory and run it, so there libffi makes
+# each callback from a page of trampolines compiled into the app.
+require "fiddle"
+require "tally"
 
-# The C library, through ffi.
-module LibC
-  extend FFI::Library
-
-  ffi_lib FFI::Library::LIBC
-  attach_function :strlen, [:string], :size_t
-  callback :compare, %i[pointer pointer], :int
-  attach_function :qsort, %i[pointer size_t size_t compare], :void
+int = Fiddle::SIZEOF_INT
+qsort = Fiddle::Function.new(Fiddle::Handle::DEFAULT["qsort"],
+  [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP], Fiddle::TYPE_VOID)
+compare = Fiddle::Closure::BlockCaller.new(Fiddle::TYPE_INT, [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP]) do |a, b|
+  a[0, int].unpack1("i") <=> b[0, int].unpack1("i")
 end
-
 numbers = [3, 1, 2]
-buffer = FFI::MemoryPointer.new(:int, numbers.size).write_array_of_int(numbers)
-LibC.qsort(buffer, numbers.size, FFI.type_size(:int)) { |a, b| a.read_int <=> b.read_int }
+buffer = Fiddle::Pointer.malloc(int * numbers.size, Fiddle::RUBY_FREE)
+buffer[0, int * numbers.size] = numbers.pack("i*")
+qsort.call(buffer, numbers.size, int, compare)
 
-puts "FfiPhone: ffi #{FFI::VERSION} finds strlen of hello #{LibC.strlen('hello')} and sorts " \
-  "#{buffer.read_array_of_int(numbers.size).inspect} with a Ruby block, on #{RUBY_PLATFORM}"
+puts "FfiPhone: tally #{Tally::VERSION} sums #{Tally.sum(numbers)}, and fiddle #{Fiddle::VERSION} sorts " \
+  "#{buffer[0, int * numbers.size].unpack('i*').inspect} with a Ruby block, on #{RUBY_PLATFORM}"

@@ -25,14 +25,14 @@ class RuntimeTaskTest < Minitest::Test
   # What the task gives FastCheck.new and RuntimeProof.new, as
   # [the fast check's arguments, the proof's arguments], when invoked
   # with the +arguments+ array in a job of GitHub Actions or not.
-  def prove(arguments, actions: nil)
+  def prove(arguments, actions: nil, fast: Struct.new(:changed).new(%w[lib/fledge.rb]))
     saved = ENV.fetch("GITHUB_ACTIONS", nil)
     ENV["GITHUB_ACTIONS"] = actions
     checked = []
     proved = []
     Rake.with_application(Rake::Application.new) do
       load File.join(ROOT, "tasks", "runtime.rake")
-      standing_in(FastCheck, checked, Struct.new(:changed).new(%w[lib/fledge.rb])) do
+      standing_in(FastCheck, checked, fast) do
         standing_in(RuntimeProof, proved, Struct.new(:call).new(nil)) { Rake::Task["runtime:prove"].invoke(*arguments) }
       end
     end
@@ -67,5 +67,17 @@ class RuntimeTaskTest < Minitest::Test
 
     assert_empty checked
     assert_equal [{ platform: "x86_64-linux", changed: nil }], proved
+  end
+
+  # A checkout with no base to read gives bin/check's own message, not a
+  # backtrace, when the proof is run alone.
+  def test_with_no_base_known_the_proof_stops_with_the_fast_checks_message
+    unknown = Object.new
+    unknown.define_singleton_method(:changed) { raise FastCheck::Error, "no base to check the commits since" }
+    _out, err = capture_io do
+      assert_raises(SystemExit) { prove(%w[android], fast: unknown) }
+    end
+
+    assert_includes err, "no base to check the commits since"
   end
 end

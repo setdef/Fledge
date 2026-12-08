@@ -146,13 +146,17 @@ class FastCheckTest < Minitest::Test
     assert_equal [unmarked], FastCheck.new(root: @root, base: marked).commits
   end
 
-  def test_with_no_base_known_it_checks_the_last_commit_alone
+  # A checkout with no origin/trunk and no upstream gives no way to tell
+  # which commits are about to be pushed; the last commit alone would
+  # pass a push whose earlier commits no lint read.
+  def test_with_no_base_known_it_stops_and_says_to_pass_one
     write("README.md" => "bye\n")
-    last = commit("docs: say bye\n\nProvenance: requested\n#{FOOTER}\n")
+    commit("docs: say bye\n\nProvenance: requested\n#{FOOTER}\n")
     check = FastCheck.new(root: @root)
 
-    assert_equal [nil, [last], [], %w[README.md]], [check.base, check.commits, check.unmarked, check.changed]
-    refute_predicate check, :typed?
-    refute_predicate check, :documented?
+    error = assert_raises(FastCheck::Error) { check.base }
+    assert_includes error.message, "pass the base"
+    assert_raises(FastCheck::Error) { check.commits }
+    assert_raises(FastCheck::Error) { check.changed }
   end
 end

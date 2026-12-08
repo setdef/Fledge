@@ -63,6 +63,53 @@ class WorkflowLayoutTest < Minitest::Test
     end
   end
 
+  # Pairs of steps whose order issue 307's requirement 3 gives, from how
+  # often each failed on trunk per minute it took: the first of each pair
+  # runs before the second. Each is the start of a step's name.
+  ORDER = [
+    ["Run the gate", "Build the x64-mingw-ucrt runtime"],
+    ["Audit the whole upstream tree of x64-mingw-ucrt", "Build the ${{ matrix.platform }} runtime"],
+    ["Give the run the ${{ matrix.platform }} runtime", "Check the license audit, release assets, and SBOM of x64-mingw-ucrt"],
+    ["Check the license audit, release assets, and SBOM of x64-mingw-ucrt", "Run the tests"],
+    ["Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})", "Run the tests"],
+    ["Run the tests", "Build the ios runtime"],
+    ["Run the iOS integration tests", "Build the apps whose files changed"],
+    ["Build the apps whose files changed", "Replace libcrypt in hello"],
+    ["Replace libcrypt in hello", "Build the ${{ matrix.platform }}-musl runtime"],
+    ["Write test/fixtures/mobile_app's Android project", "Replace GMP in hello"],
+    ["Write test/fixtures/mobile_app's Android project", "Build the phone apps whose files changed with fledge ios project"],
+    ["Build the phone apps whose files changed with fledge ios project", "Compare stock Ruby and the app in the iOS Simulator"],
+    ["Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages", "Compare stock Ruby and the built app with ruby/spec, in Alpine"],
+  ].freeze
+
+  def test_each_leg_runs_its_checks_in_the_order_of_their_failures_per_minute
+    names = jobs.dig("check", "steps").map { |step| step.fetch("name", "") }
+    ORDER.each do |first, second|
+      earliest = names.index { |name| name.start_with?(first) }
+      latest = names.rindex { |name| name.start_with?(second) }
+
+      refute_nil earliest, first
+      refute_nil latest, second
+      assert_operator earliest, :<, latest, "#{first} runs after #{second}"
+    end
+  end
+
+  # ruby/spec fails more often per minute than the tests on macOS and
+  # Windows, and less than every other check on Linux.
+  def test_ruby_spec_runs_before_the_tests_on_macos_and_windows_and_last_on_linux
+    steps = jobs.dig("check", "steps")
+    spec = steps.each_index.select { |index| steps[index]["run"].to_s.match?(%r{ruby tasks/ruby_spec\.rb "\$PLATFORM"\z}) && !steps[index]["run"].include?("docker") }
+    tests = steps.index { |step| step["name"].to_s.start_with?("Run the tests") }
+    emulator = steps.rindex { |step| step["name"].to_s.include?("on the emulator") }
+
+    assert_equal 2, spec.size
+    early, late = spec
+    assert_includes steps[early]["if"], "runner.os != 'Linux'"
+    assert_operator early, :<, tests
+    assert_includes steps[late]["if"], "runner.os == 'Linux'"
+    assert_operator late, :>, emulator
+  end
+
   # tasks/ci_plan.rb plans for each leg by its name.
   def test_the_plan_knows_every_leg
     require_relative "../tasks/ci_plan"

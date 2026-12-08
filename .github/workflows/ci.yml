@@ -168,6 +168,13 @@ jobs:
               test/fixtures/windowed_app test/fixtures/programs
     env:
       PLATFORM: ${{ matrix.platform }}
+    # After the setup, each leg's checks run in the order of how often each
+    # failed on trunk per minute it took, highest first, over the 877 runs
+    # of 2026-11-07 to 2026-12-07 (issue 307, requirement 3), each after
+    # the steps it needs, and the Windows runtimes, which the Windows legs
+    # wait for, as soon as the gate passes. A failure then cancels the run
+    # as early as it can. The order was set once, to be weighed again
+    # from three months of history, not each run.
     steps:
       # The commit before, for the plan's comparison when the push brought
       # one commit; the plan fetches the push's own base itself.
@@ -434,6 +441,21 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      # The whole upstream tree each Windows runtime comes from must hold
+      # exactly what .github/license-expectations/ lists, which is what the
+      # builder removes.
+      - name: Audit the whole upstream tree of x64-mingw-ucrt and aarch64-mingw-ucrt
+        if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'
+        run: |
+          version=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("ruby", "version")')
+          for platform in x64-mingw-ucrt aarch64-mingw-ucrt; do
+            archive=$(ruby .github/scripts/fetch_pin.rb ruby platforms "$platform")
+            mkdir -p "$RUNNER_TEMP/upstream-$platform"
+            7z x -y -bd -o"$RUNNER_TEMP/upstream-$platform" "$archive" > /dev/null
+            tree=$(find "$RUNNER_TEMP/upstream-$platform" -mindepth 1 -maxdepth 3 -type d \( -name "$version" -o -name "ruby-$version" -o -name 'rubyinstaller-*' \) | head -n 1)
+            ruby tasks/license_audit.rb --platform "$platform" --tree "$tree" --expect ".github/license-expectations/$platform.yml"
+          done
+
       # This leg's own runtime: on glibc Linux in the pinned manylinux_2_28
       # image, with its compiler, linker, and patchelf, so that what the
       # builder compiles needs no newer glibc than the image's 2.28; on
@@ -458,6 +480,25 @@ jobs:
           from: ${{ steps.plan.outputs[format('runtime-{0}-from', matrix.platform)] }}
           marker: ${{ steps.plan.outputs[format('runtime-{0}-marker', matrix.platform)] }}
 
+      # The license audit's own checks on each runtime this run built, or on
+      # all of them when the audit changed (.github/scripts/license-checks.sh):
+      # that the release assets are the very notices the runtime carries,
+      # that a second audit of the unpacked archive agrees with the build's,
+      # that the SPDX project's own tool accepts the SBOM, and that the audit
+      # still fails when a GPL library or a GPL gem is slipped into the
+      # runtime. The audit reads compiled files with LLVM's tools, which read
+      # every format, so this leg checks every platform: each runtime it has,
+      # as soon as it is in tmp/runtime, and the other legs' last, as they
+      # arrive.
+      - name: Check the license audit, release assets, and SBOM of x64-mingw-ucrt, aarch64-mingw-ucrt, and x86_64-linux
+        if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
+        env:
+          AUDITS: ${{ steps.plan.outputs.audits }}
+        run: |
+          for platform in $AUDITS; do
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | x86_64-linux) .github/scripts/license-checks.sh "$platform" tmp/runtime ;; esac
+          done
+
       - if: runner.os == 'Windows' && steps.plan.outputs.push == 'true'
         name: Take the ${{ matrix.platform }} runtime from the x86_64 Linux leg
         uses: ./.github/actions/from-leg
@@ -469,8 +510,10 @@ jobs:
       # ruby/spec on stock Ruby and in a built app, on this runner, from
       # this runtime (tasks/ruby_spec.rb): every example that fails on one
       # side only fails the leg unless RubySpec::JUSTIFIED explains it.
+      # Early on macOS and Windows, which it fails more often per minute
+      # than their tests do, and on Linux last, with musl's.
       - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
-        if: steps.plan.outputs.ruby-spec == 'true'
+        if: runner.os != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -616,15 +659,6 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.ios-tests-marker }}
 
-      # ruby/spec in a phone app (tasks/ruby_spec/phone.rb), built with
-      # fledge ios project and run in the iOS Simulator on an iPhone and an
-      # iPad, compared with ruby main.rb on this Mac's runtime's Ruby.
-      - name: Compare stock Ruby and the app in the iOS Simulator with ruby/spec (ios)
-        if: matrix.leg == 'macos' && steps.plan.outputs.ruby-spec == 'true'
-        env:
-          RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/ios
-        run: bundle exec ruby tasks/ruby_spec.rb ios "$RUNNER_TEMP/runtimes/phone"
-
       # The apps whose files changed, each built with fledge build as a
       # developer builds them, from this platform's runtime, in one
       # process per CPU, each into a folder of its own
@@ -707,6 +741,34 @@ jobs:
             grep -q "^GET /gems/$gem.gem 200\$" "$RUNNER_TEMP/mirror.log" || { echo "::error::$gem did not come through the mirror, with its login"; exit 1; }
           done
 
+      # Whoever receives a Linux app may replace lib/libcrypt.so.2
+      # (LGPL-2.1, section 6(b)), as docs/reference/licensing.md tells app
+      # developers. hello, built from this runtime, with libxcrypt rebuilt
+      # with only its strong hashes from the source the app carries in
+      # notices/sources/libxcrypt/, and with musl's crypt in its place,
+      # must load each and behave as each does
+      # (.github/scripts/replace-libcrypt.sh).
+      - name: Replace libcrypt in hello, and run it with each replacement (${{ matrix.platform }})
+        if: runner.os == 'Linux' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
+        env:
+          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
+          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+        run: |
+          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/crypt" test/fixtures/hello
+          tar -xzf "$RUNNER_TEMP/crypt/Hello-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"
+          # Assigned first, so a missing file or a download that fails stops
+          # the step here: bash -e ignores a failed $(...) inside another
+          # command's arguments.
+          xcrypt=$(ls "$RUNNER_TEMP/Hello-$PLATFORM"/notices/sources/libxcrypt/libxcrypt-*.tar.xz)
+          musl=$(ruby .github/scripts/fetch_pin.rb replaceability musl)
+          sh .github/scripts/replace-libcrypt.sh "$RUNNER_TEMP/Hello-$PLATFORM" Hello "$xcrypt" "$musl"
+
+      - if: matrix.leg == 'linux-arm64' && steps.plan.outputs.audit-linux-arm64 == 'true'
+        name: Record that the license checks passed (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs.audit-linux-arm64-marker }}
+
       # The musl Linux runtime: CRuby built from its pinned source in
       # Alpine, as rv-ruby builds its own musl Rubies, with docker run
       # rather than a job container, since GitHub's JavaScript actions
@@ -730,6 +792,10 @@ jobs:
           built: ${{ steps.plan.outputs[format('runtime-{0}-musl', matrix.platform)] }}
           from: ${{ steps.plan.outputs[format('runtime-{0}-musl-from', matrix.platform)] }}
           marker: ${{ steps.plan.outputs[format('runtime-{0}-musl-marker', matrix.platform)] }}
+
+      - name: Check the license audit, release assets, and SBOM of x86_64-linux-musl
+        if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux-musl ')
+        run: .github/scripts/license-checks.sh x86_64-linux-musl tmp/runtime
 
       # musl Linux's apps, built in Alpine with Ruby, as a developer on
       # Alpine builds them: hello, the parity and console probes,
@@ -760,64 +826,16 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
             -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 -e BUNDLE_FROZEN -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" sh /scripts/musl-apps.sh
 
-      - name: Compare stock Ruby and the built app with ruby/spec, in Alpine (${{ matrix.platform }}-musl)
-        if: runner.os == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
-        run: |
-          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec"
-          docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/out" -v "$GITHUB_STEP_SUMMARY:/summary.md" \
-            -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
-            -e PLATFORM="$PLATFORM-musl" -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
-            -e RUBY_SPEC_OUT="/out/ruby-spec/$PLATFORM-musl" -e GITHUB_STEP_SUMMARY=/summary.md -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
-            sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge /out" EXIT; .github/scripts/alpine-packages.sh apps && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"'
-
-      # Whoever receives a Linux app may replace lib/libcrypt.so.2
-      # (LGPL-2.1, section 6(b)), as docs/reference/licensing.md tells app
-      # developers. hello, built from this runtime, with libxcrypt rebuilt
-      # with only its strong hashes from the source the app carries in
-      # notices/sources/libxcrypt/, and with musl's crypt in its place,
-      # must load each and behave as each does
-      # (.github/scripts/replace-libcrypt.sh).
-      - name: Replace libcrypt in hello, and run it with each replacement (${{ matrix.platform }})
-        if: runner.os == 'Linux' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
+      # The phone apps whose files changed, which the Gradle dependencies
+      # and the iOS Simulator wait on.
+      - name: Choose the phone apps whose files changed (${{ matrix.platform }})
+        id: phone
+        if: steps.plan.outputs.apps != '' && (matrix.leg == 'macos' || matrix.leg == 'linux-x64')
         env:
-          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
-          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          APPS: ${{ steps.plan.outputs.apps }}
         run: |
-          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/crypt" test/fixtures/hello
-          tar -xzf "$RUNNER_TEMP/crypt/Hello-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"
-          # Assigned first, so a missing file or a download that fails stops
-          # the step here: bash -e ignores a failed $(...) inside another
-          # command's arguments.
-          xcrypt=$(ls "$RUNNER_TEMP/Hello-$PLATFORM"/notices/sources/libxcrypt/libxcrypt-*.tar.xz)
-          musl=$(ruby .github/scripts/fetch_pin.rb replaceability musl)
-          sh .github/scripts/replace-libcrypt.sh "$RUNNER_TEMP/Hello-$PLATFORM" Hello "$xcrypt" "$musl"
-
-      # Whoever receives a Windows app may replace
-      # ruby\bin\ruby_builtin_dlls\libgmp-10.dll (LGPL-3.0, section
-      # 4(d)(1)): hello, built from this runtime, must load the replacement
-      # the x86_64 Linux leg built (Integer::GMP_VERSION changes) and
-      # compute the same big numbers (.github/scripts/replace-gmp.ps1).
-      - if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
-        name: Take the replacement libgmp-10.dll from the x86_64 Linux leg (${{ matrix.platform }})
-        uses: ./.github/actions/from-leg
-        with:
-          name: gmp-replacement-${{ matrix.platform }}
-          path: ${{ runner.temp }}/gmp-dll
-
-      - name: Replace GMP in hello, and run it (${{ matrix.platform }})
-        if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
-        env:
-          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
-          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: |
-          bundle exec ruby -I lib exe/fledge build -o tmp/gmp-app test/fixtures/hello
-          pwsh -NoProfile -File .github/scripts/replace-gmp.ps1 -Archive "tmp/gmp-app/Hello-$PLATFORM.zip" -Dll "$RUNNER_TEMP/gmp-dll/libgmp-10.dll" -Version 6.2.1
-
-      - if: matrix.leg != 'linux-x64' && matrix.leg != 'macos' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
-        name: Record that the license checks passed (${{ matrix.platform }})
-        uses: ./.github/actions/passed
-        with:
-          marker: ${{ steps.plan.outputs[format('audit-{0}-marker', matrix.leg)] }}
+          read -r -a apps <<< "$APPS"
+          echo "apps=$(ruby -r./tasks/mobile_parity -e 'puts (MobileParity::APPS.map(&:path) & ARGV).join(",")' "${apps[@]}")" >> "$GITHUB_OUTPUT"
 
       # The Android projects' Gradle dependencies, fetched once for each
       # input that decides them and kept in the cache, so that no build
@@ -829,7 +847,7 @@ jobs:
       # Gradle build below runs offline against them.
       - name: Key the Gradle dependencies (${{ matrix.platform }})
         id: gradle
-        if: ((matrix.leg == 'linux-x64' && (steps.plan.outputs.runtime-android == 'true' || steps.plan.outputs.android-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')) || steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true')
+        if: ((matrix.leg == 'linux-x64' && (steps.plan.outputs.runtime-android == 'true' || steps.plan.outputs.android-tests == 'true' || steps.phone.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')) || steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true')
         run: |
           echo "JAVA_HOME=${JAVA_HOME_21_X64:-$JAVA_HOME_21_arm64}" >> "$GITHUB_ENV"
           pins=$(ruby -ryaml -e 'm = YAML.safe_load_file("runtime/sources.yml").fetch("mobile"); print "agp-#{m.fetch("agp")}-gradle-#{m.dig("gradle", "version")}"')
@@ -883,6 +901,10 @@ jobs:
           from: ${{ steps.plan.outputs.runtime-android-from }}
           marker: ${{ steps.plan.outputs.runtime-android-marker }}
 
+      - name: Check the license audit, release assets, and SBOM of android
+        if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' android ')
+        run: .github/scripts/license-checks.sh android tmp/runtime
+
       # An Android app's project is built on macOS and Windows too, as
       # Google supports its SDK there: test/fixtures/mobile_app, written
       # with fledge android project and built with its Gradle wrapper and
@@ -915,21 +937,39 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs[format('android-project-{0}-marker', matrix.platform)] }}
 
+      # Whoever receives a Windows app may replace
+      # ruby\bin\ruby_builtin_dlls\libgmp-10.dll (LGPL-3.0, section
+      # 4(d)(1)): hello, built from this runtime, must load the replacement
+      # the x86_64 Linux leg built (Integer::GMP_VERSION changes) and
+      # compute the same big numbers (.github/scripts/replace-gmp.ps1).
+      - if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
+        name: Take the replacement libgmp-10.dll from the x86_64 Linux leg (${{ matrix.platform }})
+        uses: ./.github/actions/from-leg
+        with:
+          name: gmp-replacement-${{ matrix.platform }}
+          path: ${{ runner.temp }}/gmp-dll
+
+      - name: Replace GMP in hello, and run it (${{ matrix.platform }})
+        if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
+        env:
+          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
+          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+        run: |
+          bundle exec ruby -I lib exe/fledge build -o tmp/gmp-app test/fixtures/hello
+          pwsh -NoProfile -File .github/scripts/replace-gmp.ps1 -Archive "tmp/gmp-app/Hello-$PLATFORM.zip" -Dll "$RUNNER_TEMP/gmp-dll/libgmp-10.dll" -Version 6.2.1
+
+      - if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
+        name: Record that the license checks passed (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('audit-{0}-marker', matrix.leg)] }}
+
       # The phone apps whose files changed, built as a developer builds
       # them, with fledge ios project, and their Xcode projects with
       # xcodebuild, then each run in the Simulator on an iPhone and an
       # iPad, its output read from os_log (tasks/mobile_parity.rb). SDL3
       # for iOS, which test/fixtures/sdl_phone links, is kept under its
       # script's hash and the pinned Xcode.
-      - name: Choose the phone apps whose files changed (${{ matrix.platform }})
-        id: phone
-        if: steps.plan.outputs.apps != '' && (matrix.leg == 'macos' || matrix.leg == 'linux-x64')
-        env:
-          APPS: ${{ steps.plan.outputs.apps }}
-        run: |
-          read -r -a apps <<< "$APPS"
-          echo "apps=$(ruby -r./tasks/mobile_parity -e 'puts (MobileParity::APPS.map(&:path) & ARGV).join(",")' "${apps[@]}")" >> "$GITHUB_OUTPUT"
-
       - if: matrix.leg == 'macos' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone')
         name: Restore SDL3 for iOS (ios)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -957,6 +997,15 @@ jobs:
             tmp/sdl3/ios/ios-arm64-simulator
             tmp/sdl3/ios/build.sh.sha256
           key: ${{ steps.sdl3.outputs.cache-primary-key }}
+
+      # ruby/spec in a phone app (tasks/ruby_spec/phone.rb), built with
+      # fledge ios project and run in the iOS Simulator on an iPhone and an
+      # iPad, compared with ruby main.rb on this Mac's runtime's Ruby.
+      - name: Compare stock Ruby and the app in the iOS Simulator with ruby/spec (ios)
+        if: matrix.leg == 'macos' && steps.plan.outputs.ruby-spec == 'true'
+        env:
+          RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/ios
+        run: bundle exec ruby tasks/ruby_spec.rb ios "$RUNNER_TEMP/runtimes/phone"
 
       # On Android emulators of API 36 with 4 KB and with 16 KB pages: the
       # phone apps whose files changed, built with fledge android project,
@@ -991,7 +1040,7 @@ jobs:
         name: Check that every Gradle wrapper is one Gradle released (android)
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Build the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)
+      - name: Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)
         if: steps.android.outputs.ready == 'true'
         env:
           APPS: ${{ steps.phone.outputs.apps }}
@@ -1003,18 +1052,18 @@ jobs:
           RUBY_SPEC_DUE: ${{ steps.plan.outputs.ruby-spec }}
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/android
         run: |
+          if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
           if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
           if [ "$TESTS_DUE" = true ]; then
             bundle exec rake test:integration TEST=test/integration/mobile_extensions_build_test.rb,test/integration/mobile_default_gems_test.rb,test/integration/mobile_separation_names_test.rb
           fi
-          if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
 
       # 4 GB of RAM, as the phones that ship 16 KB pages have at least
       # twice that: with the emulator's default, the 16 KB system ran out
       # of memory and its low-memory killer killed the app in front. The
       # action runs each line of its script by itself (src/main.ts at
       # v2.38.0), so each line decides for itself.
-      - name: Run the phone apps, the device's integration tests, and ruby/spec on the emulator with 4 KB pages (android)
+      - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)
         if: steps.android.outputs.ready == 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env: &android-env
@@ -1034,11 +1083,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: &android-script |
+            if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android; fi
             if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android; fi
             if [ "$TESTS_DUE" = true ]; then bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb; fi
-            if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android; fi
 
-      - name: Run the phone apps, the device's integration tests, and ruby/spec on the emulator with 16 KB pages (android)
+      - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)
         if: steps.android.outputs.ready == 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env: *android-env
@@ -1057,18 +1106,26 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.android-tests-marker }}
 
-      # The license audit's own checks on each runtime this run built, or
-      # on all of them when the audit changed: that the release assets are
-      # the very notices the runtime carries, that a second audit of the
-      # unpacked archive agrees with the build's, that the SPDX project's
-      # own tool accepts the SBOM, and that the audit still fails when a
-      # GPL library or a GPL gem is slipped into the runtime
-      # (.github/scripts/license-checks.sh). The audit reads compiled files
-      # with LLVM's tools, which read every format, so this leg checks
-      # every platform, with the runtimes the other legs upload; and the
-      # whole upstream tree each Windows runtime comes from must hold
-      # exactly what .github/license-expectations/ lists, which is what the
-      # builder removes.
+      - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
+        if: runner.os == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        env:
+          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
+          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/${{ matrix.platform }}
+        run: bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"
+
+      - name: Compare stock Ruby and the built app with ruby/spec, in Alpine (${{ matrix.platform }}-musl)
+        if: runner.os == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        run: |
+          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec"
+          docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/out" -v "$GITHUB_STEP_SUMMARY:/summary.md" \
+            -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
+            -e PLATFORM="$PLATFORM-musl" -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
+            -e RUBY_SPEC_OUT="/out/ruby-spec/$PLATFORM-musl" -e GITHUB_STEP_SUMMARY=/summary.md -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
+            sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge /out" EXIT; .github/scripts/alpine-packages.sh apps && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"'
+
+      # The other legs' runtimes that are due the license audit's own checks,
+      # once each leg has uploaded its own.
       - name: Wait for the other legs' runtimes among ${{ steps.plan.outputs.audits }}
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
         env:
@@ -1087,30 +1144,13 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/all-runtimes
 
-      - name: Check the license audit and release assets of ${{ steps.plan.outputs.audits }}
+      - name: Check the license audit, release assets, and SBOM of the other legs' runtimes among ${{ steps.plan.outputs.audits }}
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
         env:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
-          for platform in $AUDITS; do .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes"; done
-
-      - name: Validate the SBOMs of ${{ steps.plan.outputs.audits }} with the SPDX tools
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
-        env:
-          AUDITS: ${{ steps.plan.outputs.audits }}
-        run: |
-          for platform in $AUDITS; do pipx run --spec spdx-tools==0.8.3 pyspdxtools -i "$RUNNER_TEMP/audit-$platform"/fledge-runtime-*/notices/sbom.spdx.json; done
-
-      - name: Audit the whole upstream tree of x64-mingw-ucrt and aarch64-mingw-ucrt
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'
-        run: |
-          version=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("ruby", "version")')
-          for platform in x64-mingw-ucrt aarch64-mingw-ucrt; do
-            archive=$(ruby .github/scripts/fetch_pin.rb ruby platforms "$platform")
-            mkdir -p "$RUNNER_TEMP/upstream-$platform"
-            7z x -y -bd -o"$RUNNER_TEMP/upstream-$platform" "$archive" > /dev/null
-            tree=$(find "$RUNNER_TEMP/upstream-$platform" -mindepth 1 -maxdepth 3 -type d \( -name "$version" -o -name "ruby-$version" -o -name 'rubyinstaller-*' \) | head -n 1)
-            ruby tasks/license_audit.rb --platform "$platform" --tree "$tree" --expect ".github/license-expectations/$platform.yml"
+          for platform in $AUDITS; do
+            case "$platform" in arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'

@@ -9,13 +9,11 @@ require "tmpdir"
 # unit test may reach): what each Markdown element looks like, how it
 # wraps, what the colors do under NO_COLOR and off a terminal, and what
 # the command says of what it cannot read. A pseudo-terminal stands for
-# the terminal, where there is one. The built app is run on a fresh
-# computer by .github/scripts/deliver-lectern.sh, in CI's Delivery.
+# the terminal, where there is one.
 class LecternIntegrationTest < Minitest::Test
   EXAMPLE = File.expand_path("../../examples/lectern", __dir__)
   GEMFILE = File.join(EXAMPLE, "Gemfile")
   ESC = "\e["
-  ROOT = File.expand_path("../..", __dir__)
 
   SAMPLE = <<~MARKDOWN
     # Title
@@ -175,39 +173,6 @@ class LecternIntegrationTest < Minitest::Test
     end
   end
 
-  def test_the_built_app_prints_what_bundle_exec_prints_and_pages_with_no_ruby
-    skip "deliver-lectern.ps1 delivers Lectern on Windows in CI" if Gem.win_platform?
-
-    runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
-    platform = Fledge::Platform.local
-    unless File.file?(File.join(runtimes, Fledge::Runtimes.file_name(platform)))
-      message = "no #{Fledge::Runtimes.file_name(platform)} in #{runtimes}; run bundle exec rake runtime"
-      flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
-      skip message
-    end
-
-    Dir.mktmpdir do |dir|
-      # fledge runs under Fledge's own bundle, as bundle exec fledge does,
-      # which has the kdl gem it reads Lectern's fledge.kdl with.
-      out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, RbConfig.ruby, "-I", File.join(ROOT, "lib"),
-        File.join(ROOT, "exe/fledge"), "build", "-o", dir, EXAMPLE)
-      assert_predicate status, :success?, err
-
-      readme = File.join(EXAMPLE, "README.md")
-      File.write(File.join(dir, "plain"), lectern(readme).first)
-      File.write(File.join(dir, "color"), lectern("--color=always", readme).first)
-      archive = out.lines.first.to_s.chomp
-      report, status = Open3.capture2e(File.join(ROOT, ".github/scripts/deliver-lectern.sh"), archive, readme, File.join(dir, "plain"), File.join(dir, "color"))
-      assert_predicate status, :success?, report
-      assert_includes report, "Delivered: Lectern"
-
-      app = File.join(File.dirname(archive), File.basename(archive, ".tar.gz"), "Lectern")
-      long = (1..60).map { |n| "line #{n}\n\n" }.join
-      paged = on_terminal(long, { "PATH" => "/nonexistent" }, keys: "q", command: [app])
-      assert_includes paged, "lines 1-23 of", "the pager of the built app, with no less on PATH"
-    end
-  end
-
   def test_a_bad_option_ends_with_usage
     _, err, status = lectern("--nope")
 
@@ -243,7 +208,7 @@ class LecternIntegrationTest < Minitest::Test
   # What the command writes to a pseudo-terminal 24 rows by 80 columns,
   # which it reads the document from as a file and, if it pages, the
   # +keys+ from.
-  private def on_terminal(markdown, env = {}, keys: nil, command: [RbConfig.ruby, "-S", "bundle", "exec", "ruby", File.join(EXAMPLE, "main.rb")])
+  private def on_terminal(markdown, env = {}, keys: nil)
     require "pty"
     require "io/console"
     Dir.mktmpdir do |dir|
@@ -251,7 +216,7 @@ class LecternIntegrationTest < Minitest::Test
       File.write(path, markdown)
       output = +""
       Bundler.with_unbundled_env do
-        PTY.spawn(BUNDLE.merge("NO_COLOR" => nil).merge(env), *command, path) do |reader, writer, pid|
+        PTY.spawn(BUNDLE.merge("NO_COLOR" => nil).merge(env), RbConfig.ruby, "-S", "bundle", "exec", "ruby", File.join(EXAMPLE, "main.rb"), path) do |reader, writer, pid|
           reader.winsize = [24, 80]
           begin
             reader.each_char do |char|

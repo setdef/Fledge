@@ -56,7 +56,7 @@ The launcher reads `fledge.cfg` beside it to learn what to run. fledge writes it
   SPDX-License-Identifier: MIT-0
 -->
 ```
-# Written by fledge build 0.18.0 for x86_64-linux: what this app's program runs.
+# Written by fledge build 0.18.1 for x86_64-linux: what this app's program runs.
 # Needs glibc 2.28 or newer, the newest any of its compiled files needs.
 entry = main.rb
 gemfile = Gemfile

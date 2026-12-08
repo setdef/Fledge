@@ -84,7 +84,7 @@ Fledge is a gem, installed from its release tag on GitHub. Add it to the project
   SPDX-License-Identifier: MIT-0
 -->
 ```ruby
-gem "fledge", github: "setdef/Fledge", tag: "v0.18.0"
+gem "fledge", github: "setdef/Fledge", tag: "v0.18.1"
 ```
 <!-- SPDX-SnippetEnd -->
 

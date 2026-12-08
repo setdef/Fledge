@@ -12,9 +12,9 @@ Gradle builds into an iPhone or Android app. The app runs your program as
 
 Add Fledge to your project's +Gemfile+, from its release tag on GitHub:
 
-  gem "fledge", github: "setdef/Fledge", tag: "v0.18.0"
+  gem "fledge", github: "setdef/Fledge", tag: "v0.18.1"
 
-Then run <tt>bundle install</tt> with Ruby 4.1, the Ruby every Fledge 0.18.0
+Then run <tt>bundle install</tt> with Ruby 4.1, the Ruby every Fledge 0.18.1
 app carries. Bundler fetches a gem from GitHub with Git, so +git+ has to be on
 your +PATH+, and compiles +bigdecimal+, which Fledge's KDL reader needs, so a C
 compiler has to be there too.

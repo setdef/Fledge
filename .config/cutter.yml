@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/2896245f241b98591c025313ad44dd2bdb0286dc/schema/cutter.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/setdef/Cutter/d18468e4de9540fa0c3c67c99206486e75879760/schema/cutter.schema.json
 #
 # Cutter's settings, which ci.yml's version and release jobs read.
 #

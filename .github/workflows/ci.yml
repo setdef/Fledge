@@ -4807,7 +4807,7 @@ jobs:
   # tree states.
   version:
     if: github.event_name != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/version.yml@2896245f241b98591c025313ad44dd2bdb0286dc # v0.10.4
+    uses: setdef/Cutter/.github/workflows/version.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
     permissions:
       contents: read
       actions: write
@@ -4920,7 +4920,7 @@ jobs:
       version, release-files
     ]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    uses: setdef/Cutter/.github/workflows/release.yml@2896245f241b98591c025313ad44dd2bdb0286dc # v0.10.4
+    uses: setdef/Cutter/.github/workflows/release.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
     permissions:
       contents: write
       actions: write

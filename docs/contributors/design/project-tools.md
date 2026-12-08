@@ -53,6 +53,7 @@ A run of `ci.yml` has one job on each of five kinds of runner, one matrix, and e
 | `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit; when every red run failed the licensing page alone, takes `runtime/audited.yml` from the newest one's `licensing-page` artifact, writes the page from it, and pushes both instead |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
+| `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
 
 ## Releasing
 

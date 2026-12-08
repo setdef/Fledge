@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
-source "https://rubygems.org"
+# atlas, a gem written for Fledge's tests (test/fixtures/gems/atlas), which
+# no server serves: its .gem file is in vendor/cache, where bundle install
+# and fledge build look first, and no name server answers for this
+# source's host.
+source "https://gems.fledge.invalid"
 
-gem "gdk_pixbuf2", "4.4.0"
+gem "atlas", "1.0.0"

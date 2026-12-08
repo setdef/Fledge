@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
-# The typelib probe: an app over ruby-gnome's gdk_pixbuf2, which has no
-# compiled file of its own and loads GDK-PixBuf through GObject
-# introspection. Requiring it loads the GdkPixbuf-2.0 typelib, and the
-# GLib, GObject, GModule, and Gio typelibs that one needs, by name, from
-# wherever libgirepository finds them; then the app makes an image in
-# memory, which needs no window and no file.
+# The typelib probe: an app over atlas, whose extension loads
+# GDK-PixBuf's typelib through GObject introspection, by its name, from
+# wherever libgirepository finds it, as ruby-gnome's gdk_pixbuf2 does, and
+# asks whether it defines Pixbuf. No compiled file names the typelib.
 
-require "gdk_pixbuf2"
+require "atlas"
 
-pixbuf = GdkPixbuf::Pixbuf.new(width: 2, height: 3, has_alpha: true)
-puts "GdkPixbuf #{pixbuf.width}x#{pixbuf.height}, #{pixbuf.n_channels} channels"
+puts "GdkPixbuf-2.0 defines Pixbuf: #{Atlas.defines?('GdkPixbuf', '2.0', 'Pixbuf')}"

@@ -3,20 +3,20 @@
 require_relative "../test_helper"
 require "open3"
 
-# A real gem that loads a typelib by name while the app runs:
-# test/fixtures/typelib, over ruby-gnome's gdk_pixbuf2, whose
-# extensions fledge build compiles here from source, as bundle install
-# does. Its fledge.kdl lists GDK-PixBuf's typelib in its linux node's
+# A gem that loads a typelib by its name while the app runs:
+# test/fixtures/typelib, over atlas, a gem written for the tests
+# (test/fixtures/gems/atlas), whose extension fledge build compiles here
+# from source, as bundle install does. Its fledge.kdl lists GDK-PixBuf's typelib in its linux node's
 # system-typelibs, and the test shows the premise and the failure before
 # the fix: the program runs under bundle exec, and in the built app, where
 # libgirepository finds the typelib; and without the launcher's check, a
 # computer that lacks it meets Ruby's
-# GObjectIntrospection::RepositoryError from inside the gem. With the
+# Atlas::TypelibNotFound from inside the gem. With the
 # check, the app names the typelib and exits with EX_OSFILE before Ruby
 # starts.
 #
-# It needs GLib's and GObject introspection's development files, which
-# pkg-config finds, and the typelib somewhere only GI_TYPELIB_PATH
+# It needs GObject introspection's development files, which pkg-config
+# finds, and the typelib somewhere only GI_TYPELIB_PATH
 # leads: Ubuntu 24.04 with libgdk-pixbuf-2.0-0 and without
 # gir1.2-gdkpixbuf-2.0, and that package unpacked into a folder
 # GI_TYPELIB_PATH names, is such a computer. Elsewhere it skips, saying
@@ -27,7 +27,7 @@ class TypelibTest < Minitest::Test
   FIXTURE = File.expand_path("../fixtures/typelib", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
-  EXPECTED = "GdkPixbuf 2x3, 4 channels\n"
+  EXPECTED = "GdkPixbuf-2.0 defines Pixbuf: true\n"
 
   def setup
     @platform = Fledge::Platform.local
@@ -38,9 +38,8 @@ class TypelibTest < Minitest::Test
       flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
       skip message
     end
-    packages = %w[gobject-introspection-1.0 gio-2.0]
-    unless system("pkg-config", "--exists", *packages)
-      lacking "pkg-config finds no #{packages.join(' or ')}, whose development files the fixture's gems compile against"
+    unless system("pkg-config", "--exists", "gobject-introspection-1.0")
+      lacking "pkg-config finds no gobject-introspection-1.0, whose development files the fixture's gem compiles against"
     end
     @dir = Dir.mktmpdir
   rescue Fledge::Error => e
@@ -72,8 +71,8 @@ class TypelibTest < Minitest::Test
     lacking "this computer has GdkPixbuf-2.0.typelib where libgirepository looks without GI_TYPELIB_PATH, so it cannot lack it" if status.zero?
     assert_equal ["", 1], [out, status], "without the check"
     assert_includes err, "Typelib file for namespace 'GdkPixbuf'"
-    assert_includes err, "(GObjectIntrospection::RepositoryError::TypelibNotFound)"
-    assert_includes err, "gdk_pixbuf2-4.4.0/lib/gdk_pixbuf2.rb"
+    assert_includes err, "(Atlas::TypelibNotFound)"
+    assert_includes err, "atlas-1.0.0/lib/atlas.rb"
 
     File.write(config, original)
     message = "Typelib Probe: this app needs GdkPixbuf-2.0.typelib, which this computer does not have (Typelib file for namespace " \

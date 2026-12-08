@@ -74,7 +74,7 @@ class GemMirrorTest < Minitest::Test
     @stdout, child_out = IO.pipe
     @pid = Process.spawn(RbConfig.ruby, SCRIPT, @port.to_s, LOGIN, @log, @folder, out: child_out)
     child_out.close
-    assert IO.select([@stdout], nil, nil, 30), "the mirror did not say it listens within 30 seconds"
+    assert @stdout.wait_readable(30), "the mirror did not say it listens within 30 seconds"
     assert_match(/listening on 127\.0\.0\.1:#{@port}/, @stdout.gets)
   end
 end

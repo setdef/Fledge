@@ -5,8 +5,12 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-source "https://rubygems.org"
+# A Rust extension in a path gem that declares Ruby's C API itself, with
+# no crates, which fledge build compiles against the runtime's Ruby. Its
+# extconf.rb calls create_rust_makefile from rb_sys, a gem written for
+# Fledge's tests (test/fixtures/gems) in rb-sys's place, which no server
+# serves: its .gem file is in vendor/cache, and no name server answers
+# for this source's host.
+source "https://gems.fledge.invalid"
 
-# A Rust extension on rb-sys alone, with no magnus, in a path gem, which
-# fledge build compiles against the runtime's Ruby.
 gem "lengths", path: "gems/lengths"

@@ -10,6 +10,3 @@ publish = false
 
 [lib]
 crate-type = ["cdylib"]
-
-[dependencies]
-rb-sys = "0.9.130"

@@ -9,7 +9,7 @@ Gem::Specification.new do |spec|
   spec.name = "rusty"
   spec.version = "1.0.0"
   spec.authors = ["Kerrick Long"]
-  spec.summary = "A Rust extension built with rb-sys and magnus, in test/fixtures/rust_phone"
+  spec.summary = "A Rust extension that declares Ruby's C API itself, in test/fixtures/rust_phone"
   spec.license = "MIT-0"
   spec.files = [
     "lib/rusty.rb",
@@ -19,5 +19,5 @@ Gem::Specification.new do |spec|
     "ext/rusty/src/lib.rs",
   ]
   spec.extensions = ["ext/rusty/extconf.rb"]
-  spec.add_dependency "rb_sys", "~> 0.9.130"
+  spec.add_dependency "rb_sys", "~> 1.0"
 end

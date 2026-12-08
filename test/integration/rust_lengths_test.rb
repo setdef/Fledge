@@ -4,21 +4,20 @@ require_relative "../test_helper"
 require "open3"
 require "stringio"
 
-# fledge build compiling test/fixtures/rust_lengths, a Rust gem on rb-sys
-# alone, against the real runtime's own Ruby, and the built app saying
-# its bindings give rb_len_t the runtime's Ruby's width: 8 bytes on every
-# platform Fledge builds for, so that rb_ary_entry finds 3 at -1 of
-# [1, 2, 3] and rb_range_beg_len leaves the canaries beside its lengths
-# whole. On Windows bindings of 4 bytes say 4, nil, and overwritten.
-# It exits with the status its argument names.
+# fledge build compiling test/fixtures/rust_lengths, a Rust gem that
+# declares Ruby's C API itself, against the real runtime's own Ruby, with
+# the width of rb_len_t that Fledge gives bindgen's variable, and the
+# built app saying its declarations give rb_len_t the runtime's Ruby's
+# width: 8 bytes on every platform Fledge builds for, so that
+# rb_ary_entry finds 3 at -1 of [1, 2, 3] and rb_range_beg_len leaves the
+# canaries beside its lengths whole. On Windows declarations of 4 bytes
+# say 4, nil, and overwritten. It exits with the status its argument
+# names.
 #
 # It needs the runtime, as test/integration/native_build_test.rb finds
-# it, and the cargo of the Rust mise.toml pins, with a libclang for
-# bindgen (mise.toml's on Linux, and on Windows LIBCLANG_PATH, which
-# mise.rust.toml's LLVM sets under MISE_ENV=rust, as ci.yml's x64 Windows leg
-# sets it from the runner's). Without them it skips, unless
-# FLEDGE_REQUIRE_RUST is set: CI's legs that install only Ruby skip it, and a
-# runner's own Rust is neither pinned nor set up for bindgen, so the legs that
+# it, and the cargo of the Rust mise.toml pins. Without them it skips,
+# unless FLEDGE_REQUIRE_RUST is set: CI's legs that install only Ruby
+# skip it, and a runner's own Rust is not pinned, so the legs that
 # install the pinned Rust, and build the fixture, prove it there.
 class RustLengthsTest < Minitest::Test
   FIXTURE = File.expand_path("../fixtures/rust_lengths", __dir__)
@@ -35,9 +34,6 @@ class RustLengthsTest < Minitest::Test
     name = Fledge::Runtimes.file_name(@platform)
     need("no #{name} in #{@runtimes}; run bundle exec rake runtime", "FLEDGE_REQUIRE_RUNTIME") unless File.file?(File.join(@runtimes, name))
     need("no cargo #{RUST} on PATH, the Rust mise.toml pins", "FLEDGE_REQUIRE_RUST") unless cargo?
-    if Gem.win_platform? && !ENV["LIBCLANG_PATH"]
-      need("no LIBCLANG_PATH, which names the libclang bindgen loads on Windows", "FLEDGE_REQUIRE_RUST")
-    end
     @dir = Dir.mktmpdir
   rescue Fledge::Error => e
     need(e.message, "FLEDGE_REQUIRE_RUNTIME")

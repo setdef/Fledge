@@ -726,13 +726,14 @@ class MobileExtensionsBuildTest < Minitest::Test
     index.merge("AvailableLibraries" => index.fetch("AvailableLibraries").sort_by { |library| library.fetch("LibraryIdentifier") })
   end
 
-  # test/fixtures/rust_phone's gem has a Rust extension, built with rb-sys and
-  # magnus: rb_sys, which its extconf.rb requires, is found among the
-  # app's gems, and Cargo builds a static library for each slice, whose
-  # objects are for iOS and the Simulator, that keeps the Init function
-  # rb-sys names and is registered under the extension's name. rb-sys's
-  # Makefile installs the extension where mkmf's does, so the app has a
-  # Ruby file at that path that requires it (Stub).
+  # test/fixtures/rust_phone's gem has a Rust extension, whose extconf.rb
+  # calls create_rust_makefile from rb_sys, the fixtures' stand-in for
+  # rb-sys's: rb_sys is found among the app's gems, and Cargo builds a
+  # static library for each slice, whose objects are for iOS and the
+  # Simulator, that keeps the Init function named after the extension and
+  # is registered under the extension's name. The Makefile installs the
+  # extension where mkmf's does, so the app has a Ruby file at that path
+  # that requires it (Stub).
   def test_fledge_ios_project_links_a_rust_extension_built_for_each_slice
     runtimes = real_runtimes("ios")
     rust_targets("ios", %w[aarch64-apple-ios aarch64-apple-ios-sim])

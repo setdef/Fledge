@@ -5,9 +5,13 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# A path gem with a Rust extension (rb-sys and magnus). fledge ios project
-# and fledge android project have Cargo build it as a static library for
-# each of the phone's targets, which the app links.
-source "https://rubygems.org"
+# A path gem with a Rust extension that declares Ruby's C API itself, with
+# no crates. fledge ios project and fledge android project have Cargo
+# build it as a static library for each of the phone's targets, which the
+# app links. Its extconf.rb calls create_rust_makefile from rb_sys, a gem
+# written for Fledge's tests (test/fixtures/gems) in rb-sys's place, which
+# no server serves: its .gem file is in vendor/cache, and no name server
+# answers for this source's host.
+source "https://gems.fledge.invalid"
 
 gem "rusty", path: "gems/rusty"

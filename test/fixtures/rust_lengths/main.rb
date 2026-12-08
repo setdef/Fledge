@@ -17,5 +17,5 @@ require "lengths"
 
 beginning, length, whole = Lengths.span(2..4, 10)
 puts "RustLengths binds rb_len_t in #{Lengths.width} bytes, finds #{Lengths.last([1, 2, 3]).inspect} at -1 of [1, 2, 3], " \
-  "and takes #{beginning} and #{length} of 10 for 2..4 with its canaries #{whole ? 'whole' : 'overwritten'}"
+  "and takes #{beginning} and #{length} of 10 for 2..4 with its canaries #{(whole == 1) ? 'whole' : 'overwritten'}"
 exit Integer(ARGV.fetch(0, "0"))

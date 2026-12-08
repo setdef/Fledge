@@ -1,15 +1,36 @@
 // SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
 // SPDX-License-Identifier: MIT-0
 
-//! The extension of test/fixtures/rust_lengths, on rb-sys's bindings
-//! alone: the width they give rb_len_t, and two calls whose results
+//! The extension of test/fixtures/rust_lengths, which declares the few
+//! functions of Ruby's C API it calls, with rb_len_t as wide as build.rs
+//! read it: the width it gives rb_len_t, and two calls whose results
 //! differ when that width is not Ruby's, one that passes a negative
 //! length and one that returns lengths through pointers.
 
-use rb_sys::*;
+#![allow(non_camel_case_types, non_snake_case)]
+
+use std::ffi::{c_char, c_int, c_long};
 use std::mem::{size_of, transmute};
 
-/// The bytes of rb_len_t, as these bindings declare it.
+type VALUE = usize;
+
+#[cfg(rb_len_t_i64)]
+type rb_len_t = i64;
+#[cfg(not(rb_len_t_i64))]
+type rb_len_t = c_long;
+
+extern "C" {
+    fn rb_define_module(name: *const c_char) -> VALUE;
+    fn rb_define_module_function(module: VALUE, name: *const c_char, function: unsafe extern "C" fn() -> VALUE, arity: c_int);
+    fn rb_int2inum(number: isize) -> VALUE;
+    fn rb_num2long(number: VALUE) -> c_long;
+    fn rb_ary_new() -> VALUE;
+    fn rb_ary_push(array: VALUE, item: VALUE) -> VALUE;
+    fn rb_ary_entry(array: VALUE, offset: rb_len_t) -> VALUE;
+    fn rb_range_beg_len(range: VALUE, beginning: *mut rb_len_t, length: *mut rb_len_t, total: rb_len_t, error: c_int) -> VALUE;
+}
+
+/// The bytes of rb_len_t, as this extension declares it.
 unsafe extern "C" fn width(_module: VALUE) -> VALUE {
     rb_int2inum(size_of::<rb_len_t>() as isize)
 }
@@ -21,7 +42,7 @@ unsafe extern "C" fn last(_module: VALUE, array: VALUE) -> VALUE {
 }
 
 /// Two lengths, each with a canary right after it, which Ruby's write
-/// of a wider length than the bindings declare reaches.
+/// of a wider length than this extension declares reaches.
 #[repr(C)]
 struct Span {
     beginning: rb_len_t,
@@ -33,7 +54,7 @@ struct Span {
 const CANARY: u32 = 0x7eadbeef;
 
 /// The beginning and length rb_range_beg_len gives for `range` over
-/// `total` elements, and whether both canaries are as they were.
+/// `total` elements, and 1 if both canaries are as they were, else 0.
 unsafe extern "C" fn span(_module: VALUE, range: VALUE, total: VALUE) -> VALUE {
     let mut span = Span { beginning: 0, after_beginning: CANARY, length: 0, after_length: CANARY };
     rb_range_beg_len(range, &mut span.beginning, &mut span.length, rb_num2long(total) as rb_len_t, 1);
@@ -41,11 +62,18 @@ unsafe extern "C" fn span(_module: VALUE, range: VALUE, total: VALUE) -> VALUE {
     let result = rb_ary_new();
     rb_ary_push(result, rb_int2inum(span.beginning as isize));
     rb_ary_push(result, rb_int2inum(span.length as isize));
-    rb_ary_push(result, if whole { Qtrue as VALUE } else { Qfalse as VALUE });
+    rb_ary_push(result, rb_int2inum(whole as isize));
     result
 }
 
-#[allow(non_snake_case)]
+/// The ABI version of the development build of Ruby this was built for,
+/// which that Ruby checks before it loads the extension.
+#[cfg(ruby_abi_version)]
+#[no_mangle]
+pub extern "C" fn ruby_abi_version() -> u64 {
+    include!(concat!(env!("OUT_DIR"), "/abi.rs"))
+}
+
 #[no_mangle]
 pub extern "C" fn Init_lengths() {
     unsafe {
@@ -53,8 +81,8 @@ pub extern "C" fn Init_lengths() {
         let width = transmute::<unsafe extern "C" fn(VALUE) -> VALUE, unsafe extern "C" fn() -> VALUE>(width);
         let last = transmute::<unsafe extern "C" fn(VALUE, VALUE) -> VALUE, unsafe extern "C" fn() -> VALUE>(last);
         let span = transmute::<unsafe extern "C" fn(VALUE, VALUE, VALUE) -> VALUE, unsafe extern "C" fn() -> VALUE>(span);
-        rb_define_module_function(module, c"width".as_ptr(), Some(width), 0);
-        rb_define_module_function(module, c"last".as_ptr(), Some(last), 1);
-        rb_define_module_function(module, c"span".as_ptr(), Some(span), 2);
+        rb_define_module_function(module, c"width".as_ptr(), width, 0);
+        rb_define_module_function(module, c"last".as_ptr(), last, 1);
+        rb_define_module_function(module, c"span".as_ptr(), span, 2);
     }
 }

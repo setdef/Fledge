@@ -76,7 +76,7 @@ class WorkflowGradleTest < Minitest::Test
     order = [
       steps.index { |step| step["id"] == "gradle-cached" },
       steps.index { |step| step["run"].to_s.include?("tasks/gradle_dependencies.rb seed") },
-      steps.index { |step| step["name"] == "Point Gradle at the dependencies" },
+      steps.index { |step| step["name"].to_s.start_with?("Point Gradle at the dependencies") },
       steps.index { |step| step["run"].to_s.include?(".github/scripts/gradle.rb") },
     ]
 

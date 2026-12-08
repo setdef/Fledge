@@ -48,6 +48,21 @@ class WorkflowLayoutTest < Minitest::Test
     assert_equal "${{ matrix.minutes }}", jobs.dig("check", "timeout-minutes")
   end
 
+  # The platforms a step's name may give, literally or as the leg's.
+  PLATFORMS = /\$\{\{ matrix\.platform \}\}|\$\{\{ steps\.plan\.outputs\.audits \}\}|\b(x86_64-linux|aarch64-linux|arm64-darwin|x64-mingw-ucrt|aarch64-mingw-ucrt|ios|android)\b/
+
+  # A failed step's name is what a run's page and the build cop show, so
+  # it says what the step checks and on which platform (issue 307,
+  # requirement 10), not the action it uses.
+  def test_every_step_of_a_leg_has_a_name_that_gives_its_platform
+    jobs.dig("check", "steps").each_with_index do |step, index|
+      name = step["name"]
+
+      refute_nil name, "step #{index} of the legs (#{step['uses']}) has no name"
+      assert_match PLATFORMS, name, "step #{index} of the legs gives no platform"
+    end
+  end
+
   # tasks/ci_plan.rb plans for each leg by its name.
   def test_the_plan_knows_every_leg
     require_relative "../tasks/ci_plan"

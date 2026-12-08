@@ -17,7 +17,7 @@
 
 ## Keeping pins current
 
-`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, and pushes the commits to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push, and the build cop reverts a move that turned it red, or, when the move changed what a runtime holds and only the licensing page's job failed, pushes the licensing page that run wrote. Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
+`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, and pushes the commits to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push, and the build cop reverts a move that turned it red, or, when the move changed what a runtime holds and only the licensing page's job failed, takes `runtime/audited.yml` from that run's `licensing-page` artifact, writes the licensing page from it on trunk's tip, and pushes both. Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
 
 | File | Role |
 | - | - |
@@ -33,7 +33,7 @@
 
 | File | Role |
 | - | - |
-| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit; when every red run failed the licensing page alone, pushes the files the newest one wrote instead |
+| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit; when every red run failed the licensing page alone, takes `runtime/audited.yml` from the newest one's `licensing-page` artifact, writes the page from it, and pushes both instead |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
 

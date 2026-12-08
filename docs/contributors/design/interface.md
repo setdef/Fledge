@@ -84,7 +84,7 @@ The options weighed:
 - **A KDL 2 reader of Fledge's own,** which would need no compiler: lost to "reuse before you build" (CONTRIBUTING.md, "Writing code"). KDL 2's strings, raw and multi-line strings, numbers, comments, and line continuations would be some hundreds of lines Fledge carries for good, against the specification's own tests.
 - **YAML, which Ruby has,** lost before this: the redesigned interface is KDL.
 
-`Config::Document` loads the gem with the first `fledge.kdl` it reads, so a build of a project with none runs on Ruby's standard library alone, as Fledge's CI runs it in an old distribution's image with a Ruby that has no gems installed. That spares no compile: the gemspec's dependency is installed with Fledge either way.
+`Config::Document` loads the gem with the first `fledge.kdl` it reads, so a build of a project with none runs on Ruby's standard library alone. That spares no compile: the gemspec's dependency is installed with Fledge either way.
 
 Revisit when a `kdl` release takes `bigdecimal` 4, which Ruby 4.1 has compiled already, or when the project decides that installing Fledge may not need a compiler.
 

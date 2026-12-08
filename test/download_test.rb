@@ -109,6 +109,52 @@ class DownloadTest < Minitest::Test
     end
   end
 
+  # A proxy answers for any host, with the whole URL as the request's
+  # path.
+  def test_save_connects_through_the_proxy_the_given_environment_names
+    url = "http://download.invalid/file"
+    proxy = LoopbackServer.new({ url => [200, {}, BODY] })
+    Dir.mktmpdir do |dir|
+      to = File.join(dir, "f")
+
+      Fledge::Download.save(url, to:, sha256: SHA, waits: [], env: { "http_proxy" => proxy.url("") })
+
+      assert_equal BODY, File.read(to)
+      assert_equal [url], proxy.requests
+    end
+  ensure
+    proxy&.stop
+  end
+
+  def test_read_connects_through_the_proxy_the_given_environment_names
+    url = "http://download.invalid/file"
+    proxy = LoopbackServer.new({ url => [200, {}, "sums"] })
+
+    assert_equal "sums", Fledge::Download.read(url, env: { "http_proxy" => proxy.url("") })
+  ensure
+    proxy&.stop
+  end
+
+  def test_a_host_no_proxy_lists_is_reached_directly
+    url = @server.url("/file").sub("127.0.0.1", "localhost")
+    proxy = LoopbackServer.new({})
+
+    assert_equal BODY, Fledge::Download.read(url, env: { "http_proxy" => proxy.url(""), "no_proxy" => "localhost" })
+    assert_empty proxy.requests
+  ensure
+    proxy&.stop
+  end
+
+  def test_a_proxy_that_refuses_connections_fails_the_download_as_unreachable
+    Dir.mktmpdir do |dir|
+      error = assert_raises(Fledge::Download::Unreachable) do
+        Fledge::Download.save("http://download.invalid/file", to: File.join(dir, "f"), sha256: SHA, waits: [], env: { "http_proxy" => "http://127.0.0.1:1" })
+      end
+
+      assert_includes error.message, "could not download http://download.invalid/file"
+    end
+  end
+
   def test_credentials_go_only_to_the_host_that_asked_for_them
     other = LoopbackServer.new({ "/file" => [200, {}, BODY] })
     server = LoopbackServer.new({ "/away" => [302, { "Location" => "http://localhost:#{other.url('/').split(':').last.delete('/')}/file" }, ""] })

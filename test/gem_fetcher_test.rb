@@ -30,6 +30,21 @@ class GemFetcherTest < Minitest::Test
     File.join(folder, @built.file_name)
   end
 
+  # A proxy gets the whole URL as its request's path. The server is no
+  # loopback address a proxy is skipped for.
+  def test_downloads_through_the_proxy_its_environment_names
+    remote = "http://gems.invalid/"
+    gem = Fledge::LockedGem.new(name: "foo", version: "1.0.0", platform: "ruby", remote:, sha256: @built.sha256, credentials: nil)
+    proxy = LoopbackServer.new({ "#{remote}gems/foo-1.0.0.gem" => [200, {}, File.binread(@built.path)] })
+
+    path = fetcher(env: { "http_proxy" => proxy.url("") }, waits: []).fetch(gem)
+
+    assert_equal File.binread(@built.path), File.binread(path)
+    assert_equal ["#{remote}gems/foo-1.0.0.gem"], proxy.requests
+  ensure
+    proxy&.stop
+  end
+
   def test_downloads_into_its_cache_once
     path = fetcher.fetch(@gem)
 

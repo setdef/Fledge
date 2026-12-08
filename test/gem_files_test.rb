@@ -86,7 +86,7 @@ class GemFilesTest < Minitest::Test
     File.write(File.join(@dir, "alpha", ".git", "HEAD"), "ref: refs/heads/trunk\n")
 
     files = package.folder_files
-    assert_equal File.join(@dir, "alpha", "test/fixtures/broken.so"), files.fetch("test/fixtures/broken.so")
+    assert_equal FILES.fetch("test/fixtures/broken.so"), files.fetch("test/fixtures/broken.so").call
     assert_includes files.keys, "lib/alpha/alpha.so"
     refute(files.keys.any? { |path| path.start_with?(".git/") })
     assert_equal package.folder_files.keys.sort, git_package(files: ["lib/alpha.rb"]).folder_files.keys.sort
@@ -152,7 +152,7 @@ class GemFilesTest < Minitest::Test
     File.symlink("libx.so.1", File.join(folder, "tmp/lib/libx.so"))
     File.binwrite(File.join(folder, "tmp/lib/libother.so.1"), "another")
 
-    entries = Fledge::GemFiles.library_entries(folder, ["tmp/lib/libx.so.1"])
+    entries = Fledge::GemFiles.library_entries(Fledge::GemFolder.new(folder), ["tmp/lib/libx.so.1"])
 
     assert_equal %w[tmp tmp/lib tmp/lib/libx.so.1 tmp/lib/libx.so.1.2 tmp/lib/libx.so.1.2.3], entries.map(&:path)
     assert_equal [:symlink, "libx.so.1.2"], entries.find { |entry| entry.path == "tmp/lib/libx.so.1" }.then { |entry| [entry.type, entry.link] }
@@ -169,7 +169,7 @@ class GemFilesTest < Minitest::Test
     File.symlink("b", File.join(folder, "tmp/lib/a"))
     File.symlink("a", File.join(folder, "tmp/lib/b"))
 
-    entries = Fledge::GemFiles.library_entries(folder, %w[tmp/lib/libout.so.1 tmp/lib/libabsolute.so.1 tmp/lib/a])
+    entries = Fledge::GemFiles.library_entries(Fledge::GemFolder.new(folder), %w[tmp/lib/libout.so.1 tmp/lib/libabsolute.so.1 tmp/lib/a])
 
     assert_equal %w[tmp tmp/lib tmp/lib/a tmp/lib/b tmp/lib/libabsolute.so.1 tmp/lib/libout.so.1], entries.map(&:path)
   end
@@ -183,6 +183,6 @@ class GemFilesTest < Minitest::Test
   end
 
   def test_a_library_asked_for_that_the_folder_does_not_hold_is_left_out
-    assert_empty Fledge::GemFiles.library_entries(@dir, ["tmp/lib/libgone.so.1"])
+    assert_empty Fledge::GemFiles.library_entries(Fledge::GemFolder.new(@dir), ["tmp/lib/libgone.so.1"])
   end
 end

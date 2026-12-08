@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+# A git or path gem's folder as a build sees it: one walk, which never
+# enters git's own folder, and each file's bytes read once.
+class GemFolderTest < Minitest::Test
+  def setup
+    @dir = Dir.mktmpdir
+    write("lib/alpha.rb", "# alpha\n")
+    write("vendor/engine/.git", "gitdir: ../../.git/modules/engine\n")
+    write("vendor/engine/engine.h", "// engine\n")
+    write(".git/HEAD", "ref: refs/heads/trunk\n")
+    File.symlink("alpha.rb", File.join(@dir, "lib/latest.rb"))
+  end
+
+  def teardown
+    FileUtils.chmod_R(0o755, @dir)
+    FileUtils.rm_rf(@dir)
+  end
+
+  def write(path, content)
+    FileUtils.mkdir_p(File.dirname(File.join(@dir, path)))
+    File.binwrite(File.join(@dir, path), content)
+  end
+
+  def test_the_folder_holds_its_files_and_links_without_gits
+    folder = Fledge::GemFolder.new(@dir)
+
+    assert_equal ["lib/alpha.rb", "lib/latest.rb", "vendor/engine/engine.h"], folder.paths
+    assert_equal ["lib/alpha.rb", "vendor/engine/engine.h"], folder.files
+    assert_equal ["alpha.rb", nil], [folder.link("lib/latest.rb"), folder.link("lib/alpha.rb")]
+    assert_equal ["# alpha\n", nil], [folder.file("lib/alpha.rb"), folder.file("lib/latest.rb")]
+  end
+
+  # A repository's .git holds every revision. The walk never lists it, so a
+  # .git no one may read is no obstacle (on a system whose folders' modes
+  # keep their owner out).
+  def test_the_walk_never_enters_gits_folder
+    File.chmod(0o000, File.join(@dir, ".git"))
+
+    assert_equal 3, Fledge::GemFolder.new(@dir).paths.size
+  end
+
+  def test_a_files_bytes_are_read_once
+    folder = Fledge::GemFolder.new(@dir)
+    assert_equal "# alpha\n", folder.read("lib/alpha.rb")
+
+    write("lib/alpha.rb", "changed since\n")
+
+    assert_equal "# alpha\n", folder.read("lib/alpha.rb")
+    assert_equal "# alpha\n", folder.entries(["lib/alpha.rb"]).last.content
+  end
+
+  def test_a_link_to_a_file_outside_the_folder_is_not_loadable_from_it
+    outside = File.join(@dir, "..", "#{File.basename(@dir)}-outside.so")
+    File.binwrite(outside, "outside")
+    File.symlink(outside, File.join(@dir, "lib/outside.so"))
+
+    loadable = Fledge::GemFolder.new(@dir).loadable
+
+    assert_equal ["lib/alpha.rb", "lib/latest.rb", "vendor/engine/engine.h"], loadable.keys
+    assert_equal "# alpha\n", loadable.fetch("lib/latest.rb").call
+  ensure
+    FileUtils.rm_f(outside)
+  end
+end

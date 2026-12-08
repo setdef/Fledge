@@ -5,6 +5,7 @@ require_relative "../../tasks/parity"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/loopback_server"
+require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
 require_relative "../support/test_authority"
 require_relative "../support/weave"
@@ -87,7 +88,9 @@ class BuiltAppTest < Minitest::Test
     "MyCoolApp 0.1.0 says hello through phrasebook 1.0.0 and ledger 1.0.0 (abacus 1.2.3)\n"
   end
 
-  # One build of each app serves every test: building takes seconds.
+  # One build of each app serves every test of every process of the run,
+  # and one unpacked copy every test of this process: building takes
+  # seconds.
   def app = built(HELLO)
 
   def my_cool_app
@@ -108,46 +111,46 @@ class BuiltAppTest < Minitest::Test
   # Bundler as bundle exec would.
   def bundled_probe
     gem_shaped!
-    self.class.built[:bundled_probe] ||= begin
-      dir = Dir.mktmpdir
-      Minitest.after_run { FileUtils.rm_rf(dir) }
-      build_and_unpack(dir, Parity.gem_probe(File.join(dir, "parity-bundle"), name: "ParityBundle"), name: "ParityBundle")
+    kept(:bundled_probe) do |place|
+      archive = shared_build("bundled_probe") { |work| Parity.gem_probe(File.join(work, "parity-bundle"), name: "ParityBundle") }.first
+      unpack_app(archive, "ParityBundle", place)
     end
   end
 
   # The probe as a windowed app, which on macOS is an .app bundle
   # (Fledge::MacBundle). Returns the program a person runs.
   def windowed_probe
-    self.class.built[:windowed_probe] ||= begin
-      dir = Dir.mktmpdir
-      Minitest.after_run { FileUtils.rm_rf(dir) }
-      project = File.join(dir, "windowed-parity")
-      FileUtils.mkdir_p(project)
-      FileUtils.cp(File.join(PROBE, "main.rb"), project)
-      File.write(File.join(project, "fledge.kdl"), "name WindowedParity\nkind windowed\nidentifier \"com.setdef.fledge.WindowedParity\"\n")
-      program = build_and_unpack(dir, project, name: "WindowedParity")
-      bundle = File.join(File.dirname(program), "WindowedParity.app", "Contents", "MacOS", "WindowedParity")
-      (@platform.os == "darwin") ? bundle : program
+    program = kept(:windowed_probe) do |place|
+      archive = shared_build("windowed_probe") do |work|
+        project = File.join(work, "windowed-parity")
+        FileUtils.mkdir_p(project)
+        FileUtils.cp(File.join(PROBE, "main.rb"), project)
+        File.write(File.join(project, "fledge.kdl"), "name WindowedParity\nkind windowed\nidentifier \"com.setdef.fledge.WindowedParity\"\n")
+        project
+      end.first
+      unpack_app(archive, "WindowedParity", place)
     end
+    bundle = File.join(File.dirname(program), "WindowedParity.app", "Contents", "MacOS", "WindowedParity")
+    (@platform.os == "darwin") ? bundle : program
   end
 
   def built(source)
-    self.class.built[source] ||= begin
+    kept(source) { |place| unpack_app(build_printed(nil, source).first, Fledge::App.at(source).name, place) }
+  end
+
+  # The launcher the block returns once in this process, given a place to
+  # unpack an app in that lasts until the run ends, for every test that
+  # leaves the app as it found it.
+  def kept(key)
+    self.class.built[key] ||= begin
       dir = Dir.mktmpdir
       Minitest.after_run { FileUtils.rm_rf(dir) }
-      build_and_unpack(dir, source)
+      yield unpacked_in(dir)
     end
   end
 
   class << self
     def built = (@built ||= {})
-
-    # The paths fledge build printed for each project of this checkout,
-    # which no test changes, so that a test that needs one of them in a
-    # place of its own unpacks the archive another test built, and does
-    # not build it again: a build packs the whole runtime, a gzip of
-    # some hundreds of megabytes, which is most of its time.
-    def builds = (@builds ||= {})
   end
 
   # The built console probe, run in a terminal or console of its own, starts
@@ -627,9 +630,10 @@ class BuiltAppTest < Minitest::Test
         [status.success? && out.include?("linked true"), "#{out}\n#{err}\n#{File.read(log) if File.file?(log)}"]
       end
 
+      archive = build_printed(dir, project).first
       results = { "apps" => true, "My Apps" => nil }.to_h do |folder, expected|
         place = File.join(dir, folder)
-        launcher = build_and_unpack(dir, project, name: "MkmfLinkApp", place:)
+        launcher = unpack_app(archive, "MkmfLinkApp", place)
         stock = if @platform.windows?
           File.join(File.dirname(launcher), "ruby", "bin", "ruby.exe")
         else
@@ -1129,7 +1133,7 @@ class BuiltAppTest < Minitest::Test
   def test_an_app_whose_gemfile_names_the_runtimes_ruby_by_its_ruby_version_file_starts
     Dir.mktmpdir do |dir|
       version = runtime_ruby_version
-      out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, named_ruby_project(dir, version)))
+      out, err, status = run_app({ "HOME" => dir }, named_ruby_app(dir, version))
 
       assert_equal ["#{version}\n", "", 0], [out, err, status.exitstatus]
     end
@@ -1148,7 +1152,7 @@ class BuiltAppTest < Minitest::Test
 
     Dir.mktmpdir do |dir|
       version = runtime_ruby_version
-      program = build_and_unpack(dir, named_ruby_project(dir, version))
+      program = named_ruby_app(dir, version)
 
       out, err, status = under_code_page(65_001) { run_app({ "HOME" => dir }, program) }
 
@@ -1158,6 +1162,13 @@ class BuiltAppTest < Minitest::Test
 
   def runtime_ruby_version
     Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).ruby_version
+  end
+
+  # The launcher of named_ruby_project's app for +version+, built once a
+  # run, unpacked into +dir+.
+  def named_ruby_app(dir, version)
+    archive = shared_build("named_ruby #{version}") { |work| named_ruby_project(work, version) }.first
+    unpack_app(archive, "NamedRuby", unpacked_in(dir))
   end
 
   # A project whose Gemfile has no gems and asks for the Ruby the app runs
@@ -1583,28 +1594,42 @@ class BuiltAppTest < Minitest::Test
   # +name+ is the app's name, when the caller knows it; reading it from
   # the project would load a copy of my_cool_app's gemspec, and so its
   # version constant, again.
-  def build_and_unpack(dir, source, name: Fledge::App.at(source).name, place: File.join(dir, "My Apps", "Ünïcödé 日本"))
-    archive = build_printed(dir, source).first
+  def build_and_unpack(dir, source, name: Fledge::App.at(source).name, place: unpacked_in(dir))
+    unpack_app(build_printed(dir, source).first, name, place)
+  end
 
+  # Where an app is unpacked in +dir+: under a path with spaces and
+  # characters outside ASCII.
+  def unpacked_in(dir) = File.join(dir, "My Apps", "Ünïcödé 日本")
+
+  # Unpacks the archive of the app +name+ into +place+, and returns its
+  # launcher's path.
+  def unpack_app(archive, name, place)
     FileUtils.mkdir_p(place)
     unpack(archive, place)
     File.join(place, "#{name}-#{@platform}", @platform.executable(name))
   end
 
   # The paths fledge build printed for +source+, the archive and any
-  # installer, built into DIR/dist. A project of this checkout is built
-  # the first time a test asks, into a folder that lasts until the run
-  # ends, and every later test gets those paths; a project a test wrote
-  # in its own folder is built each time, since the test may change it.
+  # installer. A project of this checkout, which no test changes, is
+  # built once a run (#shared_build); a project a test wrote in its own
+  # folder is built into DIR/dist each time, since the test may change it.
   def build_printed(dir, source)
     checkout = File.expand_path("../..", __dir__)
-    return build_into(File.join(dir, "dist"), source) unless File.expand_path(source).start_with?("#{checkout}/")
+    relative = File.expand_path(source).delete_prefix("#{checkout}/")
+    return build_into(File.join(dir, "dist"), source) if relative == File.expand_path(source)
 
-    self.class.builds[source] ||= begin
-      shared = Dir.mktmpdir
-      Minitest.after_run { FileUtils.rm_rf(shared) }
-      build_into(File.join(shared, "dist"), source)
-    end
+    shared_build(relative) { source }
+  end
+
+  # The paths fledge build printed for the project whose path the block
+  # returns, given a folder of its own to write it in, built the first
+  # time any test of the run asks for +key+ (SharedBuilds), and every
+  # later test, in any process, gets those paths: a build packs the whole
+  # runtime, a gzip of some hundreds of megabytes, which is most of its
+  # time.
+  def shared_build(key)
+    SharedBuilds.current.fetch(key) { |work| build_into(File.join(work, "dist"), yield(work)) }
   end
 
   def build_into(out_dir, source)

@@ -42,6 +42,12 @@ class ParallelRuns
   # (tasks/test_durations.rb).
   DURATIONS = "test/durations.yml"
 
+  # The variable that names, to every test process of one run, the folder
+  # where they share the apps they build (test/support/shared_builds.rb),
+  # since a file split by its tests would otherwise build its apps once in
+  # each process.
+  BUILDS = "FLEDGE_TEST_BUILDS"
+
   # Splits +files+ into +count+ groups whose seconds (+seconds+, by file;
   # a file it lacks counts as the median of those it has) add up near each
   # other: the longest file first, each into the group with the fewest
@@ -181,9 +187,13 @@ if $PROGRAM_NAME == __FILE__
     units = ParallelRuns.units(files - alone, durations, runs.processes, tests)
     groups = ParallelRuns.balance(units.keys, units, runs.processes)
     jobs = groups.each_with_index.map { |group, index| ParallelRuns::Job.new(name: "tests #{index + 1} of #{groups.size}", command: ParallelRuns.test_command(group, rest, tests)) }
-    results = runs.run(jobs)
-    results += ParallelRuns.new(processes: 1).run(alone.map { |file| ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file], rest)) })
-    exit(runs.passed?(results) ? 0 : 1)
+    passed = Dir.mktmpdir("built-apps") do |builds|
+      ENV[ParallelRuns::BUILDS] = builds
+      results = runs.run(jobs)
+      results += ParallelRuns.new(processes: 1).run(alone.map { |file| ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file], rest)) })
+      runs.passed?(results)
+    end
+    exit(passed ? 0 : 1)
   when "builds"
     out = rest.shift
     only = (rest.first == "--only") ? rest[1].split : nil

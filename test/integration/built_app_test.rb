@@ -40,6 +40,7 @@ class BuiltAppTest < Minitest::Test
   PROBE = File.expand_path("../fixtures/parity", __dir__)
   CONSOLE = File.expand_path("../fixtures/console", __dir__)
   DELIVER_CONSOLE = File.expand_path("../../.github/scripts/deliver-console.sh", __dir__)
+  DELIVER_CONSOLE_WINDOWS = File.expand_path("../../.github/scripts/deliver-console.ps1", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
   # What every build here gets in its environment: Fledge's cache in
@@ -145,23 +146,54 @@ class BuiltAppTest < Minitest::Test
     def builds = (@builds ||= {})
   end
 
-  # Ctrl-C typed into a terminal, and a hangup, end the built
-  # console probe as they end ruby main.rb, through Ruby's own handlers
-  # (.github/scripts/deliver-console.sh, which ci.yml runs on stock Ruby too).
-  # Windows' console is read by deliver-console.ps1, which ci.yml runs on stock
-  # Ruby only.
-  def test_ctrl_c_and_a_hangup_end_the_built_app_as_they_end_ruby
-    skip "deliver-console.ps1 reads Windows' console, and only of stock Ruby in CI" if @platform.windows?
-
+  # The built console probe, run in a terminal or console of its own, starts
+  # in it, writes to it, and ends as ruby main.rb ends there, through Ruby's
+  # own handlers: on macOS and Linux, on Ctrl-C and a hangup
+  # (.github/scripts/deliver-console.sh); on Windows, on Ctrl-C on two code
+  # pages and when its console closes, and the built windowed app, typed
+  # into a console, gets none, as rubyw.exe gets none
+  # (.github/scripts/deliver-console.ps1). Each script runs the probe's
+  # main.rb with this Ruby too, and expects the same of it.
+  def test_a_terminal_or_console_ends_the_built_app_as_it_ends_ruby
     Dir.mktmpdir do |dir|
-      out, err, status = fledge("build", "-o", dir, CONSOLE)
-      assert_predicate status, :success?, err
+      console = build_printed(dir, CONSOLE).first
+      runs = @platform.windows? ? windows_console_runs(dir, console) : terminal_runs(console)
 
-      [[out.lines.first.to_s.chomp], ["--reference", RbConfig.ruby, File.join(CONSOLE, "main.rb")]].each do |arguments|
-        report, status = Open3.capture2e(DELIVER_CONSOLE, *arguments)
+      runs.each do |command|
+        report, status = Open3.capture2e(*command)
         assert_predicate status, :success?, report
       end
     end
+  end
+
+  def terminal_runs(console)
+    [[DELIVER_CONSOLE, console], [DELIVER_CONSOLE, "--reference", RbConfig.ruby, File.join(CONSOLE, "main.rb")]]
+  end
+
+  # Windows PowerShell, which every Windows has, runs the script, with the
+  # paths in its environment, as #unpack passes Expand-Archive the paths,
+  # so that no path is quoted for PowerShell; its files go in +dir+. The
+  # script hands its environment to ruby.exe, so the test's Ruby and
+  # Bundler settings (RUBYOPT's -rbundler/setup, under bundle exec) are
+  # left out, as the launcher leaves them out of the built app's.
+  def windows_console_runs(dir, console)
+    unset = ENV.keys.grep(/\A(?:RUBY|GEM_|GEMRC|BUNDLE_|BUNDLER_)/i).to_h { |name| [name, nil] }
+    paths = unset.merge(
+      "RUNNER_TEMP" => nil,
+      "TEMP" => dir,
+      "TMP" => dir,
+      "SCRIPT" => DELIVER_CONSOLE_WINDOWS,
+      "ARCHIVE" => console,
+      "WINDOWED" => build_printed(dir, WINDOWED_APP).first,
+      "RUBY" => RbConfig.ruby,
+      "MAIN" => File.join(CONSOLE, "main.rb"),
+      "RUBYW" => File.join(RbConfig::CONFIG["bindir"], "rubyw.exe"),
+      "WINDOWED_MAIN" => File.join(WINDOWED_APP, "main.rb"),
+    )
+    [
+      "& $env:SCRIPT -Archive $env:ARCHIVE -Windowed $env:WINDOWED",
+      "& $env:SCRIPT -Reference @($env:RUBY, $env:MAIN) -WindowedReference @($env:RUBYW, $env:WINDOWED_MAIN)",
+    ].map { |script| [paths, "powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; #{script}; if (-not $?) { exit 1 }"] }
   end
 
   def test_the_built_app_runs_with_no_ruby_environment

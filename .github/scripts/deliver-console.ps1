@@ -33,14 +33,17 @@
 #
 # With -Reference, it runs the probe's own main.rb with ruby.exe, and
 # windowed_app's main.rb with rubyw.exe, and expects exactly the same;
-# ci.yml runs that with RubyInstaller's Ruby. The launcher calls nothing that changes how the console's
-# events reach Ruby: Ruby's DLL, which it loads, sets up its own
-# handling as it does in ruby.exe.
+# ci.yml runs that with RubyInstaller's Ruby, and
+# test/integration/built_app_test.rb runs both forms, the built apps'
+# and the test's Ruby's. The launcher calls nothing that changes how the
+# console's events reach Ruby: Ruby's DLL, which it loads, sets up its
+# own handling as it does in ruby.exe.
 #
-# -Inner is how the script runs itself in a new console; it is not for
-# callers. PowerShell's variables ignore case, so no variable here shares
-# a parameter's name: assigning to it would convert the value to the
-# parameter's type.
+# Its files go in RUNNER_TEMP, or, off GitHub's runners, in the system's
+# temporary folder. -Inner is how the script runs itself in a new
+# console; it is not for callers. PowerShell's variables ignore case, so
+# no variable here shares a parameter's name: assigning to it would
+# convert the value to the parameter's type.
 
 param(
   [string] $Archive,
@@ -197,6 +200,11 @@ if ($Inner) {
   }
   [void][Fledge.Console]::SetConsoleCP([uint32]$codePage)
   [void][Fledge.Console]::SetConsoleOutputCP([uint32]$codePage)
+  # A process started in a new process group ignores Ctrl-C, and so does
+  # every process it starts (SetConsoleCtrlHandler's documentation), which
+  # a program Explorer starts does not; the probe starts as Explorer's
+  # would, however this script was started.
+  [void][Fledge.Console]::SetConsoleCtrlHandler([IntPtr]::Zero, $false)
   $command = @(Read-Command $Work)
   $log = Join-Path $Work "$scenario-$codePage.log"
   $system = $env:SystemRoot
@@ -226,7 +234,7 @@ if ($Inner) {
   exit 0
 }
 
-$work = Join-Path $env:RUNNER_TEMP "console-$PID"
+$work = Join-Path $(if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }) "console-$PID"
 New-Item -ItemType Directory -Force $work | Out-Null
 
 if ($Reference) {

@@ -15,7 +15,8 @@ require_relative "test_tiers"
 #
 # runs every test file, in as many processes as the computer has CPUs, each
 # given files whose durations on PLATFORM (test/durations.yml) add up near
-# the others', then the files of ALONE one at a time, after the rest.
+# the others', a file that alone takes more than a process's share split
+# into its tests, then the files of ALONE one at a time, after the rest.
 #
 #   ruby tasks/parallel_runs.rb builds OUT [--only "APP APP"] APP...
 #
@@ -46,23 +47,61 @@ class ParallelRuns
   # other: the longest file first, each into the group with the fewest
   # seconds so far. Empty groups are left out.
   def self.balance(files, seconds, count)
-    known = seconds.values_at(*files).compact.sort
-    guess = known.empty? ? 1.0 : known[known.size / 2]
+    estimated = estimate(files, seconds)
     groups = Array.new(count) { [0.0, []] }
-    files.sort_by { |file| [-seconds.fetch(file, guess), file] }.each do |file|
+    files.sort_by { |file| [-estimated.fetch(file), file] }.each do |file|
       group = groups.min_by(&:first)
-      group[0] += seconds.fetch(file, guess)
+      group[0] += estimated.fetch(file)
       group[1] << file
     end
     groups.map(&:last).reject(&:empty?)
   end
 
-  # The command that runs the test files +files+ in one Ruby, as
+  # Each of +files+ and its seconds (+seconds+, by file), a file it lacks
+  # counted as the median of those it has.
+  def self.estimate(files, seconds)
+    known = seconds.values_at(*files).compact.sort
+    guess = known.empty? ? 1.0 : known[known.size / 2]
+    files.to_h { |file| [file, seconds.fetch(file, guess)] }
+  end
+
+  # Each of +files+ and its seconds, or, for a file that alone takes more
+  # than a process's share of +seconds+ among +count+ processes, and so
+  # would set the floor for every number of them, each of its tests
+  # (+tests+, by file, as "Class#test"), as "FILE TEST", with an even part
+  # of its file's seconds.
+  def self.units(files, seconds, count, tests)
+    estimated = estimate(files, seconds)
+    share = estimated.values.sum / count
+    estimated.each_with_object({}) do |(file, own), units|
+      named = tests.fetch(file, [])
+      next units[file] = own unless own > share && named.size > 1
+
+      named.each { |test| units["#{file} #{test}"] = own / named.size }
+    end
+  end
+
+  # The tests of the one Minitest class that +text+, a test file, defines,
+  # as "Class#test"; none when it defines another number of them.
+  def self.test_names(text)
+    classes = text.scan(/^class (\w+) < Minitest::Test$/).flatten
+    return [] unless classes.size == 1
+
+    text.scan(/^  def (test_\w+)/).flatten.map { |test| "#{classes.first}##{test}" }
+  end
+
+  # The command that runs +units+ (from .units) in one Ruby, as
   # Minitest::TestTask runs them, with Ruby's warnings on, passing +options+
-  # to Minitest.
-  def self.test_command(files, options = [])
+  # to Minitest, and leaving out the tests of a split file (+tests+, by
+  # file) that other processes run.
+  def self.test_command(units, options = [], tests = {})
+    parts = units.map { |unit| unit.split(" ", 2) }
+    files = parts.map(&:first).uniq
+    split = parts.select { |part| part.size == 2 }
+    others = split.map(&:first).uniq.flat_map { |file| tests.fetch(file, []) } - split.map(&:last)
+    excluded = others.empty? ? [] : ["--exclude", "/\\A(?:#{others.map { |test| Regexp.escape(test) }.join('|')})\\z/"]
     requires = ["require 'minitest/autorun'", *files.map { |file| "require './#{file}'" }].join("; ")
-    [RbConfig.ruby, "-w", "-I#{%w[lib test .].join(File::PATH_SEPARATOR)}", "-e", requires, "--", *options]
+    [RbConfig.ruby, "-w", "-I#{%w[lib test .].join(File::PATH_SEPARATOR)}", "-e", requires, "--", *options, *excluded]
   end
 
   # How many processes run at once.
@@ -138,8 +177,10 @@ if $PROGRAM_NAME == __FILE__
     durations = File.exist?(ParallelRuns::DURATIONS) ? YAML.safe_load_file(ParallelRuns::DURATIONS).fetch(platform, {}) : {}
     files = TestTiers.files(:all, Dir.pwd)
     alone = ParallelRuns::ALONE & files
-    groups = ParallelRuns.balance(files - alone, durations, runs.processes)
-    jobs = groups.each_with_index.map { |group, index| ParallelRuns::Job.new(name: "tests #{index + 1} of #{groups.size}", command: ParallelRuns.test_command(group, rest)) }
+    tests = (files - alone).to_h { |file| [file, ParallelRuns.test_names(File.read(file))] }
+    units = ParallelRuns.units(files - alone, durations, runs.processes, tests)
+    groups = ParallelRuns.balance(units.keys, units, runs.processes)
+    jobs = groups.each_with_index.map { |group, index| ParallelRuns::Job.new(name: "tests #{index + 1} of #{groups.size}", command: ParallelRuns.test_command(group, rest, tests)) }
     results = runs.run(jobs)
     results += ParallelRuns.new(processes: 1).run(alone.map { |file| ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file], rest)) })
     exit(runs.passed?(results) ? 0 : 1)

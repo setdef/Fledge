@@ -32,8 +32,8 @@ class TestGems
   # keeps gems in its fledge/gems.
   CACHE = File.join(ROOT, "tmp", "cache")
   # The lockfiles of the fixtures test/integration/built_app_test.rb
-  # builds that lock a gem from RubyGems.org.
-  LOCKFILES = %w[raylib].map { |name| File.join(ROOT, "test", "fixtures", name, "Gemfile.lock") }.freeze
+  # builds that lock a gem from RubyGems.org, of which there are none.
+  LOCKFILES = [].freeze
   # Where each of these lockfiles' gems comes from.
   REMOTE = "https://rubygems.org/"
   # A line of a lockfile's CHECKSUMS section: the gem's name, version,

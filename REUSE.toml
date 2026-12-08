@@ -30,8 +30,8 @@ SPDX-License-Identifier = "CC0-1.0"
 # place for a header; nor does Cargo its lockfile.
 [[annotations]]
 path = ['test/fixtures/my_cool_app/Gemfile.lock', 'test/fixtures/native_app/Gemfile.lock', 'test/fixtures/nokogiri_app/Gemfile.lock',
-  'test/fixtures/native_app/.bundle/config', 'test/fixtures/nokogiri_app/.bundle/config', 'test/fixtures/raylib/Gemfile.lock',
-  'test/fixtures/raylib/.bundle/config',
+  'test/fixtures/native_app/.bundle/config', 'test/fixtures/nokogiri_app/.bundle/config',
+  'test/fixtures/weave/Gemfile.lock',
   'test/fixtures/mobile_app/Gemfile.lock', 'test/fixtures/real_gems/Gemfile.lock',
   'test/fixtures/real_gems/.bundle/config', 'test/fixtures/native_phone/Gemfile.lock', 'test/fixtures/sdl_phone/Gemfile.lock',
   'test/fixtures/cmake_phone/Gemfile.lock', 'test/fixtures/rake_phone/Gemfile.lock', 'test/fixtures/ffi_phone/Gemfile.lock', 'test/fixtures/ffi_library_phone/Gemfile.lock',

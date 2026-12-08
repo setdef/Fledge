@@ -6,6 +6,7 @@ require_relative "../../tasks/test_gems"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/stand_in_notary"
+require_relative "../support/weave"
 require "digest"
 require "json"
 require "open3"
@@ -38,7 +39,6 @@ class BuiltAppTest < Minitest::Test
   PROGRAMS = File.expand_path("../../test/fixtures/programs", __dir__)
   PROBE = File.expand_path("../fixtures/parity", __dir__)
   CONSOLE = File.expand_path("../fixtures/console", __dir__)
-  RAYLIB = File.expand_path("../fixtures/raylib", __dir__)
   DELIVER_CONSOLE = File.expand_path("../../.github/scripts/deliver-console.sh", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
@@ -902,41 +902,21 @@ class BuiltAppTest < Minitest::Test
     File.write(config, original) if config && original
   end
 
-  # The libraries test/fixtures/raylib's libraylib needs of a Linux
-  # computer, by architecture, as the gem's
-  # lib/libraylib.ARCH.so names them: those manylinux lets a gem assume,
-  # and those the fixture lists as the distribution's (system_libraries).
-  RAYLIB_NEEDS = {
-    "x86_64" => [%w[libX11.so.6 libXext.so.6], %w[libGLX.so.0 libOpenGL.so.0]],
-    "aarch64" => [%w[libX11.so.6 libXext.so.6 libICE.so.6 libSM.so.6], %w[libGLX.so.0 libOpenGL.so.0]],
-  }.freeze
-
-  # raylib-bindings' raygui and physac libraries need libraylib by its
-  # SONAME or install name, which no file of the gem is named, and load
-  # because the gem loads libraylib first (test/fixtures/raylib/main.rb).
-  # fledge build ships it, and the app loads all three as bundle exec
-  # does. On Linux a computer without a library the fixture lists stops
-  # the app before Ruby starts, naming it; one without a library
-  # manylinux assumes cannot run this test.
+  # weave's libwarp needs its libweft by libweft's SONAME or install name,
+  # which no file of the gem is named, as raylib-bindings' raygui needs
+  # libraylib, and loads because the gem loads libweft first
+  # (test/fixtures/weave). fledge build ships both, and the app loads them
+  # as bundle exec does. A Windows DLL has no name but its file's, so no
+  # DLL is needed by another; on musl Linux, fledge build refuses such a
+  # gem (LinkageTest).
   def test_a_gem_whose_libraries_need_each_other_by_their_own_names_ships_and_loads
-    skip "test/fixtures/raylib locks raylib-bindings for macOS and glibc's Linux only" if @platform.windows? || @platform.musl?
-    absent = []
-    if @platform.os == "linux"
-      have = IO.popen(["/sbin/ldconfig", "-p"], &:read)
-      assumed, listed = RAYLIB_NEEDS.fetch(@platform.name.split("-").first).map { |names| names.reject { |name| have.include?("#{name} (") } }
-      skip "this computer lacks #{assumed.join(', ')}, which manylinux lets a gem assume" unless assumed.empty?
-      absent = listed
-    end
+    skip "only macOS and glibc's Linux load a library by a name of its own" if @platform.windows? || @platform.musl?
+    dir = Dir.mktmpdir
+    Minitest.after_run { FileUtils.rm_rf(dir) }
 
-    out, err, status = run_app({}, built(RAYLIB))
+    out, err, status = run_app({}, build_and_unpack(dir, WovenProject.write(dir), name: "Weave Probe"))
 
-    if absent.empty?
-      assert_equal ["raylib: GetRandomValue(7, 7) = 7\nraygui: GuiGetState() = 0\nphysac: GetPhysicsBodiesCount() = 0\n", "", 0],
-        [out, err, status.exitstatus]
-    else
-      assert_equal ["", 72], [out, status.exitstatus]
-      assert_match(/\ARaylib Probe: this app needs (#{absent.map { |name| Regexp.escape(name) }.join('|')}), which this computer does not have/, err)
-    end
+    assert_equal ["weft: twice 3 is 6\nwarp: knot 3 is 7\n", "", 0], [out, err, status.exitstatus]
   end
 
   # On Windows, a DLL of Microsoft's Visual C++ runtime that the app's

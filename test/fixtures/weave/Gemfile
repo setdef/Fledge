@@ -1,0 +1,10 @@
+# frozen_string_literal: true
+
+# weave, a gem written for Fledge's tests, which no server serves: the
+# tests build its .gem file for the computer they run on into
+# vendor/cache, where fledge build looks first, and write its SHA-256
+# into Gemfile.lock (test/support/weave.rb). No name server answers for
+# this source's host. fiddle is Ruby's, which every runtime carries.
+source "https://gems.fledge.invalid"
+
+gem "weave", "1.0.0"

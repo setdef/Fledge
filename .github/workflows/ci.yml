@@ -537,7 +537,6 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
           FLEDGE_REQUIRE_RUNTIME: "1"
         run: |
-          bundle exec rake test:gems
           bundle exec ruby tasks/parallel_runs.rb tests "$PLATFORM" -- --verbose
 
       # The parity check: the probe app, built from this runtime, against

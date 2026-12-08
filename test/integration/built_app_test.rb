@@ -2,7 +2,6 @@
 
 require_relative "../test_helper"
 require_relative "../../tasks/parity"
-require_relative "../../tasks/test_gems"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/loopback_server"
@@ -26,10 +25,8 @@ require "stringio"
 #
 # No build here reaches the internet, so nothing outside the run can turn
 # the test red: each takes the gems its lockfile locks from the fixture's
-# vendor/cache (tasks/fixture_gems.rb), or, for the gems still locked from
-# RubyGems.org, out of tmp/cache, where rake test:gems puts them before
-# the integration tests start (tasks/test_gems.rb), and is told to
-# connect through a proxy at a port no server listens on (OFFLINE).
+# vendor/cache (tasks/fixture_gems.rb), and is told to connect through a
+# proxy at a port no server listens on (OFFLINE).
 #
 # The runtime comes from FLEDGE_RUNTIME_DIR, or from tmp/runtime, where
 # rake runtime writes it. Without one the test skips, unless
@@ -47,14 +44,17 @@ class BuiltAppTest < Minitest::Test
   HTTPS = File.expand_path("../fixtures/https", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
-  # What every build here gets in its environment: Fledge's cache in
-  # tmp/cache (XDG_CACHE_HOME), and a proxy on a port no server listens
-  # on, which Ruby's Net::HTTP takes from http_proxy for https too, as git
-  # and curl take https_proxy, with no host in no_proxy to bypass it. When
-  # tmp/cache lacks a gem, the build then fails on this computer instead
-  # of downloading it from RubyGems.org.
+  # Fledge's cache for these builds (XDG_CACHE_HOME), apart from a
+  # person's own.
+  CACHE = File.expand_path("../../tmp/cache", __dir__)
+  # What every build here gets in its environment: that cache, and a proxy
+  # on a port no server listens on, which Ruby's Net::HTTP takes from
+  # http_proxy for https too, as git and curl take https_proxy, with no
+  # host in no_proxy to bypass it. When a build needs a gem its fixture
+  # does not keep, it then fails on this computer instead of downloading
+  # it.
   REFUSED = "http://127.0.0.1:1"
-  OFFLINE = { "XDG_CACHE_HOME" => TestGems::CACHE, "http_proxy" => REFUSED, "https_proxy" => REFUSED, "no_proxy" => "" }.freeze
+  OFFLINE = { "XDG_CACHE_HOME" => CACHE, "http_proxy" => REFUSED, "https_proxy" => REFUSED, "no_proxy" => "" }.freeze
 
   def setup
     @platform = Fledge::Platform.local
@@ -1583,7 +1583,7 @@ class BuiltAppTest < Minitest::Test
 
   def build_into(out_dir, source)
     out, err, status = fledge("build", "-o", out_dir, source)
-    assert_predicate status, :success?, "#{err}\nA build here takes its gems only from #{TestGems::CACHE}, which rake test:gems fills"
+    assert_predicate status, :success?, "#{err}\nA build here takes its gems only from its fixture's vendor/cache"
     out.lines.map { |line| File.expand_path(line.chomp, Dir.pwd) }
   end
 

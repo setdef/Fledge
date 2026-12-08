@@ -5,6 +5,10 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-source "https://rubygems.org"
+# Its gems are gems written for Fledge's tests (test/fixtures/gems),
+# which no server serves: their .gem files are in vendor/cache, where
+# bundle install and fledge look first, and no name server answers for
+# this source's host.
+source "https://gems.fledge.invalid"
 
 gemspec

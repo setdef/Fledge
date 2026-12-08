@@ -2,14 +2,14 @@ PATH
   remote: .
   specs:
     mobile_app (1.2.3)
-      i18n (~> 1.15)
+      phrasebook (~> 1.0)
 
 GEM
-  remote: https://rubygems.org/
+  remote: https://gems.fledge.invalid/
   specs:
-    concurrent-ruby (1.3.8)
-    i18n (1.15.2)
-      concurrent-ruby (~> 1.0)
+    glossary (1.0.0)
+    phrasebook (1.0.0)
+      glossary (~> 1.0)
 
 PLATFORMS
   aarch64-linux
@@ -23,9 +23,9 @@ DEPENDENCIES
 
 CHECKSUMS
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
-  concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
-  i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
+  glossary (1.0.0) sha256=7d9433316d3e33d7fb7785444c1ae3be22b305e74bd4a8d4cacf24c6d7f13e94
   mobile_app (1.2.3)
+  phrasebook (1.0.0) sha256=2fe8a57d85f8420ada7a81ed626c15175821efe1de3ce453214e16af6fd7ee31
 
 BUNDLED WITH
   4.0.20

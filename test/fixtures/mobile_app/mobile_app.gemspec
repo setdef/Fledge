@@ -26,6 +26,6 @@ Gem::Specification.new do |spec|
   spec.executables = ["mobile_app"]
   spec.require_paths = ["lib"]
 
-  # i18n is pure Ruby and depends on concurrent-ruby, pure Ruby too.
-  spec.add_dependency "i18n", "~> 1.15"
+  # phrasebook is pure Ruby and depends on glossary, pure Ruby too.
+  spec.add_dependency "phrasebook", "~> 1.0"
 end

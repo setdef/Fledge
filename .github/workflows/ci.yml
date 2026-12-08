@@ -837,8 +837,8 @@ jobs:
       # Alpine builds them: hello, the parity and console probes,
       # my_cool_app, whose ledger compiles from source, windowed_app, with
       # its AppImage, programs, Drop, markdown_to_html, lectern, and
-      # ffi_libc, whose ffi compiles from source with the libffi it
-      # carries; then the parity check, the probe app built from this
+      # fiddle_libc, which calls the C library through the runtime's
+      # fiddle; then the parity check, the probe app built from this
       # runtime against the Ruby the runtime build compiled, as ruby
       # main.rb, then as my_cool_app's program against bundle exec. In a
       # releasing run, one that moves Ruby, or one that built the runtime.
@@ -851,7 +851,7 @@ jobs:
           .github/scripts/alpine-packages.sh parity
           git config --global --add safe.directory /fledge
           bundle install
-          for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/ffi_libc; do
+          for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/fiddle_libc; do
             bundle exec ruby -I lib exe/fledge build -o /tmp/dist "$app"
           done
           bundle exec ruby tasks/parity.rb

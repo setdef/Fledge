@@ -1,0 +1,4 @@
+// Without this file fledge build would take Fledge's own Gemfile for the
+// app's. CI builds it on musl Linux.
+name FiddleLibc
+identifier "com.setdef.fledge.FiddleLibc"

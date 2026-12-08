@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# fiddle alone, which Ruby bundles and every runtime carries with the
+# libffi compiled into its extension, so fledge build ships none of its
+# own, and no server serves it: no name server answers for this source's
+# host.
+source "https://gems.fledge.invalid"
+
+gem "fiddle", "1.1.8"

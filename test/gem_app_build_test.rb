@@ -235,27 +235,32 @@ class GemAppBuildTest < Minitest::Test
     assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
   end
 
-  # A build sees a path gem's whole folder, but the app ships what
-  # gem install of the gem would leave: the files its gemspec lists, and
-  # the libraries its compiled file loads from the folder, with the links
-  # among them. Not the sources it vendors, a library nothing loads, nor
-  # a large file of the developer's.
-  def test_a_path_gem_ships_its_listed_files_and_the_libraries_it_loads_and_not_the_rest_of_its_folder
+  # Under bundle exec a path gem's Ruby can read any file of its folder,
+  # so the app ships the folder: the sources it vendors, a library nothing
+  # loads, the developer's notes. What a cleaner could take away without
+  # the app noticing stays out: a CMake build tree, and the copies of a
+  # library its compiled file loads, such as a dependency's build leaves
+  # beside the one it installed where the file's run path leads.
+  def test_a_path_gem_ships_its_folder_but_a_build_tree_and_the_copies_of_what_it_loads
     TestReaders.need(self, :elf)
     folder = File.join(@dir, "elsewhere")
     {
       "lib/elsewhere.rb" => "module Elsewhere; end\n",
-      "lib/loads.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]),
-      "tmp/lib/libxml2.so.2.9.14" => Binaries.elf(needed: %w[libc.so.6], payload: "the library"),
+      "lib/loads.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib"),
+      "tmp/installdir/lib/libxml2.so.2.9.14" => Binaries.elf(needed: %w[libc.so.6], payload: "the library"),
+      "tmp/libxml2/.libs/libxml2.so.2.9.14" => Binaries.elf(needed: %w[libc.so.6], payload: "a copy the build left"),
+      "tmp/libxml2/build/CMakeCache.txt" => "CMAKE_HOME_DIRECTORY:INTERNAL=/elsewhere/tmp/libxml2\n",
+      "tmp/libxml2/build/xmlreader.o" => "an object",
       "tmp/lib/libother.so.1" => Binaries.elf(needed: %w[libc.so.6], payload: "no file loads it"),
       "vendor/love/src/engine.cpp" => "// sources a build compiles from\n",
-      "notes/profile.bin" => "\0" * 2_000_000,
+      "notes/profile.txt" => "the developer's notes\n",
     }.each do |path, content|
       FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
       File.binwrite(File.join(folder, path), content)
     end
-    File.symlink("libxml2.so.2.9.14", File.join(folder, "tmp/lib/libxml2.so.2"))
-    File.symlink("libxml2.so.2", File.join(folder, "tmp/lib/libxml2.so"))
+    File.symlink("libxml2.so.2.9.14", File.join(folder, "tmp/installdir/lib/libxml2.so.2"))
+    File.symlink("libxml2.so.2", File.join(folder, "tmp/installdir/lib/libxml2.so"))
+    File.symlink("libxml2.so.2.9.14", File.join(folder, "tmp/libxml2/.libs/libxml2.so.2"))
     write_gemspec(folder, files: %w[lib/elsewhere.rb lib/loads.so])
     root = path_gem_project("elsewhere")
 
@@ -264,9 +269,19 @@ class GemAppBuildTest < Minitest::Test
     assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
     shipped = File.join(@dir, "dist/MyApp-x86_64-linux/app/vendor/cache/elsewhere")
     found = Dir.glob("**/*", File::FNM_DOTMATCH, base: shipped).reject { |path| File.basename(path) == "." || File.directory?(File.join(shipped, path)) }
-    assert_equal %w[elsewhere.gemspec lib/elsewhere.rb lib/loads.so tmp/lib/libxml2.so.2 tmp/lib/libxml2.so.2.9.14], found.sort
-    assert_equal "libxml2.so.2.9.14", File.readlink(File.join(shipped, "tmp/lib/libxml2.so.2"))
-    assert_equal Binaries.elf(needed: %w[libc.so.6], payload: "the library"), File.binread(File.join(shipped, "tmp/lib/libxml2.so.2.9.14"))
+    assert_equal %w[
+      elsewhere.gemspec
+      lib/elsewhere.rb
+      lib/loads.so
+      notes/profile.txt
+      tmp/installdir/lib/libxml2.so
+      tmp/installdir/lib/libxml2.so.2
+      tmp/installdir/lib/libxml2.so.2.9.14
+      tmp/lib/libother.so.1
+      vendor/love/src/engine.cpp
+    ], found.sort
+    assert_equal "libxml2.so.2.9.14", File.readlink(File.join(shipped, "tmp/installdir/lib/libxml2.so.2"))
+    assert_equal Binaries.elf(needed: %w[libc.so.6], payload: "the library"), File.binread(File.join(shipped, "tmp/installdir/lib/libxml2.so.2.9.14"))
   end
 
   # A gemspec that is a gem's own, listing +files+.

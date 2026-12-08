@@ -99,10 +99,13 @@ class GemFolderTest < Minitest::Test
     write("ext/alpha/build/CMakeCache.txt", "CMAKE_HOME_DIRECTORY:INTERNAL=/elsewhere\n")
     write("ext/alpha/build/CMakeFiles/alpha.o", "an object")
     write("ext/alpha/CMakeLists.txt", "project(alpha)\n")
+    write("target/CACHEDIR.TAG", Fledge::CacheTag::CONTENT)
+    write("notes/CACHEDIR.TAG", "not a tag\n")
     folder = Fledge::GemFolder.new(@dir)
 
     assert_equal [true, true, false, false], ["ext/alpha/build", "ext/alpha/build/CMakeFiles/alpha.o", "ext/alpha/CMakeLists.txt", "ext/alpha/buildx"]
       .map { |path| folder.build_tree?(path) }
+    assert_equal [true, false], ["target/debug/libalpha.so", "notes/CACHEDIR.TAG"].map { |path| folder.build_tree?(path) }
 
     copy = folder.copy_to(File.join(@dir, "..", "#{File.basename(@dir)}-copy"))
 

@@ -114,23 +114,57 @@ class GemFilesTest < Minitest::Test
     assert_equal package.contents, package.gem_files
   end
 
-  # An app ships what a RubyGems install of a gem from a repository or a
-  # folder would leave, which is what the linkage check reads (#gem_files),
-  # and the gemspec that Bundler finds the gem by: not a test's fixture,
-  # nor the rest of the folder.
-  def test_a_checked_out_gem_ships_its_listed_files_its_require_paths_and_its_gemspec
-    package = git_package(files: ["lib/alpha.rb", "vendor/libalpha.so"])
-    top = package.installed_path("gems")
+  # Under bundle exec a git or path gem's Ruby can read any file of its
+  # folder, listed or not, so an app ships every one, a test's fixture
+  # too, with the gemspec Bundler finds the gem by; only a CMake build
+  # tree, which no gem loads from, stays out, but for a file the gem holds.
+  def test_a_checked_out_or_path_gem_ships_its_folder_but_a_build_tree
+    shipped = %w[
+      README.md
+      alpha.gemspec
+      lib
+      lib/alpha
+      lib/alpha.rb
+      lib/alpha/alpha.so
+      test
+      test/fixtures
+      test/fixtures/broken.so
+      vendor
+      vendor/build
+      vendor/build/CMakeCache.txt
+      vendor/libalpha.so
+]
+    git = git_package(files: ["lib/alpha.rb", "vendor/libalpha.so", "vendor/build/CMakeCache.txt"])
+    path = path_package(files: ["lib/alpha.rb", "vendor/libalpha.so", "vendor/build/CMakeCache.txt"])
+    [File.join(@dir, "checkout"), File.join(@dir, "alpha")].each do |folder|
+      FileUtils.mkdir_p(File.join(folder, "vendor/build"))
+      File.write(File.join(folder, "vendor/build/CMakeCache.txt"), "CMAKE_HOME_DIRECTORY:INTERNAL=/vendor\n")
+      File.write(File.join(folder, "vendor/build/libalpha.so"), "a copy the build left\n")
+    end
 
-    assert_equal %w[alpha.gemspec lib lib/alpha lib/alpha.rb lib/alpha/alpha.so vendor vendor/libalpha.so],
-      package.entries("gems").map { |entry| entry.path.delete_prefix(top).delete_prefix("/") }.reject(&:empty?).sort
+    assert_equal shipped, git.entries("gems").map { |entry| entry.path.delete_prefix(git.installed_path("gems")).delete_prefix("/") }.reject(&:empty?).sort
+    assert_equal shipped, path.app_entries([]).map { |entry| entry.path.delete_prefix("app/vendor/cache/alpha").delete_prefix("/") }.reject(&:empty?).sort
   end
 
-  def test_a_path_gem_ships_its_listed_files_its_require_paths_and_its_gemspec
-    package = path_package(files: ["lib/alpha.rb", "vendor/libalpha.so"])
+  # A git or path gem's compiled file loads one copy of a library, the
+  # one its run path leads to (Fledge::Linkage#libraries); a copy of the
+  # same name elsewhere in the folder, as a dependency's build left beside
+  # what it installed, and a link to that copy, are never loaded, and
+  # stay out. A copy the gem holds stays in.
+  def test_the_copies_of_a_loaded_library_are_the_files_of_its_names_elsewhere
+    package = path_package(files: ["lib/alpha.rb", "vendor/libx.so.1"])
+    folder = File.join(@dir, "alpha")
+    FileUtils.mkdir_p(File.join(folder, "tmp/installdir/lib"))
+    FileUtils.mkdir_p(File.join(folder, "tmp/x/.libs"))
+    File.binwrite(File.join(folder, "tmp/installdir/lib/libx.so.1.0"), "the library")
+    File.symlink("libx.so.1.0", File.join(folder, "tmp/installdir/lib/libx.so.1"))
+    File.binwrite(File.join(folder, "tmp/x/.libs/libx.so.1.0"), "a copy")
+    File.symlink("libx.so.1.0", File.join(folder, "tmp/x/.libs/libx.so.1"))
+    File.symlink("libx.so.1", File.join(folder, "tmp/x/.libs/libx.so"))
+    File.binwrite(File.join(folder, "vendor/libx.so.1"), "listed")
 
-    assert_equal %w[alpha.gemspec lib lib/alpha lib/alpha.rb lib/alpha/alpha.so vendor vendor/libalpha.so],
-      package.app_entries([]).map { |entry| entry.path.delete_prefix("app/vendor/cache/alpha").delete_prefix("/") }.reject(&:empty?).sort
+    assert_equal %w[tmp/x/.libs/libx.so tmp/x/.libs/libx.so.1 tmp/x/.libs/libx.so.1.0], package.copies(["tmp/installdir/lib/libx.so.1"])
+    assert_empty package.copies([])
   end
 
   # A gem that lists no files says nothing of what it holds, so its whole

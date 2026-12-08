@@ -828,8 +828,8 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
             -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 -e BUNDLE_FROZEN -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" sh /scripts/musl-apps.sh
 
-      # The phone apps whose files changed, which the Gradle dependencies
-      # and the iOS Simulator wait on.
+      # The phone apps whose files changed, which the steps below read:
+      # the Gradle dependencies are keyed only when one is due.
       - name: Choose the phone apps whose files changed (${{ matrix.platform }})
         id: phone
         if: steps.plan.outputs.apps != '' && (matrix.leg == 'macos' || matrix.leg == 'linux-x64')

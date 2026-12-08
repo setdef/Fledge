@@ -1,0 +1,22 @@
+PATH
+  remote: gems/msvc_clock
+  specs:
+    msvc_clock (1.0.0)
+
+GEM
+  specs:
+
+PLATFORMS
+  aarch64-mingw-ucrt
+  ruby
+  x64-mingw-ucrt
+
+DEPENDENCIES
+  msvc_clock!
+
+CHECKSUMS
+  bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
+  msvc_clock (1.0.0)
+
+BUNDLED WITH
+  4.0.20

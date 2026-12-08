@@ -1,0 +1,8 @@
+; SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+; SPDX-License-Identifier: MIT-0
+
+; The function of MSVCP140.dll that msvc_clock's extension calls, from
+; which dlltool writes the import library the extension links.
+LIBRARY MSVCP140.dll
+EXPORTS
+    _Query_perf_frequency

@@ -1033,6 +1033,32 @@ class BuiltAppTest < Minitest::Test
     File.binwrite(config, original) if config && original
   end
 
+  # test/fixtures/visual_c_runtime's gem imports MSVCP140.dll, which
+  # imports VCRUNTIME140.dll and VCRUNTIME140_1.dll, and its fledge.kdl
+  # says windows { visual-c-runtime local }: fledge build copies the three
+  # from the building computer's System32 into the app's
+  # ruby_builtin_dlls, and Windows loads those copies, not System32's, as
+  # it would on a computer without Microsoft's Redistributable.
+  def test_a_windows_app_carries_the_visual_c_runtime_and_loads_its_copies
+    skip "only a Windows app's gems need Microsoft's Visual C++ runtime" unless @platform.windows?
+
+    Dir.mktmpdir do |dir|
+      launcher = build_and_unpack(dir, File.expand_path("../fixtures/visual_c_runtime", __dir__))
+      carried = File.join(File.dirname(launcher), "ruby", "bin", "ruby_builtin_dlls")
+
+      out, err, status = run_app({ "HOME" => dir }, launcher, chdir: dir)
+
+      assert_equal ["", 0], [err, status.exitstatus], out
+      frequency, *loaded = out.lines(chomp: true)
+      assert_match(/\Afrequency: [1-9]\d*\z/, frequency)
+      dlls = loaded.to_h { |line| line.split(": ", 2) }
+      assert_equal %w[msvcp140.dll vcruntime140.dll vcruntime140_1.dll], dlls.keys
+      dlls.each do |dll, path|
+        assert File.identical?(path, File.join(carried, dll)), "Windows loaded #{dll} from #{path.inspect}, not from #{carried}"
+      end
+    end
+  end
+
   # The gem-shaped app: exe/my_cool_app, with phrasebook and the
   # runtime's own build of ledger set up by Bundler as bundle exec would.
   def test_the_gem_shaped_app_runs_with_its_gems_and_its_status

@@ -1,0 +1,8 @@
+// An app whose gem's extension imports MSVCP140.dll, Microsoft's C++
+// runtime, as a gem's DLL built with Visual Studio does. fledge build
+// copies the runtime into the app from the building computer's System32.
+name CarriedRuntime
+kind console
+windows {
+    visual-c-runtime local
+}

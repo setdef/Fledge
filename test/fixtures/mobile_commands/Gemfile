@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
-source "https://rubygems.org"
+# chores is a gem written for Fledge's tests (test/fixtures/gems), which
+# no server serves: its .gem file is in vendor/cache, where bundle install
+# and fledge look first, and no name server answers for this source's
+# host.
+source "https://gems.fledge.invalid"
 
-gem "thor", "1.5.0"
+gem "chores", "1.0.0"

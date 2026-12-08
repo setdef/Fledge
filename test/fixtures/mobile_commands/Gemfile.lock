@@ -1,7 +1,7 @@
 GEM
-  remote: https://rubygems.org/
+  remote: https://gems.fledge.invalid/
   specs:
-    thor (1.5.0)
+    chores (1.0.0)
 
 PLATFORMS
   aarch64-linux
@@ -11,11 +11,11 @@ PLATFORMS
   x86_64-linux
 
 DEPENDENCIES
-  thor (= 1.5.0)
+  chores (= 1.0.0)
 
 CHECKSUMS
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
-  thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
+  chores (1.0.0) sha256=1ae72c76848b972144c271ec36844644dbbe6caf2ab9975b8f9e6ff317853e3b
 
 BUNDLED WITH
   4.0.20

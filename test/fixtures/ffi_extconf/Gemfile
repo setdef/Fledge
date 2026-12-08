@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-# echoer, a path gem whose extconf.rb builds a library for Ruby's ffi
-# with no Init function, as sassc's builds libsass, and the ffi gem that
-# opens it.
-source "https://rubygems.org"
+# echoer, a path gem whose extconf.rb builds a library with no Init
+# function, as sassc's builds libsass, which its Ruby opens through
+# Fiddle. Fiddle is Ruby's, and every runtime carries it, so no server
+# serves it: no name server answers for this source's host.
+source "https://gems.fledge.invalid"
 
 gem "echoer", path: "echoer"
-gem "ffi", "1.17.4"

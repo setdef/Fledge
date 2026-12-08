@@ -1,4 +1,4 @@
-// A library for Ruby's ffi, with C++ inside and C outside, as libsass is:
+// A library for Ruby to open through Fiddle, with C++ inside and C outside, as libsass is:
 // it calls nothing of Ruby's and defines no Init function.
 #include <algorithm>
 #include <cctype>

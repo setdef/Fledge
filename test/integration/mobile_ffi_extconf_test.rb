@@ -7,8 +7,8 @@ require_relative "../support/android"
 require_relative "../support/ios"
 require_relative "../../tasks/mobile_parity"
 
-# A gem whose extconf.rb builds a library for Ruby's ffi with no Init
-# function, as sassc's builds libsass, on a phone:
+# A gem whose extconf.rb builds a library with no Init function, which
+# its Ruby opens through Fiddle, as sassc's builds libsass, on a phone:
 # test/fixtures/ffi_extconf, whose gem's Ruby opens the library by the
 # path where RubyGems copies it into the gem's lib/, and calls it. fledge
 # build writes the app's Xcode or Gradle project, Xcode or Gradle builds
@@ -30,7 +30,7 @@ class MobileFfiExtconfTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def test_an_ios_app_opens_a_library_for_ffi_an_extconf_rb_built
+  def test_an_ios_app_opens_through_fiddle_a_library_an_extconf_rb_built
     ios_missing("Xcode builds an iOS app on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"
     runtimes = runtimes("ios")
     app = app("FfiExtconfIOS")
@@ -45,7 +45,7 @@ class MobileFfiExtconfTest < Minitest::Test
     assert_said "bundle", printed
   end
 
-  def test_an_android_app_opens_a_library_for_ffi_an_extconf_rb_built
+  def test_an_android_app_opens_through_fiddle_a_library_an_extconf_rb_built
     android_missing("no Android device or emulator: set ANDROID_SERIAL, as bin/android-emulator does") unless ENV["ANDROID_SERIAL"]
     app = app("FfiExtconfAndroid")
     project = MobileParity.projects("android", runtimes: runtimes("android"), out: File.join(@dir, "dist"), apps: [app]).fetch(app)

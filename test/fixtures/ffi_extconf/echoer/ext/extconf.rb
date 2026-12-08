@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Builds a shared library of C++ for Ruby's ffi to open, as sassc 2.4.0's
+# Builds a shared library of C++ for Ruby to open through Fiddle, as sassc 2.4.0's
 # ext/extconf.rb builds libsass: mkmf's own Makefile, no libruby, and no
 # Init function, so what create_makefile names is no extension of Ruby's.
 # Each step below is one of sassc's, in its order.

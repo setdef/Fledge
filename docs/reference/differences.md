@@ -212,9 +212,9 @@ What to do: nothing.
 
 ### Documents opened on macOS
 
-A double-click on a document, a drop on the app's icon, and `open -a APP FILE` start a macOS app with the document's path in an Apple event, not on its command line. When Launch Services starts a windowed app that opens files (see [Open files and folders](../how-to/file-associations.md)), the launcher takes that first event before Ruby starts and puts each path at the end of `ARGV`, after the arguments it was given, as `ruby main.rb ARGS FILE` would have them. A folder is a path like a file's. Each path is spelled as the file system stores it, so a name with accents arrives decomposed.
+A double-click on a document, a drop on the app's icon, and `open -a APP FILE` start a macOS app with the document's path in an Apple event, not on its command line. When Launch Services starts a windowed app that opens files (see [Open files and folders](../how-to/file-associations.md)), the launcher reads that first event before Ruby starts and puts each path at the end of `ARGV`, after the arguments it was given, as `ruby main.rb ARGS FILE` would have them. A folder is a path like a file's. Each path is spelled as the file system stores it, so a name with accents arrives decomposed.
 
-Your GUI library doesn't receive that first event: SDL3 sends no `SDL_EVENT_DROP_FILE` for it. A document opened while the app runs reaches the GUI library's event loop as without Fledge, and not `ARGV`.
+Your GUI library doesn't receive that first event's documents: AppKit finishes launching and hands its application delegate none of them. A document opened while the app runs reaches the GUI library's event loop as without Fledge, and not `ARGV`.
 
 The launcher waits up to 15 seconds for the event. When none comes, it prints a line on standard error that says so, and starts your program with the arguments it was given.
 

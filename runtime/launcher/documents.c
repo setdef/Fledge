@@ -21,13 +21,17 @@
  * event to wait for. Carbon's ReceiveNextEvent checks the process in
  * with Launch Services, as AppKit would, and returns the first Apple
  * event without taking it from the queue. Only an Open Documents event
- * is taken: it is handed to AEProcessEvent with a handler installed for
- * that moment and removed before Ruby starts, so the app's GUI library,
- * if it has one, never receives the document it finds in ARGV. Any
- * other first event, such as the Open Application event ('oapp') of a
- * launch with no document, is left where it is. No NSApplication is
- * made and no delegate set, so SDL, AppKit, and the rest install their
- * own as they always do.
+ * is read: it is handed to AEProcessEvent with a handler installed for
+ * that moment and removed before Ruby starts. The event itself stays in
+ * the queue, since AppKit finishes launching only once it has the
+ * launch's first Apple event, and an app whose program starts AppKit
+ * never would without it. AppKit takes the event, which the Apple Event
+ * Manager has already dispatched, as that first event, and hands its
+ * delegate no document from it, so the app's GUI library doesn't receive
+ * the document it finds in ARGV. Any other first event, such as the
+ * Open Application event ('oapp') of a launch with no document, is left
+ * where it is. No NSApplication is made and no delegate set, so SDL,
+ * AppKit, and the rest install their own as they always do.
  */
 
 #include "launcher.h"
@@ -133,9 +137,9 @@ fledge_documents_give_up_message(char *out, size_t size, double seconds, int sta
         seconds, status);
 }
 
-/* Takes the launch's Open Documents event, if it is the first Apple event, into documents. */
+/* Reads the launch's Open Documents event, if it is the first Apple event, into documents. */
 static void
-take_open_documents(struct documents *documents)
+read_open_documents(struct documents *documents)
 {
     EventTypeSpec apple_event = {kEventClassAppleEvent, kEventAppleEvent};
     EventRef event = NULL;
@@ -151,10 +155,7 @@ take_open_documents(struct documents *documents)
 
     AEEventHandlerUPP handler = NewAEEventHandlerUPP(collect);
     if (AEInstallEventHandler(kCoreEventClass, kAEOpenDocuments, handler, (SRefCon)documents, false) == noErr) {
-        RetainEvent(event);
-        RemoveEventFromQueue(GetMainEventQueue(), event);
         AEProcessEvent(event);
-        ReleaseEvent(event);
         AERemoveEventHandler(kCoreEventClass, kAEOpenDocuments, handler, false);
     }
     DisposeAEEventHandlerUPP(handler);
@@ -167,7 +168,7 @@ fledge_launch_documents(char ***paths)
 
     *paths = NULL;
     if (getppid() != 1 || !declares_documents()) return 0;
-    take_open_documents(&documents);
+    read_open_documents(&documents);
     *paths = documents.paths;
     return documents.count;
 }

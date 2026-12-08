@@ -1,0 +1,11 @@
+// A Mac app whose program starts AppKit's run loop, as a GUI library
+// does, with nothing but Ruby and Fiddle. It opens its own reports, so
+// that Launch Services hands it one in an Apple event, which the launcher
+// takes before Ruby starts (test/integration/appkit_document_test.rb).
+name "AppKit Document"
+kind windowed
+identifier "com.setdef.fledge.AppKitDocument"
+installers
+file-association "AppKit Document report" {
+    extensions appkitdocument
+}

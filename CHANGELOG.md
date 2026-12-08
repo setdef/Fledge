@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `fledge ios project` writes the project of an app whose gems build only a library that their Ruby opens by its path, such as sassc's libsass, and no extension of Ruby's, where it failed with Apple's `libtool` printing its usage.
+- A Mac app whose program starts AppKit's run loop finishes launching when it is opened with a document, by a double-click or `open -a`; it waited for an event that never came, and its application delegate never heard that it had finished launching.
 
 ## [0.18.0] - 2026-12-08
 

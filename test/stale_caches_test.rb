@@ -61,6 +61,25 @@ class StaleCachesTest < Minitest::Test
     assert_equal ["actions/caches/7"], github.deleted
   end
 
+  # Entries a change to a key or the layout leaves behind go in the next
+  # run of ci.yml that saves anything, not when GitHub evicts them for
+  # room: a job whose token may delete caches runs the prune after the
+  # legs, which save the newest entries, on every run but a pull request's.
+  def test_ci_prunes_the_stale_entries_after_the_legs_on_every_run_but_a_pull_request_s
+    jobs = YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true).fetch("jobs")
+    pruning = jobs.select { |_, job| Array(job["steps"]).any? { |step| step["run"].to_s.include?("ruby tasks/stale_caches.rb") } }
+
+    assert_equal ["release-files"], pruning.keys
+    job = pruning.fetch("release-files")
+
+    assert_equal "write", job.dig("permissions", "actions")
+    assert_equal ["check"], Array(job.fetch("needs"))
+    assert_equal "github.event_name != 'pull_request'", job.fetch("if")
+    step = job.fetch("steps").find { |each| each["run"].to_s.include?("ruby tasks/stale_caches.rb") }
+
+    assert_equal "${{ github.token }}", step.dig("env", "GH_TOKEN")
+  end
+
   # A step that saves under a key no family knows would see its entries
   # deleted by the next prune.
   def test_every_key_a_workflow_saves_under_has_a_family

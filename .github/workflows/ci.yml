@@ -1222,7 +1222,11 @@ jobs:
   # The files a release publishes, from this run's legs, in the one
   # artifact Cutter's release job takes: exactly the runtimes this
   # commit's Fledge downloads, and the gem built from the commit
-  # (tasks/release_files.rb).
+  # (tasks/release_files.rb). First, the Actions cache entries no step
+  # restores any more, which the legs just made older entries of, are
+  # deleted, so that GitHub's 10 GiB evicts no live one
+  # (tasks/stale_caches.rb): here, since its token may delete caches and
+  # a sixth job would hold another runner.
   release-files:
     name: The release's files
     needs: check
@@ -1242,6 +1246,11 @@ jobs:
           cache: false
           version: 2026.10.11
           install_args: ruby
+
+      - name: Delete the Actions cache entries no step restores any more
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby tasks/stale_caches.rb
 
       # Fledge's own gems, without its development group's.
       - name: Install Fledge's gems

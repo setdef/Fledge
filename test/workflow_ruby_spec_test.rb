@@ -6,7 +6,7 @@ require "yaml"
 # ruby-spec.yml takes the runtimes of the run that calls it, and trunk's
 # newest passing run's only when it runs by itself, by hand.
 # A called workflow sees the caller's event, and ci.yml runs that cut.yml
-# and pin-watch.yml dispatch are workflow_dispatch events: choosing by the
+# and the build cop dispatch are workflow_dispatch events: choosing by the
 # event sent those runs' ruby/spec jobs to an older runtime, whose file
 # name a release's version did not match.
 class WorkflowRubySpecTest < Minitest::Test

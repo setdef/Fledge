@@ -8,22 +8,23 @@ require "yaml"
 # kept three days, long enough to run a failed job again over a weekend.
 # What release.yml publishes, the runtimes,
 # is kept ninety days, the longest a public repository's setting allows,
-# so that a release can be tagged long after its run. The licensing page
-# the pin proof takes, and a failed runtime build's logs, are kept two
-# weeks.
+# so that a release can be tagged long after its run. The licensing page,
+# which the issue of a pin held back points a person to, and a failed
+# runtime build's logs, are kept two weeks.
 class WorkflowRetentionTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
   # What release.yml downloads from a ci.yml run.
   RELEASED = { "runtime-" => ".github/workflows/release.yml" }.freeze
 
-  # What the pin proof downloads from a ci.yml run.
-  READ_LATER = { "licensing-page" => ".github/scripts/pin-prove.sh" }.freeze
+  # What the issue of a pin held back tells a person to download from a
+  # ci.yml run.
+  READ_LATER = { "licensing-page" => ".github/scripts/pin-watch.sh" }.freeze
 
   # A failed runtime build's logs, which a person reads, perhaps days on.
   LOGS = "logs-runtime-"
 
-  def test_what_the_pin_proof_reads_and_the_runtime_logs_are_kept_two_weeks
+  def test_what_a_held_pins_issue_points_to_and_the_runtime_logs_are_kept_two_weeks
     READ_LATER.each do |name, reader|
       assert_includes File.read(File.join(ROOT, reader)), name, "#{reader} no longer reads #{name}: move it to three days"
     end

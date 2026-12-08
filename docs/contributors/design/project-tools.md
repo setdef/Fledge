@@ -17,13 +17,17 @@
 
 ## Keeping pins current
 
+`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, and pushes the commits to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push, and the build cop reverts a move that turned it red. Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
+
 | File | Role |
 | - | - |
-| `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason |
-| `pin_watch.rb` | reads every upstream, reports a newer release in the pinned line as the next version and a newer line as news, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
-| `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest or a download |
+| `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason; last, the holds of reverted moves |
+| `pin_watch.rb` | reads every upstream, Ruby's master among them, reports a newer release in the pinned line as the next version and a newer line as news, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
+| `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest or a download, and writes the commit message with its `Pin-moved` trailer |
+| `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, and checks that the license map's entries for the pin name the new release |
+| `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
-| `ruby_snapshot.rb`, `ruby_master_status.rb` | build against a snapshot of Ruby's master each night, and open one issue when something breaks |
+| `ruby_snapshot.rb` | reads the day's snapshot of Ruby's master, and pins the copy a pre-release of Fledge's keeps |
 
 ## Keeping trunk green
 
@@ -43,6 +47,7 @@
 ## Traps
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
-- **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it.
+- **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it. A move the pin watch commits is no such commit: the cop reverts it as it reverts any other.
+- **A hold lives in the history.** `pin_hold.rb` reads the holds from the reverts on `trunk` (a revert of a commit with a `Pin-moved` trailer, and the run in its `Red-run` trailer) and writes `upstreams.yml`'s list from them each day, so a hold needs no record kept anywhere else, and a revert of the move that cleared a hold brings the hold back. The list is last in `upstreams.yml` because the watch writes it whole.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **Pins live in several files.** A move rewrites every place `upstreams.yml` lists for its pin, and `test/pin_move_test.rb` checks that each movable pin is named where the move will look.

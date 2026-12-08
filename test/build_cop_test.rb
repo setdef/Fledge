@@ -241,11 +241,11 @@ class BuildCopTest < Minitest::Test
     assert_includes step.reason, "has a green run"
   end
 
-  # A pin move that landed as proven has no run on trunk, since a push
-  # made with a workflow's token starts none, and its proof is a
-  # dispatched run on pin-move: the same commit, files, and ci.yml.
+  # A commit inside a batch has no run of its own on trunk, and a
+  # dispatched run on another branch checks out the same commit, files,
+  # and ci.yml.
   def test_a_commits_green_run_on_another_branch_is_the_green_one
-    step = cop(ci_run("a", 1, "success", branch: "pin-move", event: "workflow_dispatch"), ci_run("f", 2, "failure"))
+    step = cop(ci_run("a", 1, "success", branch: "bisect/a", event: "workflow_dispatch"), ci_run("f", 2, "failure"))
 
     assert_equal :bisect, step.action
     assert_equal commit("c"), step.commit

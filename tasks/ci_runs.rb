@@ -15,7 +15,7 @@ require "uri"
 #
 # This class looks the commit's run up instead: a run of a push of it,
 # or one started on a branch whose head it was (workflow_dispatch), as
-# pin-watch.yml starts them, since both check out the very commit and
+# cut.yml and the build cop start them, since both check out the very commit and
 # ci.yml chooses its jobs from the commit alone; never a pull request's,
 # which checks out a merge of it. A run counts when it has
 # finished and the latest attempt of every one of its jobs passed, or,

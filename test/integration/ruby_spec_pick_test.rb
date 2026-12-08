@@ -16,12 +16,12 @@ class RubySpecPickTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
   WORKFLOW = YAML.load_file(File.join(ROOT, ".github/workflows/ruby-spec.yml"), aliases: true)
 
-  # A pin move that landed as proven has only the proof's run, a
-  # dispatch on pin-move, and it is trunk's newest commit.
+  # A commit whose only green run is a dispatch on another branch, as
+  # the build cop's on a bisect/ branch, is trunk's newest commit.
   def test_the_newest_commit_whose_only_green_run_is_a_dispatch_on_another_branch_is_picked
     result = pick(
       2 => { id: 20, event: "push", branch: "trunk", runtimes: true },
-      3 => { id: 30, event: "workflow_dispatch", branch: "pin-move", runtimes: true },
+      3 => { id: 30, event: "workflow_dispatch", branch: "bisect/c", runtimes: true },
     )
 
     assert_equal 0, result[:status], result[:stderr]

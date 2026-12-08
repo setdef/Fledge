@@ -17,11 +17,9 @@ require_relative "github_api"
 # GitHub to run its failed jobs again, as <tt>gh run rerun --failed</tt>
 # does. It never does so for a run in which any job ran a step and
 # failed, or was cancelled for another reason, so a real failure stays
-# exactly as red as it is, nor for any run but trunk's own and the proofs of a
-# pin move (PROOF_BRANCH), whoever asks. .github/workflows/runnerless.yml
-# calls it when a run of CI, Fast, or ruby/spec on trunk
-# ends red, and .github/scripts/pin-prove.sh when the run of CI it waits
-# for does.
+# exactly as red as it is, nor for any run but trunk's own, whoever asks.
+# .github/workflows/runnerless.yml calls it when a run of CI, Fast, or
+# ruby/spec on trunk ends red.
 #
 #   ruby tasks/runnerless_runs.rb RUN ATTEMPT [--dry-run] [--exit-status]
 #
@@ -37,11 +35,6 @@ class RunnerlessRuns
   # again would cancel the newer run in progress there, and so would a
   # pull request's run, whose head branch may be a fork's trunk.
   BRANCH = "trunk"
-
-  # The branch on which the proof of a pin move runs ci.yml, whose
-  # dispatched runs are run again too (runtimes.md, "The proof"). Its
-  # runs share one concurrency group, in which only that proof runs.
-  PROOF_BRANCH = "pin-move"
 
   # How the message of a commit starts whose push gets a concurrency
   # group of its own in ci.yml: a release commit's.
@@ -80,7 +73,7 @@ class RunnerlessRuns
 
   private def judge(run, attempt)
     branch, event = run.values_at("head_branch", "event")
-    return leave("it is a #{event} run of #{branch}, not one of #{BRANCH}'s own") unless trunks?(run) || proof?(run)
+    return leave("it is a #{event} run of #{branch}, not one of #{BRANCH}'s own") unless trunks?(run)
 
     latest = run.fetch("run_attempt")
     return leave("it is on attempt #{latest} now, not #{attempt}") unless latest == attempt
@@ -104,13 +97,6 @@ class RunnerlessRuns
 
   private def trunks?(run)
     run["head_branch"] == BRANCH && run["event"] != "pull_request"
-  end
-
-  # Whether +run+ is a proof of a pin move: a run of ci.yml that
-  # .github/scripts/pin-prove.sh dispatched on PROOF_BRANCH, which only
-  # that script writes and which holds one proof at a time.
-  private def proof?(run)
-    run["head_branch"] == PROOF_BRANCH && run["event"] == "workflow_dispatch" && run["path"] == ".github/workflows/ci.yml"
   end
 
   # The IDs of the newer runs waiting in +mine+, the concurrency group

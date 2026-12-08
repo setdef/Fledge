@@ -71,8 +71,7 @@ class WorkflowReleaseTest < Minitest::Test
   # The environment release lets only runs for trunk, a release/ branch, and
   # a version tag use it, and Cutter's release job names the environment in
   # every run it gets, so a run for another ref (the build cop's bisect
-  # branches, a dispatch on the pin-move branch) would fail at the
-  # environment. Cutter previews nothing there.
+  # branches) would fail at the environment. Cutter previews nothing there.
   def test_the_release_job_names_the_environment_only_in_a_run_for_a_ref_it_allows
     release = jobs.fetch("release")
 

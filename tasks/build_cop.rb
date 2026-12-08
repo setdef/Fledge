@@ -180,9 +180,8 @@ class BuildCop
   # The runs of +commit+ on any branch that have finished, newest
   # first. A run on another branch checks out the same commit, with its
   # files and its ci.yml, so one that passed makes the commit green: a
-  # pin move that landed as proven has only the dispatched run of its
-  # proof, since a push made with a workflow's token starts no run on
-  # trunk (releases.md, "Which runs are a commit's").
+  # commit inside a batch may have no run of its own on trunk but the
+  # one the cop started for it on a bisect/ branch.
   private def finished_runs(commit)
     @runs.fetch(commit, []).select { |run| run.fetch("status") == "completed" }.sort_by { |run| -run.fetch("id") }
   end

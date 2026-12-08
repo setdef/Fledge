@@ -82,7 +82,7 @@ jobs:
           # github.workflow is the caller's name in a called workflow, and
           # this workflow's own only when it runs by itself. The event
           # cannot tell them apart: it is the caller's, and a ci.yml that
-          # cut.yml or pin-watch.yml dispatches is a workflow_dispatch too.
+          # cut.yml or the build cop dispatches is a workflow_dispatch too.
           BY_ITSELF: ${{ github.workflow == 'ruby/spec' }}
           REPOSITORY: ${{ github.repository }}
         run: |
@@ -91,8 +91,8 @@ jobs:
             FULL=true
             # The newest commit on trunk's first-parent line with a green
             # run of ci.yml, as tasks/ci_runs.rb counts runs: a push's or
-            # a dispatch's, on any branch, so a pin move that landed as
-            # proven, whose only run is the proof's on pin-move, counts.
+            # a dispatch's, on any branch, so a commit whose only green
+            # run is the build cop's on a bisect/ branch counts.
             # GITHUB_ACTIONS is
             # unset for ci_runs.rb so that a commit without a green run is
             # skipped, not annotated as an error.

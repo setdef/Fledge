@@ -72,13 +72,13 @@ on:
     # Not on tags: release.yml looks up the tagged commit's run on trunk.
     # Not on other branches either: a full run asks for about an hour of
     # several macOS and Windows runners, and a branch's run is started on
-    # purpose (gh workflow run ci.yml --ref BRANCH), as pin-watch.yml and
-    # cut.yml start theirs.
+    # purpose (gh workflow run ci.yml --ref BRANCH), as cut.yml and the
+    # build cop start theirs.
     branches: [trunk]
   pull_request:
-  # pin-watch.yml starts a run on the branch pin-move to prove a move of
-  # the pins, and on trunk after it lands a move rebased there, since a
-  # push made with a workflow's token starts no run.
+  # cut.yml and the build cop start runs on branches of their own, and the
+  # build cop one on trunk after it reverts a commit, since a push made
+  # with a workflow's token starts no run.
   workflow_dispatch:
 
 permissions:
@@ -4893,7 +4893,7 @@ jobs:
   # repository variable, since a job that calls a workflow can't read a
   # secret for an input, and its key is a secret of the environment
   # release, which only runs for trunk, a release/ branch, and a version
-  # tag may use: a run for another ref (a bisect/ branch, pin-move) names
+  # tag may use: a run for another ref (a bisect/ branch) names
   # no environment, and Cutter previews nothing there. The App's
   # tag starts release.yml, which leaves the tag to this run (its cutter
   # job finds the run still going).

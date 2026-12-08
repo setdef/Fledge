@@ -51,8 +51,8 @@ class WorkflowConcurrencyTest < Minitest::Test
   end
 
   # A push runs the full run only on trunk; a branch's full run is
-  # started on purpose, as pin-watch.yml and cut.yml start theirs on
-  # pin-move and release-next, and a pull request still gets one.
+  # started on purpose, as the build cop and cut.yml start theirs on
+  # bisect/ branches and release-next, and a pull request still gets one.
   def test_ci_runs_on_a_push_to_trunk_a_pull_request_and_a_dispatch
     on = workflow("ci.yml").fetch(true)
 

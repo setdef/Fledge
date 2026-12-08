@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require "open3"
 require "tmpdir"
+require "yaml"
 require_relative "../tasks/step_inputs"
 
 # The files each of ci.yml's checks reads, and their digest at a commit
@@ -49,6 +50,31 @@ class StepInputsTest < Minitest::Test
   def test_each_platform_has_a_digest_of_its_own
     refute_equal inputs.digest("runtime-x86_64-linux"), inputs.digest("runtime-aarch64-linux")
     assert_match(/\A\h{24}\z/, inputs.digest("tests-x86_64-linux"))
+  end
+
+  # A change to the commands of a check's own steps in ci.yml runs that
+  # check again, and a change to another step's does not (issue 307,
+  # requirement 18).
+  def test_the_digest_reads_the_check_s_own_steps_of_ci_yml
+    write(StepInputs::WORKFLOW, workflow("bundle exec rake test", "make audit"))
+    sh("git", "add", "-A")
+    before = inputs.digest("tests-x86_64-linux")
+    write(StepInputs::WORKFLOW, workflow("bundle exec rake test", "make audit again"))
+    sh("git", "add", "-A")
+
+    assert_equal before, inputs.digest("tests-x86_64-linux")
+    write(StepInputs::WORKFLOW, workflow("bundle exec rake test TESTOPTS=-v", "make audit again"))
+    sh("git", "add", "-A")
+
+    refute_equal before, inputs.digest("tests-x86_64-linux")
+  end
+
+  private def workflow(tests, audit)
+    steps = [
+      { "name" => "Run the tests", "if" => "steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'", "run" => tests },
+      { "name" => "Audit", "if" => "steps.plan.outputs.audit-linux-x64 == 'true'", "run" => audit },
+    ]
+    YAML.dump({ "jobs" => { "check" => { "steps" => steps } } })
   end
 
   private def inputs = StepInputs.new(root: @dir)

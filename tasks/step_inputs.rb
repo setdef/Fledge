@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require "digest"
+require "json"
 require "open3"
+require "yaml"
 require_relative "runtime_builder/key"
 
 # The files each of ci.yml's checks reads, listed by hand, and a digest of
-# them at a commit, so that a check whose files have not changed since a
-# run where it passed is not done again (tasks/ci_plan.rb).
+# them and of the check's steps in ci.yml at a commit, so that a check
+# whose files and steps have not changed since a run where it passed is not
+# done again (tasks/ci_plan.rb).
 #
 # A check's digest is of git's object IDs for the files its globs match at
 # the commit, read from the index of the checkout (git ls-files -s), so it
@@ -79,6 +82,8 @@ class StepInputs
     lib/fledge/license_policy.rb
     .github/license-expectations/**/*
     .github/scripts/plant_gpl.rb
+    .github/scripts/license-checks.sh
+    .github/scripts/fetch_pin.rb
     .github/scripts/replace-libcrypt.sh
     .github/scripts/replace-gmp.ps1
   ].freeze
@@ -91,6 +96,22 @@ class StepInputs
     "android-tests" => TESTS,
     "android-project" => ANDROID_PROJECT,
     "audit" => AUDIT,
+  }.freeze
+
+  # The workflow whose legs run the checks.
+  WORKFLOW = ".github/workflows/ci.yml"
+
+  # What a step of the legs mentions when it is one of a kind of check's:
+  # the plan's output its condition or its inputs read. A step that
+  # mentions it and is not the check's only makes the check run again
+  # when that step changes.
+  STEPS = {
+    "runtime" => "runtime-",
+    "tests" => "tests-",
+    "ios-tests" => "ios-tests",
+    "android-tests" => "android-tests",
+    "android-project" => "android-project-",
+    "audit" => "audit",
   }.freeze
 
   # The file git tracks that a check's globs match but that is no input:
@@ -122,9 +143,21 @@ class StepInputs
     end.sort.uniq
   end
 
-  # The digest of +check+'s files and of its name, which carries its
-  # platform, in 24 hexadecimal digits: short enough for an artifact's name.
+  # The steps of the legs in WORKFLOW, as git's index holds it, that
+  # +check+ runs, each as JSON: what a step runs is as much the check's
+  # input as the scripts it calls.
+  def steps(check)
+    out, status = Open3.capture2("git", "-C", @root, "show", ":#{WORKFLOW}", err: File::NULL)
+    return [] unless status.success?
+
+    needle = STEPS.fetch(self.class.kind(check))
+    YAML.safe_load(out, aliases: true).dig("jobs", "check", "steps").to_a.map { |step| JSON.generate(step) }.select { |step| step.include?(needle) }
+  end
+
+  # The digest of +check+'s files, its steps, and its name, which carries
+  # its platform, in 24 hexadecimal digits: short enough for an artifact's
+  # name.
   def digest(check)
-    Digest::SHA256.hexdigest([check, *listing(check)].join("\n"))[0, 24]
+    Digest::SHA256.hexdigest([check, *listing(check), *steps(check)].join("\n"))[0, 24]
   end
 end

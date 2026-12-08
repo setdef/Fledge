@@ -26,9 +26,9 @@
 #
 # ARCHIVE is Console-PLATFORM.tar.gz as fledge build wrote it. With
 # --reference, it runs MAIN_RB, the probe's own main.rb, with RUBY, as
-# ruby main.rb, and expects exactly the same; ci.yml runs that with
-# the Ruby the runtime came from, and test/integration/built_app_test.rb
-# the built app.
+# ruby main.rb, and expects exactly the same;
+# test/integration/built_app_test.rb runs both forms, the built app's
+# and the test's Ruby's.
 #
 # This is POSIX sh on purpose: nothing here may need Ruby.
 

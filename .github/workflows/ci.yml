@@ -552,22 +552,6 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: bundle exec rake parity
 
-      # Ctrl-C and a hangup, in a terminal of the probe's own, end ruby
-      # main.rb as a built app's console must; on Windows, Ctrl-C on two
-      # code pages and closing the console end ruby.exe main.rb, and
-      # rubyw.exe, typed into a console, gets none.
-      - name: Interrupt ruby main.rb in a terminal
-        if: runner.os != 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
-        run: .github/scripts/deliver-console.sh --reference "$(command -v ruby)" test/fixtures/console/main.rb
-
-      - name: Interrupt ruby.exe main.rb in a console, and close it
-        if: runner.os == 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
-        shell: pwsh
-        run: >-
-          & .github/scripts/deliver-console.ps1
-          -Reference @((Get-Command ruby.exe).Source, 'test/fixtures/console/main.rb')
-          -WindowedReference @((Get-Command rubyw.exe).Source, 'test/fixtures/windowed_app/main.rb')
-
       - if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
         uses: ./.github/actions/passed
         with:

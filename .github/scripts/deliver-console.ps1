@@ -33,7 +33,6 @@
 #
 # With -Reference, it runs the probe's own main.rb with ruby.exe, and
 # windowed_app's main.rb with rubyw.exe, and expects exactly the same;
-# ci.yml runs that with RubyInstaller's Ruby, and
 # test/integration/built_app_test.rb runs both forms, the built apps'
 # and the test's Ruby's. The launcher calls nothing that changes how the
 # console's events reach Ruby: Ruby's DLL, which it loads, sets up its

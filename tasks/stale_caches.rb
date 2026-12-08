@@ -43,8 +43,9 @@ class StaleCaches
     "gradle-dependencies-" => /\A(?<slot>Linux|macOS|Windows)-/,
     # installed.yml's Gradle modules, by system.
     "gradle-modules-" => /\A(?<slot>Linux|macOS|Windows)-/,
-    # SDL3 for iOS, which test/fixtures/sdl_phone links.
-    "sdl3-ios-" => /\A(?<slot>)\h{64}\z/,
+    # SDL3 for iOS, which test/fixtures/sdl_phone links, built with the
+    # pinned Xcode.
+    "sdl3-ios-" => /\A(?<slot>)xcode-[\d.]+-\h{64}\z/,
     # The MSYS2 packages ruby/setup-ruby keeps on Windows.
     "msys2-pkgs-" => /\A(?<slot>)/,
   }.freeze

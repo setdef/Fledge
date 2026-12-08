@@ -216,9 +216,11 @@ jobs:
       # chosen by version since Apple publishes no download to pin. Its
       # macOS 26 SDK matches the floor.
       - name: Select the pinned Xcode (arm64-darwin)
+        id: xcode
         if: runner.os == 'macOS'
         run: |
           xcode=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcode")')
+          echo "version=$xcode" >> "$GITHUB_OUTPUT"
           sudo xcode-select -s "/Applications/Xcode_$xcode.app"
           xcodebuild -version
           cmake --version
@@ -968,8 +970,9 @@ jobs:
       # them, with fledge ios project, and their Xcode projects with
       # xcodebuild, then each run in the Simulator on an iPhone and an
       # iPad, its output read from os_log (tasks/mobile_parity.rb). SDL3
-      # for iOS, which test/fixtures/sdl_phone links, is kept under its
-      # script's hash and the pinned Xcode.
+      # for iOS, which test/fixtures/sdl_phone links, is kept under the
+      # pinned Xcode's version and its script's hash, which holds SDL's
+      # version and SHA-256: no other pin goes into it.
       - if: matrix.leg == 'macos' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone')
         name: Restore SDL3 for iOS (ios)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -979,7 +982,7 @@ jobs:
             tmp/sdl3/ios/ios-arm64
             tmp/sdl3/ios/ios-arm64-simulator
             tmp/sdl3/ios/build.sh.sha256
-          key: sdl3-ios-${{ hashFiles('runtime/sources.yml', 'test/fixtures/sdl_phone/sdl3/build.sh') }}
+          key: sdl3-ios-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('test/fixtures/sdl_phone/sdl3/build.sh') }}
 
       - name: Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)
         if: matrix.leg == 'macos' && steps.phone.outputs.apps != ''

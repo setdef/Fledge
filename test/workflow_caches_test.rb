@@ -173,6 +173,20 @@ class WorkflowCachesTest < Minitest::Test
     mises.each { |where, step| assert_equal false, step.dig("with", "cache"), "#{where} uses mise's cache" }
   end
 
+  # SDL3 for iOS is made by its script with the pinned Xcode, and by
+  # nothing else runtime/sources.yml pins, which moves most days: a key
+  # that hashed the whole file would miss on nearly every run (issue 307,
+  # requirement 24).
+  def test_sdl3_for_ios_is_keyed_by_the_xcode_and_the_script_that_make_it
+    steps = workflows.fetch("ci.yml").dig("jobs", "check", "steps")
+    restore = steps.find { |step| step["id"] == "sdl3" }
+    xcode = steps.find { |step| step["id"] == "xcode" }
+
+    assert_equal "sdl3-ios-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('test/fixtures/sdl_phone/sdl3/build.sh') }}", restore.dig("with", "key")
+    assert_includes xcode.fetch("run"), %(echo "version=$xcode" >> "$GITHUB_OUTPUT")
+    assert_operator steps.index(xcode), :<, steps.index(restore)
+  end
+
   private def workflow_steps
     workflows.flat_map do |name, workflow|
       workflow.fetch("jobs").flat_map do |id, job|

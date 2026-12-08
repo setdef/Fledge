@@ -32,7 +32,7 @@ class StaleCachesTest < Minitest::Test
   end
 
   def test_an_entry_no_step_writes_is_stale
-    caches = [cache("lota-pop-x86_64-linux-#{DIGEST}"), cache("built-rubies-x86_64-linux-files-#{DIGEST}"), cache("sdl3-ios-xcode-26.5-#{DIGEST}")]
+    caches = [cache("lota-pop-x86_64-linux-#{DIGEST}"), cache("built-rubies-x86_64-linux-files-#{DIGEST}"), cache("sdl3-ios-#{DIGEST}")]
 
     assert_equal caches, StaleCaches.stale(caches)
   end
@@ -55,7 +55,7 @@ class StaleCachesTest < Minitest::Test
   end
 
   def test_prune_deletes_each_stale_entry_and_names_it
-    github = GitHub.new([cache("lota-pop-x86_64-linux-#{DIGEST}", id: 7), cache("sdl3-ios-#{DIGEST}", id: 8)])
+    github = GitHub.new([cache("lota-pop-x86_64-linux-#{DIGEST}", id: 7), cache("sdl3-ios-xcode-26.5-#{DIGEST}", id: 8)])
 
     assert_equal ["lota-pop-x86_64-linux-#{DIGEST} (#{TRUNK}, 1 bytes)"], StaleCaches.new(github:).prune
     assert_equal ["actions/caches/7"], github.deleted

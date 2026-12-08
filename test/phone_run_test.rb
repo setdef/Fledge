@@ -122,6 +122,40 @@ class PhoneRunTest < Minitest::Test
     assert_match(/2 Simulators are booted \(iPhone 17, iPad\)/, two.message)
   end
 
+  # A Simulator that answers +launch+ (a process ID, or simctl's failure
+  # as Fledge::Command raises it) and whose log holds +logs+, one read
+  # each, the last again once they run out, for PhoneRun::IOS. Returns
+  # the device and the processes it asked about.
+  def ios_device(launch:, logs: [ndjson])
+    asked = []
+    simctl = lambda do |command, *|
+      case command
+      when "launch" then launch.is_a?(String) ? "com.example.Basket: #{launch}\n" : raise(launch)
+      when "spawn" then (logs.size > 1) ? logs.shift : logs.first
+      else ""
+      end
+    end
+    clock = Time.at(0)
+    device = Fledge::PhoneRun::IOS.new(name: "Basket", identifier: "com.example.Basket", udid: "U1",
+      alive: -> (pid) { asked << pid }, clock: -> { clock += 1 }, simctl:)
+    [device, asked]
+  end
+
+  def test_ios_follows_the_process_simctl_launched
+    log = ndjson(
+      { "processID" => 9, "category" => "ruby", "messageType" => "Default", "eventMessage" => "an earlier run" },
+      { "processID" => 4321, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0" },
+    )
+    device, asked = ios_device(launch: "4321", logs: [log])
+
+    device.launch("Basket.app")
+    device.running?
+
+    assert_equal 0, device.logged.status
+    assert_empty device.logged.lines
+    assert_equal [4321], asked
+  end
+
   def test_android_reads_its_tags_lines_and_the_hosts_status
     log = [
       "--------- beginning of main",

@@ -13,8 +13,8 @@ require_relative "../support/android"
 # RTLD_LAZY | RTLD_GLOBAL (line 376 at Ruby 4.1.0-preview1), by a
 # program that prints what each one's function returns. Without the
 # runtime, the NDK, or a device they skip, and fail instead where
-# FLEDGE_REQUIRE_ANDROID is set, as in CI's Mobile apps (Android
-# emulator) job (AndroidRequired).
+# FLEDGE_REQUIRE_ANDROID is set, as in CI's x86_64 Linux leg
+# (AndroidRequired).
 class MobileExtensionSymbolsTest < Minitest::Test
   include AndroidRequired
 

@@ -7,8 +7,8 @@
 # what it read. lib/fledge/linkage/windows.yml names both DLLs for
 # ARM64 because a reading on Windows 11 for ARM64 found them so
 # (tasks/windows_dlls.rb, ADDITIONS); this keeps that true if the
-# runner's Windows changes. CI's Test (aarch64-mingw-ucrt, 1 of 2) job
-# runs it, on windows-11-arm, with the runtime the job downloaded into
+# runner's Windows changes. CI's ARM64 Windows leg runs it, on
+# windows-11-arm, with the runtime the leg downloaded into
 # FLEDGE_RUNTIME_DIR:
 #
 #   ruby .github/scripts/read-system-opengl.rb

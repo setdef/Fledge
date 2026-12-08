@@ -5,7 +5,7 @@ require_relative "../support/loopback_server"
 
 # The installer that the Windows runtime's makensis compiles from the
 # script Fledge::Nsis writes, on Windows, where FLEDGE_RUNTIME_DIR holds
-# the Windows runtime (as CI's Windows test jobs do).
+# the Windows runtime (as CI's Windows legs do).
 # test/nsis_test.rb covers the script.
 class MakensisTest < Minitest::Test
   def identity(file_associations: [], name: "My App", identifier: "com.example.MyApp")

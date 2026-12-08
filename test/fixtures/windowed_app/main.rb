@@ -12,9 +12,9 @@
 # as a windowed app all the same (its fledge.kdl says kind windowed): an
 # .app bundle on macOS, a program Windows starts without a console, and a
 # folder with a desktop entry on Linux, each with its name, icon, and
-# version. Delivery starts it the way a person would, by Finder's or
-# Explorer's means, and cannot read what it prints, so it reports in a
-# file instead.
+# version. installed.yml's delivery starts it the way a person would, by
+# Finder's or Explorer's means, and cannot read what it prints, so it
+# reports in a file instead.
 #
 # Given a path, it writes there, or into it when it is a folder, as an
 # app that opens folders would read them (its fledge.kdl gives folders

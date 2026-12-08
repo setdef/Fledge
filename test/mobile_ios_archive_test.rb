@@ -7,7 +7,7 @@ require_relative "../tasks/mobile_parity"
 # The parts of the iOS archive check that need no xcodebuild: what App Store
 # Connect requires of an app's Info.plist, of its icon, and of the files
 # in its bundle, read from a real property list that plutil made. CI's
-# Mobile apps (iOS) job archives each app.
+# macOS leg archives each phone app whose files changed.
 class MobileIOSArchiveTest < Minitest::Test
   APP = { "name" => "Mobile App", "identifier" => "com.example.MobileApp" }.freeze
 

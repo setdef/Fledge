@@ -3,7 +3,7 @@
 require_relative "test_helper"
 
 # Fledge::Nsis: the script it writes. test/integration/makensis_test.rb
-# has the Windows runtime's makensis compile one, and Delivery installs
+# has the Windows runtime's makensis compile one, and installed.yml installs
 # a real one on Windows (.github/scripts/deliver-installer.ps1).
 class NsisTest < Minitest::Test
   def identity(name: "My App", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", version: "1.2.3.pre.4", homepage: nil, file_associations: [], identifier: "com.example.MyApp")

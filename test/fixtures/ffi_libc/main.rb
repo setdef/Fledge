@@ -3,7 +3,7 @@
 # Calls the C library through ffi, so its compiled ffi_c and the libffi
 # linked into it must load and call out, and prints the same line under
 # bundle exec and in the built app. Pass a number to exit with it, as
-# Delivery's deliver.sh does to check that the status reaches the caller.
+# examples/hello does.
 require "ffi"
 
 module LibC

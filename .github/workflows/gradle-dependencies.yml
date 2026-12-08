@@ -15,10 +15,11 @@
 # because the cache evicts its least recently used entries when the
 # repository's caches pass their limit, and can lose an entry between
 # this job's restore and a later job's (issue 304). The cache only spares
-# this job a fetch across runs: ci.yml and ruby-spec.yml call it, so a
-# push that changes no input finds the set cached, and restoring it keeps
-# GitHub from removing a set nothing has used for seven days. Every day
-# it runs by itself for the same reason, and when run by hand. A set is
+# this job a fetch across runs: ruby-spec.yml calls it, and ci.yml's legs
+# restore the same entry, so a push that changes no input finds the set
+# cached, and restoring it keeps GitHub from removing a set nothing has
+# used for seven days. Every day it runs by itself for the same reason, and
+# when run by hand. A set is
 # never saved or uploaded when its build failed, and a set that the cache
 # lost is fetched again here, with Gradle patient with the repositories,
 # never by a job that checks something.

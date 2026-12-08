@@ -5,8 +5,7 @@ require "rexml/document"
 
 # Fledge::Msix: the manifest and the mapping file it gives MakeAppx.
 # test/integration/msix_test.rb has the Windows SDK's MakeAppx pack one
-# on Windows, and Delivery installs one, signed with a test certificate,
-# runs the app from it, and removes it (.github/scripts/deliver-msix.ps1).
+# on Windows.
 class MsixTest < Minitest::Test
   X64 = Fledge::Platform.find("x64-mingw-ucrt")
   ARM64 = Fledge::Platform.find("aarch64-mingw-ucrt")

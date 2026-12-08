@@ -4,7 +4,7 @@ require_relative "test_helper"
 require_relative "../tasks/parity"
 
 # How the parity check reads, normalizes, and compares the probe's
-# reports. CI's test jobs run the check itself (rake parity) against a
+# reports. CI's legs run the check itself (rake parity) against a
 # real runtime and the Ruby it was made from.
 class ParityTest < Minitest::Test
   def report(**facts)

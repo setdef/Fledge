@@ -7,9 +7,7 @@ require_relative "test_helper"
 # builds. test/integration/sign_command_signer_test.rb runs the stand-in
 # signer of test/support/stand_in_signer.rb on an app's files, and
 # test/integration/windows_signed_build_test.rb through a whole build on
-# Windows, and CI's Build jobs also run the
-# real signtool through --sign-command, which Delivery verifies
-# (.github/scripts/deliver-signed.ps1).
+# Windows.
 class SignCommandTest < Minitest::Test
   # The path, quoted, goes where %1 is, bare or in quotes, as Tauri's
   # signCommand and NSIS's !finalize write it, or after the command.

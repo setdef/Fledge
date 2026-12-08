@@ -147,10 +147,11 @@ class BuiltAppTest < Minitest::Test
 
   # Ctrl-C typed into a terminal, and a hangup, end the built
   # console probe as they end ruby main.rb, through Ruby's own handlers
-  # (.github/scripts/deliver-console.sh, which CI's Delivery runs too). Windows'
-  # console is CI's to check, with deliver-console.ps1.
+  # (.github/scripts/deliver-console.sh, which ci.yml runs on stock Ruby too).
+  # Windows' console is read by deliver-console.ps1, which ci.yml runs on stock
+  # Ruby only.
   def test_ctrl_c_and_a_hangup_end_the_built_app_as_they_end_ruby
-    skip "deliver-console.ps1 checks Windows' console in CI" if @platform.windows?
+    skip "deliver-console.ps1 reads Windows' console, and only of stock Ruby in CI" if @platform.windows?
 
     Dir.mktmpdir do |dir|
       out, err, status = fledge("build", "-o", dir, CONSOLE)
@@ -1231,8 +1232,7 @@ class BuiltAppTest < Minitest::Test
   # timestamp, and Fledge's entitlements, then the bundle and its disk
   # image are signed, and YJIT still writes machine code. On Windows
   # signtool verifies every PE file and the setup program, signed by
-  # makensis as it wrote it. Delivery verifies the same on fresh runners
-  # (deliver-signed.sh and deliver-signed.ps1).
+  # makensis as it wrote it.
   def test_a_signed_build_signs_all_its_code
     identity = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s
     skip "Linux apps are not signed" if @platform.os == "linux"
@@ -1387,7 +1387,7 @@ class BuiltAppTest < Minitest::Test
   # verifies and attaches, whose bundle codesign verifies, strictly and
   # deeply, inside it, and runs from it; on Linux an AppImage that runs,
   # extracting itself where there is no FUSE, and that --appimage-extract
-  # unpacks into an AppDir; on Windows a setup program, which Delivery
+  # unpacks into an AppDir; on Windows a setup program, which installed.yml's delivery
   # installs (.github/scripts/deliver-installer.ps1), compiled by the
   # Windows runtime's own NSIS. On Linux a .deb follows the AppImage,
   # and dpkg-deb reads it back. On Linux the build needs
@@ -1434,8 +1434,7 @@ class BuiltAppTest < Minitest::Test
   # The MSIX package at +path+, which the Windows SDK's MakeAppx packed
   # (Fledge::Msix), read back with Windows' own tar, which reads a zip:
   # test/fixtures/windowed_app's identity, its logos, its program, and a
-  # fledge.cfg with no identifier. Delivery installs and runs it
-  # (.github/scripts/deliver-msix.ps1).
+  # fledge.cfg with no identifier.
   def assert_msix(path, dir)
     msix = File.expand_path(path, Dir.pwd)
     assert_equal "Hello Window-#{@platform}.msix", File.basename(msix)

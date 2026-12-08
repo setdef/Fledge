@@ -13,7 +13,7 @@
 # host may name, as a framework's does (host/android).
 # The library says which system CMake configured it for
 # and which processor its compiler aimed at, so the
-# line the Mobile apps jobs read from the system log
+# line CI's phone checks read from the system log
 # shows that CMake cross-compiled it for the phone.
 require "tally"
 

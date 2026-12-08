@@ -30,7 +30,7 @@
 # FILE it writes the same line to FILE instead, which the windowed check
 # (tasks/parity/windowed.rb) reads.
 #
-# Delivery, which has no Ruby to compare with, asks it one thing at a
+# installed.yml's delivery, which has no Ruby to compare with, asks it one thing at a
 # time instead:
 #
 #   parity child-env NAME   prints ENV[NAME] as a child Ruby started

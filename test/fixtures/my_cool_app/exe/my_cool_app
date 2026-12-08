@@ -9,8 +9,8 @@
 # The program a developer runs as bundle exec exe/my_cool_app, and the
 # one Fledge ships, unchanged: it needs bundler/setup no more than it
 # needs it under bundle exec. Pass a number to exit with it, as hello
-# does, so Delivery can check that the app's status reaches whoever ran
-# it.
+# does, so that installed.yml's delivery can check that the app's status
+# reaches whoever ran it.
 
 require "my_cool_app"
 

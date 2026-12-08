@@ -13,7 +13,7 @@ class CIRunsTest < Minitest::Test
   SHA = "0123456789abcdef0123456789abcdef01234567"
 
   def test_finds_the_run_whose_every_job_passed
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), a_job("Build (arm64-darwin)")] }) do |server, runs|
+    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (arm64 macOS)")] }) do |server, runs|
       assert_equal 7, runs.green(SHA)
       assert_equal ["Bearer secret"], server.authorizations.uniq
     end
@@ -22,37 +22,37 @@ class CIRunsTest < Minitest::Test
   # A pin-only commit's CI skips the jobs a pin cannot change, so
   # a skipped job counts unless every job has to have run.
   def test_skipped_jobs_count_only_when_every_job_need_not_have_run
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), a_job("Build (arm64-darwin)", "skipped")] }) do |_, runs|
+    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (arm64 macOS)", "skipped")] }) do |_, runs|
       assert_equal 7, runs.green(SHA)
 
       error = assert_raises(CIRuns::NotGreen) { runs.green(SHA, skipped: false) }
-      assert_includes error.message, "Build (arm64-darwin): skipped"
+      assert_includes error.message, "Check (arm64 macOS): skipped"
     end
   end
 
   def test_neutral_and_skipped_jobs_pass_and_a_failed_cancelled_or_timed_out_one_does_not
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), a_job("Docs", "neutral"), a_job("Build", "skipped")] }) do |_, runs|
+    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Licensing page is current", "neutral"), a_job("Check (arm64 macOS)", "skipped")] }) do |_, runs|
       assert_equal 7, runs.green(SHA)
     end
     %w[cancelled timed_out failure].each do |conclusion|
-      with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), a_job("Build", "skipped"), a_job("Test", conclusion)] }) do |_, runs|
-        assert_includes assert_raises(CIRuns::NotGreen) { runs.green(SHA) }.message, "Test: #{conclusion}"
+      with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (arm64 macOS)", "skipped"), a_job("Check (x64 Windows)", conclusion)] }) do |_, runs|
+        assert_includes assert_raises(CIRuns::NotGreen) { runs.green(SHA) }.message, "Check (x64 Windows): #{conclusion}"
       end
     end
   end
 
   def test_refuses_a_run_with_a_failed_job_and_names_the_run_and_the_job
-    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Gate"), a_job("Replace libcrypt (x86_64-linux)", "failure")] }) do |_, runs|
+    with_api(runs: [a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (aarch64 Linux)", "failure")] }) do |_, runs|
       error = assert_raises(CIRuns::NotGreen) { runs.green(SHA) }
       assert_includes error.message, "https://github.com/setdef/Fledge/actions/runs/7"
-      assert_includes error.message, "Replace libcrypt (x86_64-linux): failure"
-      refute_includes error.message, "Gate"
+      assert_includes error.message, "Check (aarch64 Linux): failure"
+      refute_includes error.message, "Check (x86_64 Linux)"
       refute_kind_of CIRuns::Unfinished, error
     end
   end
 
   def test_refuses_a_run_that_has_not_finished
-    with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Gate", nil, status: "in_progress")] }) do |_, runs|
+    with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Check (x86_64 Linux)", nil, status: "in_progress")] }) do |_, runs|
       error = assert_raises(CIRuns::Unfinished) { runs.green(SHA) }
       assert_includes error.message, "actions/runs/7"
       assert_includes error.message, "in_progress"
@@ -74,7 +74,7 @@ class CIRunsTest < Minitest::Test
   # out the very commit, on whatever branch it was started, as a push's
   # run does, and runs the same jobs, so it is the commit's run as a push's is.
   def test_takes_a_dispatched_run_on_any_branch
-    with_api(runs: [a_run(7, event: "workflow_dispatch", branch: "release-next")], jobs: { 7 => [a_job("Gate")] }) do |_, runs|
+    with_api(runs: [a_run(7, event: "workflow_dispatch", branch: "release-next")], jobs: { 7 => [a_job("Check (x86_64 Linux)")] }) do |_, runs|
       assert_equal 7, runs.green(SHA)
     end
   end
@@ -83,10 +83,10 @@ class CIRunsTest < Minitest::Test
   # not the commit, so its verdict is not the commit's, green or not.
   def test_leaves_a_pull_requests_run
     listed = [a_run(9, event: "pull_request", branch: "feature"), a_run(8, branch: "feature", conclusion: "failure")]
-    with_api(runs: listed, jobs: { 9 => [a_job("Gate")], 8 => [a_job("Gate", "failure")] }) do |_, runs|
+    with_api(runs: listed, jobs: { 9 => [a_job("Check (x86_64 Linux)")], 8 => [a_job("Check (x86_64 Linux)", "failure")] }) do |_, runs|
       assert_includes assert_raises(CIRuns::NotGreen) { runs.green(SHA) }.message, "actions/runs/8"
     end
-    with_api(runs: [a_run(9, event: "pull_request")], jobs: { 9 => [a_job("Gate")] }) do |_, runs|
+    with_api(runs: [a_run(9, event: "pull_request")], jobs: { 9 => [a_job("Check (x86_64 Linux)")] }) do |_, runs|
       assert_includes assert_raises(CIRuns::NotGreen) { runs.green(SHA) }.message, "no run of ci.yml on a push or a dispatch"
     end
   end
@@ -95,7 +95,7 @@ class CIRunsTest < Minitest::Test
   # attempts passed: GitHub's filter=latest gives each job's newest
   # attempt, which is the only answer the server here gives.
   def test_takes_each_jobs_latest_attempt_in_a_run_that_was_run_again
-    with_api(runs: [a_run(7, attempt: 2)], jobs: { 7 => [a_job("Gate"), a_job("Runtime (ios)")] }) do |_, runs|
+    with_api(runs: [a_run(7, attempt: 2)], jobs: { 7 => [a_job("Check (x86_64 Linux)"), a_job("Check (x64 Windows)")] }) do |_, runs|
       assert_equal 7, runs.green(SHA)
     end
   end
@@ -104,17 +104,17 @@ class CIRunsTest < Minitest::Test
   # green; of two green runs, the newest one's runtimes are the pinned
   # ones, as release.yml picks it.
   def test_takes_the_newest_green_run_of_several
-    jobs = { 9 => [a_job("Gate", "cancelled")], 8 => [a_job("Gate")], 7 => [a_job("Gate")] }
+    jobs = { 9 => [a_job("Check (x86_64 Linux)", "cancelled")], 8 => [a_job("Check (x86_64 Linux)")], 7 => [a_job("Check (x86_64 Linux)")] }
     with_api(runs: [a_run(9, conclusion: "cancelled"), a_run(8), a_run(7)], jobs:) do |_, runs|
       assert_equal 8, runs.green(SHA)
     end
   end
 
   def test_reads_every_page_of_a_runs_jobs
-    jobs = Array.new(CIRuns::PER_PAGE) { |index| a_job("Licenses (#{index})") } + [a_job("Delivery (x64-mingw-ucrt)", "failure")]
+    jobs = Array.new(CIRuns::PER_PAGE) { |index| a_job("Check (#{index})") } + [a_job("Check (ARM64 Windows)", "failure")]
     with_api(runs: [a_run(7)], jobs: { 7 => jobs }) do |_, runs|
       error = assert_raises(CIRuns::NotGreen) { runs.green(SHA) }
-      assert_includes error.message, "Delivery (x64-mingw-ucrt): failure"
+      assert_includes error.message, "Check (ARM64 Windows): failure"
     end
   end
 
@@ -123,7 +123,7 @@ class CIRunsTest < Minitest::Test
   # publishes the release, so the commit's run is the one release.yml
   # leaves it to.
   def test_names_the_run_that_has_not_finished_when_none_is_green
-    with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Gate", nil, status: "in_progress")] }) do |_, runs|
+    with_api(runs: [a_run(7, status: "in_progress", conclusion: nil)], jobs: { 7 => [a_job("Check (x86_64 Linux)", nil, status: "in_progress")] }) do |_, runs|
       assert_equal 7, runs.pending(SHA)
     end
   end
@@ -138,7 +138,7 @@ class CIRunsTest < Minitest::Test
   # commit released by hand as it was: the green run is what release.yml
   # publishes.
   def test_names_no_run_when_one_is_green_beside_one_that_has_not_finished
-    with_api(runs: [a_run(9, status: "queued", conclusion: nil), a_run(7)], jobs: { 7 => [a_job("Gate")] }) do |_, runs|
+    with_api(runs: [a_run(9, status: "queued", conclusion: nil), a_run(7)], jobs: { 7 => [a_job("Check (x86_64 Linux)")] }) do |_, runs|
       assert_nil runs.pending(SHA)
     end
   end
@@ -146,14 +146,14 @@ class CIRunsTest < Minitest::Test
   # release.yml takes only a run in which every job passed, so a skipped
   # job doesn't make a run the green one.
   def test_a_run_with_a_skipped_job_is_not_green_for_the_release
-    jobs = { 7 => [a_job("Gate"), a_job("Install the release", "skipped")] }
+    jobs = { 7 => [a_job("Check (x86_64 Linux)"), a_job("Install the release", "skipped")] }
     with_api(runs: [a_run(9, status: "in_progress", conclusion: nil), a_run(7)], jobs:) do |_, runs|
       assert_equal 9, runs.pending(SHA)
     end
   end
 
   def test_names_no_run_when_every_run_has_finished_and_none_is_green
-    with_api(runs: [a_run(7, conclusion: "failure")], jobs: { 7 => [a_job("Gate", "failure")] }) do |_, runs|
+    with_api(runs: [a_run(7, conclusion: "failure")], jobs: { 7 => [a_job("Check (x86_64 Linux)", "failure")] }) do |_, runs|
       assert_nil runs.pending(SHA)
     end
   end
@@ -172,7 +172,7 @@ class CIRunsTest < Minitest::Test
   # every jobs request of run 41596806895 at 100 a page, and not at 50.
   def test_asks_again_when_the_api_fails_on_its_side
     answers = [[502, {}, '{"message": "Server Error"}'], [200, {}, JSON.generate(total_count: 1, workflow_runs: [a_run(7)])]]
-    server = LoopbackServer.new(runs_path => -> { (answers.size > 1) ? answers.shift : answers.first }, jobs_path(7, 1) => [200, {}, JSON.generate(total_count: 1, jobs: [a_job("Gate")])])
+    server = LoopbackServer.new(runs_path => -> { (answers.size > 1) ? answers.shift : answers.first }, jobs_path(7, 1) => [200, {}, JSON.generate(total_count: 1, jobs: [a_job("Check (x86_64 Linux)")])])
     runs = CIRuns.new(repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0)
     assert_equal 7, runs.green(SHA)
   ensure

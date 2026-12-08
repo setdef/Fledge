@@ -51,7 +51,7 @@ class MobilePlatformTest < Minitest::Test
   end
 
   # The privacy manifest names a category for each API Apple requires a
-  # reason for that Fledge's Ruby imports (the Mobile apps job checks
+  # reason for that Fledge's Ruby imports (the macOS leg checks
   # the imports of each built app against PRIVACY_APIS).
   def test_the_privacy_manifest_has_a_reason_for_each_category_ruby_needs
     manifest = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios/Host/PrivacyInfo.xcprivacy"))

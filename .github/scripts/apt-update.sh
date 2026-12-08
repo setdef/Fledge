@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # apt-get update in a fresh Debian or Ubuntu container, as root, and the
-# download of every package a Delivery job's later steps have apt
+# download of every package an installed.yml delivery job's later steps have apt
 # install, before they install a .deb and the packages it depends on.
 #
 #   apt-update.sh [PACKAGE | ./DIR/FILE.deb]...

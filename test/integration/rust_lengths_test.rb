@@ -10,18 +10,16 @@ require "stringio"
 # platform Fledge builds for, so that rb_ary_entry finds 3 at -1 of
 # [1, 2, 3] and rb_range_beg_len leaves the canaries beside its lengths
 # whole. On Windows bindings of 4 bytes say 4, nil, and overwritten.
-# It exits with the status its argument names, as every app Delivery
-# runs does (.github/scripts/deliver.sh, "exit status 3 reaches the
-# caller").
+# It exits with the status its argument names.
 #
 # It needs the runtime, as test/integration/native_build_test.rb finds
 # it, and the cargo of the Rust mise.toml pins, with a libclang for
 # bindgen (mise.toml's on Linux, and on Windows LIBCLANG_PATH, which
-# mise.rust.toml's LLVM sets under MISE_ENV=rust, as ci.yml's Build job
+# mise.rust.toml's LLVM sets under MISE_ENV=rust, as ci.yml's x64 Windows leg
 # sets it from the runner's). Without them it skips, unless
-# FLEDGE_REQUIRE_RUST is set: CI's Test jobs install only Ruby, and a
-# runner's own Rust is neither pinned nor set up for bindgen, so CI's
-# Build and Delivery jobs prove the fixture there.
+# FLEDGE_REQUIRE_RUST is set: CI's legs that install only Ruby skip it, and a
+# runner's own Rust is neither pinned nor set up for bindgen, so the legs that
+# install the pinned Rust, and build the fixture, prove it there.
 class RustLengthsTest < Minitest::Test
   FIXTURE = File.expand_path("../fixtures/rust_lengths", __dir__)
 

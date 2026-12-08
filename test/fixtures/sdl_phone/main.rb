@@ -12,7 +12,7 @@
 # place of a white square, which follows the last touch.
 # It prints the thread it runs on, how deep its stack
 # is, the frames it has drawn, and each touch, which the
-# Mobile apps jobs read from the system log. It stops a
+# CI's phone checks read from the system log. It stops a
 # moment after the first touch, or after a minute.
 require "sdl_demo"
 

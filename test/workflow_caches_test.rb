@@ -129,7 +129,7 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
-  # When ci.yml's jobs key and save the Rubies they kept: where their
+  # When ci.yml's legs key and save the Rubies they kept: where their
   # restore step ran and the job was not canceled, on trunk, with
   # something kept and not the set restored.
   RUBIES_CONDITIONS = {

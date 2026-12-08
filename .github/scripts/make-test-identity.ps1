@@ -7,9 +7,8 @@
 #
 #   pwsh -NoProfile -File make-test-identity.ps1 -Certificate CERTIFICATE.cer
 #
-# Writes the certificate, without its key, to CERTIFICATE.cer, for
-# Delivery to trust on a fresh runner, and FLEDGE_TEST_SIGN_IDENTITY, its
-# SHA-1 thumbprint, to $env:GITHUB_ENV.
+# Writes the certificate, without its key, to CERTIFICATE.cer, and
+# FLEDGE_TEST_SIGN_IDENTITY, its SHA-1 thumbprint, to $env:GITHUB_ENV.
 
 param(
   [Parameter(Mandatory)] [string] $Certificate

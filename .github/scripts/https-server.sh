@@ -1,5 +1,5 @@
 #!/bin/sh
-# The HTTPS server Delivery's HTTPS probe asks (test/fixtures/https), on
+# The HTTPS server the mobile check's app asks (test/fixtures/mobile_hello), on
 # this computer, so that the check needs no network and no server
 # anyone else runs:
 #

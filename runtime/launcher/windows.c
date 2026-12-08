@@ -301,8 +301,8 @@ ordinary(const wchar_t *path)
  * the module was loaded" (Microsoft's documentation of the function), so
  * a program started through a link, as winget links a portable
  * package's program into its Links folder, gets the link's path, and the
- * launcher would look for fledge.cfg and Ruby in the link's folder (CI's
- * Delivery found exactly that). Opening the link opens its target, and
+ * launcher would look for fledge.cfg and Ruby in the link's folder.
+ * Opening the link opens its target, and
  * GetFinalPathNameByHandleW names the file the handle is open on, "when
  * a path is fully resolved" (its documentation), as realpath does for
  * darwin.c and linux.c. A path that is not a link is left as it is, so

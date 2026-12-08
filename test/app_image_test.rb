@@ -5,7 +5,7 @@ require "open3"
 
 # Fledge::AppImage on Linux, where AppImages are built: the
 # runtime, then the SquashFS that mksquashfs wrote of the app's folder
-# laid out as an AppDir, read back with unsquashfs. CI's Delivery runs a
+# laid out as an AppDir, read back with unsquashfs. installed.yml runs a
 # real one, with FUSE and without (.github/scripts/deliver-appimage.sh).
 # Without mksquashfs the tests skip, unless FLEDGE_REQUIRE_MKSQUASHFS is
 # set, as CI sets it on Linux.

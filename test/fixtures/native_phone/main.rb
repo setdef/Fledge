@@ -10,7 +10,7 @@
 # there: a gem with a C and C++ extension,
 # compiled for the phone and found by
 # require. It prints one line, which the
-# Mobile apps jobs read from the system log.
+# CI's phone checks read from the system log.
 require "adder"
 
 puts "NativePhone adds #{Adder.add(2, 3)} and totals #{Adder.total([1, 2, 3, 4])} with a C extension " \

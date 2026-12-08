@@ -16,8 +16,8 @@ require_relative "my_cool_app/version"
 # compiled for that platform.
 #
 # Its greeting goes through both: phrasebook fills it in, with the
-# version of abacus that ledger's extension gives. Delivery checks the
-# line it prints exactly, so it prints only when both gems load and work
+# version of abacus that ledger's extension gives. installed.yml's
+# delivery checks the line it prints exactly, so it prints only when both gems load and work
 # on the platform the app runs on.
 module MyCoolApp
   # The line the app prints, naming the gems it went through.

@@ -11,16 +11,16 @@
 # where PLATFORM is +RUBY_PLATFORM+: on a Mac <tt>arm64-darwin</tt> and
 # the Darwin version of the macOS jdx/ruby built its Ruby on, as
 # <tt>arm64-darwin25</tt> for macOS 26; <tt>x86_64-linux</tt>,
-# <tt>aarch64-linux</tt>, or <tt>x64-mingw-ucrt</tt>. Delivery checks
-# that line exactly.
+# <tt>aarch64-linux</tt>, or <tt>x64-mingw-ucrt</tt>. installed.yml's delivery
+# checks that line exactly.
 #
 # The line goes through JSON first. +json+ is a C extension in Ruby's
 # standard library, so the line only prints when extensions load from
 # the runtime; when they don't, the app fails instead.
 #
 # Pass a number to exit with it (<tt>hello 3</tt> exits with status 3),
-# so Delivery can check that an app's exit status reaches whoever ran
-# it.
+# so that installed.yml's delivery can check that an app's exit status
+# reaches whoever ran it.
 
 require "json"
 

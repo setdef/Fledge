@@ -4,7 +4,7 @@ require_relative "test_helper"
 require_relative "../tasks/ruby_spec"
 
 # How the ruby/spec comparison reads MSpec's reports and compares a
-# built app's with stock Ruby's. CI's ruby/spec jobs run the comparison
+# built app's with stock Ruby's. CI's legs run the comparison
 # itself (tasks/ruby_spec.rb) on real runtimes.
 class RubySpecTest < Minitest::Test
   # What mspec-run's default formatter prints, with an error whose

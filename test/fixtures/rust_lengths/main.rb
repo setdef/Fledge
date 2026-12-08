@@ -12,8 +12,7 @@
 # 8, rb_ary_entry reads the index -1 as 4294967295 and
 # finds nil, and rb_range_beg_len writes 8 bytes into
 # each 4-byte slot, over the canary beside it. It exits
-# with the status its argument names, so that Delivery
-# sees an exit status reach the person who ran it.
+# with the status its argument names.
 require "lengths"
 
 beginning, length, whole = Lengths.span(2..4, 10)

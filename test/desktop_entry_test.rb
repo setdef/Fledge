@@ -65,8 +65,7 @@ class DesktopEntryTest < Minitest::Test
     assert_includes Fledge::DesktopEntry.new(identity(name: 'Say "Hi"')).text, "Exec=\"Say \\\\\"Hi\\\\\"\"\n"
   end
 
-  # freedesktop.org's own validator accepts it, where it is installed (CI's
-  # Delivery on Linux installs it).
+  # freedesktop.org's own validator accepts it, where it is installed.
   def test_desktop_file_validate_accepts_it
     skip "desktop-file-validate is not installed" unless system("command -v desktop-file-validate > /dev/null 2>&1")
 

@@ -7,7 +7,7 @@
 
 # The app that proves a Rust extension (rb-sys and magnus) runs on iOS,
 # iPadOS, and Android: Cargo builds it for each of the phone's targets,
-# and the app links it. It prints one line, which the Mobile apps jobs
+# and the app links it. It prints one line, which CI's phone checks
 # read from the system log, naming the system Rust compiled it for.
 require "rusty"
 

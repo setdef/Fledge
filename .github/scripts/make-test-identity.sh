@@ -9,9 +9,8 @@
 #
 #   make-test-identity.sh CERTIFICATE
 #
-# Writes the certificate, without its key, to CERTIFICATE, for Delivery
-# to trust on a fresh runner, and FLEDGE_TEST_SIGN_IDENTITY, the name
-# codesign finds it by, to $GITHUB_ENV.
+# Writes the certificate, without its key, to CERTIFICATE, and
+# FLEDGE_TEST_SIGN_IDENTITY, the name codesign finds it by, to $GITHUB_ENV.
 
 set -eu
 

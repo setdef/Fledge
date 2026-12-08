@@ -2,21 +2,20 @@
 
 require_relative "test_helper"
 
-# Delivery asks every app it delivers for the same things
+# installed.yml's delivery asks every app it delivers for the same things
 # (.github/scripts/deliver.sh and deliver.ps1): its one line with no
 # argument and status 0, and "exit status 3 reaches the caller", which
 # runs the app with the argument 3 and fails unless it exits 3. An app
 # whose program ignores its arguments passes everything else and fails
-# there, which only a full CI run, an hour later, showed twice on
-# 2026-11-22 (test/fixtures/ffi_libc and test/fixtures/rust_lengths).
+# there, which only a run of installed.yml shows.
 #
 # This test reads the workflows for each app they hand to deliver.sh or
 # deliver.ps1, as the NAME-PLATFORM archive that script's first argument
 # (or -Archive) names, finds the app's folder under examples/ or
 # test/fixtures/ by NAME in snake_case, and reads its program for an
 # +exit+ that takes its status from +ARGV+. Apps delivered by another
-# script (deliver-server.sh, deliver-console.sh, and the rest, whose
-# apps differ on purpose: a server ended by a signal, a windowed app)
+# script (deliver-console.sh, deliver-windowed.sh, and the rest, whose
+# apps differ on purpose: a console that waits for a signal, a windowed app)
 # are not read, because they are not named after deliver.sh itself. It
 # cannot see what the app prints, or that it prints to standard error.
 class WorkflowDeliveryAppsTest < Minitest::Test
@@ -78,7 +77,7 @@ class WorkflowDeliveryAppsTest < Minitest::Test
   private def complaint(name, program, source = File.read(File.join(ROOT, program)))
     return if source.match?(PASSES_STATUS_ON)
 
-    "#{name}: #{program} never exits with a status taken from ARGV. Delivery runs the app " \
+    "#{name}: #{program} never exits with a status taken from ARGV. installed.yml's delivery runs the app " \
       "with the argument 3 and fails unless it exits 3 (\"exit status 3 reaches the caller\", " \
       ".github/scripts/deliver.sh and deliver.ps1). Add as its last line: exit Integer(ARGV.fetch(0, \"0\"))"
   end

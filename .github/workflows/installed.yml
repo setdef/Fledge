@@ -7,10 +7,10 @@
 # cache, downloads that version's runtime from the GitHub Release and
 # checks it against the release's SHA256SUMS, and compiles
 # test/fixtures/native_app's gems from source against that runtime alone; and
-# each app it builds is delivered as CI delivers every push's
-# (.github/scripts/deliver.sh, or deliver.ps1 on Windows). The windowed app's installer, made with the
-# runtime's own tools, is installed and its app run, as CI installs every
-# push's. Another job writes phones' projects from
+# each app it builds is delivered, run as a person who has never installed
+# Ruby runs it (.github/scripts/deliver.sh, or deliver.ps1 on Windows). The
+# windowed app's installer, made with the runtime's own tools, is installed
+# and its app run. Another job writes phones' projects from
 # the tag and builds them with Xcode and Gradle, and another
 # downloads every file of the release and checks it against its
 # SHA256SUMS, which must list every runtime the tag's Fledge downloads.
@@ -176,11 +176,7 @@ jobs:
       # Only what a developer would have of Fledge's repository: hello,
       # my_cool_app, native_app, windowed_app, and the parity probe to
       # build, at the tag. Fledge itself comes from Bundler. Every
-      # mise*.toml comes too, though only mise.toml's Ruby is installed:
-      # mise-action's cache key hashes each mise config file it finds, so
-      # with all of them a leg restores the entry a ci.yml job that
-      # installs the same tools on the same runner image saved, rather
-      # than keeping a copy of its own.
+      # mise*.toml comes too, though only mise.toml's Ruby is installed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -228,8 +224,7 @@ jobs:
           ruby-version: ${{ steps.pins.outputs.ruby }}
 
       # native_app's Rust gem compiles on each platform for itself, as in
-      # ci.yml's Build from source jobs, which say why Windows takes Rust's
-      # GNU toolchain and how bindgen finds MSYS2. A tag whose native_app
+      # ci.yml's x64 Windows leg, which says how bindgen finds MSYS2. A tag whose native_app
       # leaves ferro-idna out on Windows (its Gemfile says why) compiles
       # no Rust there, and the toolchain waits for its return.
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
@@ -354,7 +349,7 @@ jobs:
           .github/scripts/deliver.sh "$RUNNER_TEMP/dist/NativeApp-${{ matrix.platform }}.tar.gz" \
             "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "$(cat "$RUNNER_TEMP/native_app.expected")"
 
-      # The windowed app, as ci.yml delivers it.
+      # The windowed app.
       - name: Install desktop-file-validate
         if: runner.os == 'Linux'
         run: |
@@ -418,7 +413,7 @@ jobs:
   # on Alpine installs Fledge, with Bundler, from the tag, fledge build
   # downloads the musl runtime from the release, checked against the
   # release's SHA256SUMS, and builds hello and my_cool_app; then a bare Alpine with
-  # no Ruby runs each, as ci.yml's Delivery does.
+  # no Ruby runs each.
   installed-musl:
     name: Install, build, and deliver (${{ matrix.platform }})
     needs: tag
@@ -523,13 +518,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-26 for Xcode 26.5, as ci.yml's iOS jobs.
+          # macos-26 for Xcode 26.5, as ci.yml's macOS leg.
           - os: macos-26
             phone: ios
           - os: ubuntu-24.04
             phone: android
     steps:
-      # Every mise*.toml, so mise-action's key is ci.yml's (installed, above).
+      # Every mise*.toml, as above.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -638,9 +633,8 @@ jobs:
             done
           done
 
-      # Gradle's dependency cache that ci.yml's Mobile apps (Android
-      # emulator) jobs save for the same template, under the same key,
-      # only restored. The template's Gradle files come
+      # Gradle's dependency cache that ci.yml's x86_64 Linux leg saves for the
+      # same template, under the same key, only restored. The template's Gradle files come
       # from the tag's checkout, which the gem installed above holds too.
       # When the cache lacks that key, the newest set for the same system
       # and plugin is restored instead.
@@ -744,7 +738,7 @@ jobs:
           - os: windows-11-arm
             platform: aarch64-mingw-ucrt
     steps:
-      # Every mise*.toml, so mise-action's key is ci.yml's (installed, above).
+      # Every mise*.toml, as above.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

@@ -19,7 +19,7 @@ class BuildCopTest < Minitest::Test
   NOW = Time.utc(2026, 11, 23, 12)
 
   # The job that failed in F's run.
-  FAILED = "Test (x64-mingw-ucrt, 1 of 2)"
+  FAILED = "Check (x64 Windows)"
 
   def test_nothing_to_do_when_the_newest_finished_run_on_trunk_is_green
     step = cop(ci_run("a", 1, "success"), ci_run("f", 2, "success"))
@@ -58,7 +58,7 @@ class BuildCopTest < Minitest::Test
   def test_narrows_by_the_jobs_that_failed_in_the_red_run_alone
     step = cop(
       ci_run("a", 1, "success"), ci_run("f", 2, "failure"),
-      ci_run("c", 3, "failure", branch: "bisect/c", jobs: [job(FAILED, "success"), job("Delivery (x64-mingw-ucrt)", "failure")]),
+      ci_run("c", 3, "failure", branch: "bisect/c", jobs: [job(FAILED, "success"), job("Check (ARM64 Windows)", "failure")]),
       ci_run("e", 4, "failure", branch: "bisect/e")
     )
 
@@ -150,7 +150,7 @@ class BuildCopTest < Minitest::Test
   # A second attempt in which only another job failed again is no
   # second failure of the job that turned trunk red.
   def test_a_second_attempt_of_another_job_blames_nobody
-    second = ci_run("d", 4, "failure", branch: "bisect/d", attempt: 2, jobs: [job(FAILED, "failure"), job("Gate", "failure", attempt: 2)])
+    second = ci_run("d", 4, "failure", branch: "bisect/d", attempt: 2, jobs: [job(FAILED, "failure"), job("Check (x86_64 Linux)", "failure", attempt: 2)])
     step = cop(ci_run("a", 1, "success"), ci_run("f", 2, "failure"), ci_run("c", 3, "success", branch: "bisect/c"), second)
 
     assert_equal :rerun, step.action
@@ -207,7 +207,7 @@ class BuildCopTest < Minitest::Test
   # to run again: GitHub refuses to run the failed jobs of a run that
   # has none.
   def test_a_middle_commits_successful_run_that_skipped_the_job_is_left_for_a_person
-    untold = ci_run("c", 3, "success", branch: "bisect/c", jobs: [job("Gate", "success"), job(FAILED, "skipped")])
+    untold = ci_run("c", 3, "success", branch: "bisect/c", jobs: [job("Check (x86_64 Linux)", "success"), job(FAILED, "skipped")])
     step = cop(ci_run("a", 1, "success"), ci_run("f", 2, "failure"), untold)
 
     assert_equal :stuck, step.action
@@ -218,7 +218,7 @@ class BuildCopTest < Minitest::Test
   # says nothing of the jobs a full run runs, and the batch it follows
   # may hold an earlier red.
   def test_a_short_run_that_skipped_jobs_is_not_a_green_run
-    short = ci_run("e", 4, "success", jobs: [job("Gate", "success"), job(FAILED, "skipped")])
+    short = ci_run("e", 4, "success", jobs: [job("Check (x86_64 Linux)", "success"), job(FAILED, "skipped")])
     step = cop(ci_run("a", 1, "success"), short, ci_run("f", 2, "failure"))
 
     assert_equal :bisect, step.action

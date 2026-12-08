@@ -9,7 +9,7 @@ require "stringio"
 # rubygems.org, which ffi-compiler requires, compiled with this Mac's
 # runtime's Ruby and loaded by it. It needs this computer's runtime, as
 # rake runtime writes it, and skips without one unless
-# FLEDGE_REQUIRE_RUNTIME is set, as in CI's Test jobs.
+# FLEDGE_REQUIRE_RUNTIME is set, as in CI's legs.
 class HostGemsTest < Minitest::Test
   FFI = "ffi-1.17.4"
   FFI_SHA256 = "bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf"

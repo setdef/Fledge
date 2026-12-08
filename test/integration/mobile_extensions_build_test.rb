@@ -13,11 +13,11 @@ require_relative "../support/ios"
 # which extensions Fledge compiles and how it writes what links them.
 # The Android tests skip without the Android runtime, the NDK, CMake, or
 # Rust's Android targets, and fail instead where FLEDGE_REQUIRE_ANDROID
-# is set, as in CI's Mobile apps (Android emulator) job, which has them
+# is set, as in CI's x86_64 Linux leg, which has them
 # all (AndroidRequired). The iOS tests skip off a Mac, or without the
 # iOS runtime, CMake, or Rust's iOS targets, and fail instead where
-# FLEDGE_REQUIRE_IOS is set, as in CI's iOS integration tests (iOS Simulator)
-# job, which has them all (IOSRequired).
+# FLEDGE_REQUIRE_IOS is set, as in CI's macOS leg's iOS integration tests
+# step, which has them all (IOSRequired).
 class MobileExtensionsBuildTest < Minitest::Test
   include AndroidRequired
   include IOSRequired
@@ -39,10 +39,9 @@ class MobileExtensionsBuildTest < Minitest::Test
   # it, and the desktop runtime of this Mac, whose Ruby runs mkmf.
   # Without the iOS runtime they skip even where FLEDGE_REQUIRE_RUNTIME
   # is set, since that asks for this computer's own runtime, the one CI's
-  # Test jobs download. Those jobs run on macos-15, which has neither the
-  # Xcode runtime/sources.yml pins nor XcodeGen. The iOS integration tests
-  # (iOS Simulator) job has both, and the iOS runtime, and runs these tests
-  # with FLEDGE_REQUIRE_IOS set.
+  # legs download. The macOS leg selects the Xcode runtime/sources.yml pins
+  # and installs XcodeGen for its iOS integration tests, which have the
+  # iOS runtime too, and run these tests with FLEDGE_REQUIRE_IOS set.
   def test_a_c_extension_is_compiled_for_the_device_and_the_simulator
     runtimes = real_runtimes("ios")
     greeter = File.expand_path("../../test/fixtures/native_phone/gems/adder", __dir__)

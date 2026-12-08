@@ -6,8 +6,8 @@ require_relative "support/ios"
 
 # What a phone's integration test does for want of what it needs
 # (test/support/android.rb and test/support/ios.rb): it skips, unless
-# the phone's FLEDGE_REQUIRE_ variable is set, as CI's job for that phone
-# sets it, and then it fails, so a job that ran none of the tests cannot
+# the phone's FLEDGE_REQUIRE_ variable is set, as CI's leg for that phone
+# sets it, and then it fails, so a leg that ran none of the tests cannot
 # pass.
 class PhoneRequiredTest < Minitest::Test
   # A test of a phone, run by hand: what its missing call raises.

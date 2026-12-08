@@ -3,7 +3,7 @@
 # Boots an x86_64 Android emulator of API 36 with no window, from the
 # system image TARGET (google_apis, with 4 KB pages, or
 # google_apis_ps16k, with 16 KB), runs COMMAND with ANDROID_SERIAL naming
-# it, and shuts it down, as CI's Mobile apps job does with
+# it, and shuts it down, as CI's x86_64 Linux leg does with
 # ReactiveCircus/android-emulator-runner: the same AVD of 4 GB of RAM,
 # the same emulator options, and animations off. Run bin/android-sdk
 # first. It needs KVM (/dev/kvm, readable and writable).

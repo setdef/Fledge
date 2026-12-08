@@ -8,9 +8,7 @@ require "stringio"
 # Fledge::Signing: which files each system's signer signs, and
 # how. test/integration/built_app_test.rb signs whole apps with the identity
 # FLEDGE_TEST_SIGN_IDENTITY names: "-", ad hoc, on any Mac, and in CI a
-# self-signed certificate it makes on macOS and Windows; Delivery verifies
-# the result with codesign and signtool on fresh runners
-# (.github/scripts/deliver-signed.sh and deliver-signed.ps1).
+# self-signed certificate it makes on macOS and Windows.
 class SigningTest < Minitest::Test
   MAC = Fledge::Platform.find("arm64-darwin")
   WINDOWS = Fledge::Platform.find("x64-mingw-ucrt")

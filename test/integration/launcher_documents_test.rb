@@ -7,7 +7,7 @@ require "rbconfig"
 # event (runtime/launcher/documents.c, fledge_documents_give_up_message),
 # compiled on its own with a program that asks for it. Whether the wait
 # is long enough for a computer under load, where the event comes late,
-# is Delivery's: .github/scripts/deliver-windowed.sh opens a document
+# is installed.yml's: .github/scripts/deliver-windowed.sh opens a document
 # with open -a.
 class LauncherDocumentsTest < Minitest::Test
   LAUNCHER = File.expand_path("../../runtime/launcher", __dir__)

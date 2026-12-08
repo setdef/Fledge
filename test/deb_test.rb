@@ -7,9 +7,7 @@ require_relative "support/binaries"
 # Fledge::Deb, which has dpkg-deb build a .deb of the built app's folder,
 # read back with dpkg-deb itself (test/support/deb.rb).
 # test/integration/deb_dependencies_test.rb covers what a gem's compiled
-# extension makes it depend on. CI's Delivery installs one with apt in
-# Debian and Ubuntu containers, runs the app, and removes it
-# (.github/scripts/deliver-deb.sh).
+# extension makes it depend on.
 class DebTest < Minitest::Test
   include DebHelpers
 

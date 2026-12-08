@@ -41,9 +41,9 @@ class MacBundleTest < Minitest::Test
     refute info([]).key?("CFBundleDocumentTypes"), "an app that opens nothing declares nothing"
   end
 
-  # Delivery's check of a windowed app runs where there is no Ruby to
+  # installed.yml's check of a windowed app runs where there is no Ruby to
   # ask, so it names the macOS floor itself; it must be the one the
-  # bundle writes, or a move of the floor turns Delivery red.
+  # bundle writes, or a move of the floor turns that check red.
   def test_windowed_delivery_expects_the_floor_the_bundle_writes
     script = File.read(File.expand_path("../.github/scripts/deliver-windowed.sh", __dir__))
     expected = script[/^\s*expect LSMinimumSystemVersion .* (\S+)$/, 1]

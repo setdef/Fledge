@@ -1,6 +1,6 @@
 # What building the Android runtime and Android apps on an x86-64 Linux
-# computer needs, and running them on an emulator, as CI's Runtime
-# (android) and Mobile apps (Android emulator) jobs do: a JDK, for
+# computer needs, and running them on an emulator, as CI's x86_64 Linux
+# leg does: a JDK, for
 # Gradle, which packs the runtime's AAR and builds each app, and for
 # bundletool; the NDK; and the
 # packages of Android's SDK that Gradle and the emulator need. mise
@@ -12,7 +12,7 @@
 # this: its runner image has a JDK and an SDK, and
 # android-emulator-runner installs the emulator and a system image.
 #
-# Each package is the one CI's jobs used on 2026-11-12, run 43244631646,
+# Each package is the one CI used on 2026-11-12, run 43244631646,
 # on the runner image ubuntu24/20261111.370 (its Ubuntu2404-Readme.md,
 # "Java" and "Android"): Temurin's Java 21.0.13+9, JAVA_HOME_21_X64;
 # build-tools 36.0.0 and 37.0.0, platforms;android-36, and

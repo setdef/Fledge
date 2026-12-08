@@ -8,8 +8,8 @@ require_relative "../tasks/mobile_parity"
 # log, the apps it builds, the reference Ruby's environment, and the
 # justifications for what a phone does differently.
 # test/integration/mobile_parity_projects_test.rb has a phone's project
-# command make the apps' projects, and CI's Mobile apps jobs build the apps
-# with it and run them in the iOS Simulator and Android emulators.
+# command make the apps' projects, and CI's macOS and x86_64 Linux legs build
+# the apps with it and run them in the iOS Simulator and Android emulators.
 class MobileParityTest < Minitest::Test
   # The line the probe prints after its report: the SHA-256 of the
   # report's JSON.

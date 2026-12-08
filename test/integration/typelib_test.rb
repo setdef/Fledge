@@ -82,7 +82,7 @@ class TypelibTest < Minitest::Test
 
   # Skips for want of what +message+ names, or fails where
   # FLEDGE_REQUIRE_TYPELIBS says this computer was set up for the test,
-  # as CI's Linux Test jobs are.
+  # as CI's Linux legs are.
   private def lacking(message)
     ENV["FLEDGE_REQUIRE_TYPELIBS"] ? flunk(message) : skip(message)
   end

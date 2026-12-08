@@ -8,7 +8,7 @@ require_relative "test_helper"
 # 4.1.0-preview1), and an app whose lockfile names another ships the
 # lockfile's Bundler, for which fledge build requires a checksum. A
 # lockfile written by a Ruby's own Bundler, a default gem, has none, and
-# examples/lota_pop landed so; only the Windows Build jobs said so, an
+# examples/lota_pop landed so; only the Windows legs said so, an
 # hour after the push.
 class ExamplesLockfilesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)

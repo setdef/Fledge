@@ -119,7 +119,7 @@ class ContributorToolsTest < Minitest::Test
   # searched after every other where it is installed, and a missing
   # compiler leaves the variable as it was rather than failing every mise
   # command. Where LLVM is installed, on Windows, clang is pointed at
-  # MinGW and the MSYS2 that mise installs, with CI's Build job's very
+  # MinGW and the MSYS2 that mise installs, with the x64 Windows leg's very
   # arguments, so that a contributor's bindgen reads Ruby's headers as
   # CI's does.
   def test_bindgen_gets_the_c_compilers_headers_where_the_wheel_is_installed
@@ -164,7 +164,7 @@ class ContributorToolsTest < Minitest::Test
   end
 
   # fledge android project compiles a gem's extension with the very NDK the
-  # Android runtime is built with, as CI's Mobile apps job installs it.
+  # Android runtime is built with, as CI's x86_64 Linux leg installs it.
   def test_mise_installs_for_android_the_ndk_the_android_runtime_is_built_with
     pin = sources.dig("mobile", "ndk", "hosts", "x86_64-linux")
 
@@ -286,7 +286,7 @@ class ContributorToolsTest < Minitest::Test
     end
   end
 
-  # CI's Windows jobs read the pin from mise.toml with this script.
+  # CI's Windows legs read the pin from mise.toml with this script.
   # mise.toml's min_version names the oldest mise that reads it, the one
   # whose mise install and mise exec trust it on a computer that has
   # never run mise in this folder. Every mise CI pins satisfies it, or

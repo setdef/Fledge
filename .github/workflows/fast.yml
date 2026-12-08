@@ -5,7 +5,7 @@
 #
 # It is a workflow of its own because GitHub ends a run, and gh run
 # list reports its conclusion, only when its slowest job ends, and
-# ci.yml's slowest jobs end an hour after its first.
+# ci.yml's slowest legs end an hour after its first.
 #
 # The lint runs once, on Linux: RuboCop, RubyCritic, RDoc coverage,
 # REUSE, the RBS checks, actionlint and shellcheck, clang-format, and
@@ -13,8 +13,8 @@
 # too, in seconds: the gem built, installed into an empty GEM_HOME, and
 # its fledge run with only the gemspec's gems, which is the one check
 # that fails when lib/ requires a gem the gemspec does not depend on. The unit tests run on Linux
-# and Windows, each with the Ruby and the bundle cache ci.yml's test
-# jobs use there; ci.yml runs them on macOS. Nothing here builds a runtime, so the integration tier
+# and Windows, each with the Ruby and the bundle cache ci.yml's legs
+# use there; ci.yml's macOS leg runs them on macOS. Nothing here builds a runtime, so the integration tier
 # and the gate in full stay in ci.yml.
 
 name: Fast
@@ -127,7 +127,7 @@ jobs:
         run: bundle exec rake test
 
   # Windows' Ruby is RubyInstaller's, with the DLLs and the MSYS2 its gems
-  # compile with, set up as ci.yml's Windows test job sets it up.
+  # compile with, set up as ci.yml's Windows legs set it up.
   unit-windows:
     name: Unit tests (windows-latest)
     runs-on: windows-latest

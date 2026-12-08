@@ -8,10 +8,10 @@
 # run of ci.yml. A desktop run costs about 3 to 4 minutes on Linux and
 # macOS and 12 to 16 on Windows (experiment/ruby-spec, run 41776558621).
 #
-# A call with proven set (ci.yml's run of a version commit whose parent's
-# run passed) does none of this: each job starts, takes a Linux runner,
-# and skips every step, since Cutter counts a skipped job as one that
-# didn't pass.
+# A call with proven set (a run of a version commit whose parent's run
+# passed, tasks/version_commit.rb) does none of this: each job starts,
+# takes a Linux runner, and skips every step, since Cutter counts a
+# skipped job as one that didn't pass.
 
 name: ruby/spec
 
@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       proven:
-        description: The calling run proves nothing its parent's run did not (ci.yml's Changes job), so every job starts, takes a Linux runner, and skips every step
+        description: The calling run proves nothing its parent's run did not (tasks/version_commit.rb), so every job starts, takes a Linux runner, and skips every step
         type: boolean
         default: false
   workflow_dispatch:
@@ -278,8 +278,8 @@ jobs:
   # app built with fledge ios project, and its Xcode project with
   # xcodebuild, run in the iOS Simulator on an iPhone and an iPad, its
   # output read from os_log, and compared with ruby main.rb on stock
-  # Ruby: the arm64-darwin runtime's Ruby, which its Runtime job built
-  # from Ruby's source, and which must be the phone runtime's version
+  # Ruby: the arm64-darwin runtime's Ruby, which the runtime's build
+  # compiled from Ruby's source, and which must be the phone runtime's version
   # and revision. What no phone can run is left out of both runs
   # (RubySpec::Phone::EXCLUDED).
   ios:
@@ -401,10 +401,9 @@ jobs:
               run_id: context.runId,
             });
 
-  # The Android job's Gradle dependencies, as ci.yml's job of the same
-  # name has them cached: found there when ci.yml calls this, fetched here
-  # when this runs by itself and the cache lost them. The artifact has a
-  # name of its own, since ci.yml's job uploads one to the same run.
+  # The Android job's Gradle dependencies, found in the cache under the key
+  # ci.yml's legs use, or fetched here when the cache lost them. The artifact
+  # has a name of its own.
   gradle-dependencies:
     name: Gradle dependencies
     permissions:
@@ -416,10 +415,10 @@ jobs:
       name: ruby-spec-gradle-dependencies
 
   # The same on Android emulators of API 36 with 4 KB and with 16 KB
-  # pages, as ci.yml's Mobile apps jobs run theirs: the app built with
+  # pages, as ci.yml's x86_64 Linux leg runs its phone apps: the app built with
   # fledge android project and its Gradle wrapper as a debug APK, and
   # compared with ruby main.rb on stock Ruby: the x86_64-linux runtime's
-  # Ruby, which its Runtime job built from Ruby's source. GitHub's Linux
+  # Ruby, which the runtime's build compiled from Ruby's source. GitHub's Linux
   # runners emulate only x86_64.
   android:
     name: ruby/spec (Android emulator, API 36, ${{ matrix.target }})
@@ -530,7 +529,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # 4 GB of RAM, as ci.yml's Mobile apps jobs give theirs.
+      # 4 GB of RAM, as ci.yml's x86_64 Linux leg gives its emulators.
       - if: inputs.proven != true
         name: Compare stock Ruby and the app on the emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

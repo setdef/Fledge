@@ -1,6 +1,0 @@
-// A console app that carries the tools fledge build --from needs and
-// Fledge itself, so it can build another app with no Ruby anywhere.
-// Delivery runs it.
-name Builder
-kind console
-build-tools #true

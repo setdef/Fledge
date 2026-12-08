@@ -1,0 +1,159 @@
+# frozen_string_literal: true
+
+require "etc"
+require "rbconfig"
+require "tmpdir"
+require "yaml"
+require_relative "test_tiers"
+
+# Runs a job's tests or builds in one process per CPU (issue 307,
+# requirements 12 and 13), each process's output in a file of its own,
+# printed whole when it ends, so that one process's lines never land among
+# another's. It fails when any process failed, naming each.
+#
+#   ruby tasks/parallel_runs.rb tests PLATFORM [-- MINITEST_OPTIONS]
+#
+# runs every test file, in as many processes as the computer has CPUs, each
+# given files whose durations on PLATFORM (test/durations.yml) add up near
+# the others', then the files of ALONE one at a time, after the rest.
+#
+#   ruby tasks/parallel_runs.rb builds OUT [--only "APP APP"] APP...
+#
+# builds each APP with fledge build, as many at once as the computer has
+# CPUs, each into OUT/ and the app's folder's name, a folder of its own;
+# with --only, only the APPs it lists.
+class ParallelRuns
+  # One process: its name, for the log, and its command, an array that
+  # no shell reads.
+  Job = Data.define(:name, :command)
+
+  # What a process did: its job, whether it passed, its seconds, and its
+  # output.
+  Result = Data.define(:job, :passed, :seconds, :output)
+
+  # The test files that need the desktop to themselves, which run one at
+  # a time once the rest have finished: carried_libraries_test.rb opens
+  # an app bundle with Launch Services (open -n -W), which failed beside
+  # three other processes on a Mac.
+  ALONE = %w[test/integration/carried_libraries_test.rb].freeze
+
+  # Each test file's seconds on each platform, from trunk's runs
+  # (tasks/test_durations.rb).
+  DURATIONS = "test/durations.yml"
+
+  # Splits +files+ into +count+ groups whose seconds (+seconds+, by file;
+  # a file it lacks counts as the median of those it has) add up near each
+  # other: the longest file first, each into the group with the fewest
+  # seconds so far. Empty groups are left out.
+  def self.balance(files, seconds, count)
+    known = seconds.values_at(*files).compact.sort
+    guess = known.empty? ? 1.0 : known[known.size / 2]
+    groups = Array.new(count) { [0.0, []] }
+    files.sort_by { |file| [-seconds.fetch(file, guess), file] }.each do |file|
+      group = groups.min_by(&:first)
+      group[0] += seconds.fetch(file, guess)
+      group[1] << file
+    end
+    groups.map(&:last).reject(&:empty?)
+  end
+
+  # The command that runs the test files +files+ in one Ruby, as
+  # Minitest::TestTask runs them, with Ruby's warnings on, passing +options+
+  # to Minitest.
+  def self.test_command(files, options = [])
+    requires = ["require 'minitest/autorun'", *files.map { |file| "require './#{file}'" }].join("; ")
+    [RbConfig.ruby, "-w", "-I#{%w[lib test .].join(File::PATH_SEPARATOR)}", "-e", requires, "--", *options]
+  end
+
+  # How many processes run at once.
+  attr_reader :processes
+
+  # +out+ answers puts, for each process's output and the summary;
+  # +runner+ runs a command and answers its combined output and whether
+  # it passed.
+  def initialize(processes: Etc.nprocessors, out: $stdout, runner: method(:capture))
+    @processes = processes
+    @out = out
+    @runner = runner
+  end
+
+  # Runs +jobs+, at most this many at once, printing each one's output
+  # when it ends; returns the results in the order of +jobs+.
+  def run(jobs)
+    queue = Queue.new
+    jobs.each { |job| queue << job }
+    queue.close
+    lock = Mutex.new
+    results = {}
+    Array.new([@processes, jobs.size].min) do
+      Thread.new do
+        while (job = queue.pop)
+          result = time(job)
+          lock.synchronize do
+            report(result)
+            results[job] = result
+          end
+        end
+      end
+    end.each(&:join)
+    jobs.map { |job| results.fetch(job) }
+  end
+
+  # Whether every one of +results+ passed, saying which did not.
+  def passed?(results)
+    failed = results.reject(&:passed)
+    @out.puts(failed.empty? ? "Every process passed." : "Failed: #{failed.map { |result| result.job.name }.join(', ')}")
+    failed.empty?
+  end
+
+  private def time(job)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    output, passed = @runner.call(job.command)
+    Result.new(job:, passed:, seconds: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, output:)
+  end
+
+  private def report(result)
+    @out.puts "::group::#{result.job.name}: #{result.passed ? 'passed' : 'FAILED'} in #{result.seconds.round}s"
+    @out.puts result.output
+    @out.puts "::endgroup::"
+  end
+
+  private def capture(command)
+    Dir.mktmpdir("parallel-run") do |dir|
+      log = File.join(dir, "output.txt")
+      pid = Process.spawn(*command, %i[out err] => [log, "w"])
+      _, status = Process.wait2(pid)
+      [File.read(log, mode: "rb").force_encoding(Encoding::UTF_8).scrub, status.success?]
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  command, *rest = ARGV
+  runs = ParallelRuns.new
+  case command
+  when "tests"
+    platform = rest.shift
+    rest.shift if rest.first == "--"
+    durations = File.exist?(ParallelRuns::DURATIONS) ? YAML.safe_load_file(ParallelRuns::DURATIONS).fetch(platform, {}) : {}
+    files = TestTiers.files(:all, Dir.pwd)
+    alone = ParallelRuns::ALONE & files
+    groups = ParallelRuns.balance(files - alone, durations, runs.processes)
+    jobs = groups.each_with_index.map { |group, index| ParallelRuns::Job.new(name: "tests #{index + 1} of #{groups.size}", command: ParallelRuns.test_command(group, rest)) }
+    results = runs.run(jobs)
+    results += ParallelRuns.new(processes: 1).run(alone.map { |file| ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file], rest)) })
+    exit(runs.passed?(results) ? 0 : 1)
+  when "builds"
+    out = rest.shift
+    only = (rest.first == "--only") ? rest[1].split : nil
+    rest.shift(2) if only
+    apps = only ? rest.select { |app| only.include?(app.sub(%r{/exe/.*\z}, "")) } : rest
+    puts "No app to build." if apps.empty?
+    jobs = apps.map do |app|
+      ParallelRuns::Job.new(name: app, command: [RbConfig.ruby, "-I", "lib", "exe/fledge", "build", "-o", File.join(out, File.basename(app)), app])
+    end
+    exit(runs.passed?(runs.run(jobs)) ? 0 : 1)
+  else
+    abort "usage: ruby tasks/parallel_runs.rb tests PLATFORM [-- OPTIONS] | builds OUT [--only \"APP ...\"] APP..."
+  end
+end

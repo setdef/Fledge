@@ -10,7 +10,9 @@ require "yaml"
 # is kept ninety days, the longest a public repository's setting allows,
 # so that a release can be tagged long after its run. The licensing page,
 # which the build cop takes from a run as late as BuildCop::DAYS after
-# it, and a failed runtime build's logs, are kept two weeks.
+# it, a failed leg's logs, and ruby/spec's reports are kept two weeks.
+# The record that a check passed is kept ninety days, as long as the
+# runtimes a later run takes with it (tasks/passed_steps.rb).
 class WorkflowRetentionTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -21,17 +23,26 @@ class WorkflowRetentionTest < Minitest::Test
   # page alone.
   READ_LATER = { "licensing-page" => ".github/scripts/build-cop-licensing.sh" }.freeze
 
-  # A failed runtime build's logs, which a person reads, perhaps days on.
-  LOGS = "logs-runtime-"
+  # A failed leg's logs and ruby/spec's reports, which a person reads,
+  # perhaps days on.
+  LOGS = %w[logs- ruby-spec-].freeze
+
+  # The record that a check passed, which later runs read
+  # (.github/actions/passed).
+  PASSED = "${{ inputs.marker }}"
 
   def test_the_licensing_page_the_build_cop_takes_and_the_runtime_logs_are_kept_two_weeks
     READ_LATER.each do |name, reader|
       assert_includes File.read(File.join(ROOT, reader)), name, "#{reader} no longer reads #{name}: move it to three days"
     end
-    later = uploads.select { |name, _| [*READ_LATER.keys, LOGS].any? { |prefix| name.start_with?(prefix) } }
+    later = uploads.select { |name, _| [*READ_LATER.keys, *LOGS].any? { |prefix| name.start_with?(prefix) } }
 
     refute_empty later
     later.each { |name, days| assert_equal 14, days, "#{name} is kept #{days.inspect} days" }
+  end
+
+  def test_the_record_that_a_check_passed_is_kept_ninety_days
+    assert_equal [[PASSED, 90]], uploads.select { |name, _| name == PASSED }
   end
 
   def test_what_a_release_publishes_is_kept_ninety_days
@@ -47,7 +58,7 @@ class WorkflowRetentionTest < Minitest::Test
   def test_what_only_the_run_reads_is_kept_three_days
     own = uploads.reject { |name, _| read_later?(name) }
 
-    assert_operator own.size, :>=, 6, "fewer uploads than ci.yml had"
+    refute_empty own
     own.each { |name, days| assert_equal 3, days, "#{name}, which only its own run reads, is kept #{days.inspect} days" }
   end
 
@@ -61,12 +72,14 @@ class WorkflowRetentionTest < Minitest::Test
     end
   end
 
-  private def read_later?(name) = [*RELEASED.keys, *READ_LATER.keys, LOGS].any? { |prefix| name.start_with?(prefix) }
+  private def read_later?(name) = name == PASSED || [*RELEASED.keys, *READ_LATER.keys, *LOGS].any? { |prefix| name.start_with?(prefix) }
 
-  # Each upload in ci.yml, by artifact name, with its retention-days.
+  # Each upload in ci.yml and the actions it runs, by artifact name, with
+  # its retention-days.
   private def uploads
     workflow = YAML.load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true)
-    workflow.fetch("jobs").values.flat_map { |job| job.fetch("steps", []) }
+    actions = Dir[File.join(ROOT, ".github", "actions", "*", "action.yml")].map { |path| YAML.load_file(path).dig("runs", "steps") }
+    (workflow.fetch("jobs").values.flat_map { |job| job.fetch("steps", []) } + actions.flatten)
       .select { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
       .map { |step| [step.dig("with", "name"), step.dig("with", "retention-days")] }
   end

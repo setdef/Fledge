@@ -38,7 +38,7 @@ class WorkflowArtifactsTest < Minitest::Test
       folder = [*published, File.basename(builder.key_path)]
 
       named.each do |upload|
-        include, exclude = upload.fetch("path").gsub("${{ matrix.platform }}", platform).lines(chomp: true).partition { |line| !line.start_with?("!") }
+        include, exclude = upload.fetch("path").gsub(/\${{ (?:matrix|inputs)\.platform }}/, platform).lines(chomp: true).partition { |line| !line.start_with?("!") }
         taken = folder.select do |name|
           path = File.join("tmp/runtime", name)
           include.any? { |glob| File.fnmatch?(glob, path) } && exclude.none? { |glob| File.fnmatch?(glob.delete_prefix("!"), path) }
@@ -48,20 +48,22 @@ class WorkflowArtifactsTest < Minitest::Test
     end
   end
 
-  # A runtime job that fails keeps its build's logs, under a name the
-  # pin and the release do not download: a job that fails once and
+  # A leg that fails keeps its runtime builds' logs, under a name the
+  # pin and the release do not download: a leg that fails once and
   # passes when run again leaves them in the run for good.
-  def test_a_runtime_jobs_logs_are_kept_under_a_name_of_their_own
-    logs = uploads("ci.yml").select { |upload| upload.fetch("path").end_with?("/logs") }
+  def test_a_legs_logs_are_kept_under_a_name_of_their_own
+    logs = uploads("ci.yml").select { |upload| upload.fetch("path").lines(chomp: true).any? { |line| line.end_with?("/logs") } }
 
     refute_empty logs
-    logs.each { |upload| assert_match(/\Alogs-runtime-/, upload.fetch("name")) }
+    logs.each { |upload| assert_match(/\Alogs-/, upload.fetch("name")) }
   end
 
+  # The uploads of the workflow +name+, and of the actions in
+  # .github/actions, which ci.yml's legs run.
   private def uploads(name)
     workflow = YAML.load_file(File.join(ROOT, ".github", "workflows", name), aliases: true)
-    workflow.fetch("jobs").values.flat_map do |job|
-      job.fetch("steps", []).select { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }.map { |step| step.fetch("with") }
-    end
+    actions = Dir[File.join(ROOT, ".github", "actions", "*", "action.yml")].flat_map { |path| YAML.load_file(path).dig("runs", "steps") }
+    (workflow.fetch("jobs").values.flat_map { |job| job.fetch("steps", []) } + actions)
+      .select { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }.map { |step| step.fetch("with") }
   end
 end

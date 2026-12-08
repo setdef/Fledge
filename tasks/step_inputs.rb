@@ -1,0 +1,129 @@
+# frozen_string_literal: true
+
+require "digest"
+require "open3"
+require_relative "runtime_builder/key"
+
+# The files each of ci.yml's checks reads, listed by hand, and a digest of
+# them at a commit, so that a check whose files have not changed since a
+# run where it passed is not done again (tasks/ci_plan.rb).
+#
+# A check's digest is of git's object IDs for the files its globs match at
+# the commit, read from the index of the checkout (git ls-files -s), so it
+# reads no file and tells two commits apart exactly where git does. It
+# names no runner image and no tool a runner has: a check that reads them
+# reads them the same on every run of one image, and a move of the image
+# shows as a failure of a check that ran, not of one that was reused.
+class StepInputs
+  # A runtime's inputs, as its build judges a runtime it left behind
+  # (RuntimeBuilder::Key::INPUTS), and the scripts CI builds the glibc and
+  # musl runtimes and keys their downloads with. One list serves every
+  # platform: a change to one platform's builder builds every runtime again.
+  RUNTIME = [
+    *RuntimeBuilder::Key::INPUTS.values.flatten,
+    ".github/scripts/glibc-runtime.sh",
+    ".github/scripts/alpine-packages.sh",
+    ".github/scripts/download_cache_key.rb",
+    ".github/scripts/built_rubies_key.rb",
+    ".github/scripts/fetch_pin.rb",
+  ].freeze
+
+  # What a platform's tests read: Fledge, its tests, its tasks, which the
+  # tests check too, the examples and the runtime's inputs, which
+  # integration tests build, the scripts tests run, and the bundle and
+  # tools they run with. The workflows are left out, which only unit tests
+  # read, and the gate runs those on every push.
+  TESTS = %w[
+    lib/**/*
+    exe/**/*
+    test/**/*
+    tasks/**/*
+    runtime/**/*
+    examples/**/*
+    .github/scripts/**/*
+    Gemfile
+    Gemfile.lock
+    fledge.gemspec
+    Rakefile
+    mise.toml
+    mise.rust.toml
+    mise.android.toml
+  ].freeze
+
+  # What writes and builds an Android project on a desktop host: the
+  # project's code, its templates, the command, the app it writes, and the
+  # Android runtime it places.
+  ANDROID_PROJECT = [
+    "lib/fledge/mobile_project.rb",
+    "lib/fledge/mobile_project/**/*",
+    "lib/fledge/templates/android/**/*",
+    "lib/fledge/cli.rb",
+    "lib/fledge/cli/**/*",
+    "lib/fledge/mobile_platform.rb",
+    "lib/fledge/mobile_extensions/**/*",
+    "test/fixtures/mobile_app/**/*",
+    "tasks/mobile_parity.rb",
+    "tasks/mobile_parity/**/*",
+    ".github/scripts/gradle.rb",
+    *RUNTIME,
+  ].freeze
+
+  # What the license audit is, apart from the runtime it audits: the
+  # map, the audit, its policy, what an upstream tree must hold, and the
+  # file a check plants.
+  AUDIT = %w[
+    runtime/licenses.yml
+    tasks/license_audit.rb
+    tasks/license_audit/**/*
+    lib/fledge/license_policy.rb
+    .github/license-expectations/**/*
+    .github/scripts/plant_gpl.rb
+    .github/scripts/replace-libcrypt.sh
+    .github/scripts/replace-gmp.ps1
+  ].freeze
+
+  # The globs of each kind of check, by the first word of its name.
+  KINDS = {
+    "runtime" => RUNTIME,
+    "tests" => TESTS,
+    "ios-tests" => TESTS,
+    "android-tests" => TESTS,
+    "android-project" => ANDROID_PROJECT,
+    "audit" => AUDIT,
+  }.freeze
+
+  # The file git tracks that a check's globs match but that is no input:
+  # the record CI's runs write of what each runtime holds.
+  LEFT_OUT = %w[runtime/audited.yml].freeze
+
+  # The kind of the check named +check+, such as "runtime" for
+  # "runtime-x86_64-linux".
+  def self.kind(check)
+    KINDS.keys.select { |kind| check == kind || check.start_with?("#{kind}-") }.max_by(&:size) or
+      raise ArgumentError, "no check of ci.yml is named #{check}; the kinds are #{KINDS.keys.join(', ')}"
+  end
+
+  # +root+ is a git checkout.
+  def initialize(root: ".")
+    @root = root
+  end
+
+  # The files, with git's object ID for each, that +check+ reads: one
+  # line each, sorted.
+  def listing(check)
+    globs = KINDS.fetch(self.class.kind(check)).map { |glob| ":(glob)#{glob}" }
+    out, status = Open3.capture2("git", "-C", @root, "ls-files", "-s", "-z", "--", *globs)
+    raise "git ls-files failed in #{@root}" unless status.success?
+
+    out.split("\0").filter_map do |entry|
+      meta, path = entry.split("\t", 2)
+      "#{meta.split[1]} #{path}" unless LEFT_OUT.include?(path)
+    end.sort.uniq
+  end
+
+  # The digest of +check+'s files and of its name, which carries its
+  # platform, in 24 hexadecimal digits: short enough for an artifact's name.
+  def digest(check)
+    Digest::SHA256.hexdigest([check, *listing(check)].join("\n"))[0, 24]
+  end
+end

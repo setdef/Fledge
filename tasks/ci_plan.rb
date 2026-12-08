@@ -1,0 +1,249 @@
+# frozen_string_literal: true
+
+require "open3"
+require_relative "github_api"
+require_relative "passed_steps"
+require_relative "step_inputs"
+
+# Which of ci.yml's checks a leg of the run does, as often as each one's
+# risk calls for and no more (issue 307, requirements 6 and 27).
+#
+# Every leg plans for itself, from the commits the push brought (BEFORE,
+# the commit before them, to HEAD) and from earlier runs: a check whose
+# files have not changed since a run for trunk where it passed is not done
+# again (PassedSteps), and the plan names that run. Beyond that:
+#
+# - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
+#   every push; those of aarch64 Linux and ARM64 Windows, and musl Linux's
+#   apps and parity check, only in a releasing run (one whose commits add
+#   entries to the changelog's Unreleased section) or one that moves the
+#   Ruby Fledge releases with;
+# - an example's build, and its run in the Simulator or an emulator, only
+#   for an app whose files changed, and in a breaking release's run (one
+#   that adds a "**Breaking:**" entry) hello and Pop too;
+# - the iOS and Android integration tests, and the Android project on a
+#   macOS and a Windows host, when their files change, and in a breaking
+#   release's run;
+# - ruby/spec when its pin (tasks/ruby_spec.rb) moves, or the Ruby Fledge
+#   releases with;
+# - a runtime is built when its files changed and restored from the run
+#   that built it otherwise; its license checks run when it is built or
+#   when the audit's own files changed.
+#
+#   ruby tasks/ci_plan.rb LEG
+#
+# writes each answer to GITHUB_OUTPUT as NAME=VALUE and says each on
+# standard output: for each check the leg may do, CHECK (true or false),
+# CHECK-from (the run whose pass is reused), and CHECK-marker (the
+# artifact a pass uploads); and the run's kind. It reads GITHUB_REPOSITORY,
+# GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME, and BEFORE.
+#
+#   ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]
+#
+# waits until this run lists ARTIFACT, which another leg uploads.
+class CIPlan
+  # The checks each leg may do, by the leg's name in ci.yml's matrix. The
+  # x86_64 Linux leg audits every platform's runtime, so it asks whether
+  # each was built.
+  LEGS = {
+    "linux-x64" => %w[
+      runtime-x64-mingw-ucrt
+      runtime-aarch64-mingw-ucrt
+      runtime-x86_64-linux
+      runtime-x86_64-linux-musl
+      runtime-android
+      runtime-arm64-darwin
+      runtime-ios
+      runtime-aarch64-linux
+      runtime-aarch64-linux-musl
+      tests-x86_64-linux
+      android-tests
+      audit-linux-x64
+      audit-windows-x64
+      audit-windows-arm64
+    ],
+    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux audit-linux-arm64],
+    "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin],
+    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt audit-windows-x64],
+    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt audit-windows-arm64],
+  }.freeze
+
+  # The runtimes each leg's license checks check, which run when one of
+  # them is built: the x86_64 Linux leg audits every platform's; the
+  # aarch64 Linux leg replaces its libcrypt; each Windows leg its GMP.
+  AUDITED = {
+    "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux x86_64-linux-musl android arm64-darwin ios aarch64-linux aarch64-linux-musl],
+    "audit-linux-arm64" => %w[aarch64-linux],
+    "audit-windows-x64" => %w[x64-mingw-ucrt],
+    "audit-windows-arm64" => %w[aarch64-mingw-ucrt],
+  }.freeze
+
+  # The test suites that run only in a releasing run or one that moves Ruby.
+  RELEASING_ONLY = %w[tests-aarch64-linux tests-aarch64-mingw-ucrt].freeze
+
+  # The checks a breaking release's run does whatever their files.
+  BREAKING = %w[ios-tests android-tests android-project-arm64-darwin android-project-x64-mingw-ucrt].freeze
+
+  # The folders one app's files are in, as fledge build reads a project.
+  APP_FOLDERS = %w[examples test/fixtures].freeze
+
+  # The apps a breaking release's run builds and runs whatever their files:
+  # one of each kind (hello is a desktop, an iOS, and an Android example)
+  # and Pop.
+  BREAKING_APPS = %w[examples/hello examples/lota_pop].freeze
+
+  # A line of runtime/sources.yml whose change moves the Ruby Fledge
+  # releases with: a snapshot of Ruby's master, a RubyInstaller head
+  # build, or a release from ruby-lang.org.
+  RUBY_URL = %r{^[-+]\s*url: .*(snapshot-master|rubyinstaller-head|ruby-lang\.org/pub/ruby/)}
+
+  # The files ruby/spec's pins and comparison are in.
+  RUBY_SPEC = %w[tasks/ruby_spec.rb tasks/ruby_spec].freeze
+
+  # A commit whose run a release publishes from.
+  RELEASE_SUBJECT = /\Achore: (release |write v)/
+
+  # +inputs+ is a StepInputs, +passed+ a PassedSteps, +base+ the commit
+  # before the push's, and +git+ answers git's output for its arguments.
+  def initialize(leg:, base:, inputs:, passed:, git:)
+    @checks = LEGS.fetch(leg) { raise ArgumentError, "no leg #{leg}; the legs are #{LEGS.keys.join(', ')}" }
+    @base = base
+    @inputs = inputs
+    @passed = passed
+    @git = git
+  end
+
+  # Whether the commit is a release commit, whose run Cutter releases from.
+  def release?
+    @release ||= @git.call("log", "-1", "--format=%s").strip.match?(RELEASE_SUBJECT)
+  end
+
+  # Whether the push moves the Ruby Fledge releases with.
+  def ruby_moved?
+    changes("runtime/sources.yml").each_line.any? { |line| line.match?(RUBY_URL) }
+  end
+
+  # Whether ruby/spec's comparison runs.
+  def ruby_spec?
+    ruby_moved? || !changed(*RUBY_SPEC).empty?
+  end
+
+  # The entries the push adds to the changelog's Unreleased section.
+  def added_entries
+    @added_entries ||= unreleased(show("HEAD")) - unreleased(show(@base))
+  end
+
+  # Whether the push adds an entry under Unreleased, which makes its run
+  # release.
+  def releasing?
+    release? || !added_entries.empty?
+  end
+
+  # Whether the push adds a breaking entry.
+  def breaking?
+    added_entries.any? { |entry| entry.start_with?("- **Breaking:**") }
+  end
+
+  # The apps whose files the push changed, and in a breaking release's run
+  # BREAKING_APPS, each as its folder.
+  def apps
+    folders = changed(*APP_FOLDERS).filter_map { |path| path[%r{\A(examples/[^/]+|test/fixtures/[^/]+)/}, 1] }
+    (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort
+  end
+
+  # Each check of the leg: whether it runs, the run whose pass it reuses,
+  # and the artifact its pass uploads.
+  def checks
+    @checks.to_h do |check|
+      digest = @inputs.digest(check)
+      marker = PassedSteps.marker(check, digest)
+      from = @passed.run_for(marker)
+      [check, { run: runs?(check, from), from:, marker: }]
+    end
+  end
+
+  # Every answer, as the names and values GITHUB_OUTPUT takes. A +proven+
+  # run (tasks/version_commit.rb) checks nothing, and still builds each
+  # runtime whose files changed, since the release publishes this run's
+  # runtimes and a runtime carries the version.
+  def outputs(proven: false)
+    plan = checks
+    built = plan.filter_map { |check, answer| check.delete_prefix("runtime-") if check.start_with?("runtime-") && answer.fetch(:run) }
+    kind = {
+"push" => !proven,
+"release" => release?,
+"releasing" => releasing?,
+"breaking" => breaking?,
+"ruby-moved" => ruby_moved?,
+"ruby-spec" => !proven && ruby_spec?,
+"apps" => proven ? "" : apps.join(" "),
+"built" => built.join(" "),
+}
+    kind["audits"] = (plan.dig("audit-linux-x64", :run) ? AUDITED.fetch("audit-linux-x64") : built).join(" ") if plan.key?("audit-linux-x64")
+    plan.each_with_object(kind) do |(check, answer), out|
+      due = answer.fetch(:run) || !(AUDITED.fetch(check, []) & built).empty?
+      out[check] = (!proven || check.start_with?("runtime-")) && due
+      out["#{check}-from"] = answer.fetch(:from).to_s
+      out["#{check}-marker"] = answer.fetch(:marker)
+    end
+  end
+
+  private def runs?(check, from)
+    return true if BREAKING.include?(check) && breaking?
+    return false if RELEASING_ONLY.include?(check) && !(releasing? || ruby_moved?)
+
+    from.nil?
+  end
+
+  private def changes(*paths)
+    @git.call("diff", "--no-color", "--no-ext-diff", @base, "HEAD", "--", *paths)
+  end
+
+  private def changed(*paths)
+    @git.call("diff", "--name-only", "--no-renames", @base, "HEAD", "--", *paths).lines(chomp: true)
+  end
+
+  private def show(commit)
+    @git.call("show", "#{commit}:CHANGELOG.md")
+  rescue RuntimeError
+    ""
+  end
+
+  private def unreleased(changelog)
+    section = changelog[/^## \[Unreleased\]\n(.*?)(?=^## )/m, 1] || changelog[/^## \[Unreleased\]\n(.*)/m, 1] || ""
+    section.lines(chomp: true).grep(/\A- /)
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  git = lambda do |*arguments|
+    out, error, status = Open3.capture3("git", *arguments)
+    raise "git #{arguments.join(' ')} failed: #{error}" unless status.success?
+
+    out
+  end
+  github = GitHubAPI.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token: ENV["GH_TOKEN"] || ENV.fetch("GITHUB_TOKEN"),
+    api: ENV.fetch("GITHUB_API_URL", "https://api.github.com"))
+  passed = PassedSteps.new(github:, run: ENV.fetch("GITHUB_RUN_ID"))
+  if ARGV.first == "wait"
+    passed.wait(ARGV.fetch(1), limit: Integer(ARGV.fetch(2, "3600")))
+    puts "#{ARGV.fetch(1)} is in this run"
+    exit
+  end
+
+  before = ENV.fetch("BEFORE", "")
+  base = "HEAD~1"
+  if ENV["GITHUB_EVENT_NAME"] == "push" && before.match?(/\A\h{40}\z/) && !before.match?(/\A0+\z/)
+    _, _, fetched = Open3.capture3("git", "fetch", "-q", "--depth=1", "origin", before)
+    base = before if fetched.success?
+  end
+  plan = CIPlan.new(leg: ARGV.fetch(0), base:, inputs: StepInputs.new, passed:, git:)
+  outputs = plan.outputs(proven: ENV["PROVEN"] == "true")
+  outputs.each do |name, value|
+    next if name.end_with?("-marker")
+
+    reused = (name.end_with?("-from") && !value.empty?) ? " (reused: it passed in run #{value} on the same files)" : ""
+    puts "#{name}: #{value}#{reused}"
+  end
+  File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |file| outputs.each { |name, value| file.puts("#{name}=#{value}") } }
+end

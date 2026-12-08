@@ -49,20 +49,20 @@ class WorkflowImagesTest < Minitest::Test
     end
   end
 
-  def test_a_job_container_names_a_pinned_image_from_the_changes_job
-    ci = workflows.fetch("ci.yml")
-
-    assert_equal "${{ steps.images.outputs.images }}", ci.dig("jobs", "changes", "outputs", "images")
-    found = jobs.filter_map do |name, job|
+  # A job container is chosen before the job's steps run, so only an
+  # earlier job's output could name a pinned one, and ci.yml's legs have
+  # no job before them: they run a pinned image with docker run, once a
+  # step has read the pins. Another workflow's job container names a key
+  # sources.yml has.
+  def test_no_leg_runs_in_a_job_container_and_every_container_names_a_pinned_key
+    assert_nil workflows.fetch("ci.yml").dig("jobs", "check", "container")
+    jobs.each do |name, job|
       match = FROM_OUTPUT.match(job["container"].to_s) or next
       keys = match[:key] ? [match[:key]] : job.dig("strategy", "matrix", match[:matrix])
 
-      assert_includes Array(job["needs"]), "changes", name
       refute_empty Array(keys), name
       Array(keys).each { |key| assert_includes images.keys, key, name }
     end
-
-    refute_empty found
   end
 
   def test_a_job_that_runs_an_image_by_its_variable_reads_the_pins_first
@@ -78,6 +78,6 @@ class WorkflowImagesTest < Minitest::Test
       true
     end
 
-    assert_operator used.size, :>=, 4
+    refute_empty used
   end
 end

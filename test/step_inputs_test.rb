@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "open3"
+require "tmpdir"
+require_relative "../tasks/step_inputs"
+
+# The files each of ci.yml's checks reads, and their digest at a commit
+# (tasks/step_inputs.rb), in a repository of the test's own.
+class StepInputsTest < Minitest::Test
+  def setup
+    @dir = Dir.mktmpdir
+    sh("git", "init", "-q")
+    write("runtime/sources.yml", "pins\n")
+    write("runtime/audited.yml", "found\n")
+    write("lib/fledge/version.rb", "VERSION = 1\n")
+    write("docs/guide.md", "words\n")
+    sh("git", "add", "-A")
+  end
+
+  def teardown = FileUtils.rm_rf(@dir)
+
+  def test_a_check_is_of_the_kind_its_name_starts_with
+    assert_equal "runtime", StepInputs.kind("runtime-x86_64-linux")
+    assert_equal "android-project", StepInputs.kind("android-project-arm64-darwin")
+    assert_equal "audit", StepInputs.kind("audit-linux-x64")
+    assert_raises(ArgumentError) { StepInputs.kind("lint") }
+  end
+
+  def test_a_runtimes_files_are_its_builds_inputs_less_what_ci_writes
+    listed = inputs.listing("runtime-x86_64-linux").map { |line| line.split(" ", 2).last }.sort
+
+    assert_equal %w[lib/fledge/version.rb runtime/sources.yml], listed
+  end
+
+  def test_the_digest_changes_with_a_file_the_check_reads_and_not_with_another
+    before = inputs.digest("runtime-x86_64-linux")
+    write("docs/guide.md", "other words\n")
+    write("runtime/audited.yml", "found again\n")
+    sh("git", "add", "-A")
+
+    assert_equal before, inputs.digest("runtime-x86_64-linux")
+    write("runtime/sources.yml", "moved\n")
+    sh("git", "add", "-A")
+
+    refute_equal before, inputs.digest("runtime-x86_64-linux")
+  end
+
+  def test_each_platform_has_a_digest_of_its_own
+    refute_equal inputs.digest("runtime-x86_64-linux"), inputs.digest("runtime-aarch64-linux")
+    assert_match(/\A\h{24}\z/, inputs.digest("tests-x86_64-linux"))
+  end
+
+  private def inputs = StepInputs.new(root: @dir)
+
+  private def write(path, text)
+    FileUtils.mkdir_p(File.dirname(File.join(@dir, path)))
+    File.write(File.join(@dir, path), text)
+  end
+
+  private def sh(*command)
+    out, status = Open3.capture2e(*command, chdir: @dir)
+    raise out unless status.success?
+  end
+end

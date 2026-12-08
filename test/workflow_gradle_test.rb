@@ -4,9 +4,11 @@ require_relative "test_helper"
 require "yaml"
 
 # Maven Central refuses some of GitHub's runners for minutes at a time
-# (issues 27 and 280), so no check of ci.yml's asks it for anything: the
-# gradle-dependencies job fetches what Gradle resolves and uploads it to
-# its run, and each job that runs Gradle downloads that and builds offline. installed.yml builds the
+# (issues 27 and 280), so no check asks it for anything: a leg of ci.yml
+# that runs Gradle restores what trunk fetched once (tasks/gradle_dependencies.rb)
+# and builds offline against it; ruby-spec.yml's gradle-dependencies job
+# uploads the set to its run, and its jobs that run Gradle download that.
+# installed.yml builds the
 # template of a tag, whose dependencies those are not, so its jobs fetch
 # their own, and make Gradle patient first, with
 # .github/scripts/gradle-patience.sh; they are the jobs that restore
@@ -51,7 +53,7 @@ class WorkflowGradleTest < Minitest::Test
     # The runtime jobs share their steps, and the iOS one never runs this.
     users.reject! { |_, _, job| job.dig("strategy", "matrix", "include")&.all? { |each| each["platform"] && each["platform"] != "android" } }
 
-    assert_operator users.size, :>=, 4
+    refute_empty users
     users.each do |file, name, job|
       assert_includes Array(job["needs"]), "gradle-dependencies", "#{file} #{name} downloads the dependencies without waiting for the job that fetches them"
       restore = job["steps"].index { |step| step["uses"] == ACTION }
@@ -61,15 +63,25 @@ class WorkflowGradleTest < Minitest::Test
     end
   end
 
-  # A job takes the set from its run's artifact, which the cache cannot
-  # evict (issue 304), so no job but the one that fetches it asks the
-  # cache for it.
-  def test_no_job_but_the_one_that_fetches_the_dependencies_restores_them_from_the_cache
-    CHECKS.each do |file|
-      workflow(file).fetch("jobs").each do |name, job|
-        assert job.fetch("steps", []).none? { |step| step["uses"].to_s.start_with?("actions/cache/restore@") && step.dig("with", "key").to_s.include?("gradle-dependencies") }, "#{file} #{name} restores the dependencies from the cache"
-      end
+  # A job of ruby-spec.yml takes the set from its run's artifact, which
+  # the cache cannot evict between two jobs (issue 304), so none of its
+  # jobs but the one that fetches it asks the cache for it. ci.yml's legs
+  # restore the set, fetch it on trunk when the cache has none, and point
+  # Gradle at it, in one job, which nothing can evict it from.
+  def test_ruby_spec_takes_the_set_from_its_run_and_a_ci_leg_restores_it_before_gradle_reads_it
+    workflow("ruby-spec.yml").fetch("jobs").each do |name, job|
+      assert job.fetch("steps", []).none? { |step| step["uses"].to_s.start_with?("actions/cache/restore@") && step.dig("with", "key").to_s.include?("gradle") }, "ruby-spec.yml #{name} restores the dependencies from the cache"
     end
+    steps = workflow("ci.yml").dig("jobs", "check", "steps")
+    order = [
+      steps.index { |step| step["id"] == "gradle-cached" },
+      steps.index { |step| step["run"].to_s.include?("tasks/gradle_dependencies.rb seed") },
+      steps.index { |step| step["name"] == "Point Gradle at the dependencies" },
+      steps.index { |step| step["run"].to_s.include?(".github/scripts/gradle.rb") },
+    ]
+
+    assert_equal order.sort, order, "ci.yml's leg restores, fetches, points Gradle at the set, then runs Gradle"
+    assert_includes steps[order[1]]["if"], "github.ref == 'refs/heads/trunk'"
   end
 
   # Only trunk fetches the set, and the artifact holds what the build

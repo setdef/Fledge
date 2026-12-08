@@ -1,0 +1,48 @@
+# Downloads an artifact that another leg of this run uploads, such as the
+# Windows runtime the x86_64 Linux leg builds: it waits until the run lists
+# it (tasks/ci_plan.rb wait), since the legs are one matrix and none can
+# need another. With from, it downloads the artifact of that earlier run
+# instead, at once.
+
+name: Take another leg's artifact
+description: Waits for an artifact another leg of this run uploads, then downloads it.
+
+inputs:
+  name:
+    description: The artifact's name
+    required: true
+  path:
+    description: Where to put its files
+    required: true
+  from:
+    description: An earlier run to take it from instead of this one
+    default: ""
+  minutes:
+    description: How long to wait for it
+    default: "90"
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.from == ''
+      name: Wait for ${{ inputs.name }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ${{ inputs.name }}
+        MINUTES: ${{ inputs.minutes }}
+      run: ruby tasks/ci_plan.rb wait "$NAME" "$((MINUTES * 60))"
+
+    - if: inputs.from == ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+
+    - if: inputs.from != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        run-id: ${{ inputs.from }}
+        github-token: ${{ github.token }}

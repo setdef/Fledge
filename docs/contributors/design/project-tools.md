@@ -10,11 +10,28 @@
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default `origin/trunk`), their trailers, and lint on the files they changed |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
+| `parallel_runs.rb` | runs a CI leg's tests, or its builds of examples, in one process per CPU, the test files split by their seconds on trunk (`test/durations.yml`, which `test_durations.rb` writes from trunk's logs), and the tests that need the desktop to themselves one at a time after the rest |
 | `test_tiers.rb` | splits the tests into the unit tier and `test/integration`, and refuses a unit test that reads a runtime a build left |
 | `fixture_gems.rb` (`rake test:fixture_gems`) | the gems written for the tests, in `test/fixtures/gems`, which fixtures keep as `.gem` files in their `vendor/cache` and lock from a host no name server answers for (`gems.fledge.invalid`); the task builds them again from their sources and writes their SHA-256s into the fixtures' lockfiles, and `test/fixture_gems_test.rb` fails when a kept file no longer holds its source |
 | `test_gems.rb` (`rake test:gems`) | fetches the gems that the projects `built_app_test.rb` builds still lock from RubyGems.org into `tmp/cache`, before the integration tests start, so that those builds take them from there and reach no server |
 | `adr_digest.rb` (`rake adr:digest`) | prints each ADR's title, problem, drivers, and chosen option |
 | `windows_dlls.rb` | writes `lib/fledge/linkage/windows.yml`, the DLLs every Windows has, from a pinned list |
+
+## Planning a run of CI
+
+A run of `ci.yml` has one job on each of five kinds of runner, one matrix, and each leg plans which of its checks the run calls for before it does any.
+
+| File | Role |
+| - | - |
+| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed; and nothing whose files are as they were in a run where it passed, naming that run |
+| `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs |
+| `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
+
+### Traps
+
+- **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
+- **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.
+- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Windows runtimes that cross-compile on Linux, waits until the run lists it; a failure in the other leg cancels the waiting one.
 
 ## Keeping pins current
 

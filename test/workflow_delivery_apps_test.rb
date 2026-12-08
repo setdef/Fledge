@@ -27,8 +27,6 @@ class WorkflowDeliveryAppsTest < Minitest::Test
   def test_every_app_delivered_exits_with_the_status_it_is_given
     apps = delivered_apps
     assert_includes apps, "Hello"
-    assert_includes apps, "RustLengths"
-    assert_includes apps, "FfiLibc"
 
     problems = apps.flat_map do |name|
       folder = folder_for(name)

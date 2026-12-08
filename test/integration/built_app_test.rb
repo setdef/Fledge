@@ -14,9 +14,11 @@ require "stringio"
 # examples/hello and test/fixtures/my_cool_app, built by fledge build from a
 # real runtime for this computer, unpacked by the system's own tool (tar,
 # or Expand-Archive on Windows), and run in a clean and in a hostile
-# environment. .github/scripts/deliver.sh and deliver.ps1 run the same
-# checks on fresh computers with no Ruby; this test runs them wherever a
-# runtime is.
+# environment (run_app): unpacked in a folder other than the one it was
+# built in, with nothing of the computer's Ruby, gems, or tools on its
+# PATH or in its settings, as a person with no Ruby runs it. ci.yml runs
+# no app on a fresh computer; this test is the check that an app carries
+# what it needs (ADR 001, "Confirmation").
 #
 # No build here reaches the internet, so nothing outside the run can turn
 # the test red: each takes the gems its lockfile locks from the fixture's

@@ -42,7 +42,10 @@ class WorkflowReleaseTest < Minitest::Test
     files = jobs.fetch("release-files")
     upload = files.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
     producers = jobs.select do |_, job|
-      Array(job["steps"]).any? { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "name").to_s.match?(/\A(runtime|example)-/) }
+      Array(job["steps"]).any? do |step|
+        step["uses"] == "./.github/actions/runtime" ||
+          (step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "name").to_s.match?(/\A(runtime|example)-/))
+      end
     end
 
     assert_equal upload.dig("with", "name"), jobs.fetch("release").dig("with", "artifact")

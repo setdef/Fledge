@@ -1,0 +1,59 @@
+# Gives this run a platform's runtime as the artifact runtime-PLATFORM:
+# the one a step before this built into tmp/runtime, or, when its files
+# have not changed since (tasks/ci_plan.rb), the one the run that built
+# them uploaded, which is downloaded into tmp/runtime first. Either way
+# the run's other legs, its tests, and the release's files take it from
+# this run. A runtime built here is recorded as passed.
+
+name: Give the run a runtime
+description: Uploads a platform's runtime, built in this run or taken from the run that built it.
+
+inputs:
+  platform:
+    description: The runtime's platform
+    required: true
+  built:
+    description: Whether this run built it (the plan's runtime-PLATFORM)
+    required: true
+  from:
+    description: The run that built it, when this run did not (the plan's runtime-PLATFORM-from)
+    default: ""
+  marker:
+    description: The artifact that records a runtime built here as passed (the plan's runtime-PLATFORM-marker)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.built != 'true'
+      name: Take the runtime from the run that built it
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: runtime-${{ inputs.platform }}
+        path: tmp/runtime
+        run-id: ${{ inputs.from }}
+        github-token: ${{ github.token }}
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: runtime-${{ inputs.platform }}
+        path: |
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}.tar.gz
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}.spdx.json
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-NOTICES.txt
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-lgpl-sources.tar.gz
+        if-no-files-found: error
+        retention-days: 90
+
+    # A folder of the platform's runtime alone, for FLEDGE_RUNTIME_DIR.
+    - shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/runtimes/$PLATFORM"
+        cp tmp/runtime/fledge-runtime-*-"$PLATFORM".tar.gz "$RUNNER_TEMP/runtimes/$PLATFORM/"
+
+    - if: inputs.built == 'true'
+      uses: ./.github/actions/passed
+      with:
+        marker: ${{ inputs.marker }}

@@ -185,13 +185,14 @@ class ContributorToolsTest < Minitest::Test
   # jobs install, with the standard library of every phone target, which
   # a Rust gem's extension is compiled for (MobileExtensions::Rust). On
   # x64 Windows, under MISE_ENV=rust, it is the same release for Rust's
-  # GNU host, as CI's Windows Build job asks for it, with RubyInstaller's
+  # GNU host, as CI's x64 Windows leg asks for it, with RubyInstaller's
   # MinGW Ruby; mise.rust.toml's Rust replaces mise.toml's, so it begins
   # with mise.toml's entry, unchanged.
   def test_mise_installs_cis_rust_with_every_phone_target
     ci = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true)
     rust = ci.fetch("env").fetch("RUST_TOOLCHAIN")
-    windows = ci.dig("jobs", "build-x64-mingw-ucrt", "strategy", "matrix", "include", 0, "rust")
+    toolchain = ci.dig("jobs", "check", "steps").find { |step| step["uses"].to_s.start_with?("dtolnay/rust-toolchain@") }.dig("with", "toolchain")
+    windows = toolchain.delete_prefix("${{ env.RUST_TOOLCHAIN }}")
     desktop = mise_toml[/^rust = (\{.*\})\n/, 1] or flunk "mise.toml installs no Rust"
     entries = rust_toml[/^rust = \[\n(.*?)^\]\n/m, 1] or flunk "mise.rust.toml installs no Rust"
 

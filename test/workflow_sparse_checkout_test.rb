@@ -20,8 +20,7 @@ class WorkflowSparseCheckoutTest < Minitest::Test
 
   def test_every_repository_path_a_sparse_job_names_is_in_its_checkout
     jobs = sparse_jobs
-    assert_includes jobs.keys, "delivery-musl"
-    assert_includes named(jobs.fetch("delivery-musl").fetch(:steps)), ".github/scripts/deliver.sh"
+    refute_empty jobs
 
     missing = jobs.flat_map do |name, job|
       named(job.fetch(:steps)).reject { |path| job.fetch(:listed).any? { |listed| covers?(listed, path) } }

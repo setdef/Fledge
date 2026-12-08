@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "support/proven_runs"
 require "yaml"
 
 # What CI's caches are keyed by, and what each falls back to. A
@@ -25,7 +24,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_an_installed_gems_key_names_everything_the_bundle_was_compiled_for
     caches = gems_caches
 
-    assert_operator caches.size, :>=, 8
+    refute_empty caches
     caches.each do |where, job, step|
       key = step.dig("with", "key")
       BUNDLE.each { |part| assert_includes key, part, "#{where}'s installed gems are keyed without #{part}" }
@@ -41,7 +40,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_installed_gems_on_windows_are_keyed_by_the_tools_mise_pins
     windows = gems_caches.select { |_, job| runners(job).all? { |label| label.start_with?("windows-") } }
 
-    assert_operator windows.size, :>=, 2
+    refute_empty windows
     windows.each { |where, _, step| assert_includes step.dig("with", "key"), "'mise.toml'", where }
   end
 
@@ -59,7 +58,6 @@ class WorkflowCachesTest < Minitest::Test
     caches = gems_caches
     restorers = caches.select { |_, _, step| step["uses"].start_with?("actions/cache/restore@") }
 
-    assert_operator restorers.size, :>=, 1
     restorers.each do |where, job, step|
       saved = caches.any? do |_, saver, save|
         save["uses"].start_with?("actions/cache@") && save.dig("with", "key") == step.dig("with", "key") && (runners(job) - runners(saver)).empty?
@@ -79,7 +77,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_pinned_downloads_are_restored_by_prefix_and_saved_under_what_they_hold
     jobs = download_cache_jobs
 
-    assert_operator jobs.size, :>=, 8
+    refute_empty jobs
     jobs.each do |where, steps|
       restores = steps.select { |step| step["uses"].start_with?("actions/cache/restore@") }
       saves = steps.select { |step| step["uses"].start_with?("actions/cache/save@") }
@@ -99,11 +97,9 @@ class WorkflowCachesTest < Minitest::Test
   RUBIES = "${{ steps.rubies-key.outputs.files }}"
 
   # The Rubies runtimes' builds keep (RuntimeBuilder::BuiltRuby) are
-  # restored by their platform's prefix, the newest set saved under it,
-  # and saved under that prefix and the digest of their names and records, which the
-  # script prints, only when that is not the key restored: in ci.yml's
-  # Runtime jobs (the Mac's, the others', and the phones', whose Android
-  # leg restores nothing).
+  # restored by their leg's prefix, the newest set saved under it, and
+  # saved under that prefix and the digest of their names and records,
+  # which the script prints, only when that is not the key restored.
   def test_built_rubies_are_restored_by_prefix_and_saved_under_what_they_are
     jobs = workflows.flat_map do |name, workflow|
       workflow.fetch("jobs").filter_map do |id, job|
@@ -112,7 +108,7 @@ class WorkflowCachesTest < Minitest::Test
       end
     end
 
-    assert_equal 4, jobs.size, jobs.map(&:first).inspect
+    assert_equal ["ci.yml check"], jobs.map(&:first)
     jobs.each do |where, (restore, save), job|
       prefix = restore.dig("with", "key")
 
@@ -133,20 +129,6 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
-  # The phones' Runtime jobs share their steps, and only iOS's Ruby is
-  # kept: the restore step asks for its platform, so that the keying and
-  # saving that follow it have nothing to do for Android's.
-  def test_only_the_ios_runtime_restores_a_kept_ruby_among_the_phones
-    jobs = workflows.fetch("ci.yml").fetch("jobs").slice("runtime-mobile-ios", "runtime-mobile-android")
-
-    assert_equal 2, jobs.size
-    jobs.each do |id, job|
-      restore = job.fetch("steps").find { |step| step["id"] == "rubies" }
-
-      assert_equal "matrix.platform == 'ios'", restore["if"], id
-    end
-  end
-
   # When ci.yml's jobs key and save the Rubies they kept: where their
   # restore step ran and the job was not canceled, on trunk, with
   # something kept and not the set restored.
@@ -154,7 +136,7 @@ class WorkflowCachesTest < Minitest::Test
     "ci.yml" => [
       "${{ !cancelled() && steps.rubies.outcome == 'success' }}",
       "${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && " \
-        "steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.platform, steps.rubies-key.outputs.files) }}",
+        "steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.leg, steps.rubies-key.outputs.files) }}",
     ],
   }.freeze
 
@@ -176,7 +158,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_a_step_that_saves_a_cache_runs_only_on_trunk
     saves = workflow_steps.select { |_, step| step["uses"].to_s.start_with?("actions/cache/save@") }
 
-    assert_operator saves.size, :>=, 12
+    refute_empty saves
     saves.each { |where, step| assert_includes step["if"].to_s, ON_TRUNK, "#{where} saves a cache on a branch trunk cannot read it from" }
   end
 
@@ -187,7 +169,7 @@ class WorkflowCachesTest < Minitest::Test
   def test_no_mise_action_step_uses_its_cache
     mises = workflow_steps.select { |_, step| step["uses"].to_s.start_with?("jdx/mise-action@") }
 
-    assert_operator mises.size, :>=, 30
+    refute_empty mises
     mises.each { |where, step| assert_equal false, step.dig("with", "cache"), "#{where} uses mise's cache" }
   end
 
@@ -243,7 +225,7 @@ class WorkflowCachesTest < Minitest::Test
   # The labels a job runs on, its matrix's included.
   private def runners(job)
     matrix = job.dig("strategy", "matrix") || {}
-    labels = Array(job["runs-on"]).map { |label| ProvenRuns.runner(label) } + Array(matrix["os"]) + Array(matrix["include"]).filter_map { |entry| entry["os"] }
+    labels = Array(job["runs-on"]) + Array(matrix["os"]) + Array(matrix["include"]).filter_map { |entry| entry["os"] }
     labels.grep_v(/\$\{\{/)
   end
 end

@@ -74,9 +74,7 @@ jobs:
 
       # The key every job on ubuntu-24.04 keeps its installed gems under,
       # the runner's image (ImageOS) in it: the unit job below, and
-      # ci.yml's Test (x86_64-linux) and Android emulator jobs. ci.yml's
-      # gate runs on ubuntu-latest, which GitHub moves between images,
-      # and shares the key only while that label names this image.
+      # ci.yml's x86_64 Linux leg.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/fledge/bundle
@@ -105,7 +103,7 @@ jobs:
           version: 2026.10.11
           install_args: ruby
 
-      # The key the lint job above and ci.yml's Test (x86_64-linux) use,
+      # The key the lint job above and ci.yml's x86_64 Linux leg use,
       # the runner's image (ImageOS) in it, so each restores what the
       # others saved.
       - name: Place Bundler outside the checkout

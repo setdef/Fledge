@@ -1,0 +1,4 @@
+// A lone main.rb inside Fledge's own gem; this file makes its folder the
+// project's root, so fledge build ships it alone, named Hello, and does
+// not take Fledge's Gemfile for its own.
+identifier "com.setdef.fledge.Hello"

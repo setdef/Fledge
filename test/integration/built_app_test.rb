@@ -14,7 +14,7 @@ require "json"
 require "open3"
 require "stringio"
 
-# examples/hello and test/fixtures/my_cool_app, built by fledge build from a
+# test/fixtures/hello and test/fixtures/my_cool_app, built by fledge build from a
 # real runtime for this computer, unpacked by the system's own tool (tar,
 # or Expand-Archive on Windows), and run in a clean and in a hostile
 # environment (run_app): unpacked in a folder other than the one it was
@@ -33,7 +33,7 @@ require "stringio"
 # FLEDGE_REQUIRE_RUNTIME is set, as CI sets it on every platform with a
 # runtime, so a missing runtime there fails instead of passing silently.
 class BuiltAppTest < Minitest::Test
-  HELLO = File.expand_path("../../examples/hello", __dir__)
+  HELLO = File.expand_path("../../test/fixtures/hello", __dir__)
   MY_COOL_APP = File.expand_path("../../test/fixtures/my_cool_app", __dir__)
   WINDOWED_APP = File.expand_path("../../test/fixtures/windowed_app", __dir__)
   PROGRAMS = File.expand_path("../../test/fixtures/programs", __dir__)

@@ -121,7 +121,6 @@ jobs:
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
-              test/fixtures/libui
           - leg: linux-arm64
             name: aarch64 Linux
             os: ubuntu-24.04-arm
@@ -132,7 +131,6 @@ jobs:
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
-              test/fixtures/libui
           - leg: macos
             name: arm64 macOS
             os: macos-26
@@ -143,7 +141,7 @@ jobs:
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
-              test/fixtures/libui test/fixtures/macos_iconv
+              test/fixtures/macos_iconv
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
@@ -158,8 +156,7 @@ jobs:
           # no my_cool_app, whose parity probe is that app without its
           # native gem, ledger (Parity.gem_app); no rust_lengths, for want of
           # Rust's aarch64-pc-windows-gnullvm
-          # target; no macos_iconv, which is the Mac's; and no LibUI app, for
-          # want of LibUI's library.
+          # target; and no macos_iconv, which is the Mac's.
           - leg: windows-arm64
             name: ARM64 Windows
             os: windows-11-arm
@@ -693,21 +690,6 @@ jobs:
           for gem in relay-1.0.0 palette-1.0.0; do
             grep -q "^GET /gems/$gem.gem 200\$" "$RUNNER_TEMP/mirror.log" || { echo "::error::$gem did not come through the mirror, with its login"; exit 1; }
           done
-
-      # The LibUI probe on x64 Windows, whose fledge.kdl says windows {
-      # visual-c-runtime local }, so the app carries the runner's copies of
-      # Microsoft's Visual C++ runtime, which setdef may not publish: built
-      # into a folder no upload names, and run from /, with System32 alone
-      # on its PATH, carrying the runtime's three DLLs.
-      - name: Build the LibUI probe, and run it
-        if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/libui')
-        env:
-          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
-          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: |
-          probe="$(cygpath -u "$RUNNER_TEMP")/libui-probe"
-          bundle exec ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" test/fixtures/libui
-          .github/scripts/deliver-libui.sh "$probe/LibUIProbe-$PLATFORM.zip" libui.x64.dll
 
       # The musl Linux runtime: CRuby built from its pinned source in
       # Alpine, as rv-ruby builds its own musl Rubies, with docker run

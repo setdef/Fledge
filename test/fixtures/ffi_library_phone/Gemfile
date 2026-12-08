@@ -5,15 +5,16 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# llhttp-ffi and scrypt, whose gemspecs name a Rakefile in which
-# ffi-compiler links a shared library of C for Ruby's ffi to open by its
-# path, not an extension of Ruby's. fledge ios project and fledge android
-# project run each Rakefile for each of the phone's targets, with
-# ffi-compiler and ffi on its load path, and carry each library into the
+# glaze, written for the tests, whose gemspec names a Rakefile that links
+# a shared library of C for its Ruby to open by its path through Fiddle,
+# not an extension of Ruby's, and that requires kiln, a gem with a C
+# extension of its own. fledge ios project and fledge android project
+# run the Rakefile for each of the phone's targets, with kiln compiled
+# for this computer on its load path, and carry the library into the
 # app: on iOS as a framework of its own, with a link at that path, and
 # on Android as a native library of its own, linked from that path as
-# the app starts.
-source "https://rubygems.org"
+# the app starts. No server serves these gems: no name server answers
+# for this source's host, and their .gem files are in vendor/cache.
+source "https://gems.fledge.invalid"
 
-gem "llhttp-ffi", "0.5.1"
-gem "scrypt", "3.1.0"
+gem "glaze", "1.0.0"

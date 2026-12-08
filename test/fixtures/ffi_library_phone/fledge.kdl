@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
 // SPDX-License-Identifier: MIT-0
 
-// ffi_library_phone is a lone script with two gems from rubygems.org whose
-// Rakefiles build a library for Ruby's ffi to open. It sits inside
-// Fledge's own gem, so without this file a phone's project would take
-// Fledge's Gemfile for its own. The identifier is what Android knows it
-// by.
+// ffi_library_phone is a lone script with glaze, a gem written for the
+// tests whose Rakefile builds a library for Ruby to open through Fiddle.
+// It sits inside Fledge's own gem, so without this file a phone's
+// project would take Fledge's Gemfile for its own. The identifier is
+// what iOS and Android know it by.
 name FfiLibraryPhone
 identifier "com.setdef.fledge.FfiLibraryPhone"

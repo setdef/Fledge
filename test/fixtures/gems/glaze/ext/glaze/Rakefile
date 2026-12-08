@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+# Compiles glaze.c and links it into a shared library with no Init
+# function, in a folder named for the processor and system, with the
+# compiler and flags RbConfig names, as ffi-compiler's CompileTask builds
+# one: on Apple's systems a dynamic library, under the suffix of Ruby's
+# extensions.
+require "rbconfig"
+require "shellwords"
+require "kiln"
+
+config = RbConfig::CONFIG
+compiler = config.fetch("CC").shellsplit
+folder = Kiln.folder(config.fetch("host_cpu"), config.fetch("host_os"))
+object = File.join(folder, "glaze.o")
+library = File.join(folder, "libglaze_ext.#{config.fetch('DLEXT')}")
+shared = config.fetch("host_os").start_with?("darwin") ? "-dynamiclib" : "-shared"
+
+file object => "glaze.c" do
+  mkdir_p folder
+  sh(*compiler, *config.fetch("CFLAGS").shellsplit, "-fPIC", "-c", "glaze.c", "-o", object)
+end
+
+file library => object do
+  sh(*compiler, *config.fetch("LDFLAGS").shellsplit, shared, "-o", library, object)
+end
+
+task default: library

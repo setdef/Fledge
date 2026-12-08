@@ -813,12 +813,12 @@ class MobileExtensionsBuildTest < Minitest::Test
     refute_includes activity, "loadLibrary"
   end
 
-  # test/fixtures/ffi_library_phone's gems, llhttp-ffi and scrypt from
-  # rubygems.org, each build a library for ffi from a Rakefile, with
-  # ffi-compiler and ffi compiled for this computer: each library is a
-  # native library of the app's own in each ABI, built for that ABI,
-  # stripped, and aligned for 16 KB pages, linked from the path in the
-  # gem where ffi-compiler's loader looks for it.
+  # test/fixtures/ffi_library_phone's gem, glaze, builds a library for
+  # Fiddle from a Rakefile, with kiln, which the Rakefile requires,
+  # compiled for this computer: the library is a native library of the
+  # app's own in each ABI, built for that ABI, stripped, and aligned for
+  # 16 KB pages, linked from the path in the gem where glaze's Ruby looks
+  # for it.
   def test_fledge_android_project_ships_the_libraries_for_ffi_that_rakefiles_build
     runtimes = real_runtimes("android")
     ndk = android_ndk
@@ -826,7 +826,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     project = build_example("android", "ffi_library_phone", runtimes, "FfiLibraryPhone-android")
 
     readelf = File.join(ndk.bin, "llvm-readelf")
-    names = %w[libfledgeffi.llhttp-ffi.ext.ARCH-linux.libllhttp-ext.so libfledgeffi.scrypt.ext.scrypt.ARCH-linux.libscrypt_ext.so]
+    names = %w[libfledgeffi.glaze.ext.glaze.ARCH-linux.libglaze_ext.so]
     machines = { "arm64-v8a" => "aarch64", "x86_64" => "x86_64" }.to_h do |abi, arch|
       read = names.map do |name|
         library = File.join(project, "src", "main", "jniLibs", abi, name.sub("ARCH", arch))
@@ -839,36 +839,33 @@ class MobileExtensionsBuildTest < Minitest::Test
       [abi, read.uniq]
     end
     assert_equal({ "arm64-v8a" => ["AArch64"], "x86_64" => ["Advanced Micro Devices X86-64"] }, machines)
-    # The ffi gem's own extension is a file too, with lines of its own.
+    # kiln's own extension is a file too, with lines of its own.
     links = File.readlines(File.join(project, "fledge", "fledge.links")).map { |line| line.chomp.split("\t") }
       .select { |_, name, _| name.start_with?("libfledgeffi.") }
     gems = %r{\Alib/ruby/gems/[^/]+/gems/}
     assert_equal [
-      ["arm64-v8a", "libfledgeffi.llhttp-ffi.ext.aarch64-linux.libllhttp-ext.so", "llhttp-ffi-0.5.1/ext/aarch64-linux/libllhttp-ext.so"],
-      ["arm64-v8a", "libfledgeffi.scrypt.ext.scrypt.aarch64-linux.libscrypt_ext.so", "scrypt-3.1.0/ext/scrypt/aarch64-linux/libscrypt_ext.so"],
-      ["x86_64", "libfledgeffi.llhttp-ffi.ext.x86_64-linux.libllhttp-ext.so", "llhttp-ffi-0.5.1/ext/x86_64-linux/libllhttp-ext.so"],
-      ["x86_64", "libfledgeffi.scrypt.ext.scrypt.x86_64-linux.libscrypt_ext.so", "scrypt-3.1.0/ext/scrypt/x86_64-linux/libscrypt_ext.so"],
+      ["arm64-v8a", "libfledgeffi.glaze.ext.glaze.aarch64-linux.libglaze_ext.so", "glaze-1.0.0/ext/glaze/aarch64-linux/libglaze_ext.so"],
+      ["x86_64", "libfledgeffi.glaze.ext.glaze.x86_64-linux.libglaze_ext.so", "glaze-1.0.0/ext/glaze/x86_64-linux/libglaze_ext.so"],
     ], links.map { |abi, name, path| [abi, name, path.sub(gems, "")] }
     assert(links.all? { |_, _, path| path.match?(gems) }, links.inspect)
-    # Their libraries are C, so the app carries no C++ runtime and no
+    # Its library is C, so the app carries no C++ runtime and no
     # notice of one.
     assert_empty Dir.glob(File.join(project, "src", "main", "jniLibs", "*", "libc++_shared.so"))
     refute_path_exists File.join(project, "fledge", "notices", "libc++_shared.txt")
   end
 
-  # On iOS, test/fixtures/ffi_library_phone's two libraries, llhttp-ffi's and
-  # scrypt's, are each a framework of its own, a dynamic library for
-  # each slice whose install name is the framework's, which the project
-  # embeds and does not link, and a link at the path where ffi-compiler's
-  # loader looks for it leads to the framework in the built app. The
-  # library and the object files llhttp-ffi's package holds, which its
-  # author built on a Mac, are not in the app.
+  # On iOS, test/fixtures/ffi_library_phone's library, glaze's, is a
+  # framework of its own, a dynamic library for each slice whose install
+  # name is the framework's, which the project embeds and does not link,
+  # and a link at the path where glaze's Ruby looks for it leads to the
+  # framework in the built app. The object file the Rakefile left beside
+  # it is not in the app.
   def test_fledge_ios_project_embeds_each_library_for_ffi_that_a_rakefile_builds_as_a_framework
     runtimes = real_runtimes("ios")
 
     project = build_example("ios", "ffi_library_phone", runtimes, "FfiLibraryPhone-ios")
 
-    names = %w[fledgeffi.llhttp-ffi.ext.aarch64-darwin.libllhttp-ext.bundle fledgeffi.scrypt.ext.scrypt.aarch64-darwin.libscrypt-ext.bundle]
+    names = %w[fledgeffi.glaze.ext.glaze.aarch64-darwin.libglaze-ext.bundle]
     names.each do |name|
       read = { "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }.map do |slice, platform|
         binary = File.join(project, "Frameworks", "#{name}.xcframework", slice, "#{name}.framework", name)
@@ -883,14 +880,13 @@ class MobileExtensionsBuildTest < Minitest::Test
     root = File.join(project, "fledge")
     installed = Dir.glob(File.join(root, "lib", "ruby", "gems", "*", "gems")).first.to_s
     {
-      "llhttp-ffi-0.5.1/ext/aarch64-darwin/libllhttp-ext.bundle" => names[0],
-      "scrypt-3.1.0/ext/scrypt/aarch64-darwin/libscrypt_ext.bundle" => names[1],
+      "glaze-1.0.0/ext/glaze/aarch64-darwin/libglaze_ext.bundle" => names[0],
     }.each do |path, name|
       at = File.join(installed, path)
       assert_equal "/App.app/Frameworks/#{name}.framework/#{name}",
         File.expand_path(File.readlink(at), File.dirname(at).sub(root, "/App.app/fledge")), path
     end
-    refute_path_exists File.join(installed, "llhttp-ffi-0.5.1", "ext", "aarch64-darwin", "llhttp", "api.o")
+    refute_path_exists File.join(installed, "glaze-1.0.0", "ext", "glaze", "aarch64-darwin", "glaze.o")
     assert_empty(Dir.glob("**/*", base: root).select { |path| Fledge::MobileProject::IOS.mach_o?(File.join(root, path)) })
     spec = File.read(File.join(project, "project.yml"))
     names.each { |name| assert_includes spec, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false" }

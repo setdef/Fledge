@@ -98,10 +98,12 @@ class CIPlan
 
   # Whether +lockfile+, the text of an example's Gemfile.lock, locks a
   # gem from outside the example's folder: from a gem server, a git
-  # repository, or a path that leaves the folder.
+  # repository, or a path that leaves the folder. A path is absolute by
+  # Pathname's rule because Bundler reads "/opt/gems" on Windows as
+  # "C:/opt/gems", which no leading "/" test sees.
   def self.third_party?(lockfile)
     Bundler::LockfileParser.new(lockfile).sources.any? do |source|
-      !source.instance_of?(Bundler::Source::Path) || source.path.to_s.start_with?("/", "..")
+      !source.instance_of?(Bundler::Source::Path) || source.path.absolute? || source.path.to_s.start_with?("..")
     end
   end
 

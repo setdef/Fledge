@@ -108,6 +108,27 @@ class NativeBuildBuiltFilesTest < Minitest::Test
       Fledge::NativeBuild::BuiltFiles.loaded(entries, ["lib"]).map(&:path).sort
   end
 
+  # A gem's CMake build leaves its tree in the gem's folder, as Lota's
+  # leaves ext/lota/build, with the sources and objects of what it
+  # compiled: no gem loads any of it but a library, so the rest is not the
+  # gem's, and is never read; the library the build installed in a
+  # require path is the gem's from there. A path gem inside the project
+  # keeps it all, as the project ships every file it holds.
+  def test_of_a_cmake_build_tree_only_a_library_ruby_may_load_is_the_gems
+    write("lib/greet/greet.so", "the extension")
+    write("ext/greet/build/CMakeCache.txt", "CMAKE_HOME_DIRECTORY:INTERNAL=/build\n")
+    write("ext/greet/build/lib/greet/greet.so", "the extension")
+    write("ext/greet/build/deps/libhelper.so.1", "a library for ffi")
+    write("ext/greet/build/CMakeFiles/greet.dir/greet.o", "an object")
+    File.chmod(0o000, File.join(@gem_dir, "ext/greet/build/CMakeFiles/greet.dir/greet.o")) unless Gem.win_platform?
+
+    assert_equal ["ext/greet/build/deps/libhelper.so.1", "lib/greet/greet.so"], built.keys.sort
+    FileUtils.chmod_R(0o755, @gem_dir)
+    assert_includes Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir, whole: true).map(&:path), "ext/greet/build/CMakeCache.txt"
+  ensure
+    FileUtils.chmod_R(0o755, @gem_dir)
+  end
+
   # A path gem builds in a copy of its folder, with the gemspec evaluated
   # (Fledge::PathPackage#copy_to), files the gemspec does not list
   # included, such as a submodule's sources, and git's files and a

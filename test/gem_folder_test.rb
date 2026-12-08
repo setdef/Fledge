@@ -90,6 +90,28 @@ class GemFolderTest < Minitest::Test
     FileUtils.rm_rf(copy) if copy
   end
 
+  # A folder that holds CMakeCache.txt is a CMake build tree, which CMake
+  # refuses to configure again anywhere else ("The current CMakeCache.txt
+  # directory ... is different than the directory ... where CMakeCache.txt
+  # was created"), so a build's copy leaves it out, and its build makes
+  # its own, as gem install's would.
+  def test_a_cmake_build_tree_is_known_and_left_out_of_a_copy
+    write("ext/alpha/build/CMakeCache.txt", "CMAKE_HOME_DIRECTORY:INTERNAL=/elsewhere\n")
+    write("ext/alpha/build/CMakeFiles/alpha.o", "an object")
+    write("ext/alpha/CMakeLists.txt", "project(alpha)\n")
+    folder = Fledge::GemFolder.new(@dir)
+
+    assert_equal [true, true, false, false], ["ext/alpha/build", "ext/alpha/build/CMakeFiles/alpha.o", "ext/alpha/CMakeLists.txt", "ext/alpha/buildx"]
+      .map { |path| folder.build_tree?(path) }
+
+    copy = folder.copy_to(File.join(@dir, "..", "#{File.basename(@dir)}-copy"))
+
+    assert_path_exists File.join(copy, "ext/alpha/CMakeLists.txt")
+    refute_path_exists File.join(copy, "ext/alpha/build")
+  ensure
+    FileUtils.rm_rf(copy) if copy
+  end
+
   def test_a_link_to_a_file_outside_the_folder_is_not_loadable_from_it
     outside = File.join(@dir, "..", "#{File.basename(@dir)}-outside.so")
     File.binwrite(outside, "outside")

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "bundler"
 require "open3"
 require_relative "github_api"
 require_relative "passed_steps"
@@ -18,9 +19,11 @@ require_relative "step_inputs"
 #   apps and parity check, only in a releasing run (one whose commits add
 #   entries to the changelog's Unreleased section) or one that moves the
 #   Ruby Fledge releases with;
-# - an example's build, and its run in the Simulator or an emulator, only
+# - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
-#   that adds a "**Breaking:**" entry) hello and Pop too;
+#   that adds a "**Breaking:**" entry) hello too; never an example that
+#   locks a gem from outside its own folder, which a third party's
+#   release or server could turn red (issue 323);
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, when their files change, and in a breaking
 #   release's run;
@@ -88,9 +91,19 @@ class CIPlan
   APP_FOLDERS = %w[examples test/fixtures].freeze
 
   # The apps a breaking release's run builds and runs whatever their files:
-  # one of each kind (hello is a desktop, an iOS, and an Android example)
-  # and Pop.
-  BREAKING_APPS = %w[examples/hello examples/lota_pop].freeze
+  # one of each kind, since hello is a desktop, an iOS, and an Android
+  # example. Pop, which locks Rice and a clone of Lota, is left out with
+  # every example that locks a third party's gem (issue 323).
+  BREAKING_APPS = %w[examples/hello].freeze
+
+  # Whether +lockfile+, the text of an example's Gemfile.lock, locks a
+  # gem from outside the example's folder: from a gem server, a git
+  # repository, or a path that leaves the folder.
+  def self.third_party?(lockfile)
+    Bundler::LockfileParser.new(lockfile).sources.any? do |source|
+      !source.instance_of?(Bundler::Source::Path) || source.path.to_s.start_with?("/", "..")
+    end
+  end
 
   # A line of runtime/sources.yml whose change moves the Ruby Fledge
   # releases with: a snapshot of Ruby's master, a RubyInstaller head
@@ -145,10 +158,11 @@ class CIPlan
   end
 
   # The apps whose files the push changed, and in a breaking release's run
-  # BREAKING_APPS, each as its folder.
+  # BREAKING_APPS, each as its folder, less the examples that lock a third
+  # party's gem.
   def apps
     folders = changed(*APP_FOLDERS).filter_map { |path| path[%r{\A(examples/[^/]+|test/fixtures/[^/]+)/}, 1] }
-    (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort
+    (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort.reject { |folder| third_party_example?(folder) }
   end
 
   # Each check of the leg: whether it runs, the run whose pass it reuses,
@@ -203,10 +217,18 @@ class CIPlan
     @git.call("diff", "--name-only", "--no-renames", @base, "HEAD", "--", *paths).lines(chomp: true)
   end
 
-  private def show(commit)
-    @git.call("show", "#{commit}:CHANGELOG.md")
+  private def show(commit, path = "CHANGELOG.md")
+    @git.call("show", "#{commit}:#{path}")
   rescue RuntimeError
     ""
+  end
+
+  # Whether +folder+ is an example whose Gemfile.lock at HEAD locks a
+  # third party's gem. An example with no lockfile locks none.
+  private def third_party_example?(folder)
+    lockfile = "#{folder}/Gemfile.lock"
+    folder.start_with?("examples/") && !@git.call("ls-tree", "--name-only", "HEAD", lockfile).empty? &&
+      self.class.third_party?(show("HEAD", lockfile))
   end
 
   private def unreleased(changelog)

@@ -12,9 +12,9 @@
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
 #   Linux and ARM64 Windows, and musl Linux's apps and parity check, in a
 #   releasing run or one that moves the Ruby Fledge releases with;
-# - an example's build, and its run in the Simulator or an emulator, for
-#   an app whose files the push changed, and hello and Pop in a breaking
-#   release's run;
+# - an app's build, and its run in the Simulator or an emulator, for an
+#   app whose files the push changed, and hello in a breaking release's
+#   run, but never an example that locks a third party's gem;
 # - ruby/spec's comparison when its pin moves or the Ruby Fledge releases
 #   with does.
 #
@@ -23,7 +23,7 @@
 # needs what another builds, such as a Windows leg the Windows runtime,
 # which cross-compiles on Linux (runtime/sources.yml), waits for the
 # artifact (.github/actions/from-leg). Each leg runs its tests, and builds
-# its examples, in one process per CPU (tasks/parallel_runs.rb).
+# its apps, in one process per CPU (tasks/parallel_runs.rb).
 #
 # The macOS leg names macos-26, never macos-latest, which moves: the
 # macOS 26 floor, and the Xcode 26.5 its runtimes and iOS checks build
@@ -119,9 +119,9 @@ jobs:
             minutes: 180
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
-              test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with examples/basket test/fixtures/rust_lengths
-              test/fixtures/libui examples/libui_app
+              test/fixtures/windowed_app test/fixtures/programs
+              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/libui
           - leg: linux-arm64
             name: aarch64 Linux
             os: ubuntu-24.04-arm
@@ -130,9 +130,9 @@ jobs:
             minutes: 150
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
-              test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with examples/basket test/fixtures/rust_lengths
-              test/fixtures/libui examples/libui_app
+              test/fixtures/windowed_app test/fixtures/programs
+              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/libui
           - leg: macos
             name: arm64 macOS
             os: macos-26
@@ -141,9 +141,9 @@ jobs:
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
-              test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with examples/basket test/fixtures/rust_lengths
-              test/fixtures/libui examples/libui_app test/fixtures/nokogiri_app
+              test/fixtures/windowed_app test/fixtures/programs
+              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/libui test/fixtures/nokogiri_app
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
@@ -152,8 +152,8 @@ jobs:
             minutes: 180
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
-              test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with examples/basket test/fixtures/rust_lengths
+              test/fixtures/windowed_app test/fixtures/programs
+              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
           # Windows 11 on ARM64, with RubyInstaller's ARM64 Ruby. It builds
           # no my_cool_app, whose parity probe is that app without its
           # native gem, ledger (Parity.gem_app); no native_app or
@@ -168,8 +168,7 @@ jobs:
             minutes: 180
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https
-              test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern
-              examples/basket
+              test/fixtures/windowed_app test/fixtures/programs
     env:
       PLATFORM: ${{ matrix.platform }}
     steps:
@@ -695,79 +694,20 @@ jobs:
             grep -q "^GET /gems/$gem.gem 200\$" "$RUNNER_TEMP/mirror.log" || { echo "::error::$gem did not come through the mirror, with its login"; exit 1; }
           done
 
-      # The LibUI probe and Focus Timer on x64 Windows, whose fledge.kdl
-      # files say windows { visual-c-runtime local }, so the apps carry the
-      # runner's copies of Microsoft's Visual C++ runtime, which setdef may
-      # not publish: built into a folder no upload names, and the probe run
-      # from /, with System32 alone on its PATH, carrying the runtime's
-      # three DLLs.
-      - name: Build the LibUI probe and Focus Timer, and run the probe
-        if: matrix.leg == 'windows-x64' && (contains(steps.plan.outputs.apps, 'test/fixtures/libui') || contains(steps.plan.outputs.apps, 'examples/libui_app'))
+      # The LibUI probe on x64 Windows, whose fledge.kdl says windows {
+      # visual-c-runtime local }, so the app carries the runner's copies of
+      # Microsoft's Visual C++ runtime, which setdef may not publish: built
+      # into a folder no upload names, and run from /, with System32 alone
+      # on its PATH, carrying the runtime's three DLLs.
+      - name: Build the LibUI probe, and run it
+        if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/libui')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
           probe="$(cygpath -u "$RUNNER_TEMP")/libui-probe"
           bundle exec ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" test/fixtures/libui
-          bundle exec ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" examples/libui_app
           .github/scripts/deliver-libui.sh "$probe/LibUIProbe-$PLATFORM.zip" libui.x64.dll
-
-      # examples/lota_pop, Pop, a game written with Lota, whose Gemfile
-      # takes Lota from a clone of its repository: the script clones Lota
-      # at the commit it pins and builds LÖVE's libraries with Lota's
-      # tasks, and fledge build compiles LÖVE's engine and Lota's extension
-      # for the runtime's Ruby, through ccache, which Lota's extconf.rb
-      # hands CMake as the compilers' launcher. The clone and Lota's bundle
-      # are kept by the hash of the script that pins Lota's commit, and
-      # ccache's cache, which judges each compile itself, from any earlier
-      # run; only trunk's runs save them.
-      - if: contains(steps.plan.outputs.apps, 'examples/lota_pop')
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: lota
-        with:
-          path: |
-            tmp/lota
-            examples/lota_pop/vendor/bundle
-          key: lota-pop-${{ matrix.platform }}-${{ hashFiles('.github/scripts/lota-pop.sh') }}
-
-      - if: contains(steps.plan.outputs.apps, 'examples/lota_pop')
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
-          restore-keys: lota-pop-ccache-${{ matrix.platform }}-
-
-      - name: Clone Lota and build its libraries
-        if: contains(steps.plan.outputs.apps, 'examples/lota_pop')
-        run: .github/scripts/lota-pop.sh examples/lota_pop
-
-      - if: contains(steps.plan.outputs.apps, 'examples/lota_pop') && github.ref == 'refs/heads/trunk' && steps.lota.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            tmp/lota
-            examples/lota_pop/vendor/bundle
-          key: lota-pop-${{ matrix.platform }}-${{ hashFiles('.github/scripts/lota-pop.sh') }}
-
-      - name: Build Pop, a Lota game
-        if: contains(steps.plan.outputs.apps, 'examples/lota_pop')
-        env:
-          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
-          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-          CCACHE_DIR: ${{ runner.temp }}/ccache
-          CCACHE_MAXSIZE: 2G
-        run: |
-          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          CCACHE_BASEDIR=$(ruby -rtmpdir -e 'print Dir.tmpdir') bundle exec ruby -I lib exe/fledge build -o "tmp/dist/lota_pop" examples/lota_pop
-          ccache --show-stats
-
-      # After a build that failed too, since each compile ccache kept is
-      # right, however the build ended.
-      - if: always() && contains(steps.plan.outputs.apps, 'examples/lota_pop') && github.ref == 'refs/heads/trunk'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
 
       # The musl Linux runtime: CRuby built from its pinned source in
       # Alpine, as rv-ruby builds its own musl Rubies, with docker run
@@ -795,8 +735,7 @@ jobs:
       # musl Linux's apps, built in Alpine with Ruby, as a developer on
       # Alpine builds them: hello, the parity and console probes,
       # my_cool_app, whose ledger compiles from source, windowed_app, with
-      # its AppImage, programs, Drop, markdown_to_html, lectern, and
-      # fiddle_libc, which calls the C library through the runtime's
+      # its AppImage, programs, and fiddle_libc, which calls the C library through the runtime's
       # fiddle; then the parity check, the probe app built from this
       # runtime against the Ruby the runtime build compiled, as ruby
       # main.rb, then as my_cool_app's program against bundle exec; and
@@ -813,7 +752,7 @@ jobs:
           .github/scripts/alpine-packages.sh parity
           git config --global --add safe.directory /fledge
           bundle install
-          for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/fiddle_libc; do
+          for app in test/fixtures/hello test/fixtures/parity test/fixtures/console test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs test/fixtures/fiddle_libc; do
             bundle exec ruby -I lib exe/fledge build -o /tmp/dist "$app"
           done
           bundle exec ruby tasks/parity.rb
@@ -845,7 +784,7 @@ jobs:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
-          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/crypt" examples/hello
+          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/crypt" test/fixtures/hello
           tar -xzf "$RUNNER_TEMP/crypt/Hello-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"
           # Assigned first, so a missing file or a download that fails stops
           # the step here: bash -e ignores a failed $(...) inside another
@@ -871,7 +810,7 @@ jobs:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
-          bundle exec ruby -I lib exe/fledge build -o tmp/gmp-app examples/hello
+          bundle exec ruby -I lib exe/fledge build -o tmp/gmp-app test/fixtures/hello
           pwsh -NoProfile -File .github/scripts/replace-gmp.ps1 -Archive "tmp/gmp-app/Hello-$PLATFORM.zip" -Dll "$RUNNER_TEMP/gmp-dll/libgmp-10.dll" -Version 6.2.1
 
       - if: matrix.leg != 'linux-x64' && matrix.leg != 'macos' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'

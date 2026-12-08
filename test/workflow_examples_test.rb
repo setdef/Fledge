@@ -1,74 +1,47 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "yaml"
+require_relative "../tasks/ci_plan"
 
-# Every folder under examples/ is built by a job of CI. The workflows
-# name each app they build by hand, in lists and single commands, and
-# nothing else compared the folders with them: examples/rooibos_console
-# and examples/sdl_phone were built by no job for weeks, and
-# rooibos_console stopped building when the runtimes moved to Ruby 4.1's
-# preview, with nothing red to say so (issues 44, 56, and 57). An
-# example that cannot be built is removed until it can (issue 67):
-# rooibos_console is restored from git history.
-#
-# This test reads what a job runs, the +run+ text of every step of every
-# workflow, and the scripts and tasks those steps start (every file under
-# .github/scripts and tasks, a slight over-reading that names a folder a
-# task mentions but no job runs), leaving out comment lines, and fails
-# for a folder none of them names, naming the folder. A folder that
-# cannot be built for now goes in LEFT_OUT, with its reason beside it;
-# an entry whose folder is built, or is gone, fails too, so the list
-# shrinks as examples are fixed.
+# No workflow builds an example that locks a third party's gem, whose
+# release or server could then turn a check red (issue 323). The
+# examples stay as documentation, for developers to build with their
+# real gems; CI's plan leaves such an example out of the apps whose
+# files changed (CIPlan#apps), and this test reads the workflows for an
+# example one of them names by its folder, outside a comment, as a step
+# that builds it would.
 class WorkflowExamplesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # The folders under examples/ that no job builds on purpose, each with
-  # why. Only a decision of the project adds one (issue 67).
-  LEFT_OUT = {}.freeze
+  def test_no_workflow_names_an_example_that_locks_a_third_partys_gem
+    named = named_examples(workflow_text)
+    assert_includes named, "hello"
 
-  def test_every_folder_under_examples_is_built_by_a_job_or_left_out_with_a_reason
-    folders = example_folders
-    assert_includes folders, "hello"
-
-    assert_empty unbuilt(folders, job_text) - LEFT_OUT.keys, "folders under examples/ that no workflow, script, or task builds " \
-      "(add them to the jobs, or to LEFT_OUT with the reason)"
+    assert_empty named.select { |name| third_party?(name) }, "examples a workflow names that lock a third party's gem"
   end
 
-  def test_a_folder_left_out_is_one_that_exists_and_is_built_by_no_job
-    folders = example_folders
-    stale = LEFT_OUT.keys - unbuilt(folders, job_text)
-    assert_empty stale, "left out of the check, but built by a job or gone: remove it from LEFT_OUT"
-    assert(LEFT_OUT.values.all? { |reason| reason.length > 20 }, "each folder left out says why")
-  end
-
-  def test_a_folder_named_only_in_a_comment_or_by_a_longer_name_is_not_built
+  def test_an_example_is_named_by_its_folder_outside_a_comment
     text = <<~TEXT
       # examples/ghost is built here
-      ruby fledge build examples/ghosts
-      apps=(examples/hello examples/real test/fixtures/ghost)
+      ruby fledge build examples/real
+      apps: examples/hello test/fixtures/ghost
     TEXT
-    assert_equal %w[ghost], unbuilt(%w[ghost ghosts hello real], text)
+    assert_equal %w[hello real], named_examples(text)
   end
 
-  private def example_folders
-    Dir.children(File.join(ROOT, "examples")).select { |name| File.directory?(File.join(ROOT, "examples", name)) }.sort
-  end
-
-  # The folders that +text+ does not name as examples/NAME (or as the
-  # File.join of "examples" and "NAME"), by lines that are not comments.
-  private def unbuilt(folders, text)
+  # The folders under examples/ that +text+ names as examples/NAME, on
+  # lines that are not comments.
+  private def named_examples(text)
     lines = text.each_line.reject { |line| line.lstrip.start_with?("#") }.join
-    folders.reject do |name|
-      lines.match?(%r{examples(?:/|["']\s*,\s*["'])#{Regexp.escape(name)}(?![\w-])})
-    end
+    lines.scan(%r{\bexamples/([\w-]+)}).flatten.uniq.sort
   end
 
-  private def job_text
-    runs = Dir[File.join(ROOT, ".github/workflows/*.yml")].flat_map do |file|
-      YAML.load_file(file, aliases: true).fetch("jobs").values.flat_map { |job| job.fetch("steps", []) }
-    end.filter_map { |step| step["run"] }
-    files = Dir[File.join(ROOT, ".github/scripts/**/*"), File.join(ROOT, "tasks/**/*")].select { |path| File.file?(path) }
-    (runs + files.map { |path| File.read(path, encoding: "UTF-8").scrub }).join("\n")
+  private def third_party?(name)
+    lockfile = File.join(ROOT, "examples", name, "Gemfile.lock")
+    File.file?(lockfile) && CIPlan.third_party?(File.read(lockfile))
+  end
+
+  private def workflow_text
+    Dir[File.join(ROOT, ".github/workflows/*.yml")].map { |file| File.read(file) }.join("\n")
   end
 end

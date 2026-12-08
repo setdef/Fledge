@@ -88,11 +88,32 @@ class CIPlanTest < Minitest::Test
     assert_equal %w[examples/hello test/fixtures/console], plan.apps
   end
 
-  def test_a_breaking_release_builds_hello_and_pop_too
+  def test_a_breaking_release_builds_hello_too
     write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- **Breaking:** Gone.\n"))
     commit("breaking")
 
-    assert_equal %w[examples/hello examples/lota_pop], plan.apps
+    assert_equal %w[examples/hello], plan.apps
+  end
+
+  # An example that locks a gem from outside its folder is built by no
+  # run (issue 323), whatever changed; a fixture's gem server, written
+  # for the tests, is the fixture's own.
+  def test_no_example_that_locks_a_third_partys_gem_is_built
+    write("examples/sinatra/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.2.9)\n")
+    write("examples/game/Gemfile.lock", "PATH\n  remote: ../../tmp/lota\n  specs:\n    lota (0.0.1)\n")
+    write("examples/local/Gemfile.lock", "PATH\n  remote: gems/own\n  specs:\n    own (1.0.0)\n")
+    write("test/fixtures/served/Gemfile.lock", "GEM\n  remote: https://gems.fledge.invalid/\n  specs:\n    relay (1.0.0)\n")
+    commit("apps")
+
+    assert_equal %w[examples/local test/fixtures/served], plan.apps
+  end
+
+  def test_a_lockfile_with_a_gem_server_or_a_repository_locks_a_third_partys_gem
+    assert CIPlan.third_party?("GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.2.9)\n")
+    assert CIPlan.third_party?("GIT\n  remote: https://example.com/a.git\n  revision: #{'a' * 40}\n  specs:\n    a (1.0)\n")
+    assert CIPlan.third_party?("PATH\n  remote: /opt/gems/a\n  specs:\n    a (1.0)\n")
+    refute CIPlan.third_party?("PATH\n  remote: .\n  specs:\n    app (1.0)\n")
+    refute CIPlan.third_party?("")
   end
 
   def test_a_check_that_passed_on_the_same_files_is_reused_from_that_run

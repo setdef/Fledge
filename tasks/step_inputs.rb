@@ -30,17 +30,16 @@ class StepInputs
   ].freeze
 
   # What a platform's tests read: Fledge, its tests, its tasks, which the
-  # tests check too, the examples and the runtime's inputs, which
-  # integration tests build, the scripts tests run, and the bundle and
-  # tools they run with. The workflows are left out, which only unit tests
-  # read, and the gate runs those on every push.
+  # tests check too, the runtime's inputs, which integration tests build,
+  # the scripts tests run, and the bundle and tools they run with. The
+  # workflows and the examples are left out, which only unit tests read,
+  # and the gate runs those on every push.
   TESTS = %w[
     lib/**/*
     exe/**/*
     test/**/*
     tasks/**/*
     runtime/**/*
-    examples/**/*
     .github/scripts/**/*
     Gemfile
     Gemfile.lock
@@ -70,9 +69,10 @@ class StepInputs
   ].freeze
 
   # What the license audit is, apart from the runtime it audits: the
-  # map, the audit, its policy, what an upstream tree must hold, and the
-  # file a check plants.
+  # map, the audit, its policy, what an upstream tree must hold, the
+  # file a check plants, and the app the replacement checks build.
   AUDIT = %w[
+    test/fixtures/hello/**/*
     runtime/licenses.yml
     tasks/license_audit.rb
     tasks/license_audit/**/*

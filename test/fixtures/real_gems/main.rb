@@ -11,11 +11,10 @@
 # last runs a gem's executable the way
 # a program finds one, in Gem.bindir,
 # with no Ruby on the PATH.
-require "wisper"
+require "relay"
 require "shared"
 require "greeter"
-require "fledge_submodule_gem"
-require "paint"
+require "palette"
 
 # The program is a Ruby of its own, in this app's bundle. A person's own
 # Ruby settings (RUBYOPT after Bundler's, RUBYLIB, BUNDLE_APP_CONFIG, and
@@ -27,11 +26,10 @@ settings = ENV.keys.grep(/\A(?:BUNDLE|BUNDLER|GEM|RUBY)/) - %w[BUNDLE_GEMFILE BU
 child = settings.to_h { |name| [name, nil] }
 child["RUBYOPT"] = ENV.fetch("RUBYOPT", "")[%r{\A-r.*?bundler[\\/]setup}]
 puts [
-  "wisper #{Gem.loaded_specs.fetch('wisper').version} through a mirror that wanted a login",
+  "relay #{Gem.loaded_specs.fetch('relay').version} through a mirror that wanted a login",
   Shared.greeting,
   Greeter.greet,
-  "fledge_submodule_gem says #{FledgeSubmoduleGem::README}",
-  "paint #{Gem.loaded_specs.fetch('paint').version} from an optional group",
+  "palette #{Gem.loaded_specs.fetch('palette').version} from an optional group, #{Palette::COLORS.join('/')}",
   IO.popen(child, [program], &:read).strip,
 ].join("; ")
 exit Integer(ARGV.fetch(0, "0"))

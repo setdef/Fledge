@@ -711,19 +711,20 @@ jobs:
           mkdir "$RUNNER_TEMP/icon-sizes"
           .github/scripts/check-icon-sizes.sh "$RUNNER_TEMP/icon-sizes"
 
-      # test/fixtures/real_gems takes RubyGems.org through a mirror that
-      # wants a login, as its .bundle/config says in Bundler's own
-      # settings, from a loopback server of ours (.github/scripts/gem-mirror.rb);
-      # a gem from a folder outside its project, with an executable; a path
-      # gem with a C extension; a gem from git with a submodule; and an
-      # optional group.
+      # test/fixtures/real_gems takes its gems through a mirror that wants
+      # a login, as its .bundle/config says in Bundler's own settings,
+      # from a loopback server of ours (.github/scripts/gem-mirror.rb),
+      # which serves the gems written for the tests that the fixture keeps
+      # in its mirror folder; a gem from a folder outside its project, with
+      # an executable; a path gem with a C extension; and an optional
+      # group.
       - name: Build real_gems through a credentialed mirror
         if: contains(steps.plan.outputs.apps, 'test/fixtures/real_gems')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
-          ruby .github/scripts/gem-mirror.rb 9292 fledge:mirror-password "$RUNNER_TEMP/mirror.log" &
+          ruby .github/scripts/gem-mirror.rb 9292 fledge:mirror-password "$RUNNER_TEMP/mirror.log" test/fixtures/real_gems/mirror &
           mirror=$!
           sleep 3
           status=0
@@ -731,7 +732,7 @@ jobs:
           kill "$mirror" || true
           cat "$RUNNER_TEMP/mirror.log"
           [ "$status" = 0 ] || exit "$status"
-          for gem in wisper-2.0.1 paint-2.3.0; do
+          for gem in relay-1.0.0 palette-1.0.0; do
             grep -q "^GET /gems/$gem.gem 200\$" "$RUNNER_TEMP/mirror.log" || { echo "::error::$gem did not come through the mirror, with its login"; exit 1; }
           done
 

@@ -1,11 +1,3 @@
-GIT
-  remote: https://github.com/setdef/Fledge
-  revision: 862e38b09c6ccce4d421caaa4c7e7c5b65f818a2
-  ref: 862e38b09c6ccce4d421caaa4c7e7c5b65f818a2
-  submodules: true
-  specs:
-    fledge_submodule_gem (1.0.0)
-
 PATH
   remote: ../real_gems_shared
   specs:
@@ -17,10 +9,10 @@ PATH
     greeter (1.0.0)
 
 GEM
-  remote: https://rubygems.org/
+  remote: https://gems.fledge.invalid/
   specs:
-    paint (2.3.0)
-    wisper (2.0.1)
+    palette (1.0.0)
+    relay (1.0.0)
 
 PLATFORMS
   aarch64-linux
@@ -30,19 +22,17 @@ PLATFORMS
   x86_64-linux
 
 DEPENDENCIES
-  fledge_submodule_gem!
   greeter!
-  paint (= 2.3.0)
+  palette (= 1.0.0)
+  relay (= 1.0.0)
   shared!
-  wisper (= 2.0.1)
 
 CHECKSUMS
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
-  fledge_submodule_gem (1.0.0)
   greeter (1.0.0)
-  paint (2.3.0) sha256=327d623e4038619d5bd99ae5db07973859cd78400c7f0329eea283cef8e83be5
+  palette (1.0.0) sha256=0ea6fcb0756fddc1a4d2a8503a3325a3b3d2848c70b2f212bbd2c6c5bbf5e927
+  relay (1.0.0) sha256=db619f9ddb32a386b0134765ce363f387a64206663c20c3f330e2d897b5838d9
   shared (1.0.0)
-  wisper (2.0.1) sha256=ce17bc5c3a166f241a2e6613848b025c8146fce2defba505920c1d1f3f88fae6
 
 BUNDLED WITH
   4.0.20

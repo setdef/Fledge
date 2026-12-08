@@ -3,15 +3,23 @@
 require_relative "test_helper"
 require_relative "../tasks/fixture_gems"
 
-# The .gem files fixtures keep in their vendor/cache (tasks/fixture_gems.rb)
-# hold what their sources in test/fixtures/gems hold, and the fixture's
-# Gemfile.lock checks each by its SHA-256, so a change to a source cannot
-# leave a fixture building an older gem.
+# The .gem files fixtures keep (tasks/fixture_gems.rb) hold what their
+# sources in test/fixtures/gems hold, and the fixture's Gemfile.lock checks
+# each by its SHA-256, so a change to a source cannot leave a fixture
+# building an older gem.
 class FixtureGemsTest < Minitest::Test
-  KEPT = Dir.glob(File.join(FixtureGems::ROOT, "test", "fixtures", "*", "vendor", "cache", "*.gem")).freeze
+  KEPT = FixtureGems.kept.freeze
 
-  def test_fixtures_keep_fixture_gems
-    refute_empty KEPT
+  def test_fixtures_keep_fixture_gems_in_vendor_cache_and_in_a_mirrors_folder
+    folders = KEPT.map { |path| File.basename(File.dirname(path)) }
+
+    assert_includes folders, "cache"
+    assert_includes folders, "mirror"
+  end
+
+  def test_a_kept_gems_lockfile_is_its_fixtures
+    assert_equal "/f/my_cool_app/Gemfile.lock", FixtureGems.lockfile("/f/my_cool_app/vendor/cache/ledger-1.0.0.gem")
+    assert_equal "/f/real_gems/Gemfile.lock", FixtureGems.lockfile("/f/real_gems/mirror/relay-1.0.0.gem")
   end
 
   def test_each_kept_gem_holds_its_sources_files_and_spec
@@ -29,7 +37,7 @@ class FixtureGemsTest < Minitest::Test
   def test_each_kept_gem_is_the_one_its_fixtures_lockfile_checks
     KEPT.each do |path|
       spec = Gem::Package.new(path).spec
-      lockfile = File.binread(File.expand_path("../../Gemfile.lock", File.dirname(path)))
+      lockfile = File.binread(FixtureGems.lockfile(path))
 
       assert_includes lockfile, "\n  #{FixtureGems.lock_name(spec)} sha256=#{Digest::SHA256.file(path).hexdigest}\n", "#{path}; run rake test:fixture_gems"
     end

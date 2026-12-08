@@ -64,6 +64,12 @@ path = ['README.md', 'README.rdoc', 'docs/**']
 SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
 SPDX-License-Identifier = "CC-BY-4.0"
 
+# The project's working rules, which only people edit
+[[annotations]]
+path = ['CONTRIBUTING.md', 'AGENTS.md']
+SPDX-FileCopyrightText = "2026 setdef <kerrick@setdef.com>"
+SPDX-License-Identifier = "CC-BY-4.0"
+
 # The recipes the package-manager proof installs, each in the format its
 # package manager reads, under the file names that manager expects, which
 # leave no place for a header.

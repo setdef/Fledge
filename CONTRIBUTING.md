@@ -1,8 +1,4 @@
 <!-- ONLY HUMANS MAY EDIT THIS FILE! -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: CC-BY-SA-4.0
--->
 
 # Working on Fledge
 
@@ -10,15 +6,11 @@ These are the working rules for everyone who changes this repository: people, an
 
 ## The Tao of Fledge
 
-Fledge is a runtime in which an app's Ruby behaves exactly as it does under `ruby main.rb` (or `bundle exec`), on every desktop and on every phone, and a CLI tool to package that app. It gives the app no helpers, no bridges, no APIs of its own. Fledge's purpose is to help Ruby compete with Go for easy-to-install CLI tools, with Lua for cross-platform video games, with Dart for phone apps, and with C# for desktop development. When an app's pure Ruby cannot do something on some platform, the only fix is to make Fledge's Ruby a truer Ruby there; never to add something of Fledge's for the app to call. Anything an app needs beyond Ruby (a bridge to Objective-C or Java, a widget toolkit, a game framework) is the app's own Ruby or a gem's, never Fledge's.
-
-- Phone examples are the proof: Basket drives UIKit and Android's views by each platform's interface guidelines in pure Ruby (its own code, Ruby's standard library and bundled gems, Fiddle), with no bridge gem that has a native extension; a pure-Ruby gem is allowed. Getting there is meant to be hard: it is what drives Fledge's foundational decisions (main thread, closures under code signing, reaching system libraries). `Fledge::ObjC`, `Fledge::JNI`, `RubyProxy`, and every other affordance are the shortcut this rules out.
+Fledge is a runtime in which an app's Ruby behaves exactly as it does under `ruby main.rb` (or `bundle exec`), on every desktop and on every phone, and a CLI tool to package that app. It gives the app no helpers, no bridges, no APIs of its own. Fledge's purpose is to help Ruby compete with Go for easy-to-install CLI tools, with Lua for cross-platform video games, with Dart for phone apps, with C# for desktop development, and with every other language for distribution once thought impractical for Ruby software. When an app's pure Ruby cannot do something on some platform, the only fix is to make Fledge's Ruby a truer Ruby there; never to add something of Fledge's for the app to call.
 
 ## What the project is
 
-Fledge copies a Ruby program, its project, and the gems its `Gemfile.lock` locks into a relocatable CRuby runtime for the platform it runs on, with a small C launcher that starts the program as `bundle exec` would, and packages the result as an app.
-
-Write its name as Fledge; the gem and the command are `fledge`, and the Ruby module `Fledge`.
+Fledge copies a Ruby program, its files, and the gems it needs with a relocatable MRI runtime for the platform it runs on, with a small native launcher that starts the program as `bundle exec` would. Fledge packages the result as a desktop app, or an app project for phones.
 
 ## Committing to the trunk
 
@@ -64,28 +56,28 @@ For example: `fix(runtime): ask only a live pipe how much output is pending`, or
 
 ## Writing things down
 
-This is an exclusive list. If it isn't here, it doesn't go into the repository.
+This is an exclusive list of places where project information may live, even temporarily.
 
 | Axis | As it was | As it is | As it will be |
 | - | - | - | - |
-| Requirements: what the software does for its users | Git history | User documentation† | Issues |
-| Contract: what a caller can rely on | Git history; the changelog, for changes over time | RDoc comments | Issues |
-| Architecture: the few decisions the structure rests on | Git history | Accepted ADRs | Proposed ADRs |
-| Design: how each part works, and why | Git history | Design documents | Nowhere |
-| Behavior: what the code does | Git history | Tests | Nowhere |
-| Facts that constrain the design | Git history | Code comments; documents for contributors (e.g. ADRs, design documents), subject to the bullets below | The issue whose work they constrain |
+| Requirements: what the software does for its stakeholders, externally observable behavior | Git history; `CHANGELOG.md`, for changes over time; closed issues | Tests; user documentation† | Open issues |
+| API contract: what a caller can rely on | Git history; `CHANGELOG.md`, for changes over time | Standardized API contract documentation | Open issues |
+| Architecture: the few decisions the structure rests on | Superseded ADRs, only in git history | Accepted ADRs | Proposed ADRs |
+| Code design: the externally unobservable mechanisms of how parts work and interact, and why | Git history | Design documents | Nowhere |
+| Constraining facts: facts that constrain requirements or code design | Git history; closed issues | Code comments; contributor docs (e.g. ADRs, design documents), subject to the bullets below | The open issue whose work they constrain |
 
-- **Decide a design at the last responsible moment,** while building it, with the facts in hand, then record it as it is. Never write a design, or a behavior, ahead of the code, in an issue or anywhere else. Do not avoid writing a requirement by mistakenly thinking it counts as a design (see both definitions in the table above).
-- **A design document explains a part to the people who change it:** its concepts, how its pieces fit, why it is shaped this way, its traps, and what it deliberately doesn't do. It doesn't restate the code: no fields, option types, step-by-step restatements of the code, or private call graphs.
-- **Change a design document when a design decision changes,** never because behavior did. The two vary independently.
-- **Documentation for contributors must not re-state** the code, tests, RDoc comments, or code comments. If anybody who knows the language, libraries, and framework who reads the code, tests, and comments is confused or is curious (without the ability to answer their curiosity) or thinks another alternative is better (even when the maintainer knows it's worse), the contributor docs should assuage them. If they are instead bored because they've seen it before, the contributor docs should not include that information. This includes but is not limited to design documents.
-- **Documents for contributors other than ADRs must only hold** information that can't live in a single place nearer the code, such as a code comment. Non-exhaustive examples include explanations of the interaction between multiple files, or information that is about something other than code or API contracts.
-- **An RDoc comment describes the contract from the caller's side,** never how the code does the work inside.
-- **Check a fact at its source before anything rests on it,** on the platform it's about. A decision that rests on an unchecked fact waits.
-- **Record a fact found before its design exists as a fact, not a decision:** what was spiked or checked, how, on which platform and version, and the result. It waits in the issue whose work it constrains. The relevant facts go where the table above puts them.
-- **Issues may represent proposed or accepted** requirements or contracts, and an issue that doesn't specify which can't be assumed to have already been accepted or denied.
-- **`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).** It lists only what changes for the people who use the project: new commands, flags, and public APIs; behavior they can observe; deprecations; removals; and breaking changes. Write each entry for them, never as a restatement of a diff or a commit message. Tests, documentation, refactorings, examples, tooling, CI, and style changes stay out. New entries go under Unreleased, which covers the time since the last tag, so a commit that undoes an earlier unreleased change removes its entry. Once a release's section is dated, never edit it.
-- † **In a project being built under README-Driven Development,** the user documentation is written ahead of the code, as its requirements. Everywhere else, it describes only what the software does today.
+- Decide a code design at the last responsible moment with the facts in hand while building it, then record it as it is. Never write a code design ahead of the code, in an issue or anywhere else. (Don't let this stop you from writing detailed requirements as soon as you know them.)
+- Change a design document when a code design decision changes, never because behavior did. The two vary independently.
+- A design document explains a part to the people who change it: its concepts, how its pieces fit, why it is shaped this way, its traps, and what it deliberately doesn't do.
+- Contributor docs must not restate the code, tests, API contract documentation, or code comments. If anybody who knows the language, libraries, and framework who reads the code, tests, and comments is confused or is curious (without the ability to answer their curiosity) or thinks another alternative is better (even when the maintainer knows it's worse), the contributor docs should assuage them. If they are instead bored because they've seen it before, the contributor docs should not include that information. This includes but is not limited to design documents.
+- Contributor docs other than ADRs must only hold information that can't live in a single place nearer the code, such as a code comment. Non-exhaustive examples include cross-cutting code design; architecture too small for an ADR; operational workflows; or information about the community.
+- Standardized API contract documentation describes the API contract from the caller's side, never how the code does the work inside. RDoc is the standard for public Ruby, a jdx/Usage spec is the standard for a CLI, and so on.
+- Check a fact at its source before anything rests on it, on the platform it's about. A decision that rests on an unchecked fact waits, which may be a blocker.
+- A recorded fact is not a decision, and must not imply one. Include details like what was spiked or checked, how, on which platform and version, and the result. When implementing the work, put durable facts where they belong.
+- Issues may contain proposed or approved requirements or API contracts, and an issue that doesn't specify which can't be assumed to have already been approved or rejected. Formal templates, like those found in Cockburn's _Writing Effective Use Cases_ or Wiegers' _Software Requirements, Third Edition_, are worth considering.
+- `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). It lists only what changes for the people who use the project: new commands, flags, and public APIs; behavior they can observe; deprecations; removals; and breaking changes. Write each entry for them, never as a restatement of a diff or a commit message. Tests, documentation, refactorings, examples, tooling, CI, and style changes stay out. New entries go under Unreleased, which covers the time since the last tag, so a commit that undoes an earlier unreleased change removes its entry. Unreleased must be considered as a whole, not an append-only log. Once a release's section is dated, never edit its contents.
+
+† **In a project being built under README-Driven Development,** the user documentation is written ahead of the code, as its requirements. Everywhere else, it describes only what the software does today.
 
 ## Security
 

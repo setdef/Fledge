@@ -29,8 +29,7 @@ SPDX-License-Identifier = "CC0-1.0"
 # Bundler writes a lockfile, and its own settings, and gives neither a
 # place for a header; nor does Cargo its lockfile.
 [[annotations]]
-path = ['test/fixtures/my_cool_app/Gemfile.lock', 'test/fixtures/native_app/Gemfile.lock',
-  'test/fixtures/native_app/.bundle/config',
+path = ['test/fixtures/my_cool_app/Gemfile.lock',
   'test/fixtures/weave/Gemfile.lock',
   'test/fixtures/mobile_app/Gemfile.lock', 'test/fixtures/real_gems/Gemfile.lock',
   'test/fixtures/real_gems/.bundle/config', 'test/fixtures/native_phone/Gemfile.lock', 'test/fixtures/sdl_phone/Gemfile.lock',

@@ -69,8 +69,8 @@ class ContributorToolsTest < Minitest::Test
     downloads.each { |line| assert_match(/checksum = "sha256:\h{64}"/, line) }
   end
 
-  # bindgen, which rb-sys runs for a Rust gem such as native_app's
-  # ferro-idna, needs libclang, and a stock Linux computer has none. mise
+  # bindgen, which rb-sys runs for a Rust gem, needs libclang, and a
+  # stock Linux computer has none. mise
   # installs LLVM's there, from PyPI's libclang wheels, each by its
   # SHA-256.
   def test_mise_installs_libclang_for_bindgen_on_linux

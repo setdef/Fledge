@@ -120,7 +120,7 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
               test/fixtures/libui
           - leg: linux-arm64
             name: aarch64 Linux
@@ -131,7 +131,7 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
               test/fixtures/libui
           - leg: macos
             name: arm64 macOS
@@ -142,7 +142,7 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
               test/fixtures/libui test/fixtures/macos_iconv
           - leg: windows-x64
             name: x64 Windows
@@ -153,11 +153,11 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
           # Windows 11 on ARM64, with RubyInstaller's ARM64 Ruby. It builds
           # no my_cool_app, whose parity probe is that app without its
-          # native gem, ledger (Parity.gem_app); no native_app or
-          # rust_lengths, for want of Rust's aarch64-pc-windows-gnullvm
+          # native gem, ledger (Parity.gem_app); no rust_lengths, for want of
+          # Rust's aarch64-pc-windows-gnullvm
           # target; no macos_iconv, which is the Mac's; and no LibUI app, for
           # want of LibUI's library.
           - leg: windows-arm64
@@ -618,7 +618,7 @@ jobs:
       # process per CPU, each into a folder of its own
       # (tasks/parallel_runs.rb).
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
-        if: matrix.leg == 'windows-x64' && (contains(steps.plan.outputs.apps, 'test/fixtures/native_app') || contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths'))
+        if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths')
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}-x86_64-pc-windows-gnu
 

@@ -6,7 +6,7 @@
 # (test/workflow_installed_test.rb); fledge build, with no FLEDGE_RUNTIME_DIR and an empty
 # cache, downloads that version's runtime from the GitHub Release and
 # checks it against the release's SHA256SUMS, and compiles
-# test/fixtures/native_app's gems from source against that runtime alone; and
+# test/fixtures/my_cool_app's gems from source against that runtime alone; and
 # each app it builds is delivered, run as a person who has never installed
 # Ruby runs it (.github/scripts/deliver.sh, or deliver.ps1 on Windows). The
 # windowed app's installer, made with the runtime's own tools, is installed
@@ -60,10 +60,6 @@ permissions:
 defaults:
   run:
     shell: bash
-
-env:
-  # The Rust that compiles native_app's Rust gem, as in ci.yml.
-  RUST_TOOLCHAIN: "1.99.1"
 
 jobs:
   # The tag every other job installs: the one given, or on a scheduled
@@ -169,12 +165,12 @@ jobs:
           - os: windows-latest
             platform: x64-mingw-ucrt
           # Windows on ARM64, whose apps here need no gem
-          # compiled for it: no my_cool_app or native_app.
+          # compiled for it: no my_cool_app.
           - os: windows-11-arm
             platform: aarch64-mingw-ucrt
     steps:
       # Only what a developer would have of Fledge's repository: hello,
-      # my_cool_app, native_app, windowed_app, and the parity probe to
+      # my_cool_app, windowed_app, and the parity probe to
       # build, at the tag. Fledge itself comes from Bundler. Every
       # mise*.toml comes too, though only mise.toml's Ruby is installed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -184,7 +180,6 @@ jobs:
           sparse-checkout: |
             examples/hello
             test/fixtures/my_cool_app
-            test/fixtures/native_app
             test/fixtures/windowed_app
             test/fixtures/parity
             mise*.toml
@@ -222,14 +217,6 @@ jobs:
         if: runner.os == 'Windows'
         with:
           ruby-version: ${{ steps.pins.outputs.ruby }}
-
-      # native_app's Rust gem compiles on each platform for itself. A tag
-      # whose native_app leaves ferro-idna out on Windows (its Gemfile says
-      # why) compiles no Rust there, and the toolchain waits for its return.
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
-        if: matrix.platform != 'aarch64-mingw-ucrt'
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}${{ runner.os == 'Windows' && '-x86_64-pc-windows-gnu' || '' }}
 
       # The Ruby that fledge build compiles gems with is the runtime's, which
       # carries no RubyInstaller, so it looks for MSYS2 where MSYS2_PATH says
@@ -280,7 +267,7 @@ jobs:
       # from the release, checked against its SHA256SUMS.
       # hello in its own folder, whose Gemfile has Fledge; the others by
       # their paths from Fledge's own folder.
-      - name: Build hello, my_cool_app, windowed_app, and the parity probe with runtimes from the release
+      - name: Build hello, windowed_app, and the parity probe with runtimes from the release
         env:
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
@@ -293,8 +280,7 @@ jobs:
             exit 1
           }
           cd "$RUNNER_TEMP/project"
-          apps="test/fixtures/parity test/fixtures/my_cool_app test/fixtures/windowed_app"
-          [ "${{ matrix.platform }}" != aarch64-mingw-ucrt ] || apps="test/fixtures/parity test/fixtures/windowed_app"
+          apps="test/fixtures/parity test/fixtures/windowed_app"
           for app in $apps; do
             bundle exec fledge build -o "$RUNNER_TEMP/dist" "$GITHUB_WORKSPACE/$app" 2>> "$RUNNER_TEMP/build.err" || {
               cat "$RUNNER_TEMP/build.err"
@@ -309,23 +295,21 @@ jobs:
 
       # Compiling a gem needs nothing but the runtime, which the
       # step before downloaded into the same cache, so this step downloads
-      # nothing of Fledge's.
-      - name: Build native_app from source with the release's runtime alone
+      # nothing of Fledge's: my_cool_app's ledger compiles from source,
+      # with the C library it carries.
+      - name: Build my_cool_app from source with the release's runtime alone
         if: matrix.platform != 'aarch64-mingw-ucrt'
         run: |
           unset FLEDGE_RUNTIME_DIR
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
           cd "$RUNNER_TEMP/project"
-          bundle exec fledge build -o "$RUNNER_TEMP/dist" "$GITHUB_WORKSPACE/test/fixtures/native_app" 2> "$RUNNER_TEMP/native.err" ||
-            { cat "$RUNNER_TEMP/native.err"; exit 1; }
-          cat "$RUNNER_TEMP/native.err"
-          if grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/native.err"; then
-            echo "::error::Compiling native_app's gems downloaded a file beside the runtime the step before downloaded"
+          bundle exec fledge build -o "$RUNNER_TEMP/dist" "$GITHUB_WORKSPACE/test/fixtures/my_cool_app" 2> "$RUNNER_TEMP/compiled.err" ||
+            { cat "$RUNNER_TEMP/compiled.err"; exit 1; }
+          cat "$RUNNER_TEMP/compiled.err"
+          if grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/compiled.err"; then
+            echo "::error::Compiling my_cool_app's gems downloaded a file beside the runtime the step before downloaded"
             exit 1
           fi
-          cd "$GITHUB_WORKSPACE/test/fixtures/native_app"
-          bundle install
-          bundle exec ruby main.rb | tee "$RUNNER_TEMP/native_app.expected"
 
       # What my_cool_app prints as its developer runs it, which the built
       # app must print too.
@@ -343,8 +327,6 @@ jobs:
             "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "Hello from Ruby 4.1.0 on $(.github/scripts/ruby-platform.sh ${{ matrix.platform }})"
           .github/scripts/deliver.sh "$RUNNER_TEMP/dist/MyCoolApp-${{ matrix.platform }}.tar.gz" \
             "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "$(cat "$RUNNER_TEMP/my_cool_app.expected")"
-          .github/scripts/deliver.sh "$RUNNER_TEMP/dist/NativeApp-${{ matrix.platform }}.tar.gz" \
-            "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "$(cat "$RUNNER_TEMP/native_app.expected")"
 
       # The windowed app.
       - name: Install desktop-file-validate
@@ -396,15 +378,6 @@ jobs:
           -Archive "$env:RUNNER_TEMP/dist/MyCoolApp-x64-mingw-ucrt.zip"
           -Probe "$env:RUNNER_TEMP/dist/Parity-x64-mingw-ucrt.zip" -Platform x64-mingw-ucrt
           -Expected (Get-Content -LiteralPath "$env:RUNNER_TEMP/my_cool_app.expected" -Raw).TrimEnd()
-
-      - name: Run NativeApp.exe as someone with no Ruby would
-        if: matrix.platform == 'x64-mingw-ucrt'
-        shell: pwsh
-        run: >-
-          pwsh -NoProfile -File .github/scripts/deliver.ps1
-          -Archive "$env:RUNNER_TEMP/dist/NativeApp-x64-mingw-ucrt.zip"
-          -Probe "$env:RUNNER_TEMP/dist/Parity-x64-mingw-ucrt.zip" -Platform x64-mingw-ucrt
-          -Expected (Get-Content -LiteralPath "$env:RUNNER_TEMP/native_app.expected" -Raw).TrimEnd()
 
   # musl Linux from the tag: in Alpine with Ruby, as a developer
   # on Alpine installs Fledge, with Bundler, from the tag, fledge build

@@ -1880,10 +1880,10 @@ jobs:
   # rb_len_t, Windows on x64 included.
   # test/fixtures/real_gems: the gems real apps lock, from a credentialed
   # mirror, a folder outside the project, a path gem with an extension, git
-  # with a submodule, and an optional group. The Mac and Windows build
-  # test/fixtures/nokogiri_app too, nokogiri from
-  # source: with macOS's own iconv on the Mac, and with GNU libiconv
-  # linked in on Windows, which ships as any gem's compiled code does. Each
+  # with a submodule, and an optional group. The Mac builds
+  # test/fixtures/nokogiri_app too, nokogiri from source with macOS's
+  # iconv; x64 Windows' build of it, with GNU libiconv linked in, is
+  # quarantined (the step's comment says why). Each
   # records what bundle exec prints, which the built app must print too. And the
   # LibUI probe (test/fixtures/libui), a window from LibUI's precompiled gem, on
   # macOS and glibc Linux for Delivery, and on x64 Windows, where the app
@@ -2195,8 +2195,17 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      # Quarantined on x64-mingw-ucrt (setdef/Fledge#317): there
+      # nokogiri's extconf.rb downloads GNU libiconv while the step runs,
+      # from ftpmirror.gnu.org, which redirects to a mirror whose server
+      # sends its certificate without the intermediate one, so OpenSSL
+      # can't verify it. Once that archive is fetched by its checksum
+      # before the step (setdef/Fledge#315), build nokogiri_app here on
+      # x64-mingw-ucrt again, run it in "Run the examples with bundle
+      # exec", and have Delivery run NokogiriApp.exe with deliver.ps1, as
+      # it runs NativeApp.exe.
       - name: Build nokogiri_app from source for ${{ matrix.platform }}
-        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'arm64-darwin' || matrix.platform == 'x64-mingw-ucrt')
+        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'arm64-darwin')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -2261,7 +2270,7 @@ jobs:
           (cd test/fixtures/bundled_with && bundle install)
           (cd test/fixtures/bundled_with && bundle exec ruby exe/bundled_with) | tee dist/bundled_with.expected
           apps=test/fixtures/native_app
-          case "${{ matrix.platform }}" in arm64-darwin | x64-mingw-ucrt) apps="test/fixtures/native_app test/fixtures/nokogiri_app" ;; esac
+          case "${{ matrix.platform }}" in arm64-darwin) apps="test/fixtures/native_app test/fixtures/nokogiri_app" ;; esac
           for app in $apps; do
             (cd "$app" && bundle install)
             (cd "$app" && bundle exec ruby main.rb) | tee "dist/$(basename "$app").expected"
@@ -2827,15 +2836,6 @@ jobs:
           -Archive "$env:RUNNER_TEMP/delivered/RealGems-${{ matrix.platform }}.zip"
           -Probe "$env:RUNNER_TEMP/delivered/ParityBundle-${{ matrix.platform }}.zip" -Platform ${{ matrix.platform }}
           -Expected (Get-Content -LiteralPath "$env:RUNNER_TEMP/delivered/real_gems.expected" -Raw).TrimEnd()
-
-      - name: Run NokogiriApp.exe as someone with no Ruby would
-        if: needs.changes.outputs.proven != 'true' && (matrix.platform == 'x64-mingw-ucrt')
-        shell: pwsh
-        run: >-
-          pwsh -NoProfile -File .github/scripts/deliver.ps1
-          -Archive "$env:RUNNER_TEMP/delivered/NokogiriApp-x64-mingw-ucrt.zip"
-          -Probe "$env:RUNNER_TEMP/delivered/ParityBundle-x64-mingw-ucrt.zip" -Platform x64-mingw-ucrt
-          -Expected (Get-Content -LiteralPath "$env:RUNNER_TEMP/delivered/nokogiri_app.expected" -Raw).TrimEnd()
 
       # The run can no longer release once a step fails (Cutter releases
       # only a run whose every job passed), so the first failure cancels

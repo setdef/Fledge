@@ -139,8 +139,7 @@ class BuiltAppTest < Minitest::Test
     skip "deliver-console.ps1 checks Windows' console in CI" if @platform.windows?
 
     Dir.mktmpdir do |dir|
-      out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes }, RbConfig.ruby, "-I", LIB, EXE, "build",
-        "-o", dir, CONSOLE)
+      out, err, status = fledge("build", "-o", dir, CONSOLE)
       assert_predicate status, :success?, err
 
       [[out.lines.first.to_s.chomp], ["--reference", RbConfig.ruby, File.join(CONSOLE, "main.rb")]].each do |arguments|
@@ -313,12 +312,11 @@ class BuiltAppTest < Minitest::Test
       File.write(File.join(game, "main.rb"), "require \"greeter\"\nputs Greeter.hi(File.basename(__dir__))\n")
       File.write(File.join(game, "fledge.kdl"), "name \"Game\"\n")
 
-      env = { "FLEDGE_RUNTIME_DIR" => @runtimes }
-      out, err, status = Open3.capture3(env, RbConfig.ruby, "-I", LIB, EXE, "build", "-o", File.join(dir, "players"), player)
+      out, err, status = fledge("build", "-o", File.join(dir, "players"), player)
       assert_predicate status, :success?, err
       from = File.join(dir, "players", "Player-#{@platform}")
       place = File.join(dir, "My Games", "Ünïcödé 日本")
-      out, err, status = Open3.capture3(env, RbConfig.ruby, "-I", LIB, EXE, "build", "--from", from, "-o", place, game)
+      out, err, status = fledge("build", "--from", from, "-o", place, game)
       assert_equal [true, ""], [status.success?, but_unchecked(err)]
       assert_equal "#{File.join(place, "Game-#{@platform}#{@platform.archive_extension}")}\n", out
 
@@ -1256,8 +1254,7 @@ class BuiltAppTest < Minitest::Test
   # Builds +source+ signed with +identity+ into DIR/dist, and returns the
   # paths fledge build printed: the archive, and any installer.
   def signed_build(dir, source, identity)
-    out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes }, RbConfig.ruby, "-I", LIB, EXE, "build",
-      "--sign", identity, "-o", File.join(dir, "dist"), source)
+    out, err, status = fledge("build", "--sign", identity, "-o", File.join(dir, "dist"), source)
     assert_predicate status, :success?, err
     out.lines.map { |line| File.expand_path(line.chomp, Dir.pwd) }
   end
@@ -1379,8 +1376,7 @@ class BuiltAppTest < Minitest::Test
   # profile +profile+ into DIR/dist, and returns the paths fledge build
   # printed.
   def notarized_build(dir, source, identity, profile: "fledge-test")
-    out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes }, RbConfig.ruby, "-I", LIB, EXE, "build",
-      "--sign", identity, "--notarize", profile, "-o", File.join(dir, "dist"), source)
+    out, err, status = fledge("build", "--sign", identity, "--notarize", profile, "-o", File.join(dir, "dist"), source)
     assert_predicate status, :success?, err
     out.lines.map { |line| File.expand_path(line.chomp, Dir.pwd) }
   end
@@ -1507,9 +1503,16 @@ class BuiltAppTest < Minitest::Test
   end
 
   def build_into(out_dir, source)
-    out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes }, RbConfig.ruby, "-I", LIB, EXE, "build", "-o", out_dir, source)
+    out, err, status = fledge("build", "-o", out_dir, source)
     assert_predicate status, :success?, err
     out.lines.map { |line| File.expand_path(line.chomp, Dir.pwd) }
+  end
+
+  # Runs the fledge executable of this checkout with the arguments given,
+  # as a person would, with this computer's runtime, and returns what it
+  # wrote on standard output and standard error, and its status.
+  def fledge(*)
+    Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes }, RbConfig.ruby, "-I", LIB, EXE, *)
   end
 
   # Windows' own Expand-Archive for a .zip, as a person on Windows has

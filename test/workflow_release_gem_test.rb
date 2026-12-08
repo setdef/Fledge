@@ -16,7 +16,7 @@ class WorkflowReleaseGemTest < Minitest::Test
       run = job.fetch("steps").map { |step| step["run"].to_s }.find { |each| each.include?("gem build fledge.gemspec") }
 
       refute_nil run
-      assert_match(%r{ruby tasks/release_files\.rb .*\\\n\s+"\$RUNNER_TEMP/fledge-\$(VERSION|version)\.gem"}, run)
+      assert_match(%r{ruby tasks/release_files\.rb "\$RUNNER_TEMP/runtimes" "\$RUNNER_TEMP/fledge-\$(VERSION|version)\.gem"}, run)
     end
   end
 

@@ -103,8 +103,7 @@ class WorkflowCachesTest < Minitest::Test
   # and saved under that prefix and the digest of their names and records, which the
   # script prints, only when that is not the key restored: in ci.yml's
   # Runtime jobs (the Mac's, the others', and the phones', whose Android
-  # leg restores nothing), and in runtime-proof.yml's, which builds
-  # x86_64-linux's in the same image and so shares its set.
+  # leg restores nothing).
   def test_built_rubies_are_restored_by_prefix_and_saved_under_what_they_are
     jobs = workflows.flat_map do |name, workflow|
       workflow.fetch("jobs").filter_map do |id, job|
@@ -113,7 +112,7 @@ class WorkflowCachesTest < Minitest::Test
       end
     end
 
-    assert_equal 5, jobs.size, jobs.map(&:first).inspect
+    assert_equal 4, jobs.size, jobs.map(&:first).inspect
     jobs.each do |where, (restore, save), job|
       prefix = restore.dig("with", "key")
 
@@ -148,19 +147,14 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
-  # When each workflow's job keys and saves the Rubies it kept: whenever
-  # the job was not canceled, on trunk, with something kept and not the
-  # set restored; ci.yml's only where its restore step ran.
+  # When ci.yml's jobs key and save the Rubies they kept: where their
+  # restore step ran and the job was not canceled, on trunk, with
+  # something kept and not the set restored.
   RUBIES_CONDITIONS = {
     "ci.yml" => [
       "${{ !cancelled() && steps.rubies.outcome == 'success' }}",
       "${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && " \
         "steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.platform, steps.rubies-key.outputs.files) }}",
-    ],
-    "runtime-proof.yml" => [
-      "${{ !cancelled() }}",
-      "${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && " \
-        "steps.rubies.outputs.cache-matched-key != format('built-rubies-x86_64-linux-files-{0}', steps.rubies-key.outputs.files) }}",
     ],
   }.freeze
 
@@ -186,11 +180,15 @@ class WorkflowCachesTest < Minitest::Test
     saves.each { |where, step| assert_includes step["if"].to_s, ON_TRUNK, "#{where} saves a cache on a branch trunk cannot read it from" }
   end
 
-  def test_mise_action_saves_its_cache_only_on_trunk
-    mises = workflow_steps.select { |_, step| step["uses"].to_s.start_with?("jdx/mise-action@") && step.dig("with", "cache").to_s != "false" }
+  # mise's own cache keeps an entry for each set of tools a job installs,
+  # which held 5.35 of the repository's 10 GiB of Actions caches and
+  # evicted the entries jobs need (issue 304), so no step reads or writes
+  # it.
+  def test_no_mise_action_step_uses_its_cache
+    mises = workflow_steps.select { |_, step| step["uses"].to_s.start_with?("jdx/mise-action@") }
 
     assert_operator mises.size, :>=, 30
-    mises.each { |where, step| assert_equal "${{ #{ON_TRUNK} }}", step.dig("with", "cache_save"), "#{where} saves mise's tools on a branch trunk cannot read them from" }
+    mises.each { |where, step| assert_equal false, step.dig("with", "cache"), "#{where} uses mise's cache" }
   end
 
   private def workflow_steps

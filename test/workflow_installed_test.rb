@@ -137,11 +137,17 @@ class WorkflowInstalledTest < Minitest::Test
     forms = text.scan(/\$\{\{([^}]*inputs\.commit[^}]*)\}\}/).flatten.map(&:strip).uniq
 
     refute_empty forms
-    assert_empty forms - ["inputs.commit || inputs.tag", "inputs.commit", "!inputs.commit"], "a form of inputs.commit the tag's run may not reduce to its old self"
+    known = [
+      "inputs.commit || needs.tag.outputs.tag",
+      "inputs.commit",
+      "!inputs.commit",
+      "needs.tag.outputs.run == 'true' && !inputs.commit",
+    ]
+    assert_empty forms - known, "a form of inputs.commit the tag's run may not reduce to its old self"
     workflow.fetch("jobs").each do |name, job|
       (job["steps"] || []).each do |step|
         ref = step.dig("with", "ref")
-        assert_includes [nil, "${{ inputs.commit || inputs.tag }}"], ref, "#{name} checks out #{ref}" if step["uses"].to_s.start_with?("actions/checkout@")
+        assert_includes [nil, "${{ inputs.commit || needs.tag.outputs.tag }}"], ref, "#{name} checks out #{ref}" if step["uses"].to_s.start_with?("actions/checkout@")
         commit = step.dig("env", "COMMIT")
         assert_includes [nil, "${{ inputs.commit }}"], commit, "#{name}'s COMMIT is #{commit}"
         step["run"].to_s.lines.grep(/COMMIT/).each do |line|
@@ -158,7 +164,7 @@ class WorkflowInstalledTest < Minitest::Test
       assert_includes step, %(GEMFILE\n  [ -z "$COMMIT" ] || { sed "s|tag: \\"$TAG\\"|ref: \\"$COMMIT\\"|" "$folder/Gemfile" > "$folder/Gemfile.commit" && ) +
         %(mv "$folder/Gemfile.commit" "$folder/Gemfile"; }\n), "#{job} installs no commit"
     end
-    assert_equal "${{ !inputs.commit }}", workflow.dig("jobs", "package-managers", "if"), "the recipes' job, which installs the tag, runs with a commit"
+    assert_equal "${{ needs.tag.outputs.run == 'true' && !inputs.commit }}", workflow.dig("jobs", "package-managers", "if"), "the recipes' job, which installs the tag, runs with a commit"
   end
 
   # Served from a mirror, the runtime's download names the mirror, and

@@ -6,8 +6,7 @@ require "yaml"
 # How CI's runs queue: a push to trunk never
 # cancels a run in progress there, a release or pin commit's run waits
 # behind no other run and no push replaces it, and the fast tier runs
-# on every push to trunk and judges each alone, its macOS leg in a
-# workflow of its own.
+# on every push to trunk and judges each alone.
 class WorkflowConcurrencyTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -15,9 +14,9 @@ class WorkflowConcurrencyTest < Minitest::Test
   # names trunk as the repository's default branch.
   BRANCHES_ONLY = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}"
 
-  # The fast tier's workflows: the lint and the Linux and Windows unit
-  # tests, and the macOS unit tests.
-  FAST_TIER = %w[fast.yml fast-macos.yml].freeze
+  # The fast tier's workflow: the lint and the Linux and Windows unit
+  # tests.
+  FAST_TIER = %w[fast.yml].freeze
 
   # The part of ci.yml's group that names a group for the commit of a
   # dispatched run, or of an attempt after the first, on trunk.
@@ -71,16 +70,12 @@ class WorkflowConcurrencyTest < Minitest::Test
     end
   end
 
-  # The macOS leg is a workflow of its own, so its wait for a macOS
-  # runner never holds the verdict of the lint, the package check, and
-  # the Linux and Windows unit tests. The package check is the one check
-  # of the tier that loads Fledge as an installed gem.
-  def test_fast_tier_runs_the_lint_the_package_check_and_the_unit_tests_on_linux_and_windows_and_macos_alone
+  # The package check is the one check of the tier that loads Fledge as
+  # an installed gem.
+  def test_fast_tier_runs_the_lint_the_package_check_and_the_unit_tests_on_linux_and_windows
     assert_equal %w[ubuntu-24.04 windows-latest], runners("fast.yml").uniq.sort
     assert_includes commands("fast.yml"), "bundle exec rake lint steep package:check"
     assert_equal 2, commands("fast.yml").count("bundle exec rake test")
-    assert_equal %w[macos-26], runners("fast-macos.yml")
-    assert_equal ["bundle exec rake test"], commands("fast-macos.yml").grep(/\Abundle exec rake/)
   end
 
   private def runners(name)

@@ -164,4 +164,45 @@ class MobileIOSArchiveTest < Minitest::Test
       assert_equal %w[fledge/lib/ext.bundle fledge/lib/fat.so], MobileParity::IOSArchive.mach_o_files(dir, except: "Exe")
     end
   end
+
+  # The examples embed the same frameworks' binaries byte for byte, so
+  # the tools that check a binary run once for each distinct one: here
+  # two copies of one binary in two apps' archives, then a third binary.
+  def test_each_distinct_binary_is_checked_once
+    Dir.mktmpdir do |dir|
+      copies = %w[a b].map { |name| File.join(dir, name).tap { |path| File.binwrite(path, "the same bytes #{dir}") } }
+      other = File.join(dir, "c").tap { |path| File.binwrite(path, "other bytes #{dir}") }
+      archives = Array.new(2) { tool_counting(MobileParity::IOSArchive.allocate) }
+
+      archives.zip(copies).each { |archive, path| archive.__send__(:executable_problems, path) }
+      assert_equal 4, archives.sum(&:runs), "lipo, vtool, and otool twice, for one distinct binary"
+
+      archives.first.__send__(:executable_problems, other)
+      assert_equal 8, archives.sum(&:runs)
+    end
+  end
+
+  # The privacy check reads each distinct binary's imports once, too.
+  def test_each_distinct_binary_s_imports_are_read_once
+    Dir.mktmpdir do |dir|
+      copies = %w[a b].map { |name| File.join(dir, name).tap { |path| File.binwrite(path, "imports #{dir}") } }
+      checks = Array.new(2) { tool_counting(MobileParity::IOS.allocate) }
+
+      results = checks.zip(copies).map { |check, path| check.__send__(:imported_symbols, path) }
+      assert_equal [%w[stat], %w[stat]], results
+      assert_equal 1, checks.sum(&:runs)
+    end
+  end
+
+  # +object+, whose tools answer with nothing wrong and count their runs.
+  private def tool_counting(object)
+    object.instance_variable_set(:@runs, 0)
+    object.define_singleton_method(:runs) { @runs }
+    object.define_singleton_method(:ruby_dynamic?) { false }
+    object.define_singleton_method(:capture) do |*command|
+      @runs += 1
+      { "lipo" => "arm64\n", "vtool" => "platform IOS\nminos 15.0\n", "nm" => "_stat\n" }.fetch(command[1], "header\n")
+    end
+    object
+  end
 end

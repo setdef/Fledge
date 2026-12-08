@@ -9,7 +9,7 @@
 #
 # Only trunk's own runs, not a pull request's: on any other branch a run
 # queued again would cancel the newer run in progress there (concurrency
-# in ci.yml, fast.yml, and fast-macos.yml), but for the proofs of pin
+# in ci.yml and fast.yml), but for the proofs of pin
 # moves, which .github/scripts/pin-prove.sh asks for itself. The trigger below sends no
 # other, and tasks/runnerless_runs.rb leaves any other it is given by
 # hand. A run is run again at most twice (RunnerlessRuns::ATTEMPTS).
@@ -22,7 +22,7 @@ name: Runnerless jobs
 
 on:
   workflow_run:
-    workflows: [CI, Fast, "Fast (macOS)", ruby/spec]
+    workflows: [CI, Fast, ruby/spec]
     types: [completed]
     branches: [trunk]
   workflow_dispatch:
@@ -75,7 +75,7 @@ jobs:
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 

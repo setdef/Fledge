@@ -80,10 +80,4 @@ class WorkflowRubyMasterTest < Minitest::Test
 
     assert_equal ["read"], others.uniq
   end
-
-  # The commit is the repository activity a schedule needs, so the
-  # workflow has no keepalive job (test/workflow_keepalive_test.rb).
-  def test_the_workflow_asks_nobody_to_keep_it_enabled
-    refute_includes workflow.fetch("jobs").keys, "keepalive"
-  end
 end

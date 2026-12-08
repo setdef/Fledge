@@ -2,42 +2,35 @@
 
 require "fileutils"
 require_relative "runtime_builder"
-require_relative "release_examples"
 
 # The files a release of Fledge publishes, gathered from the CI run of the
 # commit it releases into one folder: every runtime asset that run built,
-# every example app it built and delivered, and the gem built from the
-# commit. ci.yml's release-files job gathers them, and uploads the folder
-# as the artifact that Cutter's release job publishes, with a SHA256SUMS
-# that Cutter writes over all of them.
+# and the gem built from the commit. No example app is among them: a
+# developer builds an example from its source. ci.yml's release-files job
+# gathers them, and uploads the folder as the artifact that Cutter's
+# release job publishes, with a SHA256SUMS that Cutter writes over all of
+# them.
 #
-#   ruby tasks/release_files.rb RUNTIMES EXAMPLES GEM OUT
+#   ruby tasks/release_files.rb RUNTIMES GEM OUT
 #
 # Nothing is gathered unless the runtimes are exactly the ones this
-# commit's Fledge downloads (RuntimeBuilder.release_assets), the examples
-# exactly the ones ReleaseExamples names, and the gem this version's, so
-# that a platform whose job uploaded nothing, or a stray file, stops the
-# release before anything is published.
+# commit's Fledge downloads (RuntimeBuilder.release_assets) and the gem
+# this version's, so that a platform whose job uploaded nothing, or a
+# stray file, stops the release before anything is published.
 module ReleaseFiles
   # The files found are not exactly the ones a release publishes.
   class Mismatch < StandardError; end
 
-  # Moves the files of a release of +version+ from the folders +runtimes+
-  # and +examples+, and the file +gem+, into the folder +to+, and returns
-  # their names, sorted. Raises Mismatch, and moves nothing, unless each
-  # is exactly what the release publishes.
-  def self.gather(runtimes:, examples:, gem:, to:, version: Fledge::VERSION, root: ReleaseExamples::ROOT)
+  # Moves the files of a release of +version+ from the folder +runtimes+
+  # and the file +gem+ into the folder +to+, and returns their names,
+  # sorted. Raises Mismatch, and moves nothing, unless each is exactly
+  # what the release publishes.
+  def self.gather(runtimes:, gem:, to:, version: Fledge::VERSION)
     exactly("runtimes", Dir.children(runtimes), RuntimeBuilder.release_assets(version:))
-    begin
-      ReleaseExamples.check(examples, version:, root:)
-    rescue ReleaseExamples::Mismatch => e
-      raise Mismatch, e.message
-    end
     raise Mismatch, "#{gem} is not fledge-#{version}.gem" unless File.basename(gem) == "fledge-#{version}.gem"
 
     FileUtils.mkdir_p(to)
-    sources = Dir.children(runtimes).map { |name| File.join(runtimes, name) } +
-      Dir.children(examples).map { |name| File.join(examples, name) } + [gem]
+    sources = Dir.children(runtimes).map { |name| File.join(runtimes, name) } + [gem]
     sources.each { |path| FileUtils.mv(path, File.join(to, File.basename(path))) }
     Dir.children(to).sort
   end
@@ -54,10 +47,10 @@ module ReleaseFiles
 end
 
 if $PROGRAM_NAME == __FILE__
-  runtimes, examples, gem, out = ARGV
-  abort "usage: ruby tasks/release_files.rb RUNTIMES EXAMPLES GEM OUT" unless out
+  runtimes, gem, out = ARGV
+  abort "usage: ruby tasks/release_files.rb RUNTIMES GEM OUT" unless out
   begin
-    puts ReleaseFiles.gather(runtimes:, examples:, gem:, to: out)
+    puts ReleaseFiles.gather(runtimes:, gem:, to: out)
   rescue ReleaseFiles::Mismatch => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end

@@ -83,6 +83,8 @@ on:
 
 permissions:
   contents: read
+  # Canceling the run when a job's step fails (each job's last step).
+  actions: write
 
 # A run on a branch, a pull request's or one started by hand, cancels
 # that branch's run in progress. A push to
@@ -97,7 +99,7 @@ permissions:
 # failed job run again joins its run's group anew, and in trunk's
 # shared group the next push replaced it while it waited, so a red run
 # on trunk could never be put right while agents pushed (issue 75).
-# fast.yml and fast-macos.yml judge every push alone.
+# fast.yml judges every push alone.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{
@@ -125,6 +127,11 @@ env:
   # or platform, or a folder Fledge did not build (Fledge::BuiltApp).
   FROM_REFUSES_A_BAD_APP_WITH: "1"
 
+# Each job's timeout-minutes is half again the longest it ran in trunk's
+# runs of the 30 days to 2026-12-07, rounded up to five minutes, and at
+# least five more than its longest step's own limit, so that a job that
+# hangs frees its runner soon after a slow run would have ended; a job
+# with fewer than 20 runs then keeps the limit it had.
 jobs:
   gate:
     name: Gate
@@ -143,7 +150,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
 
       # Bundler keeps its files outside the checkout, where RuboCop and
@@ -212,6 +219,21 @@ jobs:
             exit 1
           fi
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # What kind of commit this is, from the commit alone, whether its run has
   # nothing new to prove, and the images the jobs whose container one is
   # run in.
@@ -221,10 +243,12 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      # Finding the parent's run, for a version commit.
-      actions: read
+      # Finding the parent's run, for a version commit, and canceling
+      # the run when a step fails.
+      actions: write
     outputs:
       release: ${{ steps.kind.outputs.release }}
+      ruby_moved: ${{ steps.ruby.outputs.ruby_moved }}
       proven: ${{ steps.proven.outputs.proven }}
       images: ${{ steps.images.outputs.images }}
     steps:
@@ -256,6 +280,30 @@ jobs:
           echo "Release commit: $release"
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
+      # Whether the push moves the Ruby Fledge releases with: a url of
+      # runtime/sources.yml that names a snapshot of Ruby's master, a
+      # RubyInstaller head build, or a release from ruby-lang.org, changed
+      # by any commit the push brought (from the commit before it, which a
+      # shallow checkout fetches here, or the parent, when the push has no
+      # commit before it). ruby/spec then runs on every platform.
+      - name: Tell whether this push moves the Ruby Fledge releases with
+        id: ruby
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          moved=false
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base=HEAD~1
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] && git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null; then
+              base=$BEFORE
+            fi
+            if git diff "$base" HEAD -- runtime/sources.yml | grep -q -E '^[-+][[:space:]]*url: .*(snapshot-master|rubyinstaller-head|ruby-lang\.org/pub/ruby/)'; then
+              moved=true
+            fi
+          fi
+          echo "Moves Ruby: $moved"
+          echo "ruby_moved=$moved" >> "$GITHUB_OUTPUT"
+
       # A step of the two that follows that fails leaves `proven` unset,
       # which every job reads as a run to do in full, and no job waits on
       # a failure here.
@@ -263,7 +311,7 @@ jobs:
         if: steps.kind.outputs.release == 'true'
         continue-on-error: true
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -289,6 +337,21 @@ jobs:
           echo "Proven: $proven"
           echo "proven=$proven" >> "$GITHUB_OUTPUT"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # One runtime per platform (rake runtime): the launcher compiled with
   # warnings as errors and the compiler's static analyzer, the pinned
   # Ruby's standard library pruned beside it (rv-ruby's on macOS,
@@ -301,7 +364,7 @@ jobs:
   runtime:
     name: Runtime (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -325,7 +388,7 @@ jobs:
       # only Ruby, and no bundle.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -443,6 +506,21 @@ jobs:
           path: ~/.cache/fledge/rubies
           key: built-rubies-${{ matrix.platform }}-files-${{ steps.rubies-key.outputs.files }}
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The Mac's runtime has a job of its own, with the other runtimes' steps,
   # so that the Mac's jobs, the scarcest runners, start when it is built and
   # not when the slowest Linux runner has built the last of the others
@@ -450,7 +528,7 @@ jobs:
   runtime-arm64-darwin:
     name: Runtime (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -468,7 +546,7 @@ jobs:
   runtime-musl:
     name: Runtime (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -531,6 +609,21 @@ jobs:
           path: tmp/runtime/${{ matrix.platform }}/logs
           retention-days: 14
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # What the Gradle builds below resolve, fetched once for each system
   # and each input that decides it (gradle-dependencies.yml), so that
   # none of them asks Maven Central or Google's repository for a file: those
@@ -541,7 +634,6 @@ jobs:
     name: Gradle dependencies
     permissions:
       contents: read
-      # Only for gradle-dependencies.yml's keepalive job, as ruby-spec's.
       actions: write
     uses: ./.github/workflows/gradle-dependencies.yml
 
@@ -556,7 +648,7 @@ jobs:
   runtime-mobile-ios:
     name: Runtime (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -571,7 +663,7 @@ jobs:
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ${{ matrix.mise }}
 
@@ -656,6 +748,21 @@ jobs:
           path: tmp/runtime/${{ matrix.platform }}/logs
           retention-days: 14
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The Android runtime has a job of its own, with the iOS job's steps.
   # A job's needs cannot name one leg of a matrix, so as a leg beside the
   # iOS runtime it held back every job that needs only it (the emulators'
@@ -703,7 +810,7 @@ jobs:
   mobile-apps-ios:
     name: Mobile apps (iOS Simulator, iPhone and iPad)
     needs: [changes, runtime-arm64-darwin, runtime-mobile-ios]
-    runs-on: macos-26
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || 'macos-26' }}
     # The long step has a limit of its own, so that a slow runner cancels
     # the step, which the run's annotation names, and not the job at some
     # step's middle; the job's limit is the step's with the setup's, as a
@@ -713,19 +820,22 @@ jobs:
     # the ten apps' 99 frameworks each adds about 4 minutes to that.
     # test/fixtures/sdl_phone adds about 4.5 minutes on a build node, and
     # the first build of SDL3, which the cache below keeps, 2 to 3.5 more.
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.proven != 'true'
         with:
           persist-credentials: false
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        if: needs.changes.outputs.proven != 'true'
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby rust http:cmake
 
       - name: Select the pinned Xcode
+        if: needs.changes.outputs.proven != 'true'
         run: |
           xcode=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcode")')
           sudo xcode-select -s "/Applications/Xcode_$xcode.app"
@@ -734,6 +844,7 @@ jobs:
 
       # The pinned downloads, as the runtime jobs keep theirs.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.proven != 'true'
         id: downloads
         with:
           path: ~/.cache/fledge/downloads
@@ -742,12 +853,14 @@ jobs:
       # XcodeGen writes each app's Xcode project in fledge ios project, as a
       # developer installs it; pinned by SHA-256.
       - name: Install XcodeGen
+        if: needs.changes.outputs.proven != 'true'
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
           unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
           echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.changes.outputs.proven != 'true'
         with:
           name: runtime-ios
           path: ${{ runner.temp }}/runtimes
@@ -755,6 +868,7 @@ jobs:
       # The runtime of this Mac, whose Ruby runs mkmf to compile a gem's
       # extension for the phone.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.changes.outputs.proven != 'true'
         with:
           name: runtime-arm64-darwin
           path: ${{ runner.temp }}/runtimes
@@ -783,6 +897,7 @@ jobs:
       # without its development group's: the steps below run fledge, and
       # the tasks that read a project, under bundle exec.
       - name: Install Fledge's gems
+        if: needs.changes.outputs.proven != 'true'
         run: |
           bundle config set --local without development
           bundle install
@@ -791,12 +906,6 @@ jobs:
         name: Build the apps with fledge ios project, and run them in the iOS Simulator
         timeout-minutes: 65
         run: bundle exec ruby tasks/mobile_parity.rb ios "$RUNNER_TEMP/runtimes"
-
-      # A proven run publishes the projects the check would have built, and
-      # builds and runs none of them.
-      - name: Write the examples' Xcode projects with fledge ios project
-        if: needs.changes.outputs.proven == 'true'
-        run: bundle exec ruby tasks/mobile_parity.rb ios-projects "$RUNNER_TEMP/runtimes"
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: needs.changes.outputs.proven != 'true' && (github.ref == 'refs/heads/trunk' && steps.sdl3.outputs.cache-hit != 'true')
@@ -807,25 +916,13 @@ jobs:
             tmp/sdl3/ios/build.sh.sha256
           key: ${{ steps.sdl3.outputs.cache-primary-key }}
 
-      # The Xcode projects fledge ios project wrote for the examples, which
-      # the step above built, archived, and ran in the Simulator, archived
-      # for a developer's signing team.
-      - name: Stage the examples' Xcode projects for a release
-        run: bundle exec ruby tasks/release_examples.rb stage-ios tmp/mobile-parity/ios/projects release-examples
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: example-ios
-          path: release-examples
-          if-no-files-found: error
-          retention-days: 90
-
       - name: Key the downloads by the files they hold
+        if: needs.changes.outputs.proven != 'true'
         id: downloads-key
         run: ruby .github/scripts/download_cache_key.rb
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('mobile-parity-downloads-ios-files-{0}', steps.downloads-key.outputs.files)
+        if: needs.changes.outputs.proven != 'true' && (github.ref == 'refs/heads/trunk' && steps.downloads-key.outputs.files != '' && steps.downloads.outputs.cache-matched-key != format('mobile-parity-downloads-ios-files-{0}', steps.downloads-key.outputs.files))
         with:
           path: ~/.cache/fledge/downloads
           key: mobile-parity-downloads-ios-files-${{ steps.downloads-key.outputs.files }}
@@ -839,6 +936,21 @@ jobs:
             tmp/mobile-parity/ios/*.log
             tmp/mobile-parity/ios/*.ips
           retention-days: 3
+
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   # The iOS integration tests, in jobs of their own beside the apps', so
   # that the apps and the tests, each about a quarter of an hour or more
@@ -871,7 +983,7 @@ jobs:
     # step took; the step's limit is 25, and the job's that with the
     # setup's, as a backstop. test/workflow_ios_legs_test.rb keeps the
     # legs a partition of the files the one job ran.
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -893,7 +1005,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby rust http:cmake
 
@@ -936,8 +1048,8 @@ jobs:
           name: runtime-arm64-darwin
           path: ${{ runner.temp }}/runtimes
 
-      # The tests' own gems, from the cache fast-macos.yml's Unit tests
-      # save under the same key, of the same Ruby on the same image,
+      # The tests' own gems, from the cache the Test (arm64-darwin) job
+      # saves under the same key, of the same Ruby on the same image,
       # macos-26. This job only restores it.
       - if: needs.changes.outputs.proven != 'true'
         name: Place Bundler outside the checkout
@@ -981,6 +1093,21 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: mobile-parity-downloads-ios-files-${{ steps.downloads-key.outputs.files }}
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The same on Android emulators of API 36 with 4 KB and with 16 KB
   # pages: the apps built with fledge android project, each Gradle project
   # built with its own wrapper, debug and unsigned release, as APKs and as
@@ -1020,25 +1147,25 @@ jobs:
     # The job took 21 and 25 minutes before test/fixtures/sdl_phone and
     # Pop joined it. Pop's build, which compiles Lota's extension with
     # the NDK for both ABIs, took 3 to 7 minutes on a build node.
-    timeout-minutes: 55
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         target: [google_apis, google_apis_ps16k]
     steps:
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby rust http:cmake
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         name: Use Java 21
         run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
@@ -1046,16 +1173,16 @@ jobs:
 
       # Every Gradle wrapper in a project fledge build writes must be the
       # one Gradle released (runtime/sources.yml pins its SHA-256 too).
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: runtime-android
           path: ${{ runner.temp }}/runtimes
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: runtime-x86_64-linux
@@ -1064,7 +1191,7 @@ jobs:
       # fledge android project compiles a gem's extension with the NDK on the
       # computer, as a developer's own: the very NDK the runtime is built with,
       # pinned by SHA-256.
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         name: Install the pinned NDK
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb mobile ndk hosts x86_64-linux)
@@ -1073,7 +1200,7 @@ jobs:
 
       # bundletool makes and installs the APKs Play would serve from a
       # bundle, pinned by SHA-256 (runtime/sources.yml).
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         name: Fetch the pinned bundletool
         run: |
           jar=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)
@@ -1082,10 +1209,10 @@ jobs:
       # The Gradle dependencies the gradle-dependencies job uploaded to
       # this run for this system: every build below runs offline, so Maven Central and
       # Google's repository are asked for nothing.
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: ./.github/actions/gradle-dependencies
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         name: Place Bundler outside the checkout
         id: paths
         run: |
@@ -1093,25 +1220,18 @@ jobs:
           echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_REVISION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS:?the runner sets no ImageOS}" >> "$GITHUB_OUTPUT"
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/fledge/bundle
           key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock') }}
 
-      - if: matrix.target == 'google_apis' || needs.changes.outputs.proven != 'true'
+      - if: needs.changes.outputs.proven != 'true'
         name: Install the bundle
         run: bundle install
 
       - if: needs.changes.outputs.proven != 'true'
         name: Build the apps with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit
-        run: bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes"
-
-      # A proven run builds the examples a release carries alone, once.
-      - name: Build the examples with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit
-        if: needs.changes.outputs.proven == 'true' && matrix.target == 'google_apis'
-        env:
-          APPS: examples/hello,examples/basket,examples/lota_pop
         run: bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes"
 
       # The tests' own gems, from the cache the jobs on ubuntu-24.04 save
@@ -1171,21 +1291,20 @@ jobs:
             tmp/mobile-parity/android/gradle-*.log
           retention-days: 3
 
-      # The debug APKs of the examples, which both emulators installed
-      # and ran above, so one target's job keeps them for a release. Gradle
-      # signs a debug APK with a debug key, which is what lets a phone install
-      # it.
-      - name: Stage the examples' APKs for a release
-        if: matrix.target == 'google_apis'
-        run: bundle exec ruby tasks/release_examples.rb stage-android tmp/mobile-parity/android/apks release-examples
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.target == 'google_apis'
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          name: example-android
-          path: release-examples
-          if-no-files-found: error
-          retention-days: 90
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   # An Android app's project is built on macOS and Windows too, as Google
   # supports its SDK there and Briefcase, Flutter, React Native, and Tauri
@@ -1197,7 +1316,7 @@ jobs:
     name: Mobile apps (Android project on ${{ matrix.host }})
     needs: [changes, runtime-mobile-android, gradle-dependencies]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -1236,7 +1355,7 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ${{ matrix.mise }}
           add_shims_to_path: false
@@ -1296,6 +1415,21 @@ jobs:
           ruby tasks/mobile_parity.rb android-check "dist/Mobile App-android/build/outputs/apk/debug/Mobile App-debug.apk"
           ruby tasks/mobile_parity.rb android-bundle "dist/Mobile App-android/build/outputs/bundle/release/Mobile App-release.aab"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Every test, both tiers, on each platform, with that platform's
   # runtime, so test/integration/built_app_test.rb builds and runs a
   # real app rather than skipping (FLEDGE_REQUIRE_RUNTIME turns a skip
@@ -1312,7 +1446,7 @@ jobs:
     name: Test (${{ matrix.platform }})
     needs: [changes, runtime]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -1333,7 +1467,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby usage
 
@@ -1435,6 +1569,21 @@ jobs:
         name: Interrupt ruby main.rb in a terminal
         run: .github/scripts/deliver-console.sh --reference "$(command -v ruby)" test/fixtures/console/main.rb
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The Mac's tests, a job of its own for the reason its runtime is.
   test-arm64-darwin:
     name: Test (${{ matrix.platform }})
@@ -1457,7 +1606,7 @@ jobs:
     name: Parity (${{ matrix.platform }})
     needs: [changes, runtime-musl]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -1488,25 +1637,35 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -w /fledge -e FLEDGE_RUNTIME_DIR=/fledge/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 "$ALPINE_RUBY"
           sh -c '.github/scripts/alpine-packages.sh apps && .github/scripts/alpine-packages.sh parity && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/parity.rb'
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # ruby/spec on stock Ruby and in a built app (ruby-spec.yml): on every
   # push for x86_64-linux and arm64-darwin and in phone apps in the iOS
-  # Simulator and on Android emulators, and on a release commit for all
-  # seven desktop platforms too, which also run every night. A proven run's
-  # jobs start and skip every step.
+  # Simulator and on Android emulators, and for all seven desktop platforms
+  # too on a release commit or a push that moves the Ruby Fledge releases
+  # with. A proven run's jobs start and skip every step.
   ruby-spec:
     name: ruby/spec
     needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android, gradle-dependencies]
     permissions:
       contents: read
-      # Only for ruby-spec.yml's keepalive job, which runs on that
-      # workflow's own schedule and not here. A called workflow can only
-      # lower the permissions its caller grants, so the caller grants the
-      # job's right; ruby-spec.yml's own permissions keep every other
-      # job at read.
       actions: write
     uses: ./.github/workflows/ruby-spec.yml
     with:
-      full: ${{ needs.changes.outputs.release == 'true' }}
+      full: ${{ needs.changes.outputs.release == 'true' || needs.changes.outputs.ruby_moved == 'true' }}
       proven: ${{ needs.changes.outputs.proven == 'true' }}
 
   # The tests on Windows, with the Windows runtime, on RubyInstaller's
@@ -1537,7 +1696,7 @@ jobs:
     name: Test (${{ matrix.platform }}, ${{ matrix.shard }} of 2)
     needs: [changes, runtime]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1568,7 +1727,7 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ${{ matrix.mise }}
           add_shims_to_path: false
@@ -1673,6 +1832,21 @@ jobs:
           -Reference @((Get-Command ruby.exe).Source, 'test/fixtures/console/main.rb')
           -WindowedReference @((Get-Command rubyw.exe).Source, 'test/fixtures/windowed_app/main.rb')
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Each platform's apps, built on a runner of that platform from the
   # runtime the runtime job built for it, with that platform's own tools, as a
   # developer builds them: examples/hello, the parity probe
@@ -1727,8 +1901,8 @@ jobs:
   build-arm64-darwin:
     name: Build (${{ matrix.platform }})
     needs: [changes, runtime-arm64-darwin]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -1740,6 +1914,7 @@ jobs:
             mise: ruby
     steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.proven != 'true'
         with:
           persist-credentials: false
 
@@ -1749,6 +1924,7 @@ jobs:
       # does (MSYS2_PATH, which mise sets, first), named by matrix.mise.
       # There PATH holds the tools' own folders, not mise's shims.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        if: needs.changes.outputs.proven != 'true'
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
         # Windows, then renames it into mise_dir; a rename cannot leave
         # its drive, so the unpacking happens on mise_dir's drive too.
@@ -1756,7 +1932,7 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ${{ matrix.mise }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
@@ -1765,7 +1941,7 @@ jobs:
       # What setup-ruby gave a Windows job beyond mise.toml's environment
       # (TMPDIR above all), so builds see what they saw under it.
       - name: Give Windows' Ruby the rest of setup-ruby's environment
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         run: .github/scripts/windows-ruby-env.sh
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
@@ -1799,6 +1975,7 @@ jobs:
       # SPDX-SnippetEnd
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.changes.outputs.proven != 'true'
         with:
           name: runtime-${{ matrix.platform }}
           path: ${{ runner.temp }}/runtimes
@@ -1807,6 +1984,7 @@ jobs:
       # without its development group's: the steps below run fledge, and
       # the tasks that read a project, under bundle exec.
       - name: Install Fledge's gems
+        if: needs.changes.outputs.proven != 'true'
         run: |
           bundle config set --local without development
           bundle install
@@ -1814,25 +1992,20 @@ jobs:
       # mksquashfs, which writes windowed_app's AppImage, pinned to Ubuntu
       # 24.04's build, as a developer installs it.
       - name: Install mksquashfs
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Linux')
         run: |
           .github/scripts/runner-apt-update.sh
           sudo apt-get install -y -qq squashfs-tools=1:4.6.1-1build1
 
       - name: Build hello, the parity, console, and HTTPS probes, my_cool_app, windowed_app, programs, Drop, markdown_to_html, lectern, and native_app for ${{ matrix.platform }}
+        if: needs.changes.outputs.proven != 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-          PROVEN: ${{ needs.changes.outputs.proven }}
         run: |
-          if [ "$PROVEN" = true ]; then
-            # A proven run builds the examples a release publishes, and none of the fixtures.
-            apps=(examples/hello examples/file_drop examples/markdown_to_html examples/lectern)
-          else
-            ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle", source: Parity.gem_app(ARGV.fetch(1)))' "$RUNNER_TEMP/parity-bundle" "${{ matrix.platform }}"
-            apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with)
-            [ "${{ matrix.platform }}" != aarch64-mingw-ucrt ] || apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern)
-          fi
+          ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle", source: Parity.gem_app(ARGV.fetch(1)))' "$RUNNER_TEMP/parity-bundle" "${{ matrix.platform }}"
+          apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with)
+          [ "${{ matrix.platform }}" != aarch64-mingw-ucrt ] || apps=(examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https "$RUNNER_TEMP/parity-bundle" test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern)
           for app in "${apps[@]}"; do
             bundle exec ruby -I lib exe/fledge build -o dist "$app"
           done
@@ -1842,7 +2015,7 @@ jobs:
       # and whose packages fledge.kdl lists for its .deb alone. Delivery
       # runs it where they are.
       - name: Build Basket for ${{ matrix.platform }}
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Linux')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1854,7 +2027,7 @@ jobs:
       # dependency asks an .msix to bring. Delivery starts it and
       # does what a person does.
       - name: Build Basket for ${{ matrix.platform }}
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1864,7 +2037,7 @@ jobs:
       # with AppKit through Basket's bridge to Objective-C, built on the Mac
       # alone: Delivery adds an item and removes it.
       - name: Build Basket for ${{ matrix.platform }}
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'macOS')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1914,8 +2087,8 @@ jobs:
       # party's GUI gem, whose precompiled gems carry libui-ng's library,
       # which links GTK 3 on Linux, named under linux: system_libraries.
       # And examples/libui_app, Focus Timer, the same gem in an app a
-      # person would use, which Delivery runs as well as the probe, and
-      # a release carries (.github/scripts/deliver-focus-timer.sh).
+      # person would use, which Delivery runs as well as the probe
+      # (.github/scripts/deliver-focus-timer.sh).
       # Neither on musl Linux (build-musl) nor aarch64-mingw-ucrt: LibUI
       # publishes no gem with its library for them, so neither could run
       # there under bundle exec either. On x64-mingw-ucrt their DLL
@@ -1923,13 +2096,12 @@ jobs:
       # so they are built at the end of the job instead, outside dist,
       # and nothing of them is uploaded (below).
       - name: Build the LibUI probe and Focus Timer for ${{ matrix.platform }}
-        if: runner.os != 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os != 'Windows')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-          PROVEN: ${{ needs.changes.outputs.proven }}
         run: |
-          [ "$PROVEN" = true ] || bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/libui
+          bundle exec ruby -I lib exe/fledge build -o dist test/fixtures/libui
           bundle exec ruby -I lib exe/fledge build -o dist examples/libui_app
 
       # A Linux build takes the icon sizes a developer has:
@@ -2130,7 +2302,7 @@ jobs:
         run: .github/scripts/prepare-from.sh "$RUNNER_TEMP/from" "${{ matrix.platform }}"
 
       - name: Check that no app to upload holds Microsoft's Visual C++ runtime
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         run: .github/scripts/check-no-visual-c-runtime.sh dist
 
       - if: needs.changes.outputs.proven != 'true'
@@ -2148,19 +2320,6 @@ jobs:
             dist/*.expected
           if-no-files-found: error
           retention-days: 3
-
-      # The examples among them, as a release carries them, under the
-      # names it gives them. Delivery runs the apps of the
-      # artifact above, the same files, on a fresh runner.
-      - name: Stage the examples for a release
-        run: bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "${{ matrix.platform }}"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: example-${{ matrix.platform }}
-          path: release-examples
-          if-no-files-found: error
-          retention-days: 90
 
       # The LibUI probe and Focus Timer on Windows, whose fledge.kdl files
       # say windows { visual-c-runtime local }, so the apps carry the
@@ -2183,11 +2342,26 @@ jobs:
           bundle exec ruby -I lib exe/fledge build -o "$(cygpath -w "$probe")" examples/libui_app
           .github/scripts/deliver-libui.sh "$probe/LibUIProbe-${{ matrix.platform }}.zip" libui.x64.dll
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   build-x86_64-linux:
     name: Build (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -2201,8 +2375,8 @@ jobs:
   build-aarch64-linux:
     name: Build (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -2216,8 +2390,8 @@ jobs:
   build-x64-mingw-ucrt:
     name: Build (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -2234,8 +2408,8 @@ jobs:
   build-aarch64-mingw-ucrt:
     name: Build (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -2272,12 +2446,12 @@ jobs:
   # 22 + 2 = 24 (40), ARM64 Windows 16 + 2 = 18 (30), x86_64 Linux
   # 14 + 2 = 16 (30), aarch64 Linux 11 + 2 = 13 (25), macOS 9 + 2 = 11
   # (20). Delivery plays it (.github/scripts/deliver-pop.sh and
-  # deliver-pop.ps1), and a release carries it. Not on musl Linux
+  # deliver-pop.ps1). Not on musl Linux
   # (build-musl): Lota's tasks build LÖVE's libraries for glibc.
   build-pop-arm64-darwin:
     name: Build Pop (${{ matrix.platform }})
     needs: [changes, runtime-arm64-darwin]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -2289,31 +2463,35 @@ jobs:
             mise: ruby http:cmake http:ccache
     steps: &pop-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.proven != 'true'
         with:
           persist-credentials: false
 
       # Ruby, and on Windows RubyInstaller's, as the Build job has it.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        if: needs.changes.outputs.proven != 'true'
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ${{ matrix.mise }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
 
       - name: Give Windows' Ruby the rest of setup-ruby's environment
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         run: .github/scripts/windows-ruby-env.sh
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.changes.outputs.proven != 'true'
         with:
           name: runtime-${{ matrix.platform }}
           path: ${{ runner.temp }}/runtimes
 
       - name: Install Fledge's gems
+        if: needs.changes.outputs.proven != 'true'
         run: |
           bundle config set --local without development
           bundle install
@@ -2321,7 +2499,7 @@ jobs:
       # mksquashfs, which writes Pop's AppImage, pinned to Ubuntu 24.04's
       # build, as the Build job installs it.
       - name: Install mksquashfs
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Linux')
         run: |
           .github/scripts/runner-apt-update.sh
           sudo apt-get install -y -qq squashfs-tools=1:4.6.1-1build1
@@ -2333,6 +2511,7 @@ jobs:
       # of time still leaves them for the next run; the save is skipped
       # when the script failed, which leaves a clone half built.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.proven != 'true'
         id: lota
         with:
           path: |
@@ -2343,17 +2522,19 @@ jobs:
       # ccache's cache judges each compile itself, so any earlier run's
       # is a start; only trunk's runs save one.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.proven != 'true'
         with:
           path: ${{ runner.temp }}/ccache
           key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
           restore-keys: lota-pop-ccache-${{ matrix.platform }}-
 
       - name: Clone Lota and build its libraries
+        if: needs.changes.outputs.proven != 'true'
         shell: bash
         run: .github/scripts/lota-pop.sh examples/lota_pop
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/trunk' && steps.lota.outputs.cache-hit != 'true'
+        if: needs.changes.outputs.proven != 'true' && (github.ref == 'refs/heads/trunk' && steps.lota.outputs.cache-hit != 'true')
         with:
           path: |
             tmp/lota
@@ -2366,6 +2547,7 @@ jobs:
       # folder each time, so ccache takes paths relative to that
       # (CCACHE_BASEDIR).
       - name: Build Pop, a Lota game, for ${{ matrix.platform }}
+        if: needs.changes.outputs.proven != 'true'
         shell: bash
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes
@@ -2380,13 +2562,13 @@ jobs:
       # After a build that failed too, since each compile ccache kept is
       # right, however the build ended.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always() && github.ref == 'refs/heads/trunk'
+        if: needs.changes.outputs.proven != 'true' && (always() && github.ref == 'refs/heads/trunk')
         with:
           path: ${{ runner.temp }}/ccache
           key: lota-pop-ccache-${{ matrix.platform }}-${{ github.run_id }}
 
       - name: Check that no app to upload holds Microsoft's Visual C++ runtime
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.proven != 'true' && (runner.os == 'Windows')
         run: .github/scripts/check-no-visual-c-runtime.sh dist
 
       # What Delivery plays, beside the Build job's apps.
@@ -2404,22 +2586,25 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      # Pop as a release carries it, under the name it gives it, beside
-      # the examples the Build job stages.
-      - name: Stage Pop for a release
-        run: bundle exec ruby tasks/release_examples.rb stage-own-job dist release-examples "${{ matrix.platform }}"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          name: example-pop-${{ matrix.platform }}
-          path: release-examples
-          if-no-files-found: error
-          retention-days: 90
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   build-pop-x86_64-linux:
     name: Build Pop (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -2433,7 +2618,7 @@ jobs:
   build-pop-aarch64-linux:
     name: Build Pop (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -2447,7 +2632,7 @@ jobs:
   build-pop-x64-mingw-ucrt:
     name: Build Pop (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -2461,7 +2646,7 @@ jobs:
   build-pop-aarch64-mingw-ucrt:
     name: Build Pop (${{ matrix.platform }})
     needs: [changes, runtime]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -2483,8 +2668,8 @@ jobs:
   build-musl:
     name: Build (${{ matrix.platform }})
     needs: [changes, runtime-musl]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -2495,20 +2680,22 @@ jobs:
             platform: aarch64-linux-musl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.proven != 'true'
         with:
           persist-credentials: false
 
       - name: Read the pinned images
+        if: needs.changes.outputs.proven != 'true'
         run: .github/scripts/pinned-images.sh env >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.changes.outputs.proven != 'true'
         with:
           name: runtime-${{ matrix.platform }}
           path: runtimes
 
       - name: Build the examples in Alpine, and run my_cool_app and ffi_libc with bundle exec
-        env:
-          PROVEN: ${{ needs.changes.outputs.proven }}
+        if: needs.changes.outputs.proven != 'true'
         run: |
           cat > "$RUNNER_TEMP/build-apps.sh" <<'SH'
           set -eu
@@ -2517,14 +2704,6 @@ jobs:
           # Fledge's own bundle, whole: the image's BUNDLE_APP_CONFIG
           # would hold a without setting for every app's bundle here.
           bundle install
-          if [ "$PROVEN" = true ]; then
-            # A proven run builds the examples a release publishes, and none of the fixtures.
-            for app in examples/hello examples/file_drop examples/markdown_to_html examples/lectern; do
-              bundle exec ruby -I lib exe/fledge build -o dist "$app"
-            done
-            bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "$PLATFORM"
-            exit 0
-          fi
           ruby -e 'require "./tasks/parity"; Parity.gem_probe(ARGV.fetch(0), name: "ParityBundle")' /tmp/parity-bundle
           for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https /tmp/parity-bundle test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/ffi_libc; do
             bundle exec ruby -I lib exe/fledge build -o dist "$app"
@@ -2540,10 +2719,9 @@ jobs:
           (cd test/fixtures/ffi_libc && bundle install)
           (cd test/fixtures/ffi_libc && bundle exec ruby main.rb) > dist/ffi_libc.expected
           cat dist/ffi_libc.expected
-          bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples "$PLATFORM"
           SH
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -w /fledge -e FLEDGE_RUNTIME_DIR=/fledge/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
-            -e BUNDLE_FROZEN -e PLATFORM="${{ matrix.platform }}" -e PROVEN "$ALPINE_RUBY" sh /scripts/build-apps.sh
+            -e BUNDLE_FROZEN -e PLATFORM="${{ matrix.platform }}" "$ALPINE_RUBY" sh /scripts/build-apps.sh
 
       - if: needs.changes.outputs.proven != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2556,14 +2734,20 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      # The examples among them, staged for a release in the container
-      # above (the Build jobs of the other platforms say why).
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          name: example-${{ matrix.platform }}
-          path: release-examples
-          if-no-files-found: error
-          retention-days: 90
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   # Delivery of native_app, rust_lengths, and nokogiri_app, on a fresh
   # runner of each platform, as Delivery runs the others.
@@ -2571,7 +2755,7 @@ jobs:
     name: Delivery from source (${{ matrix.platform }})
     needs: [changes, build-arm64-darwin]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2653,11 +2837,26 @@ jobs:
           -Probe "$env:RUNNER_TEMP/delivered/ParityBundle-x64-mingw-ucrt.zip" -Platform x64-mingw-ucrt
           -Expected (Get-Content -LiteralPath "$env:RUNNER_TEMP/delivered/nokogiri_app.expected" -Raw).TrimEnd()
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-native-x86_64-linux:
     name: Delivery from source (${{ matrix.platform }})
     needs: [changes, build-x86_64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2670,7 +2869,7 @@ jobs:
     name: Delivery from source (${{ matrix.platform }})
     needs: [changes, build-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2683,7 +2882,7 @@ jobs:
     name: Delivery from source (${{ matrix.platform }})
     needs: [changes, build-x64-mingw-ucrt]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2697,7 +2896,7 @@ jobs:
     name: Delivery from source (${{ matrix.platform }})
     needs: [changes, build-aarch64-mingw-ucrt]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2820,11 +3019,26 @@ jobs:
           "$RUNNER_TEMP/signed/Hello Window-arm64-darwin.tar.gz" "$RUNNER_TEMP/signed/Hello Window-arm64-darwin.dmg"
           "$RUNNER_TEMP/signed/certificate.pem"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-x86_64-linux:
     name: Delivery (${{ matrix.platform }})
     needs: [changes, build-x86_64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2837,7 +3051,7 @@ jobs:
     name: Delivery (${{ matrix.platform }})
     needs: [changes, build-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2873,7 +3087,7 @@ jobs:
     name: Delivery of a windowed app (${{ matrix.platform }})
     needs: [changes, build-arm64-darwin]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2943,6 +3157,21 @@ jobs:
         if: needs.changes.outputs.proven != 'true' && (runner.os == 'Linux')
         run: .github/scripts/deliver-appimage.sh "$RUNNER_TEMP/delivered/Hello Window-${{ matrix.platform }}.AppImage" fuse
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Delivery of Basket on a Mac: its program started with no Ruby on its
   # PATH must draw its window, and, started with a driver in place of
   # main.rb, must add Milk and remove it, logging "Basket added Milk" and
@@ -2952,7 +3181,7 @@ jobs:
     name: Delivery of Basket (${{ matrix.platform }})
     needs: [changes, build-arm64-darwin]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -2978,6 +3207,21 @@ jobs:
         name: Add an item to Basket and remove it
         run: .github/scripts/deliver-basket-mac.sh "$RUNNER_TEMP/delivered/Basket-${{ matrix.platform }}.tar.gz"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Focus Timer and Pop on a Mac, started as Finder starts them with no
   # Ruby on their PATH: Focus Timer's window must be among the window
   # server's, and Pop must play for twelve seconds and end itself with
@@ -2987,7 +3231,7 @@ jobs:
     name: Delivery of Focus Timer and Pop (${{ matrix.platform }})
     needs: [changes, build-arm64-darwin, build-pop-arm64-darwin]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3023,6 +3267,21 @@ jobs:
         name: Play Pop until it ends itself
         run: .github/scripts/deliver-pop.sh "$RUNNER_TEMP/delivered/Pop-${{ matrix.platform }}.tar.gz"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-windowed-x86_64-linux:
     name: Delivery of a windowed app (${{ matrix.platform }})
     needs: [changes, build-x86_64-linux]
@@ -3040,7 +3299,7 @@ jobs:
     name: Delivery of a windowed app (${{ matrix.platform }})
     needs: [changes, build-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3057,7 +3316,7 @@ jobs:
     needs: [changes, build-x86_64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     container: ${{ fromJSON(needs.changes.outputs.images)['debian-trixie-slim'] }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3103,12 +3362,27 @@ jobs:
           .github/scripts/deliver.sh "delivered/NativeApp-${{ matrix.platform }}.tar.gz"
           "delivered/ParityBundle-${{ matrix.platform }}.tar.gz" "$(cat delivered/native_app.expected)" --no-ruby-installed
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-debian-aarch64-linux:
     name: Delivery (${{ matrix.platform }}, debian-trixie-slim)
     needs: [changes, build-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     container: ${{ fromJSON(needs.changes.outputs.images)['debian-trixie-slim'] }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3206,6 +3480,21 @@ jobs:
           platform=${{ matrix.platform }}
           .github/scripts/deliver-libui.sh "delivered/LibUIProbe-$platform.tar.gz" "libui.${platform%-linux}.so"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-deb-aarch64-linux:
     name: Delivery of a .deb (${{ matrix.platform }}, ${{ matrix.image }})
     needs: [changes, build-aarch64-linux]
@@ -3273,6 +3562,21 @@ jobs:
         name: Run Basket, add an item, and remove it
         run: .github/scripts/deliver-basket.sh "delivered/Basket-${{ matrix.platform }}.tar.gz"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Focus Timer and Pop on a computer the way GNOME has it: a fresh
   # Ubuntu 24.04 container with no Ruby, where apt installs GTK 3, an X
   # server with no screen, a window manager, xdotool, Mesa's drivers,
@@ -3331,12 +3635,27 @@ jobs:
         name: Play Pop until it ends itself
         run: .github/scripts/deliver-pop.sh "delivered/Pop-${{ matrix.platform }}.tar.gz"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-games-aarch64-linux:
     name: Delivery of Focus Timer and Pop (${{ matrix.platform }}, ubuntu-noble)
     needs: [changes, build-aarch64-linux, build-pop-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
     container: ${{ fromJSON(needs.changes.outputs.images)['ubuntu-noble'] }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3366,7 +3685,7 @@ jobs:
     name: Delivery on the oldest glibc (${{ matrix.platform }})
     needs: [changes, runtime, build-x86_64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -3384,7 +3703,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -3424,11 +3743,26 @@ jobs:
         name: Run hello, my_cool_app, and the HTTPS probe in Debian 12 (glibc 2.36)
         run: .github/scripts/deliver-glibc-floor.sh "$DEBIAN_BOOKWORM_SLIM" "${{ matrix.platform }}" "$RUNNER_TEMP/delivered" "$RUNNER_TEMP/floor"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-glibc-floor-aarch64-linux:
     name: Delivery on the oldest glibc (${{ matrix.platform }})
     needs: [changes, runtime, build-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -3449,7 +3783,7 @@ jobs:
     name: Delivery (${{ matrix.platform }}, alpine:3.24)
     needs: [changes, build-musl]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3505,6 +3839,21 @@ jobs:
           .github/scripts/https-server.sh start "$server"
           trap '.github/scripts/https-server.sh stop "$server"' EXIT
           docker run --rm --network host -v "$GITHUB_WORKSPACE:/work" -v "$RUNNER_TEMP:/scripts" -v "$server:/https:ro" -w /work -e PLATFORM "$ALPINE" sh /scripts/deliver-all.sh
+
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   # Delivery on a fresh Windows runner, with nothing of Fledge but the
   # .zip and the script that checks it, and no Ruby set up: the runner's
@@ -3808,6 +4157,21 @@ jobs:
           powershell -NoProfile -ExecutionPolicy RemoteSigned -File .github/scripts/check-basket-winui.ps1
           -Archive "$env:RUNNER_TEMP/delivered/Basket-$env:PLATFORM.zip" -Platform $env:PLATFORM
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-windows-aarch64-mingw-ucrt:
     name: Delivery (${{ matrix.platform }})
     needs: [changes, build-aarch64-mingw-ucrt, build-pop-aarch64-mingw-ucrt]
@@ -3837,7 +4201,7 @@ jobs:
     name: Delivery of build --from (${{ matrix.platform }})
     needs: [changes, build-arm64-darwin]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3881,6 +4245,21 @@ jobs:
           -Archive "$env:RUNNER_TEMP/delivered/Builder-${{ matrix.platform }}.zip"
           -Game "$PWD\test\fixtures\from\game"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   delivery-from-x86_64-linux:
     name: Delivery of build --from (${{ matrix.platform }})
     needs: [changes, build-x86_64-linux]
@@ -3898,7 +4277,7 @@ jobs:
     name: Delivery of build --from (${{ matrix.platform }})
     needs: [changes, build-x64-mingw-ucrt]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -3919,7 +4298,7 @@ jobs:
     name: Licenses (${{ matrix.platform }})
     needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -3933,7 +4312,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -4004,6 +4383,21 @@ jobs:
           grep -F "VIOLATION: unlisted-binary: $extension:" "$RUNNER_TEMP/tampered.txt"
           grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$RUNNER_TEMP/tampered.txt"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The same audit of the whole tree each runtime comes from, where it
   # comes from another project's build, RubyInstaller's (a runtime that
   # builds its Ruby has no such tree), bundled gems and all: it must find
@@ -4014,7 +4408,7 @@ jobs:
     name: Licenses of the whole upstream tree (${{ matrix.platform }})
     needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -4028,7 +4422,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -4085,6 +4479,21 @@ jobs:
           ruby tasks/license_audit.rb --platform "${{ matrix.platform }}" --tree "$TREE"
           --expect ".github/license-expectations/${{ matrix.platform }}.yml"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # docs/reference/licensing.md, the page that tells app developers what ships
   # and what it asks of them, is generated from the repository and
   # runtime/audited.yml, which records what the page reads of every
@@ -4096,7 +4505,7 @@ jobs:
     name: Licensing page is current
     needs: [changes, runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - if: needs.changes.outputs.proven != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -4106,7 +4515,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -4142,6 +4551,21 @@ jobs:
             ${{ runner.temp }}/runtimes/audited.yml
           retention-days: 14
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Whoever receives a Linux app may replace lib/libcrypt.so.2 (LGPL-2.1,
   # section 6(b)), as docs/reference/licensing.md tells app developers. The
   # built hello, with libxcrypt rebuilt with only its strong hashes from the
@@ -4153,7 +4577,7 @@ jobs:
     name: Replace libcrypt (${{ matrix.platform }})
     needs: [changes, build-x86_64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -4169,7 +4593,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -4192,11 +4616,26 @@ jobs:
           musl=$(ruby .github/scripts/fetch_pin.rb replaceability musl)
           sh .github/scripts/replace-libcrypt.sh "$RUNNER_TEMP/Hello-${{ matrix.platform }}" Hello "$xcrypt" "$musl"
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   replace-libcrypt-aarch64-linux:
     name: Replace libcrypt (${{ matrix.platform }})
     needs: [changes, build-aarch64-linux]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -4211,7 +4650,7 @@ jobs:
     name: Build a replacement libgmp-10.dll (${{ matrix.platform }})
     needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -4231,7 +4670,7 @@ jobs:
       - if: needs.changes.outputs.proven != 'true'
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -4264,6 +4703,21 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # Whoever receives a Windows app may replace
   # ruby\bin\ruby_builtin_dlls\libgmp-10.dll (LGPL-3.0, section 4(d)(1)),
   # as docs/reference/licensing.md tells app developers: the built hello must
@@ -4273,7 +4727,7 @@ jobs:
     name: Replace GMP (${{ matrix.platform }})
     needs: [changes, build-x64-mingw-ucrt, gmp-replacement]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -4308,11 +4762,26 @@ jobs:
           -Archive "$env:RUNNER_TEMP/delivered/Hello-${{ matrix.platform }}.zip"
           -Dll "$env:RUNNER_TEMP/gmp-dll/libgmp-10.dll" -Version 6.2.1
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   replace-gmp-aarch64-mingw-ucrt:
     name: Replace GMP (${{ matrix.platform }})
     needs: [changes, build-aarch64-mingw-ucrt, gmp-replacement]
     runs-on: ${{ needs.changes.outputs.proven == 'true' && 'ubuntu-24.04' || matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -4338,9 +4807,10 @@ jobs:
   # tree states.
   version:
     if: github.event_name != 'pull_request'
-    uses: setdef/Cutter/.github/workflows/version.yml@d99e399a547c9f2a275c406d52646c0d3a9241a7 # v0.10.3
+    uses: setdef/Cutter/.github/workflows/version.yml@2896245f241b98591c025313ad44dd2bdb0286dc # v0.10.4
     permissions:
       contents: read
+      actions: write
 
   # The files a release publishes, from this run's jobs, in the one
   # artifact Cutter's release job takes: exactly the runtimes this
@@ -4348,18 +4818,13 @@ jobs:
   # carries, and the gem built from the commit (tasks/release_files.rb).
   release-files:
     name: The release's files
-    needs: [
-      runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android,
-      mobile-apps-ios, mobile-apps-android,
-      build-arm64-darwin, build-x86_64-linux, build-aarch64-linux, build-x64-mingw-ucrt, build-aarch64-mingw-ucrt,
-      build-pop-arm64-darwin, build-pop-x86_64-linux, build-pop-aarch64-linux, build-pop-x64-mingw-ucrt,
-      build-pop-aarch64-mingw-ucrt, build-musl
-    ]
+    needs: [runtime, runtime-arm64-darwin, runtime-musl, runtime-mobile-ios, runtime-mobile-android]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -4367,12 +4832,11 @@ jobs:
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
-      # Fledge's own gems, without its development group's, which read
-      # the examples' fledge.kdl.
+      # Fledge's own gems, without its development group's.
       - name: Install Fledge's gems
         run: |
           bundle config set --local without development
@@ -4384,18 +4848,11 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/runtimes
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: example-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/examples
-
       - name: Build the gem, and gather the release's files
         run: |
           version=$(ruby -Ilib -rfledge/version -e 'print Fledge::VERSION')
           gem build fledge.gemspec --output "$RUNNER_TEMP/fledge-$version.gem"
-          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/examples" \
-            "$RUNNER_TEMP/fledge-$version.gem" "$RUNNER_TEMP/release"
+          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/fledge-$version.gem" "$RUNNER_TEMP/release"
           du -ch "$RUNNER_TEMP"/release/* | tail -1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -4406,6 +4863,21 @@ jobs:
           # Runtimes, archives, and installers are compressed already.
           compression-level: 0
           retention-days: 3
+
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   # Cutter's release workflow, which needs every other job: it releases
   # nothing unless each passed (Cutter's docs/reference/release.md), and
@@ -4448,7 +4920,7 @@ jobs:
       version, release-files
     ]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    uses: setdef/Cutter/.github/workflows/release.yml@d99e399a547c9f2a275c406d52646c0d3a9241a7 # v0.10.3
+    uses: setdef/Cutter/.github/workflows/release.yml@2896245f241b98591c025313ad44dd2bdb0286dc # v0.10.4
     permissions:
       contents: write
       actions: write
@@ -4459,25 +4931,3 @@ jobs:
       app-environment: ${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-
-  # After Cutter publishes a release, installed.yml installs Fledge from
-  # its tag on a fresh runner of each platform and builds apps with the
-  # runtimes it downloads from the release. It runs as a workflow of its
-  # own, which this job starts, so that its result is no job of this run:
-  # the release is published by then. The job runs in every run, and does
-  # nothing where nothing was published, since a skipped job keeps a run
-  # from counting as passed on every job (tasks/ci_runs.rb).
-  installed:
-    name: Install the release
-    needs: release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Start installed.yml for the release
-        if: needs.release.outputs.published == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release.outputs.tag }}
-        run: gh workflow run installed.yml --repo "$GITHUB_REPOSITORY" --ref trunk -f tag="$TAG"

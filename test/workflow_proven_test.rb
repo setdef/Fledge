@@ -15,22 +15,31 @@ class WorkflowProvenTest < Minitest::Test
   GUARD = ProvenRuns::GUARD
 
   # The jobs that do work a proven run needs, apart from the ones that
-  # upload the release's runtimes and examples: they read no step guard,
+  # upload the release's runtimes: they read no step guard,
   # since Cutter counts a skipped job as one that didn't pass and the
   # release job needs each of them.
   KEPT = %w[changes version release-files release installed gradle-dependencies ruby-spec].freeze
 
+  # The step every job ends with, which runs only when one of the job's
+  # steps failed and cancels the rest of the run: not part of what a
+  # proven run skips or keeps.
+  CANCEL = "Cancel the run's other jobs"
+
   def jobs
-    @jobs ||= YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true).fetch("jobs")
+    @jobs ||= YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true).fetch("jobs").transform_values { |job| without_cancel(job) }
+  end
+
+  def without_cancel(job)
+    job.key?("steps") ? job.merge("steps" => job.fetch("steps").reject { |step| step["name"] == CANCEL }) : job
   end
 
   def changes = jobs.fetch("changes")
 
-  # The jobs that upload what the release publishes, whose steps a proven
-  # run keeps where they make it.
+  # The jobs that upload the runtimes the release publishes, every step of
+  # which a proven run keeps.
   def producers
     jobs.select do |_, job|
-      Array(job["steps"]).any? { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "name").to_s.match?(/\A(runtime|example)-/) }
+      Array(job["steps"]).any? { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "name").to_s.start_with?("runtime-") }
     end.keys
   end
 
@@ -54,99 +63,6 @@ class WorkflowProvenTest < Minitest::Test
     changes.fetch("steps").find { |step| step["id"] == id }
   end
 
-  CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-  MISE = "jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e"
-  DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
-  UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
-  CACHE_RESTORE = "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
-  CACHE_SAVE = "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
-  BASKET = "Build Basket for ${{ matrix.platform }}"
-
-  # The steps of each job that makes the release's files that a proven run
-  # keeps, in order: what builds, stages, and uploads them, and what that
-  # needs. A step added to such a job is skipped on a proven run unless
-  # it is listed here, so that listing it is a decision that the release
-  # needs it. Everything else of the job only checks the commit.
-  KEPT_STEPS = {
-    /\Abuild-(?!pop-|musl)/ => [
-      CHECKOUT,
-      MISE,
-      "Give Windows' Ruby the rest of setup-ruby's environment",
-      DOWNLOAD,
-      "Install Fledge's gems",
-      "Install mksquashfs",
-      "Build hello, the parity, console, and HTTPS probes, my_cool_app, windowed_app, programs, Drop, markdown_to_html, lectern, and native_app for ${{ matrix.platform }}",
-      BASKET,
-      BASKET,
-      BASKET,
-      "Build the LibUI probe and Focus Timer for ${{ matrix.platform }}",
-      "Check that no app to upload holds Microsoft's Visual C++ runtime",
-      "Stage the examples for a release",
-      UPLOAD,
-],
-    /\Abuild-pop-/ => [
-      CHECKOUT,
-      MISE,
-      "Give Windows' Ruby the rest of setup-ruby's environment",
-      DOWNLOAD,
-      "Install Fledge's gems",
-      "Install mksquashfs",
-      CACHE_RESTORE,
-      CACHE_RESTORE,
-      "Clone Lota and build its libraries",
-      CACHE_SAVE,
-      "Build Pop, a Lota game, for ${{ matrix.platform }}",
-      CACHE_SAVE,
-      "Check that no app to upload holds Microsoft's Visual C++ runtime",
-      "Stage Pop for a release",
-      UPLOAD,
-],
-    "mobile-apps-ios" => [
-      CHECKOUT,
-      MISE,
-      "Select the pinned Xcode",
-      CACHE_RESTORE,
-      "Install XcodeGen",
-      DOWNLOAD,
-      DOWNLOAD,
-      "Install Fledge's gems",
-      "Write the examples' Xcode projects with fledge ios project",
-      "Stage the examples' Xcode projects for a release",
-      UPLOAD,
-      "Key the downloads by the files they hold",
-      CACHE_SAVE,
-],
-    "mobile-apps-android" => [
-      CHECKOUT,
-      MISE,
-      "Use Java 21",
-      "gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c",
-      DOWNLOAD,
-      DOWNLOAD,
-      "Install the pinned NDK",
-      "Fetch the pinned bundletool",
-      "./.github/actions/gradle-dependencies",
-      "Place Bundler outside the checkout",
-      CACHE_RESTORE,
-      "Install the bundle",
-      "Build the examples with fledge android project and Gradle, as APKs and bundles, and check each for 16 KB pages, API 36, and Play's size limit",
-      "Stage the examples' APKs for a release",
-      UPLOAD,
-],
-    "build-musl" => [CHECKOUT, "Read the pinned images", DOWNLOAD, "Build the examples in Alpine, and run my_cool_app and ffi_libc with bundle exec", UPLOAD],
-  }.freeze
-
-  # Both Android emulators' jobs build the same files, so a proven run
-  # has the second skip all it does: each step it keeps names the first.
-  def test_a_proven_run_makes_the_android_examples_once
-    job = jobs.fetch("mobile-apps-android")
-
-    job.fetch("steps").reject { |step| step["if"].to_s.start_with?(GUARD) }.each do |step|
-      assert_includes step["if"].to_s, "matrix.target == 'google_apis'", label(step)
-    end
-    assert_equal %w[google_apis google_apis_ps16k], job.dig("strategy", "matrix", "target")
-  end
-
   # ruby/spec's jobs check what a release's runtimes hold, which a proven
   # run rebuilds and the parent's run checked, so they do as the others
   # that only check do, by the input the calling run passes.
@@ -157,7 +73,7 @@ class WorkflowProvenTest < Minitest::Test
     assert_equal "${{ needs.changes.outputs.proven == 'true' }}", jobs.fetch("ruby-spec").dig("with", "proven")
     assert_equal false, workflow.dig(true, "workflow_call", "inputs", "proven", "default")
     %w[specs ios android].each do |id|
-      job = workflow.fetch("jobs").fetch(id)
+      job = without_cancel(workflow.fetch("jobs").fetch(id))
 
       assert_match(/\A\$\{\{ inputs\.proven && 'ubuntu-24\.04' \|\| .+ \}\}\z|\Aubuntu-24\.04\z/, job.fetch("runs-on"), id)
       job.fetch("steps").each { |step| assert_match(/\A#{Regexp.escape(guard)}( && \(.*\))?\z/, step["if"].to_s, "#{id}: #{label(step)}") }
@@ -169,21 +85,6 @@ class WorkflowProvenTest < Minitest::Test
   RUNTIMES = /\Aruntime/
 
   def label(step) = step["name"] || step["uses"].to_s.sub(/@.*/, "@")
-
-  def test_a_job_that_makes_the_releases_files_keeps_only_the_steps_that_make_them
-    KEPT_STEPS.each do |pattern, kept|
-      ids = producers.grep(pattern)
-
-      refute_empty ids
-      ids.each do |id|
-        job = jobs.fetch(id)
-        unguarded = job.fetch("steps").reject { |step| step["if"].to_s.start_with?(GUARD) }
-
-        assert_includes Array(job["needs"]), "changes", id
-        assert_equal kept.map { |each| each.sub(/@.*/, "@") }, unguarded.map { |step| label(step) }, id
-      end
-    end
-  end
 
   def test_a_job_that_builds_a_runtime_does_every_step_and_waits_for_nothing_of_the_run
     ids = producers.grep(RUNTIMES)
@@ -197,7 +98,7 @@ class WorkflowProvenTest < Minitest::Test
 
   def test_the_job_outputs_what_its_step_says_and_may_read_runs
     assert_equal "${{ steps.proven.outputs.proven }}", changes.dig("outputs", "proven")
-    assert_equal "read", changes.dig("permissions", "actions")
+    assert_equal "write", changes.dig("permissions", "actions")
     assert_equal 2, changes.fetch("steps").first.dig("with", "fetch-depth")
   end
 
@@ -219,45 +120,6 @@ class WorkflowProvenTest < Minitest::Test
     assert_operator step("proven").fetch("timeout-minutes"), :>, VersionCommit::WAIT / 60
   end
 
-  EXAMPLES = %w[examples/hello examples/file_drop examples/markdown_to_html examples/lectern].freeze
-
-  # The scripts of the Build jobs, as YAML parsed them, with a bundle and a
-  # ruby that log what they are asked.
-  def test_a_proven_run_builds_the_examples_a_release_carries_and_no_fixture
-    proven = builds("build-x86_64-linux", /\ABuild hello, the parity/, "true")
-    whole = builds("build-x86_64-linux", /\ABuild hello, the parity/, "false")
-
-    assert_equal EXAMPLES, proven.grep(/fledge build/).map { |line| line[/-o dist (\S+)/, 1] }
-    refute(proven.any? { |line| line.start_with?("ruby -e") })
-    assert_includes whole.grep(/fledge build/).map { |line| line[/-o dist (\S+)/, 1] }, "test/fixtures/native_app"
-    assert(whole.any? { |line| line.start_with?("ruby -e") })
-    assert_equal 2, builds("build-x86_64-linux", /\ABuild the LibUI probe/, "false").size, "the probe, and Focus Timer"
-    assert_equal ["bundle exec ruby -I lib exe/fledge build -o dist examples/libui_app"], builds("build-x86_64-linux", /\ABuild the LibUI probe/, "true")
-  end
-
-  def test_a_proven_run_builds_the_examples_in_alpine_and_stages_them
-    proven = alpine("true")
-
-    assert_equal EXAMPLES, proven.grep(/fledge build/).map { |line| line[/-o dist (\S+)/, 1] }
-    assert_equal "bundle exec ruby tasks/release_examples.rb stage-desktop dist release-examples x86_64-linux-musl", proven.last
-    assert_includes alpine("false").join("\n"), "test/fixtures/my_cool_app"
-  end
-
-  private def builds(id, name, proven)
-    step = jobs.fetch(id).fetch("steps").find { |each| each["name"].to_s.match?(name) }
-    run_script(step.fetch("run"), step.fetch("env", {}).merge("PROVEN" => proven, "RUNNER_TEMP" => "/tmp/fledge-runner"))
-  end
-
-  # The Alpine step writes its script and hands it to docker, which runs it
-  # as the container's shell would, with the same stand-ins.
-  private def alpine(proven)
-    step = jobs.fetch("build-musl").fetch("steps").find { |each| each["name"].to_s.start_with?("Build the examples in Alpine") }
-    Dir.mktmpdir do |dir|
-      script = step.fetch("run").sub(/^\s*docker run .*\z/m, "sh \"$RUNNER_TEMP/build-apps.sh\"\n")
-      run_script(script, { "PROVEN" => proven, "RUNNER_TEMP" => dir, "PLATFORM" => "x86_64-linux-musl" })
-    end
-  end
-
   # The stand-ins for +ruby+, +bundle+, and +git+ that log what they are
   # asked to $STUB_LOG, and for .github/scripts/alpine-packages.sh, made
   # once for all the tests, since a new executable is slow to start.
@@ -271,23 +133,6 @@ class WorkflowProvenTest < Minitest::Test
       File.write(File.join(dir, "alpine-packages.sh"), "#!/bin/sh\n")
       File.chmod(0o755, File.join(dir, "alpine-packages.sh"))
       Minitest.after_run { FileUtils.rm_rf(dir) }
-    end
-  end
-
-  # Runs +script+ in a folder of its own with the stand-ins, and returns
-  # the lines they logged.
-  private def run_script(script, env)
-    Dir.mktmpdir do |dir|
-      log = File.join(dir, "log")
-      FileUtils.mkdir_p(File.join(dir, ".github/scripts"))
-      FileUtils.ln_s(File.join(self.class.stand_ins, "alpine-packages.sh"), File.join(dir, ".github/scripts/alpine-packages.sh"))
-      %w[dist test/fixtures/my_cool_app test/fixtures/ffi_libc examples/markdown_to_html examples/lectern].each { |folder| FileUtils.mkdir_p(File.join(dir, folder)) }
-      FileUtils.mkdir_p(env.fetch("RUNNER_TEMP"))
-      out, status = Open3.capture2e({ "PATH" => "#{File.join(self.class.stand_ins, 'bin')}:#{ENV.fetch('PATH')}", "STUB_LOG" => log }.merge(env.transform_values(&:to_s)),
-        "bash", "-e", "-o", "pipefail", "-c", script.gsub("${{ matrix.platform }}", "x86_64-linux"), chdir: dir)
-
-      assert_predicate status, :success?, out
-      File.exist?(log) ? File.readlines(log, chomp: true) : []
     end
   end
 

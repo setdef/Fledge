@@ -15,26 +15,19 @@ class WorkflowReleaseTest < Minitest::Test
   end
 
   # A job left out of its needs could still be running when the release
-  # job starts, and Cutter would hold the release for it. A job that
-  # needs the release job comes after it, and Cutter doesn't wait for it.
+  # job starts, and Cutter would hold the release for it.
   def test_the_release_job_needs_every_other_job
-    after = jobs.select { |_, job| Array(job["needs"]).include?("release") }.keys
-
-    assert_equal ["installed"], after
-    assert_equal (jobs.keys - ["release", *after]).sort, Array(jobs.fetch("release").fetch("needs")).sort
+    assert_equal (jobs.keys - ["release"]).sort, Array(jobs.fetch("release").fetch("needs")).sort
   end
 
-  # installed.yml checks a release once it is published, as a workflow of
-  # its own, from a job that skips no run: a skipped job keeps a run from
-  # counting as passed on every job.
-  def test_installed_yml_is_started_for_a_release_cutter_published
-    job = jobs.fetch("installed")
-    step = job.fetch("steps").first
+  # installed.yml checks the newest release once a day, on its own
+  # schedule, not after each release.
+  def test_installed_yml_checks_the_newest_release_daily
+    installed = YAML.load_file(File.join(ROOT, ".github/workflows/installed.yml"))
 
-    assert_nil job["if"]
-    assert_equal "needs.release.outputs.published == 'true'", step["if"]
-    assert_includes step["run"], "gh workflow run installed.yml"
-    assert_equal({ "actions" => "write" }, job["permissions"])
+    refute jobs.key?("installed")
+    assert_equal [{ "cron" => "37 22 * * *" }], installed.fetch(true).fetch("schedule")
+    assert_includes installed.dig("jobs", "tag", "steps", 0, "run"), "gh release view"
   end
 
   # Cutter releases nothing when the two pin different commits of it.

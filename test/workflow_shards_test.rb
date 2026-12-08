@@ -54,7 +54,8 @@ class WorkflowShardsTest < Minitest::Test
 
   def test_each_step_after_the_tests_runs_in_one_shard
     steps = job.fetch("steps")
-    after = steps.drop(steps.index(tests_step) + 1)
+    # The last step, which only a failure runs, cancels the run from either shard.
+    after = steps.drop(steps.index(tests_step) + 1).reject { |step| step["name"] == "Cancel the run's other jobs" }
     shards = after.map { |step| ProvenRuns.own(step["if"])[/\Amatrix\.shard == ([12])\z/, 1] }
 
     refute_empty after

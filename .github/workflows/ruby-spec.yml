@@ -7,9 +7,9 @@
 # and on Android emulators (tasks/ruby_spec/phone.rb), and for all seven
 # desktop platforms too on a release commit ("chore: release X.Y.Z", or
 # Cutter's "chore: write vX.Y.Z into the version files"),
-# whose run a release publishes from. Every night, and when
-# run by hand, it runs all of them on the runtimes of the newest commit
-# on trunk with a green run of ci.yml. A desktop run costs about 3 to 4 minutes on
+# whose run a release publishes from. Run by hand, it runs all of them
+# on the runtimes of the newest commit on trunk with a green run of
+# ci.yml. A desktop run costs about 3 to 4 minutes on
 # Linux and macOS and 12 to 16 on Windows (experiment/ruby-spec, run
 # 41776558621).
 #
@@ -31,14 +31,13 @@ on:
         description: The calling run proves nothing its parent's run did not (ci.yml's Changes job), so every job starts, takes a Linux runner, and skips every step
         type: boolean
         default: false
-  schedule:
-    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-  # Downloading the runtimes of trunk's newest green commit's run, at night.
-  actions: read
+  # Downloading the runtimes of trunk's newest green commit's run, by hand,
+  # and canceling the run when a job's step fails.
+  actions: write
 
 defaults:
   run:
@@ -49,8 +48,8 @@ env:
 
 jobs:
   # Which platforms, and whose runtimes: the calling run's, or, when this
-  # workflow runs by itself at night or by hand, the newest commit on
-  # trunk with a green run of ci.yml.
+  # workflow runs by itself (by hand), the newest commit on trunk with a
+  # green run of ci.yml.
   plan:
     name: ruby/spec's platforms and runtimes
     runs-on: ubuntu-24.04
@@ -71,7 +70,7 @@ jobs:
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         if: github.workflow == 'ruby/spec'
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -117,6 +116,21 @@ jobs:
           if [ "$FULL" = true ]; then matrix="[$two,$rest]"; else matrix="[$two]"; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "matrix={\"include\":$matrix}" >> "$GITHUB_OUTPUT"
+
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
 
   specs:
     name: ruby/spec (${{ matrix.platform }})
@@ -173,7 +187,7 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ${{ matrix.mise || 'ruby' }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
@@ -250,6 +264,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The same in a phone app (tasks/ruby_spec/phone.rb): ruby/spec in an
   # app built with fledge ios project, and its Xcode project with
   # xcodebuild, run in the iOS Simulator on an iPhone and an iPad, its
@@ -309,7 +338,7 @@ jobs:
       - if: inputs.proven != true
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -362,6 +391,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+
   # The Android job's Gradle dependencies, as ci.yml's job of the same
   # name has them cached: found there when ci.yml calls this, fetched here
   # when this runs by itself and the cache lost them. The artifact has a
@@ -370,7 +414,6 @@ jobs:
     name: Gradle dependencies
     permissions:
       contents: read
-      # Only for gradle-dependencies.yml's keepalive job.
       actions: write
     uses: ./.github/workflows/gradle-dependencies.yml
     with:
@@ -439,7 +482,7 @@ jobs:
       - if: inputs.proven != true
         uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          cache_save: ${{ github.ref == 'refs/heads/trunk' }}
+          cache: false
           version: 2026.10.11
           install_args: ruby
 
@@ -517,22 +560,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # GitHub disables a public repository's scheduled workflows after 60
-  # days with no activity in it, and a disabled schedule fails no run.
-  # This job enables the workflow again each time its schedule starts
-  # it, which the action's README says keeps GitHub from disabling it
-  # (liskin/gh-workflow-keepalive, whose one step is a request to the
-  # workflow's enable endpoint). A workflow a person disabled never
-  # runs, so this leaves it disabled. The job runs in ci.yml's runs too,
-  # doing nothing there, since its step runs only on the schedule:
-  # Cutter releases a run's commit only when no job of the run was
-  # skipped (Cutter's docs/reference/release.md, "What a run does").
-  keepalive:
-    name: Keep this workflow enabled
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - if: github.event_name == 'schedule'
-        uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1
+      # The run can no longer release once a step fails (Cutter releases
+      # only a run whose every job passed), so the first failure cancels
+      # the run's other jobs rather than leave them holding runners.
+      # A JavaScript action runs in a container job too, on the runner's Node.
+      - if: failure()
+        name: Cancel the run's other jobs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.actions.cancelWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });

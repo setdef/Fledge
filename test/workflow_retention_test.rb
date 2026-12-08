@@ -6,7 +6,7 @@ require "yaml"
 # How long ci.yml keeps what a run uploads. What a later workflow reads from a
 # run is kept longer than what only the run's own jobs read, which is
 # kept three days, long enough to run a failed job again over a weekend.
-# What release.yml publishes, the runtimes and the examples it attaches,
+# What release.yml publishes, the runtimes,
 # is kept ninety days, the longest a public repository's setting allows,
 # so that a release can be tagged long after its run. The licensing page
 # the pin proof takes, and a failed runtime build's logs, are kept two
@@ -14,10 +14,8 @@ require "yaml"
 class WorkflowRetentionTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # What release.yml downloads from a ci.yml run. The examples
-  # (tasks/release_examples.rb) are read from the same run as the runtimes.
-  EXAMPLES = "example-"
-  RELEASED = { "runtime-" => ".github/workflows/release.yml", EXAMPLES => ".github/workflows/release.yml" }.freeze
+  # What release.yml downloads from a ci.yml run.
+  RELEASED = { "runtime-" => ".github/workflows/release.yml" }.freeze
 
   # What the pin proof downloads from a ci.yml run.
   READ_LATER = { "licensing-page" => ".github/scripts/pin-prove.sh" }.freeze
@@ -41,7 +39,7 @@ class WorkflowRetentionTest < Minitest::Test
     end
     released = uploads.select { |name, _| RELEASED.keys.any? { |prefix| name.start_with?(prefix) } }
 
-    assert_equal %w[example-${{ example-android example-ios example-pop-${{ runtime-${{].sort, released.map(&:first).map { |name| name.sub(/\$\{\{.*\z/, "${{") }.uniq.sort
+    assert_equal %w[runtime-${{], released.map(&:first).map { |name| name.sub(/\$\{\{.*\z/, "${{") }.uniq.sort
     released.each { |name, days| assert_equal 90, days, "#{name}, which release.yml reads, is kept #{days.inspect} days" }
   end
 

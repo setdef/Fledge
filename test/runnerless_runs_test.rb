@@ -277,10 +277,10 @@ class RunnerlessRunsTest < Minitest::Test
 
   # On trunk, every run of the fast tier has a group of its own commit,
   # so only a run of the same commit shares it: here run 44513751573 and
-  # PENDING, both as if they were runs of fast.yml
-  # and fast-macos.yml, and then as if both were of one commit.
+  # PENDING, both as if they were runs of fast.yml, and then as if both
+  # were of one commit.
   def test_a_fast_run_is_held_back_only_by_a_run_of_its_own_commit
-    %w[fast.yml fast-macos.yml].each do |file|
+    %w[fast.yml].each do |file|
       path = ".github/workflows/#{file}"
       same = pending.merge("path" => path, "head_sha" => recorded_run("44513751573-1").fetch("head_sha"))
       { pending.merge("path" => path) => :rerun, same => :leave }.each do |waiting, action|
@@ -343,7 +343,6 @@ class RunnerlessRunsTest < Minitest::Test
     groups = {
       "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
       "fast.yml" => trunk_group,
-      "fast-macos.yml" => trunk_group,
       "ruby-spec.yml" => nil,
     }
     groups.each do |file, group|
@@ -368,7 +367,7 @@ class RunnerlessRunsTest < Minitest::Test
   # run in progress there.
   def test_the_workflow_follows_ci_the_fast_tier_and_ruby_spec_on_trunk_only
     root = File.expand_path("..", __dir__)
-    names = %w[ci.yml fast.yml fast-macos.yml ruby-spec.yml].map { |file| YAML.load_file(File.join(root, ".github/workflows", file), aliases: true).fetch("name") }
+    names = %w[ci.yml fast.yml ruby-spec.yml].map { |file| YAML.load_file(File.join(root, ".github/workflows", file), aliases: true).fetch("name") }
     trigger = YAML.load_file(File.join(root, ".github/workflows/runnerless.yml")).fetch(true).fetch("workflow_run")
 
     assert_equal names, trigger.fetch("workflows")

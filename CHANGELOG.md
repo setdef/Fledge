@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-08
+
 ### Added
 
 - `fledge.kdl`'s `allow-unsigned=` on the `windows` node's `msix`, `#true` by default: set it to `#false` for an `.msix` that you sign after the build or that the Microsoft Store signs, so that its `Publisher` is its `publisher=` as it stands, with no OID.
@@ -612,7 +614,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/setdef/Fledge/releases/tag/v0.18.0
 [0.17.0]: https://github.com/setdef/Fledge/releases/tag/v0.17.0
 [0.16.0]: https://github.com/setdef/Fledge/releases/tag/v0.16.0
 [0.15.0]: https://github.com/setdef/Fledge/releases/tag/v0.15.0

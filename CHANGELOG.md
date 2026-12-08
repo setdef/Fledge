@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge ios project` writes the project of an app whose gems build only a library that their Ruby opens by its path, such as sassc's libsass, and no extension of Ruby's, where it failed with Apple's `libtool` printing its usage.
+
 ## [0.18.0] - 2026-12-08
 
 ### Added

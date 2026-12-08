@@ -14,7 +14,9 @@ require_relative "github_api"
 # that a flaky job blames nobody, has that commit's parent run them on a
 # branch of its own so that a failure from outside the batch blames
 # nobody either, and then names that commit to revert (releases.md,
-# "The build cop").
+# "The build cop"). A run whose only failed job is the licensing page's
+# blames nobody: its runtimes hold what CI alone can build, so trunk
+# takes runtime/audited.yml from the run instead.
 #
 # It keeps no state: each call reads the runs as they are and says what
 # to do next, so .github/workflows/build-cop.yml can call it whenever a
@@ -29,7 +31,7 @@ require_relative "github_api"
 # GITHUB_REPOSITORY, GITHUB_API_URL, and GH_TOKEN or GITHUB_TOKEN.
 class BuildCop
   # What to do next: +action+ is :none, :wait, :bisect, :rerun, :revert,
-  # or :stuck; +commit+ is the commit to bisect or revert, +run+ the run
+  # :licensing, or :stuck; +commit+ is the commit to bisect or revert, +run+ the run
   # to run again, and +reason+ says why, for a person.
   class Step < Data.define(:action, :commit, :run, :reason)
     def self.of(action, reason, commit: nil, run: nil)
@@ -48,6 +50,12 @@ class BuildCop
 
   # The branch a commit's bisecting run is started on.
   BISECT = "bisect/"
+
+  # The job that compares docs/reference/licensing.md and
+  # runtime/audited.yml with the runtimes its run built, and the artifact
+  # it keeps the files it expected in when they differ.
+  LICENSING = "Licensing page is current"
+  LICENSING_ARTIFACT = "licensing-page"
 
   # The events whose runs check out their commit itself
   # (tasks/ci_runs.rb).
@@ -76,14 +84,38 @@ class BuildCop
     return Step.of(:none, "no commit of the last #{DAYS} days has a green run") unless good
 
     batch = commits.first(good).reverse
-    bad = batch.find { |commit| trunk_runs(commit).any? { |run| run["conclusion"] == "failure" } }
-    return Step.of(:none, "no run on #{TRUNK} since #{commits[good]}'s green one is red") unless bad
+    reds = batch.filter_map { |commit| red(commit) }
+    return Step.of(:none, "no run on #{TRUNK} since #{commits[good]}'s green one is red") if reds.empty?
 
-    red = trunk_runs(bad).find { |run| run["conclusion"] == "failure" }
-    failed = jobs(red).select { |job| job["conclusion"] == "failure" }.map { |job| job.fetch("name") }
-    return Step.of(:none, "run #{red.fetch('id')} has no job that failed, only ones cancelled or no runner took") if failed.empty?
+    bad, run, failed = reds.find { |_commit, _run, names| names != [LICENSING] } || reds.last
+    return Step.of(:none, "run #{run.fetch('id')} has no job that failed, only ones cancelled or no runner took") if failed.empty?
+    return licensing(bad, run) if failed == [LICENSING]
 
     narrow([commits[good]] + batch.first(batch.index(bad) + 1), failed)
+  end
+
+  # +commit+, its red run on trunk, and the names of the jobs that
+  # failed in it; nil for a commit with no red run there.
+  private def red(commit)
+    run = trunk_runs(commit).find { |each| each["conclusion"] == "failure" }
+    run && [commit, run, jobs(run).select { |job| job["conclusion"] == "failure" }.map { |job| job.fetch("name") }]
+  end
+
+  # Every red run of the batch failed the licensing page alone, and
+  # +run+, of +commit+, is the newest. Such a run cancelled its other
+  # jobs once it found that runtime/audited.yml does not record what its
+  # runtimes hold, as after a move of a pin that changes a runtime, and
+  # no commit could have prevented that: only CI builds every platform's
+  # runtime. So nothing is reverted, and trunk takes the files from the
+  # newest run, which saw the most commits. A run that kept no files is
+  # a person's.
+  private def licensing(commit, run)
+    id = run.fetch("id")
+    kept = @github.all("actions/runs/#{id}/artifacts", "artifacts", name: LICENSING_ARTIFACT).reject { |each| each["expired"] }
+    told = "run #{id} of #{commit} failed only #{LICENSING}"
+    return Step.of(:stuck, "#{told}, and kept no #{LICENSING_ARTIFACT} artifact to take the files from") if kept.empty?
+
+    Step.of(:licensing, "#{told}; trunk takes runtime/audited.yml from its #{LICENSING_ARTIFACT} artifact", commit:, run: id)
   end
 
   # Bisects +commits+, oldest first, the first green and the last red,

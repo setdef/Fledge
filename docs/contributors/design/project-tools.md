@@ -17,7 +17,7 @@
 
 ## Keeping pins current
 
-`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, and pushes the commits to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push, and the build cop reverts a move that turned it red. Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
+`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, and pushes the commits to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push, and the build cop reverts a move that turned it red, or, when the move changed what a runtime holds and only the licensing page's job failed, pushes the licensing page that run wrote. Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
 
 | File | Role |
 | - | - |
@@ -33,7 +33,7 @@
 
 | File | Role |
 | - | - |
-| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit |
+| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit; when every red run failed the licensing page alone, pushes the files the newest one wrote instead |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
 
@@ -48,6 +48,7 @@
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
 - **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it. A move the pin watch commits is no such commit: the cop reverts it as it reverts any other.
+- **Only CI can write the licensing record.** `runtime/audited.yml` records what every platform's runtime holds, and nothing but CI builds all of them, so a commit that changes what a runtime holds, such as a pin's move, turns trunk's "Licensing page is current" job red with no fault to revert. `build_cop` takes `audited.yml` from that run's `licensing-page` artifact instead, and writes the page from it on trunk's tip, since a later commit may have changed the license map or the page's prose. Trunk's next run judges the two files with the commits before them; a red run that failed any other job is bisected as usual.
 - **A hold lives in the history.** `pin_hold.rb` reads the holds from the reverts on `trunk` (a revert of a commit with a `Pin-moved` trailer, and the run in its `Red-run` trailer) and writes `upstreams.yml`'s list from them each day, so a hold needs no record kept anywhere else, and a revert of the move that cleared a hold brings the hold back. The list is last in `upstreams.yml` because the watch writes it whole.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **Pins live in several files.** A move rewrites every place `upstreams.yml` lists for its pin, and `test/pin_move_test.rb` checks that each movable pin is named where the move will look.

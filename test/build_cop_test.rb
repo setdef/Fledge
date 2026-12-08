@@ -269,6 +269,41 @@ class BuildCopTest < Minitest::Test
     assert_equal commit("c"), step.commit
   end
 
+  # A run red for the licensing page alone found the files that record
+  # the runtimes behind the runtimes CI built, as a move of a pin that
+  # changes what a runtime holds leaves them; trunk takes the files from
+  # that run rather than revert anything.
+  def test_a_run_red_only_for_the_licensing_page_has_trunk_take_its_files
+    step = cop(ci_run("a", 1, "success"), licensing_red("f", 2), kept: [2])
+
+    assert_equal [:licensing, commit("f"), 2], [step.action, step.commit, step.run]
+    assert_includes step.reason, BuildCop::LICENSING_ARTIFACT
+  end
+
+  # The newest such run saw the most commits.
+  def test_the_newest_run_red_only_for_the_licensing_page_gives_the_files
+    step = cop(ci_run("a", 1, "success"), licensing_red("c", 2), licensing_red("f", 3), kept: [2, 3])
+
+    assert_equal [:licensing, commit("f"), 3], [step.action, step.commit, step.run]
+  end
+
+  # Once trunk has taken the files, its next run may fail something
+  # else, which is bisected as any red is.
+  def test_a_later_red_of_another_job_is_bisected_past_a_licensing_red
+    step = cop(ci_run("a", 1, "success"), licensing_red("b", 2), ci_run("f", 3, "failure"), kept: [2])
+
+    assert_equal :bisect, step.action
+    assert_equal commit("c"), step.commit
+    assert_includes step.reason, FAILED
+  end
+
+  def test_a_run_red_only_for_the_licensing_page_that_kept_no_files_is_a_persons
+    step = cop(ci_run("a", 1, "success"), licensing_red("f", 2))
+
+    assert_equal :stuck, step.action
+    assert_includes step.reason, "run 2"
+  end
+
   def test_its_output_is_lines_for_github_output
     step = BuildCop::Step.of(:revert, "why", commit: "abc", run: 4)
 
@@ -281,6 +316,12 @@ class BuildCopTest < Minitest::Test
   # +FAILED+ failed again.
   private def second_failure(name, id)
     ci_run(name, id, "failure", branch: "bisect/#{name}", attempt: 2, jobs: [job(FAILED, "failure", attempt: 2)])
+  end
+
+  # A run of +name+'s commit on trunk in which only the licensing page's
+  # job failed, and the run cancelled the rest.
+  private def licensing_red(name, id)
+    ci_run(name, id, "failure", jobs: [job(BuildCop::LICENSING, "failure"), job(FAILED, "cancelled")])
   end
 
   # A run of +name+'s commit: +conclusion+ nil for one still running.
@@ -302,14 +343,18 @@ class BuildCopTest < Minitest::Test
     { "name" => name, "status" => "completed", "conclusion" => conclusion, "run_attempt" => attempt }
   end
 
-  # The cop's Step for COMMITS, newest first, with +runs+ served.
-  private def cop(*runs)
+  # The cop's Step for COMMITS, newest first, with +runs+ served, and
+  # the licensing page's artifact of each run whose id is in +kept+.
+  private def cop(*runs, kept: [])
     query = URI.encode_www_form(created: ">=2026-11-20", exclude_pull_requests: true, per_page: GitHubAPI::PER_PAGE, page: 1)
     listed = runs.map { |each| each.except("jobs") }
     routes = { "/repos/setdef/Fledge/actions/workflows/ci.yml/runs?#{query}" => [200, {}, JSON.generate(total_count: listed.size, workflow_runs: listed)] }
     runs.each do |each|
       path = "/repos/setdef/Fledge/actions/runs/#{each.fetch('id')}/jobs?filter=latest&per_page=#{GitHubAPI::PER_PAGE}&page=1"
       routes[path] = [200, {}, JSON.generate(total_count: each.fetch("jobs").size, jobs: each.fetch("jobs"))]
+      artifacts = kept.include?(each.fetch("id")) ? [{ "name" => BuildCop::LICENSING_ARTIFACT, "expired" => false }] : []
+      path = "/repos/setdef/Fledge/actions/runs/#{each.fetch('id')}/artifacts?name=#{BuildCop::LICENSING_ARTIFACT}&per_page=#{GitHubAPI::PER_PAGE}&page=1"
+      routes[path] = [200, {}, JSON.generate(total_count: artifacts.size, artifacts:)]
     end
     server = LoopbackServer.new(routes)
     BuildCop.new(repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0, now: NOW).call(COMMITS.reverse)

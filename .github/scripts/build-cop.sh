@@ -10,6 +10,9 @@
 #   rerun   runs the failed jobs of the run that blames a commit again
 #   revert  reverts the commit on trunk, naming the red run in the
 #           revert's Red-run trailer, and starts ci.yml on trunk
+#   licensing  nothing here: the workflow's next steps take the
+#           licensing page from the run (build-cop-licensing.sh), with
+#           the project's Ruby, which only they install
 #   stuck   says why, for a person
 #
 # BUILD_COP_DRY_RUN=true says what it would do and does nothing. GH_TOKEN
@@ -166,6 +169,7 @@ EOF
   echo "::error::trunk moved under every try to revert $commit"
   exit 1
   ;;
+licensing) ;;
 stuck)
   echo "::warning::The build cop cannot go on: $reason"
   ;;

@@ -37,7 +37,7 @@ class WorkflowBuildCopTest < Minitest::Test
   def test_it_starts_runs_with_its_own_token_and_pushes_with_the_apps
     job = workflow("build-cop.yml").dig("jobs", "cop")
     mint = job.fetch("steps").find { |step| step["id"] == "push-token" }
-    step = job.fetch("steps").last
+    step = job.fetch("steps").find { |each| each["run"] == ".github/scripts/build-cop.sh" }
 
     assert_equal({}, workflow("build-cop.yml").fetch("permissions"))
     assert_equal({ "contents" => "read", "actions" => "write" }, job.fetch("permissions"))
@@ -45,6 +45,26 @@ class WorkflowBuildCopTest < Minitest::Test
     assert_equal "${{ steps.push-token.outputs.token }}", step.dig("env", "BUILD_COP_PUSH_TOKEN")
     assert_equal({ "permission-contents" => "write", "permission-workflows" => "write" }, mint.fetch("with").slice("permission-contents", "permission-workflows"))
     assert_equal false, job.fetch("steps").first.dig("with", "persist-credentials")
+  end
+
+  # When the cop says to take the licensing page from a run, the steps
+  # after its own install the project's Ruby, which writes the page, and
+  # push it with the App's token; a dry run takes nothing.
+  def test_it_takes_the_licensing_page_from_the_run_the_cop_names
+    steps = workflow("build-cop.yml").dig("jobs", "cop", "steps")
+    cop = steps.index { |each| each["run"] == ".github/scripts/build-cop.sh" }
+    mise, take = steps.drop(cop + 1)
+
+    assert_equal "next", steps.fetch(cop).fetch("id")
+    [mise, take].each do |step|
+      assert_includes step.fetch("if"), "steps.next.outputs.action == 'licensing'"
+      assert_includes step.fetch("if"), "!inputs.dry-run"
+    end
+    assert_match %r{\Ajdx/mise-action@}, mise.fetch("uses")
+    assert_equal '.github/scripts/build-cop-licensing.sh "$RUN"', take.fetch("run")
+    assert_equal "${{ steps.next.outputs.run }}", take.dig("env", "RUN")
+    assert_equal "${{ steps.push-token.outputs.token }}", take.dig("env", "BUILD_COP_PUSH_TOKEN")
+    assert_includes File.read(File.join(ROOT, ".github/scripts/build-cop-licensing.sh")), "--name #{BuildCop::LICENSING_ARTIFACT} "
   end
 
   # The App's key belongs to the environment release, which only runs for

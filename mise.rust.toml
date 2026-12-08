@@ -6,8 +6,8 @@
 # contributor who never builds a Rust gem on Windows downloads none of
 # it: LLVM's own release archive is a 276 MB download, and 4 GB
 # unpacked. mise.toml's [env] then names its bin/ folder in
-# LIBCLANG_PATH and points clang at MinGW and the MSYS2 mise installs,
-# as CI's x64 Windows leg does. On Linux and macOS this file adds nothing:
+# LIBCLANG_PATH and points clang at MinGW and the MSYS2 mise installs.
+# On Linux and macOS this file adds nothing:
 # there mise.toml's Rust and libclang wheel, or Xcode's libclang, serve.
 # The wheel does not serve on Windows: it lacks clang's headers, and
 # MSYS2's GCC, whose headers Linux lends it, begins its stdarg.h and

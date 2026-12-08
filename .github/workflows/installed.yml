@@ -223,30 +223,27 @@ jobs:
         with:
           ruby-version: ${{ steps.pins.outputs.ruby }}
 
-      # native_app's Rust gem compiles on each platform for itself, as in
-      # ci.yml's x64 Windows leg, which says how bindgen finds MSYS2. A tag whose native_app
-      # leaves ferro-idna out on Windows (its Gemfile says why) compiles
-      # no Rust there, and the toolchain waits for its return.
+      # native_app's Rust gem compiles on each platform for itself. A tag
+      # whose native_app leaves ferro-idna out on Windows (its Gemfile says
+      # why) compiles no Rust there, and the toolchain waits for its return.
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         if: matrix.platform != 'aarch64-mingw-ucrt'
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}${{ runner.os == 'Windows' && '-x86_64-pc-windows-gnu' || '' }}
 
+      # The Ruby that fledge build compiles gems with is the runtime's, which
+      # carries no RubyInstaller, so it looks for MSYS2 where MSYS2_PATH says
+      # (lib/fledge/native_build/msys2.rb), and here that is setup-ruby's.
       # SPDX-SnippetBegin
       # SPDX-License-Identifier: MIT
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-SnippetComment: Adapted from Ferro's .github/workflows/ci.yml at
       #   ef2407b1f44cd3c23d98c5085042857761598b85 (setdef/Ferro), its step
-      #   "Point bindgen at Ruby's MSYS2 headers".
-      - name: Point bindgen and RubyInstaller at MSYS2
+      #   "Point bindgen at Ruby's MSYS2 headers"; this keeps only its
+      #   MSYS2_PATH line.
+      - name: Point fledge build at RubyInstaller's MSYS2
         if: matrix.platform == 'x64-mingw-ucrt'
-        run: |
-          sysroot="${RI_DEVKIT//\\//}${MSYSTEM_PREFIX:?setup-ruby did not set MSYSTEM_PREFIX}"
-          {
-            echo "BINDGEN_EXTRA_CLANG_ARGS=--target=x86_64-pc-windows-gnu --sysroot=$sysroot -D__AVX512VLFP16INTRIN_H -D__AVX512FP16INTRIN_H"
-            echo "LIBCLANG_PATH=C:/Program Files/LLVM/bin"
-            echo "MSYS2_PATH=$RI_DEVKIT"
-          } >> "$GITHUB_ENV"
+        run: echo "MSYS2_PATH=$RI_DEVKIT" >> "$GITHUB_ENV"
       # SPDX-SnippetEnd
 
       # The line README.md's Installation gives (test/workflow_installed_test.rb

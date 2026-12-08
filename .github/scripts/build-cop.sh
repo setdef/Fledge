@@ -8,7 +8,8 @@
 #   bisect  pushes the commit to bisect/SHA and starts ci.yml there,
 #           once, and only if the commit's ci.yml can be started
 #   rerun   runs the failed jobs of the run that blames a commit again
-#   revert  reverts the commit on trunk and starts ci.yml on trunk
+#   revert  reverts the commit on trunk, naming the red run in the
+#           revert's Red-run trailer, and starts ci.yml on trunk
 #   stuck   says why, for a person
 #
 # BUILD_COP_DRY_RUN=true says what it would do and does nothing. GH_TOKEN
@@ -148,6 +149,7 @@ This reverts commit $commit.
 The build cop found that it turned trunk's full run red: $reason. Land it again
 with the fix.
 
+Red-run: $server/$repository/actions/runs/$run
 Provenance: requested
 EOF
     if push HEAD:refs/heads/trunk; then

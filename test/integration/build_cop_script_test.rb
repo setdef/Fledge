@@ -107,6 +107,8 @@ class BuildCopScriptTest < Minitest::Test
     assert_match(/\Arevert: feat: bad\n/, message)
     assert_includes message, "This reverts commit #{bad}."
     refute_includes git(@dir, "--git-dir", @origin, "ls-tree", "--name-only", "trunk"), "bad.txt"
+    assert_equal "https://github.example/setdef/Fledge/actions/runs/1\n",
+      git(@dir, "--git-dir", @origin, "log", "-1", "--format=%(trailers:key=Red-run,valueonly)", "trunk").lines.first
     assert_includes File.read(File.join(@dir, "gh.log")), "workflow run ci.yml --ref trunk"
   end
 

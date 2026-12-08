@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "openssl"
 require "socket"
 
 # A real HTTP server on the loopback interface, serving a fixed table of
@@ -19,10 +20,13 @@ class LoopbackServer
   # stalled server does. Each connection is served on a thread of its own,
   # so a stalled one holds up no other. With +credentials+
   # ("user:password"), every request without that HTTP Basic login gets
-  # 401, as a credentialed gem server answers.
-  def initialize(routes = {}, credentials: nil, **inline)
+  # 401, as a credentialed gem server answers. With +tls+, an
+  # OpenSSL::SSL::SSLContext, it serves HTTPS, and a client that refuses
+  # its certificate gets no answer.
+  def initialize(routes = {}, credentials: nil, tls: nil, **inline)
     @routes = inline.empty? ? routes : routes.merge(inline)
     @credentials = credentials
+    @tls = tls
     @authorizations = []
     @server = TCPServer.new("127.0.0.1", 0)
     @requests = []
@@ -32,7 +36,7 @@ class LoopbackServer
   end
 
   def url(path)
-    "http://127.0.0.1:#{@server.addr[1]}#{path}"
+    "#{@tls ? 'https' : 'http'}://127.0.0.1:#{@server.addr[1]}#{path}"
   end
 
   def stop
@@ -49,7 +53,8 @@ class LoopbackServer
     @clients << Thread.new { serve(client) }
   end
 
-  private def serve(client)
+  private def serve(socket)
+    client = secured(socket)
     verb, path = client.gets.to_s.split
     path = path.to_s
     @calls << "#{verb} #{path}"
@@ -66,9 +71,18 @@ class LoopbackServer
     headers = { "Content-Length" => body.bytesize.to_s }.merge(headers) unless body.respond_to?(:call)
     client.write("HTTP/1.1 #{status} X\r\n#{headers.map { |k, v| "#{k}: #{v}\r\n" }.join}\r\n")
     body.respond_to?(:call) ? body.call(client) : client.write(body)
-  rescue IOError, SystemCallError
+  rescue IOError, SystemCallError, OpenSSL::SSL::SSLError
     nil
   ensure
-    client.close
+    (client || socket).close
+  end
+
+  # The TLS handshake happens here, on the connection's thread, so a
+  # client that refuses the certificate ends its connection and not
+  # the loop that accepts the next one.
+  private def secured(socket)
+    return socket unless @tls
+
+    OpenSSL::SSL::SSLSocket.new(socket, @tls).tap { |client| client.sync_close = true }.accept
   end
 end

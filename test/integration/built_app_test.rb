@@ -5,8 +5,11 @@ require_relative "../../tasks/parity"
 require_relative "../../tasks/test_gems"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
+require_relative "../support/loopback_server"
 require_relative "../support/stand_in_notary"
+require_relative "../support/test_authority"
 require_relative "../support/weave"
+require_relative "../../tasks/runtime_builder/system_certificates"
 require "digest"
 require "json"
 require "open3"
@@ -41,6 +44,7 @@ class BuiltAppTest < Minitest::Test
   CONSOLE = File.expand_path("../fixtures/console", __dir__)
   DELIVER_CONSOLE = File.expand_path("../../.github/scripts/deliver-console.sh", __dir__)
   DELIVER_CONSOLE_WINDOWS = File.expand_path("../../.github/scripts/deliver-console.ps1", __dir__)
+  HTTPS = File.expand_path("../fixtures/https", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
   # What every build here gets in its environment: Fledge's cache in
@@ -194,6 +198,56 @@ class BuiltAppTest < Minitest::Test
       "& $env:SCRIPT -Archive $env:ARCHIVE -Windowed $env:WINDOWED",
       "& $env:SCRIPT -Reference @($env:RUBY, $env:MAIN) -WindowedReference @($env:RUBYW, $env:WINDOWED_MAIN)",
     ].map { |script| [paths, "powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; #{script}; if (-not $?) { exit 1 }"] }
+  end
+
+  # The built HTTPS probe asks a server the test runs, whose certificate an
+  # authority made for the test signed (TestAuthority), and trusts it as
+  # ruby main.rb does under the Ruby its runtime came from: not while the
+  # authority is nowhere the app's Ruby looks, and once SSL_CERT_FILE holds
+  # the authority's path; and once the authority is in the bundle the
+  # runtime carries, wherever that Ruby reads the bundle
+  # (#reads_carried_bundle?).
+  def test_an_https_request_trusts_the_certificate_authorities_its_runtime_finds
+    authority = TestAuthority.new
+    server = LoopbackServer.new({ "/ok" => [200, {}, "ok\n"] }, tls: authority.server_context)
+    Dir.mktmpdir do |dir|
+      pem = File.join(dir, "authority.pem")
+      File.write(pem, authority.pem)
+      url = server.url("/ok")
+
+      assert_https false, run_app({ "HOME" => dir }, built(HTTPS), url)
+      assert_https true, run_app({ "HOME" => dir, "SSL_CERT_FILE" => pem }, built(HTTPS), url)
+      carrying = build_and_unpack(dir, HTTPS)
+      File.open(carried_bundle(File.dirname(carrying)), "a") { |bundle| bundle.write(authority.pem) }
+
+      assert_https reads_carried_bundle?, run_app({ "HOME" => dir }, carrying, url)
+    end
+  ensure
+    server&.stop
+  end
+
+  # The CA bundle in the app folder +root+: where RubyInstaller's OpenSSL
+  # finds it on Windows, and libexec/cert.pem elsewhere.
+  def carried_bundle(root)
+    bundles = @platform.windows? ? Dir.glob("ruby/lib/ruby/*/etc/ssl/cert.pem", base: root) : ["libexec/cert.pem"]
+    assert_equal 1, bundles.size, "the app carries #{bundles.size} CA bundles"
+    File.join(root, bundles.first).tap { |bundle| assert_path_exists bundle }
+  end
+
+  # Whether the app's Ruby reads the bundle its runtime carries: on Windows
+  # and musl Linux always, and on macOS and glibc's Linux only where the
+  # computer has none of the certificate files that Ruby reads in its place
+  # (RuntimeBuilder::SystemCertificates).
+  def reads_carried_bundle?
+    @platform.windows? || @platform.musl? || RuntimeBuilder::SystemCertificates::FILES.none? { |file| File.exist?(file) }
+  end
+
+  # The probe's line and status, as it trusts the server or refuses it.
+  def assert_https(trusts, result)
+    out, err, status = result
+    line = trusts ? "HTTPS to 127.0.0.1: 200, certificates " : "HTTPS to 127.0.0.1: certificate verify failed"
+
+    assert_equal [trusts ? 0 : 1, true], [status.exitstatus, out.start_with?(line)], "expected #{line}...\n#{out}#{err}"
   end
 
   def test_the_built_app_runs_with_no_ruby_environment

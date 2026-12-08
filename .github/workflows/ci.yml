@@ -840,9 +840,11 @@ jobs:
       # fiddle_libc, which calls the C library through the runtime's
       # fiddle; then the parity check, the probe app built from this
       # runtime against the Ruby the runtime build compiled, as ruby
-      # main.rb, then as my_cool_app's program against bundle exec. In a
-      # releasing run, one that moves Ruby, or one that built the runtime.
-      - name: Build musl Linux's apps in Alpine, and check parity there
+      # main.rb, then as my_cool_app's program against bundle exec; and
+      # BuiltAppTest's HTTPS request, which builds the HTTPS probe itself,
+      # since no leg runs the tests on musl. In a releasing run, one that
+      # moves Ruby, or one that built the runtime.
+      - name: Build musl Linux's apps in Alpine, and check parity and an HTTPS request there
         if: runner.os == 'Linux' && steps.plan.outputs.push == 'true' && (steps.plan.outputs.releasing == 'true' || steps.plan.outputs.ruby-moved == 'true' || steps.plan.outputs[format('runtime-{0}-musl', matrix.platform)] == 'true')
         run: |
           cat > "$RUNNER_TEMP/musl-apps.sh" <<'SH'
@@ -851,10 +853,11 @@ jobs:
           .github/scripts/alpine-packages.sh parity
           git config --global --add safe.directory /fledge
           bundle install
-          for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/fiddle_libc; do
+          for app in examples/hello test/fixtures/parity test/fixtures/console test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs examples/file_drop examples/markdown_to_html examples/lectern test/fixtures/fiddle_libc; do
             bundle exec ruby -I lib exe/fledge build -o /tmp/dist "$app"
           done
           bundle exec ruby tasks/parity.rb
+          FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby -I test test/integration/built_app_test.rb -n test_an_https_request_trusts_the_certificate_authorities_its_runtime_finds
           SH
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
             -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 -e BUNDLE_FROZEN "$ALPINE_RUBY" sh /scripts/musl-apps.sh

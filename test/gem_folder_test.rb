@@ -30,7 +30,27 @@ class GemFolderTest < Minitest::Test
     assert_equal ["lib/alpha.rb", "lib/latest.rb", "vendor/engine/engine.h"], folder.paths
     assert_equal ["lib/alpha.rb", "vendor/engine/engine.h"], folder.files
     assert_equal ["alpha.rb", nil], [folder.link("lib/latest.rb"), folder.link("lib/alpha.rb")]
-    assert_equal ["# alpha\n", nil], [folder.file("lib/alpha.rb"), folder.file("lib/latest.rb")]
+  end
+
+  # What a build wrote into a copy is told without reading a file: one
+  # the copy holds at the folder's size and time, or a link that leads
+  # where the folder's does, was not written since the copy was made.
+  def test_a_copys_file_is_the_same_until_something_writes_it
+    copy_dir = File.join(@dir, "..", "#{File.basename(@dir)}-copy")
+    folder = Fledge::GemFolder.new(@dir)
+    folder.copy_to(copy_dir)
+    File.binwrite(File.join(copy_dir, "vendor/engine/engine.h"), "// rewritten\n")
+    File.binwrite(File.join(copy_dir, "lib/new.rb"), "")
+    File.symlink("new.rb", File.join(copy_dir, "lib/newest.rb"))
+
+    copy = Fledge::GemFolder.new(copy_dir)
+
+    assert_equal ["lib/alpha.rb", "lib/latest.rb"], copy.paths.select { |path| folder.same?(path, copy) }
+    File.delete(File.join(copy_dir, "lib/latest.rb"))
+    File.symlink("new.rb", File.join(copy_dir, "lib/latest.rb"))
+    refute folder.same?("lib/latest.rb", Fledge::GemFolder.new(copy_dir))
+  ensure
+    FileUtils.rm_rf(copy_dir)
   end
 
   # A repository's .git holds every revision. The walk never lists it, so a

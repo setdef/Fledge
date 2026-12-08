@@ -177,6 +177,7 @@ class NativeBuildBuiltFilesTest < Minitest::Test
 
     assert_equal ["a build tree's program", "a library for ffi"], compiled.contents.values_at("ports/bin/xmllint", "ext/x86_64-linux/libgreet.so")
     assert_equal [nil, "a library for ffi"], compiled.gem_files.values_at("ports/bin/xmllint", "ext/x86_64-linux/libgreet.so")
+    assert_equal [true, false], ["lib/greet.rb", "ports/bin/xmllint"].map { |path| compiled.holds?(path, Fledge::GemFolder.new(@gem_dir)) }
   end
 
   # llhttp-ffi 0.5.1 packs a library its author built on a Mac at the

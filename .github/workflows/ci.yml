@@ -143,7 +143,7 @@ jobs:
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/native_app test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
-              test/fixtures/libui test/fixtures/nokogiri_app
+              test/fixtures/libui test/fixtures/macos_iconv
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
@@ -158,7 +158,7 @@ jobs:
           # no my_cool_app, whose parity probe is that app without its
           # native gem, ledger (Parity.gem_app); no native_app or
           # rust_lengths, for want of Rust's aarch64-pc-windows-gnullvm
-          # target; no nokogiri_app, as on Linux; and no LibUI app, for
+          # target; no macos_iconv, which is the Mac's; and no LibUI app, for
           # want of LibUI's library.
           - leg: windows-arm64
             name: ARM64 Windows

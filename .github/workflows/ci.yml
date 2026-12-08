@@ -800,7 +800,8 @@ jobs:
   # whose ffi gem builds its own libffi and calls C with a Ruby block as
   # a callback; test/fixtures/ffi_library_phone, whose gems' Rakefiles build
   # libraries for ffi, each embedded as a framework of its own; a script that
-  # requires json and csv, a bundled gem, and reaches rubygems.org over HTTPS;
+  # requires json and csv, a bundled gem, and reaches a server the check starts,
+  # over HTTPS (test/fixtures/mobile_hello);
   # test/fixtures/sdl_phone, whose host is SDL3's, as a Lota game's is: the
   # check builds SDL3 for iOS with the app's own script, and the app's UI
   # test touches the screen, so a change that breaks an SDL host's app
@@ -1853,7 +1854,8 @@ jobs:
   # (test/fixtures/parity), which Delivery asks what a child Ruby sees, and the
   # probe as a gem-shaped app's program (Parity.gem_probe), which Delivery asks
   # what Bundler.with_original_env and with_unbundled_env give a child; the
-  # HTTPS probe (test/fixtures/https), which asks rubygems.org over HTTPS;
+  # HTTPS probe (test/fixtures/https), which asks a server that Delivery starts
+  # on its runner, over HTTPS;
   # test/fixtures/my_cool_app, whose gems, written for the tests, come from
   # its vendor/cache, each checked against its Gemfile.lock's checksum, one
   # compiled from source for the platform;

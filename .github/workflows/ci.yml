@@ -277,8 +277,9 @@ jobs:
       # and Linux, mise compiles Ruby's master (ruby-dev). On macOS the
       # conda tools mise.toml's ruby depends on are named beside it, since
       # mise installs only the tools named, and refuses a ruby whose
-      # depends are not installed; on Linux mise.toml's os leaves them out,
-      # and mise refuses to install a tool named for a system it excludes.
+      # depends are not installed; Linux cannot name them, since mise
+      # refuses a tool named for a system its os leaves out. An idle leg
+      # runs on Linux whatever its matrix.system, and names ruby alone.
       # There PATH holds the tools' own folders, not mise's shims, so that
       # ruby.exe is RubyInstaller's. An idle leg needs only Ruby, to hand on
       # its runtimes.
@@ -293,7 +294,7 @@ jobs:
         with:
           cache: false
           version: 2026.10.11
-          install_args: ${{ steps.plan.outputs.works != 'true' && (matrix.system == 'macOS' && 'ruby conda:autoconf conda:automake conda:yaml conda:ruby' || 'ruby') || matrix.mise }}
+          install_args: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
 

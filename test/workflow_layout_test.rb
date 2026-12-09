@@ -78,6 +78,18 @@ class WorkflowLayoutTest < Minitest::Test
     legs.each { |leg| refute_includes leg.fetch("mise").split, "ruby", leg.fetch("leg") }
   end
 
+  # release-files takes setup-ruby's Ruby too, and installs nothing with
+  # mise (#353).
+  def test_release_files_takes_a_prebuilt_ruby_and_no_mise
+    steps = jobs.dig("release-files", "steps")
+    setup = steps.find { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") }
+    pin = steps.find { |step| step["id"] == "pin" }
+
+    refute(steps.any? { |step| step["uses"].to_s.start_with?("jdx/mise-action@") || step["run"].to_s.include?("mise-install.sh") })
+    assert_equal "${{ steps.pin.outputs.ruby }}", setup.dig("with", "ruby-version")
+    assert_includes pin.fetch("run"), ".github/scripts/ruby-pin.sh"
+  end
+
   # An idle leg hands on runtimes with Ruby alone.
   def test_an_idle_leg_installs_no_tool_with_mise
     mise_steps = jobs.dig("check", "steps").select do |step|

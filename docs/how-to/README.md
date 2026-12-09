@@ -18,5 +18,6 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 
 - [Sign and notarize an app](signing.md): sign with a Developer ID or a Windows certificate, have Apple notarize, or sign with your own command.
 - [Build for iPhone and Android](phones.md): write an Xcode or Gradle project, run a program on the Simulator or an emulator, and change the native host.
+- [Install a console app by hand](install-a-console-app.md): unpack an app's archive and link its program into a folder on `PATH`, on macOS and Linux.
 - [Build without reaching GitHub](runtimes.md): fill the runtime cache ahead of time, keep runtimes in a folder, or mirror Fledge's release.
 - [Build an app from another app](build-from-an-app.md): build a new app with an old one's runtime and gems, even on a computer with no Ruby.

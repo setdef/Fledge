@@ -305,6 +305,8 @@ Hello, Ada!
 
 On macOS the check is `shasum -a 256 -c`, and on Windows, `Get-FileHash` in PowerShell prints the hash to compare.
 
+To put `greet` on the person's `PATH`, so that they type `greet` and not its folder, see [Install a console app by hand](how-to/install-a-console-app.md).
+
 To ship the same tool for macOS and Windows, run `bundle exec fledge build` on a Mac and on a Windows computer, by hand or on a CI service's runners: each platform's app is built on a computer of that platform. [Platforms](reference/platforms.md) lists what each one needs.
 
 ## What's next

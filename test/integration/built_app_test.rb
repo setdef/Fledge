@@ -1296,6 +1296,15 @@ class BuiltAppTest < Minitest::Test
     assert_equal reference_run, built_run
   end
 
+  def test_sigterm_ends_the_app_as_it_ends_ruby_with_its_ensure_clauses_and_at_exit_hooks_run
+    skip "Windows has no SIGTERM to send a process" if @platform.windows?
+
+    built_run, reference_run = both_ways("wait", signal: "TERM")
+
+    assert_equal ["", "", "signal 15", "ready\nensure ran (SignalException: SIGTERM)\nat_exit SignalException -\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
   def test_the_app_starts_a_child_reads_its_output_and_waits_for_its_status
     built_run, reference_run = both_ways("child", "7")
 
@@ -1737,26 +1746,36 @@ class BuiltAppTest < Minitest::Test
   # What test/fixtures/cli_tool does in MODE, built and as ruby main.rb,
   # each as [standard output, standard error with the program's path
   # leveled, exit status, log]. With +first_lines+, the reader takes
-  # that many lines of output and closes the pipe.
-  def both_ways(mode, argument = nil, stdin: "", first_lines: nil)
+  # that many lines of output and closes the pipe; with +signal+, once the
+  # program has recorded that it is ready, the reader sends it.
+  def both_ways(mode, argument = nil, stdin: "", first_lines: nil, signal: nil)
     [[cli_tool], [RbConfig.ruby, File.join(CLI_TOOL, "main.rb")]].map do |command|
-      tool_report(command, [mode, argument].compact, stdin:, first_lines:)
+      tool_report(command, [mode, argument].compact, stdin:, first_lines:, signal:)
     end
   end
 
   def cli_tool = built(CLI_TOOL)
 
+  # Sends +signal+ to +pid+ once +log+ says the program is ready for it, or
+  # after half a minute, when the comparison of the runs then fails.
+  def send_when_ready(signal, pid, log)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 30
+    sleep 0.05 until (File.exist?(log) && File.read(log).include?("ready\n")) || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    Process.kill(signal, pid)
+  end
+
   # The status a process ended with, or the signal that ended it, as Ruby
   # ends itself by SIGPIPE when an error from a closed pipe goes unrescued.
   def ended_as(status) = status.exitstatus || "signal #{status.termsig}"
 
-  def tool_report(command, arguments, stdin:, first_lines:)
+  def tool_report(command, arguments, stdin:, first_lines:, signal:)
     Dir.mktmpdir do |dir|
       log = File.join(dir, "log")
       env = plain_environment({ "HOME" => dir })
       Open3.popen3(env, [command.first, command.first], *command.drop(1), arguments.first, log, *arguments.drop(1),
         unsetenv_others: true, chdir: dir) do |input, output, error, waiter|
         feeding = Thread.new { input.write(stdin) && input.close }
+        send_when_ready(signal, waiter.pid, log) if signal
         out = first_lines ? output.each_line.first(first_lines).join.tap { output.close } : output.read
         feeding.join
         [out, error.read.sub(/\A.*?main\.rb/, "main.rb"), ended_as(waiter.value), File.read(log)]

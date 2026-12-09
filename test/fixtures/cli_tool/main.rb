@@ -17,6 +17,8 @@
 #   flood    writes numbered lines to standard output until it is closed
 #   exit     exits with the status ARGUMENT gives
 #   error    raises an error nothing rescues
+#   wait     records "ready", then sleeps until something ends it, and
+#            records what ended it from an ensure clause
 #   child    starts a Ruby child that writes a line and exits with status
 #            ARGUMENT, reads its output, and waits for its status
 require "open3"
@@ -44,6 +46,13 @@ when "exit"
   exit Integer(argument)
 when "error"
   raise "the program's own error"
+when "wait"
+  begin
+    log.puts "ready"
+    sleep
+  ensure
+    log.puts "ensure ran (#{$!.class}: #{$!&.message})"
+  end
 when "child"
   output, status = Open3.capture2(RbConfig.ruby, "-e", "puts 'child ran'; exit #{Integer(argument)}")
   puts "child said #{output.strip.inspect} and ended with #{status.exitstatus}"

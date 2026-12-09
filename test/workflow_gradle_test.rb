@@ -135,6 +135,17 @@ class WorkflowGradleTest < Minitest::Test
     end
   end
 
+  # Seeding the set belongs to a run that builds Android (issue 307,
+  # requirement 27), so it starts when ci.yml or ruby-spec.yml calls it
+  # or a person does, and never on a schedule of its own, which would
+  # start three runners a day on a Mac, a Windows, and a Linux machine
+  # whether or not anything builds Android.
+  def test_the_fetch_starts_only_when_called_or_run_by_hand
+    triggers = workflow("gradle-dependencies.yml").fetch(true).keys
+
+    assert_equal %w[workflow_call workflow_dispatch], triggers.sort
+  end
+
   def test_no_workflow_step_runs_a_gradle_wrapper_itself
     runs = Dir[File.join(ROOT, ".github", "workflows", "*.yml")].flat_map do |file|
       YAML.safe_load_file(file, aliases: true).fetch("jobs").values.flat_map { |job| job.fetch("steps", []).filter_map { |step| step["run"] } }

@@ -17,9 +17,9 @@
 # this job's restore and a later job's (issue 304). The cache only spares
 # this job a fetch across runs: ruby-spec.yml calls it, and ci.yml's legs
 # restore the same entry, so a push that changes no input finds the set
-# cached, and restoring it keeps GitHub from removing a set nothing has
-# used for seven days. Every day it runs by itself for the same reason, and
-# when run by hand. A set is
+# cached. GitHub removes a set nothing has used for seven days, and the
+# next run that builds Android fetches it again; nothing runs this on a
+# schedule to keep one. A set is
 # never saved or uploaded when its build failed, and a set that the cache
 # lost is fetched again here, with Gradle patient with the repositories,
 # never by a job that checks something.
@@ -37,8 +37,6 @@ on:
         description: The artifact's name before the system's, which a run's two calls of this workflow give differently
         type: string
         default: gradle-dependencies
-  schedule:
-    - cron: "23 6 * * *"
   workflow_dispatch:
 
 permissions:

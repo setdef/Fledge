@@ -56,8 +56,8 @@ class WorkflowPinsTest < Minitest::Test
         commit: #{CHECKOUT}
     YAML
     write(CI => workflow, WorkflowPins::FILE => record,
-          CUTTER => "# $schema=https://raw.githubusercontent.com/setdef/Cutter/#{COMMIT}/schema/cutter.schema.json\n",
-          ACTION => "- uses: actions/checkout@#{CHECKOUT} # v7.0.1\n")
+      CUTTER => "# $schema=https://raw.githubusercontent.com/setdef/Cutter/#{COMMIT}/schema/cutter.schema.json\n",
+      ACTION => "- uses: actions/checkout@#{CHECKOUT} # v7.0.1\n")
     @pins = WorkflowPins.new(root: @root)
   end
 
@@ -131,7 +131,7 @@ class WorkflowPinsTest < Minitest::Test
   end
 
   def test_a_tag_that_cannot_be_resolved_leaves_the_record_and_the_pins_alone
-    github = ->(_repository) { raise GitHubAPI::Error, "answered 404" }
+    github = -> (_repository) { raise GitHubAPI::Error, "answered 404" }
 
     assert_raises(GitHubAPI::Error) { @pins.pin("actions/checkout", "v9", github:) }
     assert_equal CHECKOUT, YAML.safe_load(read(WorkflowPins::FILE)).dig("actions/checkout", "commit")

@@ -9,6 +9,6 @@ task "workflow_pins:pin", [:repository, :tag] do |_task, arguments|
 
   root = File.expand_path("..", __dir__)
   warn "Asking GitHub for the commit that #{repository}'s tag #{tag} points to"
-  commit = WorkflowPins.new(root:).pin(repository, tag, github: ->(name) { GitHubAPI.new(repository: name, token: nil) })
+  commit = WorkflowPins.new(root:).pin(repository, tag, github: -> (name) { GitHubAPI.new(repository: name, token: nil) })
   puts "#{repository}@#{commit} # #{tag}"
 end

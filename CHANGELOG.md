@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge --help`, and the usage a usage error prints, work under a locale that is not UTF-8 (`LANG=C`, say); they stopped with `invalid byte sequence in US-ASCII`.
+
 ## [0.19.0] - 2026-12-09
 
 ### Added

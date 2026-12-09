@@ -16,8 +16,8 @@ class ExeTest < Minitest::Test
   # standard error, and exit status. On Windows a process writes its
   # standard streams in text mode, ending lines with CRLF; the lines are
   # what matter here, so they are compared with LF endings everywhere.
-  def run_fledge(*argv)
-    out, err, status = Open3.capture3(RbConfig.ruby, "-W", "-I", LIB, EXE, *argv)
+  def run_fledge(*argv, ruby_options: [])
+    out, err, status = Open3.capture3(RbConfig.ruby, "-W", *ruby_options, "-I", LIB, EXE, *argv)
     [out.gsub("\r\n", "\n"), err.gsub("\r\n", "\n"), status]
   end
 
@@ -28,6 +28,18 @@ class ExeTest < Minitest::Test
     assert_empty err
     assert_includes out, "fledge - Ship a Ruby app to people who don't use Ruby"
     assert_includes out, "EXIT STATUS"
+  end
+
+  # A person whose locale is not UTF-8 (LANG=C, say) gets a US-ASCII
+  # default external encoding; -E sets it the same way on every system.
+  # The header holds non-ASCII text, so reading it in the default
+  # encoding raised "invalid byte sequence in US-ASCII".
+  def test_help_prints_under_a_locale_that_is_not_utf_8
+    out, err, status = run_fledge("--help", ruby_options: ["-E", "US-ASCII"])
+
+    assert_predicate status, :success?, err
+    assert_empty err
+    assert_includes out.b, "\xC2\xA9 2026 Example, Inc.".b
   end
 
   def test_version_prints_the_version

@@ -86,6 +86,17 @@ osv-scanner reads an SBOM, and each runtime's license audit writes one, but osv-
 - **The fixing release comes from the upstream's listing.** For a record of a repository, the watch names the oldest release past the pin whose tag OSV doesn't list as affected, among the releases the upstream lists. Rust's channel lists only its newest release, so for a fix of Rust the watch names that release, which may not be the first with the fix.
 - **A GitHub advisory's range may leave its top open.** libfuse's GHSA-x669-v3mq-r358 gives `>= 3.18.0` and 3.18.2 as patched, so the watch counts a version past the patched version of its minor line as fixed.
 
+## Pinning actions and reusable workflows
+
+| File | Role |
+| - | - |
+| `workflow_pins.rb` (`rake workflow_pins:pin[OWNER/REPO,TAG]`) | asks GitHub which commit a tag points to, records the repository, tag, and commit in `.config/workflow-pins.yml`, and moves every pin of that repository in `.github/workflows/*.yml`, `.github/actions/**`, and `.config/cutter.yml` to it; `test/workflow_pins_test.rb` fails on any pin that is not the commit the record holds for its repository |
+
+GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag's own object has a commit's form, so nothing offline can tell the two apart by looking at the pin. A run of `ci.yml` that pinned one ended at startup (#311). The task is the one place that asks, and writes the answer down; the test reads only files, so no test or gate depends on GitHub being reachable.
+
+- **One tag for each repository.** The record holds one tag per `OWNER/REPO`, so every `uses:` of a repository, whatever its path (`actions/cache/save`), names the same commit.
+- **A pin is written by the task, not by hand.** Moving a pin by hand fails the test, whether it names a tag, a branch, or a tag object's SHA.
+
 ## Keeping trunk green
 
 `.github/workflows/build-cop.yml` calls Cutter's build cop, at the commit `ci.yml` pins Cutter at, which runs a red run's failed jobs again, bisects the batch of commits the run tested, and reverts the commit that fails them (Cutter's `docs/reference/build-cop.md`). Fledge keeps no code that bisects or reverts: it releases through Cutter already, and Cutter's cop leaves trunk alone once a newer run passes. The cop's revert is off, so each of its runs only says in its summary what it would do.

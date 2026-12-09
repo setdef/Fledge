@@ -6,7 +6,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 
 | Piece | Role |
 | - | - |
-| `tasks/parity.rb`, `rake parity` | on a desktop: builds the probe and a gem-shaped app, runs each built and as a reference, and compares the reports |
+| `tasks/parity.rb`, `rake parity` | on a desktop: builds the probe, a gem-shaped app, and the time zone app, runs each built and as a reference, and compares the reports |
 | `Parity::Reports`, `::Difference` | reads a report (the last marked line of output), normalizes paths so the two runs compare, and lists what differs, element by element |
 | `Parity::Justification`, and the lists of them for desktops and for phones (`Parity::MOBILE_JUSTIFIED`) | the differences that are right, each with its reason and the platforms it holds on |
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
@@ -15,7 +15,9 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 
 ## What a report holds
 
-The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has.
+The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does.
+
+The time zone app (`test/fixtures/time_zones`) reports another kind of fact, with no path in it: what `Time` answers for fixed instants under `TZ` set to a named zone, and what a gem written for the tests answers from zone rules kept as data files in its gem folder, which RubyGems finds as it finds `tzinfo-data`'s. A desktop compares it with `bundle exec ruby main.rb`, as it stands. No justification covers it. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has.
 
 ## Justifications
 

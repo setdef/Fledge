@@ -1,0 +1,4 @@
+// Without this file fledge build would take Fledge's own Gemfile for the
+// app's. The identifier is what iOS and Android know the app by.
+name TimeZones
+identifier "com.setdef.fledge.TimeZones"

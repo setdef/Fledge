@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# zonedata, a gem written for Fledge's tests (test/fixtures/gems/zonedata),
+# which no server serves: its .gem file is in vendor/cache, where bundle
+# install and fledge build look first, and no name server answers for this
+# source's host.
+source "https://gems.fledge.invalid"
+
+gem "zonedata", "1.0.0"

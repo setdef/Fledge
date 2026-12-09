@@ -1,0 +1,3 @@
+# The instant from which a row holds (seconds since the epoch, or - for the start of the rules), the offset from UTC in seconds, whether it is daylight saving time, and the abbreviation. Nepal's offset changed from +05:30 to +05:45 on 1986-01-01.
+- 19800 0 +0530
+504901800 20700 0 +0545

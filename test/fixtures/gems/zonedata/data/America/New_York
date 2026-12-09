@@ -1,0 +1,6 @@
+# The instant from which a row holds (seconds since the epoch, or - for the start of the rules), the offset from UTC in seconds, whether it is daylight saving time, and the abbreviation. The rules cover 2025 and 2026.
+- -18000 0 EST
+1741503600 -14400 1 EDT
+1762063200 -18000 0 EST
+1772953200 -14400 1 EDT
+1793512800 -18000 0 EST

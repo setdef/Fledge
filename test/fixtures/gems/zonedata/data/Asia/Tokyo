@@ -1,0 +1,2 @@
+# The instant from which a row holds (seconds since the epoch, or - for the start of the rules), the offset from UTC in seconds, whether it is daylight saving time, and the abbreviation. Japan has kept one offset since 1951.
+- 32400 0 JST

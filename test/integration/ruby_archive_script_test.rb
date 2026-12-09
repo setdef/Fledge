@@ -8,6 +8,7 @@
 
 require_relative "../test_helper"
 require "open3"
+require "yaml"
 require "tmpdir"
 
 class RubyArchiveScriptTest < Minitest::Test
@@ -65,5 +66,13 @@ class RubyArchiveScriptTest < Minitest::Test
   # registries, and refuses when it cannot ask which one to use.
   def test_the_image_names_its_registry
     assert_includes build, " docker.io/library/ubuntu:22.04@sha256:"
+  end
+
+  # The pin move changes runtime/sources.yml and nothing else, so the
+  # build runs the image that file pins.
+  def test_the_image_is_the_one_sources_yml_pins
+    pinned = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml")).dig("images", "ubuntu-jammy", "image")
+
+    assert_includes build, " docker.io/library/#{pinned} "
   end
 end

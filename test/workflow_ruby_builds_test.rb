@@ -72,8 +72,10 @@ class WorkflowRubyBuildsTest < Minitest::Test
     end
   end
 
-  def test_the_image_is_pinned_by_digest
-    assert_match(%r{^IMAGE=docker\.io/library/ubuntu:22\.04@sha256:\h{64}$}, script)
+  def test_the_script_keeps_no_digest_of_an_image_of_its_own
+    refute_match(/@sha256:/, script)
+    refute_match(/^IMAGE=/, script)
+    assert_includes script, "pinned-images.sh"
   end
 
   def test_every_package_apt_installs_is_pinned_to_one_exact_version

@@ -9,6 +9,6 @@
 # compiles none of a path gem's extensions; fledge
 # ios project and fledge android project compile this
 # one for each of the phone's targets.
-source "https://rubygems.org"
+source "https://gems.fledge.invalid"
 
 gem "adder", path: "gems/adder"

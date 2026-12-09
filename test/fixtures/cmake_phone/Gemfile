@@ -9,6 +9,6 @@
 # CMake. fledge ios project and fledge android project run
 # that extconf.rb for each phone's targets, and CMake
 # builds the library for each of them.
-source "https://rubygems.org"
+source "https://gems.fledge.invalid"
 
 gem "tally", path: "gems/tally"

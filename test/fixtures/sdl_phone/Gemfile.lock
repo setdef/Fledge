@@ -4,7 +4,7 @@ PATH
     sdl_demo (1.0.0)
 
 GEM
-  remote: https://rubygems.org/
+  remote: https://gems.fledge.invalid/
   specs:
 
 PLATFORMS

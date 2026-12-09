@@ -10,6 +10,6 @@
 # project compile it for each phone's
 # targets, with the SDL3 builds that
 # bundle config build.sdl_demo names.
-source "https://rubygems.org"
+source "https://gems.fledge.invalid"
 
 gem "sdl_demo", path: "gems/sdl_demo"

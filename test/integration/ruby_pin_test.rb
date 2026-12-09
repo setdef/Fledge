@@ -9,9 +9,10 @@ require "open3"
 class RubyPinTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
 
-  def test_ruby_pin_reads_the_pin_and_takes_head_on_windows_for_ruby_dev
+  # setup-ruby names Ruby's master head, where mise names it ruby-dev.
+  def test_ruby_pin_takes_head_for_ruby_dev_on_every_system
     script = File.join(ROOT, ".github", "scripts", "ruby-pin.sh")
-    { "Linux" => "ruby-dev", "Windows" => "head" }.each do |os, expected|
+    { "Linux" => "head", "macOS" => "head", "Windows" => "head" }.each do |os, expected|
       out, status = Open3.capture2({ "RUNNER_OS" => os }, "sh", script, chdir: ROOT)
 
       assert status.success?, "ruby-pin.sh failed on #{os}"

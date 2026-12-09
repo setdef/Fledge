@@ -46,6 +46,20 @@ class WorkflowLayoutTest < Minitest::Test
     assert_equal "ruby tasks/ci_plan.rb plan", plan.fetch("steps").last.fetch("run")
   end
 
+  # The plan runs on a prebuilt Ruby of the line mise.toml pins, as
+  # setup-ruby names it, since mise compiles Ruby's master for minutes
+  # and every leg waits for the plan (#351).
+  def test_the_plan_takes_a_prebuilt_ruby_of_the_line_mise_toml_pins
+    steps = jobs.dig("plan", "steps")
+    pin = steps.find { |step| step["id"] == "pin" }
+    setup = steps.find { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") }
+
+    refute(steps.any? { |step| step["uses"].to_s.start_with?("jdx/mise-action@") }, "the plan installs no tool with mise")
+    assert_includes pin.fetch("run"), ".github/scripts/ruby-pin.sh"
+    assert_equal "${{ steps.pin.outputs.ruby }}", setup.dig("with", "ruby-version")
+    assert_equal "none", setup.dig("with", "bundler")
+  end
+
   # A leg checks its own kind of system wherever it runs: a step's
   # condition reads matrix.system, never the machine's runner.os, which
   # is Linux for an idle leg.

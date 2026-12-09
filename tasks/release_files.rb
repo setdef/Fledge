@@ -5,13 +5,15 @@ require_relative "runtime_builder"
 
 # The files a release of Fledge publishes, gathered from the CI run of the
 # commit it releases into one folder: every runtime asset that run built,
-# and the gem built from the commit. No example app is among them: a
-# developer builds an example from its source. ci.yml's release-files job
+# the gem built from the commit, and the licensing page written from those
+# runtimes (tasks/licensing_page.rb), which the tagged tree's copy may
+# not yet match. No example app is among them: a developer builds an
+# example from its source. ci.yml's release-files job
 # gathers them, and uploads the folder as the artifact that Cutter's
 # release job publishes, with a SHA256SUMS that Cutter writes over all of
 # them.
 #
-#   ruby tasks/release_files.rb RUNTIMES GEM OUT
+#   ruby tasks/release_files.rb RUNTIMES GEM PAGE OUT
 #
 # Nothing is gathered unless the runtimes are exactly the ones this
 # commit's Fledge downloads (RuntimeBuilder.release_assets) and the gem
@@ -22,16 +24,18 @@ module ReleaseFiles
   class Mismatch < StandardError; end
 
   # Moves the files of a release of +version+ from the folder +runtimes+
-  # and the file +gem+ into the folder +to+, and returns their names,
-  # sorted. Raises Mismatch, and moves nothing, unless each is exactly
-  # what the release publishes.
-  def self.gather(runtimes:, gem:, to:, version: Fledge::VERSION)
+  # and the file +gem+ into the folder +to+, copies the licensing page
+  # +page+ there under the name the release gives it, and returns their
+  # names, sorted. Raises Mismatch, and moves nothing, unless each
+  # runtime and the gem is exactly what the release publishes.
+  def self.gather(runtimes:, gem:, page:, to:, version: Fledge::VERSION)
     exactly("runtimes", Dir.children(runtimes), RuntimeBuilder.release_assets(version:))
     raise Mismatch, "#{gem} is not fledge-#{version}.gem" unless File.basename(gem) == "fledge-#{version}.gem"
 
     FileUtils.mkdir_p(to)
     sources = Dir.children(runtimes).map { |name| File.join(runtimes, name) } + [gem]
     sources.each { |path| FileUtils.mv(path, File.join(to, File.basename(path))) }
+    FileUtils.cp(page, File.join(to, "fledge-#{version}-licensing.md"))
     Dir.children(to).sort
   end
 
@@ -47,10 +51,10 @@ module ReleaseFiles
 end
 
 if $PROGRAM_NAME == __FILE__
-  runtimes, gem, out = ARGV
-  abort "usage: ruby tasks/release_files.rb RUNTIMES GEM OUT" unless out
+  runtimes, gem, page, out = ARGV
+  abort "usage: ruby tasks/release_files.rb RUNTIMES GEM PAGE OUT" unless out
   begin
-    puts ReleaseFiles.gather(runtimes:, gem:, to: out)
+    puts ReleaseFiles.gather(runtimes:, gem:, page:, to: out)
   rescue ReleaseFiles::Mismatch => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end

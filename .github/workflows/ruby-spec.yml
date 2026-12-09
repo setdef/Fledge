@@ -22,9 +22,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  MISE_RUBY_COMPILE: "false"
-
 jobs:
   # Whose runtimes: the newest commit on trunk with a green run of ci.yml.
   plan:
@@ -76,8 +73,8 @@ jobs:
           # macos-26, the macOS floor, runs a Mac's built app.
           two='{"os":"ubuntu-24.04","platform":"x86_64-linux"},{"os":"macos-26","platform":"arm64-darwin"}'
           rest='{"os":"ubuntu-24.04-arm","platform":"aarch64-linux"},{"os":"windows-latest","platform":"x64-mingw-ucrt",'
-          rest+='"mise":"http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2"},'
-          rest+='{"os":"windows-11-arm","platform":"aarch64-mingw-ucrt","mise":"http:rubyinstaller-head http:msys2-zlib http:msys2"},{"os":"ubuntu-24.04","platform":"x86_64-linux-musl"},'
+          rest+='"mise":"http:rubyinstaller-head http:msys2"},'
+          rest+='{"os":"windows-11-arm","platform":"aarch64-mingw-ucrt","mise":"http:rubyinstaller-head http:msys2"},{"os":"ubuntu-24.04","platform":"x86_64-linux-musl"},'
           rest+='{"os":"ubuntu-24.04-arm","platform":"aarch64-linux-musl"}'
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "matrix={\"include\":[$two,$rest]}" >> "$GITHUB_OUTPUT"

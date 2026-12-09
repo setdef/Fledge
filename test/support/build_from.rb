@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "stringio"
+require_relative "copies_asked"
 
 # What the tests of fledge build --from APP share:
 # test/build_from_test.rb's, with fake runtimes alone, and
@@ -8,6 +9,8 @@ require "stringio"
 # platform the app is for. Each test has a folder of its own, with a fake
 # runtime for every platform.
 module BuildFromHelpers
+  include CopiesAsked
+
   LINUX = "x86_64-linux"
   PLATFORMS = %w[arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl].freeze
 

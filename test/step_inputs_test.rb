@@ -25,13 +25,34 @@ class StepInputsTest < Minitest::Test
     assert_equal "runtime", StepInputs.kind("runtime-x86_64-linux")
     assert_equal "android-project", StepInputs.kind("android-project-arm64-darwin")
     assert_equal "audit", StepInputs.kind("audit-linux-x64")
+    assert_equal "deb-install", StepInputs.kind("deb-install-aarch64-linux")
+    assert_equal "msix-install", StepInputs.kind("msix-install-x64-mingw-ucrt")
     assert_raises(ArgumentError) { StepInputs.kind("lint") }
+  end
+
+  # The install of a package is checked again when the code that writes
+  # that package changes, and not when the code that writes the other does.
+  def test_each_package_install_reads_the_code_that_writes_its_package
+    write("lib/fledge/deb.rb", "one\n")
+    write("lib/fledge/msix.rb", "one\n")
+    sh("git", "add", "-A")
+    deb = inputs.digest("deb-install-x86_64-linux")
+    msix = inputs.digest("msix-install-x64-mingw-ucrt")
+    write("lib/fledge/msix.rb", "two\n")
+    sh("git", "add", "-A")
+
+    assert_equal deb, inputs.digest("deb-install-x86_64-linux")
+    refute_equal msix, inputs.digest("msix-install-x64-mingw-ucrt")
+    write("lib/fledge/deb.rb", "two\n")
+    sh("git", "add", "-A")
+
+    refute_equal deb, inputs.digest("deb-install-x86_64-linux")
   end
 
   def test_a_runtimes_files_are_its_builds_inputs_less_what_ci_writes
     listed = inputs.listing("runtime-x86_64-linux").map { |line| line.split(" ", 2).last }.sort
 
-    assert_equal %w[lib/fledge/version.rb runtime/sources.yml], listed
+    assert_equal %w[runtime/sources.yml], listed
   end
 
   def test_the_digest_changes_with_a_file_the_check_reads_and_not_with_another

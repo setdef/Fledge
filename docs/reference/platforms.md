@@ -77,5 +77,5 @@ The Android SDK, a JDK 17 or later, and the project's Gradle wrapper, which down
 Nothing of Ruby. The app needs only what its system has, plus:
 
 - on Linux, the libraries listed in `fledge.kdl`'s `system-libraries` and `system-typelibs`, which the app checks for when it starts;
-- on Linux, FUSE, to start the app from its AppImage, since the AppImage runtime at the front of that file mounts the app's file system with FUSE; the app's folder, unpacked from its `.tar.gz`, needs no FUSE;
+- on Linux, FUSE 3, with its `fusermount3`, to start the app from its AppImage, since the AppImage runtime at the front of that file mounts the app's file system with FUSE; the app's folder, unpacked from its `.tar.gz`, needs no FUSE;
 - on Windows, Microsoft's Visual C++ Redistributable, when `visual-c-runtime` is `central`, which the app checks for when it starts, and the setup program installs.

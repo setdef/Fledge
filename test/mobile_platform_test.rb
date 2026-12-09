@@ -45,9 +45,17 @@ class MobilePlatformTest < Minitest::Test
     assert_includes wrapper, "distributionSha256Sum=#{gradle.fetch('sha256')}\n"
     assert_equal gradle.fetch("wrapper_sha256"), Digest::SHA256.file(File.join(ANDROID, "gradle/wrapper/gradle-wrapper.jar")).hexdigest
     assert_equal SOURCES.fetch("agp"), Fledge::MobileProject::Android::AGP
-    # Windows keeps no executable bit, and runs the wrapper's batch file.
-    assert File.executable?(File.join(ANDROID, "gradlew")), "Gradle's wrapper is executable" unless Gem.win_platform?
     assert_path_exists File.join(ANDROID, "gradlew.bat")
+  end
+
+  # A phone's project gets the wrapper by copying the template with its mode,
+  # which is the mode git records, since Windows keeps no executable bit and
+  # File.executable? is false there for a file with no extension.
+  def test_the_android_template_keeps_gradles_wrapper_executable_in_git
+    root = File.expand_path("..", __dir__)
+    entry = IO.popen(["git", "ls-files", "-s", "--", "lib/fledge/templates/android/gradlew"], chdir: root, &:read)
+
+    assert_equal "100755", entry.split.first
   end
 
   # The privacy manifest names a category for each API Apple requires a

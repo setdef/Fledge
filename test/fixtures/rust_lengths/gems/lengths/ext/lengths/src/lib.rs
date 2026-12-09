@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT-0
 
 //! The extension of test/fixtures/rust_lengths, which declares the few
-//! functions of Ruby's C API it calls, with rb_len_t as wide as build.rs
-//! read it: the width it gives rb_len_t, and two calls whose results
-//! differ when that width is not Ruby's, one that passes a negative
-//! length and one that returns lengths through pointers.
+//! functions of Ruby's C API it calls, with rb_len_t as long, as Ruby's
+//! headers declare it everywhere but 64-bit mswin: the width it gives
+//! rb_len_t, and two calls whose results differ when that width is not
+//! Ruby's, one that passes a negative length and one that returns
+//! lengths through pointers.
 
 #![allow(non_camel_case_types, non_snake_case)]
 
@@ -14,9 +15,6 @@ use std::mem::{size_of, transmute};
 
 type VALUE = usize;
 
-#[cfg(rb_len_t_i64)]
-type rb_len_t = i64;
-#[cfg(not(rb_len_t_i64))]
 type rb_len_t = c_long;
 
 extern "C" {

@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/gems"
 require_relative "support/binaries"
+require_relative "support/copies_asked"
 require_relative "support/fake_extensions"
 require_relative "support/loopback_server"
 require "stringio"
@@ -13,6 +14,8 @@ require "yaml"
 # a phone's runtime holds them, real .gem files served at the lockfile's remote,
 # and, for iOS, the real XcodeGen where this computer has it.
 class MobileBuildTest < Minitest::Test
+  include CopiesAsked
+
   # The lines of fledge.links that link the fake Android runtime's one
   # gem's command, bin/rake, to the ruby program for each ABI.
   RAKE_LINKS = "arm64-v8a\tlibfledgerubyexe.so\tbin/rake\nx86_64\tlibfledgerubyexe.so\tbin/rake\n"
@@ -86,7 +89,7 @@ class MobileBuildTest < Minitest::Test
       icon "icons/app"
     KDL
 
-    out, err, status = build("android", root)
+    (out, err, status), asked = copies_asked { build("android", root) }
 
     assert_equal [0, "dist/Bob's & Co-android\n", ""], [status, out, err]
     project = File.join(@dir, "dist", "Bob's & Co-android")
@@ -99,8 +102,7 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(project, "fledge/include/fledge_ruby.h"), "the app's Ruby has Ruby's headers, not the embedding API's"
     assert_equal "Fledge's runtime for android\n", File.read(File.join(project, "fledge/notices/NOTICES.txt")), "the app carries the notices"
     assert_equal "PK aar", File.read(File.join(project, "libs/FledgeRuby.aar"))
-    # Windows keeps no executable bit, and runs the wrapper's batch file.
-    assert File.executable?(File.join(project, "gradlew")), "Gradle's wrapper runs as it is" unless Gem.win_platform?
+    assert_includes asked.map { |source, _, options| [source, options] }, [File.join(Fledge::MobileProject::TEMPLATES, "android"), { preserve: true }], "the template's modes carry over"
     assert_path_exists File.join(project, "gradlew.bat")
 
     gradle = File.read(File.join(project, "build.gradle"))
@@ -799,6 +801,38 @@ class MobileBuildTest < Minitest::Test
     assert_equal ["x86_64\n", "CC = x86_64\n"], %w[data/arch.txt ext/Makefile].map { |path| File.read(File.join(root, ".fledge-abi/x86_64", gem, path)) }
     assert_equal "the gem's own\n", File.read(File.join(root, gem, "data/arch.txt"))
     refute_path_exists File.join(root, ".fledge-abi/arm64-v8a")
+  end
+
+  # A gem whose extconf.rb builds only a library for Ruby's ffi, as
+  # sassc's builds libsass, leaves nothing to link into an iOS app:
+  # Apple's libtool prints its usage and fails when it is given no
+  # archive. The app links no FledgeExtensions.xcframework and registers
+  # no extension.
+  def test_an_ios_app_whose_gems_registered_no_extension_links_none
+    app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
+    target = Fledge::MobileExtensions::Target.new(name: "ios-arm64", root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
+    build = Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [], ffi_libraries: [])
+    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: { target.name => build }, ndk: nil, stubs: [], left: [], apart: {})
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("ios")))
+    tools = []
+    run = Fledge::Command.method(:run)
+    Fledge::Command.define_singleton_method(:run) do |*command, **options|
+      next run.call(*command, **options) if command.first == Fledge::Archive.tar
+
+      tools << command.first.to_s
+      ""
+    end
+    project = begin
+      Fledge::MobileProject::IOS.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built)).call
+    ensure
+      Fledge::Command.define_singleton_method(:run, run)
+    end
+
+    dependencies = YAML.safe_load_file(File.join(project, "project.yml")).dig("targets", "Hello", "dependencies")
+
+    assert_equal ["xcodegen"], tools
+    assert_equal [Fledge::MobileProject::IOS::FRAMEWORK], dependencies.map { |dependency| dependency["framework"] }
+    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
   end
 
   # Writes +phone+'s project for a script app whose one gem's Rakefile

@@ -40,10 +40,15 @@ class PassedSteps
 
   # The ID of the newest other run for trunk that uploaded +name+ and
   # still holds it, or nil.
+  # Asked again for one name, it answers what it found the first time,
+  # since several legs' plans share a check (CIPlan.every_leg).
   def run_for(name)
+    @found ||= {}
+    return @found.fetch(name) if @found.key?(name)
+
     artifacts = @github.get("actions/artifacts", name:, per_page: 30).fetch("artifacts")
     found = artifacts.find { |artifact| counts?(artifact) }
-    found&.dig("workflow_run", "id")&.to_s
+    @found[name] = found&.dig("workflow_run", "id")&.to_s
   end
 
   # Waits until this run lists an artifact named +name+, asking every

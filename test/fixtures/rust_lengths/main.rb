@@ -7,8 +7,8 @@
 
 # Whether a Rust extension's bindings declare rb_len_t,
 # the type of lengths and indices in Ruby 4.1's C API,
-# as the runtime's Ruby has it. On every platform Fledge
-# builds for it is 8 bytes. Bound as 4 where Ruby's is
+# as the runtime's Ruby has it: long, 8 bytes everywhere
+# but Windows, where it is 4. Bound as 4 where Ruby's is
 # 8, rb_ary_entry reads the index -1 as 4294967295 and
 # finds nil, and rb_range_beg_len writes 8 bytes into
 # each 4-byte slot, over the canary beside it. It exits

@@ -135,18 +135,6 @@ SPDX-FileCopyrightText = "The Rust Project Developers"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
 [[annotations]]
-path = "runtime/notices/rubyinstaller/**"
-precedence = "override"
-SPDX-FileCopyrightText = "2007-2019 RubyInstaller Team"
-SPDX-License-Identifier = "BSD-3-Clause"
-
-[[annotations]]
-path = "runtime/notices/gmp/**"
-precedence = "override"
-SPDX-FileCopyrightText = "1991-2023 Free Software Foundation, Inc."
-SPDX-License-Identifier = "LGPL-3.0-or-later OR GPL-2.0-or-later"
-
-[[annotations]]
 path = "runtime/notices/mingw-w64/COPYING.MinGW-w64-runtime.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2009-2013 the mingw-w64 project"
@@ -183,12 +171,6 @@ SPDX-FileCopyrightText = "2020 schneems"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "runtime/notices/rv-ruby/**"
-precedence = "override"
-SPDX-FileCopyrightText = "Spinel Cooperative"
-SPDX-License-Identifier = "BSD-2-Clause"
-
-[[annotations]]
 path = "runtime/notices/jdx-ruby/**"
 precedence = "override"
 SPDX-FileCopyrightText = ["Homebrew contributors", "Jeff Dickey"]
@@ -223,6 +205,12 @@ path = "runtime/notices/libfuse/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2001-2023 Miklos Szeredi and the libfuse authors"
 SPDX-License-Identifier = "LGPL-2.1-only"
+
+[[annotations]]
+path = "runtime/notices/msys2/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2013 Алексей"
+SPDX-License-Identifier = "BSD-3-Clause"
 
 [[annotations]]
 path = "runtime/notices/zstd/**"

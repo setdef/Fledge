@@ -94,35 +94,15 @@ class RubygemsDefaultsTest < Minitest::Test
     end
   end
 
-  # RubyInstaller's own operating_system.rb calls
-  # RubyInstaller::Runtime.enable_dll_search_paths, which loads these
-  # files, adds Ruby's archdir to the DLL search, converting it to
-  # UTF-16LE for Windows, and then MSYS2's bin folder; the defaults load
-  # the same files and the same encoding, and add the archdir alone.
-  def test_on_windows_rubyinstallers_start_up_files_are_loaded_and_only_the_archdir_is_searched
-    files, ruby_installer, win32, utf16le, folders = ruby_installer_after_boot(windows: true)
-
-    assert_equal %w[
-      ruby_installer/runtime.rb
-      ruby_installer/runtime/colors.rb
-      ruby_installer/runtime/dll_directory.rb
-      ruby_installer/runtime/msys2_installation.rb
-      win32/dll_directory.rb
-].inspect, files
-    assert_equal '"constant"', ruby_installer
-    assert_equal '"constant"', win32
-    assert_equal "1", utf16le
-    assert_equal [File.expand_path(RbConfig::CONFIG["rubyarchdir"])].inspect, folders
+  # A Ruby Fledge builds has no RubyInstaller library and keeps no DLL in
+  # its archdir, so even where a RubyInstaller library is on the load path
+  # the defaults load none of it and add no folder to the DLL search, as
+  # stock Ruby adds none.
+  def test_on_windows_the_defaults_load_no_rubyinstaller_library_and_search_no_more_folders
+    assert_equal ["[]", "nil", "nil", "0", "[]"], ruby_installer_after_boot(windows: true)
   end
 
-  # A Ruby Fledge builds for Windows carries no RubyInstaller library and
-  # keeps no DLL in its archdir, so on Windows too the defaults load
-  # nothing and add no folder to the DLL search, as stock Ruby adds none.
-  def test_on_windows_a_ruby_without_rubyinstallers_library_searches_no_more_folders
-    assert_equal ["[]", "nil", "nil", "0", "[]"], ruby_installer_after_boot(windows: true, library: {})
-  end
-
-  def test_elsewhere_rubyinstallers_library_is_not_looked_for
+  def test_elsewhere_the_defaults_load_no_rubyinstaller_library_either
     assert_equal ["[]", "nil", "nil", "0", "[]"], ruby_installer_after_boot(windows: false)
   end
 end

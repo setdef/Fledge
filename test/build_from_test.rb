@@ -20,7 +20,7 @@ class BuildFromTest < Minitest::Test
     from = built_player
     game
 
-    out, err, status = build("--from", from, "game")
+    (out, err, status), asked = copies_asked { build("--from", from, "game") }
 
     assert_equal [0, "", "dist/Game-x86_64-linux.tar.gz\n"], [status, err, out]
     folder = File.join(@dir, "dist", "Game-x86_64-linux")
@@ -51,7 +51,7 @@ class BuildFromTest < Minitest::Test
     assert_equal files(from).reject { |path| path.start_with?("app/") || path == "Player" }.sort,
       files(folder).reject { |path| path.start_with?("app/") || path == "Game" }.sort
     assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Game"))
-    assert File.executable?(File.join(folder, "Game")) unless Gem.win_platform? # Windows knows a program by its extension
+    assert_equal [{ preserve: true }], asked.filter_map { |_, to, options| options if File.basename(to) == "Game" }, "the launcher keeps the runtime's mode"
     assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\n", File.read(File.join(folder, "fledge.cfg"))
     assert_path_exists File.join(@dir, "dist", "Game-x86_64-linux.tar.gz.sha256")
@@ -338,11 +338,11 @@ class BuildFromTest < Minitest::Test
     assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Game"))
     File.write(File.join(@dir, "game", "fledge.kdl"), "name Game\nbuild-tools #true\n")
 
-    _, err, status = build("--from", from, "game", env: no_runtime)
+    (_, err, status), asked = copies_asked { build("--from", from, "game", env: no_runtime) }
 
     assert_equal [0, ""], [status, err]
     assert_equal "AppImage runtime", File.read(File.join(folder, "tools", "appimage-runtime"))
-    assert File.executable?(File.join(folder, "tools", "appimage-runtime")) unless Gem.win_platform?
+    assert_equal [{ preserve: true }], asked.filter_map { |source, _, options| options if File.basename(source) == "appimage-runtime" }, "the tool keeps its mode"
   end
 
   # A program named as the tools folder would collide with it.

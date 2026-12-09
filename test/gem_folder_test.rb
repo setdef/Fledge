@@ -62,6 +62,25 @@ class GemFolderTest < Minitest::Test
     assert_equal 3, Fledge::GemFolder.new(@dir).paths.size
   end
 
+  # Under bundle exec no gem's Ruby reads its own vendor/bundle, .bundle, or
+  # vendor/cache, any more than a project's does, so the folder leaves out
+  # what App::NEVER_SHIPPED names at its top. A folder of the same name
+  # deeper in is the gem's own.
+  def test_the_folder_leaves_out_what_a_project_never_ships
+    write(".bundle/config", "---\nBUNDLE_PATH: vendor/bundle\n")
+    write("vendor/bundle/ruby/4.0.0/gems/rake-13/lib/rake.rb", "")
+    write("vendor/cache/rake-13.gem", "")
+    write("lib/vendor/cache/data.txt", "")
+
+    folder = Fledge::GemFolder.new(@dir)
+
+    assert_equal ["lib/alpha.rb", "lib/latest.rb", "lib/vendor/cache/data.txt", "vendor/engine/engine.h"], folder.paths
+    copy = folder.copy_to("#{@dir}-copy")
+    assert_equal folder.paths, Fledge::GemFolder.new(copy).paths
+  ensure
+    FileUtils.rm_rf("#{@dir}-copy")
+  end
+
   def test_a_files_bytes_are_read_once
     folder = Fledge::GemFolder.new(@dir)
     assert_equal "# alpha\n", folder.read("lib/alpha.rb")

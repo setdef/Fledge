@@ -29,7 +29,7 @@ class AlpinePackagesScriptTest < Minitest::Test
   end
 
   def test_every_role_installs_each_package_as_name_tilde_its_upstream_version
-    %w[build apps deliver parity].each do |role|
+    %w[build appimage apps deliver parity].each do |role|
       args = asked(role)
 
       assert_equal %w[add --no-cache], args.first(2)

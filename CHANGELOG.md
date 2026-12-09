@@ -12,10 +12,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Each release includes `fledge-VERSION-licensing.md`, the page that lists what ships inside an app built with that release and what its licenses ask of you, written from the runtimes the release includes.
+
+### Changed
+
+- A runtime holds no version of Fledge's, so that one runtime can ship in several releases: an app's `notices/NOTICES.txt` and `notices/sbom.spdx.json` list the Fledge commit that built its runtime where they listed a Fledge version, and list each source bundle's address with `VERSION` in it, the version on the first line of the app's `fledge.cfg`; a runtime archive unpacks into `fledge-runtime-PLATFORM/`, and a source bundle into `fledge-runtime-PLATFORM-lgpl-sources/`; and `FledgeRuby.framework` in an iOS app takes Ruby's version as its bundle version, where it took Fledge's.
+- **Breaking:** The runtimes for Windows, on x64 and on ARM64, carry Ruby that Fledge builds from Ruby's source, the snapshot of Ruby's master of 2026-11-30 (`9edafa91ca`) that every other runtime carries, where they carried RubyInstaller's build of Ruby's master of 2026-11-10. They hold the fixes for Ruby's security advisory of 2026-11-18. Their Ruby is Ruby as Ruby's MinGW build makes it: `RubyInstaller` and `Win32::DllDirectory` are not defined, its library and gem folders are named `4.1.0+7`, where they were `4.1.0+6`, the C API's `rb_len_t` is `long`, 4 bytes, where RubyInstaller's build made it 8, and Integer arithmetic uses no GMP, so a Windows app ships no `libgmp-10.dll` and no LGPL library. A gem's extension compiled for RubyInstaller's Ruby must be compiled again, which `fledge build` does. A gem that links OpenSSL, such as Puma, links the OpenSSL the runtime carries, and needs no OpenSSL DLL from MSYS2.
+- **Breaking:** The AppImage runtime at the front of a Linux app's AppImage links libfuse 3.18.3, from 3.15.0, as libfuse releases it, without the patch AppImage's build applies to it, so it mounts the app only with FUSE 3's `fusermount3`, which it runs from `/usr/bin` or else finds on `PATH`, and no longer with FUSE 2's `fusermount`. The people who run your AppImage need FUSE 3 (on Debian and Ubuntu, the `fuse3` package). On a computer without it, the AppImage prints `Cannot mount AppImage, please check your FUSE setup.` and starts the app only when the person passes `--appimage-extract-and-run` or sets `APPIMAGE_EXTRACT_AND_RUN`.
+- libffi 3.8.3, from 3.8.2.
+- zlib 1.4, from 1.3.2.
+- Mozilla's CA certificates 2026-12-03, from 2026-03-19, in every runtime. The bundle drops 36 roots, among them DigiCert Global Root CA, DigiCert High Assurance EV Root CA, DigiCert Assured ID Root CA, three Entrust roots, the four AffirmTrust roots, four QuoVadis roots, and GTS Root R2, so an app no longer trusts a server whose certificate chain ends at one of them, and its TLS connection to that server fails verification. It adds four roots, two of SECOM's and two of Telia's, so an app trusts a server whose chain ends at one of them. A chain that ends at a root the bundle keeps, such as DigiCert Global Root G2 or ISRG Root X1, verifies as before.
+- Rust 1.100.1, from 1.99.1.
+- MSYS2's packages 2026-12-08, from 2026-12-05.
+- A Windows app's `notices/NOTICES.txt` carries MSYS2's BSD-3-Clause notice for `libz-1.dll` and `libffi-8.dll`, beside zlib's and libffi's.
+
+### Removed
+
+- An app's Ruby on macOS and glibc Linux no longer reads `JDX_RUBY_SSL_CERT_FILE` and `JDX_RUBY_SSL_CERT_DIR`, the variables jdx/ruby's Ruby reads to find CA certificates. Set `SSL_CERT_FILE` or `SSL_CERT_DIR` instead, which every Ruby reads.
+
 ### Fixed
 
 - `fledge ios project` writes the project of an app whose gems build only a library that their Ruby opens by its path, such as sassc's libsass, and no extension of Ruby's, where it failed with Apple's `libtool` printing its usage.
 - A Mac app whose program starts AppKit's run loop finishes launching when it is opened with a document, by a double-click or `open -a`; it waited for an event that never came, and its application delegate never heard that it had finished launching.
+
+- An app leaves `.bundle`, `vendor/bundle`, and `vendor/cache` out of a gem from git, or from a folder outside the project, as it leaves them out of the project; 0.18.0 shipped the installed bundle, the cached gems, and the Bundler settings that a developer's `bundle install --path vendor/bundle` or `bundle cache` left in such a gem's folder.
+
+### Security
+
+- A Linux app's AppImage starts with AppImage's runtime as Fledge builds it from the source of AppImage's release 20251108, where it was AppImage's own build of that release: it links squashfuse 0.6.5 in place of 0.5.2, which fixes GHSA-jg98-58rj-3mcc, out-of-bounds reads and a division by zero on a malformed SquashFS image; zlib 1.4 in place of 1.3.1, which fixes CVE-2026-27171 and CVE-2026-85091; and Alpine 3.24's musl 1.2.6, with Alpine's fixes for CVE-2026-6042, CVE-2026-40200, and CVE-2026-107891.
 
 ## [0.18.0] - 2026-12-08
 

@@ -26,7 +26,7 @@ class ExeTest < Minitest::Test
 
     assert_predicate status, :success?, err
     assert_empty err
-    assert_includes out, "fledge - Ship a Ruby app to people who don't have Ruby"
+    assert_includes out, "fledge - Ship a Ruby app to people who don't use Ruby"
     assert_includes out, "EXIT STATUS"
   end
 
@@ -42,7 +42,7 @@ class ExeTest < Minitest::Test
 
     assert_equal 2, status.exitstatus
     assert_empty out
-    assert_includes err, "fledge - Ship a Ruby app to people who don't have Ruby"
+    assert_includes err, "fledge - Ship a Ruby app to people who don't use Ruby"
     assert_includes err, "EXIT STATUS"
   end
 

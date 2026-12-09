@@ -5,7 +5,8 @@ In this tutorial we write a two-line Ruby program, build it into an app with Fle
 You need:
 
 - a computer running Linux, macOS on Apple silicon, or Windows (the [platforms reference](reference/platforms.md) lists them all);
-- Ruby 4.1, the Ruby Fledge's runtime has, with the Bundler it comes with. On macOS or Linux, a version manager installs it: with [mise](https://mise.jdx.dev), `mise use ruby@4.1.0-preview1`. On Windows, install the head build of [RubyInstaller](https://github.com/oneclick/rubyinstaller2), `rubyinstaller-head`;
+- Ruby 4.1, the Ruby of Fledge's runtimes, with the Bundler it comes with. A preview of 4.1, or a build of Ruby's master, will do: fledge builds with any Ruby 4.1. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews. On Windows, use RubyInstaller's Ruby 4.1, or, until it publishes one, the x64 or ARM64 build of [`rubyinstaller-head`](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), its daily build of Ruby's master;
+- a C compiler, since Bundler compiles `bigdecimal`, a gem Fledge depends on, when it installs Fledge (the [platforms reference](reference/platforms.md#every-desktop) lists the rest of what a build needs);
 - [Git](https://git-scm.com), on your `PATH`, which Bundler runs to fetch Fledge from GitHub.
 
 The commands and output here are from x86-64 Linux. On another platform, file names end in that platform's name instead of `x86_64-linux`, a Windows app is a `.zip` with `greet.exe` in it, and the shell commands are your system's.

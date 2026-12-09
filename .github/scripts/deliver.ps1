@@ -135,14 +135,13 @@ foreach ($pair in @(@('FileDescription', $appName), @('ProductName', $appName), 
 }
 Write-Host "ok: $appName.exe names itself $appName, version $($info.ProductVersion)"
 
-# The app carries the notices the license audit wrote: every
-# component and license text, GMP's replaceability and source among them,
-# and the SBOM.
+# The app carries the notices the license audit wrote, every component
+# and license text, and the SBOM.
 $notices = Join-Path $root 'notices\NOTICES.txt'
 if (-not (Test-Path -LiteralPath (Join-Path $root 'notices\sbom.spdx.json') -PathType Leaf)) { Fail "the app has no notices\sbom.spdx.json" }
 if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) { Fail "the app has no notices\NOTICES.txt" }
 $text = Get-Content -LiteralPath $notices -Raw
-foreach ($line in @('This app was built with Fledge', '  ruby/bin/ruby_builtin_dlls/libgmp-10.dll', "-$Platform-lgpl-sources.tar.gz")) {
+foreach ($line in @('This app was built with Fledge', "-$Platform-lgpl-sources.tar.gz")) {
   if (-not $text.Contains($line)) { Fail "notices\NOTICES.txt does not say '$line'" }
 }
 Write-Host "ok: the app carries its notices and SBOM"
@@ -150,7 +149,7 @@ Write-Host "ok: the app carries its notices and SBOM"
 # The source of each component whose license asks for it travels in the
 # app, in notices\sources\ID\: the archive whose SHA-256 its BUILD.txt names,
 # and NOTICES.txt names the folder.
-foreach ($id in @('gmp', 'nsis')) {
+foreach ($id in @('nsis')) {
   $folder = Join-Path $root "notices\sources\$id"
   $build = Join-Path $folder 'BUILD.txt'
   if (-not (Test-Path -LiteralPath $build -PathType Leaf)) { Fail "the app has no notices\sources\$id\BUILD.txt" }

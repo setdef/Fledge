@@ -429,11 +429,10 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # Ruby 4.1's new digests and zlib load in a built app, each finding the
-  # DLLs it imports in the runtime: on Windows, RubyInstaller's head build
-  # ships neither the libz-1.dll its zlib.so imports nor the GCC runtime
-  # library its x64 digest/blake3.so does, and the runtime adds both
-  # (runtime/sources.yml, windows-dlls). A Ruby the app starts through
+  # Ruby 4.1's new digests and zlib load in a built app, each finding
+  # what it imports in the runtime: on Windows, the runtime's own build of
+  # Ruby links zlib and GCC's helpers into its extensions
+  # (RuntimeBuilder::WindowsRuby). A Ruby the app starts through
   # RbConfig.ruby loads them too: on Windows the runtime's ruby.exe looks
   # for DLLs where the launcher does (windows_relaunch.c,
   # fledge_limit_dll_search). BLAKE3 of nothing, and CRC-32 of "abc", are
@@ -1037,26 +1036,30 @@ class BuiltAppTest < Minitest::Test
     File.binwrite(config, original) if config && original
   end
 
-  # test/fixtures/visual_c_runtime's gem imports MSVCP140.dll, which
-  # imports VCRUNTIME140.dll and VCRUNTIME140_1.dll, and its fledge.kdl
-  # says windows { visual-c-runtime local }: fledge build copies the three
-  # from the building computer's System32 into the app's
-  # ruby_builtin_dlls, and Windows loads those copies, not System32's, as
-  # it would on a computer without Microsoft's Redistributable.
+  # test/fixtures/visual_c_runtime's gem imports MSVCP140.dll, and its
+  # fledge.kdl says windows { visual-c-runtime local }: fledge build copies
+  # it, and each DLL of the runtime it imports in turn, from the building
+  # computer's System32 into the app's ruby_builtin_dlls, and Windows
+  # loads those copies and no other DLL of the runtime, as it would on a
+  # computer without Microsoft's Redistributable. Which DLLs MSVCP140.dll
+  # imports differs by system: x64's imports VCRUNTIME140.dll and
+  # VCRUNTIME140_1.dll, and ARM64's only VCRUNTIME140.dll, so the app's
+  # copies, not a list here, say which DLLs Windows loads.
   def test_a_windows_app_carries_the_visual_c_runtime_and_loads_its_copies
     skip "only a Windows app's gems need Microsoft's Visual C++ runtime" unless @platform.windows?
 
     Dir.mktmpdir do |dir|
       launcher = build_and_unpack(dir, File.expand_path("../fixtures/visual_c_runtime", __dir__))
       carried = File.join(File.dirname(launcher), "ruby", "bin", "ruby_builtin_dlls")
+      copies = Dir.children(carried).grep(Fledge::Linkage::VISUAL_C_RUNTIME).map(&:downcase)
 
       out, err, status = run_app({ "HOME" => dir }, launcher, chdir: dir)
 
       assert_equal ["", 0], [err, status.exitstatus], out
       frequency, *loaded = out.lines(chomp: true)
       assert_match(/\Afrequency: [1-9]\d*\z/, frequency)
-      dlls = loaded.to_h { |line| line.split(": ", 2) }
-      assert_equal %w[msvcp140.dll vcruntime140.dll vcruntime140_1.dll], dlls.keys
+      dlls = loaded.to_h { |line| line.split(": ", 2) }.reject { |_, path| path.empty? }
+      assert_equal copies.sort, dlls.keys.sort, out
       dlls.each do |dll, path|
         assert File.identical?(path, File.join(carried, dll)), "Windows loaded #{dll} from #{path.inspect}, not from #{carried}"
       end

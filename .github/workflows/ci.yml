@@ -1,13 +1,15 @@
-# The pipeline, on every push to trunk and every pull request: one job on
-# each of five kinds of runner, one matrix (issue 307), then the
-# licensing page's check, the release's files, and Cutter's release. A leg plans first which of its
-# checks the run calls for (tasks/ci_plan.rb):
+# The pipeline, on every push to trunk and every pull request: a job on
+# Linux that plans the run, then one job on each of five kinds of runner,
+# one matrix (issue 307), then the release's files and Cutter's
+# release. The plan says which of each leg's checks the run calls for
+# (tasks/ci_plan.rb):
 #
 # - a check whose files have not changed since a run for trunk where it
 #   passed is not done again, and the plan names that run: a test suite,
 #   a runtime (taken from the run that built it), the iOS and Android
-#   integration tests, an Android project on a desktop host, and the
-#   license checks of a runtime;
+#   integration tests, an Android project on a desktop host, the license
+#   checks of a runtime, and the install of windowed_app's .deb with apt
+#   on each Linux leg and of its MSIX packages on each Windows leg;
 # - the lint gate, the licensing page, and the test suites of x86_64
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
 #   Linux and ARM64 Windows, and musl Linux's apps and parity check, in a
@@ -18,22 +20,32 @@
 # - ruby/spec's comparison when its pin moves or the Ruby Fledge releases
 #   with does.
 #
+# A leg the plan calls for nothing has only to hand on the runtimes
+# earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
+# of runner, and a run whose changes reach no macOS check starts no Mac
+# and waits in no queue for one (issue 307, requirement 17). GitHub
+# chooses a job's runner before its steps run, so the plan is a job of
+# its own, before the matrix.
+#
 # One matrix, with fail-fast on, so that the first failing step fails its
 # leg and the run, and GitHub cancels the other legs at once. A leg that
-# needs what another builds, such as a Windows leg the Windows runtime,
-# which cross-compiles on Linux (runtime/sources.yml), waits for the
-# artifact (.github/actions/from-leg). Each leg runs its tests, and builds
-# its apps, in one process per CPU (tasks/parallel_runs.rb).
+# needs what another builds, such as a macOS or Windows leg the Android
+# runtime for its Android project, waits for the artifact
+# (.github/actions/from-leg); each leg builds its own runtime, and each
+# Windows leg's Ruby compiles only on Windows. Each leg runs its tests,
+# and builds its apps, in one process per CPU (tasks/parallel_runs.rb).
 #
 # The macOS leg names macos-26, never macos-latest, which moves: the
-# macOS 26 floor, and the Xcode 26.5 its runtimes and iOS checks build
-# with. Every external input is pinned: actions by SHA, images by digest
+# macOS 26 floor, and the Xcode its runtimes and iOS checks build with
+# (runtime/sources.yml, mobile.xcode). Every external input is pinned: actions by SHA, images by digest
 # (runtime/sources.yml), downloads by SHA-256.
 #
 # A version commit's run (Cutter's "chore: write vX.Y.Z into the version
 # files") proves nothing its parent's run did not, when that run passed
-# every job (tasks/version_commit.rb): its legs plan and check nothing, and
-# the release's files are still made, for those carry the version.
+# every job (tasks/version_commit.rb): its legs check and build nothing,
+# so all of them run on Linux, and take every runtime from that run, named for this run's version, for
+# a runtime holds no version of Fledge's; the release-files job builds the
+# gem.
 #
 # The release job, last, releases a run's commit with Cutter's release
 # workflow when every other job passed and CHANGELOG.md lists something
@@ -88,20 +100,78 @@ defaults:
     shell: bash
 
 env:
-  # mise installs Ruby from jdx/ruby's precompiled builds where they exist
-  # (mise's Ruby documentation); false makes a missing build fail instead
-  # of compiling Ruby for ten minutes.
-  MISE_RUBY_COMPILE: "false"
-  # The Rust that compiles the examples' Rust gems, the release Ferro's
-  # gems are tested with (its mise.toml).
-  RUST_TOOLCHAIN: "1.99.1"
+  # The Rust that compiles the examples' Rust gems: mise.toml's, which
+  # the pin watch moves with ruby-build's Rust (runtime/upstreams.yml,
+  # rust).
+  RUST_TOOLCHAIN: "1.100.1"
   # Install exactly what Gemfile.lock locks, or fail.
   BUNDLE_FROZEN: "true"
 
 jobs:
+  # Every leg's plan, and the legs it calls for nothing, which run on
+  # Linux. Its time limit is the version commit's wait for its parent's
+  # run, and room to plan.
+  plan:
+    name: Plan each leg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      legs: ${{ steps.plan.outputs.legs }}
+      idle: ${{ steps.plan.outputs.idle }}
+    steps:
+      # The commit before, for the plan's comparison when the push brought
+      # one commit, and the licensing records under a version commit,
+      # which tasks/version_commit.rb steps past (VersionCommit::HISTORY);
+      # the plan fetches the push's own base itself.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 10
+          persist-credentials: false
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          install_args: ruby
+
+      # A version commit whose parent's run passed every job proves
+      # nothing new (tasks/version_commit.rb), waiting for that run, which
+      # wrote the commit in its last job; the plan then takes every runtime
+      # from that run. When it cannot be told, the run does all its work.
+      - name: Tell whether this run proves nothing its parent's run did not
+        id: proven
+        if: >-
+          ${{ github.event_name != 'pull_request' && (startsWith(github.event.head_commit.message, 'chore: write v') || github.event_name == 'workflow_dispatch') }}
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          proven=false run=
+          case "$(git log -1 --format=%s)" in
+            "chore: write v"*) if run=$(ruby tasks/version_commit.rb proven HEAD); then proven=true; echo "Proven by the parent's run $run"; else run=; fi ;;
+          esac
+          echo "proven=$proven" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Plan which checks this run calls for on each leg
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          PROVEN: ${{ steps.proven.outputs.run }}
+        run: ruby tasks/ci_plan.rb plan
+
   check:
     name: Check (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    needs: plan
+    # The leg's own kind of runner, or Linux when the plan calls for
+    # nothing on it. Its steps read matrix.system, the kind of system the
+    # leg checks, where runner.os is the machine's: a step's condition
+    # reads the leg's, and only a value about the machine itself, such as
+    # a path or a cache's key, reads the machine's. An idle leg's steps
+    # are those that hand on runtimes, which run on any system.
+    runs-on: ${{ contains(fromJSON(needs.plan.outputs.idle), matrix.leg) && 'ubuntu-24.04' || matrix.os }}
     # Every check a breaking release's run calls for, one after another,
     # with room for a slow runner; a hang frees the runner long before
     # GitHub's six hours.
@@ -113,6 +183,7 @@ jobs:
           - leg: linux-x64
             name: x86_64 Linux
             os: ubuntu-24.04
+            system: Linux
             platform: x86_64-linux
             # Every tool mise.toml pins: the gate runs here.
             mise: ""
@@ -124,6 +195,7 @@ jobs:
           - leg: linux-arm64
             name: aarch64 Linux
             os: ubuntu-24.04-arm
+            system: Linux
             platform: aarch64-linux
             mise: ruby usage rust http:cmake http:ccache
             minutes: 150
@@ -134,6 +206,7 @@ jobs:
           - leg: macos
             name: arm64 macOS
             os: macos-26
+            system: macOS
             platform: arm64-darwin
             mise: ruby usage rust http:cmake http:ccache
             minutes: 240
@@ -142,27 +215,33 @@ jobs:
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
               test/fixtures/macos_iconv
+          # x64 Windows, which builds its own runtime, Ruby compiled from
+          # source in the MSYS2 runtime/sources.yml pins, on the
+          # RubyInstaller Ruby mise.toml installs for Fledge itself.
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
+            system: Windows
             platform: x64-mingw-ucrt
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2-libgcc http:msys2 usage http:cmake http:ninja http:ccache
-            minutes: 180
+            mise: http:rubyinstaller-head http:msys2 usage http:cmake http:ninja http:ccache
+            minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
-          # Windows 11 on ARM64, with RubyInstaller's ARM64 Ruby. It builds
-          # no my_cool_app, whose parity probe is that app without its
-          # native gem, ledger (Parity.gem_app); no rust_lengths, for want of
-          # Rust's aarch64-pc-windows-gnullvm
+          # Windows 11 on ARM64, which builds its own runtime as x64 Windows
+          # does, in MSYS2's CLANGARM64 environment, on RubyInstaller's
+          # ARM64 Ruby. It builds no my_cool_app, whose parity probe is that
+          # app without its native gem, ledger (Parity.gem_app); no
+          # rust_lengths, for want of Rust's aarch64-pc-windows-gnullvm
           # target; and no macos_iconv, which is the Mac's.
           - leg: windows-arm64
             name: ARM64 Windows
             os: windows-11-arm
+            system: Windows
             platform: aarch64-mingw-ucrt
-            mise: http:rubyinstaller-head http:msys2-zlib http:msys2 usage http:cmake http:ninja http:ccache
-            minutes: 180
+            mise: http:rubyinstaller-head http:msys2 usage http:cmake http:ninja http:ccache
+            minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https
               test/fixtures/windowed_app test/fixtures/programs
@@ -171,25 +250,34 @@ jobs:
     # After the setup, each leg's checks run in the order of how often each
     # failed on trunk per minute it took, highest first, over the 877 runs
     # of 2026-11-07 to 2026-12-07 (issue 307, requirement 3), each after
-    # the steps it needs, and the Windows runtimes, which the Windows legs
-    # wait for, as soon as the gate passes. A failure then cancels the run
-    # as early as it can. The order was set once, to be weighed again
-    # from three months of history, not each run.
+    # the steps it needs. A failure then cancels the run as early as it
+    # can. The order was set once, to be weighed again from three months
+    # of history, not each run.
     steps:
-      # The commit before, for the plan's comparison when the push brought
-      # one commit; the plan fetches the push's own base itself.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         name: Check out the commit (${{ matrix.platform }})
         with:
-          fetch-depth: 2
           persist-credentials: false
 
+      # The plan job's answers for this leg, as this leg's steps read them.
+      # A leg with no answers would skip every check and pass.
+      - name: Take this leg's plan (${{ matrix.platform }})
+        id: plan
+        env:
+          PLAN: ${{ fromJSON(needs.plan.outputs.legs)[matrix.leg] }}
+          LEG: ${{ matrix.leg }}
+        run: |
+          [ -n "$PLAN" ] || { echo "::error::the plan has no answers for the leg $LEG"; exit 1; }
+          printf '%s\n' "$PLAN" | tee -a "$GITHUB_OUTPUT"
+
       # mise.toml's pins, as on a contributor's computer; on Windows,
-      # RubyInstaller's build the Windows runtime came from, with the DLLs
-      # it lacks and the MSYS2 that compiles gems for it, which fledge build
-      # finds as RubyInstaller does (MSYS2_PATH, which mise sets, first).
+      # RubyInstaller's head build, which Fledge runs on there, with the
+      # MSYS2 that compiles gems for it, which fledge build finds as
+      # RubyInstaller does (MSYS2_PATH, which mise sets, first). On macOS
+      # and Linux, mise compiles Ruby's master (ruby-dev).
       # There PATH holds the tools' own folders, not mise's shims, so that
-      # ruby.exe is RubyInstaller's.
+      # ruby.exe is RubyInstaller's. An idle leg needs only Ruby, to hand on
+      # its runtimes.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         name: Install the tools mise.toml pins (${{ matrix.platform }})
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
@@ -201,14 +289,14 @@ jobs:
         with:
           cache: false
           version: 2026.10.11
-          install_args: ${{ matrix.mise }}
+          install_args: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
 
       # What setup-ruby gave a Windows job beyond mise.toml's environment
       # (TMPDIR above all), so builds see what they saw under it.
       - name: Give Windows' Ruby the rest of setup-ruby's environment (${{ matrix.platform }})
-        if: runner.os == 'Windows'
+        if: matrix.system == 'Windows' && steps.plan.outputs.works == 'true'
         run: .github/scripts/windows-ruby-env.sh
 
       # The Xcode whose clang and linker build the launcher, bin/ruby, and
@@ -217,7 +305,7 @@ jobs:
       # macOS 26 SDK matches the floor.
       - name: Select the pinned Xcode (arm64-darwin)
         id: xcode
-        if: runner.os == 'macOS'
+        if: matrix.system == 'macOS' && steps.plan.outputs.works == 'true'
         run: |
           xcode=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("mobile", "xcode")')
           echo "version=$xcode" >> "$GITHUB_OUTPUT"
@@ -225,82 +313,66 @@ jobs:
           xcodebuild -version
           cmake --version
 
-      # A version commit whose parent's run passed every job proves
-      # nothing new (tasks/version_commit.rb), waiting for that run, which
-      # wrote the commit in its last job. When it cannot be told, the run
-      # does all its work.
-      - name: Tell whether this run proves nothing its parent's run did not (${{ matrix.platform }})
-        id: proven
-        if: >-
-          ${{ github.event_name != 'pull_request' && (startsWith(github.event.head_commit.message, 'chore: write v') || github.event_name == 'workflow_dispatch') }}
-        continue-on-error: true
-        timeout-minutes: 20
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          proven=false
-          case "$(git log -1 --format=%s)" in
-            "chore: write v"*) if run=$(ruby tasks/version_commit.rb proven HEAD); then proven=true; echo "Proven by the parent's run $run"; fi ;;
-          esac
-          echo "proven=$proven" >> "$GITHUB_OUTPUT"
-
       # The images runtime/sources.yml pins, by key, which the musl Linux
       # checks run with docker run.
       - name: Read the pinned images (${{ matrix.platform }})
         run: .github/scripts/pinned-images.sh env >> "$GITHUB_ENV"
 
-      - name: Plan which checks this run calls for (${{ matrix.platform }})
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
-          PROVEN: ${{ steps.proven.outputs.proven }}
-          LEG: ${{ matrix.leg }}
-        run: ruby tasks/ci_plan.rb "$LEG"
-
       # Bundler keeps its files outside the checkout, where RuboCop and
       # the REUSE tool would read them. Gems with native extensions
-      # compile against one Ruby on one runner image, so the key names the
-      # system, the image (ImageOS), the Ruby's version, revision, and
-      # platform, and the lockfile; only an exact match restores. The key on
-      # Linux and macOS is fast.yml's, so each restores what the other saved;
-      # on Windows it names mise.toml too, which pins the RubyInstaller build
-      # and the MSYS2 that compile the bundle's extensions.
+      # compile against one Ruby, so the key names the system, the Ruby's
+      # version, revision, and platform, and the lockfile; only an exact
+      # match restores. On Linux and macOS the runner image's own compiler
+      # builds them, against its libraries, so the key names the image and
+      # its version (ImageOS and ImageVersion), and is fast.yml's, so each
+      # restores what the other saved. On Windows the MSYS2 mise.toml pins
+      # builds them, for the RubyInstaller build it installs, so the key names
+      # mise.toml and that Ruby's version and revision, and no image (issue
+      # 307, requirement 19).
       - name: Place Bundler outside the checkout (${{ matrix.platform }})
-        if: steps.plan.outputs.push == 'true'
+        if: steps.plan.outputs.works == 'true'
         id: paths
         run: |
+          echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_REVISION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
           # On Windows a folder Windows' own Ruby reads as written: RUNNER_TEMP
           # is a Windows path, where HOME is MSYS2's.
-          if [ "$RUNNER_OS" = Windows ]; then bundle_path=$RUNNER_TEMP/bundle; else bundle_path=$HOME/.cache/fledge/bundle; fi
-          echo "BUNDLE_PATH=$bundle_path" >> "$GITHUB_ENV"
-          echo "ruby=$(ruby -e 'print RUBY_VERSION, "-", RUBY_REVISION, "-", RUBY_PLATFORM')" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageOS:?the runner sets no ImageOS}" >> "$GITHUB_OUTPUT"
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "BUNDLE_PATH=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          else
+            echo "BUNDLE_PATH=$HOME/.cache/fledge/bundle" >> "$GITHUB_ENV"
+            # runner-images sets ImageVersion; no source says the ARM
+            # images, which partners build, do.
+            [ -n "${ImageVersion:-}" ] || echo "::warning::the runner sets no ImageVersion, so the installed gems are keyed by ImageOS alone"
+            echo "image=${ImageOS:?the runner sets no ImageOS}${ImageVersion:+-$ImageVersion}" >> "$GITHUB_OUTPUT"
+          fi
 
-      - if: steps.plan.outputs.push == 'true' && runner.os != 'Windows'
+      - if: steps.plan.outputs.works == 'true' && matrix.system != 'Windows'
         name: Restore the installed bundle, or save it after the leg (${{ matrix.platform }})
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/fledge/bundle
           key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock') }}
 
-      - if: steps.plan.outputs.push == 'true' && runner.os == 'Windows'
+      - if: steps.plan.outputs.works == 'true' && matrix.system == 'Windows'
         name: Restore the installed bundle, or save it after the leg (${{ matrix.platform }})
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bundle
-          key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock', 'mise.toml') }}
+          key: gems-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.ruby }}-${{ hashFiles('Gemfile.lock', 'mise.toml') }}
 
       - name: Install the bundle (${{ matrix.platform }})
-        if: steps.plan.outputs.push == 'true'
+        if: steps.plan.outputs.works == 'true'
         run: bundle install
 
-      # rv-ruby, jdx/ruby, RubyInstaller, llvm-mingw, libxcrypt, ruby/spec,
+      # jdx/ruby, llvm-mingw, libxcrypt, ruby/spec,
       # and the phones' pins: the newest set this leg saved, which a build
       # takes a file from only when its SHA-256 is the pin's, downloading
-      # the rest. The leg's last steps save what it holds.
+      # the rest. The leg's last steps save what it holds. An idle leg
+      # downloads nothing, and on another kind of runner would save a set
+      # under its own leg's key.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         name: Restore the pinned downloads (${{ matrix.platform }})
+        if: steps.plan.outputs.works == 'true'
         id: downloads
         with:
           path: ~/.cache/fledge/downloads
@@ -322,7 +394,7 @@ jobs:
       # the llvm-mingw runtime/sources.yml pins, as the Windows runtime
       # builds with.
       - name: Unpack LLVM's tools for reading compiled files (x86_64-linux)
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.push == 'true'
+        if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb llvm-mingw hosts x86_64-linux)
           mkdir -p "$RUNNER_TEMP/llvm-mingw"
@@ -337,7 +409,7 @@ jobs:
       # RuboCop offenses and adds missing license headers, so an offense
       # would pass as a fix nobody committed: a changed or new file fails.
       - name: Run the gate, the lints and unit tests (x86_64-linux)
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.push == 'true'
+        if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
         timeout-minutes: 15
         env:
           A: --verbose
@@ -352,119 +424,13 @@ jobs:
             exit 1
           fi
 
-      # The Windows runtimes first, which the Windows legs wait for: each
-      # cross-compiled with a pinned llvm-mingw from Ruby's headers alone,
-      # RubyInstaller's archive unpacked with the runner's 7z and checked
-      # against its PGP signature with its gpgv. The runtime's timestamps
-      # are the commit's, so two builds of one commit differ only where the
-      # compiler's output does. The source bundle holds MSYS2's source
-      # package of GMP as the exact source of RubyInstaller's
-      # libgmp-10.dll, which holds only if MSYS2's binary package of that
-      # build holds the very file the runtime ships, byte for byte.
-      - name: Build the x64-mingw-ucrt runtime, and check its libgmp-10.dll is MSYS2's
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-x64-mingw-ucrt == 'true'
-        run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) ruby tasks/runtime_builder.rb x64-mingw-ucrt
-          package=$(ruby .github/scripts/fetch_pin.rb gmp package)
-          mkdir -p "$RUNNER_TEMP/gmp-x64"
-          tar --zstd -xf "$package" -C "$RUNNER_TEMP/gmp-x64" ucrt64/bin/libgmp-10.dll
-          cmp "$RUNNER_TEMP/gmp-x64/ucrt64/bin/libgmp-10.dll" tmp/runtime/x64-mingw-ucrt/stage/fledge-runtime-*/ruby/bin/ruby_builtin_dlls/libgmp-10.dll
-
-      - if: matrix.leg == 'linux-x64'
-        name: Give the run the x64-mingw-ucrt runtime
-        uses: ./.github/actions/runtime
-        with:
-          platform: x64-mingw-ucrt
-          built: ${{ steps.plan.outputs.runtime-x64-mingw-ucrt }}
-          from: ${{ steps.plan.outputs.runtime-x64-mingw-ucrt-from }}
-          marker: ${{ steps.plan.outputs.runtime-x64-mingw-ucrt-marker }}
-
-      - name: Build the aarch64-mingw-ucrt runtime, and check its libgmp-10.dll is MSYS2's
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-aarch64-mingw-ucrt == 'true'
-        run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) ruby tasks/runtime_builder.rb aarch64-mingw-ucrt
-          package=$(ruby .github/scripts/fetch_pin.rb gmp arm64 package)
-          mkdir -p "$RUNNER_TEMP/gmp-arm64"
-          tar --zstd -xf "$package" -C "$RUNNER_TEMP/gmp-arm64" clangarm64/bin/libgmp-10.dll
-          cmp "$RUNNER_TEMP/gmp-arm64/clangarm64/bin/libgmp-10.dll" tmp/runtime/aarch64-mingw-ucrt/stage/fledge-runtime-*/ruby/bin/ruby_builtin_dlls/libgmp-10.dll
-
-      - if: matrix.leg == 'linux-x64'
-        name: Give the run the aarch64-mingw-ucrt runtime
-        uses: ./.github/actions/runtime
-        with:
-          platform: aarch64-mingw-ucrt
-          built: ${{ steps.plan.outputs.runtime-aarch64-mingw-ucrt }}
-          from: ${{ steps.plan.outputs.runtime-aarch64-mingw-ucrt-from }}
-          marker: ${{ steps.plan.outputs.runtime-aarch64-mingw-ucrt-marker }}
-
-      # Another GNU MP for Windows, cross-built with the pinned llvm-mingw
-      # against the UCRT, which each Windows leg swaps into hello to show
-      # that whoever receives an app may replace it.
-      - name: Cross-build a replacement libgmp-10.dll for x64-mingw-ucrt and aarch64-mingw-ucrt
-        if: matrix.leg == 'linux-x64' && (steps.plan.outputs.audit-windows-x64 == 'true' || steps.plan.outputs.audit-windows-arm64 == 'true')
-        run: |
-          toolchain="$RUNNER_TEMP/llvm-mingw-gmp"
-          mkdir -p "$toolchain"
-          tar -xJf "$(ruby .github/scripts/fetch_pin.rb llvm-mingw hosts x86_64-linux)" -C "$toolchain" --strip-components=1
-          gmp=$(ruby .github/scripts/fetch_pin.rb replaceability gmp)
-          for target in x64-mingw-ucrt:x86_64-w64-mingw32 aarch64-mingw-ucrt:aarch64-w64-mingw32; do
-            platform=${target%%:*} triple=${target#*:}
-            source="$RUNNER_TEMP/gmp-$platform-source"
-            mkdir -p "$source" "$RUNNER_TEMP/gmp-replacement-$platform"
-            tar -xJf "$gmp" -C "$source" --strip-components=1
-            (
-              export PATH="$toolchain/bin:$PATH"
-              cd "$source"
-              # GMP 6.2.1's config.sub predates aarch64-w64-mingw32;
-              # llvm-mingw's own autoconf scripts know it.
-              cp /usr/share/misc/config.sub configfsf.sub 2>/dev/null || true
-              ./configure --quiet --host="$triple" CC="$triple-clang" CC_FOR_BUILD=cc --enable-shared --disable-static --disable-assembly
-              make --quiet -j"$(nproc)" > /dev/null
-              "$triple-objdump" -p .libs/libgmp-10.dll | grep 'DLL Name'
-            )
-            cp "$source/.libs/libgmp-10.dll" "$RUNNER_TEMP/gmp-replacement-$platform/"
-          done
-
-      - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-windows-x64 == 'true'
-        name: Upload the replacement libgmp-10.dll for x64-mingw-ucrt
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gmp-replacement-x64-mingw-ucrt
-          path: ${{ runner.temp }}/gmp-replacement-x64-mingw-ucrt/libgmp-10.dll
-          if-no-files-found: error
-          retention-days: 3
-
-      - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-windows-arm64 == 'true'
-        name: Upload the replacement libgmp-10.dll for aarch64-mingw-ucrt
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gmp-replacement-aarch64-mingw-ucrt
-          path: ${{ runner.temp }}/gmp-replacement-aarch64-mingw-ucrt/libgmp-10.dll
-          if-no-files-found: error
-          retention-days: 3
-
-      # The whole upstream tree each Windows runtime comes from must hold
-      # exactly what .github/license-expectations/ lists, which is what the
-      # builder removes.
-      - name: Audit the whole upstream tree of x64-mingw-ucrt and aarch64-mingw-ucrt
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'
-        run: |
-          version=$(ruby -ryaml -e 'print YAML.safe_load_file("runtime/sources.yml").dig("ruby", "version")')
-          for platform in x64-mingw-ucrt aarch64-mingw-ucrt; do
-            archive=$(ruby .github/scripts/fetch_pin.rb ruby platforms "$platform")
-            mkdir -p "$RUNNER_TEMP/upstream-$platform"
-            7z x -y -bd -o"$RUNNER_TEMP/upstream-$platform" "$archive" > /dev/null
-            tree=$(find "$RUNNER_TEMP/upstream-$platform" -mindepth 1 -maxdepth 3 -type d \( -name "$version" -o -name "ruby-$version" -o -name 'rubyinstaller-*' \) | head -n 1)
-            ruby tasks/license_audit.rb --platform "$platform" --tree "$tree" --expect ".github/license-expectations/$platform.yml"
-          done
-
       # This leg's own runtime: on glibc Linux in the pinned manylinux_2_28
       # image, with its compiler, linker, and patchelf, so that what the
       # builder compiles needs no newer glibc than the image's 2.28; on
-      # macOS with the pinned Xcode. A Windows leg takes its runtime from
-      # the x86_64 Linux leg.
+      # macOS with the pinned Xcode; on Windows in the MSYS2
+      # runtime/sources.yml pins, which the builder unpacks.
       - name: Build the ${{ matrix.platform }} runtime
-        if: (matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-x86_64-linux == 'true') || (matrix.leg == 'linux-arm64' && steps.plan.outputs.runtime-aarch64-linux == 'true') || (matrix.leg == 'macos' && steps.plan.outputs.runtime-arm64-darwin == 'true')
+        if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
         run: |
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
@@ -473,8 +439,7 @@ jobs:
             *) ruby tasks/runtime_builder.rb "$PLATFORM" ;;
           esac
 
-      - if: runner.os != 'Windows'
-        name: Give the run the ${{ matrix.platform }} runtime
+      - name: Give the run the ${{ matrix.platform }} runtime
         uses: ./.github/actions/runtime
         with:
           platform: ${{ matrix.platform }}
@@ -492,22 +457,31 @@ jobs:
       # every format, so this leg checks every platform: each runtime it has,
       # as soon as it is in tmp/runtime, and the other legs' last, as they
       # arrive.
-      - name: Check the license audit, release assets, and SBOM of x64-mingw-ucrt, aarch64-mingw-ucrt, and x86_64-linux
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
-        env:
-          AUDITS: ${{ steps.plan.outputs.audits }}
-        run: |
-          for platform in $AUDITS; do
-            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | x86_64-linux) .github/scripts/license-checks.sh "$platform" tmp/runtime ;; esac
-          done
+      - name: Check the license audit, release assets, and SBOM of x86_64-linux
+        if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux ')
+        run: .github/scripts/license-checks.sh x86_64-linux tmp/runtime
 
-      - if: runner.os == 'Windows' && steps.plan.outputs.push == 'true'
-        name: Take the ${{ matrix.platform }} runtime from the x86_64 Linux leg
-        uses: ./.github/actions/from-leg
+      # test/fixtures/windowed_app's MSIX packages, built from this runtime:
+      # unsigned, as the Microsoft Store takes one, and signed with a
+      # certificate made for the step, with --sign and through
+      # --sign-command. As the runner's administrator, Windows must refuse
+      # the unsigned package, and each signed one until the certificate is
+      # trusted; then install each, list it in the Start menu, start the
+      # app through its AppUserModelID with the package's identity, and
+      # remove it (.github/scripts/check-msix.ps1 and deliver-msix.ps1).
+      # It runs before the step that trusts the tests' certificate, whose
+      # subject is the same, and early, since the delivery jobs it stands
+      # in for failed more often per minute than ruby/spec and the tests
+      # (issue 307, requirement 3).
+      - name: Install windowed_app's MSIX packages with Windows' installer, run them, and remove them (${{ matrix.platform }})
+        if: steps.plan.outputs[format('msix-install-{0}', matrix.platform)] == 'true'
+        run: pwsh -NoProfile -File .github/scripts/check-msix.ps1 -Runtimes "$RUNNER_TEMP/runtimes/$PLATFORM" -Work "$RUNNER_TEMP/msix" -Install
+
+      - if: steps.plan.outputs[format('msix-install-{0}', matrix.platform)] == 'true'
+        name: Record that windowed_app's MSIX packages installed (${{ matrix.platform }})
+        uses: ./.github/actions/passed
         with:
-          name: runtime-${{ matrix.platform }}
-          path: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
-          from: ${{ steps.plan.outputs[format('runtime-{0}', matrix.platform)] != 'true' && steps.plan.outputs[format('runtime-{0}-from', matrix.platform)] || '' }}
+          marker: ${{ steps.plan.outputs[format('msix-install-{0}-marker', matrix.platform)] }}
 
       # ruby/spec on stock Ruby and in a built app, on this runner, from
       # this runtime (tasks/ruby_spec.rb): every example that fails on one
@@ -515,7 +489,7 @@ jobs:
       # Early on macOS and Windows, which it fails more often per minute
       # than their tests do, and on Linux last, with musl's.
       - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
-        if: runner.os != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        if: matrix.system != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -529,9 +503,10 @@ jobs:
       # GObject introspection, and GDK-PixBuf, at the versions the runner
       # has, for test/integration/typelib_test.rb, with GDK-PixBuf's typelib
       # moved where only GI_TYPELIB_PATH leads, so the test can run the app
-      # as on a computer without it.
+      # as on a computer without it. A build of windowed_app, for its .deb,
+      # writes its AppImage too.
       - name: Install mksquashfs, gio, and GObject introspection (${{ matrix.platform }})
-        if: runner.os == 'Linux' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '')
+        if: matrix.system == 'Linux' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true')
         run: |
           .github/scripts/runner-apt-update.sh
           glib=$(dpkg-query -W -f '${Version}' libglib2.0-0t64)
@@ -552,11 +527,11 @@ jobs:
       # test/integration/built_app_test.rb, which no CI runner has
       # otherwise.
       - name: Make a code signing identity (arm64-darwin)
-        if: runner.os == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
+        if: matrix.system == 'macOS' && steps.plan.outputs.tests-arm64-darwin == 'true'
         run: .github/scripts/make-test-identity.sh
 
       - name: Make a code signing certificate (${{ matrix.platform }})
-        if: runner.os == 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
+        if: matrix.system == 'Windows' && steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
         shell: pwsh
         run: pwsh -NoProfile -File .github/scripts/make-test-identity.ps1
 
@@ -581,7 +556,12 @@ jobs:
       # Minitest prints each test's name and seconds, so a stuck test shows
       # which it is. Git Bash rewrites a value that looks like a path when
       # it starts a Windows program, unless its name is in
-      # MSYS2_ENV_CONV_EXCL.
+      # MSYS2_ENV_CONV_EXCL. On Linux the tests' temporary files go in
+      # /dev/shm when it is mounted without noexec and has room, so that
+      # the processes running at once don't wait on one disk (issue 307,
+      # requirement 14); the script says in the step's output which it
+      # chose. The setting is in the script, since a step's env would set
+      # TMPDIR to nothing on Windows.
       - name: Run the tests (${{ matrix.platform }})
         if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
         timeout-minutes: 45
@@ -589,7 +569,12 @@ jobs:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
           FLEDGE_REQUIRE_RUNTIME: "1"
+          SYSTEM: ${{ matrix.system }}
         run: |
+          if [ "$SYSTEM" = Linux ] && memory=$(.github/scripts/shm-tmpdir.sh); then
+            export TMPDIR="$memory"
+            trap 'rm -rf "$memory"' EXIT
+          fi
           bundle exec ruby tasks/parallel_runs.rb tests "$PLATFORM" -- --verbose
 
       # The parity check: the probe app, built from this runtime, against
@@ -598,7 +583,7 @@ jobs:
       # The report lands in the job summary; an unjustified difference
       # fails the leg.
       - name: Check parity with ruby main.rb and bundle exec (${{ matrix.platform }})
-        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || (runner.os != 'Windows' && steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
+        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || (matrix.system != 'Windows' && steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
         timeout-minutes: 10
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -688,7 +673,7 @@ jobs:
       # of the libpng the runner's image has. The same project without the
       # list must fail, naming the key.
       - name: Build system_library, and refuse it without its list (${{ matrix.platform }})
-        if: runner.os == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/system_library')
+        if: matrix.system == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/system_library')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -709,7 +694,7 @@ jobs:
       # with only three of its PNGs builds, warns, and ships three icons in
       # its .deb and AppImage; with none it fails.
       - name: Build windowed_app with three icon sizes, and with none (${{ matrix.platform }})
-        if: runner.os == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/windowed_app')
+        if: matrix.system == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/windowed_app')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -743,6 +728,36 @@ jobs:
             grep -q "^GET /gems/$gem.gem 200\$" "$RUNNER_TEMP/mirror.log" || { echo "::error::$gem did not come through the mirror, with its login"; exit 1; }
           done
 
+      # test/fixtures/windowed_app's .deb, built from this runtime, and
+      # installed with apt as root in a fresh Debian 13 and a fresh Ubuntu
+      # 24.04 of the leg's architecture, which have no Ruby: apt resolves
+      # its dependency on glibc from the image, the app runs from /usr/lib
+      # as root, as nobody, and in a hostile Ruby environment, and removing
+      # the package leaves nothing of it (.github/scripts/deliver-deb.sh).
+      # The containers have no network, as no check reaches the internet
+      # (issue 307, requirement 30), so apt installs the package from its
+      # file alone. They only read the scripts and the package, so they
+      # leave nothing of root's in the checkout.
+      - name: Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (${{ matrix.platform }})
+        if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
+        env:
+          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
+          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+        run: |
+          bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/deb" test/fixtures/windowed_app
+          for image in "$DEBIAN_TRIXIE_SLIM" "$UBUNTU_NOBLE"; do
+            echo "::group::$image"
+            docker run --rm --network none -v "$GITHUB_WORKSPACE/.github/scripts:/scripts:ro" -v "$RUNNER_TEMP/deb:/delivered:ro" -w / "$image" \
+              /scripts/deliver-deb.sh "delivered/Hello Window-$PLATFORM.deb"
+            echo "::endgroup::"
+          done
+
+      - if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
+        name: Record that windowed_app's .deb installed with apt (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('deb-install-{0}-marker', matrix.platform)] }}
+
       # Whoever receives a Linux app may replace lib/libcrypt.so.2
       # (LGPL-2.1, section 6(b)), as docs/reference/licensing.md tells app
       # developers. hello, built from this runtime, with libxcrypt rebuilt
@@ -751,7 +766,7 @@ jobs:
       # must load each and behave as each does
       # (.github/scripts/replace-libcrypt.sh).
       - name: Replace libcrypt in hello, and run it with each replacement (${{ matrix.platform }})
-        if: runner.os == 'Linux' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
+        if: matrix.system == 'Linux' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -775,7 +790,9 @@ jobs:
       # Alpine, as rv-ruby builds its own musl Rubies, with docker run
       # rather than a job container, since GitHub's JavaScript actions
       # cannot run in an Alpine container on an ARM runner. The runner's
-      # download folder is mounted as the container's own.
+      # download folder is mounted as the container's own, and the commit
+      # the runtime's notices name is given, since git in the container
+      # may not read a checkout another user owns.
       - name: Build the ${{ matrix.platform }}-musl runtime in Alpine
         if: (matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-x86_64-linux-musl == 'true') || (matrix.leg == 'linux-arm64' && steps.plan.outputs.runtime-aarch64-linux-musl == 'true')
         run: |
@@ -783,10 +800,10 @@ jobs:
           export SOURCE_DATE_EPOCH
           mkdir -p "$HOME/.cache/fledge/downloads"
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -w /fledge \
-            -e SOURCE_DATE_EPOCH -e PLATFORM="$PLATFORM-musl" -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
+            -e SOURCE_DATE_EPOCH -e FLEDGE_COMMIT="$GITHUB_SHA" -e PLATFORM="$PLATFORM-musl" -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
             sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/runtime_builder.rb "$PLATFORM"'
 
-      - if: runner.os == 'Linux'
+      - if: matrix.system == 'Linux'
         name: Give the run the ${{ matrix.platform }}-musl runtime
         uses: ./.github/actions/runtime
         with:
@@ -810,7 +827,7 @@ jobs:
       # since no leg runs the tests on musl. In a releasing run, one that
       # moves Ruby, or one that built the runtime.
       - name: Build musl Linux's apps in Alpine, and check parity and an HTTPS request there (${{ matrix.platform }}-musl)
-        if: runner.os == 'Linux' && steps.plan.outputs.push == 'true' && (steps.plan.outputs.releasing == 'true' || steps.plan.outputs.ruby-moved == 'true' || steps.plan.outputs[format('runtime-{0}-musl', matrix.platform)] == 'true')
+        if: matrix.system == 'Linux' && steps.plan.outputs.works == 'true' && (steps.plan.outputs.releasing == 'true' || steps.plan.outputs.ruby-moved == 'true' || steps.plan.outputs[format('runtime-{0}-musl', matrix.platform)] == 'true')
         run: |
           cat > "$RUNNER_TEMP/musl-apps.sh" <<'SH'
           set -eu
@@ -913,7 +930,7 @@ jobs:
       # the runner's Android SDK, as an APK and as the release bundle Play
       # takes, which is signed, validated, and made into Play's APKs with
       # bundletool.
-      - if: runner.os != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
+      - if: matrix.system != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
         name: Take the android runtime from the x86_64 Linux leg (${{ matrix.platform }})
         uses: ./.github/actions/from-leg
         with:
@@ -921,7 +938,7 @@ jobs:
           path: ${{ runner.temp }}/runtimes/android
 
       - name: Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (${{ matrix.platform }})
-        if: runner.os != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
+        if: matrix.system != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/android
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -933,38 +950,11 @@ jobs:
           ruby tasks/mobile_parity.rb android-check "dist/Mobile App-android/build/outputs/apk/debug/Mobile App-debug.apk"
           ruby tasks/mobile_parity.rb android-bundle "dist/Mobile App-android/build/outputs/bundle/release/Mobile App-release.aab"
 
-      - if: runner.os != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
+      - if: matrix.system != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
         name: Record that test/fixtures/mobile_app's Android project passed (${{ matrix.platform }})
         uses: ./.github/actions/passed
         with:
           marker: ${{ steps.plan.outputs[format('android-project-{0}-marker', matrix.platform)] }}
-
-      # Whoever receives a Windows app may replace
-      # ruby\bin\ruby_builtin_dlls\libgmp-10.dll (LGPL-3.0, section
-      # 4(d)(1)): hello, built from this runtime, must load the replacement
-      # the x86_64 Linux leg built (Integer::GMP_VERSION changes) and
-      # compute the same big numbers (.github/scripts/replace-gmp.ps1).
-      - if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
-        name: Take the replacement libgmp-10.dll from the x86_64 Linux leg (${{ matrix.platform }})
-        uses: ./.github/actions/from-leg
-        with:
-          name: gmp-replacement-${{ matrix.platform }}
-          path: ${{ runner.temp }}/gmp-dll
-
-      - name: Replace GMP in hello, and run it (${{ matrix.platform }})
-        if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
-        env:
-          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
-          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: |
-          bundle exec ruby -I lib exe/fledge build -o tmp/gmp-app test/fixtures/hello
-          pwsh -NoProfile -File .github/scripts/replace-gmp.ps1 -Archive "tmp/gmp-app/Hello-$PLATFORM.zip" -Dll "$RUNNER_TEMP/gmp-dll/libgmp-10.dll" -Version 6.2.1
-
-      - if: runner.os == 'Windows' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
-        name: Record that the license checks passed (${{ matrix.platform }})
-        uses: ./.github/actions/passed
-        with:
-          marker: ${{ steps.plan.outputs[format('audit-{0}-marker', matrix.leg)] }}
 
       # The phone apps whose files changed, built as a developer builds
       # them, with fledge ios project, and their Xcode projects with
@@ -1030,7 +1020,7 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP/ndk"
           echo "ANDROID_NDK_ROOT=$(echo "$RUNNER_TEMP"/ndk/android-ndk-*)" >> "$GITHUB_ENV"
           echo "BUNDLETOOL=$(ruby .github/scripts/fetch_pin.rb mobile bundletool)" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/runtimes/phone"
+          mkdir -p "$RUNNER_TEMP/runtimes/phone" "$RUNNER_TEMP/android-builds"
           cp "$RUNNER_TEMP"/runtimes/android/* "$RUNNER_TEMP"/runtimes/x86_64-linux/* "$RUNNER_TEMP/runtimes/phone/"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -1065,11 +1055,16 @@ jobs:
       # twice that: with the emulator's default, the 16 KB system ran out
       # of memory and its low-memory killer killed the app in front. The
       # action runs each line of its script by itself (src/main.ts at
-      # v2.38.0), so each line decides for itself.
+      # v2.38.0), so each line decides for itself. Both emulators' runs of
+      # the device's integration tests keep the APKs they build in one
+      # folder (FLEDGE_TEST_BUILDS, test/support/shared_builds.rb), so the
+      # second installs what the first built (issue 307, requirement 16),
+      # as the phone apps and ruby/spec's app were built once above.
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)
         if: steps.android.outputs.ready == 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env: &android-env
+          FLEDGE_TEST_BUILDS: ${{ runner.temp }}/android-builds
           APPS: ${{ steps.phone.outputs.apps }}
           A: --verbose
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/phone
@@ -1110,7 +1105,7 @@ jobs:
           marker: ${{ steps.plan.outputs.android-tests-marker }}
 
       - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
-        if: runner.os == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        if: matrix.system == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -1118,7 +1113,7 @@ jobs:
         run: bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"
 
       - name: Compare stock Ruby and the built app with ruby/spec, in Alpine (${{ matrix.platform }}-musl)
-        if: runner.os == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        if: matrix.system == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         run: |
           mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec"
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/out" -v "$GITHUB_STEP_SUMMARY:/summary.md" \
@@ -1136,7 +1131,7 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 ;; esac
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
@@ -1153,7 +1148,7 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'
@@ -1219,59 +1214,6 @@ jobs:
           path: ~/.cache/fledge/rubies
           key: built-rubies-${{ matrix.leg }}-files-${{ steps.rubies-key.outputs.files }}
 
-  # docs/reference/licensing.md, the page that tells app developers what
-  # ships and what it asks of them, is generated from the repository and
-  # runtime/audited.yml, which records what the page reads of every
-  # platform's runtime (tasks/licensing_page.rb). A unit test checks the
-  # page against that record before a push; this job checks the record
-  # and the page against the runtimes this run's legs gave it, on every
-  # push, and uploads the files it expected when either no longer
-  # matches. It is a job of its own, after the legs, so that a run red
-  # for it alone tells the build cop to bring the page in line rather
-  # than bisect (tasks/build_cop.rb).
-  licensing-page:
-    name: Licensing page is current
-    needs: check
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
-        with:
-          cache: false
-          version: 2026.10.11
-          install_args: ruby
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: runtime-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/runtimes
-
-      # LLVM's llvm-objdump and llvm-readobj, which read every platform's
-      # compiled files on one Linux runner (Fledge::Binary::Readers.llvm).
-      - name: Unpack LLVM's tools for reading compiled files
-        run: |
-          archive=$(ruby .github/scripts/fetch_pin.rb llvm-mingw hosts x86_64-linux)
-          mkdir -p "$RUNNER_TEMP/llvm-mingw"
-          tar -xJf "$archive" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
-          echo "FLEDGE_LLVM=$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_ENV"
-
-      - name: Compare docs/reference/licensing.md with the runtimes
-        run: ruby tasks/licensing_page.rb --check "$RUNNER_TEMP/runtimes"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: licensing-page
-          path: |
-            ${{ runner.temp }}/runtimes/licensing.md
-            ${{ runner.temp }}/runtimes/audited.yml
-          retention-days: 14
-
   # Releasing, with setdef/Cutter's workflows. A run for trunk whose every
   # other job passed releases its commit when CHANGELOG.md lists something
   # new since the last release: Cutter tags the commit, publishes the files this run
@@ -1298,12 +1240,12 @@ jobs:
 
   # The files a release publishes, from this run's legs, in the one
   # artifact Cutter's release job takes: exactly the runtimes this
-  # commit's Fledge downloads, and the gem built from the commit
-  # (tasks/release_files.rb). First, the Actions cache entries no step
-  # restores any more, which the legs just made older entries of, are
-  # deleted, so that GitHub's 10 GiB evicts no live one
-  # (tasks/stale_caches.rb): here, since its token may delete caches and
-  # a sixth job would hold another runner.
+  # commit's Fledge downloads, the gem built from the commit, and the
+  # licensing page written from those runtimes (tasks/release_files.rb).
+  # First, the Actions cache entries no step restores any more, which
+  # the legs just made older entries of, are deleted, so that GitHub's
+  # 10 GiB evicts no live one (tasks/stale_caches.rb): here, since its
+  # token may delete caches and a sixth job would hold another runner.
   release-files:
     name: The release's files
     needs: check
@@ -1341,11 +1283,35 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/runtimes
 
+      # LLVM's llvm-objdump and llvm-readobj, which read every platform's
+      # compiled files on one Linux runner (Fledge::Binary::Readers.llvm).
+      - name: Unpack LLVM's tools for reading compiled files
+        run: |
+          archive=$(ruby .github/scripts/fetch_pin.rb llvm-mingw hosts x86_64-linux)
+          mkdir -p "$RUNNER_TEMP/llvm-mingw"
+          tar -xJf "$archive" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "FLEDGE_LLVM=$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_ENV"
+
+      # The licensing record and page, from the runtimes the release
+      # publishes, which trunk's copy may lag behind: the release
+      # publishes this page, and licensing-record.yml pushes this record
+      # to trunk once the run has passed. The step fails only for a
+      # runtime that breaks the license policy, or a page it can't write.
+      - name: Write the licensing page from the runtimes
+        run: ruby tasks/licensing_page.rb "$RUNNER_TEMP/runtimes"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licensing-record
+          path: runtime/audited.yml
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Build the gem, and gather the release's files
         run: |
           version=$(ruby -Ilib -rfledge/version -e 'print Fledge::VERSION')
           gem build fledge.gemspec --output "$RUNNER_TEMP/fledge-$version.gem"
-          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/fledge-$version.gem" "$RUNNER_TEMP/release"
+          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/fledge-$version.gem" docs/reference/licensing.md "$RUNNER_TEMP/release"
           du -ch "$RUNNER_TEMP"/release/* | tail -1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1366,17 +1332,17 @@ jobs:
   # GitHub refuses the run's token a tag at a commit whose workflow files
   # differ from those on trunk's tip, and a run of this file takes hours,
   # in which a push to trunk can change a workflow file: Cutter then
-  # releases nothing from the commit. The GitHub App that cut.yml and
-  # build-cop.yml mint tokens from tags it instead. The App's ID is a
-  # repository variable, since a job that calls a workflow can't read a
-  # secret for an input, and its key is a secret of the environment
+  # releases nothing from the commit. The GitHub App that cut.yml mints
+  # tokens from tags it instead. The App's ID is a repository variable,
+  # since a job that calls a workflow can't read a secret for an input,
+  # and its key is a secret of the environment
   # release, which only runs for trunk, a release/ branch, and a version
   # tag may use: a run for another ref (a bisect/ branch) names
   # no environment, and Cutter previews nothing there. The App's
   # tag starts release.yml, which leaves the tag to this run (its cutter
   # job finds the run still going).
   release:
-    needs: [check, licensing-page, version, release-files]
+    needs: [plan, check, version, release-files]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     uses: setdef/Cutter/.github/workflows/release.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
     permissions:

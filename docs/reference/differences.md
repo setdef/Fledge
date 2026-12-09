@@ -22,6 +22,7 @@ An app's Ruby behaves as it does under `ruby main.rb`, or `bundle exec` for a pr
 | [The locale of a windowed program](#the-locale-of-a-windowed-program) | `Encoding.find("locale")` is UTF-8 | Windows, windowed programs |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
 | [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
+| [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` and `Integer::GMP_VERSION` are not defined, and `rb_len_t` is 4 bytes | Windows |
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
 | [On both phones](#on-both-phones) | another `RUBY_PLATFORM`, `$stdout` writing each line as printed, and more | iOS, Android |
@@ -201,6 +202,16 @@ RubyInstaller's `ruby.exe` runs RubyInstaller's start-up as RubyGems loads, and 
 - RubyGems writes nothing into the app's gem folder, sets no `GEM_HOME`, and creates no `%ProgramData%\gemrc`.
 
 What to do: carry in the app every DLL your program loads, and load one with Fiddle or ffi by its absolute path.
+
+### Ruby built from source on Windows
+
+On Windows, the app's Ruby is built from Ruby's source with MinGW, not RubyInstaller's build:
+
+- `RubyInstaller` and `Win32::DllDirectory` are not defined.
+- Ruby does Integer arithmetic without GMP, so `Integer::GMP_VERSION` is not defined.
+- The C API's `rb_len_t` is `long`, 4 bytes, where RubyInstaller's Ruby makes it 8.
+
+What to do: check for `RubyInstaller` with `defined?` before you call it. `fledge build` compiles your gems' extensions against the app's Ruby.
 
 ### The AppUserModelID
 

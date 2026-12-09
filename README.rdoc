@@ -1,6 +1,6 @@
 = Fledge
 
-Ship a Ruby app to people who don't have Ruby.
+Ship a Ruby app to people who don't use Ruby.
 
 Fledge builds the Ruby program you run, its project, and the gems its
 <tt>Gemfile.lock</tt> locks into an app that carries a Ruby: a folder that runs

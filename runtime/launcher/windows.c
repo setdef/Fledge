@@ -9,8 +9,8 @@
  * Fledge's launcher for Windows: the program a person runs.
  *
  * A built app is a folder. The launcher sits at its top, renamed to the
- * app's name, beside the app and RubyInstaller's Ruby, whose tree keeps
- * the shape RubyInstaller gives it:
+ * app's name, beside the app and Ruby, whose tree keeps the shape of a
+ * Windows Ruby's install:
  *
  *   NAME.exe                           this program
  *   fledge.cfg                         what it runs (config.c)
@@ -19,7 +19,7 @@
  *                                      app\exe\my_cool_app beside its
  *                                      Gemfile
  *   ruby\bin\x64-ucrt-ruby410.dll      Ruby
- *   ruby\bin\ruby_builtin_dlls\        the DLLs Ruby's DLL needs
+ *   ruby\bin\ruby_builtin_dlls\        the DLLs gems' extensions import
  *   ruby\lib\ruby\4.1.0+5\             Ruby's standard library
  *   ruby\lib\ruby\gems\4.1.0+5\        Ruby's default and bundled gems,
  *                                      and the app's own
@@ -35,12 +35,12 @@
  * runtime_libruby_path and ruby_init_loadpath, at Ruby 4.1.0-preview1),
  * so the DLL must stay in ruby\bin. LoadLibraryExW by absolute path, and
  * GetProcAddress for the five functions Ruby's own main.c calls, let the
- * launcher sit at the top and Ruby keep its shape. The DLL's own
- * dependencies (libgmp, libwinpthread) load through the private assembly
- * its embedded manifest names, ruby_builtin_dlls, and each extension's
- * (openssl.so needs libssl) through the extension's own
- * *.so-assembly.manifest, so no folder is ever added to PATH. The Windows
- * launcher spike proved this layout, and found the
+ * launcher sit at the top and Ruby keep its shape. The DLL and the
+ * extensions Ruby ships import only Windows's own DLLs. A gem's
+ * extension that imports another (rugged's libz-1.dll, ffi's
+ * libffi-8.dll) finds it in ruby_builtin_dlls, which add_builtin_dlls
+ * adds to the folders Windows searches, so no folder is ever added to
+ * PATH. The Windows launcher spike proved this layout, and found the
  * alternatives worse.
  *
  * It starts Ruby the way Ruby's own main.c does (main.c lines 37 to 63
@@ -68,7 +68,7 @@
  *   3. Sets aside every environment variable scrub.c names, removing it
  *      from both copies of the environment Ruby reads (see
  *      scrub_environment). The runtime's own lib\ruby\4.1.0+5\rubygems\
- *      defaults\operating_system.rb, which replaces RubyInstaller's, then
+ *      defaults\operating_system.rb, then
  *      keeps RubyGems to the runtime's gems, away from the person's own.
  *   4. Runs the app with arguments equivalent to
  *        NAME --disable=rubyopt -- ROOT\app\ENTRY ARGS
@@ -96,7 +96,7 @@
  * the C runtime from converting the command line to the ANSI code page
  * on the way, and the paths the launcher adds are UTF-8 from the start.
  *
- * It is built for UCRT, the C runtime RubyInstaller's Ruby uses, so the
+ * It is built for UCRT, the C runtime Ruby's DLL uses, so the
  * two share one C runtime: removing a variable from the launcher's copy
  * of the environment removes it from Ruby's. A manifest embedded in the
  * program (windows.manifest, through windows.rc) makes it aware of paths
@@ -131,7 +131,7 @@
 #define RUBY_DONT_SUBST
 #include <ruby.h>
 
-/* The DLL's file name, from the RubyInstaller tree the launcher is
+/* The DLL's file name, from the Ruby tree the launcher is
  * built against (rake runtime passes it). */
 #ifndef FLEDGE_RUBY_DLL
 #error "build with -DFLEDGE_RUBY_DLL=L\"x64-ucrt-ruby410.dll\", the name of Ruby's DLL in ruby\\bin"
@@ -501,12 +501,13 @@ function(HMODULE dll, const char *name, const wchar_t *wide_name)
 /*
  * Adds ruby\bin\ruby_builtin_dlls in the app's folder to the folders
  * Windows searches for the DLLs a DLL loaded later imports, as
- * SetDefaultDllDirectories allows (AddDllDirectory). Ruby's DLL finds its
- * own there through its manifest, and each extension RubyInstaller gave
- * a manifest finds its DLLs beside it; an extension it gave none, such
- * as digest/blake3.so, which imports GCC's runtime library on x64, finds
- * that DLL here. The folder is the app's own, so nothing of another
- * Ruby's can answer for it. Past MAX_PATH it tries the \\?\ form, as
+ * SetDefaultDllDirectories allows (AddDllDirectory). Under that setting
+ * Windows finds a DLL an extension imports in no folder but System32,
+ * the folders added this way, and the modules already loaded: not beside
+ * the extension, and not in Ruby's architecture folder. So a gem's
+ * extension finds the DLLs the runtime keeps here (GEM_DLLS in
+ * tasks/runtime_builder/windows_ruby.rb). The folder is the app's own,
+ * so nothing of another Ruby's can answer for it. Past MAX_PATH it tries the \\?\ form, as
  * load_ruby does.
  */
 static void

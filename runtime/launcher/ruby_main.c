@@ -44,8 +44,8 @@
  * ASCII, as US-ASCII, and Bundler would fail to set up the app's gems.
  *
  * On Windows it is ruby.exe, and, built as a GUI program, rubyw.exe, in
- * place of RubyInstaller's in ROOT\ruby\bin, linked against Ruby's DLL
- * beside them as RubyInstaller's are. RbConfig.ruby, Gem.ruby, the gems'
+ * place of the ones Ruby's build installs in ROOT\ruby\bin, linked against
+ * Ruby's DLL beside them. RbConfig.ruby, Gem.ruby, the gems'
  * .bat wrappers, and mkmf all name ruby.exe there, so nothing but the
  * program changes. Its manifest is the launcher's (windows.manifest), so
  * a Ruby the app starts has the app's ANSI code page, UTF-8.

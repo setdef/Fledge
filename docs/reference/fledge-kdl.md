@@ -124,7 +124,7 @@ installers dmg nsis appimage deb
 
 ### AppImage and FUSE
 
-An AppImage is the AppImage runtime (AppImage's `type2-runtime`, at the version Fledge pins) followed by the app's folder as a SquashFS image. Each time a person starts the AppImage, that runtime mounts the image with FUSE, through the setuid `fusermount` it finds on `PATH`, and runs the program from the mount. The AppImage includes libfuse, so the computer needs FUSE and `fusermount`, and no libfuse package.
+An AppImage is the AppImage runtime (AppImage's `type2-runtime`, at the version Fledge pins) followed by the app's folder as a SquashFS image. Each time a person starts the AppImage, that runtime mounts the image with FUSE, through FUSE 3's setuid `fusermount3`, which it runs from `/usr/bin`, or else finds on `PATH`, and runs the program from the mount. The AppImage includes libfuse, so the computer needs FUSE and `fusermount3`, and no libfuse package. FUSE 2's `fusermount` alone isn't enough.
 
 Where the runtime can't mount the image, the app doesn't start, and the AppImage prints:
 

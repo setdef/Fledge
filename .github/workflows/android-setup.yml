@@ -45,10 +45,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  # As in ci.yml: a missing precompiled Ruby fails instead of compiling.
-  MISE_RUBY_COMPILE: "false"
-
 jobs:
   setup:
     name: Android setup from nothing (x86_64-linux)

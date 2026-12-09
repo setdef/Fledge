@@ -40,7 +40,7 @@ class WorkflowReleaseTest < Minitest::Test
 
   def test_the_release_publishes_the_artifact_the_release_files_job_uploads_once_its_producers_end
     files = jobs.fetch("release-files")
-    upload = files.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
+    upload = files.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "path") == "${{ runner.temp }}/release" }
     producers = jobs.select do |_, job|
       Array(job["steps"]).any? do |step|
         step["uses"] == "./.github/actions/runtime" ||
@@ -52,15 +52,29 @@ class WorkflowReleaseTest < Minitest::Test
     assert_equal producers.keys.sort, Array(files.fetch("needs")).sort
   end
 
+  # The commit's own copy of the page may lag behind its runtimes, so the
+  # release publishes the page written from the runtimes it publishes.
+  def test_the_release_publishes_the_licensing_page_written_from_its_runtimes
+    steps = jobs.fetch("release-files").fetch("steps")
+    write = steps.index { |step| step["run"] == 'ruby tasks/licensing_page.rb "$RUNNER_TEMP/runtimes"' }
+    download = steps.index { |step| step["uses"].to_s.start_with?("actions/download-artifact@") && step.dig("with", "path") == "${{ runner.temp }}/runtimes" }
+    gather = steps.index { |step| step["run"].to_s.include?("tasks/release_files.rb") }
+
+    refute_nil write
+    assert_operator download, :<, write
+    assert_operator write, :<, gather
+    assert_includes steps.fetch(gather).fetch("run"), '"$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/fledge-$version.gem" docs/reference/licensing.md "$RUNNER_TEMP/release"'
+  end
+
   # GitHub refuses the run's token a tag at a commit whose workflow files
   # differ from trunk's tip, as a commit's do whenever a workflow file
   # changed while its run's hours went by, and Cutter then releases
-  # nothing. The release job gives it the GitHub App that cut.yml and
-  # build-cop.yml mint tokens from: its ID in the repository variable they
-  # read, and its key kept in the environment release, as they keep it.
-  def test_the_release_job_gives_cutter_the_app_cut_yml_and_the_build_cop_use
+  # nothing. The release job gives it the GitHub App that cut.yml mints
+  # tokens from: its ID in the repository variable cut.yml reads, and its
+  # key kept in the environment release, as cut.yml keeps it.
+  def test_the_release_job_gives_cutter_the_app_cut_yml_uses
     release = jobs.fetch("release")
-    minted = %w[cut.yml build-cop.yml].map do |name|
+    minted = %w[cut.yml].map do |name|
       YAML.load_file(File.join(ROOT, ".github/workflows/#{name}"), aliases: true).fetch("jobs").values.filter_map { |job| job["steps"]&.find { |step| step["uses"].to_s.start_with?("actions/create-github-app-token@") } }.first.fetch("with")
     end
 

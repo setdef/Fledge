@@ -21,7 +21,7 @@ class PrecompiledGemsTest < Minitest::Test
   end
 
   def teardown
-    FileUtils.rm_rf(@dir)
+    FileUtils.rm_rf(@dir) if @dir
   end
 
   # Each file in the .gem RubyGems builds of NAME for +platform+ holding

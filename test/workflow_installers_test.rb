@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "yaml"
+
+# Each Linux leg of ci.yml installs test/fixtures/windowed_app's .deb with
+# apt in fresh Debian and Ubuntu containers, and each Windows leg its MSIX
+# packages with Windows' installer, then runs the app and removes it,
+# when the plan calls for it (tasks/ci_plan.rb, deb-install and
+# msix-install), and records the pass so that a later run reuses it.
+class WorkflowInstallersTest < Minitest::Test
+  STEPS = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true).dig("jobs", "check", "steps")
+
+  def due(kind) = STEPS.select { |step| step["if"].to_s.include?("'#{kind}-{0}'") }
+
+  def test_a_linux_leg_installs_the_deb_with_apt_in_debian_and_in_ubuntu
+    run = due("deb-install").map { |step| step["run"].to_s }.join("\n")
+
+    assert_includes run, "deliver-deb.sh"
+    assert_includes run, '"$DEBIAN_TRIXIE_SLIM" "$UBUNTU_NOBLE"'
+  end
+
+  # No automated check reaches the internet (issue 307, requirement 30):
+  # apt installs the package from its file alone, in containers with no
+  # network, and fetches no list or package.
+  def test_the_deb_install_reaches_no_network
+    run = due("deb-install").map { |step| step["run"].to_s }.find { |text| text.include?("deliver-deb.sh") }
+
+    assert_includes run, "docker run --rm --network none "
+    refute_match(/apt-update|apt-get update/, run)
+  end
+
+  # The build of windowed_app writes its AppImage beside the .deb, with
+  # mksquashfs, which the runner gets only from that step.
+  def test_the_runner_gets_mksquashfs_when_the_deb_install_is_due
+    tools = STEPS.find { |step| step["name"].to_s.start_with?("Install mksquashfs") }
+
+    assert_includes tools.fetch("if"), "'deb-install-{0}'"
+  end
+
+  def test_a_windows_leg_installs_the_msix_packages_as_an_administrator
+    run = due("msix-install").map { |step| step["run"].to_s }.join("\n")
+
+    assert_includes run, "check-msix.ps1"
+    assert_includes run, "-Install"
+  end
+
+  # The check proves that Windows refuses the signed package until its
+  # certificate is trusted, which a step that trusts the tests' own
+  # certificate of the same subject before it could hide.
+  def test_the_msix_install_comes_before_any_step_that_trusts_a_test_certificate
+    install = STEPS.index { |step| step["if"].to_s.include?("'msix-install-{0}'") }
+    trusting = STEPS.index { |step| step["run"].to_s.include?("make-test-identity.ps1") }
+
+    assert_operator install, :<, trusting
+  end
+
+  def test_each_package_install_records_its_pass
+    %w[deb-install msix-install].each do |kind|
+      recorded = STEPS.select { |step| step["uses"] == "./.github/actions/passed" }.map { |step| step.dig("with", "marker").to_s }
+
+      assert_includes recorded, "${{ steps.plan.outputs[format('#{kind}-{0}-marker', matrix.platform)] }}", kind
+    end
+  end
+end

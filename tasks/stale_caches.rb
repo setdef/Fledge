@@ -31,9 +31,10 @@ class StaleCaches
   # names its slot. A test (test/stale_caches_test.rb) fails when a
   # workflow saves an entry under a key no prefix starts.
   FAMILIES = {
-    # ci.yml's and fast.yml's installed bundle, by system, processor, and
-    # runner image; then the Ruby and the lockfile.
-    "gems-" => /\A(?<slot>[^-]+-[^-]+-[^-]+)-/,
+    # ci.yml's and fast.yml's installed bundle, by system and processor,
+    # and on Linux and macOS by runner image too; then the image's
+    # version there, the Ruby, and the lockfile.
+    "gems-" => /\A(?<slot>Windows-[^-]+|[^-]+-[^-]+-[^-]+)-/,
     # A leg's pinned downloads, and the Rubies its runtimes compiled.
     "downloads-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,
     "built-rubies-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,

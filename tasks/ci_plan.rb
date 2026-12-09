@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "bundler"
+require "json"
 require "open3"
 require_relative "github_api"
 require_relative "passed_steps"
@@ -9,10 +10,11 @@ require_relative "step_inputs"
 # Which of ci.yml's checks a leg of the run does, as often as each one's
 # risk calls for and no more (issue 307, requirements 6 and 27).
 #
-# Every leg plans for itself, from the commits the push brought (BEFORE,
-# the commit before them, to HEAD) and from earlier runs: a check whose
-# files have not changed since a run for trunk where it passed is not done
-# again (PassedSteps), and the plan names that run. Beyond that:
+# One job before the legs plans every leg, from the commits the push
+# brought (BEFORE, the commit before them, to HEAD) and from earlier runs:
+# a check whose files have not changed since a run for trunk where it
+# passed is not done again (PassedSteps), and the plan names that run.
+# Beyond that:
 #
 # - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
 #   every push; those of aarch64 Linux and ARM64 Windows, and musl Linux's
@@ -27,19 +29,31 @@ require_relative "step_inputs"
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, when their files change, and in a breaking
 #   release's run;
+# - the install of test/fixtures/windowed_app's .deb with apt on each
+#   Linux leg, and of its MSIX packages with Windows' installer on each
+#   Windows leg, when the code that writes that package changes;
 # - ruby/spec when its pin (tasks/ruby_spec.rb) moves, or the Ruby Fledge
 #   releases with;
 # - a runtime is built when its files changed and restored from the run
 #   that built it otherwise; its license checks run when it is built or
 #   when the audit's own files changed.
 #
-#   ruby tasks/ci_plan.rb LEG
+# A leg that does none of it (works=false) has nothing left to do but
+# hand on the runtimes earlier runs built, which any runner can, so it
+# runs on Linux instead of its own kind of runner (issue 307, requirement
+# 17): a run that changes nothing a macOS check reads starts no Mac.
 #
-# writes each answer to GITHUB_OUTPUT as NAME=VALUE and says each on
-# standard output: for each check the leg may do, CHECK (true or false),
-# CHECK-from (the run whose pass is reused), and CHECK-marker (the
-# artifact a pass uploads); and the run's kind. It reads GITHUB_REPOSITORY,
-# GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME, and BEFORE.
+#   ruby tasks/ci_plan.rb plan
+#
+# says every leg's answers on standard output, and writes two outputs to
+# GITHUB_OUTPUT: legs, a JSON object that gives each leg its answers as
+# the NAME=VALUE lines GITHUB_OUTPUT takes, and idle, a JSON array of the
+# legs that do nothing. A leg's answers are, for each check it may do,
+# CHECK (true or false), CHECK-from (the run whose pass is reused), and
+# CHECK-marker (the artifact a pass uploads); the run's kind; and works,
+# whether the leg does anything. It reads GITHUB_REPOSITORY,
+# GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME, BEFORE, and
+# PROVEN, the ID of the parent's run that proves a version commit, if any.
 #
 #   ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]
 #
@@ -62,27 +76,31 @@ class CIPlan
       tests-x86_64-linux
       android-tests
       audit-linux-x64
-      audit-windows-x64
-      audit-windows-arm64
+      deb-install-x86_64-linux
     ],
-    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux audit-linux-arm64],
+    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux audit-linux-arm64 deb-install-aarch64-linux],
     "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin],
-    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt audit-windows-x64],
-    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt audit-windows-arm64],
+    "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt],
+    "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt],
   }.freeze
 
   # The runtimes each leg's license checks check, which run when one of
   # them is built: the x86_64 Linux leg audits every platform's; the
-  # aarch64 Linux leg replaces its libcrypt; each Windows leg its GMP.
+  # aarch64 Linux leg replaces its libcrypt.
   AUDITED = {
     "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux x86_64-linux-musl android arm64-darwin ios aarch64-linux aarch64-linux-musl],
     "audit-linux-arm64" => %w[aarch64-linux],
-    "audit-windows-x64" => %w[x64-mingw-ucrt],
-    "audit-windows-arm64" => %w[aarch64-mingw-ucrt],
   }.freeze
 
   # The test suites that run only in a releasing run or one that moves Ruby.
   RELEASING_ONLY = %w[tests-aarch64-linux tests-aarch64-mingw-ucrt].freeze
+
+  # The leg that runs the lint gate on every push, whatever its checks.
+  GATE = "linux-x64"
+
+  # The legs that build musl Linux's apps in a releasing run, or one that
+  # moves Ruby, whatever their checks.
+  MUSL = %w[linux-x64 linux-arm64].freeze
 
   # The checks a breaking release's run does whatever their files.
   BREAKING = %w[ios-tests android-tests android-project-arm64-darwin android-project-x64-mingw-ucrt].freeze
@@ -108,9 +126,9 @@ class CIPlan
   end
 
   # A line of runtime/sources.yml whose change moves the Ruby Fledge
-  # releases with: a snapshot of Ruby's master, a RubyInstaller head
-  # build, or a release from ruby-lang.org.
-  RUBY_URL = %r{^[-+]\s*url: .*(snapshot-master|rubyinstaller-head|ruby-lang\.org/pub/ruby/)}
+  # releases with, a snapshot of Ruby's master or a release from
+  # ruby-lang.org.
+  RUBY_URL = %r{^[-+]\s*url: .*(snapshot-master|ruby-lang\.org/pub/ruby/)}
 
   # The files ruby/spec's pins and comparison are in.
   RUBY_SPEC = %w[tasks/ruby_spec.rb tasks/ruby_spec].freeze
@@ -121,11 +139,26 @@ class CIPlan
   # +inputs+ is a StepInputs, +passed+ a PassedSteps, +base+ the commit
   # before the push's, and +git+ answers git's output for its arguments.
   def initialize(leg:, base:, inputs:, passed:, git:)
+    @leg = leg
     @checks = LEGS.fetch(leg) { raise ArgumentError, "no leg #{leg}; the legs are #{LEGS.keys.join(', ')}" }
     @base = base
     @inputs = inputs
     @passed = passed
     @git = git
+  end
+
+  # Every leg's answers (+outputs+), by the leg's name, for a run
+  # +proven+ by its parent's, if any; +context+ is what new takes but the
+  # leg. The legs ask git the same questions, so git answers each once.
+  def self.every_leg(git:, proven: nil, **context)
+    answered = Hash.new { |answers, arguments| answers[arguments] = git.call(*arguments) }
+    once = -> (*arguments) { answered[arguments] }
+    LEGS.keys.to_h { |leg| [leg, new(leg:, git: once, **context).outputs(proven:)] }
+  end
+
+  # The legs among +answers+ (every_leg's) that do nothing.
+  def self.idle(answers)
+    answers.reject { |_, outputs| outputs.fetch("works") }.keys
   end
 
   # Whether the commit is a release commit, whose run Cutter releases from.
@@ -178,15 +211,16 @@ class CIPlan
     end
   end
 
-  # Every answer, as the names and values GITHUB_OUTPUT takes. A +proven+
-  # run (tasks/version_commit.rb) checks nothing, and still builds each
-  # runtime whose files changed, since the release publishes this run's
-  # runtimes and a runtime carries the version.
-  def outputs(proven: false)
+  # Every answer, as the names and values GITHUB_OUTPUT takes. A run
+  # +proven+ by its parent's, whose ID that is (tasks/version_commit.rb),
+  # checks and builds nothing, and takes every runtime from that run, so
+  # that its release publishes, byte for byte, the runtimes that run built
+  # and tested: what a runtime holds names no version of Fledge's.
+  def outputs(proven: nil)
     plan = checks
+    plan = plan.to_h { |check, answer| [check, answer.merge(run: false, from: check.start_with?("runtime-") ? proven : answer.fetch(:from))] } if proven
     built = plan.filter_map { |check, answer| check.delete_prefix("runtime-") if check.start_with?("runtime-") && answer.fetch(:run) }
     kind = {
-"push" => !proven,
 "release" => release?,
 "releasing" => releasing?,
 "breaking" => breaking?,
@@ -196,12 +230,19 @@ class CIPlan
 "built" => built.join(" "),
 }
     kind["audits"] = (plan.dig("audit-linux-x64", :run) ? AUDITED.fetch("audit-linux-x64") : built).join(" ") if plan.key?("audit-linux-x64")
-    plan.each_with_object(kind) do |(check, answer), out|
-      due = answer.fetch(:run) || !(AUDITED.fetch(check, []) & built).empty?
-      out[check] = (!proven || check.start_with?("runtime-")) && due
+    answers = plan.each_with_object(kind) do |(check, answer), out|
+      out[check] = answer.fetch(:run) || !(AUDITED.fetch(check, []) & built).empty?
       out["#{check}-from"] = answer.fetch(:from).to_s
       out["#{check}-marker"] = answer.fetch(:marker)
     end
+    answers.merge("works" => !proven && works?(plan.keys.any? { |check| answers.fetch(check) }))
+  end
+
+  # Whether the leg does anything but hand on runtimes, given whether any
+  # of its checks runs: the gate, the apps' builds, ruby/spec, and musl
+  # Linux's apps run apart from the checks.
+  private def works?(checking)
+    checking || @leg == GATE || !apps.empty? || ruby_spec? || (MUSL.include?(@leg) && (releasing? || ruby_moved?))
   end
 
   private def runs?(check, from)
@@ -261,13 +302,22 @@ if $PROGRAM_NAME == __FILE__
     _, _, fetched = Open3.capture3("git", "fetch", "-q", "--depth=1", "origin", before)
     base = before if fetched.success?
   end
-  plan = CIPlan.new(leg: ARGV.fetch(0), base:, inputs: StepInputs.new, passed:, git:)
-  outputs = plan.outputs(proven: ENV["PROVEN"] == "true")
-  outputs.each do |name, value|
-    next if name.end_with?("-marker")
+  abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]" unless ARGV == ["plan"]
 
-    reused = (name.end_with?("-from") && !value.empty?) ? " (reused: it passed in run #{value} on the same files)" : ""
-    puts "#{name}: #{value}#{reused}"
+  proven = ENV.fetch("PROVEN", "")
+  answers = CIPlan.every_leg(proven: proven.empty? ? nil : proven, base:, inputs: StepInputs.new, passed:, git:)
+  answers.each do |leg, outputs|
+    puts "#{leg}:"
+    outputs.each do |name, value|
+      next if name.end_with?("-marker")
+
+      reused = (name.end_with?("-from") && !value.empty?) ? " (reused: it passed in run #{value} on the same files)" : ""
+      puts "  #{name}: #{value}#{reused}"
+    end
   end
-  File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |file| outputs.each { |name, value| file.puts("#{name}=#{value}") } }
+  legs = answers.transform_values { |outputs| outputs.map { |name, value| "#{name}=#{value}" }.join("\n") }
+  File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |file|
+    file.puts("legs=#{JSON.generate(legs)}")
+    file.puts("idle=#{JSON.generate(CIPlan.idle(answers))}")
+  end
 end

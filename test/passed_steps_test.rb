@@ -41,6 +41,15 @@ class PassedStepsTest < Minitest::Test
     assert_nil PassedSteps.new(github:, run: 5).run_for("passed-x")
   end
 
+  # Several legs' plans share a check, and ask GitHub for it once.
+  def test_asks_github_once_for_each_name
+    github = GitHub.new("actions/artifacts" => [{ "artifacts" => [] }])
+    passed = PassedSteps.new(github:, run: 5)
+
+    2.times { assert_nil passed.run_for("passed-x") }
+    assert_equal 1, github.asked.size
+  end
+
   def test_waits_until_this_run_lists_the_artifact
     github = GitHub.new("actions/runs/5/artifacts" => [{ "artifacts" => [] }, { "artifacts" => [{ "expired" => false }] }])
     naps = []

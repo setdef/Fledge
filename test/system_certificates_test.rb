@@ -35,9 +35,9 @@ class SystemCertificatesTest < Minitest::Test
   C
 
   # OpenSSL's default file and folder are the first of the computer's it
-  # can read, or the one JDX_RUBY_SSL_CERT_FILE or JDX_RUBY_SSL_CERT_DIR
-  # names, and its own built-in ones only where there is none; an
-  # OpenSSL whose functions read otherwise stops the build.
+  # can read, and its own built-in ones only where there is none, with no
+  # environment variable of another project's Ruby read; an OpenSSL whose
+  # functions read otherwise stops the build.
   def test_openssls_default_certificates_are_the_computers_own
     Dir.mktmpdir do |source|
       path = File.join(source, "crypto", "x509", "x509_def.c")
@@ -48,9 +48,8 @@ class SystemCertificatesTest < Minitest::Test
 
       text = File.read(path)
       assert_includes text, "#include <unistd.h>\n"
-      assert_includes text, %(ossl_safe_getenv("JDX_RUBY_SSL_CERT_FILE"))
-      assert_includes text, %(ossl_safe_getenv("JDX_RUBY_SSL_CERT_DIR"))
-      assert_includes text, "jdx_cert_file[0] != '\\0'"
+      refute_includes text, "JDX_RUBY"
+      refute_includes text, "getenv"
       assert_includes text, %(        "/etc/ssl/certs/ca-certificates.crt",\n        "/etc/pki/tls/certs/ca-bundle.crt",\n)
       assert_includes text, %(        "/etc/ssl/certs",\n        "/etc/pki/tls/certs",\n        NULL\n)
       assert_equal 2, text.scan("#if defined(_WIN32)").size
@@ -60,8 +59,8 @@ class SystemCertificatesTest < Minitest::Test
 
   # openssl.rb names the bundle beside the Ruby in SSL_CERT_FILE only
   # where the computer has none of its own bundle files, and leaves ENV
-  # alone where SSL_CERT_FILE or SSL_CERT_DIR is set; it copies
-  # JDX_RUBY_SSL_CERT_FILE into SSL_CERT_FILE when that file exists.
+  # alone where SSL_CERT_FILE or SSL_CERT_DIR is set; a variable named
+  # for another project's Ruby changes nothing.
   def test_openssl_rb_falls_back_on_the_bundle_only_where_the_computer_has_none
     Dir.mktmpdir do |dir|
       ruby = File.join(dir, "root", "lib", "ruby")
@@ -78,7 +77,8 @@ class SystemCertificatesTest < Minitest::Test
         {},
         { "SSL_CERT_FILE" => "/elsewhere.pem" },
         { "SSL_CERT_DIR" => dir },
-        { "JDX_RUBY_SSL_CERT_FILE" => bundle },
+        { "JDX_RUBY_SSL_CERT_FILE" => ruby },
+        { "JDX_RUBY_SSL_CERT_DIR" => dir },
       ]
       script = File.join(dir, "set.rb")
       File.write(script, <<~RUBY)
@@ -92,7 +92,8 @@ class SystemCertificatesTest < Minitest::Test
       RUBY
       own = RuntimeBuilder::SystemCertificates::FILES.any? { |file| File.exist?(file) }
 
-      assert_equal [own ? nil : bundle, "/elsewhere.pem", nil, bundle].inspect, IO.popen([RbConfig.ruby, script], &:read)
+      computers = own ? nil : bundle
+      assert_equal [computers, "/elsewhere.pem", nil, computers, computers].inspect, IO.popen([RbConfig.ruby, script], &:read)
     end
   end
 end

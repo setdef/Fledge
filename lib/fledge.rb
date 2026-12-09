@@ -14,7 +14,7 @@ require_relative "fledge/runtimes"
 require_relative "fledge/assembly"
 require_relative "fledge/cli"
 
-# Ships a Ruby app to people who don't have Ruby.
+# Ships a Ruby app to people who don't use Ruby.
 #
 # A Ruby app runs where Ruby is installed, and almost nobody who would
 # use your game, desktop app, or terminal tool has Ruby installed. The

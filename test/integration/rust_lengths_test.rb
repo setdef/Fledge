@@ -5,13 +5,13 @@ require "open3"
 require "stringio"
 
 # fledge build compiling test/fixtures/rust_lengths, a Rust gem that
-# declares Ruby's C API itself, against the real runtime's own Ruby, with
-# the width of rb_len_t that Fledge gives bindgen's variable, and the
-# built app saying its declarations give rb_len_t the runtime's Ruby's
-# width: 8 bytes on every platform Fledge builds for, so that
-# rb_ary_entry finds 3 at -1 of [1, 2, 3] and rb_range_beg_len leaves the
-# canaries beside its lengths whole. On Windows declarations of 4 bytes
-# say 4, nil, and overwritten. It exits with the status its argument
+# declares Ruby's C API itself with rb_len_t as long, against the real
+# runtime's own Ruby, and the built app saying its declarations give
+# rb_len_t the runtime's Ruby's width: long's, 8 bytes everywhere but
+# Windows, where Ruby's configure leaves it long on MinGW and long is 4,
+# so that rb_ary_entry finds 3 at -1 of [1, 2, 3] and rb_range_beg_len
+# leaves the canaries beside its lengths whole. Declarations of the wrong width say another
+# width, nil, and overwritten. It exits with the status its argument
 # names.
 #
 # It needs the runtime, as test/integration/native_build_test.rb finds
@@ -25,7 +25,8 @@ class RustLengthsTest < Minitest::Test
   # The Rust mise.toml pins.
   RUST = File.read(File.expand_path("../../mise.toml", __dir__))[/^rust = \{ version = "([^"]+)"/, 1]
 
-  EXPECTED = "RustLengths binds rb_len_t in 8 bytes, finds 3 at -1 of [1, 2, 3], " \
+  # What the app says on a platform whose rb_len_t is +width+ bytes wide.
+  def self.expected(width) = "RustLengths binds rb_len_t in #{width} bytes, finds 3 at -1 of [1, 2, 3], " \
     "and takes 2 and 3 of 10 for 2..4 with its canaries whole"
 
   def setup
@@ -67,6 +68,6 @@ class RustLengthsTest < Minitest::Test
       unsetenv_others: !Gem.win_platform?)
 
     assert_equal 3, ran.exitstatus, out
-    assert_equal EXPECTED, out.strip
+    assert_equal RustLengthsTest.expected(@platform.windows? ? 4 : 8), out.strip
   end
 end

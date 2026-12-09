@@ -4,22 +4,25 @@ require_relative "test_helper"
 require "yaml"
 
 # What CI's caches are keyed by, and what each falls back to. A
-# bundle's compiled extensions target the Ruby, the system, and the
-# runner image they were compiled on, so its key names all three, and a
-# bundle compiled on one image (ubuntu-latest's, macos-26's) is never
-# restored on another. A set of pinned downloads is keyed by the files it
-# holds.
+# bundle's compiled extensions target the Ruby and the system they were
+# compiled for, and on Linux and macOS the runner image whose compiler
+# and libraries built them, so its key names the image and its version
+# there, and a bundle compiled on one image is never restored on
+# another; on Windows mise.toml's MSYS2 builds them, and the key names
+# no image (issue 307, requirement 19). A set of pinned downloads is
+# keyed by the files it holds.
 class WorkflowCachesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # The step output every installed-gems key names: the runner's ImageOS.
+  # The step output an installed-gems key names where the runner image's
+  # compiler built the bundle: its ImageOS and ImageVersion.
   IMAGE = "${{ steps.paths.outputs.image }}"
 
-  # What decides an installed bundle, each of which its cache's key
-  # names: the system and its processor, the runner's image, the Ruby
-  # (its version, its revision, which tells one preview from the next,
-  # and its platform), and the lockfile.
-  BUNDLE = ["${{ runner.os }}", "${{ runner.arch }}", IMAGE, "${{ steps.paths.outputs.ruby }}", "hashFiles('Gemfile.lock'"].freeze
+  # What decides every installed bundle, each of which its cache's key
+  # names: the system and its processor, the Ruby (its version, its
+  # revision, which tells one preview from the next, and its platform),
+  # and the lockfile.
+  BUNDLE = ["${{ runner.os }}", "${{ runner.arch }}", "${{ steps.paths.outputs.ruby }}", "hashFiles('Gemfile.lock'"].freeze
 
   def test_an_installed_gems_key_names_everything_the_bundle_was_compiled_for
     caches = gems_caches
@@ -30,23 +33,45 @@ class WorkflowCachesTest < Minitest::Test
       BUNDLE.each { |part| assert_includes key, part, "#{where}'s installed gems are keyed without #{part}" }
       paths = job.fetch("steps").find { |each| each["id"] == "paths" }.fetch("run")
 
-      assert_includes paths, "image=${ImageOS:?", where
       assert_includes paths, "RUBY_REVISION", "#{where} keys its gems by a Ruby that names no revision"
     end
   end
 
-  # On Windows mise.toml pins the RubyInstaller build and the MSYS2 that
-  # compiles the bundle's extensions, which RUBY_VERSION does not name.
-  def test_installed_gems_on_windows_are_keyed_by_the_tools_mise_pins
-    windows = gems_caches.select { |_, job| runners(job).all? { |label| label.start_with?("windows-") } }
+  # On Linux and macOS the runner image's own compiler builds the
+  # bundle's extensions, against the image's libraries, so the key names
+  # the image and its version.
+  def test_installed_gems_the_images_compiler_builds_are_keyed_by_the_image_and_its_version
+    imaged = gems_caches.reject { |_, job, step| windows?(job, step) }
 
-    refute_empty windows
-    windows.each { |where, _, step| assert_includes step.dig("with", "key"), "'mise.toml'", where }
+    refute_empty imaged
+    imaged.each do |where, job, step|
+      paths = job.fetch("steps").find { |each| each["id"] == "paths" }.fetch("run")
+
+      assert_includes step.dig("with", "key"), IMAGE, where
+      assert_includes paths, "${ImageOS:?", where
+      assert_includes paths, "ImageVersion", where
+    end
   end
 
+  # On Windows mise.toml installs the RubyInstaller build and the MSYS2 that
+  # compiles the bundle's extensions, which RUBY_VERSION does not name,
+  # and nothing of the runner image's builds them.
+  def test_installed_gems_on_windows_are_keyed_by_the_tools_mise_pins_and_no_image
+    windows = gems_caches.select { |_, job, step| windows?(job, step) }
+
+    assert_equal 2, windows.size
+    windows.each do |where, _, step|
+      assert_includes step.dig("with", "key"), "'mise.toml'", where
+      refute_includes step.dig("with", "key"), IMAGE, where
+    end
+  end
+
+  # A Windows bundle, which nothing of the image builds, may be shared
+  # between images.
   def test_jobs_on_different_runners_share_installed_gems_only_by_a_key_that_names_the_image
     gems_caches.group_by { |_, _, step| step.dig("with", "key") }.each do |key, caches|
       next if caches.map { |_, job| runners(job).sort }.uniq.size == 1
+      next if caches.all? { |_, job, step| windows?(job, step) }
 
       assert_includes key, IMAGE, "#{caches.map(&:first).join(', ')} share installed gems across runners"
     end
@@ -234,6 +259,12 @@ class WorkflowCachesTest < Minitest::Test
         steps.map { |step| ["#{name} #{id}", job, step] }
       end
     end
+  end
+
+  # Whether the installed-gems +step+ of +job+ is a Windows bundle's: its
+  # job runs only on Windows, or its condition takes only a Windows leg.
+  private def windows?(job, step)
+    runners(job).all? { |label| label.start_with?("windows-") } || step["if"].to_s.include?("matrix.system == 'Windows'")
   end
 
   # The labels a job runs on, its matrix's included.

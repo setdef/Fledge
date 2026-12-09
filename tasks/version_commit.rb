@@ -17,7 +17,9 @@ require_relative "ci_runs"
 #   ruby tasks/version_commit.rb proven COMMIT
 #
 # exits 0, printing the parent's run, when COMMIT writes a version and
-# nothing else, and the parent's run passed every job. It exits 1 and says
+# nothing else, and the parent's run passed every job; a parent that is a
+# licensing record's commit (VersionCommit#proving) is proven by the run
+# of the commit before the records. It exits 1 and says
 # why on standard error when either cannot be told, so that ci.yml runs in
 # full. It reads what tasks/ci_runs.rb does.
 class VersionCommit
@@ -32,6 +34,22 @@ class VersionCommit
   # starts, and how often to look.
   WAIT = 15 * 60
   INTERVAL = 15
+
+  # The files of a licensing record's commit, which
+  # .github/scripts/licensing-record.sh pushes onto trunk's tip after a
+  # passing run, and the trailer it names the audited commit in. Cutter
+  # writes its version commit on the tip as it stands, so a record's
+  # commit can sit between the version commit and the commit whose run
+  # Cutter released from; it changes no file a check reads but the record
+  # itself, which every run writes again.
+  RECORD_FILES = %w[docs/reference/licensing.md runtime/audited.yml].freeze
+  RECORD_TRAILER = "Audited-commit"
+
+  # How many commits ci.yml's plan job checks out: the version commit,
+  # its parent, and the records it can step past. A version commit on
+  # more records than that finds the last of them, which has no run, and
+  # its run does all its work.
+  HISTORY = 10
 
   # Whether the unified +diff+ (git diff -U0) only replaces +from+ with +to+
   # on the lines it changes, and adds, deletes, renames, and changes the mode
@@ -80,6 +98,14 @@ class VersionCommit
     shown.split("\n", 2).first.strip
   end
 
+  # The commit whose run proves this one: its parent, or, past the
+  # licensing records on it, the first commit that is none.
+  def proving
+    commit = parent
+    commit = parents(commit).first while record?(commit)
+    commit
+  end
+
   # Why the commit is not a version commit, or nil when it is one.
   def refusal
     reason = self.class.refusal(shown)
@@ -92,7 +118,7 @@ class VersionCommit
   def proven_by(runs, wait: WAIT, interval: INTERVAL, sleeper: Kernel.method(:sleep), refusals: [])
     deadline = wait
     begin
-      runs.green(parent, skipped: false)
+      runs.green(proving, skipped: false)
     rescue CIRuns::Unfinished => e
       if deadline.positive?
         sleeper.call(interval)
@@ -106,6 +132,20 @@ class VersionCommit
       nil
     end
   end
+
+  # Whether +commit+ is a licensing record's: one parent in the history
+  # checked out, the trailer, and no file changed but the record's. The
+  # last commit of a shallow history shows no parent, so the walk ends
+  # there.
+  private def record?(commit)
+    return false unless parents(commit).size == 1
+    return false if git("log", "-1", "--format=%(trailers:key=#{RECORD_TRAILER},valueonly)", commit).strip.empty?
+
+    changed = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", commit).lines(chomp: true)
+    !changed.empty? && (changed - RECORD_FILES).empty?
+  end
+
+  private def parents(commit) = git("log", "-1", "--format=%P", commit).split
 
   private def shown
     @shown ||= git("show", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--format=%P%n%s", @commit)

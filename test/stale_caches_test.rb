@@ -47,11 +47,22 @@ class StaleCachesTest < Minitest::Test
   end
 
   def test_a_bundle_s_slot_is_its_system_processor_and_image
-    old_ruby = cache("gems-Linux-X64-ubuntu24-4.0.0-abc-x86_64-linux-#{DIGEST}", created: "2026-12-07T00:00:00Z")
-    new_ruby = cache("gems-Linux-X64-ubuntu24-4.1.0-def-x86_64-linux-#{DIGEST}")
-    other_image = cache("gems-Linux-X64-ubuntu26-4.1.0-def-x86_64-linux-#{DIGEST}", created: "2026-12-06T00:00:00Z")
+    old_ruby = cache("gems-Linux-X64-ubuntu24-20261201.1-4.0.0-abc-x86_64-linux-#{DIGEST}", created: "2026-12-07T00:00:00Z")
+    new_ruby = cache("gems-Linux-X64-ubuntu24-20261201.1-4.1.0-def-x86_64-linux-#{DIGEST}", created: "2026-12-07T12:00:00Z")
+    new_image = cache("gems-Linux-X64-ubuntu24-20261208.1-4.1.0-def-x86_64-linux-#{DIGEST}")
+    other_image = cache("gems-Linux-X64-ubuntu26-20261208.1-4.1.0-def-x86_64-linux-#{DIGEST}", created: "2026-12-06T00:00:00Z")
 
-    assert_equal [old_ruby], StaleCaches.stale([old_ruby, new_ruby, other_image])
+    assert_equal [old_ruby, new_ruby], StaleCaches.stale([old_ruby, new_ruby, new_image, other_image])
+  end
+
+  # A Windows bundle names no image (issue 307, requirement 19), so its
+  # slot is its system and processor, whatever its Ruby.
+  def test_a_windows_bundle_s_slot_is_its_system_and_processor
+    old_ruby = cache("gems-Windows-X64-4.0.0-abc-x64-mingw-ucrt-#{DIGEST}", created: "2026-12-07T00:00:00Z")
+    new_ruby = cache("gems-Windows-X64-4.1.0-def-x64-mingw-ucrt-#{DIGEST}")
+    arm = cache("gems-Windows-ARM64-4.1.0-def-aarch64-mingw-ucrt-#{DIGEST}", created: "2026-12-06T00:00:00Z")
+
+    assert_equal [old_ruby], StaleCaches.stale([old_ruby, new_ruby, arm])
   end
 
   def test_prune_deletes_each_stale_entry_and_names_it

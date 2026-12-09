@@ -26,8 +26,8 @@
 # jobs name rust there; none of them sets MISE_ENV=rust.
 [tools]
 rust = [
-  { version = "1.99.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] },
-  { version = "1.99.1-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },
+  { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] },
+  { version = "1.100.1-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },
 ]
 
 # LLVM 23.1.6, by the SHA-256 GitHub records for the asset. It runs at

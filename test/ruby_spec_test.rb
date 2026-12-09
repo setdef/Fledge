@@ -316,18 +316,18 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
       differences.first.to_s.lines.first.chomp
   end
 
-  # Stock RubyInstaller head cannot require zlib in the comparison's
-  # clean environment, where the runtime can, so an example that
-  # requires it fails under stock Ruby only, and only on Windows.
+  # Darwin refuses the stack limit getrlimit gave in an app linked with
+  # -stack_size, as Fledge's iOS project is, so an example that sets it
+  # fails in the app only, and only in the iOS Simulator.
   def test_a_justified_difference_names_its_reason_and_holds_only_where_listed
-    name = "Refinement#import_methods when methods are not defined in Ruby code raises ArgumentError when importing methods from C extension"
-    runs = results(stock: [name], app: [])
+    name = "Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK"
+    runs = results(stock: [], app: [name])
 
-    difference = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "x64-mingw-ucrt").first
+    difference = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-ios-simulator").first
     assert_predicate difference, :justified?
     assert_includes difference.to_s, "why: "
-    refute_predicate RubySpec::Results.compare(runs.fetch(:app), runs.fetch(:stock), platform: "x64-mingw-ucrt").first, :justified?,
-      "the same failure in the app only is not justified"
+    refute_predicate RubySpec::Results.compare(runs.fetch(:app), runs.fetch(:stock), platform: "arm64-ios-simulator").first, :justified?,
+      "the same failure under stock Ruby only is not justified"
     refute_predicate RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").first, :justified?
   end
 

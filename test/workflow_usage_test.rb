@@ -15,7 +15,8 @@ class WorkflowUsageTest < Minitest::Test
     installs = job.fetch("steps").select { |step| step["uses"].to_s.start_with?("jdx/mise-action") }
 
     assert_equal 1, installs.size, "a leg installs its tools with one mise-action step"
-    assert_equal "${{ matrix.mise }}", installs.first.dig("with", "install_args")
+    # An idle leg runs no test, and installs Ruby alone.
+    assert_equal "${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}", installs.first.dig("with", "install_args")
     job.dig("strategy", "matrix", "include").each do |leg|
       tools = leg.fetch("mise").split
 

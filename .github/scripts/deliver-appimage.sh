@@ -9,8 +9,9 @@
 #
 # APPIMAGE is "Hello Window-PLATFORM.AppImage". With fuse, the computer
 # has FUSE, and the AppImage must mount itself and run from the mount,
-# with the computer's fusermount, which AppImage's runtime finds on the
-# PATH; with extract, it has none (a container), and the AppImage must
+# with the computer's fusermount3, which the libfuse in AppImage's
+# runtime runs from /usr/bin, or else finds on the PATH; with extract,
+# it has none (a container), and the AppImage must
 # say so, as AppImage's runtime does, and then extract itself and run
 # from there when asked, with APPIMAGE_EXTRACT_AND_RUN=1 or
 # --appimage-extract-and-run, as it also must anywhere. Either way,

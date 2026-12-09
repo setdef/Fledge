@@ -8,9 +8,10 @@ require "yaml"
 # kept three days, long enough to run a failed job again over a weekend.
 # What release.yml publishes, the runtimes,
 # is kept ninety days, the longest a public repository's setting allows,
-# so that a release can be tagged long after its run. The licensing page,
-# which the build cop takes from a run as late as BuildCop::DAYS after
-# it, a failed leg's logs, and ruby/spec's reports are kept two weeks.
+# so that a release can be tagged long after its run. The licensing
+# record, which licensing-record.yml takes from a run once it has passed,
+# or days later when someone runs that job again, a failed leg's logs, and
+# ruby/spec's reports are kept two weeks.
 # The record that a check passed is kept ninety days, as long as the
 # runtimes a later run takes with it (tasks/passed_steps.rb).
 class WorkflowRetentionTest < Minitest::Test
@@ -19,9 +20,8 @@ class WorkflowRetentionTest < Minitest::Test
   # What release.yml downloads from a ci.yml run.
   RELEASED = { "runtime-" => ".github/workflows/release.yml" }.freeze
 
-  # What the build cop downloads from a ci.yml run red for the licensing
-  # page alone.
-  READ_LATER = { "licensing-page" => ".github/scripts/build-cop-licensing.sh" }.freeze
+  # What licensing-record.yml downloads from a ci.yml run that passed.
+  READ_LATER = { "licensing-record" => ".github/workflows/licensing-record.yml" }.freeze
 
   # A failed leg's logs and ruby/spec's reports, which a person reads,
   # perhaps days on.
@@ -31,7 +31,7 @@ class WorkflowRetentionTest < Minitest::Test
   # (.github/actions/passed).
   PASSED = "${{ inputs.marker }}"
 
-  def test_the_licensing_page_the_build_cop_takes_and_the_runtime_logs_are_kept_two_weeks
+  def test_the_licensing_record_and_the_runtime_logs_are_kept_two_weeks
     READ_LATER.each do |name, reader|
       assert_includes File.read(File.join(ROOT, reader)), name, "#{reader} no longer reads #{name}: move it to three days"
     end

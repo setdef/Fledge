@@ -45,6 +45,23 @@ class PinWatchScriptTest < Minitest::Test
     RUBY
   }.freeze
 
+  # bin/check as the script calls it, failing for a move DIR names, and
+  # writing down the base it was given and what the environment held.
+  CHECK = <<~RUBY
+    moved = File.exist?("runtime/pins.txt") ? File.readlines("runtime/pins.txt").last.strip : "nothing"
+    File.write("DIR/check.log", "\#{ARGV.join(' ')} \#{ENV.key?('GH_TOKEN') || ENV.key?('GITHUB_TOKEN') ? 'token' : 'no token'}\\n", mode: "a")
+    abort "bin/check failed on \#{moved}" if File.exist?("DIR/fail.gate.\#{moved}")
+  RUBY
+
+  # bundle as the script calls it: bundle exec rake changes a file when
+  # DIR says so.
+  FAKE_BUNDLE = <<~SH
+    #!/bin/sh
+    echo "$@" >>"DIR/bundle.log"
+    [ "$*" = "exec rake" ] && [ -f "DIR/rake.changes" ] && echo changed >>"runtime/pins.txt"
+    exit 0
+  SH
+
   FAKE_GH = <<~SH
     #!/bin/sh
     echo "$@" >>"DIR/gh.log"
@@ -68,12 +85,14 @@ class PinWatchScriptTest < Minitest::Test
     File.write(File.join(@work, ".gitignore"), "/tmp/\n")
     FileUtils.mkdir_p(File.join(@work, "tasks"))
     TASKS.each { |name, ruby| File.write(File.join(@work, "tasks", name), ruby.gsub("DIR", @dir)) }
+    FileUtils.mkdir_p(File.join(@work, "bin"))
+    File.write(File.join(@work, "bin", "check"), CHECK.gsub("DIR", @dir))
     git(@work, "add", "--all")
     git(@work, "commit", "--quiet", "-m", "base")
     git(@work, "push", "--quiet", "origin", "trunk")
     FileUtils.mkdir_p(File.join(@dir, "bin"))
     File.write(File.join(@dir, "bin", "gh"), FAKE_GH.gsub("DIR", @dir), perm: 0o755)
-    File.write(File.join(@dir, "bin", "bundle"), "#!/bin/sh\nexit 0\n", perm: 0o755)
+    File.write(File.join(@dir, "bin", "bundle"), FAKE_BUNDLE.gsub("DIR", @dir), perm: 0o755)
   end
 
   def teardown
@@ -102,6 +121,47 @@ class PinWatchScriptTest < Minitest::Test
     assert_equal ["chore: move libffi to 2", "base"], subjects
     assert_includes out, "not the file its SHA-256 names"
     assert_includes out, "zlib: no such release"
+  end
+
+  # Each move passes the gate a person's push passes before the push,
+  # bin/check of its commit and then bundle exec rake, without the
+  # tokens; one that fails it, or whose rake changes a file, is left, and
+  # the rest land.
+  def test_a_move_that_fails_the_gate_a_persons_push_passes_is_left_and_the_rest_land
+    report("libffi" => "newer", "zlib" => "newer")
+    FileUtils.touch(File.join(@dir, "fail.gate.zlib"))
+
+    out, status = watch("GH_TOKEN" => "secret", "GITHUB_TOKEN" => "secret")
+
+    assert_equal 1, status.exitstatus, out
+    assert_equal ["chore: move libffi to 2", "base"], subjects
+    assert_includes out, "bin/check failed on zlib"
+    assert_equal ["HEAD~1 no token"], File.readlines(File.join(@dir, "check.log"), chomp: true).uniq
+    assert_includes File.read(File.join(@dir, "bundle.log")), "exec rake\n"
+  end
+
+  def test_a_move_whose_rake_changes_a_file_is_left
+    report("libffi" => "newer")
+    FileUtils.touch(File.join(@dir, "rake.changes"))
+
+    out, status = watch
+
+    assert_equal 1, status.exitstatus, out
+    assert_equal ["base"], subjects
+    assert_empty git(@work, "status", "--porcelain")
+  end
+
+  # A move without its hold could take a pin back to the release a
+  # revert took it from, so a hold that fails the gate moves nothing.
+  def test_a_hold_that_fails_the_gate_is_left_and_nothing_moves
+    report("libffi" => "newer")
+    File.write(File.join(@dir, "holds.tsv"), "zlib\t1.3.3\tabc123\n")
+    FileUtils.touch(File.join(@dir, "fail.gate.nothing"))
+
+    out, status = watch
+
+    assert_equal 1, status.exitstatus, out
+    assert_equal ["base"], subjects
   end
 
   def test_an_unread_upstream_fails_the_job_and_the_rest_still_land
@@ -139,7 +199,7 @@ class PinWatchScriptTest < Minitest::Test
   # is gone is closed, and one that exists already is not opened again.
   def test_a_hold_is_committed_and_gets_one_issue_and_the_issue_of_a_hold_that_is_gone_is_closed
     report({})
-    File.write(File.join(@dir, "holds.tsv"), "libffi\t3.8.3\thttps://github.com/setdef/Fledge/actions/runs/42\nzlib\t1.3.3\tabc123\n")
+    File.write(File.join(@dir, "holds.tsv"), "libffi\t3.7.1\thttps://github.com/setdef/Fledge/actions/runs/42\nzlib\t1.3.3\tabc123\n")
     File.write(File.join(@dir, "issues.json"), JSON.generate([
       { "number" => 7, "title" => "Pin held back: zlib 1.3.3", "state" => "CLOSED" },
       { "number" => 8, "title" => "Pin held back: openssl 3.5.11", "state" => "OPEN" },
@@ -152,7 +212,7 @@ class PinWatchScriptTest < Minitest::Test
     gh = File.read(File.join(@dir, "gh.log"))
 
     assert_equal 1, gh.scan("issue create").size, gh
-    assert_includes gh, "--title Pin held back: libffi 3.8.3"
+    assert_includes gh, "--title Pin held back: libffi 3.7.1"
     assert_includes gh, "run view 42"
     assert_match(/^issue close 8 /, gh)
   end

@@ -131,6 +131,19 @@ class CIPlanTest < Minitest::Test
     assert plan(leg: "linux-arm64").checks.dig("tests-aarch64-linux", :run)
   end
 
+  # A move of the Ruby Fledge releases with runs every platform's suite,
+  # as a scheduled full run would (issue 307, requirement 7).
+  def test_a_move_of_ruby_runs_the_suites_a_releasing_run_runs
+    write("runtime/sources.yml", SOURCES.sub("20261130", "20261207"))
+    commit("move")
+
+    CIPlan::RELEASING_ONLY.each do |check|
+      leg = CIPlan::LEGS.find { |_, checks| checks.include?(check) }.first
+
+      assert plan(leg:).checks.dig(check, :run), check
+    end
+  end
+
   def test_a_breaking_release_runs_the_phone_tests_whatever_their_files
     write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- **Breaking:** Gone.\n"))
     commit("breaking")
@@ -139,14 +152,14 @@ class CIPlanTest < Minitest::Test
   end
 
   def test_a_legs_license_checks_run_when_one_of_its_runtimes_is_built
-    passed = CIPlan::LEGS.fetch("windows-x64").to_h { |check| ["passed-#{check}-d-#{check}", "9"] }
-    outputs = plan(passed:, leg: "windows-x64").outputs
+    passed = CIPlan::LEGS.fetch("linux-arm64").to_h { |check| ["passed-#{check}-d-#{check}", "9"] }
+    outputs = plan(passed:, leg: "linux-arm64").outputs
 
-    assert_equal [false, ""], [outputs.fetch("audit-windows-x64"), outputs.fetch("built")]
-    passed.delete("passed-runtime-x64-mingw-ucrt-d-runtime-x64-mingw-ucrt")
-    outputs = plan(passed:, leg: "windows-x64").outputs
+    assert_equal [false, ""], [outputs.fetch("audit-linux-arm64"), outputs.fetch("built")]
+    passed.delete("passed-runtime-aarch64-linux-d-runtime-aarch64-linux")
+    outputs = plan(passed:, leg: "linux-arm64").outputs
 
-    assert_equal [true, "x64-mingw-ucrt"], [outputs.fetch("audit-windows-x64"), outputs.fetch("built")]
+    assert_equal [true, "aarch64-linux"], [outputs.fetch("audit-linux-arm64"), outputs.fetch("built")]
   end
 
   def test_the_linux_leg_audits_every_runtime_when_the_audit_changed_and_only_those_built_otherwise
@@ -159,13 +172,83 @@ class CIPlanTest < Minitest::Test
     assert_equal CIPlan::AUDITED.fetch("audit-linux-x64").join(" "), plan(passed:, leg: "linux-x64").outputs.fetch("audits")
   end
 
-  # A proven run still builds the runtimes the release publishes.
-  def test_a_proven_run_calls_for_no_check_but_the_runtimes_it_builds
-    outputs = plan(leg: "macos").outputs(proven: true)
+  # A run its parent's proves checks and builds nothing, and takes every
+  # runtime from that run, whose runtimes the release then publishes,
+  # whatever runs built the same files.
+  def test_a_proven_run_calls_for_nothing_and_takes_every_runtime_from_the_run_that_proves_it
+    passed = { "passed-runtime-ios-d-runtime-ios" => "9" }
 
-    assert_equal false, outputs.fetch("push")
-    assert_equal "", outputs.fetch("apps")
-    CIPlan::LEGS.fetch("macos").each { |check| assert_equal check.start_with?("runtime-"), outputs.fetch(check), check }
+    %w[macos linux-x64].each do |leg|
+      outputs = plan(passed:, leg:).outputs(proven: "42")
+
+      assert_equal false, outputs.fetch("works")
+      assert_equal "", outputs.fetch("apps")
+      assert_equal "", outputs.fetch("built")
+      assert_equal "", outputs.fetch("audits", "")
+      CIPlan::LEGS.fetch(leg).each do |check|
+        assert_equal false, outputs.fetch(check), check
+        assert_equal "42", outputs.fetch("#{check}-from"), check if check.start_with?("runtime-")
+      end
+    end
+  end
+
+  # A leg whose every check passed on the same files has nothing to do
+  # but hand on runtimes, so it runs on Linux (issue 307, requirement 17);
+  # the x86_64 Linux leg runs the gate on every push.
+  def test_a_leg_whose_every_check_is_reused_is_idle_but_the_gates
+    answers = CIPlan.every_leg(**context(passed: every_check_passed))
+
+    assert_equal(%w[linux-arm64 macos windows-x64 windows-arm64], CIPlan.idle(answers))
+    assert answers.dig("linux-x64", "works")
+  end
+
+  def test_a_leg_with_a_check_to_do_works
+    passed = every_check_passed
+    passed.delete("passed-tests-arm64-darwin-d-tests-arm64-darwin")
+
+    refute_includes CIPlan.idle(CIPlan.every_leg(**context(passed:))), "macos"
+  end
+
+  # A runtime the x86_64 Linux leg builds is the Windows leg's to check.
+  def test_a_windows_leg_works_when_its_runtime_is_built_on_linux
+    passed = every_check_passed
+    passed.delete("passed-runtime-x64-mingw-ucrt-d-runtime-x64-mingw-ucrt")
+
+    assert_equal(%w[linux-arm64 macos windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
+  end
+
+  # A leg of each architecture installs windowed_app's .deb, or its MSIX
+  # packages, whenever the code that writes them changed since a run where
+  # that passed, whatever else the leg reuses.
+  def test_a_leg_whose_package_install_is_due_works
+    passed = every_check_passed
+    passed.delete("passed-deb-install-aarch64-linux-d-deb-install-aarch64-linux")
+    passed.delete("passed-msix-install-aarch64-mingw-ucrt-d-msix-install-aarch64-mingw-ucrt")
+
+    assert_equal(%w[macos windows-x64], CIPlan.idle(CIPlan.every_leg(**context(passed:))))
+  end
+
+  def test_every_leg_works_when_an_app_changed_or_ruby_moved
+    write("examples/hello/main.rb", "puts 2\n")
+    commit("hello")
+
+    assert_empty CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed)))
+    write("runtime/sources.yml", SOURCES.sub("20261130", "20261207"))
+    commit("move")
+
+    assert_empty CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed)))
+  end
+
+  # Both Linux legs build musl Linux's apps in a releasing run.
+  def test_the_linux_legs_work_in_a_releasing_run
+    write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- Another.\n"))
+    commit("entry")
+
+    assert_equal(%w[macos windows-x64 windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed))))
+  end
+
+  def test_in_a_proven_run_every_leg_is_idle
+    assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end
 
   def test_an_unknown_leg_is_refused
@@ -174,14 +257,20 @@ class CIPlanTest < Minitest::Test
     assert_includes error.message, "linux-x64"
   end
 
-  private def plan(passed: {}, leg: "linux-x64")
+  private def plan(passed: {}, leg: "linux-x64") = CIPlan.new(leg:, **context(passed:))
+
+  private def context(passed: {})
     git = lambda do |*arguments|
       out, status = Open3.capture2("git", "-C", @dir, *arguments)
       raise "git #{arguments.join(' ')} failed" unless status.success?
 
       out
     end
-    CIPlan.new(leg:, base: "HEAD~1", inputs: Inputs.new, passed: Passed.new(passed), git:)
+    { base: "HEAD~1", inputs: Inputs.new, passed: Passed.new(passed), git: }
+  end
+
+  private def every_check_passed
+    CIPlan::LEGS.values.flatten.to_h { |check| ["passed-#{check}-d-#{check}", "9"] }
   end
 
   private def write(path, text)

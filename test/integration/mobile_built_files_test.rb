@@ -4,6 +4,7 @@ require_relative "../test_helper"
 require "open3"
 require "stringio"
 require_relative "../support/android"
+require_relative "../support/android_apks"
 require_relative "../support/ios"
 require_relative "../../tasks/mobile_parity"
 
@@ -18,6 +19,7 @@ require_relative "../../tasks/mobile_parity"
 # FLEDGE_REQUIRE_IOS or FLEDGE_REQUIRE_ANDROID is set.
 class MobileBuiltFilesTest < Minitest::Test
   include AndroidRequired
+  include AndroidAPKs
   include IOSRequired
 
   # The gem: its extension says hello, and its extconf.rb writes
@@ -83,11 +85,7 @@ class MobileBuiltFilesTest < Minitest::Test
   def test_an_android_app_carries_the_data_its_gems_build_wrote_alike_and_for_each_abi
     android_missing("no Android device or emulator: set ANDROID_SERIAL, as bin/android-emulator does") unless ENV["ANDROID_SERIAL"]
     app = app("BuiltDataAndroid", own: true)
-    project = MobileParity.projects("android", runtimes: runtimes("android"), out: File.join(@dir, "dist"), apps: [app]).fetch(app)
-    log = File.join(@dir, "gradle.log")
-    built = system(File.join(project, "gradlew"), "--no-daemon", "--project-dir", project, "assembleDebug", out: log, err: %i[child out])
-    assert built, "Gradle built #{app.name}:\n#{MobileParity::Android.gradle_failure(File.read(log))}"
-    apk = Dir.glob(File.join(project, "build", "outputs", "apk", "debug", "*-debug.apk")).first or flunk "Gradle built no debug APK"
+    apk, project = debug_apk(app, runtimes: runtimes("android"))
     adb("install", "-r", apk)
 
     assert_said MobileParity::Android.new(work: File.join(@dir, "android"), out: StringIO.new).launch(app), SAYS_OWN

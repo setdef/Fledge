@@ -18,11 +18,11 @@
 
 ## Planning a run of CI
 
-A run of `ci.yml` has one job on each of five kinds of runner, one matrix, and each leg plans which of its checks the run calls for before it does any.
+A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each of five kinds of runner, one matrix. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
-| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed; and nothing whose files are as they were in a run where it passed, naming that run |
+| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 
@@ -31,11 +31,11 @@ A run of `ci.yml` has one job on each of five kinds of runner, one matrix, and e
 - **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
 - **A check's steps are found by what they mention.** A step of the legs counts as a check's when it mentions the plan's output for that kind of check, such as `tests-`; a step that runs a check without mentioning it is left out of the check's digest, and a change to it reuses the earlier pass.
 - **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.
-- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Windows runtimes that cross-compile on Linux, waits until the run lists it; a failure in the other leg cancels the waiting one.
+- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Android runtime that a macOS or Windows leg builds an Android project with, waits until the run lists it; a failure in the other leg cancels the waiting one.
 
 ## Keeping pins current
 
-`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, and pushes the commits to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push, and the build cop reverts a move that turned it red, or, when the move changed what a runtime holds and only the licensing page's job failed, takes `runtime/audited.yml` from that run's `licensing-page` artifact, writes the licensing page from it on trunk's tip, and pushes both. Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
+`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, runs the gate a person runs before a push (`bin/check`, then `bundle exec rake`) on each commit, and pushes the commits that pass to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push. The gate takes minutes on the watch's runner, and the watch drops only the move that fails it, which would otherwise leave `trunk` red until someone reverted it. Cutter's build cop judges a move that turned that run red as it judges any commit. A move that changes what a runtime holds leaves the licensing record behind until that run passes ([License audit](license-audit.md), "Trunk's record trails the runtimes"). Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
 
 | File | Role |
 | - | - |
@@ -47,11 +47,51 @@ A run of `ci.yml` has one job on each of five kinds of runner, one matrix, and e
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
 | `ruby_snapshot.rb` | reads the day's snapshot of Ruby's master, and pins the copy a pre-release of Fledge's keeps |
 
-## Keeping trunk green
+### Known vulnerabilities
+
+`vulnerability-watch.yml` runs `vulnerability_watch.rb` once a day, after the pin watch, and keeps one issue for each known vulnerability that affects a pin whose code ships (`ships` in `runtime/upstreams.yml`), titled "Known vulnerability in NAME: RECORD", with the pinned version, the record, and the release that fixes it. It moves no pin. The pin watch moves a pin to the newest release in its line, which carries the fix once its upstream releases one, and a person moves a held pin. A record that OSV publishes under a CVE and GitHub under an advisory gets one issue, titled with the CVE.
+
+Most pins are C libraries and tools that no package manager installs, so the watch asks about each pin wherever OSV or GitHub can match its version:
+
+| Source | Pins | Asked by |
+| - | - | - |
+| OSV's records of a git repository | every upstream whose releases GitHub lists, and those whose `advisories` has a `git` repository (Rust, NSIS, Gradle) | the pinned release's tag, which OSV matches against the range of commits in each record |
+| OSV's records of a commit | Ruby's master | the commit whose snapshot the pre-release keeps, which GitHub's API gives in full |
+| OSV's records of an Alpine branch | each Alpine package that ships | its apk version |
+| OSV's records of a package | the Android Gradle plugin, as Maven's `com.android.tools.build:gradle` | its version |
+| the security advisories a project publishes on GitHub | every upstream whose repository is on GitHub | each advisory's range and patched version |
+| MSYS2's set | its zlib and libffi packages, which hold the libz-1.dll and libffi-8.dll every Windows app ships | the release of zlib's and libffi's repositories that MSYS2 built |
+
+The advisories a project publishes on GitHub are a separate source because OSV holds none whose package is in no ecosystem it reads: OSV holds none of libffi's 103 advisories, nor squashfuse's GHSA-jg98-58rj-3mcc.
+
+osv-scanner reads an SBOM, and each runtime's license audit writes one, but osv-scanner skips a package with no package URL or CPE, which is every component of the audit's SBOM, and OSV maps no type of package URL to a git repository's records. The SBOM also lists only what a runtime carries, and only a build of a runtime writes it, while the compilers that build a runtime are pins too. Given the version of each pin, osv-scanner would add only the queries to OSV, and none of GitHub's advisories.
 
 | File | Role |
 | - | - |
-| `build_cop.rb` | when `trunk` turns red, bisects the batch of commits since the last green run, runs the failing jobs again before blaming a commit, and reverts the commit that fails them, unless it is a person's release or pin commit; when every red run failed the licensing page alone, takes `runtime/audited.yml` from the newest one's `licensing-page` artifact, writes the page from it, and pushes both instead |
+| `vulnerability_watch.rb` | asks every source for each shipped pin's version, merges a record that two sources publish under ids each lists as the other's alias, and finds the release past the pin that the record does not affect |
+| `vulnerability_watch/issues.rb` | opens, updates, and closes the issues through `github_api.rb` |
+| `runtime/upstreams.yml`, `advisories` | where to ask about each upstream whose releases GitHub doesn't list, or why no source covers it |
+
+#### What the watch doesn't cover
+
+- **The gems Ruby carries.** Their versions are written only in the snapshot's files, which the watch doesn't read.
+- **A record OSV can't match.** A record with no range of commits or versions reaches no query: OSV holds libyaml's CVE-2014-2525, fixed in 0.1.6, with none, so a query of 0.1.5's tag doesn't find it.
+- **Pins with no source:** the compilers in MSYS2's set, the manylinux image, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
+- **Pins that don't ship,** and the unwatched ones, AlmaLinux's Perl modules among them, which OSV matches to the records of every module stream of AlmaLinux 8.
+- **NVD's matches by CPE.** A CVE whose record OSV converts with no range of commits stays unseen, though NVD may match it to a CPE.
+
+#### Traps
+
+- **A closed issue stays closed.** The watch never opens an issue again once anyone closes it, so closing one is how a person says its record doesn't apply. Close one only then.
+- **The fixing release comes from the upstream's listing.** For a record of a repository, the watch names the oldest release past the pin whose tag OSV doesn't list as affected, among the releases the upstream lists. Rust's channel lists only its newest release, so for a fix of Rust the watch names that release, which may not be the first with the fix.
+- **A GitHub advisory's range may leave its top open.** libfuse's GHSA-x669-v3mq-r358 gives `>= 3.18.0` and 3.18.2 as patched, so the watch counts a version past the patched version of its minor line as fixed.
+
+## Keeping trunk green
+
+`.github/workflows/build-cop.yml` calls Cutter's build cop, at the commit `ci.yml` pins Cutter at, which runs a red run's failed jobs again, bisects the batch of commits the run tested, and reverts the commit that fails them (Cutter's `docs/reference/build-cop.md`). Fledge keeps no code that bisects or reverts: it releases through Cutter already, and Cutter's cop leaves trunk alone once a newer run passes. The cop's revert is off, so each of its runs only says in its summary what it would do.
+
+| File | Role |
+| - | - |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
 | `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
 | `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
@@ -66,9 +106,8 @@ A run of `ci.yml` has one job on each of five kinds of runner, one matrix, and e
 ## Traps
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.
-- **A person's commit is a person's to revert.** `build_cop` never reverts a release, pin, or revert commit; it says so and leaves it. A move the pin watch commits is no such commit: the cop reverts it as it reverts any other.
-- **Only CI can write the licensing record.** `runtime/audited.yml` records what every platform's runtime holds, and nothing but CI builds all of them, so a commit that changes what a runtime holds, such as a pin's move, turns trunk's "Licensing page is current" job red with no fault to revert. `build_cop` takes `audited.yml` from that run's `licensing-page` artifact instead, and writes the page from it on trunk's tip, since a later commit may have changed the license map or the page's prose. Trunk's next run judges the two files with the commits before them; a red run that failed any other job is bisected as usual.
-- **A hold lives in the history.** `pin_hold.rb` reads the holds from the reverts on `trunk` (a revert of a commit with a `Pin-moved` trailer, and the run in its `Red-run` trailer) and writes `upstreams.yml`'s list from them each day, so a hold needs no record kept anywhere else, and a revert of the move that cleared a hold brings the hold back. The list is last in `upstreams.yml` because the watch writes it whole.
+- **A pin's move is reverted as any commit is.** A move the pin watch commits is none of the commits Cutter's build cop never reverts (Cutter's `docs/reference/build-cop.md`, "What it never reverts"), so with its revert on, the cop reverts a move that turned trunk red.
+- **A hold lives in the history.** `pin_hold.rb` reads the holds from the reverts on `trunk` (a revert of a commit with a `Pin-moved` trailer, and the red run that Cutter's build cop links in its revert) and writes `upstreams.yml`'s list from them each day, so a hold needs no record kept anywhere else, and a revert of the move that cleared a hold brings the hold back. The list is last in `upstreams.yml` because the watch writes it whole.
 - **A check reads what git tracks.** What a build writes into the working copy, such as the gems that `examples/lota_pop` unpacks under `vendor/cache`, is not Fledge's code, and no check reads it. RDoc, RuboCop, RubyCritic, and Steep take their files from `git ls-files` (`lint_files.rb`), and RuboCop still decides which of those it inspects, so its `Exclude` keeps its meaning. `reuse lint` reads the working copy, so only `.gitignore` keeps a build's output out of its report.
 - **A fixture keeps its gems' files, not a recipe for them.** Building a `.gem` again on another computer or another RubyGems can give other bytes, and a lockfile checks each gem by its SHA-256, so the fixtures keep the files `rake test:fixture_gems` built. When Bundler has to ask a server for any gem a lockfile locks, it asks every source, `gems.fledge.invalid` too, and fails; so a fixture moves all its gems at once, a gem Ruby carries among them, such as rake, which Bundler installs again into a `BUNDLE_PATH`.
 - **A fixture locks the Bundler that Fledge does.** Every fixture's `BUNDLED WITH` holds the version that Fledge's `Gemfile.lock` holds, with the same checksum (`test/fixture_lockfiles_test.rb`). No runtime's Ruby ships that Bundler, so a build of a fixture ships it, and takes its `.gem` file from where Fledge's setup installed it, among RubyGems' caches. Under a Ruby that lacks it, `bundle install` downloads it from RubyGems.org before it installs anything, so the parity check installs it from that file first (`Parity.bundler_gem`).

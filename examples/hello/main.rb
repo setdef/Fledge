@@ -9,7 +9,7 @@
 #
 # It prints one line, <tt>Hello from Ruby VERSION on PLATFORM</tt>,
 # where PLATFORM is +RUBY_PLATFORM+: on a Mac <tt>arm64-darwin</tt> and
-# the Darwin version of the macOS jdx/ruby built its Ruby on, as
+# the Darwin version of the macOS Fledge built its Ruby on, as
 # <tt>arm64-darwin25</tt> for macOS 26; <tt>x86_64-linux</tt>,
 # <tt>aarch64-linux</tt>, or <tt>x64-mingw-ucrt</tt>. installed.yml's delivery
 # checks that line exactly.

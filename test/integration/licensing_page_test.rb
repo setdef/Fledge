@@ -8,32 +8,17 @@ require_relative "../../tasks/licensing_page"
 
 # The licensing page from runtime archives for all nine platforms, small
 # but made of real (minimal) ELF, Mach-O, and PE files, which the real
-# license audit checks against the real runtime/licenses.yml. CI runs
-# the page against the nine real runtimes and fails when
-# docs/reference/licensing.md differs.
+# license audit checks against the real runtime/licenses.yml. CI writes
+# the page from the nine real runtimes.
 class LicensingPageFromRuntimesTest < Minitest::Test
-  # The Rust that compiled the YJIT of jdx/ruby's macOS and glibc Linux
-  # builds, and the Rust that compiles YJIT and ZJIT in Fledge's own
-  # (runtime/sources.yml's ruby-build), each by the path its standard
+  # The Rust that compiles YJIT and ZJIT in Fledge's own build of Ruby
+  # (runtime/sources.yml's ruby-build), by the path its standard
   # library's code holds.
-  JDX_RUST = "/rustc/db9d1b20bba1968c1ec1fc49616d4742c1725b4b/"
-  FLEDGE_RUST = "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/"
-
-  # Whether runtime/sources.yml has +platform+ build its Ruby (build:
-  # fledge) rather than take jdx/ruby's.
-  def fledge?(platform)
-    YAML.safe_load_file(LicenseAudit::SOURCES).dig("ruby", "platforms", platform, "build") == "fledge"
-  end
-
-  # The Rust and the CA bundle a macOS or glibc Linux runtime holds, by
-  # whose Ruby its pin takes.
-  def rust(platform) = fledge?(platform) ? FLEDGE_RUST : JDX_RUST
-
-  def certificates(platform) = fledge?(platform) ? CaBundles.curl : CaBundles.jdx
+  FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
 
   # A macOS runtime's launcher or bin/ruby, with +more+ in it.
   def darwin_binary(more)
-    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{rust('arm64-darwin')}#{more}")
+    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{FLEDGE_RUST}#{more}")
   end
 
   def runtime(directory, platform, files)
@@ -54,13 +39,13 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   # A macOS or Linux runtime: its launcher, and its bin/ruby, which is
   # Ruby's main.c with Fledge's code compiled in, so the same
   # binary with the string runtime/licenses.yml looks for.
-  def unix(binary, certificates = CaBundles.jdx)
+  def unix(binary)
     {
       "launcher" => binary.call(""),
       "bin/ruby" => binary.call(" ruby: could not run "),
       "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => "# Fledge's RubyGems defaults for a built app.\n",
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-      "libexec/cert.pem" => certificates,
+      "libexec/cert.pem" => CaBundles.curl,
       "lib/ruby/gems/4.0.0/specifications/csv-3.3.5.gemspec" => gemspec("csv", "3.3.5", %w[Ruby BSD-2-Clause]),
       "lib/ruby/gems/4.0.0/gems/csv-3.3.5/LICENSE.txt" => "Ruby or BSD-2-Clause\n",
       "lib/ruby/gems/4.0.0/specifications/rake-13.3.1.gemspec" => gemspec("rake", "13.3.1", %w[MIT]),
@@ -71,10 +56,10 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   def page
     TestReaders.need(self, :elf, :macho, :pe)
     Dir.mktmpdir do |directory|
-      runtime(directory, "arm64-darwin", unix(method(:darwin_binary), certificates("arm64-darwin")))
+      runtime(directory, "arm64-darwin", unix(method(:darwin_binary)))
       %w[x86_64-linux aarch64-linux].each do |platform|
-        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust(platform)} GCC: (#{more}") }
-        runtime(directory, platform, unix(elf, certificates(platform)).merge(
+        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{FLEDGE_RUST} GCC: (#{more}") }
+        runtime(directory, platform, unix(elf).merge(
           "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
           "notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz" => "pretend libxcrypt",
           "notices/sources/libxcrypt/BUILD.txt" => "how it was built\n"
@@ -82,8 +67,8 @@ class LicensingPageFromRuntimesTest < Minitest::Test
       end
       %w[x86_64-linux-musl aarch64-linux-musl].each do |platform|
         runtime(directory, platform, unix(lambda do |more|
-          Binaries.elf(needed: %w[libc.so], payload: "#{RubySourcePin.revision} /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/ GCC: (Alpine 15.2.0) 15.2.0#{more}")
-        end, CaBundles.curl))
+          Binaries.elf(needed: %w[libc.so], payload: "#{RubySourcePin.revision} #{LicenseEvidence.of('rust-std-musl')} #{LicenseEvidence.of('gcc-runtime-musl')}#{more}")
+        end))
       end
       %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
         runtime(directory, platform, "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]), "ruby/lib/ruby/4.0.0/set.rb" => "class Set; end\n")
@@ -194,7 +179,6 @@ class LicensingPageFromRuntimesTest < Minitest::Test
 
     assert_includes text, "ask your own lawyer"
     assert_includes text, "(LGPL-2.1, section 6)"
-    assert_includes text, "(4(d)(1))"
     assert_includes text, "under the MIT License, which asks only that its copyright notice and permission notice be included in all copies"
     refute_includes text, "Affero"
     refute_includes text, "commercial license"
@@ -204,7 +188,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   def test_a_runtime_that_breaks_the_policy_makes_no_page
     TestReaders.need(self, :macho)
     Dir.mktmpdir do |directory|
-      runtime(directory, "arm64-darwin", unix(method(:darwin_binary), certificates("arm64-darwin")).merge(
+      runtime(directory, "arm64-darwin", unix(method(:darwin_binary)).merge(
         "stray.txt" => "hello\n"
       ))
 

@@ -35,7 +35,7 @@ class CLITest < Minitest::Test
 
       assert_equal 0, status
       assert_empty err
-      assert_match(/\A=+\nfledge - Ship a Ruby app to people who don't have Ruby\n=+\n\n/, out)
+      assert_match(/\A=+\nfledge - Ship a Ruby app to people who don't use Ruby\n=+\n\n/, out)
       assert_includes out, "\nSYNOPSIS\n    fledge build [OPTIONS] [PATH]\n"
       assert_includes out, "    -V, --version      Print Fledge's version, as the first\n"
       assert_includes out, "    -h, --help         Show this help, anywhere before --\n"

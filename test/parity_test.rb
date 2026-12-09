@@ -76,16 +76,6 @@ class ParityTest < Minitest::Test
     assert_equal "DIFFERENT: ENV\n    reference only: \"A\"=\"1\"\n    built app only: \"A\"=\"2\"", differences.first.to_s
   end
 
-  # A justification covers only the elements it names: one more
-  # difference in the same fact is not justified.
-  def test_a_justification_does_not_cover_other_elements_of_its_fact
-    reference = { "gems" => ["bootsnap 1.24.6", "csv 3.3.5", "json 2.18.0 (default)"] }
-
-    assert_predicate Parity::Reports.compare(reference, { "gems" => ["csv 3.3.5", "json 2.18.0 (default)"] }, platform: "arm64-darwin").first,
-      :justified?
-    refute_predicate Parity::Reports.compare(reference, { "gems" => ["json 2.18.0 (default)"] }, platform: "arm64-darwin").first, :justified?
-  end
-
   # A phone's Ruby and its desktop's are built from one revision of
   # Ruby's source, so a phone whose gems' versions differ from its
   # desktop's is a real difference.
@@ -214,32 +204,54 @@ class ParityTest < Minitest::Test
       :justified?
   end
 
-  # rv-ruby has no RubyGems defaults file, so on macOS and Linux only the
-  # app loads Fledge's; RubyInstaller has one at the same path, and on
-  # Windows both load what RubyInstaller's start-up loads, so none of it
-  # may differ there.
+  # The app's program declares UTF-8 as its ANSI code page on Windows
+  # alone, so only there may its code page differ. rv-ruby has no
+  # RubyGems defaults file, nor has the Ruby Fledge builds, so on every
+  # platform only the app loads Fledge's; RubyInstaller's start-up is no
+  # runtime's, so nothing of it may differ anywhere.
   def test_a_justification_holds_only_on_its_platforms
+    code_page = -> (number) { { "Windows" => { "code page" => number } } }
     defaults = { "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb"] }
     none = { "$LOADED_FEATURES" => [] }
 
-    assert_predicate Parity::Reports.compare(none, defaults, platform: "x86_64-linux").first, :justified?
-    refute_predicate Parity::Reports.compare(none, defaults, platform: "x64-mingw-ucrt").first, :justified?
+    assert_predicate Parity::Reports.compare(code_page[1252], code_page[65_001], platform: "aarch64-mingw-ucrt").first, :justified?
+    refute_predicate Parity::Reports.compare(code_page[1252], code_page[65_001], platform: "x86_64-linux").first, :justified?
+    %w[x86_64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+      assert_predicate Parity::Reports.compare(none, defaults, platform:).first, :justified?, platform
+    end
     installer_files = [
       "site_ruby/4.0.0/ruby_installer/runtime.rb",
       "site_ruby/4.0.0/ruby_installer/runtime/msys2_installation.rb",
       "site_ruby/4.0.0/ruby_installer/runtime/colors.rb",
       "site_ruby/4.0.0/ruby_installer/runtime/dll_directory.rb",
-      "4.0.0/x64-mingw-ucrt/win32/dll_directory.so",
-      "4.0.0/x64-mingw-ucrt/enc/utf_16le.so",
+      "4.0.0/aarch64-mingw-ucrt/win32/dll_directory.so",
+      "4.0.0/aarch64-mingw-ucrt/enc/utf_16le.so",
     ]
     installer_files.each do |file|
       installer = { "$LOADED_FEATURES" => ["<prefix>/lib/ruby/#{file}"] }
-      refute_predicate Parity::Reports.compare(installer, none, platform: "x64-mingw-ucrt").first, :justified?, file
+      refute_predicate Parity::Reports.compare(installer, none, platform: "aarch64-mingw-ucrt").first, :justified?, file
     end
     %w[RubyInstaller Win32].each do |constant|
       refute_predicate Parity::Reports.compare({ "Object.constants" => [constant] }, { "Object.constants" => [] },
-        platform: "x64-mingw-ucrt").first, :justified?, constant
+        platform: "aarch64-mingw-ucrt").first, :justified?, constant
     end
+  end
+
+  # In the windowed check on x64 Windows, the gem commands' last child
+  # ruby has ended with Windows' Ctrl-C exit on either side, for a cause
+  # not found (issue 272); that exit is quarantined, and any other
+  # answer of the child still differs.
+  def test_a_windowed_child_ruby_ended_by_windows_ctrl_c_exit_is_quarantined_alone
+    exited = { "to_i" => 0, "exitstatus" => 0, "termsig" => nil, "inspect" => "#<Process::Status: exit 0>" }
+    interrupted = { "to_i" => 80_386, "exitstatus" => nil, "termsig" => 2, "inspect" => "#<Process::Status: SIGINT (signal 2)>" }
+    usual = { "gem commands" => { "ruby" => ["<prefix>/bin/ruby.exe", true], "ruby's status" => exited } }
+    ended = { "gem commands" => { "ruby" => ["", nil], "ruby's status" => interrupted } }
+    elsewhere = { "gem commands" => { "ruby" => ["C:/Ruby/bin/ruby.exe", true], "ruby's status" => exited } }
+
+    assert_predicate Parity::Reports.compare(usual, ended, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?
+    assert_predicate Parity::Reports.compare(ended, usual, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?
+    refute_predicate Parity::Reports.compare(usual, elsewhere, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?
+    refute_predicate Parity::Reports.compare(usual, ended, platform: "x64-mingw-ucrt", check: :script).first, :justified?
   end
 
   # A Ruby's folders are named for its ruby_version, which a preview or a

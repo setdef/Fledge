@@ -4,10 +4,9 @@ require_relative "test_helper"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
-# Each is pinned by SHA-256, and the Ruby is the one the runtimes come
-# from on each platform: runtime/sources.yml's release on macOS and
-# Linux, and on Windows the very archive of RubyInstaller's head build
-# the Windows runtimes are built from, by the same URL and SHA-256.
+# Each is pinned by SHA-256, but the Ruby, which is Ruby's master until Ruby
+# 4.1.0: mise compiles ruby-dev on macOS and Linux, and on Windows installs
+# RubyInstaller's own head build.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -15,15 +14,31 @@ class ContributorToolsTest < Minitest::Test
   def sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
   def ruby_pins = sources.fetch("ruby")
 
-  def test_mise_installs_the_release_of_the_runtimes_on_macos_and_linux_only
-    assert_includes mise_toml, %(ruby = { version = "#{ruby_pins.fetch('version')}", os = ["linux", "macos"] }\n)
+  def test_mise_installs_ruby_dev_on_macos_and_linux_only
+    assert_match(/^ruby = \{ version = "ruby-dev", os = \["linux", "macos"\], depends = /, mise_toml)
   end
 
-  # A Ruby mise compiles on a contributor's computer links whatever
-  # libraries that computer has, such as Homebrew's gmp, and a program
-  # the tests link against it then needs them too. mise only downloads.
-  def test_mise_never_compiles_ruby
-    assert_match(/^\[settings\]\n(?:.*\n)*?ruby\.compile = false\n/, mise_toml)
+  # A stock Mac lacks what Ruby's master takes to build: autoconf and
+  # automake for autoreconf, a Ruby 3.1 or later for configure's BASERUBY,
+  # and libyaml for Psych, which make install's RDoc needs. mise installs
+  # them from conda on macOS only, before it builds Ruby, and hands
+  # configure libyaml's folder, where conda:yaml is installed.
+  def test_mise_installs_on_macos_only_what_ruby_dev_is_built_with
+    tools = %w[conda:autoconf conda:automake conda:yaml conda:ruby]
+    ruby = mise_toml[/^ruby = .*$/]
+
+    assert_includes ruby, %(depends = [#{tools.map { |tool| %("#{tool}") }.join(', ')}])
+    tools.each { |tool| assert_match(/^"#{tool}" = \{ version = "[\d.]+", os = \["macos"\] \}$/, mise_toml) }
+    yaml = mise_toml[/^"conda:yaml" = \{ version = "([\d.]+)"/, 1]
+
+    assert_includes ruby, "--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/#{yaml}"
+    assert_includes ruby, "-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/#{yaml}/lib"
+  end
+
+  # ruby-dev has no precompiled build, so mise compiles it, and a setting
+  # that names jdx/ruby's downloads or forbids compiling would fail it.
+  def test_mise_gives_ruby_no_settings
+    refute_match(/^ruby\./, mise_toml)
   end
 
   # mise holds "latest" back until a release is a day old, so only an
@@ -32,38 +47,23 @@ class ContributorToolsTest < Minitest::Test
     assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
   end
 
-  def test_mise_installs_on_windows_the_archive_the_windows_runtimes_are_built_from
-    { "windows-x64" => "x64-mingw-ucrt", "windows-arm64" => "aarch64-mingw-ucrt" }.each do |mise, platform|
-      pin = ruby_pins.fetch("platforms").fetch(platform)
-      line = %(platforms.#{mise} = { url = "#{pin.fetch('url')}", checksum = "sha256:#{pin.fetch('sha256')}" }\n)
+  # No runtime's Ruby comes from RubyInstaller: on Windows mise installs
+  # RubyInstaller's head build from RubyInstaller's own URL, which serves
+  # each day's build in place of the last, so nothing of Fledge's pins it.
+  def test_mise_installs_on_windows_rubyinstallers_own_head_build
+    base = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head"
 
-      assert_includes mise_toml, line
-    end
-    day = ruby_pins.dig("platforms", "x64-mingw-ucrt", "url")[/inputs-rubyinstaller-head-(\d{8})/, 1]
-
-    assert_includes mise_toml, %([tools."http:rubyinstaller-head"]\nversion = "#{day}"\nos = ["windows"]\n)
-  end
-
-  # The DLLs the head build needs and does not ship come from the MSYS2
-  # packages a Windows runtime takes them from, in the folder each pin
-  # names, which RUBY_DLL_PATH names too.
-  def test_mise_installs_on_windows_the_packages_of_the_dlls_the_runtimes_add
-    { "libz-1.dll" => "msys2-zlib", "libgcc_s_seh-1.dll" => "msys2-libgcc" }.each do |dll, tool|
-      sources.fetch("windows-dlls").fetch(dll).fetch("platforms").each do |platform, pin|
-        mise = { "x64-mingw-ucrt" => "windows-x64", "aarch64-mingw-ucrt" => "windows-arm64" }.fetch(platform)
-        package = pin.fetch("package")
-        folder = File.dirname(pin.fetch("path"))
-        line = %(platforms.#{mise} = { url = "#{package.fetch('url')}", checksum = "sha256:#{package.fetch('sha256')}", bin_path = "#{folder}" }\n)
-
-        assert_includes mise_toml, line, "#{tool} on #{platform}"
-      end
-    end
+    assert_includes mise_toml, %([tools."http:rubyinstaller-head"]\nversion = "head"\nos = ["windows"]\n)
+    assert_includes mise_toml, %(platforms.windows-x64 = { url = "#{base}/rubyinstaller-head-x64.7z" }\n)
+    assert_includes mise_toml, %(platforms.windows-arm64 = { url = "#{base}/rubyinstaller-head-arm.7z" }\n)
+    assert_nil sources["rubyinstaller-head"]
   end
 
   # Every file mise.toml names by URL, patchelf's among them, is pinned
-  # by SHA-256.
+  # by SHA-256, but RubyInstaller's head build, whose URL serves a new
+  # file each day.
   def test_every_download_mise_toml_names_is_pinned_by_sha256
-    downloads = mise_toml.lines.grep(/\burl = "/)
+    downloads = mise_toml.lines.grep(/\burl = "/).grep_v(%r{/rubyinstaller-head/})
 
     refute_empty downloads
     downloads.each { |line| assert_match(/checksum = "sha256:\h{64}"/, line) }

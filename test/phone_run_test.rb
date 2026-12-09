@@ -122,6 +122,11 @@ class PhoneRunTest < Minitest::Test
     assert_match(/2 Simulators are booted \(iPhone 17, iPad\)/, two.message)
   end
 
+  # A timestamp as log show prints it, +seconds+ after the epoch.
+  def stamp(seconds)
+    Time.at(seconds).strftime("%Y-%m-%d %H:%M:%S.%6N%z")
+  end
+
   # What simctl says when SpringBoard denies a launch, as run 47991459423
   # printed it for PhoneTests.
   DENIAL = <<~DENIAL
@@ -171,9 +176,9 @@ class PhoneRunTest < Minitest::Test
   def test_ios_follows_the_process_the_log_shows_when_the_system_denied_the_launch_of_an_app_that_ran
     denied = Fledge::Error.new("xcrun failed (pid 1 exit 1):\n#{DENIAL}")
     ran = ndjson(
-      { "processID" => 9, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 3" },
-      { "processID" => 12, "category" => "ruby", "messageType" => "Default", "eventMessage" => "1 runs, 0 failures" },
-      { "processID" => 12, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0" },
+      { "processID" => 9, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 3", "timestamp" => stamp(0) },
+      { "processID" => 12, "category" => "ruby", "messageType" => "Default", "eventMessage" => "1 runs, 0 failures", "timestamp" => stamp(2) },
+      { "processID" => 12, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0", "timestamp" => stamp(2) },
     )
     device, asked = ios_device(launch: denied, logs: [ndjson, ran])
 
@@ -182,6 +187,33 @@ class PhoneRunTest < Minitest::Test
 
     assert_equal 0, device.logged.status
     assert_equal ["1 runs, 0 failures"], device.logged.lines.map(&:text)
+    assert_equal [12], asked
+  end
+
+  # An earlier run's entries inside the two seconds the log is read
+  # from, read before the launched process's arrive, are not the
+  # launched process's, and stay behind it on every read after.
+  def test_ios_does_not_follow_an_earlier_run_that_logged_before_the_launch_when_the_system_denied_it
+    denied = Fledge::Error.new("xcrun failed (pid 1 exit 1):\n#{DENIAL}")
+    earlier = { "processID" => 9, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 3", "timestamp" => stamp(0) }
+    launched = { "processID" => 12, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0", "timestamp" => stamp(2) }
+    device, asked = ios_device(launch: denied, logs: [ndjson(earlier), ndjson(earlier, launched), ndjson(launched, earlier)])
+
+    device.launch("Basket.app")
+    device.running?
+
+    assert_equal [12], asked
+    assert_equal 0, device.logged.status
+  end
+
+  def test_ios_follows_a_process_whose_entries_carry_no_timestamp_it_can_read
+    denied = Fledge::Error.new("xcrun failed (pid 1 exit 1):\n#{DENIAL}")
+    entry = { "processID" => 12, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0", "timestamp" => "soon" }
+    device, asked = ios_device(launch: denied, logs: [ndjson(entry)])
+
+    device.launch("Basket.app")
+    device.running?
+
     assert_equal [12], asked
   end
 

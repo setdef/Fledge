@@ -1,89 +1,82 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "../tasks/build_cop"
 require "yaml"
 
-# build-cop.yml:
-# it follows CI by the name GitHub matches workflow_run by, on trunk and
-# on the branches it bisects on, and on a schedule, since GitHub does
-# not say whether a run its own token started ends with a workflow_run;
-# a run by hand changes nothing unless asked; and its script starts the
-# bisecting runs on the branches tasks/build_cop.rb reads them from.
+# build-cop.yml: Cutter's build cop, at the commit ci.yml pins Cutter at,
+# with its revert off.
 class WorkflowBuildCopTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
+  CUTTER = %r{\Asetdef/Cutter/\.github/workflows/(?<workflow>[\w-]+)\.yml@(?<commit>\h{40})\z}
 
-  def test_it_follows_ci_on_trunk_and_the_bisect_branches_and_on_a_schedule
+  def test_it_follows_ci_on_trunk_and_on_a_schedule
     on = workflow("build-cop.yml").fetch(true)
     trigger = on.fetch("workflow_run")
 
     assert_equal [workflow("ci.yml").fetch("name")], trigger.fetch("workflows")
-    assert_equal ["trunk", "#{BuildCop::BISECT}**"], trigger.fetch("branches")
+    assert_equal ["trunk"], trigger.fetch("branches")
     assert_equal ["completed"], trigger.fetch("types")
     refute_empty on.fetch("schedule")
-    assert on.dig("workflow_dispatch", "inputs", "dry-run", "default")
   end
 
-  # ci.yml runs on a dispatch, which is how the cop starts a run of one
-  # commit on its branch, and of the revert on trunk.
+  # The build cop starts runs on bisect/ branches, and on trunk after a
+  # revert, with workflow_dispatch.
   def test_ci_runs_on_the_dispatch_the_cop_starts
     assert workflow("ci.yml").fetch(true).key?("workflow_dispatch")
   end
 
-  def test_one_cop_at_a_time_and_none_cancelled
-    assert_equal({ "group" => "build-cop", "cancel-in-progress" => false }, workflow("build-cop.yml").fetch("concurrency"))
+  # Cutter's release refuses to release when its version and release
+  # jobs pin different commits of it, and the build cop answers to the
+  # same docs.
+  def test_the_build_cop_is_cutters_at_the_commit_ci_yml_pins
+    cop = CUTTER.match(job("build-cop").fetch("uses"))
+    release = CUTTER.match(workflow("ci.yml").dig("jobs", "release", "uses"))
+
+    assert_equal "build-cop", cop[:workflow]
+    assert_equal release[:commit], cop[:commit]
   end
 
-  def test_it_starts_runs_with_its_own_token_and_pushes_with_the_apps
-    job = workflow("build-cop.yml").dig("jobs", "cop")
-    mint = job.fetch("steps").find { |step| step["id"] == "push-token" }
-    step = job.fetch("steps").find { |each| each["run"] == ".github/scripts/build-cop.sh" }
+  # Until issue 96's proof, it runs nothing again, pushes nothing, and
+  # starts nothing, so it has no more than reading.
+  def test_its_revert_is_off_and_it_may_only_read
+    cop = job("build-cop")
 
+    assert_equal false, cop.dig("with", "revert")
+    assert_equal({ "contents" => "read", "actions" => "read" }, cop.fetch("permissions"))
     assert_equal({}, workflow("build-cop.yml").fetch("permissions"))
-    assert_equal({ "contents" => "read", "actions" => "write" }, job.fetch("permissions"))
-    assert_equal ".github/scripts/build-cop.sh", step.fetch("run")
-    assert_equal "${{ steps.push-token.outputs.token }}", step.dig("env", "BUILD_COP_PUSH_TOKEN")
-    assert_equal({ "permission-contents" => "write", "permission-workflows" => "write" }, mint.fetch("with").slice("permission-contents", "permission-workflows"))
-    assert_equal false, job.fetch("steps").first.dig("with", "persist-credentials")
+    refute cop.key?("secrets")
   end
 
-  # When the cop says to take the licensing page from a run, the steps
-  # after its own install the project's Ruby, which writes the page, and
-  # push it with the App's token; a dry run takes nothing.
-  def test_it_takes_the_licensing_page_from_the_run_the_cop_names
-    steps = workflow("build-cop.yml").dig("jobs", "cop", "steps")
-    cop = steps.index { |each| each["run"] == ".github/scripts/build-cop.sh" }
-    mise, take = steps.drop(cop + 1)
-
-    assert_equal "next", steps.fetch(cop).fetch("id")
-    [mise, take].each do |step|
-      assert_includes step.fetch("if"), "steps.next.outputs.action == 'licensing'"
-      assert_includes step.fetch("if"), "!inputs.dry-run"
-    end
-    assert_match %r{\Ajdx/mise-action@}, mise.fetch("uses")
-    assert_equal '.github/scripts/build-cop-licensing.sh "$RUN"', take.fetch("run")
-    assert_equal "${{ steps.next.outputs.run }}", take.dig("env", "RUN")
-    assert_equal "${{ steps.push-token.outputs.token }}", take.dig("env", "BUILD_COP_PUSH_TOKEN")
-    assert_includes File.read(File.join(ROOT, ".github/scripts/build-cop-licensing.sh")), "--name #{BuildCop::LICENSING_ARTIFACT} "
+  # ci.yml runs on pushes to trunk alone, and Cutter's default would
+  # guard release/ branches too.
+  def test_it_guards_trunk
+    assert_equal "trunk", job("build-cop").dig("with", "branches")
+    assert_equal ["trunk"], workflow("ci.yml").dig(true, "push", "branches")
   end
 
-  # The App's key belongs to the environment release, which only runs for
-  # trunk, a release branch, and a version tag may use, as cut.yml's does.
-  def test_it_names_the_environment_that_holds_the_apps_secrets
-    assert_equal "release", workflow("build-cop.yml").dig("jobs", "cop", "environment")
-    assert_equal "release", workflow("cut.yml").dig("jobs", "cut", "environment")
+  # The cop judges every red run of trunk, whichever jobs failed: no run
+  # of CI is red because trunk's licensing record is behind
+  # (licensing-record.yml), so no job of Fledge's answers for a red run in
+  # the cop's place.
+  def test_the_cop_is_its_only_job_and_waits_on_nothing
+    assert_equal ["build-cop"], workflow("build-cop.yml").fetch("jobs").keys
+    refute job("build-cop").key?("needs")
+    assert_equal "github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'", job("build-cop").fetch("if")
   end
 
-  def test_its_script_bisects_on_the_branches_the_task_reads
-    script = File.read(File.join(ROOT, ".github/scripts/build-cop.sh"))
+  # A job that never got a runner is run again by one tool. Cutter's
+  # build cop, with its revert on, runs the failed jobs of trunk's newest
+  # finished red run of CI again, whichever jobs failed, and no input of
+  # it leaves a run out, so runnerless.yml follows CI only while the
+  # cop's revert is off.
+  def test_runnerless_yml_follows_ci_only_while_the_cops_revert_is_off
+    runnerless = File.join(ROOT, ".github", "workflows", "runnerless.yml")
+    follows = File.exist?(runnerless) && workflow("runnerless.yml").dig(true, "workflow_run", "workflows").include?(workflow("ci.yml").fetch("name"))
 
-    assert_includes script, "ruby tasks/build_cop.rb"
-    assert_includes script, "branch=#{BuildCop::BISECT}$commit"
-    assert_includes script, "'#{BuildCop::BISECT}*'"
-    BuildCop::Step.of(:none, "").to_output.lines.map { |line| line[/\A\w+/] }.each do |field|
-      assert_includes script, "$(field #{field})"
-    end
+    assert_equal !job("build-cop").dig("with", "revert"), follows
   end
+
+  private def job(name) = workflow("build-cop.yml").dig("jobs", name)
 
   private def workflow(name)
     YAML.load_file(File.join(ROOT, ".github", "workflows", name), aliases: true)

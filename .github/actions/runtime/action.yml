@@ -34,6 +34,15 @@ runs:
         run-id: ${{ inputs.from }}
         github-token: ${{ github.token }}
 
+    # That run may have been at another version: what a runtime holds
+    # names none, so its files are this version's under another name.
+    - if: inputs.built != 'true'
+      name: Name the runtime for this version
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: ruby tasks/runtime_builder.rb name "$PLATFORM" tmp/runtime
+
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: runtime-${{ inputs.platform }}

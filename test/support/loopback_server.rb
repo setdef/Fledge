@@ -5,10 +5,10 @@ require "socket"
 
 # A real HTTP server on the loopback interface, serving a fixed table of
 # routes, so Fledge::Download is tested through Net::HTTP itself.
-# +requests+ lists the path of each request it got, and +calls+ its
-# method and path ("POST /path").
+# +requests+ lists the path of each request it got, +calls+ its
+# method and path ("POST /path"), and +bodies+ the body it sent.
 class LoopbackServer
-  attr_reader :requests, :calls, :authorizations
+  attr_reader :requests, :calls, :authorizations, :bodies
 
   # +routes+ is the table of paths (as a Hash, or written inline), each to
   # [status, headers, body], or to something whose call returns one, for a
@@ -31,6 +31,7 @@ class LoopbackServer
     @server = TCPServer.new("127.0.0.1", 0)
     @requests = []
     @calls = []
+    @bodies = []
     @clients = []
     @thread = Thread.new { loop { serve_on_its_own(@server.accept) } }
   end
@@ -60,10 +61,13 @@ class LoopbackServer
     @calls << "#{verb} #{path}"
     @requests << path
     authorization = nil
+    length = 0
     while (line = client.gets.to_s.chomp) && !line.empty?
       authorization = line.split(": ", 2).last if line.downcase.start_with?("authorization:")
+      length = Integer(line.split(": ", 2).last) if line.downcase.start_with?("content-length:")
     end
     @authorizations << authorization
+    @bodies << client.read(length).to_s
     answer = @routes.fetch(path) { [404, {}, "missing"] }
     status, headers, body = answer.respond_to?(:call) ? answer.call : answer
     status, headers, body = [401, { "WWW-Authenticate" => "Basic realm=\"gems\"" }, "login"] if @credentials && authorization != login

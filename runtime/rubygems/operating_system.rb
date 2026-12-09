@@ -9,8 +9,8 @@
 #
 # RubyGems loads rubygems/defaults/operating_system.rb, when one exists,
 # so that whoever packages Ruby can change its defaults (rubygems.rb
-# lines 59 to 60 and 1464 to 1476 at Ruby 4.1.0-preview1). Debian and
-# RubyInstaller ship one; rv-ruby does not.
+# lines 59 to 60 and 1464 to 1476 at Ruby 4.1.0-preview1). Debian
+# ships one.
 #
 # Left alone, Gem.default_path puts Gem.user_dir (~/.gem/ruby/4.1.0+5, or
 # ~/.local/share/gem/ruby/4.1.0+5) first whenever the person's home folder
@@ -41,47 +41,6 @@ end
 #--
 # SPDX-SnippetEnd
 #++
-
-# On Windows, the app starts as RubyInstaller's start-up starts
-# ruby.exe, where RubyInstaller's own operating_system.rb requires its
-# library first and then calls
-# RubyInstaller::Runtime.enable_dll_search_paths. Gems test for what
-# the library defines: mysql2 0.5.6 preloads libmysql.dll by bare name
-# unless defined?(RubyInstaller) (lib/mysql2.rb, lines 7 to 30).
-# Requiring it only defines modules and autoloads
-# (ruby_installer/runtime.rb and runtime/singleton.rb, in the runtime's
-# own copy from RubyInstaller's head build of 2026-11-10).
-#
-# The call adds each folder of RUBY_DLL_PATH to the folders Windows
-# searches for a DLL, then, in Msys2Installation#enable_dll_search_paths
-# (runtime/msys2_installation.rb, lines 134 to 145), Ruby's archdir,
-# "for libcrypto.dll loading zlib.dll and legacy.dll loading
-# libcrypto.dll", then MSYS2's bin folder, "for user-installed gems",
-# when it finds an MSYS2. Here only the archdir is added, with the same
-# DllDirectory.new, so that a gem's extension finds the DLLs the
-# runtime keeps there, as under ruby.exe: rugged's, compiled from
-# source, imports the libz-1.dll the runtime adds there. The other two
-# would let the person's own folders into the app's DLL search, and the launcher
-# hides RUBY_DLL_PATH from Ruby's boot (scrub.c). The rest of RubyInstaller's
-# file writes into the gem folder, may set GEM_HOME, and creates
-# %ProgramData%\gemrc, which no app may do.
-# Loading Msys2Installation, whose class includes Colors, and
-# DllDirectory, which requires win32/dll_directory, loads the files
-# RubyInstaller's call loads, and DllDirectory.new converts the path to
-# UTF-16LE for AddDllDirectory, which loads the same encodings.
-#
-# A Ruby Fledge builds itself has no RubyInstaller library, and keeps no
-# DLL in its archdir: its extensions link their libraries statically,
-# and the DLLs a gem compiled against MSYS2's libraries imports are in
-# ruby_builtin_dlls (RuntimeBuilder::WindowsRuby::GEM_DLLS), which the
-# launcher and ruby.exe add to Windows' search. Over such a Ruby these
-# defaults add no folder to that search, as stock Ruby adds none.
-if Gem.win_platform? && $LOAD_PATH.resolve_feature_path("ruby_installer/runtime")
-  require "rbconfig"
-  require "ruby_installer/runtime"
-  RubyInstaller::Runtime.const_get(:Msys2Installation)
-  RubyInstaller::Runtime::DllDirectory.new(RbConfig::CONFIG["rubyarchdir"])
-end
 
 # A bundled gem that the app's Gemfile does not name, such as irb for
 # binding.irb, activates under Bundler as it does under bundle exec.

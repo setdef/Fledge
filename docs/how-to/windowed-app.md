@@ -65,7 +65,7 @@ What each desktop gets:
 | - | - | - |
 | macOS | `Cool App.app`, a bundle whose `Info.plist` holds the name, identifier, version, copyright, and icon, signed ad hoc unless you [sign it](signing.md) | `Cool App-arm64-darwin.dmg`, a disk image of the bundle beside a link to Applications |
 | Windows | `Cool App.exe`, a Windows GUI program, so no console window opens with it, carrying the icon, version, publisher, copyright, and description as its file properties | `Cool App-x64-mingw-ucrt-setup.exe`, a setup program that installs for the person who runs it, with no administrator, adds a Start menu shortcut, offers a desktop shortcut, and registers an uninstaller in Settings |
-| Linux | the program, with `com.example.CoolApp.desktop` and its icons beside it, in the folder | `Cool App-x86_64-linux.AppImage`, one file that runs the app on a computer with FUSE (see [Run the AppImage without FUSE](#run-the-appimage-without-fuse)) |
+| Linux | the program, with `com.example.CoolApp.desktop` and its icons beside it, in the folder | `Cool App-x86_64-linux.AppImage`, one file that runs the app on a computer with FUSE 3 (see [Run the AppImage without FUSE](#run-the-appimage-without-fuse)) |
 
 To run the app from a terminal while you work on it, run its launcher there, and your program's output appears in the terminal. On a Mac the launcher is inside the bundle:
 
@@ -81,7 +81,7 @@ $ "dist/Cool App-arm64-darwin/Cool App.app/Contents/MacOS/Cool App"
 
 ## Run the AppImage without FUSE
 
-An AppImage mounts the app it holds with FUSE, the Linux feature that lets a program serve a file system, so the computer that runs it needs FUSE and its `fusermount` program on `PATH`. The AppImage carries the FUSE library itself, so the person needs no libfuse package. Where FUSE is missing, the AppImage fails, and prints this message:
+An AppImage mounts the app it holds with FUSE, the Linux feature that lets a program serve a file system, so the computer that runs it needs FUSE 3: FUSE in its kernel, and FUSE 3's `fusermount3` program in `/usr/bin` or on `PATH`, which Debian and Ubuntu install with the `fuse3` package. FUSE 2's `fusermount` alone isn't enough. The AppImage carries the FUSE library itself, so the person needs no libfuse package. Where FUSE 3 is missing, the AppImage doesn't start the app, and prints this message:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -115,7 +115,7 @@ $ APPIMAGE_EXTRACT_AND_RUN=1 "./Cool App-x86_64-linux.AppImage"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Each start unpacks the whole app again. For people whose computers lack FUSE, the archive `fledge build` writes runs from its folder once unpacked, and a `.deb` installs the app as files (see [Choose the installers](#choose-the-installers)).
+Each start unpacks the whole app again. For people whose computers lack FUSE 3, the archive `fledge build` writes runs from its folder once unpacked, and a `.deb` installs the app as files (see [Choose the installers](#choose-the-installers)).
 
 ## Choose the installers
 

@@ -137,7 +137,6 @@ aarch64-linux:
   test/mobile_runtime_test.rb: 0.1
   test/mobile_template_contract_test.rb: 0.1
   test/msix_test.rb: 0.0
-  test/native_build_bindgen_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.0
   test/native_build_floors_test.rb: 0.0
   test/native_build_msys2_test.rb: 0.0
@@ -352,7 +351,6 @@ aarch64-mingw-ucrt:
   test/mobile_runtime_test.rb: 0.2
   test/mobile_template_contract_test.rb: 0.7
   test/msix_test.rb: 0.1
-  test/native_build_bindgen_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.1
   test/native_build_floors_test.rb: 0.0
   test/native_build_msys2_test.rb: 0.0
@@ -567,7 +565,6 @@ arm64-darwin:
   test/mobile_runtime_test.rb: 0.1
   test/mobile_template_contract_test.rb: 0.2
   test/msix_test.rb: 0.0
-  test/native_build_bindgen_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.1
   test/native_build_floors_test.rb: 0.2
   test/native_build_msys2_test.rb: 0.0
@@ -782,7 +779,6 @@ x64-mingw-ucrt:
   test/mobile_runtime_test.rb: 0.2
   test/mobile_template_contract_test.rb: 0.3
   test/msix_test.rb: 0.1
-  test/native_build_bindgen_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.1
   test/native_build_floors_test.rb: 0.0
   test/native_build_msys2_test.rb: 0.0
@@ -997,7 +993,6 @@ x86_64-linux:
   test/mobile_runtime_test.rb: 0.1
   test/mobile_template_contract_test.rb: 0.1
   test/msix_test.rb: 0.0
-  test/native_build_bindgen_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.0
   test/native_build_floors_test.rb: 0.0
   test/native_build_msys2_test.rb: 0.0

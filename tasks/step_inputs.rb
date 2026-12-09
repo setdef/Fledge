@@ -72,20 +72,54 @@ class StepInputs
   ].freeze
 
   # What the license audit is, apart from the runtime it audits: the
-  # map, the audit, its policy, what an upstream tree must hold, the
-  # file a check plants, and the app the replacement checks build.
+  # map, the audit, its policy, the file a check plants, and the app the
+  # replacement check builds.
   AUDIT = %w[
     test/fixtures/hello/**/*
     runtime/licenses.yml
     tasks/license_audit.rb
     tasks/license_audit/**/*
     lib/fledge/license_policy.rb
-    .github/license-expectations/**/*
     .github/scripts/plant_gpl.rb
     .github/scripts/license-checks.sh
     .github/scripts/fetch_pin.rb
     .github/scripts/replace-libcrypt.sh
-    .github/scripts/replace-gmp.ps1
+  ].freeze
+
+  # What writes test/fixtures/windowed_app's .deb, and what installs it
+  # with apt, runs it, and removes it. The runtime is left out: the tests
+  # run the app it makes, and this check is of the package around the
+  # app, its files under /usr and what dpkg reads of it.
+  DEB_INSTALL = %w[
+    lib/fledge/deb.rb
+    lib/fledge/desktop_entry.rb
+    lib/fledge/shared_mime_info.rb
+    lib/fledge/installers.rb
+    lib/fledge/icon.rb
+    lib/fledge/identity.rb
+    lib/fledge/config/linux.rb
+    lib/fledge/config/file_association.rb
+    test/fixtures/windowed_app/**/*
+    .github/scripts/deliver-deb.sh
+  ].freeze
+
+  # What writes and signs test/fixtures/windowed_app's MSIX packages, and
+  # what installs them with Windows' installer, runs them, and removes
+  # them; the runtime is left out, as for a .deb.
+  MSIX_INSTALL = %w[
+    lib/fledge/msix.rb
+    lib/fledge/installers.rb
+    lib/fledge/icon.rb
+    lib/fledge/identity.rb
+    lib/fledge/windows_sdk.rb
+    lib/fledge/windows_signing.rb
+    lib/fledge/sign_command.rb
+    lib/fledge/signing.rb
+    lib/fledge/config/windows.rb
+    lib/fledge/config/file_association.rb
+    test/fixtures/windowed_app/**/*
+    .github/scripts/check-msix.ps1
+    .github/scripts/deliver-msix.ps1
   ].freeze
 
   # The globs of each kind of check, by the first word of its name.
@@ -96,6 +130,8 @@ class StepInputs
     "android-tests" => TESTS,
     "android-project" => ANDROID_PROJECT,
     "audit" => AUDIT,
+    "deb-install" => DEB_INSTALL,
+    "msix-install" => MSIX_INSTALL,
   }.freeze
 
   # The workflow whose legs run the checks.
@@ -112,6 +148,8 @@ class StepInputs
     "android-tests" => "android-tests",
     "android-project" => "android-project-",
     "audit" => "audit",
+    "deb-install" => "deb-install-",
+    "msix-install" => "msix-install-",
   }.freeze
 
   # The file git tracks that a check's globs match but that is no input:

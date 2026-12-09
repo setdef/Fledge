@@ -339,6 +339,8 @@
   - aarch64-linux
   - x86_64-linux-musl
   - aarch64-linux-musl
+  - x64-mingw-ucrt
+  - aarch64-mingw-ucrt
   - arm64-ios
   - arm64-ios-simulator
   - aarch64-linux-android
@@ -376,6 +378,25 @@
   platforms:
   - x64-mingw-ucrt
   - aarch64-mingw-ucrt
+  checks:
+  - windowed
+- fact: gem commands
+  reference:
+  - \A"ruby"=\["<prefix>/bin/ruby\.exe",true\]\z
+  - '\A"ruby''s status"=\{"to_i":0,"exitstatus":0,"termsig":null,"inspect":"#<Process::Status:
+    exit 0>"\}\z'
+  - \A"ruby"=\["",null\]\z
+  - '\A"ruby''s status"=\{"to_i":80386,"exitstatus":null,"termsig":2,"inspect":"#<Process::Status:
+    SIGINT \(signal 2\)>"\}\z'
+  app:
+  - \A"ruby"=\["<prefix>/bin/ruby\.exe",true\]\z
+  - '\A"ruby''s status"=\{"to_i":0,"exitstatus":0,"termsig":null,"inspect":"#<Process::Status:
+    exit 0>"\}\z'
+  - \A"ruby"=\["",null\]\z
+  - '\A"ruby''s status"=\{"to_i":80386,"exitstatus":null,"termsig":2,"inspect":"#<Process::Status:
+    SIGINT \(signal 2\)>"\}\z'
+  platforms:
+  - x64-mingw-ucrt
   checks:
   - windowed
 - fact: Encoding.default_external

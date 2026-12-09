@@ -26,6 +26,24 @@ class RubyArchiveScriptTest < Minitest::Test
       File.write(File.join(@bin, program), "#!/bin/sh\necho \"#{program} $*\" >> \"$FAKE_CONTAINER_LOG\"\n")
       File.chmod(0o755, File.join(@bin, program))
     end
+    fake_package_downloads
+  end
+
+  # The package files the script would download before the image starts,
+  # as .github/scripts/ubuntu-packages.rb lists them, without the
+  # network: a ruby on PATH that answers for that script and runs the
+  # real Ruby for anything else.
+  PACKAGES = ["#{'a' * 64}/make_4.3-4.1build1_amd64.deb", "#{'b' * 64}/libc6_2.35-0ubuntu3.19_amd64.deb"].freeze
+
+  def fake_package_downloads
+    File.write(File.join(@bin, "ruby"), <<~SH)
+      #!/bin/sh
+      case "$1" in
+        */ubuntu-packages.rb) [ "$2" = "#{platform}" ] && printf '%s\\n' #{PACKAGES.join(' ')} ;;
+        *) exec "#{RbConfig.ruby}" "$@" ;;
+      esac
+    SH
+    File.chmod(0o755, File.join(@bin, "ruby"))
   end
 
   def teardown
@@ -63,6 +81,16 @@ class RubyArchiveScriptTest < Minitest::Test
 
     assert_match(/\Apodman run --rm /, ran)
     refute_includes ran, "FLEDGE_OWNER"
+  end
+
+  # The image has no curl to download the package files with, so they
+  # are downloaded before it starts and handed to it by their place in
+  # the download cache, which it mounts.
+  def test_the_image_installs_the_package_files_downloaded_before_it_starts
+    ran = build
+
+    assert_includes ran, "/fledge/downloads:/cache/fledge/downloads "
+    assert ran.chomp.end_with?(" .github/scripts/ruby-archive.sh --in-image #{platform} #{PACKAGES.join(' ')}"), ran
   end
 
   # Podman resolves a name with no registry through a list of

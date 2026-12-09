@@ -78,12 +78,25 @@ class WorkflowRubyBuildsTest < Minitest::Test
     assert_includes script, "pinned-images.sh"
   end
 
-  def test_every_package_apt_installs_is_pinned_to_one_exact_version
-    packages = script[/^PACKAGES=\((.*?)^\)/m, 1].split
+  # Ubuntu's -updates serves only each package's newest build, so the
+  # build installs files pinned by SHA-256, from an archive's pool or the
+  # copy Launchpad keeps of every build, and never asks apt for an index,
+  # from which it would take whatever build is newest.
+  def test_every_package_apt_installs_is_a_file_pinned_by_its_sha256_on_each_architecture
+    set = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml")).fetch("ubuntu-jammy-packages")
+    { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.each do |platform, architecture|
+      packages = set.fetch("packages").fetch(platform)
 
-    assert_includes packages.map { |package| package.split("=").first }, "gcc-11"
-    packages.each { |package| assert_match(/\A[a-z0-9.+-]+=[0-9][\w.:~+-]*\z/, package) }
-    assert_includes script, '--no-install-recommends "${PACKAGES[@]}"'
+      assert_includes packages.keys.map { |path| File.basename(path).split("_").first }, "gcc-11", platform
+      packages.each do |path, sha256|
+        assert_match(%r{\Apool/(main|universe)/[\w+.-]+/[\w+.-]+/[\w+.~-]+_[\w+.~-]+_(#{architecture}|all)\.deb\z}, path)
+        assert_match(/\A\h{64}\z/, sha256, path)
+      end
+      assert_match(%r{\Ahttps://}, set.fetch("archives").fetch(platform))
+    end
+    assert_equal "https://launchpad.net/ubuntu/+archive/primary/+files", set.fetch("kept")
+    refute_match(/apt-get[^\n]* update/, script)
+    assert_includes script, '--no-install-recommends "${files[@]}"'
   end
 
   def test_the_driver_ruby_is_checked_by_sha256_on_each_architecture

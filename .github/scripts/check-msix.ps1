@@ -59,8 +59,11 @@ try {
   # The same certificate through a developer's own command, here
   # signtool, as a developer runs a cloud signer's tool. An environment
   # variable carries the command whole, where bundle, a .bat file, would
-  # split a --sign-command at the spaces of its quoted path.
-  $signtool = bundle exec ruby -I lib -r fledge -e 'print Fledge::Nsis.host_path(Fledge::WindowsSigning.signtool(ENV))'
+  # split a --sign-command at the spaces of its quoted path. The require
+  # is in the script, since a -r on ruby's command line loads fledge, and
+  # so a default gem's newest version, before bundler/setup from RUBYOPT
+  # can hold it to the Gemfile.lock's.
+  $signtool = bundle exec ruby -I lib -e 'require %(fledge); print Fledge::Nsis.host_path(Fledge::WindowsSigning.signtool(ENV))'
   if ($LASTEXITCODE -ne 0) { Fail 'found no signtool' }
   $env:FLEDGE_SIGN_COMMAND = "`"$signtool`" sign /sha1 $($made.Thumbprint) /fd sha256 /tr http://timestamp.digicert.com /td sha256 %1"
   try {

@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - manylinux_2_28 2026.12.08-1, from 2026.11.21-1.
 - llvm-mingw 20261202, from 20261020.
 - llvm-readobj 23.1.7, from 23.1.4.
+- Android Gradle plugin 9.5.3, from 9.4.1.
 
 ### Removed
 

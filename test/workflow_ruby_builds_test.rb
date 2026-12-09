@@ -76,11 +76,16 @@ class WorkflowRubyBuildsTest < Minitest::Test
     assert_match(%r{^IMAGE=docker\.io/library/ubuntu:22\.04@sha256:\h{64}$}, script)
   end
 
-  def test_every_package_apt_installs_is_pinned_by_version
+  # Ubuntu keeps only the newest build of a package in its -updates and
+  # -security pockets, so those packages leave the number of Ubuntu's own
+  # build open, with a glob that only ends a version (see the script).
+  def test_every_package_apt_installs_is_pinned_by_version_and_only_the_last_build_number_may_float
     packages = script[/^PACKAGES=\((.*?)^\)/m, 1].split
 
     assert_includes packages.map { |package| package.split("=").first }, "gcc-11"
-    packages.each { |package| assert_match(/\A[a-z0-9.+-]+=[0-9][\w.:~+-]*\z/, package) }
+    packages.each { |package| assert_match(/\A[a-z0-9.+-]+=[0-9][\w.:~+*-]*\z/, package) }
+    packages.grep(/\*/).each { |package| assert_match(/\*\z/, package) }
+    assert_includes packages, "libc6-dev=2.35-0ubuntu3.*"
     assert_includes script, '--no-install-recommends "${PACKAGES[@]}"'
   end
 

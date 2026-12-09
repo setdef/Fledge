@@ -213,6 +213,7 @@ class ConfigTest < Minitest::Test
       "windows {\n    visual-c-runtime #true\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime takes a string, such as visual-c-runtime central, not #true\z/,
       "windows {\n    visual-c-runtime app\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime must be local, to copy Microsoft's Visual C\+\+ runtime from this computer into the app, or central, for computers that have the Visual C\+\+ Redistributable, not "app"\z/,
       "windows {\n    msix allow-unsigned=\"no thanks\"\n}\n" => /\Afledge\.kdl: windows: msix allow-unsigned= takes #true or #false, such as allow-unsigned=#true, not "no thanks"\z/,
+      "windows {\n    msix 1 2 publisher=\"CN=Example\"\n}\n" => /\Afledge\.kdl: windows: msix takes no value; write its properties and nodes after it, such as msix publisher="CN=Example"\z/,
       "windows {\n    msix nmae=x\n}\n" => /\Afledge\.kdl: windows: msix takes no property nmae=; it takes name=, publisher=, and allow-unsigned=\z/,
       "windows {\n    msix {\n        dependecy x\n    }\n}\n" => /\Afledge\.kdl: windows: msix: dependecy is not a node msix takes; it takes dependency\z/,
       "windows {\n    msix name=ab\n}\n" => %r{\Afledge\.kdl: windows: msix name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, such as Partner Center's Package/Identity/Name, not "ab"\z},

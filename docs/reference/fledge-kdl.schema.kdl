@@ -324,9 +324,6 @@ document {
             node msix description="The package identity an msix installer needs" {
                 max 1
                 tag { pattern "(?!)"; }
-                value description="fledge build reads none of the node's values" {
-                    tag { pattern "(?!)"; }
-                }
                 prop name description="The package's name" {
                     type string
                     tag { pattern "(?!)"; }

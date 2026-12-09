@@ -324,6 +324,8 @@ How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp1
 
 The package identity an `msix` installer needs. Only an `msix` installer reads it.
 
+The node takes no value: fledge refuses one, as it refuses a property it doesn't know.
+
 | Part | Value | Default |
 | - | - | - |
 | `name=` | the package's name, Partner Center's Package/Identity/Name for an app in the Microsoft Store: 3 to 50 letters, digits, periods, and hyphens | the `identifier` |

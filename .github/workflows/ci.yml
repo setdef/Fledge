@@ -193,7 +193,7 @@ jobs:
             os: ubuntu-24.04
             system: Linux
             platform: x86_64-linux
-            # Every tool mise.toml pins: the gate runs here.
+            # Every tool mise.toml pins but ruby: the gate runs here.
             mise: ""
             minutes: 180
             apps: >-
@@ -205,7 +205,7 @@ jobs:
             os: ubuntu-24.04-arm
             system: Linux
             platform: aarch64-linux
-            mise: ruby usage rust http:cmake http:ccache
+            mise: usage rust http:cmake http:ccache
             minutes: 150
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -216,7 +216,7 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            mise: ruby usage rust http:cmake http:ccache
+            mise: usage rust http:cmake http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -255,6 +255,7 @@ jobs:
               test/fixtures/windowed_app test/fixtures/programs
     env:
       PLATFORM: ${{ matrix.platform }}
+      MISE_DISABLE_TOOLS: ruby
     # After the setup, each leg's checks run in the order of how often each
     # failed on trunk per minute it took, highest first, over the 877 runs
     # of 2026-11-07 to 2026-12-07 (issue 307, requirement 3), each after
@@ -278,20 +279,39 @@ jobs:
           [ -n "$PLAN" ] || { echo "::error::the plan has no answers for the leg $LEG"; exit 1; }
           printf '%s\n' "$PLAN" | tee -a "$GITHUB_OUTPUT"
 
-      # mise.toml's pins, as on a contributor's computer; on Windows,
-      # RubyInstaller's head build, which Fledge runs on there, with the
-      # MSYS2 that compiles gems for it, which fledge build finds as
-      # RubyInstaller does (MSYS2_PATH, which mise sets, first). On macOS
-      # and Linux, mise compiles Ruby's master (ruby-dev). The leg names
-      # its tools, and .github/scripts/mise-install.sh adds what each
-      # depends on here, such as the conda tools ruby needs on macOS. An
-      # idle leg needs only Ruby, to hand on its runtimes. mise-action
-      # runs twice, since it exports the tools' environment only after an
-      # install of its own: once for mise, and once, after the install,
-      # for the environment. There PATH holds the tools' own folders, not
-      # mise's shims, so that ruby.exe is RubyInstaller's.
+      # The Ruby mise.toml pins, as setup-ruby's prebuilt build: mise
+      # compiles Ruby's master for four to five minutes, and stalls its
+      # other downloads meanwhile (#353, #358). On Windows, a checking
+      # leg takes RubyInstaller's head build from mise below. An idle
+      # leg, which runs on Linux whatever its system, needs only Ruby,
+      # to hand on its runtimes, and no other tool.
+      - name: Read the Ruby pin (${{ matrix.platform }})
+        id: pin
+        if: matrix.system != 'Windows' || steps.plan.outputs.works != 'true'
+        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        name: Install Ruby (${{ matrix.platform }})
+        if: matrix.system != 'Windows' || steps.plan.outputs.works != 'true'
+        with:
+          ruby-version: ${{ steps.pin.outputs.ruby }}
+          bundler: none
+
+      # mise.toml's other pins, as on a contributor's computer; on
+      # Windows, RubyInstaller's head build, which Fledge runs on there,
+      # with the MSYS2 that compiles gems for it, which fledge build
+      # finds as RubyInstaller does (MSYS2_PATH, which mise sets, first).
+      # The leg names its tools, and .github/scripts/mise-install.sh adds
+      # what each depends on. The job's MISE_DISABLE_TOOLS keeps mise from
+      # taking ruby, which a leg that names every tool would compile, and
+      # from asking for it later. mise-action runs twice, since it
+      # exports the tools' environment only after an install of its own:
+      # once for mise, and once, after the install, for the environment.
+      # There PATH holds the tools' own folders, not mise's shims, so
+      # that ruby.exe is RubyInstaller's.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         name: Install mise (${{ matrix.platform }})
+        if: steps.plan.outputs.works == 'true'
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
         # Windows, then renames it into mise_dir; a rename cannot leave
         # its drive, so the unpacking happens on mise_dir's drive too.
@@ -307,14 +327,16 @@ jobs:
           env: false
 
       - name: Install the tools mise.toml pins (${{ matrix.platform }})
+        if: steps.plan.outputs.works == 'true'
         env:
-          TOOLS: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
+          TOOLS: ${{ matrix.mise }}
         run: |
           read -ra tools <<< "$TOOLS"
           .github/scripts/mise-install.sh "${tools[@]}"
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         name: Take the environment of the tools mise installed (${{ matrix.platform }})
+        if: steps.plan.outputs.works == 'true'
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}

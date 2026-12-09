@@ -60,6 +60,34 @@ class WorkflowLayoutTest < Minitest::Test
     assert_equal "none", setup.dig("with", "bundler")
   end
 
+  # A leg takes a prebuilt Ruby of the line mise.toml pins from
+  # setup-ruby, where mise would compile Ruby's master on each run for
+  # minutes (#353): every leg but a checking Windows leg, which takes
+  # RubyInstaller's build from mise. mise installs no ruby on any leg.
+  def test_each_leg_takes_a_prebuilt_ruby_and_mise_compiles_none
+    check = jobs.fetch("check")
+    steps = check.fetch("steps")
+    setup = steps.find { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") }
+    pin = steps.find { |step| step["id"] == "pin" }
+    wanted = "matrix.system != 'Windows' || steps.plan.outputs.works != 'true'"
+
+    assert_equal "${{ steps.pin.outputs.ruby }}", setup.dig("with", "ruby-version")
+    assert_includes pin.fetch("run"), ".github/scripts/ruby-pin.sh"
+    assert_equal [wanted, wanted], [setup["if"], pin["if"]]
+    assert_equal "ruby", check.dig("env", "MISE_DISABLE_TOOLS")
+    legs.each { |leg| refute_includes leg.fetch("mise").split, "ruby", leg.fetch("leg") }
+  end
+
+  # An idle leg hands on runtimes with Ruby alone.
+  def test_an_idle_leg_installs_no_tool_with_mise
+    mise_steps = jobs.dig("check", "steps").select do |step|
+      step["uses"].to_s.start_with?("jdx/mise-action@") || step["run"].to_s.include?("mise-install.sh")
+    end
+
+    assert_equal 3, mise_steps.size
+    mise_steps.each { |step| assert_equal "steps.plan.outputs.works == 'true'", step["if"], step["name"] }
+  end
+
   # A leg checks its own kind of system wherever it runs: a step's
   # condition reads matrix.system, never the machine's runner.os, which
   # is Linux for an idle leg.

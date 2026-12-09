@@ -5,6 +5,7 @@ require_relative "../../tasks/parity"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/loopback_server"
+require_relative "../support/read_only_folder"
 require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
 require_relative "../support/test_authority"
@@ -43,6 +44,7 @@ class BuiltAppTest < Minitest::Test
   PROBE = File.expand_path("../fixtures/parity", __dir__)
   CONSOLE = File.expand_path("../fixtures/console", __dir__)
   CLI_TOOL = File.expand_path("../fixtures/cli_tool", __dir__)
+  READ_ONLY_APP = File.expand_path("../fixtures/read_only_app", __dir__)
   DELIVER_CONSOLE = File.expand_path("../../.github/scripts/deliver-console.sh", __dir__)
   DELIVER_CONSOLE_WINDOWS = File.expand_path("../../.github/scripts/deliver-console.ps1", __dir__)
   HTTPS = File.expand_path("../fixtures/https", __dir__)
@@ -1114,6 +1116,67 @@ class BuiltAppTest < Minitest::Test
       assert_equal my_cool_app_line, out
       assert_equal ["", 0], [err, status.exitstatus]
       assert_equal before, snapshot(root)
+    end
+  end
+
+  # test/fixtures/read_only_app requires snapcache, a gem that writes a
+  # cache folder beside its own code when it can, as a compile cache does,
+  # and runs without it when it can't. An app installed where its folder is
+  # read-only (Program Files, a signed macOS bundle, /opt) must start and
+  # print what ruby main.rb prints from gems in a read-only GEM_HOME, and
+  # neither its launcher nor its runtime may create or change a file in
+  # the folder.
+  def test_an_app_in_a_read_only_folder_runs_as_ruby_runs_from_a_read_only_gem_home
+    skip_unless_the_mode_bits_bind
+    Dir.mktmpdir do |dir|
+      root = File.dirname(build_and_unpack(dir, READ_ONLY_APP))
+      program = File.join(root, @platform.executable("ReadOnlyApp"))
+      reference = read_only_reference(dir, "5")
+      before = snapshot(root)
+
+      ReadOnlyFolder.within(root, windows: @platform.windows?) do
+        assert_raises(SystemCallError, "the folder is writable") { File.write(File.join(root, "probe"), "") }
+
+        out, err, status = run_app({ "HOME" => dir }, program, "5")
+
+        assert_equal ["snapcache 1.0.0 ran without its cache\n", "", 5], reference
+        assert_equal reference, [out, err, status.exitstatus]
+      end
+      assert_equal before, snapshot(root)
+    end
+  end
+
+  # Without it the test above proves nothing: the same app in a folder
+  # that is writable gets the cache snapcache writes beside its code.
+  def test_the_gem_that_caches_beside_its_code_writes_its_cache_where_the_folder_is_writable
+    Dir.mktmpdir do |dir|
+      root = File.dirname(build_and_unpack(dir, READ_ONLY_APP))
+
+      out, err, status = run_app({ "HOME" => dir }, File.join(root, @platform.executable("ReadOnlyApp")))
+
+      assert_equal ["snapcache 1.0.0 ran with its cache\n", "", 0], [out, err, status.exitstatus]
+      assert_equal ["warm"], Dir.glob("**/snapcache-cache/*", base: root).map { |path| File.basename(path) }
+    end
+  end
+
+  # Root writes to a folder whatever its mode bits say.
+  def skip_unless_the_mode_bits_bind
+    skip "root writes where the mode bits say it may not" if !@platform.windows? && Process.uid.zero?
+  end
+
+  # What ruby main.rb gives for test/fixtures/read_only_app, with the gem
+  # its lockfile locks installed from the fixture's vendor/cache into a
+  # GEM_HOME in +dir+ that is read-only, as [out, err, status]. It is
+  # read-only on macOS and Linux with its mode bits, and on Windows with
+  # an ACL (ReadOnlyFolder).
+  def read_only_reference(dir, *argv)
+    gem_home = File.join(dir, "gem-home")
+    gem_file = File.join(READ_ONLY_APP, "vendor", "cache", "snapcache-1.0.0.gem")
+    Gem::Installer.at(gem_file, install_dir: gem_home, ignore_dependencies: true, document: [], force: true).install
+    env = plain_environment("HOME" => dir, "GEM_HOME" => gem_home, "GEM_PATH" => gem_home)
+    ReadOnlyFolder.within(gem_home, windows: @platform.windows?) do
+      out, err, status = Open3.capture3(env, RbConfig.ruby, File.join(READ_ONLY_APP, "main.rb"), *argv, unsetenv_others: true, chdir: dir)
+      [out, err, status.exitstatus]
     end
   end
 

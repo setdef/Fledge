@@ -12,11 +12,11 @@ class WorkflowUsageTest < Minitest::Test
 
   def test_every_leg_installs_usage
     job = WORKFLOW.dig("jobs", "check")
-    installs = job.fetch("steps").select { |step| step["uses"].to_s.start_with?("jdx/mise-action") }
+    installs = job.fetch("steps").select { |step| step["run"].to_s.include?(".github/scripts/mise-install.sh") }
 
-    assert_equal 1, installs.size, "a leg installs its tools with one mise-action step"
+    assert_equal 1, installs.size, "a leg installs its tools with one step"
     # An idle leg runs no test, and installs Ruby alone.
-    assert_equal "${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}", installs.first.dig("with", "install_args")
+    assert_equal "${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}", installs.first.dig("env", "TOOLS")
     job.dig("strategy", "matrix", "include").each do |leg|
       tools = leg.fetch("mise").split
 

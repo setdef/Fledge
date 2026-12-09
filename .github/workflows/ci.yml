@@ -216,7 +216,7 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            mise: ruby conda:autoconf conda:automake conda:yaml conda:ruby usage rust http:cmake http:ccache
+            mise: ruby usage rust http:cmake http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -282,17 +282,16 @@ jobs:
       # RubyInstaller's head build, which Fledge runs on there, with the
       # MSYS2 that compiles gems for it, which fledge build finds as
       # RubyInstaller does (MSYS2_PATH, which mise sets, first). On macOS
-      # and Linux, mise compiles Ruby's master (ruby-dev). On macOS the
-      # conda tools mise.toml's ruby depends on are named beside it, since
-      # mise installs only the tools named, and refuses a ruby whose
-      # depends are not installed; Linux cannot name them, since mise
-      # refuses a tool named for a system its os leaves out. An idle leg
-      # runs on Linux whatever its matrix.system, and names ruby alone.
-      # There PATH holds the tools' own folders, not mise's shims, so that
-      # ruby.exe is RubyInstaller's. An idle leg needs only Ruby, to hand on
-      # its runtimes.
+      # and Linux, mise compiles Ruby's master (ruby-dev). The leg names
+      # its tools, and .github/scripts/mise-install.sh adds what each
+      # depends on here, such as the conda tools ruby needs on macOS. An
+      # idle leg needs only Ruby, to hand on its runtimes. mise-action
+      # runs twice, since it exports the tools' environment only after an
+      # install of its own: once for mise, and once, after the install,
+      # for the environment. There PATH holds the tools' own folders, not
+      # mise's shims, so that ruby.exe is RubyInstaller's.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
-        name: Install the tools mise.toml pins (${{ matrix.platform }})
+        name: Install mise (${{ matrix.platform }})
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
         # Windows, then renames it into mise_dir; a rename cannot leave
         # its drive, so the unpacking happens on mise_dir's drive too.
@@ -302,9 +301,29 @@ jobs:
         with:
           cache: false
           version: 2026.10.11
-          install_args: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins (${{ matrix.platform }})
+        env:
+          TOOLS: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
+        run: |
+          read -ra tools <<< "$TOOLS"
+          .github/scripts/mise-install.sh "${tools[@]}"
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed (${{ matrix.platform }})
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        with:
+          cache: false
+          version: 2026.10.11
+          add_shims_to_path: ${{ runner.os != 'Windows' }}
+          mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
+          install: false
 
       # What setup-ruby gave a Windows job beyond mise.toml's environment
       # (TMPDIR above all), so builds see what they saw under it.
@@ -1277,7 +1296,18 @@ jobs:
         with:
           cache: false
           version: 2026.10.11
-          install_args: ruby
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins
+        run: .github/scripts/mise-install.sh ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
 
       - name: Delete the Actions cache entries no step restores any more
         env:

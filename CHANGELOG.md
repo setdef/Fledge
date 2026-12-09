@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MSYS2's packages 2026-12-08, from 2026-12-05.
 - A Windows app's `notices/NOTICES.txt` carries MSYS2's BSD-3-Clause notice for `libz-1.dll` and `libffi-8.dll`, beside zlib's and libffi's.
 - manylinux_2_28 2026.12.08-1, from 2026.11.21-1.
+- llvm-mingw 20261202, from 20261020.
 
 ### Removed
 

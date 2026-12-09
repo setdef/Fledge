@@ -228,7 +228,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi |
 | libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
 | libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+7/x64-mingw-ucrt/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against |
-| LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261020 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
+| LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261202 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.4 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | ruby/lib/ruby/4.1.0+7/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another |
 | NSIS's source code, as its authors released it | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | notices/sources/nsis/, in every app |
@@ -265,7 +265,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi |
 | libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
 | libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+7/aarch64-mingw-ucrt/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against |
-| LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261020 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
+| LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261202 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.4 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | ruby/lib/ruby/4.1.0+7/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another |
 | NSIS's source code, as its authors released it | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | notices/sources/nsis/, in every app |

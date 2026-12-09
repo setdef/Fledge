@@ -105,6 +105,25 @@ class StepInputs
     tasks/download_cache.rb
   ].freeze
 
+  # What builds test/fixtures/system_library, whose gem links the
+  # distribution's libpng, what the launcher says when the computer lacks
+  # it, what its .deb depends on, and what runs it and installs the .deb
+  # with apt in images that have no libpng. The runtime is left out, as
+  # for a .deb.
+  SYSTEM_LIBRARY_INSTALL = %w[
+    lib/fledge/deb.rb
+    lib/fledge/app_image.rb
+    lib/fledge/installers.rb
+    lib/fledge/linkage.rb
+    lib/fledge/linkage/**/*
+    lib/fledge/config/linux.rb
+    runtime/launcher/**/*
+    test/fixtures/system_library/**/*
+    .github/scripts/deliver-system-library.sh
+    .github/scripts/deb-packages.rb
+    tasks/download_cache.rb
+  ].freeze
+
   # What writes and signs test/fixtures/windowed_app's MSIX packages, and
   # what installs them with Windows' installer, runs them, and removes
   # them; the runtime is left out, as for a .deb.
@@ -133,6 +152,7 @@ class StepInputs
     "android-project" => ANDROID_PROJECT,
     "audit" => AUDIT,
     "deb-install" => DEB_INSTALL,
+    "system-library-install" => SYSTEM_LIBRARY_INSTALL,
     "msix-install" => MSIX_INSTALL,
   }.freeze
 
@@ -151,6 +171,7 @@ class StepInputs
     "android-project" => "android-project-",
     "audit" => "audit",
     "deb-install" => "deb-install-",
+    "system-library-install" => "system-library-install-",
     "msix-install" => "msix-install-",
   }.freeze
 

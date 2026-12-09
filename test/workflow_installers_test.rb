@@ -60,6 +60,25 @@ class WorkflowInstallersTest < Minitest::Test
     refute_match(/apt-update|apt-get update/, run)
   end
 
+  # The check of an app whose gem links the distribution's libpng starts
+  # with no libpng in the image, and has no network, so apt takes libpng
+  # from the files runtime/sources.yml pins for the image (issue 343).
+  def test_the_system_library_check_installs_each_images_pinned_libpng_with_no_network
+    step = STEPS.find { |candidate| candidate["name"].to_s.start_with?("Run System Library without libpng") }
+    run = step.fetch("run")
+    sets = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
+
+    assert_includes step.fetch("if"), "'system-library-install-{0}'"
+    assert_includes run, "docker run --rm --network none "
+    assert_includes run, 'install_system_library "$DEBIAN_TRIXIE_SLIM" debian-trixie-libpng'
+    assert_includes run, 'install_system_library "$UBUNTU_NOBLE" ubuntu-noble-libpng'
+    %w[debian-trixie-libpng ubuntu-noble-libpng].each do |name|
+      sets.fetch(name).fetch("packages").each_value do |packages|
+        assert_equal ["libpng16-16t64"], packages.keys.map { |path| File.basename(path).split("_").first }
+      end
+    end
+  end
+
   # The build of windowed_app writes its AppImage beside the .deb, with
   # mksquashfs, which the runner gets only from that step.
   def test_the_runner_gets_mksquashfs_when_the_deb_install_is_due
@@ -86,7 +105,7 @@ class WorkflowInstallersTest < Minitest::Test
   end
 
   def test_each_package_install_records_its_pass
-    %w[deb-install msix-install].each do |kind|
+    %w[deb-install system-library-install msix-install].each do |kind|
       recorded = STEPS.select { |step| step["uses"] == "./.github/actions/passed" }.map { |step| step.dig("with", "marker").to_s }
 
       assert_includes recorded, "${{ steps.plan.outputs[format('#{kind}-{0}-marker', matrix.platform)] }}", kind

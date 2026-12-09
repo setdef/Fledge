@@ -560,7 +560,7 @@ jobs:
       # as on a computer without it. A build of windowed_app, for its .deb,
       # writes its AppImage too.
       - name: Install mksquashfs, gio, and GObject introspection (${{ matrix.platform }})
-        if: matrix.system == 'Linux' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true')
+        if: matrix.system == 'Linux' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
         run: |
           .github/scripts/runner-apt-update.sh
           glib=$(dpkg-query -W -f '${Version}' libglib2.0-0t64)
@@ -727,7 +727,7 @@ jobs:
       # of the libpng the runner's image has. The same project without the
       # list must fail, naming the key.
       - name: Build system_library, and refuse it without its list (${{ matrix.platform }})
-        if: matrix.system == 'Linux' && contains(steps.plan.outputs.apps, 'test/fixtures/system_library')
+        if: matrix.system == 'Linux' && (contains(steps.plan.outputs.apps, 'test/fixtures/system_library') || steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true')
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
@@ -743,6 +743,35 @@ jobs:
           [ "$status" = 1 ] || { echo "::error::system_library without its list exited with $status, not 1"; exit 1; }
           grep -q 'needs libpng16.so.16, .*list it in fledge.kdl as linux { system-libraries "libpng16.so.16" }' "$RUNNER_TEMP/unlisted.err" ||
             { echo "::error::the refusal does not name the linux node's system-libraries"; exit 1; }
+
+      # What system_library's archive and AppImage say without libpng, and
+      # what apt does with its .deb, in a fresh Debian 13 and a fresh
+      # Ubuntu 24.04 of the leg's architecture, which have no libpng and no
+      # network (.github/scripts/deliver-system-library.sh): the
+      # libpng that runtime/sources.yml pins for each image is downloaded
+      # first, as for the .deb install above (issue 343).
+      - name: Run System Library without libpng, then install its .deb with apt in Debian and Ubuntu (${{ matrix.platform }})
+        if: steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true'
+        run: |
+          mkdir -p "$HOME/.cache/fledge/downloads"
+          # install_system_library IMAGE SET: SET names the files of IMAGE's libpng.
+          install_system_library() {
+            local libpng=()
+            mapfile -t libpng < <(bundle exec ruby .github/scripts/deb-packages.rb "$2" "$PLATFORM")
+            echo "::group::$1"
+            docker run --rm --network none -v "$GITHUB_WORKSPACE/.github/scripts:/scripts:ro" -v "$GITHUB_WORKSPACE/tmp/dist/system_library:/delivered:ro" \
+              -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads:ro" -w / "$1" \
+              /scripts/deliver-system-library.sh /delivered "${libpng[@]}"
+            echo "::endgroup::"
+          }
+          install_system_library "$DEBIAN_TRIXIE_SLIM" debian-trixie-libpng
+          install_system_library "$UBUNTU_NOBLE" ubuntu-noble-libpng
+
+      - if: steps.plan.outputs[format('system-library-install-{0}', matrix.platform)] == 'true'
+        name: Record that System Library installed with apt (${{ matrix.platform }})
+        uses: ./.github/actions/passed
+        with:
+          marker: ${{ steps.plan.outputs[format('system-library-install-{0}-marker', matrix.platform)] }}
 
       # A Linux build takes the icon sizes a developer has: windowed_app
       # with only three of its PNGs builds, warns, and ships three icons in

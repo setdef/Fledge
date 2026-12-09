@@ -77,8 +77,9 @@ class CIPlan
       android-tests
       audit-linux-x64
       deb-install-x86_64-linux
+      system-library-install-x86_64-linux
     ],
-    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux audit-linux-arm64 deb-install-aarch64-linux],
+    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
     "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin],
     "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt],
     "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt],

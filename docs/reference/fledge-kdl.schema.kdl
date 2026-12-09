@@ -75,7 +75,7 @@ document {
             max-length 128
         }
     }
-    node icon description="The icon files' path from the project's root, without an extension" {
+    node icon description="The icon files' path in the project, without an extension" {
         max 1
         tag { pattern "(?!)"; }
         value {
@@ -83,7 +83,7 @@ document {
             max 1
             type string
             tag { pattern "(?!)"; }
-            pattern #"[^\x00\t\n\v\f\r ]"# #"^[^\x00]*$"# #"^(?![^\x00]*\.([Pp][Nn][Gg]|[Ii][Cc][Nn][Ss]|[Ii][Cc][Oo])$)"#
+            pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"# #"^(?![^\x00]*\.([Pp][Nn][Gg]|[Ii][Cc][Nn][Ss]|[Ii][Cc][Oo])$)"#
         }
     }
     node publisher description="Who publishes the app" {
@@ -188,7 +188,7 @@ document {
         prop icon description="The program's icon files' path, without an extension" {
             type string
             tag { pattern "(?!)"; }
-            pattern #"[^\x00\t\n\v\f\r ]"# #"^[^\x00]*$"# #"^(?![^\x00]*\.([Pp][Nn][Gg]|[Ii][Cc][Nn][Ss]|[Ii][Cc][Oo])$)"#
+            pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"# #"^(?![^\x00]*\.([Pp][Nn][Gg]|[Ii][Cc][Nn][Ss]|[Ii][Cc][Oo])$)"#
         }
     }
     node file-association description="One kind of file or folder a windowed app opens" {

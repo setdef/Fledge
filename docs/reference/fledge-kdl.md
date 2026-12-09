@@ -82,7 +82,7 @@ For Android's `versionCode`, the minor and the patch may be at most 999, and the
 
 ### Icon files
 
-`icon` is the files' path without their extension. fledge takes, from `icons/app`:
+`icon` is the files' path without their extension, with `/` between folders. It may not leave the project (`..`) or start at a file system's root (`/`); fledge refuses it, naming the node and the path. fledge takes, from `icons/app`:
 
 | System | Files | Notes |
 | - | - | - |

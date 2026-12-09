@@ -3,8 +3,8 @@
 require "minitest"
 
 # Quarantine for one assertion whose failure has a cause nobody knows yet,
-# and that has been seen on one platform only (CONTRIBUTING.md, "Fix or
-# quarantine a flaky test right away"). A quarantined test is no skip: it
+# and that has been seen on one platform only (CONTRIBUTING.md, "Committing to the
+# trunk"). A quarantined test is no skip: it
 # runs to the assertion, and every other assertion in it still fails the
 # run. Only a failure of the quarantined assertion, on its platform, is
 # set aside. Minitest then reports the test as Quarantined ("Q" in the

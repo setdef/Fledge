@@ -1,6 +1,5 @@
-# The Android setup, from nothing, on a Linux runner: what CONTRIBUTING.md,
-# "Android on Linux", has a person type, MISE_ENV=android with
-# tasks/setup.rb, which installs every tool mise.android.toml pins (a JDK,
+# The Android setup, from nothing, on a Linux runner: what a person types
+# to set up Android on Linux, MISE_ENV=android with tasks/setup.rb, which installs every tool mise.android.toml pins (a JDK,
 # the NDK, platform-tools, a platform, two build-tools, the
 # emulator, two system images: about 5 GB, from Adoptium and Google),
 # then bin/android-sdk, which lays the SDK out of them. No other
@@ -14,7 +13,7 @@
 # download that has gone or changed on its host. It judges no push and
 # takes nothing from ci.yml. As the other scheduled workflows do, it
 # fails its run when the setup fails, and GitHub tells the account that
-# owns its schedule (CONTRIBUTING.md, "After a push").
+# owns its schedule.
 
 name: Android setup
 

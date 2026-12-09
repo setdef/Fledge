@@ -1,0 +1,3 @@
+// A lone main.rb inside Fledge's own gem; this file makes its folder the
+// project's root, so it ships alone, as CliTool.
+kind console

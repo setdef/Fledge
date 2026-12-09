@@ -40,6 +40,7 @@ class BuiltAppTest < Minitest::Test
   PROGRAMS = File.expand_path("../../test/fixtures/programs", __dir__)
   PROBE = File.expand_path("../fixtures/parity", __dir__)
   CONSOLE = File.expand_path("../fixtures/console", __dir__)
+  CLI_TOOL = File.expand_path("../fixtures/cli_tool", __dir__)
   DELIVER_CONSOLE = File.expand_path("../../.github/scripts/deliver-console.sh", __dir__)
   DELIVER_CONSOLE_WINDOWS = File.expand_path("../../.github/scripts/deliver-console.ps1", __dir__)
   HTTPS = File.expand_path("../fixtures/https", __dir__)
@@ -1257,6 +1258,51 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # test/fixtures/cli_tool is run beside ruby main.rb, with the same
+  # arguments and standard input, and what each wrote on standard output
+  # and error, its exit status, and what it recorded as it ended (its
+  # at_exit hook's line in a log) must be the same. Each test also says
+  # what that is, so that two runs that fail alike do not pass.
+  def test_a_pipe_feeds_the_app_to_its_end_and_takes_its_output
+    lines = Array.new(20_000) { |number| "line #{number}\n" }
+    expected_out = "#{lines.join.upcase}done 20000 lines\n"
+
+    built_run, reference_run = both_ways("upcase", stdin: lines.join)
+
+    assert_equal [expected_out, "", 0, "at_exit NilClass -\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
+  def test_the_reader_of_the_apps_output_closing_the_pipe_early_ends_it_as_it_ends_ruby
+    built_run, reference_run = both_ways("flood", first_lines: 1)
+
+    assert_equal "line 1\n", reference_run.first
+    assert_match(/\Aat_exit Errno::\w+ -\n\z/, reference_run.last)
+    assert_equal reference_run, built_run
+  end
+
+  def test_the_exit_status_the_program_chooses_ends_the_app
+    built_run, reference_run = both_ways("exit", "3")
+
+    assert_equal ["", "", 3, "at_exit SystemExit 3\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
+  def test_an_error_the_program_does_not_rescue_ends_the_app_as_it_ends_ruby
+    built_run, reference_run = both_ways("error")
+
+    raised_on = File.readlines(File.join(CLI_TOOL, "main.rb")).index { |line| line.include?("raise ") } + 1
+    assert_equal ["", "main.rb:#{raised_on}:in '<main>': the program's own error (RuntimeError)\n", 1, "at_exit RuntimeError -\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
+  def test_the_app_starts_a_child_reads_its_output_and_waits_for_its_status
+    built_run, reference_run = both_ways("child", "7")
+
+    assert_equal ["child said \"child ran\" and ended with 7\n", "", 0, "at_exit NilClass -\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
   # test/fixtures/windowed_app, built as a windowed app: on macOS
   # an .app bundle that Apple's codesign verifies, strictly and deeply,
   # and whose Info.plist plutil reads; on Windows a GUI program; on
@@ -1686,6 +1732,36 @@ class BuiltAppTest < Minitest::Test
     File.write(gemfile, "raise \"the person's own Gemfile reached the app\"\n")
     File.write(File.join(home, ".bundle", "config"), "---\nBUNDLE_GEMFILE: \"#{gemfile}\"\n")
     gemfile
+  end
+
+  # What test/fixtures/cli_tool does in MODE, built and as ruby main.rb,
+  # each as [standard output, standard error with the program's path
+  # leveled, exit status, log]. With +first_lines+, the reader takes
+  # that many lines of output and closes the pipe.
+  def both_ways(mode, argument = nil, stdin: "", first_lines: nil)
+    [[cli_tool], [RbConfig.ruby, File.join(CLI_TOOL, "main.rb")]].map do |command|
+      tool_report(command, [mode, argument].compact, stdin:, first_lines:)
+    end
+  end
+
+  def cli_tool = built(CLI_TOOL)
+
+  # The status a process ended with, or the signal that ended it, as Ruby
+  # ends itself by SIGPIPE when an error from a closed pipe goes unrescued.
+  def ended_as(status) = status.exitstatus || "signal #{status.termsig}"
+
+  def tool_report(command, arguments, stdin:, first_lines:)
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, "log")
+      env = plain_environment({ "HOME" => dir })
+      Open3.popen3(env, [command.first, command.first], *command.drop(1), arguments.first, log, *arguments.drop(1),
+        unsetenv_others: true, chdir: dir) do |input, output, error, waiter|
+        feeding = Thread.new { input.write(stdin) && input.close }
+        out = first_lines ? output.each_line.first(first_lines).join.tap { output.close } : output.read
+        feeding.join
+        [out, error.read.sub(/\A.*?main\.rb/, "main.rb"), ended_as(waiter.value), File.read(log)]
+      end
+    end
   end
 
   # Runs the app, never through a shell, with nothing in its environment

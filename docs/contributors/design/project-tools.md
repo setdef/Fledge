@@ -42,7 +42,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason; last, the holds of reverted moves |
 | `pin_watch.rb` | reads every upstream, Ruby's master among them, reports a newer release in the pinned line as the next version and a newer line as news, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
 | `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest or a download, and writes the commit message with its `Pin-moved` trailer |
-| `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, and checks that the license map's entries for the pin name the new release |
+| `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
 | `ruby_snapshot.rb` | reads the day's snapshot of Ruby's master, and pins the copy a pre-release of Fledge's keeps |

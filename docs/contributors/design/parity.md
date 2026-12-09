@@ -10,14 +10,14 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 | `Parity::Reports`, `::Difference` | reads a report (the last marked line of output), normalizes paths so the two runs compare, and lists what differs, element by element |
 | `Parity::Justification`, and the lists of them for desktops and for phones (`Parity::MOBILE_JUSTIFIED`) | the differences that are right, each with its reason and the platforms it holds on |
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
-| `tasks/mobile_parity.rb` and `MobileParity::IOS`, `::Android` | builds the phone probes and apps, runs them on the Simulator and emulators, reads their reports from the log, and compares them with `ruby main.rb` |
+| `tasks/mobile_parity.rb` and `MobileParity::IOS`, `::Android` | builds the phone probes and apps, runs them on the Simulator and emulators, reads their reports from the log, and compares them with `ruby main.rb` (the time zone app's, with `bundle exec ruby main.rb`) |
 | `tasks/ruby_spec.rb`, `rake ruby_spec` | runs ruby/spec under stock Ruby and in a built app, and compares failures, with its own justifications |
 
 ## What a report holds
 
-The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does.
+The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has.
 
-The time zone app (`test/fixtures/time_zones`) reports another kind of fact, with no path in it: what `Time` answers for fixed instants under `TZ` set to a named zone, and what a gem written for the tests answers from zone rules kept as data files in its gem folder, which RubyGems finds as it finds `tzinfo-data`'s. A desktop compares it with `bundle exec ruby main.rb` and a phone with the same on the computer that runs its Simulator or emulator, as it stands. No justification covers it. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has.
+The time zone app (`test/fixtures/time_zones`) reports another kind of fact, with no path in it: what `Time` answers for fixed instants under `TZ` set to a named zone, and what a gem written for the tests answers from zone rules kept as data files in its gem folder, which RubyGems finds as it finds `tzinfo-data`'s. Its reference is `bundle exec ruby main.rb` after a `bundle install` of its lockfile into a person's `GEM_HOME`, on a desktop and, for a phone, on the computer that runs its Simulator or emulator; the comparison takes both reports as they stand. No justification covers it.
 
 ## Justifications
 

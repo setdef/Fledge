@@ -27,28 +27,37 @@ class StaleCaches
   # ci.yml's legs, whose names a leg's own entries carry.
   LEGS = CIPlan::LEGS.keys.map { |leg| Regexp.escape(leg) }.join("|")
 
+  # The Ruby a bundle was installed with, as a step writes it into a key
+  # (RUBY_VERSION, RUBY_REVISION, and RUBY_PLATFORM), then the digest of
+  # the files that decide the gems.
+  BUNDLE = /\d[\w.]*-\h{40}-[\w.]+(?:-[\w.]+)*-\h{64}\z/
+
   # Each prefix a step's key starts with, and what of the rest of the key
-  # names its slot. A test (test/stale_caches_test.rb) fails when a
-  # workflow saves an entry under a key no prefix starts.
+  # names its slot. The rest is held to the shape a step writes, so that
+  # an entry whose key a change left unwritable counts as unknown even
+  # when it is the newest of its slot. A test (test/stale_caches_test.rb)
+  # fails when a workflow saves an entry under a key no family matches.
   FAMILIES = {
-    # ci.yml's and fast.yml's installed bundle, by system and processor,
-    # and on Linux and macOS by runner image too; then the image's
-    # version there, the Ruby, and the lockfile.
-    "gems-" => /\A(?<slot>Windows-[^-]+|[^-]+-[^-]+-[^-]+)-/,
+    # ci.yml's and fast.yml's installed bundle on Windows, by processor.
+    # Its key names no runner image, since the Ruby is mise.toml's. It
+    # comes before the prefix the other systems share.
+    "gems-Windows-" => /\A(?<slot>[^-]+)-#{BUNDLE.source}/,
+    # The same on Linux and macOS, by system, processor, and image, then
+    # the image's version.
+    "gems-" => /\A(?!Windows-)(?<slot>[^-]+-[^-]+-[^-]+)-[\w.]+(?:-[\w.]+)*?-#{BUNDLE.source}/,
     # A leg's pinned downloads, and the Rubies its runtimes compiled.
     "downloads-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,
     "built-rubies-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,
     # ruby-spec.yml's downloads, by platform.
     "ruby-spec-downloads-" => /\A(?<slot>[\w-]+?)-files-\h*\z/,
-    # The Android projects' Gradle dependencies, by system.
-    "gradle-dependencies-" => /\A(?<slot>Linux|macOS|Windows)-/,
+    # The Android projects' Gradle dependencies, by system, for one
+    # release of the Android Gradle plugin and of Gradle.
+    "gradle-dependencies-" => /\A(?<slot>Linux|macOS|Windows)-agp-[\w.]+-gradle-[\w.]+-\h{64}\z/,
     # installed.yml's Gradle modules, by system.
-    "gradle-modules-" => /\A(?<slot>Linux|macOS|Windows)-/,
+    "gradle-modules-" => /\A(?<slot>Linux|macOS|Windows)-agp-[\w.]+-\h{64}\z/,
     # SDL3 for iOS, which test/fixtures/sdl_phone links, built with the
     # pinned Xcode.
     "sdl3-ios-" => /\A(?<slot>)xcode-[\d.]+-\h{64}\z/,
-    # The MSYS2 packages ruby/setup-ruby keeps on Windows.
-    "msys2-pkgs-" => /\A(?<slot>)/,
   }.freeze
 
   # +github+ answers +all+ and +delete+ as GitHubAPI does.

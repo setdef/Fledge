@@ -58,7 +58,7 @@ The launcher is the same program in every app: each app's details live in `fledg
 
 ## Building from a built app
 
-`BuiltApp` reads an app's `fledge.cfg` to recover what its build knew: the Fledge version and platform (which must be this one's), the Gemfile and Bundler, the system libraries and typelibs, the Visual C++ runtime, and the glibc floor. It refuses a new project that would change the gems, or that holds a file the old app's project supplies. Its `Tree` takes a runtime folder's place in Assembly: the old app's files (less its programs, identity files, and `fledge.cfg`) as the runtime, and launchers from the old app's tools folder, from a runtime on this computer, or, on macOS and Linux, a copy of the old app's launcher, signed ad hoc on macOS.
+`BuiltApp` reads an app's `fledge.cfg` to recover what its build knew: the Fledge version and platform (which must be this one's), the Gemfile and Bundler, the system libraries and typelibs, the Visual C++ runtime, the glibc floor, and whether the app was built on its platform's copyleft runtime (ADR 108), which a comment records as one records the glibc floor. It refuses a new project that chooses the other runtime, since the new app keeps the old one's, and a new project that would change the gems, or that holds a file the old app's project supplies. Its `Tree` takes a runtime folder's place in Assembly: the old app's files (less its programs, identity files, and `fledge.cfg`) as the runtime, and launchers from the old app's tools folder, from a runtime on this computer, or, on macOS and Linux, a copy of the old app's launcher, signed ad hoc on macOS.
 
 ## Traps
 

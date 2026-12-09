@@ -244,6 +244,16 @@ class AssemblyTest < Minitest::Test
     end
   end
 
+  # An app built on its platform's copyleft runtime (ADR 108) says so,
+  # for fledge build --from, in a comment the launcher skips.
+  def test_fledge_cfg_says_when_the_app_runs_on_a_copyleft_runtime
+    Dir.mktmpdir do |dir|
+      hello = FakeApp.write(dir)
+      assert_equal "# Written by fledge build: what this app's program runs.\n# Built on its platform's copyleft runtime.\nentry = main.rb\n",
+        Fledge::Assembly.launch_config(Fledge::App.at(hello), copyleft: true)
+    end
+  end
+
   # A phone's project is written by the phone's own command, which its
   # fledge.cfg names in the first line.
   def test_fledge_cfg_names_the_command_that_wrote_it

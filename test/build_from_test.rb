@@ -232,6 +232,52 @@ class BuildFromTest < Minitest::Test
     end
   end
 
+  # ADR 108: an app keeps the runtime it was built on, so --from refuses a
+  # project that chooses the other one for the app's system.
+  def test_a_project_must_choose_the_runtime_the_old_app_was_built_on
+    from = built_player
+    config = File.join(from, "fledge.cfg")
+    File.write(config, File.read(config).sub("\n", "\n# Built on its platform's copyleft runtime.\n"))
+    game
+
+    out, err, status = build("--from", from, "game")
+
+    message = "fledge build: --from #{from} was built on x86_64-linux's copyleft runtime, which #{File.join(@dir, 'game', 'fledge.kdl')} " \
+      "doesn't choose: write linux { copyleft-runtime #true } there, or build this project with fledge build.\n"
+    assert_equal [1, "", message], [status, out, err]
+
+    app = Fledge::App.at(File.join(@dir, "game"))
+    linux = Fledge::Config::Linux.new(system_libraries: [], system_typelibs: [], deb_depends: [], deb_changelog: nil, copyleft_runtime: true)
+    choosing = app.with(config: app.config.with(linux:))
+    runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })
+    assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.copyleft_runtime?("linux")
+
+    built = Fledge::BuiltApp.at(built_player, platform: Fledge::Platform.find(LINUX), runtimes:)
+    error = assert_raises(Fledge::Error) { built.adopt(choosing) }
+    assert_equal "#{File.join(@dir, 'game', 'fledge.kdl')} has copyleft-runtime, which changes the runtime or the gems, and --from keeps " \
+      "#{built_player}'s. Build this project with fledge build.", error.message
+  end
+
+  # A Windows app built on the copyleft runtime takes its launchers from
+  # that runtime, and from no other.
+  def test_an_app_built_on_the_copyleft_runtime_takes_its_launchers_from_it
+    windows = Fledge::Platform.find("x64-mingw-ucrt")
+    from = File.join(@dir, "Player-x64-mingw-ucrt")
+    FileUtils.mkdir_p(File.join(from, "app"))
+    File.write(File.join(from, "Player.exe"), "MZ")
+    File.write(File.join(from, "fledge.cfg"), "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n" \
+      "# Built on its platform's copyleft runtime.\nentry = main.rb\n")
+    app = Fledge::App.at(game)
+    choice = Fledge::Config::Windows.new(msix_name: nil, msix_publisher: nil, msix_allow_unsigned: true, msix_dependencies: [], visual_c_runtime: nil,
+      copyleft_runtime: true)
+    cache = File.join(@dir, "cache")
+    built = Fledge::BuiltApp.at(from, platform: windows, runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => cache }))
+
+    built.adopt(app.with(config: app.config.with(windows: choice)))
+    error = assert_raises(Fledge::Error) { built.unpack(app_names: ["Game"], work: File.join(@dir, "work")) }
+    assert_includes error.message, "put #{Fledge::Runtimes.file_name(windows, copyleft: true)} in FLEDGE_RUNTIME_DIR"
+  end
+
   # An app whose own project is a gem (Gemfile's gemspec) has no project
   # to replace without taking its gem away.
   def test_an_app_whose_project_is_its_own_gem_cannot_be_built_from

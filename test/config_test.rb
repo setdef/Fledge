@@ -414,6 +414,20 @@ class ConfigTest < Minitest::Test
     assert_equal [], Fledge::Config.none.system_libraries("linux")
   end
 
+  # ADR 108: a project chooses each platform's copyleft runtime once for
+  # Linux and once for Windows, and every other system has none.
+  def test_a_project_chooses_the_copyleft_runtime_for_linux_and_windows_alone
+    linux = Fledge::Config::Linux.new(system_libraries: [], system_typelibs: [], deb_depends: [], deb_changelog: nil, copyleft_runtime: true)
+    windows = Fledge::Config::Windows.new(msix_name: nil, msix_publisher: nil, msix_allow_unsigned: true, msix_dependencies: [],
+      visual_c_runtime: nil, copyleft_runtime: true)
+    none = Fledge::Config.none
+
+    assert_equal [true, false, false], %w[linux windows darwin].map { |os| none.with(linux:).copyleft_runtime?(os) }
+    assert_equal [false, true, false], %w[linux windows darwin].map { |os| none.with(windows:).copyleft_runtime?(os) }
+    assert_equal [false, false], [none.copyleft_runtime?("linux"), none.copyleft_runtime?("windows")]
+    refute load("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\nwindows {\n}\n").then { |config| config.copyleft_runtime?("linux") || config.copyleft_runtime?("windows") }
+  end
+
   # The relationships a .deb's Depends gains for what the app's Ruby
   # opens by itself, as Debian Policy 7.1 writes them,
   # once each, on Linux only.

@@ -43,6 +43,20 @@ class RuntimesTest < Minitest::Test
     end
   end
 
+  # A finder made from another takes its settings, and the runtimes it
+  # is told to take.
+  def test_a_finder_made_from_another_takes_the_runtimes_it_is_told_to
+    Dir.mktmpdir do |dir|
+      default = FakeRuntime.write(dir, LINUX)
+      copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, copyleft: true))
+      File.binwrite(copyleft, "#{File.binread(default)}copyleft")
+      sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(copyleft) => File.binread(copyleft))
+      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:)
+
+      assert_equal [copyleft, default], [runtimes.with(copyleft: true).at_hand(LINUX), runtimes.with(copyleft: true).with(copyleft: false).at_hand(LINUX)]
+    end
+  end
+
   # A release with no copyleft runtime for a platform builds nothing for
   # a project that asks for one: the default runtime differs from it.
   def test_a_platform_the_release_has_no_copyleft_runtime_for_fails_without_a_download

@@ -1692,11 +1692,16 @@ class BuiltAppTest < Minitest::Test
   # but +env+. Windows' network and cryptography libraries need
   # SystemRoot, so on Windows that stays, with a PATH of System32.
   def run_app(env, app, *argv, chdir: Dir.tmpdir, stdin: "")
-    if @platform.windows?
-      system_root = ENV.fetch("SystemRoot", "C:\\Windows")
-      env = { "SystemRoot" => system_root, "PATH" => File.join(system_root, "System32") }.merge(env)
-    end
-    Open3.capture3(env, [app, app], *argv, unsetenv_others: true, chdir:, stdin_data: stdin)
+    Open3.capture3(plain_environment(env), [app, app], *argv, unsetenv_others: true, chdir:, stdin_data: stdin)
+  end
+
+  # +env+ as the only environment a program has, with what Windows' own
+  # libraries need added there.
+  def plain_environment(env)
+    return env unless @platform.windows?
+
+    system_root = ENV.fetch("SystemRoot", "C:\\Windows")
+    { "SystemRoot" => system_root, "PATH" => File.join(system_root, "System32") }.merge(env)
   end
 
   # What fledge build wrote on standard error but the line saying that

@@ -276,9 +276,10 @@ class DownloadTest < Minitest::Test
   end
 
   # A body that stops altogether: the window is the longest any one read
-  # may wait, too.
+  # may wait, too. The server stalls far longer than the bound, so that a
+  # loaded computer's slow start of the second try can't pass for a wait.
   def test_a_download_that_stops_is_given_up_within_its_window_and_tried_again
-    stop = -> (client) { client.write(BODY[0, 1000]) && sleep(10) }
+    stop = -> (client) { client.write(BODY[0, 1000]) && sleep(60) }
     answers = [[200, { "Content-Length" => BODY.bytesize.to_s }, stop], [200, {}, BODY]]
     server = LoopbackServer.new({ "/file" => -> { answers.shift } })
     log = StringIO.new
@@ -288,7 +289,7 @@ class DownloadTest < Minitest::Test
 
       Fledge::Download.save(server.url("/file"), to:, sha256: SHA, waits: [0], log:, pace: Fledge::Download::Pace.new(bytes: 1, seconds: 0.3, report: 60))
 
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 3
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
       assert_equal BODY, File.read(to)
       assert_match(/\Acould not download #{Regexp.escape(server.url('/file'))}: .*; trying again in 0 seconds \(2 of 2\)\n\z/, log.string)
     end

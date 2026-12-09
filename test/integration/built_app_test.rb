@@ -14,7 +14,6 @@ require "digest"
 require "json"
 require "open3"
 require "io/console"
-require "pty"
 require "timeout"
 require "stringio"
 
@@ -1843,7 +1842,10 @@ class BuiltAppTest < Minitest::Test
     nil
   end
 
+  # PTY is in no Ruby for Windows, so it loads here, where only the tests
+  # that skip on Windows get this far.
   def terminal_report(command, mode, ready:, keys:)
+    require "pty"
     Dir.mktmpdir do |dir|
       log = File.join(dir, "log")
       locale = (@platform.os == "darwin") ? "en_US.UTF-8" : "C.UTF-8"

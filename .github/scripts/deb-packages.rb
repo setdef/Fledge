@@ -10,8 +10,9 @@
 #
 # Each file comes from the pool of PLATFORM's archive, which serves a
 # build for a while after a newer one replaces it, or else from the
-# copy the set keeps (kept), which serves every build the distribution
-# has published.
+# copy the set keeps, which serves every build the distribution has
+# published: at a file's name below +kept+ (Launchpad's), or at its pool
+# path below +kept-pool+ (snapshot.debian.org's dated archive).
 # Exits nonzero, printing nothing on standard output, when neither serves
 # a file. It runs the computer's own Ruby, as .github/scripts/ruby-archive.sh
 # does before any Ruby of Fledge's is set up.
@@ -28,7 +29,8 @@ cache = DownloadCache.new
 begin
   paths = set.fetch("packages").fetch(platform).map do |path, sha256|
     name = File.basename(path)
-    cache.fetch("#{archive}/#{path}", sha256, mirrors: ["#{set.fetch('kept')}/#{name}"])
+    kept = set.key?("kept") ? "#{set.fetch('kept')}/#{name}" : "#{set.fetch('kept-pool')}/#{path}"
+    cache.fetch("#{archive}/#{path}", sha256, mirrors: [kept])
     File.join(sha256, name)
   end
 rescue Fledge::Error => e

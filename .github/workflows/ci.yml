@@ -792,11 +792,10 @@ jobs:
       # (issue 307, requirement 30), so apt installs the package from its
       # file alone, after the files of desktop-file-utils and
       # shared-mime-info that the checks of the desktop entry and the MIME
-      # database need, which runtime/sources.yml pins for an image and the
-      # runner downloads first (.github/scripts/deb-packages.rb, issue
-      # 343). Debian has no such files yet, and its check says what it
-      # lacks. They only read the scripts, the package, and the
-      # download cache, so they leave nothing of root's in the checkout.
+      # database need, which runtime/sources.yml pins for each image and
+      # the runner downloads first (.github/scripts/deb-packages.rb, issue
+      # 343). They only read the scripts, the package, and the download
+      # cache, so they leave nothing of root's in the checkout.
       - name: Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (${{ matrix.platform }})
         if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
         env:
@@ -817,7 +816,7 @@ jobs:
               /scripts/deliver-deb.sh "delivered/Hello Window-$PLATFORM.deb" ${tools[@]+"${tools[@]}"}
             echo "::endgroup::"
           }
-          install_deb "$DEBIAN_TRIXIE_SLIM"
+          install_deb "$DEBIAN_TRIXIE_SLIM" debian-trixie-desktop-tools
           install_deb "$UBUNTU_NOBLE" ubuntu-noble-desktop-tools
 
       - if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'

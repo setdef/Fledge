@@ -17,7 +17,7 @@ class WorkflowInstallersTest < Minitest::Test
     run = due("deb-install").map { |step| step["run"].to_s }.join("\n")
 
     assert_includes run, "deliver-deb.sh"
-    assert_includes run, 'install_deb "$DEBIAN_TRIXIE_SLIM"'
+    assert_includes run, 'install_deb "$DEBIAN_TRIXIE_SLIM" debian-trixie-desktop-tools'
     assert_includes run, 'install_deb "$UBUNTU_NOBLE" ubuntu-noble-desktop-tools'
   end
 
@@ -32,7 +32,22 @@ class WorkflowInstallersTest < Minitest::Test
 
     assert_includes run, "deb-packages.rb"
     assert_includes run, "/cache/fledge/downloads:ro"
-    assert sets.key?("ubuntu-noble-desktop-tools")
+    { "ubuntu-noble-desktop-tools" => "kept", "debian-trixie-desktop-tools" => "kept-pool" }.each do |name, kept|
+      set = sets.fetch(name)
+
+      assert_match(%r{\Ahttps://}, set.fetch(kept), name)
+      { "x86_64-linux" => "amd64", "aarch64-linux" => "arm64" }.each do |platform, architecture|
+        packages = set.fetch("packages").fetch(platform)
+
+        assert_includes packages.keys.map { |path| File.basename(path).split("_").first }, "shared-mime-info", name
+        assert_includes packages.keys.map { |path| File.basename(path).split("_").first }, "desktop-file-utils", name
+        packages.each do |path, sha256|
+          assert_match(%r{\Apool/main/[\w+.-]+/[\w+.-]+/[\w+.~-]+_[\w+.~-]+_#{architecture}\.deb\z}, path)
+          assert_match(/\A\h{64}\z/, sha256, path)
+        end
+        assert_match(%r{\Ahttps://}, set.fetch("archives").fetch(platform))
+      end
+    end
   end
 
   # No automated check reaches the internet (issue 307, requirement 30):

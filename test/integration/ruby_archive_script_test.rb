@@ -7,6 +7,7 @@
 # does not run.
 
 require_relative "../test_helper"
+require "bundler"
 require "open3"
 require "yaml"
 require "tmpdir"
@@ -39,7 +40,9 @@ class RubyArchiveScriptTest < Minitest::Test
 
   def build(**environment)
     env = { "PATH" => "#{@bin}:#{ENV.fetch('PATH')}", "FAKE_CONTAINER_LOG" => @log, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
-    out, status = Open3.capture2e(env.merge(environment), "bash", SCRIPT, platform)
+    # The script runs the runner's own Ruby, which under this suite's
+    # bundle exec would load json before Bundler's setup does.
+    out, status = Bundler.with_unbundled_env { Open3.capture2e(env.merge(environment), "bash", SCRIPT, platform) }
     assert status.success?, out
     File.read(@log)
   end

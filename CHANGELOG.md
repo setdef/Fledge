@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- manylinux_2_28 2026.12.09-1, from 2026.12.08-1.
+
 ### Fixed
 
 - `fledge --help`, and the usage a usage error prints, work under a locale that is not UTF-8 (`LANG=C`, say); they stopped with `invalid byte sequence in US-ASCII`.

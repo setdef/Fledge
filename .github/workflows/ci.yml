@@ -208,7 +208,7 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            mise: ruby usage rust http:cmake http:ccache
+            mise: ruby conda:autoconf conda:automake conda:yaml conda:ruby usage rust http:cmake http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -274,7 +274,11 @@ jobs:
       # RubyInstaller's head build, which Fledge runs on there, with the
       # MSYS2 that compiles gems for it, which fledge build finds as
       # RubyInstaller does (MSYS2_PATH, which mise sets, first). On macOS
-      # and Linux, mise compiles Ruby's master (ruby-dev).
+      # and Linux, mise compiles Ruby's master (ruby-dev). On macOS the
+      # conda tools mise.toml's ruby depends on are named beside it, since
+      # mise installs only the tools named, and refuses a ruby whose
+      # depends are not installed; on Linux mise.toml's os leaves them out,
+      # and mise refuses to install a tool named for a system it excludes.
       # There PATH holds the tools' own folders, not mise's shims, so that
       # ruby.exe is RubyInstaller's. An idle leg needs only Ruby, to hand on
       # its runtimes.
@@ -289,7 +293,7 @@ jobs:
         with:
           cache: false
           version: 2026.10.11
-          install_args: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
+          install_args: ${{ steps.plan.outputs.works != 'true' && (matrix.system == 'macOS' && 'ruby conda:autoconf conda:automake conda:yaml conda:ruby' || 'ruby') || matrix.mise }}
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
 

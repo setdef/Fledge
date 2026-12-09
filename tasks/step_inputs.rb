@@ -101,6 +101,8 @@ class StepInputs
     lib/fledge/config/file_association.rb
     test/fixtures/windowed_app/**/*
     .github/scripts/deliver-deb.sh
+    .github/scripts/deb-packages.rb
+    tasks/download_cache.rb
   ].freeze
 
   # What writes and signs test/fixtures/windowed_app's MSIX packages, and

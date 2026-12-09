@@ -17,7 +17,22 @@ class WorkflowInstallersTest < Minitest::Test
     run = due("deb-install").map { |step| step["run"].to_s }.join("\n")
 
     assert_includes run, "deliver-deb.sh"
-    assert_includes run, '"$DEBIAN_TRIXIE_SLIM" "$UBUNTU_NOBLE"'
+    assert_includes run, 'install_deb "$DEBIAN_TRIXIE_SLIM"'
+    assert_includes run, 'install_deb "$UBUNTU_NOBLE" ubuntu-noble-desktop-tools'
+  end
+
+  # The checks of the desktop entry and the MIME database need
+  # desktop-file-utils and shared-mime-info, which neither image has
+  # (issue 343): the runner downloads the files runtime/sources.yml pins
+  # for the image, and the container, which has no network, reads them
+  # from the download cache and installs them first.
+  def test_the_tools_of_the_desktop_checks_come_from_pinned_files_in_the_download_cache
+    run = due("deb-install").map { |step| step["run"].to_s }.find { |text| text.include?("deliver-deb.sh") }
+    sets = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
+
+    assert_includes run, "deb-packages.rb"
+    assert_includes run, "/cache/fledge/downloads:ro"
+    assert sets.key?("ubuntu-noble-desktop-tools")
   end
 
   # No automated check reaches the internet (issue 307, requirement 30):

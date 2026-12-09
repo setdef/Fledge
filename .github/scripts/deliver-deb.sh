@@ -4,33 +4,38 @@
 # .deb fledge build wrote for test/fixtures/windowed_app, installed with apt as
 # root on a computer that has never seen Ruby, run, and removed.
 #
-#   deliver-deb.sh DEB
+#   deliver-deb.sh DEB [TOOL...]
 #
-# DEB is "Hello Window-PLATFORM.deb". dpkg-deb must read the fields the
-# build gave it, for this computer's architecture; apt must install it
-# from the file alone, with no network, resolving its dependency on a
-# new enough glibc from what the computer has; the desktop entry, the
-# app's definition of its file type, and the icons must be where
-# desktops look; the program must run from /usr/lib/PACKAGE, as the
-# desktop entry's Exec has it, as root and as an ordinary user, with a
-# PATH that holds no Ruby and in a hostile Ruby environment, and write
-# its report and exit with the status it is given; and removing the
-# package must leave nothing of it behind.
+# DEB is "Hello Window-PLATFORM.deb". Each TOOL is the path, below the
+# download cache (/cache/fledge/downloads), of a package file that
+# runtime/sources.yml pins for this image, as .github/scripts/deb-packages.rb
+# lists them: desktop-file-utils, shared-mime-info, and what they need
+# that the image lacks. dpkg-deb must read the fields the
+# build gave it, for this computer's architecture; apt must install the
+# TOOLs and then the .deb from files alone, with no network, resolving
+# the .deb's dependency on a new enough glibc from what the computer
+# has; the desktop entry, the app's definition of its file type, and the
+# icons must be where desktops look; with the TOOLs, desktop-file-validate
+# must accept the desktop entry, dpkg's trigger must have
+# update-desktop-database list the app for application/x-hellowindow,
+# and shared-mime-info's trigger must teach the MIME database
+# *.hellowindow as that type, and forget it once the package is removed;
+# the program must run from /usr/lib/PACKAGE, as the desktop entry's
+# Exec has it, as root and as an ordinary user, with a PATH that holds no
+# Ruby and in a hostile Ruby environment, and write its report and exit
+# with the status it is given; and removing the package must leave
+# nothing of it behind.
 #
-# No automated check of Fledge's reaches the internet, so this one
-# installs nothing but the package, and a fresh Debian or Ubuntu image
-# lacks desktop-file-utils and shared-mime-info. So it no longer checks
-# what it checked with them: that desktop-file-validate accepts the
-# desktop entry, that dpkg's trigger has update-desktop-database list
-# the app for application/x-hellowindow, and that shared-mime-info's
-# trigger teaches the MIME database *.hellowindow as that type, and
-# forgets it once the package is removed.
+# No automated check of Fledge's reaches the internet, and a fresh Debian
+# or Ubuntu image lacks desktop-file-utils and shared-mime-info. Given
+# no TOOLs, the check says so, and names what it did not check.
 #
 # This is POSIX sh on purpose: nothing here may need Ruby.
 
 set -eu
 
 deb=$1
+shift
 name="Hello Window"
 identifier=com.setdef.fledge.HelloWindow
 package=com.setdef.fledge.hellowindow
@@ -61,6 +66,44 @@ expect Description "$(dpkg-deb --field "$deb" Description)" "Says hello from a w
  .
  It opens no window: given a path, it writes a report there."
 
+# The tools the desktop entry and the MIME database are checked with:
+# each file must be the one whose SHA-256 names its folder, and apt
+# installs them all at once from the files, with no package index, so
+# that it takes nothing but them.
+tools=no
+if [ "$#" -gt 0 ]; then
+  cache=/cache/fledge/downloads
+  count=$#
+  while [ "$count" -gt 0 ]; do
+    file=$1
+    shift
+    echo "${file%%/*}  $cache/$file" | sha256sum --strict --quiet -c - || fail "$file is not the file its folder's SHA-256 names"
+    set -- "$@" "$cache/$file"
+    count=$((count - 1))
+  done
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$@" >/dev/null || fail "apt could not install the tools"
+  command -v desktop-file-validate >/dev/null 2>&1 || fail "the tools hold no desktop-file-validate"
+  command -v update-mime-database >/dev/null 2>&1 || fail "the tools hold no update-mime-database"
+  tools=yes
+  echo "ok: apt installed desktop-file-utils and shared-mime-info from files"
+else
+  echo "::warning::Delivery (.deb): this image has no desktop-file-utils and no shared-mime-info, and the check was given no files of them, so desktop-file-validate, mimeinfo.cache, and the MIME database were not checked" >&2
+fi
+
+# The database a desktop finds a file's MIME type in, by the file's name,
+# which update-mime-database compiles from /usr/share/mime/packages:
+# shared-mime-info's dpkg trigger runs it when a package adds a file
+# there or removes one. Before the app is installed, no definition names
+# the extension the app's own files have.
+globs=/usr/share/mime/globs2
+if [ "$tools" = yes ]; then
+  [ -f "$globs" ] || fail "there is no $globs, which shared-mime-info compiles"
+  if grep -qF ':*.hellowindow' "$globs"; then
+    fail "$globs names *.hellowindow before the package is installed"
+  fi
+  echo "ok: before the package, the MIME database knows no *.hellowindow file"
+fi
+
 if dpkg -s "$package" >/dev/null 2>&1; then
   fail "$package is installed before the test begins"
 fi
@@ -76,6 +119,15 @@ expect "the program's owner" "$(stat -c %U:%G "$program")" root:root
 grep -q "^This app was built with Fledge" "$lib/notices/NOTICES.txt" || fail "the app has no notices"
 [ -f "$desktop" ] || fail "there is no $desktop"
 [ ! -e "$lib/$identifier.desktop" ] || fail "the desktop entry is in the app's folder as well"
+if [ "$tools" = yes ]; then
+  desktop-file-validate "$desktop" || fail "desktop-file-validate rejects $desktop"
+  echo "ok: desktop-file-validate accepts the desktop entry"
+  # dpkg's trigger runs update-desktop-database, which reads the MIME
+  # types of every desktop entry into the cache desktops look a file's
+  # apps up in.
+  grep -q "^application/x-hellowindow=.*$identifier.desktop" /usr/share/applications/mimeinfo.cache || fail "mimeinfo.cache does not name $identifier.desktop for application/x-hellowindow"
+  echo "ok: update-desktop-database lists the app for application/x-hellowindow"
+fi
 expect Name "$(sed -n 's/^Name=//p' "$desktop")" "$name"
 expect Comment "$(sed -n 's/^Comment=//p' "$desktop")" "Says hello from a window"
 expect Exec "$(sed -n 's/^Exec=//p' "$desktop")" "\"$program\" %F"
@@ -84,6 +136,12 @@ mime="/usr/share/mime/packages/$identifier.xml"
 [ -f "$mime" ] || fail "there is no $mime, the app's definition of its file type"
 grep -qF '<glob pattern="*.hellowindow"/>' "$mime" || fail "$mime does not give *.hellowindow its type"
 echo "ok: $mime defines *.hellowindow"
+if [ "$tools" = yes ]; then
+  grep -qx '[0-9]*:application/x-hellowindow:\*\.hellowindow' "$globs" || fail "$globs does not give *.hellowindow the type application/x-hellowindow"
+  grep -qF '<comment>Hello Window report</comment>' /usr/share/mime/application/x-hellowindow.xml ||
+    fail "the MIME database does not call application/x-hellowindow Hello Window report"
+  echo "ok: the MIME database knows a *.hellowindow file as application/x-hellowindow, a Hello Window report"
+fi
 expect Icon "$(sed -n 's/^Icon=//p' "$desktop")" "$identifier"
 expect Terminal "$(sed -n 's/^Terminal=//p' "$desktop")" false
 doc="/usr/share/doc/$package"
@@ -160,6 +218,12 @@ fi
 for left in "$lib" "$desktop" "$doc" "$mime" $icons; do
   [ ! -e "$left" ] || fail "removing the package left $left behind"
 done
+if [ "$tools" = yes ]; then
+  [ ! -e /usr/share/mime/application/x-hellowindow.xml ] || fail "removing the package left the MIME database's x-hellowindow.xml behind"
+  if grep -qF ':*.hellowindow' "$globs"; then
+    fail "$globs still names *.hellowindow once the package is removed"
+  fi
+fi
 [ -z "$(dpkg --audit)" ] || fail "dpkg --audit has something to say: $(dpkg --audit)"
 echo "ok: removing the package left nothing of it behind"
 

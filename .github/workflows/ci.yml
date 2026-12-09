@@ -790,8 +790,13 @@ jobs:
       # the package leaves nothing of it (.github/scripts/deliver-deb.sh).
       # The containers have no network, as no check reaches the internet
       # (issue 307, requirement 30), so apt installs the package from its
-      # file alone. They only read the scripts and the package, so they
-      # leave nothing of root's in the checkout.
+      # file alone, after the files of desktop-file-utils and
+      # shared-mime-info that the checks of the desktop entry and the MIME
+      # database need, which runtime/sources.yml pins for an image and the
+      # runner downloads first (.github/scripts/deb-packages.rb, issue
+      # 343). Debian has no such files yet, and its check says what it
+      # lacks. They only read the scripts, the package, and the
+      # download cache, so they leave nothing of root's in the checkout.
       - name: Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (${{ matrix.platform }})
         if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
         env:
@@ -799,12 +804,21 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: |
           bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/deb" test/fixtures/windowed_app
-          for image in "$DEBIAN_TRIXIE_SLIM" "$UBUNTU_NOBLE"; do
-            echo "::group::$image"
-            docker run --rm --network none -v "$GITHUB_WORKSPACE/.github/scripts:/scripts:ro" -v "$RUNNER_TEMP/deb:/delivered:ro" -w / "$image" \
-              /scripts/deliver-deb.sh "delivered/Hello Window-$PLATFORM.deb"
+          mkdir -p "$HOME/.cache/fledge/downloads"
+          # install_deb IMAGE [SET]: SET names the files of the tools for IMAGE.
+          install_deb() {
+            local tools=()
+            if [ -n "${2:-}" ]; then
+              mapfile -t tools < <(bundle exec ruby .github/scripts/deb-packages.rb "$2" "$PLATFORM")
+            fi
+            echo "::group::$1"
+            docker run --rm --network none -v "$GITHUB_WORKSPACE/.github/scripts:/scripts:ro" -v "$RUNNER_TEMP/deb:/delivered:ro" \
+              -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads:ro" -w / "$1" \
+              /scripts/deliver-deb.sh "delivered/Hello Window-$PLATFORM.deb" ${tools[@]+"${tools[@]}"}
             echo "::endgroup::"
-          done
+          }
+          install_deb "$DEBIAN_TRIXIE_SLIM"
+          install_deb "$UBUNTU_NOBLE" ubuntu-noble-desktop-tools
 
       - if: steps.plan.outputs[format('deb-install-{0}', matrix.platform)] == 'true'
         name: Record that windowed_app's .deb installed with apt (${{ matrix.platform }})

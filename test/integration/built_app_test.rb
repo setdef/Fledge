@@ -13,6 +13,9 @@ require_relative "../../tasks/runtime_builder/system_certificates"
 require "digest"
 require "json"
 require "open3"
+require "io/console"
+require "pty"
+require "timeout"
 require "stringio"
 
 # test/fixtures/hello and test/fixtures/my_cool_app, built by fledge build from a
@@ -1305,6 +1308,31 @@ class BuiltAppTest < Minitest::Test
     assert_equal reference_run, built_run
   end
 
+  # A pseudo-terminal is the terminal here, as on a person's computer: the
+  # test is the person at its keyboard.
+  def test_raw_mode_through_io_console_reads_one_key_without_enter_as_under_ruby
+    skip "Windows has no PTY to give the app" if @platform.windows?
+
+    built_run, reference_run = both_in_a_terminal("key", ready: /ready\n/, keys: "x")
+
+    assert_equal ["ready\nkey \"x\"\r\n", "echo true false\necho after true\nat_exit NilClass -\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
+  def test_reline_reads_a_line_from_the_terminal_as_under_ruby
+    skip "Windows has no PTY to give the app" if @platform.windows?
+
+    # Reline writes cursor movements around the line, which depend on the
+    # timing of the terminal's answers, so the comparison is of the line
+    # the program read and what it logged.
+    built_run, reference_run = both_in_a_terminal("line", ready: /prompt> /, keys: "hello\r").map do |shown, log|
+      [shown[/line ".*"/], log]
+    end
+
+    assert_equal [%(line "hello"), "at_exit NilClass -\n"], reference_run
+    assert_equal reference_run, built_run
+  end
+
   def test_the_app_starts_a_child_reads_its_output_and_waits_for_its_status
     built_run, reference_run = both_ways("child", "7")
 
@@ -1780,6 +1808,57 @@ class BuiltAppTest < Minitest::Test
         feeding.join
         [out, error.read.sub(/\A.*?main\.rb/, "main.rb"), ended_as(waiter.value), File.read(log)]
       end
+    end
+  end
+
+  # What test/fixtures/cli_tool does in MODE on a terminal, built and as
+  # ruby main.rb, each as [what the terminal showed, log]: once the
+  # terminal shows +ready+, the keys are typed.
+  def both_in_a_terminal(mode, ready:, keys:)
+    [[cli_tool], [RbConfig.ruby, File.join(CLI_TOOL, "main.rb")]].map do |command|
+      terminal_report(command, mode, ready:, keys:)
+    end
+  end
+
+  # What +terminal+ shows, read until it matches +pattern+, for half a
+  # minute at most.
+  def shown_until(terminal, pattern)
+    text = +""
+    Timeout.timeout(30) { text << terminal.readpartial(4096) until text.match?(pattern) }
+    text
+  end
+
+  # Appends to +text+ all that +terminal+ shows until its program ends,
+  # which a terminal reports as an error on Linux and macOS.
+  def drain(terminal, text)
+    loop { text << terminal.readpartial(4096) }
+  rescue Errno::EIO, EOFError
+    text
+  end
+
+  # Ends +pid+ if it is still running, as a test that gave up on it must.
+  def stop(pid)
+    Process.kill("KILL", pid)
+  rescue Errno::ESRCH
+    nil
+  end
+
+  def terminal_report(command, mode, ready:, keys:)
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, "log")
+      locale = (@platform.os == "darwin") ? "en_US.UTF-8" : "C.UTF-8"
+      env = ENV.keys.grep(/\A(?:RUBY|GEM_|GEMRC|BUNDLE_|BUNDLER_)/).to_h { |name| [name, nil] }
+        .merge("HOME" => dir, "TERM" => "xterm", "LC_ALL" => locale, "PATH" => "/usr/bin:/bin")
+      shown = +""
+      PTY.spawn(env, [command.first, command.first], *command.drop(1), mode, log) do |terminal, keyboard, pid|
+        terminal.winsize = [24, 80]
+        shown << shown_until(terminal, ready)
+        keyboard.write(keys)
+        Timeout.timeout(30) { drain(terminal, shown) }
+      ensure
+        stop(pid)
+      end
+      [shown, File.read(log)]
     end
   end
 

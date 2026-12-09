@@ -19,6 +19,11 @@
 #   error    raises an error nothing rescues
 #   wait     records "ready", then sleeps until something ends it, and
 #            records what ended it from an ensure clause
+#   key      puts the terminal in raw mode through io/console, reads one key
+#            without the Enter key, restores the terminal, and records
+#            whether the terminal echoed before, during, and after, and
+#            writes "ready" once it is in raw mode
+#   line     reads a line from the terminal with reline's line editor
 #   child    starts a Ruby child that writes a line and exits with status
 #            ARGUMENT, reads its output, and waits for its status
 require "open3"
@@ -53,6 +58,18 @@ when "wait"
   ensure
     log.puts "ensure ran (#{$!.class}: #{$!&.message})"
   end
+when "key"
+  require "io/console"
+  before = $stdin.echo?
+  key = $stdin.raw do |terminal|
+    puts "ready"
+    terminal.getch.tap { log.puts "echo #{before} #{terminal.echo?}" }
+  end
+  puts "key #{key.inspect}"
+  log.puts "echo after #{$stdin.echo?}"
+when "line"
+  require "reline"
+  puts "line #{Reline.readline('prompt> ').inspect}"
 when "child"
   output, status = Open3.capture2(RbConfig.ruby, "-e", "puts 'child ran'; exit #{Integer(argument)}")
   puts "child said #{output.strip.inspect} and ended with #{status.exitstatus}"

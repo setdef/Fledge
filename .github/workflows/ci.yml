@@ -482,14 +482,19 @@ jobs:
       # image, with its compiler, linker, and patchelf, so that what the
       # builder compiles needs no newer glibc than the image's 2.28; on
       # macOS with the pinned Xcode; on Windows in the MSYS2
-      # runtime/sources.yml pins, which the builder unpacks.
+      # runtime/sources.yml pins, which the builder unpacks. On glibc Linux,
+      # the platform's copyleft runtime (ADR 108) after it, which unpacks the
+      # Ruby the first build kept (RuntimeBuilder.released).
       - name: Build the ${{ matrix.platform }} runtime
         if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
         run: |
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
           case "$PLATFORM" in
-            *-linux) .github/scripts/glibc-runtime.sh "$PLATFORM" ;;
+            *-linux)
+              .github/scripts/glibc-runtime.sh "$PLATFORM"
+              .github/scripts/glibc-runtime.sh "$PLATFORM" copyleft
+              ;;
             *) ruby tasks/runtime_builder.rb "$PLATFORM" ;;
           esac
 

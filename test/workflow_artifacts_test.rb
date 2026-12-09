@@ -28,14 +28,15 @@ class WorkflowArtifactsTest < Minitest::Test
   # A runtime build leaves the record of its key beside its archive
   # (RuntimeBuilder#key_path), which the build reuses and no release
   # publishes. The upload's patterns take, of each platform's work folder,
-  # exactly the files a release publishes for it.
+  # exactly the files a release publishes for it, its copyleft runtime's
+  # among them where it has one (RuntimeBuilder.released).
   def test_a_runtime_upload_takes_the_releases_files_of_its_platform_and_not_its_key_record
     named = uploads("ci.yml").select { |upload| upload.fetch("name").start_with?("runtime-") }
 
     [*Fledge::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |platform|
-      builder = RuntimeBuilder.new(platform: RuntimeBuilder.platform(platform))
-      published = builder.assets.values
-      folder = [*published, File.basename(builder.key_path)]
+      builders = RuntimeBuilder.released(platform)
+      published = builders.flat_map { |builder| builder.assets.values }
+      folder = [*published, *builders.map { |builder| File.basename(builder.key_path) }]
 
       named.each do |upload|
         include, exclude = upload.fetch("path").gsub(/\${{ (?:matrix|inputs)\.platform }}/, platform).lines(chomp: true).partition { |line| !line.start_with?("!") }

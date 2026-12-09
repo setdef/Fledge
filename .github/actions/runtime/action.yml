@@ -3,7 +3,9 @@
 # have not changed since (tasks/ci_plan.rb), the one the run that built
 # them uploaded, which is downloaded into tmp/runtime first. Either way
 # the run's other legs, its tests, and the release's files take it from
-# this run. A runtime built here is recorded as passed.
+# this run. A runtime built here is recorded as passed. A glibc
+# Linux platform's copyleft runtime (ADR 108) travels in the same artifact,
+# built and taken with its default runtime (RuntimeBuilder.released).
 
 name: Give the run a runtime
 description: Uploads a platform's runtime, built in this run or taken from the run that built it.
@@ -51,6 +53,10 @@ runs:
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}.spdx.json
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-NOTICES.txt
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-lgpl-sources.tar.gz
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-copyleft.tar.gz
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-copyleft.spdx.json
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-copyleft-NOTICES.txt
+          tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-copyleft-lgpl-sources.tar.gz
         if-no-files-found: error
         retention-days: 90
 

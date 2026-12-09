@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `fledge ios project` writes the project of an app whose gems build only a library that their Ruby opens by its path, such as sassc's libsass, and no extension of Ruby's, where it failed with Apple's `libtool` printing its usage.
 - A Mac app whose program starts AppKit's run loop finishes launching when it is opened with a document, by a double-click or `open -a`; it waited for an event that never came, and its application delegate never heard that it had finished launching.
+- `fledge build` refuses a path in `fledge.kdl` that holds a NUL character (`\u{0}`), such as `icon "art\u{0}icon"` or `program "bin\u{0}cli"`, and names the node, where it stopped with a Ruby `ArgumentError`.
 
 - An app leaves `.bundle`, `vendor/bundle`, and `vendor/cache` out of a gem from git, or from a folder outside the project, as it leaves them out of the project; 0.18.0 shipped the installed bundle, the cached gems, and the Bundler settings that a developer's `bundle install --path vendor/bundle` or `bundle cache` left in such a gem's folder.
 

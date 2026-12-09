@@ -30,7 +30,7 @@ class RubyArchiveScriptTest < Minitest::Test
   end
 
   # The package files the script would download before the image starts,
-  # as .github/scripts/ubuntu-packages.rb lists them, without the
+  # as .github/scripts/deb-packages.rb lists them, without the
   # network: a ruby on PATH that answers for that script and runs the
   # real Ruby for anything else.
   PACKAGES = ["#{'a' * 64}/make_4.3-4.1build1_amd64.deb", "#{'b' * 64}/libc6_2.35-0ubuntu3.19_amd64.deb"].freeze
@@ -39,7 +39,7 @@ class RubyArchiveScriptTest < Minitest::Test
     File.write(File.join(@bin, "ruby"), <<~SH)
       #!/bin/sh
       case "$1" in
-        */ubuntu-packages.rb) [ "$2" = "#{platform}" ] && printf '%s\\n' #{PACKAGES.join(' ')} ;;
+        */deb-packages.rb) [ "$2" = ubuntu-jammy-packages ] && [ "$3" = "#{platform}" ] && printf '%s\\n' #{PACKAGES.join(' ')} ;;
         *) exec "#{RbConfig.ruby}" "$@" ;;
       esac
     SH

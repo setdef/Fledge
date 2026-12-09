@@ -902,6 +902,45 @@ class MobileParityTest < Minitest::Test
     end
   end
 
+  # A MobileParity whose reference Ruby's report of an app's facts is
+  # +reference+, so that no reference Ruby runs.
+  class Referenced < MobileParity
+    def initialize(reference, out:)
+      super(target: "arm64-ios-simulator", work: Dir.tmpdir, out:)
+      @reference = reference
+    end
+
+    private def reference_facts(_app) = @reference
+  end
+
+  # What a phone logs of an app's report: its lines of standard output,
+  # and the host's line with its status.
+  def facts_logged(app, facts)
+    json = JSON.generate(facts)
+    lines = ["FLEDGE-PARITY #{json}", self.class.digest_line(json)]
+    MobileParity::Logged.new(entries: [*lines, "#{app.name} exited with status 0"], output: lines)
+  end
+
+  # The time zone app prints facts and no path, so a phone's report of it
+  # is compared as it is with the same app's under bundle exec ruby
+  # main.rb, with none of the probe's environment: a phone that answers
+  # one instant differently fails the check, and says which fact.
+  def test_a_phones_time_zone_facts_are_compared_as_they_are_with_the_references
+    app = MobileParity.apps("ios").find(&:facts)
+    facts = { "Asia/Tokyo" => ["1: 32400 JST false 1970-01-01 09:00:01 +0900 JST"], "zonedata's version" => "1.0.0" }
+    out = StringIO.new
+
+    assert Referenced.new(facts, out:).check(app, facts_logged(app, facts), "an iPhone")
+    assert_includes out.string, "TimeZones on arm64-ios-simulator (an iPhone) with bundle exec ruby main.rb on #{Fledge::Platform.local}: 0 justified, 0 unjustified"
+
+    out.truncate(0)
+    other = facts.merge("Asia/Tokyo" => ["1: 0 UTC false 1970-01-01 00:00:01 +0000 UTC"])
+
+    refute Referenced.new(facts, out:).check(app, facts_logged(app, other), "an iPad")
+    assert_includes out.string, "1 unjustified"
+    assert_includes out.string, "Asia/Tokyo"
+  end
+
   # What the probe's host logs of its environment, and a report whole
   # and cut short, as the log's entries hold them.
   PROBE_HOST = ["FLEDGE-ENVIRON PATH=/system/bin", "FLEDGE-ENVIRON HOME=/data/user/0/com.setdef.fledge.Parity/files"].freeze

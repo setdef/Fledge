@@ -34,6 +34,16 @@ class MobileParityProjectsTest < Minitest::Test
 
         assert_equal({ app => File.join(dir, "dist", "MyApp-android") }, projects)
         assert_path_exists File.join(dir, "cache"), "the gem was downloaded"
+        host = File.join(projects.fetch(app), MobileParity::Environment::HOSTS.fetch("android").first)
+
+        assert_includes File.read(host), MobileParity::Environment::LINE, "the probe's host logs its environment"
+
+        facts = MobileParity::App.new(path: root, name: "MyApp", identifier: "com.example.MyApp", prints: nil, facts: true)
+        project = MobileParity.projects("android", runtimes: File.join(dir, "runtimes"), out: File.join(dir, "facts"), apps: [facts],
+          env: { "XDG_CACHE_HOME" => File.join(dir, "cache") }).fetch(facts)
+
+        refute_includes File.read(File.join(project, MobileParity::Environment::HOSTS.fetch("android").first)), MobileParity::Environment::LINE,
+          "an app whose facts are compared has no environment to compare"
       ensure
         server.stop
       end

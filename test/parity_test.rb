@@ -475,4 +475,24 @@ class ParityTest < Minitest::Test
 
     assert_equal ["bundler-#{Bundler::VERSION}.gem", Bundler::VERSION], [File.basename(path), Gem::Package.new(path).spec.version.to_s]
   end
+
+  # The mobile check asks a Parity that no desktop check has run for the
+  # reference Ruby, so it unpacks the runtime's, once.
+  def test_a_parity_no_check_has_run_unpacks_the_reference_ruby_when_asked_for_it
+    platform = Fledge::Platform.local
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "runtime", "root", "bin"))
+      File.write(File.join(dir, "runtime", "root", "bin", platform.executable("ruby")), "")
+      archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
+      FileUtils.mkdir_p(File.dirname(archive))
+      system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "runtime"), "root", chdir: File.dirname(archive), exception: true)
+      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new)
+
+      ruby = parity.reference_ruby
+
+      assert ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby"))), ruby
+      FileUtils.rm_rf(File.join(dir, "work"))
+      assert_equal ruby, parity.reference_ruby, "unpacked once"
+    end
+  end
 end

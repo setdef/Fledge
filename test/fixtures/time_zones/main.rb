@@ -7,7 +7,9 @@
 #
 # It prints, as the parity probe does, "FLEDGE-PARITY " and a JSON object
 # of facts, then a line of the object's SHA-256. tasks/parity.rb builds
-# this app and runs it against bundle exec ruby main.rb.
+# this app and runs it against bundle exec ruby main.rb, and
+# tasks/mobile_parity.rb runs it on each phone, against the desktop's
+# bundle exec ruby main.rb.
 #
 # It uses nothing but Ruby's standard library and zonedata.
 

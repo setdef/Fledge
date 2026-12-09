@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Each release includes `fledge-VERSION-licensing.md`, the page that lists what ships inside an app built with that release and what its licenses ask of you, written from the runtimes the release includes.
+- `docs/reference/fledge-kdl.schema.kdl`, the schema of `fledge.kdl` in KDL Schema 1.0.0, which a tool can check a project's `fledge.kdl` against.
 
 ### Changed
 

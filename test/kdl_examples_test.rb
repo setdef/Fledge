@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/kdl_schema"
 require "open3"
 
 # The docs' examples of fledge.kdl are KDL 2 that fledge reads: each
-# fenced kdl block in a page parses, and names at its top only nodes
-# Fledge::Config knows. A block may be a part of a file, so the rules
-# between nodes, such as that installers need a windowed app, are the
-# reference's to state and Fledge::Config's tests to check.
+# fenced kdl block in a page parses, and conforms to the schema of
+# fledge.kdl, docs/reference/fledge-kdl.schema.kdl. A block may be a part
+# of a file, so the rules between nodes, such as that installers need a
+# windowed app, which the schema can't state, are the reference's to state
+# and Fledge::Config's tests to check.
 class KdlExamplesTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -29,13 +31,13 @@ class KdlExamplesTest < Minitest::Test
   def test_every_kdl_example_in_the_docs_is_a_fledge_kdl_fledge_reads
     found = blocks
     assert_operator found.size, :>, 20, "the reference alone has more examples than this"
+    schema = KdlSchema::Schema.load
     Dir.mktmpdir do |dir|
       path = File.join(dir, "fledge.kdl")
       found.each do |page, line, text|
         File.write(path, text)
-        nodes = Fledge::Config::Document.read(path)
-        unknown = nodes.list.map(&:name) - Fledge::Config::NODES
-        assert_empty unknown, "#{page}:#{line}"
+        Fledge::Config::Document.read(path)
+        assert_empty schema.faults(text), "#{page}:#{line}"
       rescue Fledge::Error => e
         flunk "#{page}:#{line}: #{e.message}"
       end

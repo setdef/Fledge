@@ -1,0 +1,425 @@
+// The schema of fledge.kdl, in KDL Schema 1.0.0
+// (https://github.com/kdl-org/kdl/blob/main/SCHEMA-SPEC.md).
+//
+// It gives the shape of each node fledge build reads: the nodes each level
+// holds, how many of each, their values and properties, and the text each
+// value takes. fledge-kdl.md describes the same file for people, with the
+// rules between nodes that a schema can't state, such as that installers
+// are for a windowed app.
+//
+// How to read it:
+// - A node, value, or property the schema doesn't list is refused: a node
+//   with no value node takes no values, one with no prop node takes no
+//   properties, and one with no children node takes no nodes in braces.
+// - A value node with no min or max takes any number of values.
+// - Where a value or property has several patterns, it matches each of them.
+//   A pattern matches anywhere in the text unless ^ or $ anchors it, which
+//   mean the start and the end of the text. The patterns use only what
+//   ECMAScript's and Ruby's regular expressions read alike.
+// - fledge refuses a type annotation on any node or value, so every node,
+//   value, and property here has tag { pattern "(?!)" }, a pattern no tag
+//   matches.
+
+document {
+    info {
+        title "fledge.kdl" lang=en
+        description "How a Ruby app that Fledge builds presents itself, read by fledge build" lang=en
+        link "https://github.com/setdef/Fledge/blob/trunk/docs/reference/fledge-kdl.md" rel=documentation
+        license "Creative Commons Attribution 4.0 International" spdx=CC-BY-4.0 {
+            link "https://creativecommons.org/licenses/by/4.0/"
+        }
+    }
+
+    node name description="The app's name" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[^/\\:*?"<>|\x00-\x1f]*$"# #"[^. ]$"# #"^(?!([Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])(\.|$))"#
+        }
+    }
+    node version description="The app's version, quoted, which RubyGems reads and which begins with a number" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[0-9]+(\.[0-9a-zA-Z]+)*(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?[\t\n\v\f\r ]*$"#
+        }
+    }
+    node kind description="Whether the program runs in a terminal or opens windows" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            enum console windowed
+        }
+    }
+    node identifier description="The reverse-DNS name each system knows the app by" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[A-Za-z0-9][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$"#
+            max-length 128
+        }
+    }
+    node icon description="The icon files' path from the project's root, without an extension" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"# #"^[^\x00]*$"# #"^(?![^\x00]*\.([Pp][Nn][Gg]|[Ii][Cc][Nn][Ss]|[Ii][Cc][Oo])$)"#
+        }
+    }
+    node publisher description="Who publishes the app" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"#
+        }
+    }
+    node copyright description="The app's copyright notice" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"#
+        }
+    }
+    node description description="One line that says what the app does" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"# #"^[^\n\r]*$"#
+        }
+    }
+    node long-description description="More about the app, in paragraphs" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"#
+        }
+    }
+    node homepage description="The app's web page, an http or https URL" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^https?://[^\t\n\v\f\r <>"]+$"#
+        }
+    }
+    node license-file description="A UTF-8 file in the project that holds the app's license" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+        }
+    }
+    node installers description="The installers a windowed app gets; writing the node again adds to the list" {
+        tag { pattern "(?!)"; }
+        value {
+            type string
+            tag { pattern "(?!)"; }
+            enum dmg nsis appimage deb msix
+        }
+    }
+    node program description="One of several programs the app folder ships" {
+        tag { pattern "(?!)"; }
+        value description="The program's file, from the project's root" {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+        }
+        prop name description="The program's name" {
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[^/\\:*?"<>|\x00-\x1f]*$"# #"[^. ]$"# #"^(?!([Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])(\.|$))"#
+        }
+        prop kind description="Whether the program runs in a terminal or opens windows" {
+            type string
+            tag { pattern "(?!)"; }
+            enum console windowed
+        }
+        prop identifier description="The program's reverse-DNS identifier" {
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[A-Za-z0-9][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$"#
+            max-length 128
+        }
+        prop icon description="The program's icon files' path, without an extension" {
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"# #"^[^\x00]*$"# #"^(?![^\x00]*\.([Pp][Nn][Gg]|[Ii][Cc][Nn][Ss]|[Ii][Cc][Oo])$)"#
+        }
+    }
+    node file-association description="One kind of file or folder a windowed app opens" {
+        tag { pattern "(?!)"; }
+        value description="What a person calls these documents" {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"#
+        }
+        prop role description="viewer, for an app that reads them, or editor, for one that writes them too" {
+            type string
+            tag { pattern "(?!)"; }
+            enum viewer editor
+        }
+        prop folders description="Whether the entry opens folders and lists no files" {
+            type boolean
+            tag { pattern "(?!)"; }
+        }
+        prop defines-type description="Whether the files are of a type the app defines" {
+            type boolean
+            tag { pattern "(?!)"; }
+        }
+        children {
+            node extensions description="The files' extensions, without the dot" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9][A-Za-z0-9_+-]*$"#
+                }
+            }
+            node mime-types description="The files' MIME types" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9][A-Za-z0-9!^_.+-]*/[A-Za-z0-9][A-Za-z0-9!^_.+-]*$"#
+                }
+            }
+            node content-types description="The files' uniform type identifiers on macOS" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$"#
+                }
+            }
+        }
+    }
+    node macos description="What a build for macOS writes in place of what it derives, and the libraries the app carries" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node build description="The build number, CFBundleVersion" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[0-9]+(\.[0-9]+){0,2}$"#
+                }
+            }
+            node carried-libraries description="The libraries from the building computer that the app carries" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9_+-][A-Za-z0-9._+-]*\.dylib$"#
+                }
+            }
+        }
+    }
+    node linux description="What a build for Linux needs to know of the computers the app goes to" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node system-libraries description="The libraries the gems load from the Linux distribution" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9_+-][A-Za-z0-9._+-]*\.so(\.[0-9]+)*$"#
+                }
+            }
+            node system-typelibs description="The GObject introspection data the gems load from the distribution" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z_][A-Za-z0-9_]*-[0-9]+\.[0-9]+$"#
+                }
+            }
+            node deb-depends description="The packages a .deb depends on, each a Debian Policy relationship" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^(?![a-z0-9+.-]*\.so(\.[0-9]+)*(?![a-z0-9+.-]))[a-z0-9][a-z0-9+.-]+(:[a-z][a-z0-9-]*)?( ?\((<<|<=|=|>=|>>) ?[0-9][A-Za-z0-9.+:~-]*\))?( ?\| ?(?![a-z0-9+.-]*\.so(\.[0-9]+)*(?![a-z0-9+.-]))[a-z0-9][a-z0-9+.-]+(:[a-z][a-z0-9-]*)?( ?\((<<|<=|=|>=|>>) ?[0-9][A-Za-z0-9.+:~-]*\))?)*$"#
+                }
+            }
+            node deb-changelog description="The app's changelog, a file in the project" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+                }
+            }
+        }
+    }
+    node windows description="The package identity of an MSIX package, and how the app comes by the Visual C++ runtime" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node visual-c-runtime description="local, copied from this computer, or central, the Visual C++ Redistributable" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    enum local central
+                }
+            }
+            node msix description="The package identity an msix installer needs" {
+                max 1
+                tag { pattern "(?!)"; }
+                value description="fledge build reads none of the node's values" {
+                    tag { pattern "(?!)"; }
+                }
+                prop name description="The package's name" {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9.-]{3,50}$"#
+                }
+                prop publisher description="The package's publisher, a distinguished name" {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z][A-Za-z0-9.]*=[^\t\n\v\f\r ]"#
+                    max-length 8192
+                }
+                prop allow-unsigned description="Whether an unsigned package carries the attribute Add-AppxPackage -AllowUnsigned needs" {
+                    type boolean
+                    tag { pattern "(?!)"; }
+                }
+                children {
+                    node dependency description="A framework package the app's package depends on" {
+                        tag { pattern "(?!)"; }
+                        value description="The name in the dependency package's Identity" {
+                            min 1
+                            max 1
+                            type string
+                            tag { pattern "(?!)"; }
+                            pattern #"^[A-Za-z0-9.-]{3,50}$"#
+                        }
+                        prop publisher description="The publisher in the dependency package's Identity" {
+                            required #true
+                            type string
+                            tag { pattern "(?!)"; }
+                            pattern #"^[A-Za-z][A-Za-z0-9.]*=[^\t\n\v\f\r ]"#
+                            max-length 8192
+                        }
+                        prop min-version description="The oldest version of the package that serves" {
+                            required #true
+                            type string
+                            tag { pattern "(?!)"; }
+                            pattern #"^(0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])(\.(0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])){3}$"#
+                        }
+                    }
+                }
+            }
+        }
+    }
+    node ios description="What fledge ios project lays over the Xcode project it writes" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node host description="A folder in the project whose files fledge copies over the project" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+                }
+            }
+        }
+    }
+    node android description="What fledge android project lays over the Gradle project it writes" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node host description="A folder in the project whose files fledge copies over the project" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+                }
+            }
+            node host-libraries description="The native libraries the host adds through its Gradle dependencies" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^lib[A-Za-z0-9_+,=.-]*\.so$"#
+                }
+            }
+        }
+    }
+    node build-tools description="Whether the app carries the tools fledge build --from runs" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type boolean
+            tag { pattern "(?!)"; }
+        }
+    }
+}

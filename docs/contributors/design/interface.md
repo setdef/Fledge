@@ -24,7 +24,8 @@ Each description is written in one place:
 | what `fledge --help` prints | the header comment of `exe/fledge`, between the `####` and `###` lines | yes, as text: `CLI#help` prints it, and `CLI#usage` its `SYNOPSIS` section |
 | the command line, as a Usage spec | `fledge.usage.kdl` | no: people read it, and `usage` renders it, lints it, and makes completions from it; `rake usage:lint` lints it in the gate, and the contract test holds it to the parsers |
 | what the configuration file accepts | `Config` and its value classes | yes |
-| the configuration file, for developers | `fledge-kdl.md` | no; `test/kdl_examples_test.rb` fails when one of its examples, or another page's, is not KDL 2 or names a node `Config` does not know |
+| the configuration file, as a schema | `fledge-kdl.schema.kdl` | no: tools read it, and `test/fledge_kdl_schema_test.rb` holds it to what `fledge build` takes and to `fledge-kdl.md` (see [The schema](#the-schema)) |
+| the configuration file, for developers | `fledge-kdl.md` | no; `test/kdl_examples_test.rb` fails when one of its examples, or another page's, is not KDL 2 or doesn't conform to the schema |
 
 `fledge --help` prints the help header as it is written, so a change to the command line the code runs changes the header in the same commit; `test/cli_test.rb` checks that the header lists every platform, its archive, and each exit status.
 
@@ -33,15 +34,31 @@ Two tests hold the Usage spec to the code, with `usage` 7.4.1, which `mise.toml`
 - `test/integration/command_line_contract_test.rb` makes command lines from the spec: each command bare and with a word too many, each flag in each spelling, with a value and without one, repeated, out of place, and attached to its word, the flags of the other commands, the front of each name, and the spec's examples. It asks `usage explain` what each line binds, asks `CLI` in this process what the parsers read, and fails when they differ on whether the line is accepted, which command it runs, or what a flag or the PATH binds to. A refusal's wording is not compared. A change to the spec adds lines with no change to the test. The test fails where `usage` is not installed, since a skip would take a system out of what the tests cover, and `ci.yml`'s test jobs install it. `Exceptions` in `test/support/command_line_contract.rb` lists the kinds of line that differ on purpose, each with its reason, and the test fails when one no longer differs.
 - `test/command_line_exit_codes_test.rb` compares the spec's `exit_code` nodes with what `CLI` returns, which `usage explain` cannot show.
 
-Nothing checks `exe/fledge`'s help header against the spec, or `fledge-kdl.md` against `Config`, so a change to either interface changes them by hand. To add a flag to `fledge build`:
+Nothing checks `exe/fledge`'s help header against the spec, so a change to the command line changes it by hand. To add a flag to `fledge build`:
 
 1. Parse it in `CLI::Build::Options`, with a test, and use it in `CLI::Build`.
 2. Describe it in the help header of `exe/fledge`, so that `fledge --help` shows it.
 3. Declare it in `fledge.usage.kdl`, under `cmd "build"`, and run `rake usage:lint`. The contract test fails until the spec and the parser agree, and `bin/check` runs the lint when a change touches the spec.
 
-A new configuration entry goes the same way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test, then its entry in `fledge-kdl.md`.
+A new configuration entry goes the same way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test; its definition in `fledge-kdl.schema.kdl`; and its entry in `fledge-kdl.md`, with an example. The schema test fails until the three agree.
 
-No schema describes the file. A KDL Schema document would be read by no editor or tool that a developer runs, and the JSON Schema that described `fledge.yml` described YAML, which an editor's language server checked; for KDL, the strict reading, which names the node, is the check, and the reference is the description.
+### The schema
+
+`fledge-kdl.schema.kdl` is the one machine-readable definition of what `fledge.kdl` takes, in KDL Schema 1.0.0, written by hand. `Config` doesn't read it: `fledge build` reads the file with `Config`, as before, and `test/fledge_kdl_schema_test.rb` holds the schema to `Config` and to the reference:
+
+- **To what `fledge build` takes.** `FledgeKdlContract` (`test/support/fledge_kdl_contract.rb`) makes documents from the reference's examples: each example as it is, then, once for each part the schema defines, the first example that has it changed in that part: a node dropped, doubled, renamed, or annotated, a value or property dropped, added, or replaced by strings at the edges of the rules (`PROBES`, `EDGES`, and the example's value bent at either end). `KdlSchema` (`test/support/kdl_schema.rb`) judges each against the schema, and `Fledge::App.at` judges it in a project made for the case, since `App` checks the app's and the programs' names after `Config` reads them. The test fails when they differ, except for the kinds in `KNOWN`, each a rule between nodes or a fact about the project that KDL Schema can't state, and it fails when a kind in `KNOWN` no longer differs. A commit that makes `Config` take or refuse a value the schema doesn't fails the test, so it changes the schema too.
+- **To `fledge-kdl.md`.** Every node and property of the schema is in one of the reference's examples, every name under a top-level node (a node, a property, a choice of value) is a code span or a heading in that node's section, or its row of the Identity table, and every name a table there lists in its first column is in the schema.
+
+`KdlSchema` reads only the part of KDL Schema the schema uses, and refuses any other schema node, so a constraint added to the schema is never ignored by the test. Where KDL Schema 1.0.0 leaves a reading open, it reads as the schema's header says: a node definition with no `value`, `prop`, or `children` node takes none, a value matches each of its patterns, and a pattern is ECMAScript's, unanchored, so the patterns use only what Ruby and ECMAScript read alike (`KdlSchema::Pattern` refuses `.`, `\s`, `\w`, `\b`, and flags). A type annotation, which `Config::Document` refuses everywhere, is refused in the schema by `tag { pattern "(?!)" }` on every node, value, and property.
+
+The options weighed:
+
+- **A schema written by hand, held to `Config` by generated cases,** chosen: the schema is the definition a tool reads, and the cases find the differences that a reading of two descriptions by eye misses. It costs a schema reader in the tests, some 200 lines, since no maintained KDL Schema validator exists for Ruby (`kdl` 2.2.0 has none), and about 3 seconds of the unit tests for some 3,600 cases.
+- **A schema generated from `Config`'s constants, with a test that the file is current:** `Config`'s rules are in its code, such as `Gem::Version.correct?` and `strip`, and not in data it could write out, so a generator would restate every rule by hand anyway, and a test that the file matches the generator's output proves nothing about what `fledge build` takes.
+- **`Config` reading the schema to check the file:** the messages that name the node and say what to write are `Config`'s, the rules between nodes stay in code either way, and `fledge build` would load and interpret a schema on every build for checks it makes already.
+- **A comparison of the schema with a list of valid and invalid documents written by hand:** the list covers what its writer thought of, and the cases made from the schema change every part it defines.
+
+Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: what a build checks later, such as an icon's files, a name that matches a file of the runtime's, or Android's stricter identifier, depends on the project, the platform, or the runtime, and no schema of the file can state it.
 
 ## The pieces
 

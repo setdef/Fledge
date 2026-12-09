@@ -581,4 +581,5 @@ unwatched:
 # revert. The watch holds the pin back from that release, and from no
 # other, so a newer release moves it and clears the hold. The list is last
 # in this file, which the watch writes whole.
-reverted: {}
+reverted:
+  agp: {version: "9.5.3", run: "https://github.com/setdef/Fledge/actions/runs/48241335581", revert: "153b205eb2d13124c342b79b5c28b64aa3165ac3"}

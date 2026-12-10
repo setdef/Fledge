@@ -405,7 +405,7 @@ alpine-packages:
 # package than the set's, apt refuses to install the set's older file,
 # and the build fails until the set moves too.
 ubuntu-jammy-packages:
-  version: "2026-12-09"
+  version: "2026-12-10"
   archives:
     x86_64-linux: https://archive.ubuntu.com/ubuntu
     aarch64-linux: https://ports.ubuntu.com/ubuntu-ports
@@ -470,7 +470,7 @@ ubuntu-jammy-packages:
       pool/main/o/openldap/libldap-2.5-0_2.5.20+dfsg-0ubuntu0.22.04.1_amd64.deb: a3ee4ac116a2c50c9ddfe9de91c0781a50704244771474334340cdce02f5cd4f
       pool/main/o/openssl/libssl3_3.0.2-0ubuntu1.31_amd64.deb: b8ace115e360edf9e1da646a5a3c8f5fa8f721b9db613081a81634039b7a868e
       pool/main/o/openssl/openssl_3.0.2-0ubuntu1.31_amd64.deb: a833058740a12e395c710be0f04a208149829eebcff5505455001880701a4eac
-      pool/main/p/patch/patch_2.7.6-7build2_amd64.deb: e39822d3f8633220093c0353e9aa92caba541e282aef9214fa85e2f107a4b397
+      pool/main/p/patch/patch_2.7.6-7ubuntu0.22.04.1_amd64.deb: 1e22dea9a821947c4af1ca13b6aa0504d670f3c892f25cc7164975d17644962b
       pool/main/p/perl/libperl5.34_5.34.0-3ubuntu1.11_amd64.deb: 8179a4441e11d976e3c6a9f1394cef6083238f61fc39ed1319da1064fa2082aa
       pool/main/p/perl/perl-base_5.34.0-3ubuntu1.11_amd64.deb: 04471c58e3cd9160e732f70027859f1fc22f2bbebe43fa836173cdf1be7c0946
       pool/main/p/perl/perl-modules-5.34_5.34.0-3ubuntu1.11_all.deb: edf199bae05f48a4a41cf939520f6e616a4d12c6191b154c4ed12ef2281b18bd
@@ -540,7 +540,7 @@ ubuntu-jammy-packages:
       pool/main/o/openldap/libldap-2.5-0_2.5.20+dfsg-0ubuntu0.22.04.1_arm64.deb: 305ec2bf85ad8e8a6309b1a48e601f172503a267ca90d511ccbb098cdf009d6b
       pool/main/o/openssl/libssl3_3.0.2-0ubuntu1.31_arm64.deb: 2d22fbeab7d42b8d1b380359d861f0fb5041978e1756c6fe3a2345c2b1c34b51
       pool/main/o/openssl/openssl_3.0.2-0ubuntu1.31_arm64.deb: 20d68835ca1315333510bcedfc1f3b0fe3217b3df81818f0dda7f8ad4e83ecf5
-      pool/main/p/patch/patch_2.7.6-7build2_arm64.deb: 3a2e1141508445a00dde34e3993a3d9c5a9e9552cbeb483328f6a729aff7eca3
+      pool/main/p/patch/patch_2.7.6-7ubuntu0.22.04.1_arm64.deb: 3610e1de98623fedd68ca9e0f3a1b5fec6de79df43337ec11b2a113a8365d80e
       pool/main/p/perl/libperl5.34_5.34.0-3ubuntu1.11_arm64.deb: c02c0aadf67d231ebda0d9701104f7b2fb3f00850efe3238b0f6d548fa7fde9c
       pool/main/p/perl/perl-base_5.34.0-3ubuntu1.11_arm64.deb: b7c8b2e83ed208e302b30862b3114ba2b1b74dc0b637b580041f5c4425aa67fc
       pool/main/p/perl/perl-modules-5.34_5.34.0-3ubuntu1.11_all.deb: edf199bae05f48a4a41cf939520f6e616a4d12c6191b154c4ed12ef2281b18bd

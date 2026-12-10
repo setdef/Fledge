@@ -10,6 +10,7 @@ require_relative "../support/stand_in_notary"
 require_relative "../support/test_authority"
 require_relative "../support/weave"
 require_relative "../../tasks/runtime_builder/system_certificates"
+require "bundler"
 require "digest"
 require "json"
 require "open3"
@@ -40,6 +41,7 @@ class BuiltAppTest < Minitest::Test
   MY_COOL_APP = File.expand_path("../../test/fixtures/my_cool_app", __dir__)
   WINDOWED_APP = File.expand_path("../../test/fixtures/windowed_app", __dir__)
   PROGRAMS = File.expand_path("../../test/fixtures/programs", __dir__)
+  LIBRARY_BY_NAME = File.expand_path("../fixtures/library_by_name", __dir__)
   PROBE = File.expand_path("../fixtures/parity", __dir__)
   CONSOLE = File.expand_path("../fixtures/console", __dir__)
   CLI_TOOL = File.expand_path("../fixtures/cli_tool", __dir__)
@@ -1010,6 +1012,49 @@ class BuiltAppTest < Minitest::Test
     out, err, status = run_app({}, build_and_unpack(dir, WovenProject.write(dir), name: "Weave Probe"))
 
     assert_equal ["weft: twice 3 is 6\nwarp: knot 3 is 7\n", "", 0], [out, err, status.exitstatus]
+  end
+
+  # A gem's Ruby opens a library the computer provides by the name its
+  # system gives it, through Fiddle, as ruby-vips opens libvips through
+  # FFI, and no compiled file of the app lists the library
+  # (test/fixtures/library_by_name): zlib's libz.so.1 on Linux and
+  # libz.1.dylib on macOS, and ntdll.dll on Windows. The built app opens
+  # it and calls its CRC-32, and writes what ruby main.rb writes.
+  def test_a_gem_that_opens_a_library_by_its_name_finds_it_in_the_built_app
+    Dir.mktmpdir do |dir|
+      reference = File.join(dir, "reference.txt")
+      Bundler.with_unbundled_env do
+        out, status = Open3.capture2e(RbConfig.ruby, "-I", File.join(LIBRARY_BY_NAME, "gems", "crc_by_name", "lib"), File.join(LIBRARY_BY_NAME, "main.rb"), reference)
+        assert_predicate status, :success?, out
+      end
+      name = { "linux" => "libz.so.1", "darwin" => "libz.1.dylib", "windows" => "ntdll.dll" }.fetch(@platform.os)
+      line = "crc_by_name opened #{name}: crc32(\"hello\") is 3610a686\n"
+      assert_equal line, File.read(reference), "the premise: ruby main.rb opens the library by that name"
+
+      launcher = build_and_unpack(dir, LIBRARY_BY_NAME, name: "Library By Name")
+      launcher = File.join(File.dirname(launcher), "Library By Name.app", "Contents", "MacOS", "Library By Name") if @platform.os == "darwin"
+      report = File.join(dir, "report.txt")
+      out, err, status = run_app({ "HOME" => dir }, launcher, report, chdir: dir)
+
+      assert_equal ["", "", 0], [out, err, status.exitstatus]
+      assert_equal line, File.read(report)
+    end
+  end
+
+  # test/fixtures/library_by_name's fledge.kdl lists, in linux's
+  # deb-depends, the package that provides the library its gem opens by
+  # its name. The Depends of the .deb the build writes holds that package
+  # beside the glibc the build recorded.
+  def test_a_deb_depends_on_the_package_that_provides_a_library_a_gem_opens_by_its_name
+    skip "only Linux has a .deb" unless @platform.os == "linux" && Fledge::Deb::ARCHITECTURES.key?(@platform.name)
+
+    Dir.mktmpdir do |dir|
+      deb = File.expand_path(build_printed(dir, LIBRARY_BY_NAME).fetch(1), Dir.pwd)
+      depends, status = Open3.capture2e("dpkg-deb", "--show", "--showformat", "${Depends}", deb)
+      assert_predicate status, :success?, depends
+
+      assert_match(/\Alibc6 \(>= 2\.\d+\), zlib1g\z/, depends)
+    end
   end
 
   # On Windows, a DLL of Microsoft's Visual C++ runtime that the app's

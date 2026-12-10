@@ -1,0 +1,24 @@
+PATH
+  remote: gems/crc_by_name
+  specs:
+    crc_by_name (1.0.0)
+
+GEM
+  remote: https://gems.fledge.invalid/
+  specs:
+    fiddle (1.1.8)
+
+PLATFORMS
+  ruby
+
+DEPENDENCIES
+  crc_by_name!
+  fiddle (= 1.1.8)
+
+CHECKSUMS
+  bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
+  crc_by_name (1.0.0)
+  fiddle (1.1.8) sha256=7fa8ee3627271497f3add5503acdbc3f40b32f610fc1cf49634f083ef3f32eee
+
+BUNDLED WITH
+  4.0.20

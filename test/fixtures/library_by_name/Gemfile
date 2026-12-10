@@ -1,0 +1,10 @@
+# frozen_string_literal: true
+
+# crc_by_name, a path gem written for Fledge's tests, and fiddle, which
+# Ruby bundles and every runtime carries, so fledge build ships none of
+# its own, and no server serves it: no name server answers for this
+# source's host.
+source "https://gems.fledge.invalid"
+
+gem "crc_by_name", path: "gems/crc_by_name"
+gem "fiddle", "1.1.8"

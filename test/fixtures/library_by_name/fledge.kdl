@@ -1,0 +1,15 @@
+// An app whose gem opens a library of the computer's by its name while
+// it runs, through Fiddle, as ruby-vips opens libvips through FFI: no
+// compiled file of the app lists the library as needed, so fledge build
+// cannot find it, and a .deb depends on its package only because
+// deb-depends lists it. It is windowed so that it has a .deb, and so
+// that on Windows it has no console: given a path, main.rb writes there.
+name "Library By Name"
+kind windowed
+identifier "com.setdef.fledge.LibraryByName"
+version "1.0.0"
+publisher setdef
+installers deb
+linux {
+    deb-depends "zlib1g"
+}

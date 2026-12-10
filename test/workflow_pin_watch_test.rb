@@ -54,7 +54,7 @@ class WorkflowPinWatchTest < Minitest::Test
   # contents alone: no move changes a workflow (test/pin_move_test.rb).
   def test_the_token_comes_from_the_app_cut_uses_and_may_only_write_contents
     mint = step("push", "push-token")
-    cut = YAML.safe_load_file(File.join(WORKFLOWS, "cut.yml"), aliases: true).dig("jobs", "cut", "steps").find { |s| s["id"] == "tag-token" }
+    cut = YAML.safe_load_file(File.join(WORKFLOWS, "cut.yml"), aliases: true).dig("jobs", "tag", "steps").find { |s| s["id"] == "tag-token" }
 
     assert_equal cut.fetch("uses"), mint.fetch("uses")
     assert_equal cut.dig("with", "app-id"), mint.dig("with", "app-id")

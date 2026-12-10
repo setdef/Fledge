@@ -4,38 +4,29 @@
 # by a person, for a release that Cutter's release job in ci.yml didn't
 # publish: it tags the commit, and release.yml publishes what that run
 # built. Cutter's next run on trunk records the release in CHANGELOG.md.
-# Each stage runs as a step of one job, so that a token can be minted just
-# before the push.
+# Two of cut.yml's jobs run a stage each, and the job between them tags
+# with scripts of its own, so that no process holds the token of the
+# GitHub App that pushes the tag while code from the repository runs.
 #
 #   .github/scripts/release-cut.sh check COMMIT
-#   .github/scripts/release-cut.sh tag
+#   .github/scripts/release-cut.sh wait COMMIT VERSION
 #
 # check: COMMIT must be on trunk, its run of ci.yml must have passed on
 # every job, and its tree must state a version that no tag holds yet, as
-# Cutter's version commit makes it. tag: tags COMMIT with that version and
-# pushes the tag, which starts release.yml by itself, and waits for that
-# run, writing the version to GITHUB_OUTPUT.
+# Cutter's version commit makes it. It writes commit and version to
+# GITHUB_OUTPUT, for the job that tags. wait: waits for the run of
+# release.yml that the push of v$VERSION started on COMMIT, and fails
+# unless that run passes.
 #
-# What the stages share is in tmp/release-cut.env. The tag is pushed with
-# RELEASE_PUSH_TOKEN, a token of the GitHub App whose pushes start the
-# workflows they should; a push with the run's own token starts none.
-# GH_TOKEN is the token gh uses.
+# GH_TOKEN is the token gh uses, the run's own.
 set -euo pipefail
 
-stage=${1:?usage: release-cut.sh check COMMIT | tag}
+stage=${1:?usage: release-cut.sh check COMMIT | wait COMMIT VERSION}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 server=${GITHUB_SERVER_URL:-https://github.com}
 repository=${GITHUB_REPOSITORY:-setdef/Fledge}
-state=tmp/release-cut.env
-bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
 
 say() { echo "$*" | tee -a "$summary"; }
-
-mkdir -p tmp
-touch "$state"
-# shellcheck source=/dev/null
-. "$state"
-save() { echo "$1=$2" >>"$state"; }
 
 case "$stage" in
 check)
@@ -51,17 +42,17 @@ check)
     echo "::error::v$version is tagged already"
     exit 1
   fi
-  save commit "$commit"
-  save version "$version"
+  {
+    echo "commit=$commit"
+    echo "version=$version"
+  } >>"${GITHUB_OUTPUT:-/dev/null}"
   say "Would release $commit as v$version, proven by $server/$repository/actions/runs/$run."
   ;;
 
-tag)
-  : "${RELEASE_PUSH_TOKEN:?RELEASE_PUSH_TOKEN is not set}"
-  git "${bot[@]}" tag --annotate "v$version" --message "v$version" "$commit"
-  # The push starts release.yml on the tag by itself, as an App's pushes
-  # do, so no second run is started.
-  git push --quiet "https://x-access-token:${RELEASE_PUSH_TOKEN}@${server#https://}/$repository" "refs/tags/v$version"
+wait)
+  commit=${2:?usage: release-cut.sh wait COMMIT VERSION}
+  version=${3:?usage: release-cut.sh wait COMMIT VERSION}
+  mkdir -p tmp
   run=
   for _ in $(seq 60); do
     run=$(gh run list --workflow release.yml --event push --commit "$commit" --json databaseId --jq '.[0].databaseId // empty')
@@ -77,7 +68,6 @@ tag)
     echo "::error::release.yml on v$version did not pass: $server/$repository/actions/runs/$run"
     exit 1
   fi
-  echo "version=$version" >>"${GITHUB_OUTPUT:-/dev/null}"
   say "Released v$version from $commit."
   ;;
 

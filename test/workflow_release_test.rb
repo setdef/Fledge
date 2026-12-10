@@ -93,7 +93,7 @@ class WorkflowReleaseTest < Minitest::Test
     release = jobs.fetch("release")
 
     assert_equal "${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}", release.dig("with", "app-environment")
-    assert_equal "release", YAML.load_file(File.join(ROOT, ".github/workflows/cut.yml"), aliases: true).dig("jobs", "cut", "environment")
+    assert_equal "release", YAML.load_file(File.join(ROOT, ".github/workflows/cut.yml"), aliases: true).dig("jobs", "tag", "environment")
   end
 
   # A pull request's run would refuse Cutter's jobs for its event.

@@ -132,6 +132,23 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | - | - |
 | `ruby_archive.rb` | builds and publishes a Ruby archive of Fledge's as a pre-release, never overwriting one |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
+| `.github/scripts/release-cut.sh` | the checks of `cut.yml`'s check job, and the wait of its wait job |
+
+### The cut workflow's three jobs
+
+`cut.yml` tags a trunk commit by hand with a token of the release App, because a tag pushed with the run's own token doesn't start a run of `release.yml`. The rule of "Keeping pins current" holds here too ([#393](https://github.com/setdef/Fledge/issues/393)): no process holds that token on a runner where code from the checkout or an upstream runs. So each of the three jobs gets a runner of its own:
+
+- **The check job** runs `release-cut.sh check` after mise has installed Ruby, with the run's own token and in no environment, so a run that only checks doesn't wait for the `release` environment's approval. It hands the commit and version on as job outputs.
+- **The tag job** runs when `publish` is set, in the `release` environment whose secrets include the App's private key, and runs only scripts written in `cut.yml` and actions pinned by SHA. It takes the commit and version from the check, mints the token, and tags and pushes with git alone.
+- **The wait job** has the run's own token and no secret. It runs `release-cut.sh wait`, which waits for the run of `release.yml` that the tag's push started and fails unless that run passes. Its checkout holds that one script, for `gh` to find the repository from.
+
+The token may write contents and workflows. `cut.yml` may tag a commit older than `trunk`'s tip, and Cutter's reference says GitHub refuses a token without the workflows permission a tag at a commit whose workflow files differ from the tip's (`docs/reference/release.md` at the commit `ci.yml` pins Cutter at, in the steps for a release with no tag pushed). That is read from the reference; no tag has been pushed with a token that lacks the permission to see it refused.
+
+#### Traps
+
+- **The tag job's steps stay inline.** A step that runs a script from the checkout, or Ruby, Bundler, `rake`, or mise, puts code from the repository beside the token. `test/workflow_cut_test.rb` fails on one.
+- **The tag job can't confirm that CI passed.** Asking takes Ruby and a file of the repository, which the tag job doesn't run. It fails unless the check's commit is a full SHA, is the commit the run was asked to release, and is on `trunk`, and unless the version is three numbers, so that the version becomes part of a ref name and a URL only in that shape.
+- **A run that tags can fail after the tag exists.** The wait job fails when `release.yml` is red or never starts, and the tag stays: nothing here deletes a tag, and `release.yml` can be run by hand against it.
 
 ## Traps
 

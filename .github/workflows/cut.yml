@@ -14,7 +14,12 @@
 # It pushes the tag with a token of the GitHub App whose pushes start
 # workflows, whose ID is the repository variable RELEASE_APP_ID and whose
 # private key the environment release holds: a tag pushed with the run's
-# own token starts no workflow.
+# own token starts no workflow. No process may hold that token on a runner
+# where code from the checkout or an upstream runs (issue 393): the check
+# job runs the tasks and the tools mise installs, so it hands the commit
+# and version on as job outputs, and the tag job, on a runner of its own,
+# runs only scripts written here and actions pinned by SHA. The wait job
+# doesn't take the App's token.
 
 name: Cut a release
 
@@ -43,23 +48,25 @@ defaults:
     shell: bash
 
 jobs:
-  cut:
-    name: Cut the release
+  # Everything that runs code from the repository or an upstream. It runs
+  # in no environment, so a run that only checks doesn't wait for an
+  # approval and nothing here can read the App's key.
+  check:
+    name: Check the commit
     runs-on: ubuntu-24.04
-    # release.yml's run, with its installed.yml, takes about an hour.
-    timeout-minutes: 120
-    # It holds the App's private key, for the refs a release comes from.
-    environment: release
+    timeout-minutes: 30
     permissions:
       contents: read
-      # Finding the commit's run, and waiting for release.yml's.
+      # Finding the commit's run.
       actions: read
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+      version: ${{ steps.check.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
       COMMIT: ${{ inputs.commit }}
     steps:
-      # No credentials kept: the push names its own token, and the
-      # repository is public to fetch from.
+      # No credentials kept: the repository is public to fetch from.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: trunk
@@ -84,12 +91,70 @@ jobs:
           install: false
 
       - name: Check the commit
+        id: check
         run: .github/scripts/release-cut.sh check "$COMMIT"
 
+  # Tags the commit the check handed on, with a token of the release App,
+  # on a runner where nothing from the checkout or an upstream runs: each
+  # step is a script written here, of git alone, or an action pinned by
+  # SHA. A run that only checks skips it.
+  tag:
+    name: Tag the commit
+    needs: check
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The environment whose secrets include the App's private key.
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.take.outputs.commit }}
+      version: ${{ steps.take.outputs.version }}
+    steps:
+      # trunk with its history, which the commit has to be on. No
+      # credentials kept: git pushes with the token in the URL, and the
+      # repository is public to fetch from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          fetch-depth: 0
+          persist-credentials: false
+
+      # What the check handed on comes from a job that ran code from the
+      # repository, so it becomes part of a ref name and a URL only once it
+      # has the shape of a commit and a version, and is the commit this run
+      # was asked to release, on trunk.
+      - name: Take the commit and version the check handed on
+        id: take
+        env:
+          CHECKED: ${{ needs.check.outputs.commit }}
+          VERSION: ${{ needs.check.outputs.version }}
+          REQUESTED: ${{ inputs.commit }}
+        run: |
+          if ! [[ "$CHECKED" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The check handed on '$CHECKED' and '$VERSION', which are not a commit and a version"
+            exit 1
+          fi
+          if [ "$CHECKED" != "$REQUESTED" ]; then
+            echo "::error::The check handed on $CHECKED, and the run was asked to release $REQUESTED"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$CHECKED" origin/trunk; then
+            echo "::error::$CHECKED is not on trunk"
+            exit 1
+          fi
+          echo "commit=$CHECKED" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       # The App's ID is a number, which this release of the action still
-      # takes as app-id and calls deprecated in favor of client-id.
+      # takes as app-id and calls deprecated in favor of client-id. GitHub
+      # refuses a token without the workflows permission a tag at a commit
+      # whose workflow files differ from trunk's tip (Cutter's
+      # docs/reference/release.md), and the commit may be older than the
+      # tip. The token is scoped to this repository, and the action
+      # revokes it when the job ends.
       - name: Mint a token for the tag's push
-        if: inputs.publish
         id: tag-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -98,9 +163,45 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      # The tag's push starts release.yml, and this waits for that run.
-      - name: Tag the commit and wait for release.yml
-        if: inputs.publish
+      # The tag's push starts release.yml, as an App's pushes do, so no
+      # second run is started.
+      - name: Tag the commit
+        id: push
         env:
-          RELEASE_PUSH_TOKEN: ${{ steps.tag-token.outputs.token }}
-        run: .github/scripts/release-cut.sh tag
+          TAG_TOKEN: ${{ steps.tag-token.outputs.token }}
+          COMMIT: ${{ steps.take.outputs.commit }}
+          VERSION: ${{ steps.take.outputs.version }}
+        run: |
+          bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+          git "${bot[@]}" tag --annotate "v$VERSION" --message "v$VERSION" "$COMMIT"
+          git push --quiet "https://x-access-token:${TAG_TOKEN}@${GITHUB_SERVER_URL#https://}/$GITHUB_REPOSITORY" "refs/tags/v$VERSION"
+          echo "Tagged $COMMIT as v$VERSION." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+  # Waits for the run of release.yml that the tag's push started, which
+  # takes about an hour with its installed.yml. It reads runs and holds no
+  # token of the App.
+  wait:
+    name: Wait for release.yml
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      # Finding release.yml's run, and watching it.
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMMIT: ${{ needs.tag.outputs.commit }}
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps:
+      # The script alone, for gh to find the repository from: nothing
+      # else of the checkout runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          persist-credentials: false
+          sparse-checkout: .github/scripts/release-cut.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Wait for release.yml
+        run: .github/scripts/release-cut.sh wait "$COMMIT" "$VERSION"

@@ -1,12 +1,12 @@
 # Install a console app by hand
 
-A console app installs in two steps: unpack its archive where it is to live, and link its program into a folder on `PATH`. This guide shows both on macOS and Linux, for the people who install an app and for the developer who tells them how.
+A console app installs in two steps: unpack its archive where it is to live, and put its program on `PATH`. On macOS and Linux you link the program into a folder on `PATH`; on Windows you put the app's folder itself on `PATH`. This guide shows both, for the people who install an app and for the developer who tells them how.
 
-The examples install `greet`, the app the [tutorial](../tutorial.md) builds, from the archive `greet-x86_64-linux.tar.gz`. On a Mac the archive is `greet-arm64-darwin.tar.gz`, and the app's folder `greet-arm64-darwin`. A windowed app comes with installers instead: see [Make a windowed app](windowed-app.md).
+The examples install `greet`, the app the [tutorial](../tutorial.md) builds, from the archive `greet-x86_64-linux.tar.gz`. On a Mac the archive is `greet-arm64-darwin.tar.gz`, and the app's folder `greet-arm64-darwin`; on Windows, `greet-x64-mingw-ucrt.zip` and `greet-x64-mingw-ucrt`. A windowed app comes with installers instead: see [Make a windowed app](windowed-app.md).
 
 ## Unpack the app and link its program
 
-Unpack the archive into a folder for programs you install, and link its program into a folder on `PATH`. This guide uses `~/.local/opt` and `~/.local/bin`:
+On macOS and Linux, unpack the archive into a folder for programs you install, and link its program into a folder on `PATH`. This guide uses `~/.local/opt` and `~/.local/bin`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -53,12 +53,93 @@ export PATH="$HOME/.local/bin:$PATH"
 
 Open a new terminal, so that the shell reads the file again.
 
-## Link the program, not the app's folder
+## Install on Windows
 
-Put only the program's link in a folder on `PATH`. The app's `bin` folder holds the runtime's `ruby`, `gem`, and `rake`, among other programs:
+On Windows, the app's folder holds one program, `greet.exe`; the runtime's programs are in its `ruby\bin` folder. So the app's folder itself can go on `PATH`. In PowerShell, unpack the archive, and add the app's folder to your user `PATH`, the one Windows keeps for your account:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+PS> Expand-Archive -LiteralPath greet-x64-mingw-ucrt.zip -DestinationPath "$HOME\.local\opt"
+PS> $app = "$HOME\.local\opt\greet-x64-mingw-ucrt"
+PS> [Environment]::SetEnvironmentVariable("Path", "$app;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+PS> $env:Path = "$app;$env:Path"
+```
+<!-- SPDX-SnippetEnd -->
+
+`Expand-Archive` makes `$HOME\.local\opt` when it doesn't exist. The third command keeps the folder on your user `PATH`, for the terminals you open from then on, and the fourth adds it to the terminal you have open. Run the program by its name:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+PS> greet Ada
+Hello, Ada!
+```
+<!-- SPDX-SnippetEnd -->
 
 > [!WARNING]
-> Never add the app's `bin` folder to `PATH`. It puts the app's `ruby`, `gem`, and `rake` ahead of the ones you use for your work.
+> Never change `PATH` with `setx`. It writes all of `PATH`, the system's folders included, into your user `PATH`, and cuts what passes 1,024 characters, so a long `PATH` loses folders:
+>
+> <!-- SPDX-SnippetBegin -->
+> <!--
+>   SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+>   SPDX-License-Identifier: MIT-0
+> -->
+> ```console
+> > rem Wrong: in cmd.exe, this copies the whole PATH into yours, cut at 1,024 characters.
+> > setx PATH "%USERPROFILE%\.local\opt\greet-x64-mingw-ucrt;%PATH%"
+> ```
+> <!-- SPDX-SnippetEnd -->
+
+### One folder on PATH for several apps
+
+If you install several apps, you can keep one folder on `PATH` for all of them, as `~/.local/bin` is on macOS and Linux, and put a shim in it for each program: a one-line batch file that runs the program with your arguments. Write the shim, and add its folder to your user `PATH` once:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+PS> New-Item -ItemType Directory -Force "$HOME\.local\bin" | Out-Null
+PS> Set-Content "$HOME\.local\bin\greet.cmd" '@"%USERPROFILE%\.local\opt\greet-x64-mingw-ucrt\greet.exe" %*'
+PS> $bin = "$HOME\.local\bin"
+PS> [Environment]::SetEnvironmentVariable("Path", "$bin;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+PS> $env:Path = "$bin;$env:Path"
+PS> greet "Ada Lovelace"
+Hello, Ada Lovelace!
+```
+<!-- SPDX-SnippetEnd -->
+
+cmd.exe reads `%USERPROFILE%` each time it runs the shim, and `%*` stands for every argument you gave `greet`.
+
+> [!WARNING]
+> A batch file that runs a shim without `call` ends when the shim does, and skips the lines after it. Write `call greet Ada` in a batch file. Run from the app's folder on `PATH`, `greet.exe` needs no `call`.
+>
+> <!-- SPDX-SnippetBegin -->
+> <!--
+>   SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+>   SPDX-License-Identifier: MIT-0
+> -->
+> ```bat
+> rem Wrong: the batch file ends with greet, and never prints "Done".
+> greet Ada
+> echo Done
+> ```
+> <!-- SPDX-SnippetEnd -->
+
+## Keep the runtime's programs off PATH
+
+The app's runtime comes with programs such as `ruby`, `gem`, and `rake`. They are in the app's `bin` folder on macOS and Linux, and in its `ruby\bin` folder on Windows.
+
+> [!WARNING]
+> Never add the runtime's folder of programs to `PATH`. It puts the app's `ruby`, `gem`, and `rake` ahead of the ones you use for your work.
 >
 > <!-- SPDX-SnippetBegin -->
 > <!--
@@ -71,7 +152,9 @@ Put only the program's link in a folder on `PATH`. The app's `bin` folder holds 
 > ```
 > <!-- SPDX-SnippetEnd -->
 
-Nor copy the program out of its folder. A copy looks for its runtime beside itself, and fails to start. On Linux, the system can't load a library the app keeps in its `lib` folder:
+## Leave the program in its folder
+
+Don't copy the program out of its folder. A copy looks for its runtime beside itself, and fails to start. On Linux, the system can't load a library the app keeps in its `lib` folder:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -86,7 +169,7 @@ $ /tmp/greet-copy Ada
 ```
 <!-- SPDX-SnippetEnd -->
 
-On macOS, the program says it is incomplete and that its `fledge.cfg` is missing.
+On macOS and Windows, the program says it is incomplete and that its `fledge.cfg` is missing.
 
 ## Update the app
 
@@ -100,6 +183,19 @@ An archive's folder has the same name in every version, so remove the old folder
 ```console
 $ rm -rf ~/.local/opt/greet-x86_64-linux
 $ tar -xzf greet-x86_64-linux.tar.gz -C ~/.local/opt
+```
+<!-- SPDX-SnippetEnd -->
+
+On Windows, `Expand-Archive` refuses to unpack over the old folder's files, so remove the folder there too. Your `PATH`, and a shim, keep working, since the folder's path does not change:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+PS> Remove-Item -Recurse -Force "$HOME\.local\opt\greet-x64-mingw-ucrt"
+PS> Expand-Archive -LiteralPath greet-x64-mingw-ucrt.zip -DestinationPath "$HOME\.local\opt"
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -117,3 +213,20 @@ $ rm ~/.local/bin/greet
 $ rm -rf ~/.local/opt/greet-x86_64-linux
 ```
 <!-- SPDX-SnippetEnd -->
+
+On Windows, delete the app's folder, and take it off your user `PATH`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+PS> $app = "$HOME\.local\opt\greet-x64-mingw-ucrt"
+PS> Remove-Item -Recurse -Force $app
+PS> $path = [Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -ne $app }
+PS> [Environment]::SetEnvironmentVariable("Path", $path -join ";", "User")
+```
+<!-- SPDX-SnippetEnd -->
+
+If you use a shim, leave `PATH` as it is, and delete the shim with the folder: `Remove-Item "$HOME\.local\bin\greet.cmd"`.

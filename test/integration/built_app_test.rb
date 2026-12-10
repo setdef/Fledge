@@ -189,12 +189,7 @@ class BuiltAppTest < Minitest::Test
   # Bundler settings (RUBYOPT's -rbundler/setup, under bundle exec) are
   # left out, as the launcher leaves them out of the built app's.
   def windows_console_runs(dir, console)
-    unset = ENV.keys.grep(/\A(?:RUBY|GEM_|GEMRC|BUNDLE_|BUNDLER_)/i).to_h { |name| [name, nil] }
-    paths = unset.merge(
-      "RUNNER_TEMP" => nil,
-      "TEMP" => dir,
-      "TMP" => dir,
-      "SCRIPT" => DELIVER_CONSOLE_WINDOWS,
+    paths = windows_script_environment(dir).merge(
       "ARCHIVE" => console,
       "WINDOWED" => build_printed(dir, WINDOWED_APP).first,
       "RUBY" => RbConfig.ruby,
@@ -205,7 +200,18 @@ class BuiltAppTest < Minitest::Test
     [
       "& $env:SCRIPT -Archive $env:ARCHIVE -Windowed $env:WINDOWED",
       "& $env:SCRIPT -Reference @($env:RUBY, $env:MAIN) -WindowedReference @($env:RUBYW, $env:WINDOWED_MAIN)",
-    ].map { |script| [paths, "powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; #{script}; if (-not $?) { exit 1 }"] }
+    ].map { |script| [paths, *powershell(script)] }
+  end
+
+  # The environment for deliver-console.ps1: the test's Ruby and Bundler
+  # settings left out, its files in +dir+, and the script's path.
+  def windows_script_environment(dir)
+    unset = ENV.keys.grep(/\A(?:RUBY|GEM_|GEMRC|BUNDLE_|BUNDLER_)/i).to_h { |name| [name, nil] }
+    unset.merge("RUNNER_TEMP" => nil, "TEMP" => dir, "TMP" => dir, "SCRIPT" => DELIVER_CONSOLE_WINDOWS)
+  end
+
+  def powershell(script)
+    ["powershell", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; #{script}; if (-not $?) { exit 1 }"]
   end
 
   # The built HTTPS probe asks a server the test runs, whose certificate an

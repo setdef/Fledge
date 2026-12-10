@@ -111,8 +111,8 @@ ADRs live in [`docs/contributors/adr`](../adr). Each records one decision that i
 - [ADR 001](../adr/001.md): ship an app as a C launcher that embeds CRuby, beside a relocatable Ruby.
 - [ADR 099](../adr/099.md): on a phone, build Ruby from source with Ruby's `configure` and `make`, as an XCFramework and an AAR.
 - [ADR 105](../adr/105.md): on a phone, the app's Ruby drives the platform's widgets from the main thread, with only what Ruby gives every program.
-- [ADR 107](../adr/107.md), proposed: Fledge's CI builds the Ruby in every runtime from pinned source, and with each release Fledge publishes the runtimes CI tested.
 - [ADR 108](../adr/108.md), proposed: the runtime a developer gets by default contains only permissively licensed code, and copyleft components come only in an opt-in variant.
 - [ADR 109](../adr/109.md), proposed: prebuild each platform's runtime in Fledge's CI, publish with each release the runtimes a passing run tested, and check each against that release's `SHA256SUMS`.
+- [ADR 110](../adr/110.md), proposed: a separate project builds CRuby for every platform from pinned source, and Fledge's launchers load the builds it publishes.
 
 Software design that refactoring can change cheaply belongs in these design documents, not in an ADR. Write an ADR only for a decision whose reversal would mean rebuilding a part, such as the shape of a runtime or what an app may call.

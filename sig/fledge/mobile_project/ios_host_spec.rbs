@@ -1,0 +1,18 @@
+module Fledge
+  class MobileProject
+    class IOSHostSpec
+      REPLACE: String
+
+      @spec: Object
+      @fledge: Object
+
+      def initialize: (Object spec, fledge: Object) -> void
+
+      def includes?: () -> bool
+
+      def replaced: () -> Array[String]
+
+      private def replaced_in: (Object spec, Object fledge, Array[String] path) -> Array[String]
+    end
+  end
+end

@@ -28,13 +28,13 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 3. Place the linked extensions and the libraries for FFI, and the registration source that adds each linked extension to Ruby before the program runs.
 4. Write `fledge.cfg` and copy the notices into `fledge`, then the app's entries, the gems, the stubs, and the files the builds left, as on a desktop.
 5. Lay the host folder over the project, fill the marks in the template files, and place the icons.
-6. Finish: on iOS, check that a dynamic Ruby is embedded, and run XcodeGen; on Android, judge every native library's needs and the packaging setting, and refuse the project with every problem at once.
+6. Finish: on iOS, check that a host's `project.yml` keeps Fledge's lists and mappings and that a dynamic Ruby is embedded, and run XcodeGen; on Android, judge every native library's needs and the packaging setting, and refuse the project with every problem at once.
 
 ## A host's files
 
 A framework that starts the app its own way, as SDL's `SDL_RunApp` and `SDLActivity` do, ships a host folder whose files `MobileProject#place_host` copies over the project, each in place of Fledge's at its path (Generation Gap). A host that copied all of a project file kept a copy of how Fledge wires the runtime in, which went stale whenever the runtime changed: Lota 0.8.0's host stopped building so (#164, #186). So the project file a host adds to holds none of Fledge's part. Fledge's part is a file of its own, which the project file names for its tool to bring in, and a host's project file names it the same way:
 
-- **iOS:** `fledge-spec.yml` holds the app's target, and `project.yml` only lists it under XcodeGen's `include`. XcodeGen merges the including spec over the included one as data (`Sources/ProjectSpec/SpecFile.swift`): mappings key by key, lists with the included items first, and a scalar or a `KEY:REPLACE` in place of the included value, without a word. So every value in `fledge-spec.yml` that a host may add to, `OTHER_LDFLAGS` among them, is a list.
+- **iOS:** `fledge-spec.yml` holds the app's target, and `project.yml` only lists it under XcodeGen's `include`. XcodeGen merges the including spec over the included one as data (`Sources/ProjectSpec/SpecFile.swift`): mappings key by key, lists with the included items first, and a scalar or a `KEY:REPLACE` in place of the included value, without a word. So every value in `fledge-spec.yml` that a host may add to, `OTHER_LDFLAGS` among them, is a list, and `IOSHostSpec` refuses a host's `project.yml` that would replace a list or mapping of Fledge's.
 
 `included_files` names Fledge's part, and a host that holds one is refused before anything is written. A host's file that is a whole copy of a template from before still builds, as it did, with its marks filled.
 

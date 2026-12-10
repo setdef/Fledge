@@ -44,6 +44,10 @@ module Fledge
 
       private def check_ruby_embedded: (String project) -> void
 
+      private def check_host_spec: (String project) -> void
+
+      private def load_spec: (String project, String path) -> Object
+
       private def ruby_root: (String project) -> String
 
       private def place_icons: (String project) -> void

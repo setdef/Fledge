@@ -388,7 +388,7 @@ OTHER_LDFLAGS: [-ObjC]
 ```
 <!-- SPDX-SnippetEnd -->
 
-A host must not hold a `fledge-spec.yml` of its own, and fledge refuses one that does.
+fledge refuses a host's `project.yml` that would leave out a list or mapping of fledge's: one that gives a single value, or a key ending in `:REPLACE`, where `fledge-spec.yml` has a list or a mapping. A host must not hold a `fledge-spec.yml` of its own, and fledge refuses one that does.
 
 ## android
 

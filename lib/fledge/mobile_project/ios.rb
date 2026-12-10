@@ -7,6 +7,7 @@ require_relative "../command"
 require_relative "../icon"
 require_relative "../binary"
 require_relative "../mac_bundle"
+require_relative "ios_host_spec"
 require_relative "ios_libraries"
 require_relative "ios_ruby_extensions"
 
@@ -21,7 +22,7 @@ module Fledge
     # <tt>project.yml</tt> that includes it, and XcodeGen writes
     # <tt>NAME.xcodeproj</tt> from them, so Fledge writes no Xcode project
     # file of its own. A host's <tt>project.yml</tt> includes SPEC too,
-    # and holds only what the host adds. Beside it go the runtime's
+    # and holds only what the host adds (IOSHostSpec). Beside it go the runtime's
     # <tt>FledgeRuby.xcframework</tt>, whose slices each hold the Ruby
     # they run, which the project's build phase copies into the app's
     # bundle with ROOT for the SDK it builds for; the host app,
@@ -266,7 +267,7 @@ module Fledge
       # does (<tt>embed: false</tt>): the app would stop as it starts,
       # since iOS's loader would find no FledgeRuby in it.
       private def check_ruby_embedded(project)
-        spec = YAML.safe_load_file(File.join(project, "project.yml"))
+        spec = load_spec(project, "project.yml")
         targets = spec.is_a?(Hash) ? spec["targets"] : nil
         listed = targets.is_a?(Hash) ? targets.values : [] # : Array[Object]
         dependencies = listed.flat_map do |target|
@@ -290,8 +291,34 @@ module Fledge
         FileUtils.cp(icon.png(Icon::IOS, "ios"), File.join(project, ASSETS, "AppIcon.appiconset", "AppIcon.png"))
       end
 
+      # Raises Fledge::Error when +project+'s <tt>project.yml</tt>
+      # includes SPEC and gives a list or mapping of SPEC's as another
+      # kind of value, or with <tt>:REPLACE</tt>, which XcodeGen would
+      # take in place of Fledge's (IOSHostSpec).
+      private def check_host_spec(project)
+        spec = IOSHostSpec.new(load_spec(project, "project.yml"), fledge: load_spec(project, SPEC))
+        replaced = spec.replaced
+        return if replaced.empty?
+
+        host = @app.config.ios&.host
+        shown = (host && File.file?(File.join(@app.root, host, "project.yml"))) ? "#{host}/project.yml" : "project.yml"
+        raise Error, "#{shown} gives #{replaced.join(', ')} in place of #{SPEC}'s, and XcodeGen would leave out fledge's " \
+          "values: give a list where #{SPEC} has a list, and a mapping where it has a mapping, without :REPLACE, so that " \
+          "XcodeGen adds yours to fledge's"
+      end
+
+      # The spec at +path+ in +project+, as YAML reads it, anchors and
+      # aliases included, which XcodeGen reads too; or +nil+ for a file
+      # that isn't YAML, which XcodeGen then refuses with its own message.
+      private def load_spec(project, path)
+        YAML.safe_load_file(File.join(project, path), aliases: true)
+      rescue Psych::SyntaxError
+        nil
+      end
+
       # Has XcodeGen write the Xcode project from <tt>project.yml</tt>.
       private def finish(project)
+        check_host_spec(project)
         check_ruby_embedded(project) if ruby_extensions.dynamic?
         Command.run("xcodegen", "generate", "--quiet", "--spec", File.join(project, "project.yml"), "--project", project, install: INSTALL)
       end

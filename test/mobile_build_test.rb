@@ -499,6 +499,27 @@ class MobileBuildTest < Minitest::Test
     assert_includes pbxproj, "/* Copy Ruby and the app */"
   end
 
+  # XcodeGen takes a host's single OTHER_LDFLAGS in place of Fledge's
+  # list, without a word, and the app would lose the main thread's
+  # stack, so fledge refuses such a host before XcodeGen runs.
+  def test_an_ios_host_that_would_replace_fledges_linker_flags_is_refused
+    root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
+    host_files(root, "host/ios", {
+      "project.yml" => "include: [fledge-spec.yml]\ntargets:\n  @@NAME@@:\n    settings:\n      base:\n        OTHER_LDFLAGS: -ObjC\n",
+    })
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal [
+      1,
+      "host/ios replaces Fledge's project.yml\nfledge ios project: host/ios/project.yml gives " \
+        "targets.Hello.settings.base.OTHER_LDFLAGS in place of fledge-spec.yml's, and XcodeGen would leave out fledge's values: " \
+        "give a list where fledge-spec.yml has a list, and a mapping where it has a mapping, without :REPLACE, so that XcodeGen " \
+        "adds yours to fledge's\n",
+], [status, err]
+    refute_path_exists File.join(@dir, "dist/Hello-ios")
+  end
+
   # fledge-spec.yml is Fledge's, written into every project, so a host's
   # copy of it, which would go stale as Fledge's runtime changes, is
   # refused before anything is written.

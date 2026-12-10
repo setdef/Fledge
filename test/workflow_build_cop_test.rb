@@ -37,14 +37,15 @@ class WorkflowBuildCopTest < Minitest::Test
   end
 
   # Until issue 96's proof, it runs nothing again, pushes nothing, and
-  # starts nothing. GitHub fixes a called workflow's permissions in its
-  # caller, so the caller already grants what a revert needs (Cutter's
-  # "Permissions"), and turning the revert on changes one input.
-  def test_its_revert_is_off_with_the_permissions_a_revert_needs
+  # starts nothing, so it has no more than reading (Cutter's
+  # "Permissions"). Raising both to write and granting issues: write
+  # belong to the change that turns the revert on, since GitHub fixes a
+  # called workflow's permissions in its caller.
+  def test_its_revert_is_off_and_it_may_only_read
     cop = job("build-cop")
 
     assert_equal false, cop.dig("with", "revert")
-    assert_equal({ "contents" => "write", "actions" => "write", "issues" => "write" }, cop.fetch("permissions"))
+    assert_equal({ "contents" => "read", "actions" => "read" }, cop.fetch("permissions"))
     assert_equal({}, workflow("build-cop.yml").fetch("permissions"))
   end
 

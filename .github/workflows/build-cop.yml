@@ -1,14 +1,14 @@
 # The build cop: setdef/Cutter's reusable workflow, at the commit ci.yml
 # pins Cutter at (Cutter's docs/reference/build-cop.md). Its revert is
 # off until issue 96's proof, so each run only writes in its summary what
-# it would run again, bisect, or revert, and changes nothing. GitHub fixes
-# a called workflow's permissions in its caller, so the job already has
-# the permissions a revert needs (contents, actions, and issues: write)
-# and gives Cutter the release App, as ci.yml's release job does: its ID,
-# its key, and the environment that holds the key (Cutter's "Permissions"
-# and "GitHub App"). Turning the revert on changes the one input. Until
-# then Cutter mints no App token, and its watch job, which needs the
-# revert on, doesn't start.
+# it would run again, bisect, or revert, and changes nothing. Turning it
+# on means raising contents and actions to write and granting issues:
+# write, in the same change (Cutter's "Permissions"), since GitHub fixes
+# a called workflow's permissions in its caller. The job already gives
+# Cutter the release App, as ci.yml's release job does: its ID, its key,
+# and the environment that holds the key (Cutter's "GitHub App"). Until
+# the revert is on, Cutter mints no App token, and its watch job, which
+# needs the revert on, doesn't start.
 #
 # It runs when a run of CI on trunk ends, and every half hour, since
 # GitHub sends no workflow_run when a run this workflow's token started
@@ -33,10 +33,11 @@ jobs:
     name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
     uses: setdef/Cutter/.github/workflows/build-cop.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
+    # Reading runs, jobs, commits, and a clone: all that a build cop whose
+    # revert is off asks of GitHub.
     permissions:
-      contents: write
-      actions: write
-      issues: write
+      contents: read
+      actions: read
     with:
       revert: false
       watch: true

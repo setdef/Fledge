@@ -90,6 +90,7 @@ class PinWatchScriptTest < Minitest::Test
     git(@work, "add", "--all")
     git(@work, "commit", "--quiet", "-m", "base")
     git(@work, "push", "--quiet", "origin", "trunk")
+    git(@work, "remote", "set-url", "--push", "origin", File.join(@dir, "refuses-pushes"))
     FileUtils.mkdir_p(File.join(@dir, "bin"))
     File.write(File.join(@dir, "bin", "gh"), FAKE_GH.gsub("DIR", @dir), perm: 0o755)
     File.write(File.join(@dir, "bin", "bundle"), FAKE_BUNDLE.gsub("DIR", @dir), perm: 0o755)
@@ -97,6 +98,43 @@ class PinWatchScriptTest < Minitest::Test
 
   def teardown
     FileUtils.remove_entry(@dir)
+  end
+
+  # A push with the run's own token starts no run of CI (issue 348), so
+  # the script pushes with the release App's, to a URL that names it. The
+  # origin here takes no push of its own, so a push that doesn't name
+  # the token fails, and a push with the token reaches the real origin
+  # through the rewrite.
+  def test_the_moves_are_pushed_with_the_release_apps_token_so_that_they_start_a_run_of_ci
+    report("libffi" => "newer")
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_equal ["chore: move libffi to 2", "base"], subjects
+  end
+
+  def test_a_push_with_no_token_to_push_with_fails_before_it_moves_anything
+    report("libffi" => "newer")
+
+    out, status = watch("PIN_WATCH_PUSH_TOKEN" => "")
+
+    assert_equal 1, status.exitstatus, out
+    assert_includes out, "PIN_WATCH_PUSH_TOKEN"
+    assert_equal ["base"], subjects
+  end
+
+  def test_the_token_is_kept_from_every_command_the_script_runs
+    report("libffi" => "newer")
+    File.write(File.join(@work, "tasks", "pin_check.rb"),
+      "File.write(\"#{@dir}/seen\", ENV.fetch('PIN_WATCH_PUSH_TOKEN', 'none'))\n")
+    git(@work, "commit", "--quiet", "--all", "-m", "base: record what a task sees")
+    git(@work, "push", "--quiet", @origin, "trunk")
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_equal "none", File.read(File.join(@dir, "seen"))
   end
 
   def test_each_pin_behind_moves_in_a_commit_of_its_own_and_lands_on_trunk
@@ -222,7 +260,12 @@ class PinWatchScriptTest < Minitest::Test
   end
 
   private def watch(env = {})
-    env = GIT_ENV.merge("PATH" => "#{File.join(@dir, 'bin')}:#{ENV.fetch('PATH')}", "GITHUB_REPOSITORY" => "setdef/Fledge",
+    env = GIT_ENV.merge(
+      "GIT_CONFIG_COUNT" => "1",
+      "GIT_CONFIG_KEY_0" => "url.#{@origin}.insteadOf",
+      "GIT_CONFIG_VALUE_0" => "https://x-access-token:token@github.com/setdef/Fledge",
+      "PIN_WATCH_PUSH_TOKEN" => "token",
+      "PATH" => "#{File.join(@dir, 'bin')}:#{ENV.fetch('PATH')}", "GITHUB_REPOSITORY" => "setdef/Fledge",
       "GITHUB_SERVER_URL" => "https://github.com").merge(env)
     Open3.capture2e(env, "bash", SCRIPT, chdir: @work)
   end

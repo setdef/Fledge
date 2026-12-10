@@ -5,6 +5,7 @@ module Fledge
       APPLICATION_ID: Regexp
       VERSION_CODE_MAX: Integer
       AAR: String
+      SCRIPT: String
       EXTENSIONS: String
       RUNTIME_EXTENSION: String
       COMMANDS: String
@@ -19,6 +20,8 @@ module Fledge
       private def system: () -> String
 
       private def template_files: () -> Array[String]
+
+      private def included_files: () -> Array[String]
 
       private def tokens: () -> Hash[String, String]
 

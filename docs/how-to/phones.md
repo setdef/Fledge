@@ -157,9 +157,9 @@ android {
 
 fledge copies the folder's files over the project it writes: each replaces fledge's file at the same path, or joins the project, and fledge prints which of its files each replaced. It fills its `@@NAME@@` marks in your copies of the files it fills in its template. The host folder stays out of the app's files.
 
-On iOS, fledge keeps its part of the Xcode project in `fledge-spec.yml`, which it writes into every project. Don't copy fledge's part into your host's `project.yml`: include `fledge-spec.yml` there, and add only what your host needs, so that your host keeps building when a later fledge changes its part. See [ios](../reference/fledge-kdl.md#ios) for what the file holds.
+fledge keeps its part of each project in a file it writes into every project: `fledge-spec.yml` on iOS, and `fledge.gradle` on Android. Don't copy fledge's part into your host's `project.yml` or `build.gradle`: include `fledge-spec.yml` in `project.yml`, or apply `fledge.gradle` in `build.gradle`, and add only what your host needs, so that your host keeps building when a later fledge changes its part. See [ios](../reference/fledge-kdl.md#ios) and [android](../reference/fledge-kdl.md#android) for what each file holds.
 
 When a host adds native libraries through its Gradle dependencies, list them in `host-libraries`, so that fledge accepts a gem's library that needs one; see [android](../reference/fledge-kdl.md#android).
 
 > [!WARNING]
-> An Android host's `build.gradle` must keep `useLegacyPackaging = true` in its `packaging { jniLibs { } }` block, as fledge's does. Without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a host `build.gradle` that drops it.
+> An Android host's `build.gradle` must keep the `useLegacyPackaging = true` that `fledge.gradle` sets: don't set it to `false` after the `apply from: 'fledge.gradle'` line. Without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a host `build.gradle` that drops it.

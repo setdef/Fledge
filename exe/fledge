@@ -482,7 +482,8 @@
 #                        and Host/, the app's main.m, Info.plist, privacy
 #                        manifest, and icon. No signing is configured.
 #     DIR/NAME-android/  An Android app's Gradle project: build.gradle,
-#                        with the app's identity; libs/FledgeRuby.aar,
+#                        and fledge.gradle, which it applies, with the
+#                        app's identity; libs/FledgeRuby.aar,
 #                        the runtime; fledge/, with the runtime's Ruby,
 #                        fledge.cfg, the project in app/, the app's gems,
 #                        and notices/, which the build stores as the
@@ -501,8 +502,8 @@
 #                        On iOS the extension is linked into the app. On
 #                        Android one that an extconf.rb builds is a
 #                        native library of the app's, which loads only
-#                        while build.gradle keeps useLegacyPackaging =
-#                        true, as fledge build writes it; a Rust or
+#                        while the project keeps useLegacyPackaging =
+#                        true, as fledge.gradle sets it; a Rust or
 #                        Rakefile one is linked in. A library a gem's
 #                        Rakefile builds for ffi to open ships too. An
 #                        extconf.rb that runs cmake finds each target's

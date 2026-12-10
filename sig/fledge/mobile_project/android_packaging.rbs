@@ -9,12 +9,18 @@ module Fledge
 
       FIX: String
 
+      SCRIPT: String
+
+      APPLY: String
+
+      APPLIES: Regexp
+
       @extensions: Array[[String, String]]
       @runtime: bool
 
       def initialize: (Array[[String, String]] extensions, ?runtime: bool) -> void
 
-      def refusal: (String text, shown: String) -> String?
+      def refusal: (String text, shown: String, ?script: String) -> String?
 
       private def setting: (String text) -> String?
 

@@ -38,7 +38,7 @@ class MobileTemplateContractTest < Minitest::Test
   MARKS = {
     "ios" => { "fledge-spec.yml" => %w[APP_ICON EXTENSIONS IDENTIFIER LDFLAGS NAME RUBY_EMBED VERSION] },
     "android" => {
-      "build.gradle" => %w[APPLICATION_ID VERSION_CODE VERSION_NAME],
+      "fledge.gradle" => %w[APPLICATION_ID VERSION_CODE VERSION_NAME],
       "settings.gradle" => %w[AGP PROJECT_NAME],
       "src/main/AndroidManifest.xml" => %w[ICON],
       "src/main/java/org/setdef/fledge/host/MainActivity.java" => %w[LOAD_EXTENSIONS],
@@ -108,13 +108,13 @@ class MobileTemplateContractTest < Minitest::Test
   end
 
   # libfledgeruby.so comes in the runtime's AAR, which the project's
-  # build.gradle names; the runtime's build checks the AAR holds it.
+  # fledge.gradle names; the runtime's build checks the AAR holds it.
   def test_an_android_project_carries_libfledgeruby_from_the_runtimes_aar
     project = android_project(nil)
 
     assert_includes ANDROID_LIBRARIES, "fledgeruby"
     assert_path_exists File.join(project, "libs", "FledgeRuby.aar")
-    assert_includes File.read(File.join(project, "build.gradle")), "implementation files('libs/FledgeRuby.aar')"
+    assert_includes File.read(File.join(project, "fledge.gradle")), "implementation files('libs/FledgeRuby.aar')"
   end
 
   # libfledgeext.so is in each ABI of every app with a gem whose

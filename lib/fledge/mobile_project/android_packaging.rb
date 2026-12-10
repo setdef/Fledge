@@ -25,6 +25,11 @@ module Fledge
     # left out, and refuses the file, naming the extensions and the line
     # to set, unless it sets +true+.
     #
+    # It reads the file as Gradle runs it: where the file applies SCRIPT,
+    # Fledge's part of the build, which sets +true+, it reads SCRIPT's
+    # text, so a setting before that line counts for nothing and one
+    # after it counts.
+    #
     # Use it from MobileProject::Android, once the host's files are in
     # place.
     #
@@ -57,6 +62,16 @@ module Fledge
       # What to set, as Fledge's template sets it.
       FIX = "useLegacyPackaging = true in a packaging { jniLibs { } } block"
 
+      # Fledge's part of an app module's build, which sets FIX.
+      SCRIPT = "fledge.gradle"
+
+      # How Fledge's <tt>build.gradle</tt> applies SCRIPT.
+      APPLY = "apply from: '#{SCRIPT}'"
+
+      # A line that applies SCRIPT, in Groovy's ways: with or without
+      # parentheses, and in either quotation mark.
+      APPLIES = /^[ \t]*apply[ \t]*\(?[ \t]*from[ \t]*:[ \t]*(['"])#{Regexp.escape(SCRIPT)}\1[ \t]*\)?[ \t]*$/
+
       # [extensions] Each extension built as a file: its gem's name and
       #              its feature.
       # [runtime] Whether the runtime's own extensions are files among
@@ -69,7 +84,7 @@ module Fledge
 
       # Why the app could not ship when +text+, the file a message calls
       # +shown+, sets <tt>useLegacyPackaging</tt> to +false+ or sets none,
-      # or +nil+.
+      # with +script+, SCRIPT's text, where it applies SCRIPT; or +nil+.
       #
       # === Example
       #
@@ -79,23 +94,25 @@ module Fledge
       # SPDX-License-Identifier: MIT-0
       #++
       #   packaging.refusal("useLegacyPackaging true\n", shown: "build.gradle") # => nil
+      #   packaging.refusal("apply from: 'fledge.gradle'\n", shown: "build.gradle", script: "useLegacyPackaging = true\n") # => nil
       #   packaging.refusal("android {\n}\n", shown: "host/android/build.gradle")
       #   # => "host/android/build.gradle sets no useLegacyPackaging for its native libraries, ..."
       #--
       # SPDX-SnippetEnd
       #++
-      def refusal(text, shown:)
+      def refusal(text, shown:, script: "")
         return if @extensions.empty? && !@runtime
 
-        case setting(text)
+        case setting(text.sub(APPLIES) { script })
         when "false"
           "#{shown} sets useLegacyPackaging = false, so the package installer extracts none of the app's native libraries, " \
             "and #{named}, which Ruby loads from among them, would not load on a phone. Set " \
-            "#{FIX.sub(' in a ', ' in its ')}, as Fledge's own build.gradle does."
+            "#{FIX.sub(' in a ', ' in its ')}, as #{SCRIPT} does."
         when nil
           "#{shown} sets no useLegacyPackaging for its native libraries, and for a minSdk of 23 or later the Android Gradle " \
             "plugin then keeps them stored, so the package installer extracts none of them, and #{named}, which Ruby loads " \
-            "from among them, would not load on a phone. Add #{FIX}, as Fledge's own build.gradle has it."
+            "from among them, would not load on a phone. Apply #{SCRIPT} after the Android Gradle plugin, as fledge's " \
+            "build.gradle does (#{APPLY}), or add #{FIX}."
         end
       end
 

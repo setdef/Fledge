@@ -18,7 +18,10 @@ module Fledge
     # pinned to the Gradle Fledge's runtime is built with, as Briefcase's,
     # Tauri's, and React Native's Android projects carry one, so
     # <tt>./gradlew assembleDebug</tt> builds it with nothing but a JDK
-    # and the Android SDK, and Android Studio opens it. The runtime's
+    # and the Android SDK, and Android Studio opens it. The module's
+    # <tt>build.gradle</tt> applies the Android Gradle plugin and then
+    # SCRIPT, Fledge's part of the build, as a host's
+    # <tt>build.gradle</tt> does too, holding only what the host adds. The runtime's
     # <tt>FledgeRuby.aar</tt> is in <tt>libs/</tt>; its <tt>lib/</tt>,
     # <tt>libexec/</tt>, and Ruby's headers in <tt>include/</tt>, which
     # mkmf looks for as on a desktop, are in ROOT, which the build stores as the asset
@@ -58,6 +61,10 @@ module Fledge
       # The runtime's files the project takes: the library, in +libs+, and
       # Ruby, in ROOT.
       AAR = "FledgeRuby.aar"
+
+      # Fledge's part of the app module's build, which the template's
+      # <tt>build.gradle</tt> applies, as a host's does.
+      SCRIPT = AndroidPackaging::SCRIPT
 
       # The name of the library that holds the app's gems' extensions
       # that are linked in and their registration, <tt>libfledgeext.so</tt>.
@@ -121,13 +128,18 @@ module Fledge
       end
 
       private def template_files
-        %w[
+        %W[
           settings.gradle
           build.gradle
+          #{SCRIPT}
           src/main/AndroidManifest.xml
           src/main/res/values/strings.xml
           src/main/java/org/setdef/fledge/host/MainActivity.java
 ]
+      end
+
+      private def included_files
+        [SCRIPT]
       end
 
       # The values for the templates' marks, each written as the file that
@@ -312,15 +324,16 @@ module Fledge
       end
 
       # The refusal AndroidPackaging gives the project's
-      # <tt>build.gradle</tt>, named as the host's file where the host
-      # replaced Fledge's.
+      # <tt>build.gradle</tt>, and SCRIPT where it applies SCRIPT, named
+      # as the host's file where the host replaced Fledge's.
       private def packaging_problem(project)
         libraries = (@built&.targets || {}).values.flat_map(&:libraries)
         extensions = libraries.map { |library| [library.gem, library.feature] } # : Array[[String, String]]
         text = File.read(File.join(project, "build.gradle"))
+        script = File.read(File.join(project, SCRIPT))
         host = @app.config.android&.host
         shown = (host && File.file?(File.join(@app.root, host, "build.gradle"))) ? "#{host}/build.gradle" : "build.gradle"
-        AndroidPackaging.new(extensions.uniq, runtime: runtime_extensions?(project)).refusal(text, shown:)
+        AndroidPackaging.new(extensions.uniq, runtime: runtime_extensions?(project)).refusal(text, shown:, script:)
       end
 
       # Whether the runtime's own extensions are among the app's native

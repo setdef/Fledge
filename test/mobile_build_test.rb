@@ -105,7 +105,8 @@ class MobileBuildTest < Minitest::Test
     assert_includes asked.map { |source, _, options| [source, options] }, [File.join(Fledge::MobileProject::TEMPLATES, "android"), { preserve: true }], "the template's modes carry over"
     assert_path_exists File.join(project, "gradlew.bat")
 
-    gradle = File.read(File.join(project, "build.gradle"))
+    assert_match(/^apply from: 'fledge.gradle'$/, File.read(File.join(project, "build.gradle")))
+    gradle = File.read(File.join(project, "fledge.gradle"))
     assert_includes gradle, "applicationId = 'com.example.BobsApp'"
     assert_includes gradle, "versionCode = 2003004"
     assert_includes gradle, "versionName = '2.3.4'"
@@ -168,7 +169,7 @@ class MobileBuildTest < Minitest::Test
     assert_equal 0, status, err
     assert_includes read("dist/Hello-android/src/main/AndroidManifest.xml"), "<application android:label=\"@string/app_name\">"
     assert_empty Dir.glob(File.join(@dir, "dist/Hello-android/src/main/res/mipmap-*"))
-    assert_includes read("dist/Hello-android/build.gradle"), "versionCode = 1\n", "0.0.0 is Android's lowest versionCode"
+    assert_includes read("dist/Hello-android/fledge.gradle"), "versionCode = 1\n", "0.0.0 is Android's lowest versionCode"
   end
 
   def test_a_phones_project_needs_an_identifier_and_its_icons
@@ -624,8 +625,8 @@ class MobileBuildTest < Minitest::Test
     assert_equal "Hello can't ship for android:\n  host/android/build.gradle sets useLegacyPackaging = false, so the package " \
       "installer extracts none of the app's native libraries, and adder's extension adder/adder and Ruby's own extensions and " \
       "encodings, which Ruby loads from among " \
-      "them, would not load on a phone. Set useLegacyPackaging = true in its packaging { jniLibs { } } block, as Fledge's own " \
-      "build.gradle does.", error.message
+      "them, would not load on a phone. Set useLegacyPackaging = true in its packaging { jniLibs { } } block, as fledge.gradle " \
+      "does.", error.message
     refute_path_exists File.join(@dir, "dist", "Hello-android")
 
     log = StringIO.new
@@ -638,8 +639,46 @@ class MobileBuildTest < Minitest::Test
       "libraries, and for a minSdk of 23 or later the Android Gradle plugin then keeps them stored, so the package installer " \
       "extracts none of them, and adder's extension adder/adder and Ruby's own extensions and encodings, which Ruby loads from " \
       "among them, would not load on a phone. " \
-      "Add useLegacyPackaging = true in a packaging { jniLibs { } } block, as Fledge's own build.gradle has it.", error.message
+      "Apply fledge.gradle after the Android Gradle plugin, as fledge's build.gradle does (apply from: 'fledge.gradle'), or " \
+      "add useLegacyPackaging = true in a packaging { jniLibs { } } block.", error.message
     refute_path_exists File.join(@dir, "dist", "Hello-android")
+  end
+
+  # A host's build.gradle that applies Fledge's fledge.gradle holds only
+  # what the host adds, and Gradle runs fledge.gradle's
+  # useLegacyPackaging = true where the host applies it: a false before
+  # that line gives way to it, and a false after it is refused.
+  def test_an_android_hosts_build_gradle_applies_fledges_and_adds_to_it
+    applied = "plugins {\n    id 'com.android.application'\n}\n\napply from: 'fledge.gradle'\n"
+    adds = "\nandroid {\n    defaultConfig {\n        minSdk = 28\n    }\n}\n"
+    off = "android.packaging.jniLibs.useLegacyPackaging = false\n"
+    log = StringIO.new
+
+    project = android_project_with_library("adder/adder", host: { "build.gradle" => "#{applied}#{adds}" }, log:)
+    assert_equal "#{applied}#{adds}", File.read(File.join(project, "build.gradle"))
+    assert_includes File.read(File.join(project, "fledge.gradle")), "useLegacyPackaging = true"
+    assert_equal "host/android replaces Fledge's build.gradle\n", log.string
+    assert_path_exists android_project_with_library("adder/adder", host: { "build.gradle" => applied.sub("apply", "#{off}apply") })
+
+    error = assert_raises(Fledge::Error) { android_project_with_library("adder/adder", host: { "build.gradle" => "#{applied}#{off}" }) }
+    assert_match(%r{\n  host/android/build\.gradle sets useLegacyPackaging = false, .* as fledge\.gradle does\.\z}, error.message)
+  end
+
+  # fledge.gradle is Fledge's, written into every project, so a host's
+  # copy of it is refused before anything is written.
+  def test_an_android_host_that_holds_fledges_script_is_refused
+    root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\n")
+    host_files(root, "host/android", { "fledge.gradle" => "android {\n}\n" })
+
+    _, err, status = build("android", root)
+
+    assert_equal [
+      1,
+      "fledge android project: host/android/fledge.gradle: a host must not replace fledge.gradle, which fledge " \
+        "writes into every project for the project's other files to include. Remove it from host/android, and add to it from " \
+        "the host's other files instead.\n",
+], [status, err]
+    refute_path_exists File.join(@dir, "dist/Hello-android")
   end
 
   # Ruby's own extensions and encodings are among every Android app's
@@ -659,7 +698,7 @@ class MobileBuildTest < Minitest::Test
         "fledge android project:   host/android/build.gradle sets useLegacyPackaging = false, so " \
         "the package installer extracts none of the app's native libraries, and Ruby's own extensions and encodings, which Ruby " \
         "loads from among them, would not load on a phone. Set useLegacyPackaging = true in its packaging { jniLibs { } } block, " \
-        "as Fledge's own build.gradle does.\n",
+        "as fledge.gradle does.\n",
 ], [status, err]
 
     FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("android"), links: false)

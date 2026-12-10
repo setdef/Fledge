@@ -414,6 +414,30 @@ android {
 
 fledge accepts a gem's library that needs a listed host library, and refuses a listed one that none of the app's libraries needs. A library in the host's `src/main/jniLibs` needs no listing.
 
+fledge writes its part of the app module's build into every project as `fledge.gradle`: the app's identity, the runtime's AAR, the task that stores your program and its gems as the asset `fledge.zip`, and the packaging Ruby's native libraries need. fledge's own `build.gradle` applies the Android Gradle plugin and then `fledge.gradle`. A host's `build.gradle` does the same, and holds only what the host adds to fledge's part after the `apply from:` line, so that it keeps working when a later fledge changes that part:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```groovy
+plugins {
+    id 'com.android.application'
+}
+
+apply from: 'fledge.gradle'
+
+android {
+    defaultConfig {
+        minSdk = 28
+    }
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+Gradle runs `fledge.gradle` where `build.gradle` applies it, so a value that `build.gradle` sets after that line takes the place of fledge's, as `minSdk = 28` takes the place of fledge's 26 here. Keep `useLegacyPackaging`, which `fledge.gradle` sets to `true`: without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a `build.gradle` that sets it to `false` after the `apply from:` line, or that neither applies `fledge.gradle` nor sets it to `true`. A host must not hold a `fledge.gradle` of its own, and fledge refuses one that does.
+
 Android's `applicationId` is the `identifier`, and Android is stricter than other systems: each part between dots must begin with a letter and hold only letters, digits, and underscores. fledge refuses `com.example.cool-app` for Android and suggests `com.example.cool_app`.
 
 ## build-tools

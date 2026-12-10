@@ -1,87 +1,9 @@
-// Written by fledge android project: the app, with its identity from
-// fledge.kdl, targeting API 36, as Google Play requires of new apps and
-// updates since 2026-08-31, and running on API 26 and later, as Fledge's
-// Android runtime does. Its Ruby, its program, and its gems
-// are the folder fledge/, which the task fledgeAsset stores, uncompressed,
-// as the asset fledge.zip, which org.setdef.fledge.FledgeRuby, in
-// libs/FledgeRuby.aar, unpacks on the app's first launch. Native
-// libraries are compressed, for the installer to extract (below), and
-// aligned for 16 KB pages. No
-// signing is configured: assembleDebug and bundleDebug sign with the
-// Android SDK's debug key, assembleRelease and bundleRelease leave the
-// app unsigned, and you sign a release with your own key, in a
-// signingConfigs block, or with apksigner for an APK and jarsigner for
-// the app bundle (.aab) Google Play takes.
+// Written by fledge android project: the app module's build script,
+// which applies fledge's part of the build, fledge.gradle, once it has
+// applied the Android Gradle plugin. Settings after the apply line add
+// to fledge's, or take the place of a single value of fledge's.
 plugins {
     id 'com.android.application'
 }
 
-// Stores the folder fledge/ as fledge.zip, uncompressed, with Gradle's
-// own Ant, in a folder the Android Gradle plugin takes as generated
-// assets, so the asset is made again whenever the folder changes.
-abstract class FledgeAsset extends DefaultTask {
-    @InputDirectory
-    abstract DirectoryProperty getRoot()
-
-    @OutputDirectory
-    abstract DirectoryProperty getOutputDirectory()
-
-    @TaskAction
-    void pack() {
-        File zip = outputDirectory.file('fledge.zip').get().asFile
-        zip.delete()
-        ant.zip(destfile: zip, basedir: root.get().asFile, compress: false, defaultexcludes: 'no')
-    }
-}
-
-def fledgeAsset = tasks.register('fledgeAsset', FledgeAsset) {
-    root = layout.projectDirectory.dir('fledge')
-}
-
-android {
-    namespace = 'org.setdef.fledge.host'
-    compileSdk = 36
-
-    defaultConfig {
-        applicationId = '@@APPLICATION_ID@@'
-        minSdk = 26
-        targetSdk = 36
-        versionCode = @@VERSION_CODE@@
-        versionName = '@@VERSION_NAME@@'
-    }
-
-    // fledge.zip stays stored, uncompressed, in the APK and in every APK
-    // Google Play makes from the app bundle, whose BundleConfig.pb
-    // carries this list.
-    androidResources {
-        noCompress += ['zip']
-    }
-
-    // The native libraries are compressed, and the package installer
-    // extracts them into the app's native library folder, the only
-    // files Android lets an app run: among them is Ruby's own program,
-    // libfledgerubyexe.so, which RbConfig.ruby names, and each of Ruby's
-    // own extensions and encodings and each gem's C or C++ extension,
-    // which Ruby loads from there. Every app needs it: fledge android
-    // project refuses a build.gradle that sets it to false or sets none.
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-}
-
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        variant.sources.assets.addGeneratedSourceDirectory(fledgeAsset) { it.outputDirectory }
-    }
-}
-
-dependencies {
-    implementation files('libs/FledgeRuby.aar')
-}
+apply from: 'fledge.gradle'

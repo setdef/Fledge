@@ -13,12 +13,13 @@ Your program runs in the app as it runs under `bundle exec`: the app's Ruby is C
 ## How Fledge compares
 
 - **Ship to people who don't use Ruby.** With [`gem install`](https://guides.rubygems.org/command-reference/#gem-install), your users have to install the right Ruby first. With Fledge, they don't.
+- **All of Ruby, not a subset.** With [mruby](https://mruby.org), your program embeds part of Ruby, without your `Gemfile`'s gems. With Fledge, your app runs all of [CRuby](https://www.ruby-lang.org/en/), gems included.
 - **Use any gem.** [Traveling Ruby](https://github.com/trubygems/traveling-ruby) can't compile gems for Windows. You get only the native gems it prebuilt. With Fledge, any gem works on every desktop and phone.
-- **Put your icon in their Dock and Start menu.** [Tebako](https://github.com/tamatebako/tebako) gives you a bare executable. With Fledge, your app is a Mac app, a Windows program, and a Linux desktop entry, each with your app's name and icon.
 - **Offer an installer on every desktop.** With [OCRAN](https://github.com/Largo/ocran/), your Mac and Linux users don't get an installer. With Fledge, your app gets a `.dmg` for macOS, an `.exe` or `.msix` for Windows, and an `.AppImage` or `.deb` for Linux.
+- **Put your icon in their Dock and Start menu.** [Tebako](https://github.com/tamatebako/tebako) gives you a bare executable. With Fledge, your app is a Mac app, a Windows program, and a Linux desktop entry, each with your app's name and icon.
 - **No terminal required.** With Traveling Ruby, your users have to know how to run a script in their terminal. With Fledge, they open your app like any other.
 - **Terminals welcome, too.** Fledge lets you distribute your CLI or TUI via [mise](https://mise.jdx.dev), [Homebrew](https://brew.sh), and [scoop](https://scoop.sh).
-- **iPhone, iPad, and Android? Yes!** None of the rest put a Ruby app on an iOS, iPadOS, or Android device. Fledge can.
+- **iPhone, iPad, and Android? Yes!** None of the rest put a full Ruby app on an iOS, iPadOS, or Android device. Fledge can.
 
 ## A first app
 

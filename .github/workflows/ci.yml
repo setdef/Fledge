@@ -100,10 +100,6 @@ defaults:
     shell: bash
 
 env:
-  # The Rust that compiles the examples' Rust gems: mise.toml's, which
-  # the pin watch moves with ruby-build's Rust (runtime/upstreams.yml,
-  # rust).
-  RUST_TOOLCHAIN: "1.100.1"
   # Install exactly what Gemfile.lock locks, or fail.
   BUNDLE_FROZEN: "true"
 
@@ -705,6 +701,17 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.ios-tests-marker }}
 
+      # The Rust release mise.toml pins, read from there so that the pin
+      # watch moves Rust without changing a file under .github
+      # (runtime/upstreams.yml, rust).
+      - name: Read the Rust that mise.toml pins (x64-mingw-ucrt)
+        id: rust
+        if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths')
+        run: |
+          version=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)
+          [ -n "$version" ] || { echo "::error::mise.toml pins no Rust"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       # The apps whose files changed, each built with fledge build as a
       # developer builds them, from this platform's runtime, in one
       # process per CPU, each into a folder of its own
@@ -713,7 +720,7 @@ jobs:
         name: Install Rust's x86_64-pc-windows-gnu toolchain for rust_lengths (x64-mingw-ucrt)
         if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths')
         with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}-x86_64-pc-windows-gnu
+          toolchain: ${{ steps.rust.outputs.version }}-x86_64-pc-windows-gnu
 
       - name: Build the apps whose files changed (${{ matrix.platform }})
         if: steps.plan.outputs.apps != ''

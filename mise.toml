@@ -79,9 +79,9 @@ jq = "1.8.2"
 # Rust compiles the Rust gems of the examples and fixtures: rust_phone's
 # for each phone's targets, whose standard libraries rustup adds (the
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
-# rust_lengths' for the desktop. The release CI's
-# RUST_TOOLCHAIN names, which the pin watch moves with ruby-build's
-# Rust (runtime/upstreams.yml, rust). mise
+# rust_lengths' for the desktop. CI's x64 Windows leg reads its release
+# here, and the pin watch moves it with ruby-build's Rust
+# (runtime/upstreams.yml, rust). mise
 # installs it with rustup, which checks every component it downloads
 # against the SHA-256 that release's manifest lists
 # (channel-rust-1.100.1.toml). x64 Windows's Rust is in mise.rust.toml,

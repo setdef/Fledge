@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "open3"
+require "tmpdir"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
@@ -183,12 +185,13 @@ class ContributorToolsTest < Minitest::Test
   # x64 Windows, under MISE_ENV=rust, it is the same release for Rust's
   # GNU host, as CI's x64 Windows leg asks for it, with RubyInstaller's
   # MinGW Ruby; mise.rust.toml's Rust replaces mise.toml's, so it begins
-  # with mise.toml's entry, unchanged.
+  # with mise.toml's entry, unchanged. That leg reads the release from
+  # mise.toml as it runs.
   def test_mise_installs_cis_rust_with_every_phone_target
-    ci = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true)
-    rust = ci.fetch("env").fetch("RUST_TOOLCHAIN")
-    toolchain = ci.dig("jobs", "check", "steps").find { |step| step["uses"].to_s.start_with?("dtolnay/rust-toolchain@") }.dig("with", "toolchain")
-    windows = toolchain.delete_prefix("${{ env.RUST_TOOLCHAIN }}")
+    steps = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true).dig("jobs", "check", "steps")
+    rust = rust_pin_ci_reads(steps.find { |step| step["id"] == "rust" })
+    toolchain = steps.find { |step| step["uses"].to_s.start_with?("dtolnay/rust-toolchain@") }.dig("with", "toolchain")
+    windows = toolchain.delete_prefix("${{ steps.rust.outputs.version }}")
     desktop = mise_toml[/^rust = (\{.*\})\n/, 1] or flunk "mise.toml installs no Rust"
     entries = rust_toml[/^rust = \[\n(.*?)^\]\n/m, 1] or flunk "mise.rust.toml installs no Rust"
 
@@ -295,5 +298,18 @@ class ContributorToolsTest < Minitest::Test
     end
     refute_empty pins
     pins.each { |pin| assert_operator Gem::Version.new(pin), :>=, Gem::Version.new(minimum) }
+  end
+
+  # The version +step+ writes to GITHUB_OUTPUT, run as the leg runs it,
+  # in this checkout.
+  private def rust_pin_ci_reads(step)
+    Dir.mktmpdir do |dir|
+      outputs = File.join(dir, "outputs")
+      output, status = Open3.capture2e({ "GITHUB_OUTPUT" => outputs }, "bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.fetch("run"),
+        chdir: ROOT)
+
+      assert_predicate status, :success?, output
+      File.read(outputs)[/\Aversion=(.+)\n\z/, 1] or flunk "the step wrote #{File.read(outputs).inspect}"
+    end
   end
 end

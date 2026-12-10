@@ -393,7 +393,6 @@ watched:
     also:
       mise.toml: ['^rust = \{ version = "(?<version>[\d.]+)"', 'channel-rust-(?<version>[\d.]+)\.toml']
       mise.rust.toml: ['^  \{ version = "(?<version>[\d.]+)", profile', '^  \{ version = "(?<version>[\d.]+)-x86_64-pc-windows-gnu"']
-      .github/workflows/ci.yml: ['RUST_TOOLCHAIN: "(?<version>[\d.]+)"']
   # continuous is its rolling tag, and old its archive.
   appimage-runtime:
     pins: [appimage-runtime]

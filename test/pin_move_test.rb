@@ -106,6 +106,14 @@ class PinMoveTest < Minitest::Test
     YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
   end
 
+  # The files each also in +node+ names, at any depth, a release's among
+  # them.
+  def also_paths(node)
+    return [] unless node.is_a?(Hash)
+
+    (node.fetch("also", {}).keys + node.values.flat_map { |value| also_paths(value) }).uniq
+  end
+
   def checkout(files = {})
     Dir.mktmpdir do |root|
       { "runtime/sources.yml" => SOURCES, "runtime/licenses.yml" => LICENSES, "CHANGELOG.md" => CHANGELOG }.merge(files).each do |path, text|
@@ -125,6 +133,17 @@ class PinMoveTest < Minitest::Test
   def mover(root, answers, overrides = {})
     changes = SMALL.merge(overrides)
     PinMove.new(root, entries.merge(changes) { |_, entry, change| entry.merge(change) }, answers)
+  end
+
+  # pin-watch.yml pushes the moves with a token of the release App that
+  # may write contents alone, and GitHub refuses such a token a push that
+  # changes a workflow. So no move rewrites a file under .github, where
+  # the workflows and the actions and scripts they run are.
+  def test_no_move_rewrites_a_file_under_github
+    rewritten = also_paths(entries)
+
+    assert_includes rewritten, "mise.toml"
+    assert_empty rewritten.grep(%r{\A\.github/})
   end
 
   def test_a_move_rewrites_each_pin_its_licenses_and_the_changelog_from_githubs_digest
@@ -416,7 +435,6 @@ class PinMoveTest < Minitest::Test
     "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] }\n",
     "mise.rust.toml" => "rust = [\n  { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] },\n" \
       "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
-    ".github/workflows/ci.yml" => "env:\n  RUST_TOOLCHAIN: \"1.99.1\"\n",
   }.freeze
 
   # Rust compiles YJIT and ZJIT into the runtimes' Ruby with its standard

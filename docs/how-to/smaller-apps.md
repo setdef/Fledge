@@ -90,7 +90,7 @@ Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 dist/greet-x86_64-linux.tar.gz
 $ cd dist/greet-x86_64-linux/lib/ruby/gems/*/ && ls -d gems/bigdecimal-* gems/base64-* gems/kdl-* bundler/gems/Fledge-*
-bundler/gems/Fledge-e460c6ec9577
+bundler/gems/Fledge-e1e052e8f831
 gems/base64-0.2.0
 gems/base64-0.3.0
 gems/bigdecimal-3.1.9

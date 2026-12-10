@@ -24,7 +24,11 @@ compiler has to be there too.
 In the project's folder, build the app for the computer you're on:
 
   $ bundle exec fledge build
-  Downloading fledge-runtime-0.17.0-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
+  Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.19.1
+  Downloading fledge-runtime-0.19.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.19.1
+  Fetching https://github.com/setdef/Fledge.git
+  Compiling native gems for x86_64-linux with the runtime's Ruby
+  Building native extensions. This could take a while...
   Writing the gems' executables for x86_64-linux
   dist/Greet-x86_64-linux.tar.gz
 

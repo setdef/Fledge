@@ -88,7 +88,7 @@ Bundler clones the repository with Git, and writes `Gemfile.lock`, which holds e
 
 > **Why the tag?** A release's tag gives you a Fledge that downloads its runtimes from that release.
 
-> **Does Fledge ship in the app?** Yes. A gem in the project's `Gemfile` is one of the app's gems, so the app holds Fledge and the gems it depends on, though your program never loads them. That costs this tutorial nothing. When you want them out, [Make your app smaller](how-to/smaller-apps.md) shows how to build with Fledge from a separate `Gemfile`.
+> **Does Fledge ship in the app?** Yes. A gem in the project's `Gemfile` is one of the app's gems, so the app holds Fledge and the gems it depends on, though your program never loads them. That costs this tutorial a compile of `bigdecimal` at each build. When you want them out, [Make your app smaller](how-to/smaller-apps.md) shows how to build with Fledge from a separate `Gemfile`.
 
 ## Build the app
 
@@ -99,13 +99,19 @@ Bundler clones the repository with Git, and writes `Gemfile.lock`, which holds e
 -->
 ```console
 $ bundle exec fledge build
-Downloading fledge-runtime-0.17.0-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
+Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.19.1
+Downloading fledge-runtime-0.19.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.19.1
+Fetching https://github.com/setdef/Fledge.git
+Compiling native gems for x86_64-linux with the runtime's Ruby
+Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 dist/Greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first line is the slow one. A Fledge runtime is a complete Ruby, built to run from any folder, and fledge downloads it once per platform, checks its SHA-256, and keeps it in `~/.cache/fledge`. Later builds reuse it.
+The second line is the slow one. A Fledge runtime is a complete Ruby, built to run from any folder, and fledge downloads it once per platform, checks its SHA-256 against the release's `SHA256SUMS`, and keeps it in `~/.cache/fledge`. Later builds reuse it. On a slow connection, fledge also says every so often how much of the runtime has arrived.
+
+Next, fledge fetches Fledge's repository, since the app holds every gem `Gemfile.lock` locks, Fledge among them. Then it compiles `bigdecimal`, a gem with a C extension that Fledge depends on, for the runtime's Ruby, and does so again at every build.
 
 The last line is the only one on standard output: the path of each file fledge wrote that you would hand to someone. Everything else is on standard error, so a script can read the paths alone.
 
@@ -118,7 +124,8 @@ Let's see what is in `dist`:
 -->
 ```console
 $ ls dist
-CACHEDIR.TAG  Greet-x86_64-linux  Greet-x86_64-linux.tar.gz  Greet-x86_64-linux.tar.gz.sha256
+CACHEDIR.TAG        Greet-x86_64-linux.tar.gz
+Greet-x86_64-linux  Greet-x86_64-linux.tar.gz.sha256
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -172,6 +179,8 @@ Build again:
 -->
 ```console
 $ bundle exec fledge build
+Compiling native gems for x86_64-linux with the runtime's Ruby
+Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 dist/greet-x86_64-linux.tar.gz
 ```
@@ -276,6 +285,8 @@ Then install, and build:
 ```console
 $ bundle install
 $ bundle exec fledge build
+Compiling native gems for x86_64-linux with the runtime's Ruby
+Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 dist/greet-x86_64-linux.tar.gz
 ```

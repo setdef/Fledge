@@ -53,6 +53,8 @@ and put each system's file beside it: `icons/app.icns` for macOS, `icons/app.ico
 -->
 ```console
 $ bundle exec fledge build
+Compiling native gems for arm64-darwin with the runtime's Ruby
+Building native extensions. This could take a while...
 Writing the gems' executables for arm64-darwin
 dist/Cool App-arm64-darwin.tar.gz
 dist/Cool App-arm64-darwin.dmg

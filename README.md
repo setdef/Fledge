@@ -23,7 +23,7 @@ Your program runs in the app as it runs under `bundle exec`: the app's Ruby is C
 
 ## A first app
 
-Here is a two-line program, `main.rb`, in a folder named `greet`, with a `Gemfile` that holds the line from [Installation](#installation):
+Here is a two-line program, `main.rb`, in a folder named `greet`, with a `Gemfile` that holds `source "https://rubygems.org"` and the line from [Installation](#installation):
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -36,7 +36,7 @@ puts "Hello, #{name}!"
 ```
 <!-- SPDX-SnippetEnd -->
 
-In that folder, build it, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.18.0, on x86-64 Linux:
+In that folder, build it, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.19.1, on x86-64 Linux:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -45,18 +45,16 @@ In that folder, build it, then run the app with an empty environment, as on a co
 -->
 ```console
 $ bundle exec fledge build
-Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.18.0
-Downloading fledge-runtime-0.18.0-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.18.0
+Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.19.1
+Downloading fledge-runtime-0.19.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.19.1
 Fetching https://github.com/setdef/Fledge.git
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 dist/Greet-x86_64-linux.tar.gz
 $ ls dist
-CACHEDIR.TAG
-Greet-x86_64-linux
-Greet-x86_64-linux.tar.gz
-Greet-x86_64-linux.tar.gz.sha256
+CACHEDIR.TAG        Greet-x86_64-linux.tar.gz
+Greet-x86_64-linux  Greet-x86_64-linux.tar.gz.sha256
 $ env -i PATH=/usr/bin:/bin dist/Greet-x86_64-linux/Greet Ada
 Hello, Ada!
 ```
@@ -112,7 +110,7 @@ Then install it and check that it runs:
 ```console
 $ bundle install
 $ bundle exec fledge --version
-fledge 0.18.1
+fledge 0.19.1
 ```
 <!-- SPDX-SnippetEnd -->
 

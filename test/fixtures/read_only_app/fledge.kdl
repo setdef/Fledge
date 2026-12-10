@@ -1,5 +1,0 @@
-// Without this file fledge build would take Fledge's own Gemfile for the
-// app's.
-name ReadOnlyApp
-kind console
-identifier "com.setdef.fledge.ReadOnlyApp"

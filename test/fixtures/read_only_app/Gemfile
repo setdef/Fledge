@@ -1,8 +1,0 @@
-# frozen_string_literal: true
-
-# snapcache is a gem written for Fledge's tests (test/fixtures/gems), which
-# no server serves: its .gem file is in vendor/cache, and no name server
-# answers for this source's host.
-source "https://gems.fledge.invalid"
-
-gem "snapcache", "~> 1.0"

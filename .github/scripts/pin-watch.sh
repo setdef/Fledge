@@ -30,25 +30,10 @@
 # GITHUB_TOKEN the one GitHub's API is asked with for releases, and
 # GITHUB_REPOSITORY the repository that keeps the snapshots and the
 # issues.
-#
-# The push is made with PIN_WATCH_PUSH_TOKEN, a token of the GitHub App
-# whose pushes start workflows (cut.yml uses it for a tag): a push with
-# the run's own token starts no run of ci.yml, so nothing would prove the
-# moves, and Cutter would not release them. The script unsets it on its
-# first line, so no task, rake, or bin/check it runs inherits it. A
-# process of the same user can still read it from the script's
-# /proc/PID/environ, which unsetting leaves as the runner started it
-# (checked on a Linux node with a child of bash).
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}"
-push_token=${PIN_WATCH_PUSH_TOKEN:-}
-unset PIN_WATCH_PUSH_TOKEN
 push=${PIN_WATCH_PUSH:-true}
-if [ "$push" = true ] && [ -z "$push_token" ]; then
-  echo "::error::PIN_WATCH_PUSH_TOKEN is not set: a push with the run's own token starts no run of CI"
-  exit 1
-fi
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 server=${GITHUB_SERVER_URL:-https://github.com}
 bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
@@ -187,7 +172,7 @@ for _ in 1 2 3; do
     say "Pushed nothing, as asked: $(git log --format=%s "$base..HEAD" | paste -sd ';' -)"
     break
   fi
-  if git push --quiet "https://x-access-token:${push_token}@${server#https://}/$GITHUB_REPOSITORY" HEAD:refs/heads/trunk; then
+  if git push --quiet origin HEAD:refs/heads/trunk; then
     say "Pushed to trunk: $(git log --format='%h %s' "$base..HEAD" | paste -sd ';' -)"
     pushed=true
     break

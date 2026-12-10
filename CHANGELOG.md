@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-10
+
 ### Changed
 
 - manylinux_2_28 2026.12.09-1, from 2026.12.08-1.
@@ -661,7 +663,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/setdef/Fledge/releases/tag/v0.19.1
 [0.19.0]: https://github.com/setdef/Fledge/releases/tag/v0.19.0
 [0.18.0]: https://github.com/setdef/Fledge/releases/tag/v0.18.0
 [0.17.0]: https://github.com/setdef/Fledge/releases/tag/v0.17.0

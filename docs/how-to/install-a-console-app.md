@@ -55,7 +55,7 @@ Open a new terminal, so that the shell reads the file again.
 
 ## Install on Windows
 
-On Windows, the app's folder holds one program, `greet.exe`; the runtime's programs are in its `ruby\bin` folder. So the app's folder itself can go on `PATH`. In PowerShell, unpack the archive, and add the app's folder to your user `PATH`, the one Windows keeps for your account:
+On Windows, the app's folder holds one program, `greet.exe`; the runtime's programs are in its `ruby\bin` folder. So the app's folder itself can go on `PATH`. In PowerShell, unpack the archive, and add the app's folder to your user `Path`, the one Windows keeps for your account in the registry:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -65,12 +65,16 @@ On Windows, the app's folder holds one program, `greet.exe`; the runtime's progr
 ```console
 PS> Expand-Archive -LiteralPath greet-x64-mingw-ucrt.zip -DestinationPath "$HOME\.local\opt"
 PS> $app = "$HOME\.local\opt\greet-x64-mingw-ucrt"
-PS> [Environment]::SetEnvironmentVariable("Path", "$app;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+PS> $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+PS> $kind = if ($key.GetValue("Path")) { $key.GetValueKind("Path") } else { "ExpandString" }
+PS> $key.SetValue("Path", "$app;" + $key.GetValue("Path", "", "DoNotExpandEnvironmentNames"), $kind)
+PS> Add-Type -Namespace Win32 -Name Broadcast -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags, uint timeout, IntPtr result);'
+PS> $null = [Win32.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, "Environment", 2, 5000, [IntPtr]::Zero)
 PS> $env:Path = "$app;$env:Path"
 ```
 <!-- SPDX-SnippetEnd -->
 
-`Expand-Archive` makes `$HOME\.local\opt` when it doesn't exist. The third command keeps the folder on your user `PATH`, for the terminals you open from then on, and the fourth adds it to the terminal you have open. Run the program by its name:
+`Expand-Archive` makes `$HOME\.local\opt` when it doesn't exist. The registry commands put the folder first in your user `Path`, and keep the value's type and any reference in it, such as `%USERPROFILE%`, as they were. `SendMessageTimeout` tells File Explorer that your environment changed, so a terminal you open from then on, from the Start menu or File Explorer, finds `greet`. A terminal that is already open keeps the `PATH` it started with, and the last command adds the folder to this one. Run the program by its name:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -84,7 +88,7 @@ Hello, Ada!
 <!-- SPDX-SnippetEnd -->
 
 > [!WARNING]
-> Never change `PATH` with `setx`. It writes all of `PATH`, the system's folders included, into your user `PATH`, and cuts what passes 1,024 characters, so a long `PATH` loses folders:
+> Never change `PATH` with `setx`. It writes all of `PATH`, the system's folders included, into your user `Path`, and cuts what passes 1,024 characters, so a long `PATH` loses folders. `[Environment]::SetEnvironmentVariable("Path", ..., "User")` in Windows PowerShell does harm too: it reads your user `Path` with every reference such as `%USERPROFILE%` expanded, and writes it back as a plain string, so the references are gone for good:
 >
 > <!-- SPDX-SnippetBegin -->
 > <!--
@@ -99,7 +103,7 @@ Hello, Ada!
 
 ### One folder on PATH for several apps
 
-If you install several apps, you can keep one folder on `PATH` for all of them, as `~/.local/bin` is on macOS and Linux, and put a shim in it for each program: a one-line batch file that runs the program with your arguments. Write the shim, and add its folder to your user `PATH` once:
+If you install several apps, you can keep one folder on `PATH` for all of them, as `~/.local/bin` is on macOS and Linux, and put a shim in it for each program: a one-line batch file that runs the program with your arguments. Write the shim, and add its folder to your user `Path` once:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -110,7 +114,11 @@ If you install several apps, you can keep one folder on `PATH` for all of them, 
 PS> New-Item -ItemType Directory -Force "$HOME\.local\bin" | Out-Null
 PS> Set-Content "$HOME\.local\bin\greet.cmd" '@"%USERPROFILE%\.local\opt\greet-x64-mingw-ucrt\greet.exe" %*'
 PS> $bin = "$HOME\.local\bin"
-PS> [Environment]::SetEnvironmentVariable("Path", "$bin;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+PS> $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+PS> $kind = if ($key.GetValue("Path")) { $key.GetValueKind("Path") } else { "ExpandString" }
+PS> $key.SetValue("Path", "$bin;" + $key.GetValue("Path", "", "DoNotExpandEnvironmentNames"), $kind)
+PS> Add-Type -Namespace Win32 -Name Broadcast -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags, uint timeout, IntPtr result);'
+PS> $null = [Win32.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, "Environment", 2, 5000, [IntPtr]::Zero)
 PS> $env:Path = "$bin;$env:Path"
 PS> greet "Ada Lovelace"
 Hello, Ada Lovelace!
@@ -214,7 +222,7 @@ $ rm -rf ~/.local/opt/greet-x86_64-linux
 ```
 <!-- SPDX-SnippetEnd -->
 
-On Windows, delete the app's folder, and take it off your user `PATH`:
+On Windows, delete the app's folder, and take it off your user `Path`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -224,8 +232,11 @@ On Windows, delete the app's folder, and take it off your user `PATH`:
 ```console
 PS> $app = "$HOME\.local\opt\greet-x64-mingw-ucrt"
 PS> Remove-Item -Recurse -Force $app
-PS> $path = [Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -ne $app }
-PS> [Environment]::SetEnvironmentVariable("Path", $path -join ";", "User")
+PS> $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+PS> $path = $key.GetValue("Path", "", "DoNotExpandEnvironmentNames") -split ";" | Where-Object { $_ -ne $app }
+PS> $key.SetValue("Path", $path -join ";", $key.GetValueKind("Path"))
+PS> Add-Type -Namespace Win32 -Name Broadcast -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags, uint timeout, IntPtr result);'
+PS> $null = [Win32.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, "Environment", 2, 5000, [IntPtr]::Zero)
 ```
 <!-- SPDX-SnippetEnd -->
 

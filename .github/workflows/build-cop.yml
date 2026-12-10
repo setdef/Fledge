@@ -1,15 +1,19 @@
 # The build cop: setdef/Cutter's reusable workflow, at the commit ci.yml
 # pins Cutter at (Cutter's docs/reference/build-cop.md). Its revert is
 # off until issue 96's proof, so each run only writes in its summary what
-# it would run again, bisect, or revert, and changes nothing. Turning it
-# on means raising contents and actions to write, granting issues:
-# write, and giving it the App's ID, key, and environment, in the same
-# change (Cutter's "Permissions" and "GitHub App"), since GitHub fixes a
-# called workflow's permissions in its caller.
+# it would run again, bisect, or revert, and changes nothing. GitHub fixes
+# a called workflow's permissions in its caller, so the job already has
+# the permissions a revert needs (contents, actions, and issues: write)
+# and gives Cutter the release App, as ci.yml's release job does: its ID,
+# its key, and the environment that holds the key (Cutter's "Permissions"
+# and "GitHub App"). Turning the revert on changes the one input. Until
+# then Cutter mints no App token, and its watch job, which needs the
+# revert on, doesn't start.
 #
 # It runs when a run of CI on trunk ends, and every half hour, since
 # GitHub sends no workflow_run when a run this workflow's token started
-# ends.
+# ends. With the revert on, Cutter's watch starts it again with
+# workflow_dispatch when such a run ends.
 
 name: Build cop
 
@@ -29,12 +33,20 @@ jobs:
     name: Build cop
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
     uses: setdef/Cutter/.github/workflows/build-cop.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
-    # Reading runs, jobs, commits, and a clone: all that a build cop whose
-    # revert is off asks of GitHub.
     permissions:
-      contents: read
-      actions: read
+      contents: write
+      actions: write
+      issues: write
     with:
       revert: false
+      watch: true
       # ci.yml runs on pushes to trunk alone.
       branches: trunk
+      app-id: ${{ vars.RELEASE_APP_ID }}
+      # The key is a secret of this environment, which only runs for trunk,
+      # a release/ branch, and a version tag may use. Cutter's job names
+      # it, and this workflow runs for trunk, the default branch, on every
+      # trigger but a manual run from another ref.
+      app-environment: release
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

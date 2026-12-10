@@ -37,14 +37,39 @@ class WorkflowBuildCopTest < Minitest::Test
   end
 
   # Until issue 96's proof, it runs nothing again, pushes nothing, and
-  # starts nothing, so it has no more than reading.
-  def test_its_revert_is_off_and_it_may_only_read
+  # starts nothing. GitHub fixes a called workflow's permissions in its
+  # caller, so the caller already grants what a revert needs (Cutter's
+  # "Permissions"), and turning the revert on changes one input.
+  def test_its_revert_is_off_with_the_permissions_a_revert_needs
     cop = job("build-cop")
 
     assert_equal false, cop.dig("with", "revert")
-    assert_equal({ "contents" => "read", "actions" => "read" }, cop.fetch("permissions"))
+    assert_equal({ "contents" => "write", "actions" => "write", "issues" => "write" }, cop.fetch("permissions"))
     assert_equal({}, workflow("build-cop.yml").fetch("permissions"))
-    refute cop.key?("secrets")
+  end
+
+  # A revert that changes a workflow file needs the App that ci.yml's
+  # release job and cut.yml use: its ID in the repository variable they
+  # read, and its key, a secret of the environment release. A calling job
+  # can't name an environment, so Cutter's job does, through
+  # app-environment.
+  def test_it_gives_cutter_the_app_that_the_release_job_does
+    cop = job("build-cop")
+    release = workflow("ci.yml").dig("jobs", "release")
+
+    assert_equal release.dig("with", "app-id"), cop.dig("with", "app-id")
+    assert_equal "${{ vars.RELEASE_APP_ID }}", cop.dig("with", "app-id")
+    assert_equal "release", cop.dig("with", "app-environment")
+    assert_equal release.fetch("secrets"), cop.fetch("secrets")
+    assert_equal({ "app-private-key" => "${{ secrets.RELEASE_APP_PRIVATE_KEY }}" }, cop.fetch("secrets"))
+  end
+
+  # Cutter's watch job starts the build cop again, with workflow_dispatch,
+  # when a run the build cop started ends. GitHub refuses that to a
+  # workflow without the trigger.
+  def test_it_watches_the_runs_it_starts_and_can_be_started_again
+    assert_equal true, job("build-cop").dig("with", "watch")
+    assert workflow("build-cop.yml").fetch(true).key?("workflow_dispatch")
   end
 
   # ci.yml runs on pushes to trunk alone, and Cutter's default would

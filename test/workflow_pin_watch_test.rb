@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/token_job"
 require "yaml"
 
 # pin-watch.yml's two jobs. A push made with the run's own token doesn't
@@ -11,16 +12,15 @@ require "yaml"
 # artifact, and a job on a runner of its own pushes them, with inline
 # scripts of git and actions pinned by SHA alone.
 class WorkflowPinWatchTest < Minitest::Test
+  include TokenJob
+
   WORKFLOWS = File.expand_path("../.github/workflows", __dir__)
 
   # The actions the push job may run, each pinned by SHA.
   PUSH_ACTIONS = %w[actions/checkout actions/download-artifact actions/create-github-app-token].freeze
 
   def test_the_watch_job_names_no_environment_and_reads_no_secret
-    watch = job("watch")
-
-    refute watch.key?("environment"), "the watch job runs in an environment"
-    refute_match(/secrets\.|create-github-app-token/, YAML.dump(watch))
+    refute_environment_and_secret job("watch")
   end
 
   def test_the_push_job_runs_after_the_watch_on_a_runner_of_its_own_in_the_environment_that_holds_the_apps_key
@@ -40,37 +40,8 @@ class WorkflowPinWatchTest < Minitest::Test
     assert_equal "${{ !cancelled() }}", step("watch", "moves").fetch("if")
   end
 
-  # What would run code from the checkout or a tool it installs: Ruby,
-  # Bundler (not git bundle, nor a file named .bundle), rake, mise, a
-  # shell or source given a file, and a path into the checkout.
-  FROM_THE_CHECKOUT = %r{
-    \b(?:ruby|rake|mise|bash|sh|source)\b
-    | (?<!git\ )(?<![.\w/-])bundle\b
-    | (?:\A|[\s;&|(])\.{1,2}/
-    | (?:\A|[;&|]\s*)\.\s
-    | \b(?:bin|tasks|script)/
-    | \.github/
-  }x
-
-  # Every step of the push job is an action from PUSH_ACTIONS, pinned by
-  # SHA, or a script written in the workflow that runs nothing from the
-  # checkout and no tool a checkout would install.
   def test_the_push_job_runs_no_code_from_the_repository_or_an_upstream
-    steps = job("push").fetch("steps")
-    pinned = /\A(?:#{PUSH_ACTIONS.map { |action| Regexp.escape(action) }.join('|')})@\h{40}\z/
-    scripts = steps.filter_map { |each| each["run"] }
-
-    steps.filter_map { |each| each["uses"] }.each { |uses| assert_match pinned, uses }
-    refute_empty scripts
-    scripts.each { |script| refute_match FROM_THE_CHECKOUT, script.gsub(/^\s*#.*$/, "") }
-    assert_empty steps.filter_map { |each| each["shell"] }
-  end
-
-  def test_the_check_of_the_push_jobs_scripts_finds_code_from_the_checkout
-    ["ruby tasks/setup.rb", "bundle exec rake", "mise x -- git push", ".github/scripts/pin-push.sh", "bash x.sh", ". ./env"].each do |script|
-      assert_match FROM_THE_CHECKOUT, script
-    end
-    refute_match FROM_THE_CHECKOUT, %(git bundle verify --quiet "$MOVES/moves.bundle"\ngit push "$remote" "$moves:refs/heads/trunk")
+    assert_no_code_from_the_repository job("push"), PUSH_ACTIONS
   end
 
   def test_the_push_job_keeps_no_credentials_from_its_checkout_of_trunk

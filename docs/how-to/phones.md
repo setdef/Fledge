@@ -157,6 +157,8 @@ android {
 
 fledge copies the folder's files over the project it writes: each replaces fledge's file at the same path, or joins the project, and fledge prints which of its files each replaced. It fills its `@@NAME@@` marks in your copies of the files it fills in its template. The host folder stays out of the app's files.
 
+On iOS, fledge keeps its part of the Xcode project in `fledge-spec.yml`, which it writes into every project. Don't copy fledge's part into your host's `project.yml`: include `fledge-spec.yml` there, and add only what your host needs, so that your host keeps building when a later fledge changes its part. See [ios](../reference/fledge-kdl.md#ios) for what the file holds.
+
 When a host adds native libraries through its Gradle dependencies, list them in `host-libraries`, so that fledge accepts a gem's library that needs one; see [android](../reference/fledge-kdl.md#android).
 
 > [!WARNING]

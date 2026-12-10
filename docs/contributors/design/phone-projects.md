@@ -30,6 +30,16 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 5. Lay the host folder over the project, fill the marks in the template files, and place the icons.
 6. Finish: on iOS, check that a dynamic Ruby is embedded, and run XcodeGen; on Android, judge every native library's needs and the packaging setting, and refuse the project with every problem at once.
 
+## A host's files
+
+A framework that starts the app its own way, as SDL's `SDL_RunApp` and `SDLActivity` do, ships a host folder whose files `MobileProject#place_host` copies over the project, each in place of Fledge's at its path (Generation Gap). A host that copied all of a project file kept a copy of how Fledge wires the runtime in, which went stale whenever the runtime changed: Lota 0.8.0's host stopped building so (#164, #186). So the project file a host adds to holds none of Fledge's part. Fledge's part is a file of its own, which the project file names for its tool to bring in, and a host's project file names it the same way:
+
+- **iOS:** `fledge-spec.yml` holds the app's target, and `project.yml` only lists it under XcodeGen's `include`. XcodeGen merges the including spec over the included one as data (`Sources/ProjectSpec/SpecFile.swift`): mappings key by key, lists with the included items first, and a scalar or a `KEY:REPLACE` in place of the included value, without a word. So every value in `fledge-spec.yml` that a host may add to, `OTHER_LDFLAGS` among them, is a list.
+
+`included_files` names Fledge's part, and a host that holds one is refused before anything is written. A host's file that is a whole copy of a template from before still builds, as it did, with its marks filled.
+
+Fledge doesn't merge a host's file into its own: XcodeGen merges the two, and a merger of Fledge's would repeat XcodeGen's.
+
 ## Compiling extensions
 
 Each package with extensions is unpacked once per target, and each extension built with the phone's `rbconfig` and the runtime's headers, through a shim loaded before `extconf.rb` or the Rakefile that points `mkmf` at the target's compilers, removes the build host's folders from the recorded flags, and records what `create_makefile` made. Rakefiles run with the gem's runtime dependencies on the load path, compiled for the host by `HostGems` when they have extensions of their own. Rust extensions build through `rb_sys` as static libraries, with the target's Rust triple.

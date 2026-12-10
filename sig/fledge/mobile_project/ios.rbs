@@ -4,6 +4,7 @@ module Fledge
       FRAMEWORK: String
       SLICE: String
       ASSETS: String
+      SPEC: String
       EXTENSIONS: String
       INSTALL: String
 
@@ -20,6 +21,8 @@ module Fledge
       private def system: () -> String
 
       private def template_files: () -> Array[String]
+
+      private def included_files: () -> Array[String]
 
       private def tokens: () -> Hash[String, String]
 

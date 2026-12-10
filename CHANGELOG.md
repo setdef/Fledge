@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `fledge ios project` writes its part of the Xcode project's XcodeGen spec, the app's target with the runtime, the extensions, and the build phase that copies Ruby into the app, to `fledge-spec.yml`, and the `project.yml` it writes includes that file. An iOS host's `project.yml` can include `fledge-spec.yml` too and hold only what the host adds, so that the host keeps building when a later fledge changes its part; see [ios](docs/reference/fledge-kdl.md#ios). A host's `project.yml` that copies all of fledge's template still builds as before. The `@@LDFLAGS@@` mark fills in a YAML list of the linker's flags, where it filled in one string, so that XcodeGen adds the flags of a host's list after fledge's. fledge refuses a host that holds a `fledge-spec.yml`.
+
 ## [0.19.1] - 2026-12-10
 
 ### Changed

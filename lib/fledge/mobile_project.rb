@@ -208,15 +208,33 @@ module Fledge
     # relative to the project's root, which <tt>fledge.kdl</tt> names
     # under +ios+ or +android+, or +nil+ for none. Raises
     # Fledge::Error when it is not a folder, or leads out of the project
-    # through a link.
+    # through a link, or holds one of #included_files (#check_host).
     private def host_folder
       host = ((system == "ios") ? @app.config.ios : @app.config.android)&.host or return nil
 
       root = File.realpath(@app.root)
       path = File.join(root, host)
-      return host if File.directory?(path) && File.realpath(path).start_with?(File.join(root, ""))
+      return check_host(host) if File.directory?(path) && File.realpath(path).start_with?(File.join(root, ""))
 
       raise Error, "#{File.join(@app.root, Config::FILE)}: #{system}'s host, #{host}, is not a folder in the project"
+    end
+
+    # Returns +host+, or raises Fledge::Error when it holds one of
+    # #included_files, whose copy would go stale as Fledge's runtime
+    # changes.
+    private def check_host(host)
+      held = host_files(host) & included_files
+      return host if held.empty?
+
+      raise Error, "#{held.map { |file| "#{host}/#{file}" }.join(', ')}: a host must not replace #{held.join(', ')}, which fledge " \
+        "writes into every project for the project's other files to include. Remove it from #{host}, and add to it from the " \
+        "host's other files instead."
+    end
+
+    # The files in the project's folder +host+, by path relative to it.
+    private def host_files(host)
+      from = File.join(@app.root, host)
+      Dir.glob("**/*", File::FNM_DOTMATCH, base: from).select { |path| File.file?(File.join(from, path)) }.sort
     end
 
     # Copies the files in the project's folder +host+ over +project+,
@@ -225,10 +243,9 @@ module Fledge
     # Fledge fills its marks, so a host's copy of one of #template_files
     # keeps them. Says which of Fledge's files it replaced.
     private def place_host(host, project)
-      from = File.join(@app.root, host)
-      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: from).select { |path| File.file?(File.join(from, path)) }.sort
+      files = host_files(host)
       replaced = files.select { |path| File.exist?(File.join(project, path)) }
-      FileUtils.cp_r(File.join(from, "."), project)
+      FileUtils.cp_r(File.join(@app.root, host, "."), project)
       @log&.puts "#{host} replaces Fledge's #{replaced.join(', ')}" unless replaced.empty?
     end
 
@@ -286,6 +303,15 @@ module Fledge
 
     private def tokens
       raise(NotImplementedError, "#{self.class} fills no marks")
+    end
+
+    # The files of #template_files that hold Fledge's part of the
+    # project for the project's other files to include, through the
+    # system's own tool (XcodeGen's +include+, Gradle's
+    # <tt>apply from</tt>), so that a host adds to Fledge's part and
+    # never copies it: none, unless the system says otherwise.
+    private def included_files
+      []
     end
 
     private def place_runtime(_tree, _project)

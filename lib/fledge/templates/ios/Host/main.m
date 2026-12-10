@@ -5,7 +5,7 @@
 // it, through FledgeRuby's fledge_ruby_run_app, on the main
 // thread, the thread the process started on, as ruby main.rb
 // runs a program on a computer. The linker gives that thread a
-// 64 MB stack (-stack_size in project.yml). It passes no
+// 64 MB stack (-stack_size in fledge-spec.yml). It passes no
 // arguments, since a phone has no command line, and logs the
 // program's exit status when it ends, which ends the app.
 //

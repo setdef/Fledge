@@ -683,9 +683,9 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_includes unit, 'fledge_ruby_add_extension("adder/adder", Init_fledge_0)'
     stub = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder", "adder.rb")
     assert_equal Fledge::MobileExtensions::Stub.source("adder/adder", ios), File.read(stub), "lib/adder.rb's require_relative finds it"
-    yml = File.read(File.join(project, "project.yml"))
+    yml = File.read(File.join(project, "fledge-spec.yml"))
     assert_includes yml, "- framework: FledgeExtensions.xcframework"
-    assert_includes yml, 'OTHER_LDFLAGS: "$(inherited) -lc++ -Wl,-stack_size,0x4000000"'
+    assert_includes yml, 'OTHER_LDFLAGS: ["$(inherited)","-lc++","-Wl,-stack_size,0x4000000"]'
     marks = Dir.glob(File.join(project, "fledge", "lib", "ruby", "gems", "*", "**", "gem.build_complete"))
     assert_empty marks, "a path gem needs no mark, as on a desktop"
     assert_rubys_extensions_are_what_xcode_makes(project)
@@ -743,7 +743,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty", ios), File.read(stub), "a require_relative of the extension finds it"
     unit = File.read(File.join(project, "Host", "fledge_extensions.c"))
     assert_includes unit, 'fledge_ruby_add_extension("rusty/rusty", Init_rusty)'
-    yml = File.read(File.join(project, "project.yml"))
+    yml = File.read(File.join(project, "fledge-spec.yml"))
     refute_includes yml, "-lc++", "the extension has no C++"
     refute_includes yml, "-lSystem", "every iOS program links libSystem already"
     platforms = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
@@ -888,7 +888,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     end
     refute_path_exists File.join(installed, "glaze-1.0.0", "ext", "glaze", "aarch64-darwin", "glaze.o")
     assert_empty(Dir.glob("**/*", base: root).select { |path| Fledge::MobileProject::IOS.mach_o?(File.join(root, path)) })
-    spec = File.read(File.join(project, "project.yml"))
+    spec = File.read(File.join(project, "fledge-spec.yml"))
     names.each { |name| assert_includes spec, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false" }
   end
 

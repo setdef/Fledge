@@ -279,7 +279,8 @@ class MobileBuildTest < Minitest::Test
 
     assert_equal [0, "dist/My App-ios\n", ""], [status, out, err]
     assert_path_exists File.join(project, "My App.xcodeproj/project.pbxproj")
-    spec = YAML.safe_load_file(File.join(project, "project.yml"))
+    assert_equal({ "include" => ["fledge-spec.yml"] }, YAML.safe_load_file(File.join(project, "project.yml")))
+    spec = YAML.safe_load_file(File.join(project, "fledge-spec.yml"))
     assert_equal "My App", spec.fetch("name")
     settings = spec.dig("targets", "My App", "settings", "base")
     assert_equal ["My App", "com.example.MyApp", "1.2.3", "1.2.3", "AppIcon"],
@@ -304,11 +305,11 @@ class MobileBuildTest < Minitest::Test
       root = script_app("identifier \"com.example.Hello\"\nkind #{kind}\n")
       _, err, status = build("ios", root, host: "arm64-darwin-24")
       assert_equal 0, status, err
-      base = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/project.yml")).dig("targets", "Hello", "settings", "base")
+      base = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "settings", "base")
       FileUtils.rm_rf(File.join(@dir, "dist"))
       base.values_at("GCC_PREPROCESSOR_DEFINITIONS", "OTHER_LDFLAGS", "ENABLE_DEBUG_DYLIB")
     end
-    assert_equal [[nil, "$(inherited) -Wl,-stack_size,0x4000000", false]] * 2, settings
+    assert_equal [[nil, ["$(inherited)", "-Wl,-stack_size,0x4000000"], false]] * 2, settings
   end
 
   def test_an_ios_app_without_an_icon_has_no_asset_catalog
@@ -319,7 +320,7 @@ class MobileBuildTest < Minitest::Test
 
     assert_equal 0, status, err
     refute_path_exists File.join(@dir, "dist/Hello-ios/Host/Assets.xcassets")
-    assert_equal "", YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/project.yml")).dig("targets", "Hello", "settings", "base",
+    assert_equal "", YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "settings", "base",
       "ASSETCATALOG_COMPILER_APPICON_NAME")
   end
 
@@ -466,22 +467,54 @@ class MobileBuildTest < Minitest::Test
   end
 
   # On iOS the host's files are in place before XcodeGen writes the
-  # project, so a host's project.yml is the one XcodeGen reads.
-  def test_an_ios_hosts_files_are_in_place_before_xcodegen_runs
+  # project, so a host's project.yml is the one XcodeGen reads. It
+  # includes Fledge's fledge-spec.yml and holds only what the host adds,
+  # which XcodeGen merges in: a setting beside Fledge's, and a linker
+  # flag after Fledge's.
+  def test_an_ios_hosts_project_yml_adds_to_fledges_spec
     skip "this computer has no XcodeGen" unless xcodegen?
     root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
-    spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "project.yml"))
     host_files(root, "host/ios", {
       "Host/main.m" => "int main(void) { return 0; }\n",
-      "project.yml" => spec.sub("        OTHER_LDFLAGS:", "        FLEDGE_HOST_TEST: YES\n        OTHER_LDFLAGS:"),
+      "project.yml" => <<~YAML,
+        include:
+          - fledge-spec.yml
+        targets:
+          @@NAME@@:
+            settings:
+              base:
+                FLEDGE_HOST_TEST: YES
+                OTHER_LDFLAGS: [-lz]
+      YAML
     })
 
     out, err, status = build("ios", root, host: "arm64-darwin-24")
 
     assert_equal [0, "dist/Hello-ios\n", "host/ios replaces Fledge's Host/main.m, project.yml\n"], [status, out, err]
     assert_equal "int main(void) { return 0; }\n", read("dist/Hello-ios/Host/main.m")
-    assert_includes read("dist/Hello-ios/Hello.xcodeproj/project.pbxproj"), "FLEDGE_HOST_TEST = YES;"
-    assert_includes read("dist/Hello-ios/Hello.xcodeproj/project.pbxproj"), "PRODUCT_BUNDLE_IDENTIFIER = com.example.Hello;"
+    pbxproj = read("dist/Hello-ios/Hello.xcodeproj/project.pbxproj")
+    assert_includes pbxproj, "FLEDGE_HOST_TEST = YES;"
+    assert_includes pbxproj, "PRODUCT_BUNDLE_IDENTIFIER = com.example.Hello;"
+    assert_match(/OTHER_LDFLAGS = \(\s*"\$\(inherited\)",\s*"-Wl,-stack_size,0x4000000",\s*"-lz",\s*\);/, pbxproj)
+    assert_includes pbxproj, "/* Copy Ruby and the app */"
+  end
+
+  # fledge-spec.yml is Fledge's, written into every project, so a host's
+  # copy of it, which would go stale as Fledge's runtime changes, is
+  # refused before anything is written.
+  def test_an_ios_host_that_holds_fledges_spec_is_refused
+    root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
+    host_files(root, "host/ios", { "fledge-spec.yml" => "name: Hello\n" })
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal [
+      1,
+      "fledge ios project: host/ios/fledge-spec.yml: a host must not replace fledge-spec.yml, which fledge writes into " \
+        "every project for the project's other files to include. Remove it from host/ios, and add to it from the host's other " \
+        "files instead.\n",
+], [status, err]
+    refute_path_exists File.join(@dir, "dist/Hello-ios")
   end
 
   # 0.17.0's runtime is a static library, which the app links and does
@@ -491,7 +524,7 @@ class MobileBuildTest < Minitest::Test
     root = script_app("identifier \"com.example.Hello\"\n")
     embed = lambda do
       assert_equal 0, build("ios", root, host: "arm64-darwin-24").last
-      dependencies = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/project.yml")).dig("targets", "Hello", "dependencies")
+      dependencies = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "dependencies")
       dependencies.find { |dependency| dependency["framework"] == "FledgeRuby.xcframework" }.fetch("embed")
     end
 
@@ -506,7 +539,7 @@ class MobileBuildTest < Minitest::Test
   def test_an_ios_host_that_does_not_embed_a_dynamic_ruby_is_refused
     FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
     root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
-    spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "project.yml"))
+    spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "fledge-spec.yml"))
     host_files(root, "host/ios", { "project.yml" => spec.sub("embed: @@RUBY_EMBED@@", "embed: false") })
 
     _, err, status = build("ios", root, host: "arm64-darwin-24")
@@ -828,7 +861,7 @@ class MobileBuildTest < Minitest::Test
       Fledge::Command.define_singleton_method(:run, run)
     end
 
-    dependencies = YAML.safe_load_file(File.join(project, "project.yml")).dig("targets", "Hello", "dependencies")
+    dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
 
     assert_equal ["xcodegen"], tools
     assert_equal [Fledge::MobileProject::IOS::FRAMEWORK], dependencies.map { |dependency| dependency["framework"] }

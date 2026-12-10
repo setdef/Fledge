@@ -351,7 +351,44 @@ ios {
 ```
 <!-- SPDX-SnippetEnd -->
 
-`host` is a folder in the project whose files fledge copies over the project it writes, before XcodeGen reads it. Each file replaces fledge's file at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, or joins the project. fledge fills its `@@NAME@@` marks in a `project.yml` the folder holds, as it does in its template's. The folder is not part of the app's files.
+`host` is a folder in the project whose files fledge copies over the project it writes, before XcodeGen reads it. Each file replaces fledge's file at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, or joins the project. The folder is not part of the app's files.
+
+fledge writes its part of XcodeGen's spec into every project as `fledge-spec.yml`: the app's target, with its identity, the runtime, the gems' extensions, the linker's flags, and the build phase that copies Ruby and your program into the app. fledge's own `project.yml` only includes it. A host's `project.yml` includes it too, and holds only what the host adds to fledge's part, so that it keeps working when a later fledge changes that part:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```yaml
+include:
+  - fledge-spec.yml
+targets:
+  @@NAME@@:
+    dependencies:
+      - sdk: GameController.framework
+    settings:
+      base:
+        OTHER_LDFLAGS: [-ObjC]
+```
+<!-- SPDX-SnippetEnd -->
+
+fledge fills its `@@NAME@@` marks in the host's `project.yml`, so `@@NAME@@` names the app's target. XcodeGen merges the host's `project.yml` over `fledge-spec.yml`: it adds a mapping's keys to fledge's mapping and a list's items after fledge's list, and takes a single value in place of fledge's. So give `OTHER_LDFLAGS` as a list:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```yaml
+# Wrong: XcodeGen takes this one value in place of fledge's list of flags.
+OTHER_LDFLAGS: -ObjC
+# Right: XcodeGen adds -ObjC after fledge's flags.
+OTHER_LDFLAGS: [-ObjC]
+```
+<!-- SPDX-SnippetEnd -->
+
+A host must not hold a `fledge-spec.yml` of its own, and fledge refuses one that does.
 
 ## android
 

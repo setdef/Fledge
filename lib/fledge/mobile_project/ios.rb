@@ -16,10 +16,12 @@ module Fledge
     # describes it.
     #
     # The project is XcodeGen's, as Tauri's iOS projects are: Fledge writes
-    # XcodeGen's <tt>project.yml</tt> from its template, with the app's
-    # name, identifier, and version, and XcodeGen writes
-    # <tt>NAME.xcodeproj</tt> from it, so Fledge writes no Xcode project
-    # file of its own. Beside it go the runtime's
+    # XcodeGen's spec of its part of the project, SPEC, from its template,
+    # with the app's name, identifier, and version, and a
+    # <tt>project.yml</tt> that includes it, and XcodeGen writes
+    # <tt>NAME.xcodeproj</tt> from them, so Fledge writes no Xcode project
+    # file of its own. A host's <tt>project.yml</tt> includes SPEC too,
+    # and holds only what the host adds. Beside it go the runtime's
     # <tt>FledgeRuby.xcframework</tt>, whose slices each hold the Ruby
     # they run, which the project's build phase copies into the app's
     # bundle with ROOT for the SDK it builds for; the host app,
@@ -52,6 +54,10 @@ module Fledge
 
       # The asset catalog the template holds for an app with an icon.
       ASSETS = "Host/Assets.xcassets"
+
+      # XcodeGen's spec of Fledge's part of the project, which the
+      # template's <tt>project.yml</tt> includes, as a host's does.
+      SPEC = "fledge-spec.yml"
 
       # How to get XcodeGen, for the message when it is missing.
       INSTALL = "Install XcodeGen, which writes the Xcode project: brew install xcodegen, or its release from " \
@@ -106,12 +112,17 @@ module Fledge
       end
 
       private def template_files
-        ["project.yml"]
+        ["project.yml", SPEC]
       end
 
-      # The values for <tt>project.yml</tt>'s marks, each a JSON string,
-      # which YAML reads as a quoted one, but for the dependency of an
-      # app whose gems have extensions, a block of the file's own.
+      private def included_files
+        [SPEC]
+      end
+
+      # The values for the marks of SPEC and <tt>project.yml</tt>, each in
+      # JSON, which YAML reads as a quoted string, or for the linker's
+      # flags as a list, but for the dependency of an app whose gems have
+      # extensions, a block of the file's own.
       private def tokens
         icon = @app.identity.icon ? "AppIcon" : ""
         version = MacBundle.bundle_version(@app.identity.version)
@@ -120,7 +131,7 @@ module Fledge
 "IDENTIFIER" => identifier,
 "VERSION" => version,
 "APP_ICON" => icon,
-"LDFLAGS" => ["$(inherited)", *extension_flags, *main_thread_flags].join(" "),
+"LDFLAGS" => ["$(inherited)", *extension_flags, *main_thread_flags],
 "RUBY_EMBED" => ruby_extensions.dynamic?,
 }.transform_values { |value| JSON.generate(value) }
         frameworks = @ruby_frameworks || [] # : Array[String]
@@ -128,7 +139,7 @@ module Fledge
         strings.merge("EXTENSIONS" => IOS.dependencies(extensions: linked?, frameworks:))
       end
 
-      # The block of <tt>project.yml</tt>'s dependencies that the mark
+      # The block of SPEC's dependencies that the mark
       # +EXTENSIONS+ stands for: FledgeExtensions.xcframework, linked, when
       # the app's gems have +extensions+, and each of +frameworks+, the
       # runtime's own extensions and the libraries for Ruby's ffi, embedded

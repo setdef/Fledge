@@ -473,8 +473,9 @@
 #                        the folder. A program renamed by hand exits
 #                        with 66.
 #     DIR/NAME-ios/      An iOS app's Xcode project: NAME.xcodeproj,
-#                        which XcodeGen wrote from project.yml, beside
-#                        it; FledgeRuby.xcframework, the runtime, whose
+#                        which XcodeGen wrote from project.yml and the
+#                        fledge-spec.yml it includes, beside them;
+#                        FledgeRuby.xcframework, the runtime, whose
 #                        Ruby for the SDK built for a build phase copies
 #                        into the app; fledge/, with fledge.cfg, the
 #                        project in app/, the app's gems, and notices/;

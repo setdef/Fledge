@@ -35,7 +35,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 
 ## Keeping pins current
 
-`pin-watch.yml` runs these once a day, on one runner, and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, runs the gate a person runs before a push (`bin/check`, then `bundle exec rake`) on each commit, and pushes the commits that pass to `trunk`. Trunk's next full run of CI proves them, as it proves anyone's push. The gate takes minutes on the watch's runner, and the watch drops only the move that fails it, which would otherwise leave `trunk` red until someone reverted it. Cutter's build cop judges a move that turned that run red as it judges any commit. A move that changes what a runtime holds leaves the licensing record behind until that run passes ([License audit](license-audit.md), "Trunk's record trails the runtimes"). Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
+`pin-watch.yml` runs these once a day and waits on no other run: it moves each pin that is behind in a separate commit, checks what needs no run of CI, runs the gate a person runs before a push (`bin/check`, then `bundle exec rake`) on each commit, and pushes the commits that pass to `trunk`. The push starts a run of CI, which proves them, as it proves anyone's push. The gate takes minutes on the watch's runner, and the watch drops only the move that fails it, which would otherwise leave `trunk` red until someone reverted it. Cutter's build cop judges a move that turned that run red as it judges any commit. A move that changes what a runtime holds leaves the licensing record behind until that run passes ([License audit](license-audit.md), "Trunk's record trails the runtimes"). Proving each move on a branch first would hold a runner for as long as a full run of CI takes, and run CI again for each pin when moves fail together.
 
 | File | Role |
 | - | - |
@@ -46,6 +46,25 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
 | `ruby_snapshot.rb` | reads the day's snapshot of Ruby's master, and pins the copy a pre-release of Fledge's keeps |
+
+### The watch job and the push job
+
+GitHub doesn't start a workflow run for a push made with a run's `GITHUB_TOKEN` ("Triggering a workflow" in GitHub's documentation), so the moves go to `trunk` with a token of the release App, the one `cut.yml` pushes a tag with. No process may hold that token on a runner where code from the checkout or an upstream runs ([#348](https://github.com/setdef/Fledge/issues/348)): the tasks, `bin/check`, `rake`, the gems, and the tools mise installs. Unsetting the variable doesn't keep the token from them, since a child process can read its parent's `/proc/PID/environ`, and a Linux runner gives every process passwordless `sudo`. Each job on a GitHub-hosted runner with more than one CPU, such as `ubuntu-24.04`, gets a new virtual machine, so the token stays on a runner of its own:
+
+- **The watch job** runs `.github/scripts/pin-watch.sh` with the run's own token and in no environment. It holds, watches, moves, and runs the gate, and then, if `trunk`'s tip is still the commit it made the moves on, hands them on as an artifact: a git bundle of the moves and that commit's SHA. If `trunk` moved meanwhile, it starts over on the new tip, because the gate passed each move on the commit it was made on. The issues for held pins stay in this job, which has the token that may write them.
+- **The push job** runs in the `release` environment, whose secrets include the App's private key, and runs only scripts written in `pin-watch.yml` and actions pinned by SHA, never a file from its checkout or a tool. It takes the moves from the bundle, refuses them if `trunk` doesn't hold their base or if they change a file under `.github`, mints a token that may write contents alone, and pushes without force. If `trunk` moved after the watch handed the moves on, git rebases them onto its tip first, and a conflict fails the job; the next day's watch makes the moves again on whatever `trunk` holds then.
+
+The token may write contents and nothing else, so it can't push a change to a workflow. The leg of `ci.yml` that installs Rust reads Rust's release from `mise.toml` as it runs, so that a move of Rust leaves the workflows as they are, and `test/pin_move_test.rb` fails when `runtime/upstreams.yml` lists a file under `.github` for a move to rewrite.
+
+#### Traps
+
+- **The push job's steps stay inline.** A step that runs a script from the checkout, or Ruby, Bundler, `rake`, or mise, puts code from the repository beside the token. `test/workflow_pin_watch_test.rb` refuses one.
+- **A rebased move wasn't gated on the new tip.** The watch starts over when `trunk` moved before it hands the moves on, so only the minutes between the two jobs go unchecked, and the run of CI the push starts proves the rebased commits.
+- **The issues can run ahead of `trunk`.** The watch job opens and closes them from the moves it hands on, so when the push fails, an issue may name a hold that `trunk` doesn't have yet, until the next day's run.
+
+#### What the push job doesn't check
+
+The push job doesn't judge what the moves change outside `.github`. The watch job's own token may write contents, which keeping a snapshot of Ruby's master as a pre-release needs, so the push job pushes nothing that the watch job couldn't push itself; what it adds is the run of CI that its push starts.
 
 ### Known vulnerabilities
 

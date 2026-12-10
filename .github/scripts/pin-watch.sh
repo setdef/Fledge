@@ -11,21 +11,25 @@
 # keeps the day's snapshot as the pre-release its pins name. Each commit
 # then passes the gate a person's push passes, bin/check and bundle exec
 # rake, as it is made, so that a move that fails it is left out alone.
-# It then pushes the commits to trunk and waits for nothing: trunk's next
-# full run of CI proves them, and the build cop reverts a move that
-# turned it red. A push that another push beat starts over on trunk's new
-# tip.
 #
-# Last, it keeps one issue for each pin held back, titled "Pin held
-# back: NAME VERSION", with the red run's failed log, and closes the
+# It pushes nothing. When trunk's tip is still the commit it made the
+# moves on, it hands them on to pin-watch.yml's push job as
+# tmp/pin-moves/moves.bundle, a git bundle, with that commit in
+# tmp/pin-moves/base; the push job pushes them with the release App's
+# token, which nothing on this runner may hold (issue 348). When trunk
+# moved under the watch, it starts over on trunk's new tip, since the
+# gate passed the moves on the commit they were made on.
+#
+# Last, it keeps one issue for each pin the moves hold back, titled "Pin
+# held back: NAME VERSION", with the red run's failed log, and closes the
 # issue of each hold that is gone.
 #
 # It exits 1, after doing all it can, when a person is needed: an
 # upstream could not be read, a pin held for a person is overdue, a
 # pin's line has ended, a pin could not be moved or failed its checks, a
-# commit failed the gate, or trunk moved under every try to push.
+# commit failed the gate, or trunk moved under every try.
 #
-# PIN_WATCH_PUSH=false keeps no snapshot and pushes nothing, so a
+# PIN_WATCH_PUSH=false keeps no snapshot and hands nothing on, so a
 # snapshot's move fails its checks then. GH_TOKEN is the token gh uses,
 # GITHUB_TOKEN the one GitHub's API is asked with for releases, and
 # GITHUB_REPOSITORY the repository that keeps the snapshots and the
@@ -41,6 +45,7 @@ title="Pin held back:"
 status=0
 
 mkdir -p tmp
+rm -rf tmp/pin-moves
 
 # jq.exe writes CRLF, and a CR left on a name matches no file, tag, or
 # heading. The script runs on Linux in the workflow, and on Windows in
@@ -156,7 +161,7 @@ EOF
   done
 }
 
-pushed=false
+handed=false
 for _ in 1 2 3; do
   git fetch --quiet origin trunk
   git reset --quiet --hard FETCH_HEAD
@@ -165,26 +170,30 @@ for _ in 1 2 3; do
   watch
   if [ "$(git rev-parse HEAD)" = "$base" ]; then
     say "Nothing to push."
-    pushed=true
+    handed=true
     break
   fi
   if [ "$push" != true ]; then
     say "Pushed nothing, as asked: $(git log --format=%s "$base..HEAD" | paste -sd ';' -)"
     break
   fi
-  if git push --quiet origin HEAD:refs/heads/trunk; then
-    say "Pushed to trunk: $(git log --format='%h %s' "$base..HEAD" | paste -sd ';' -)"
-    pushed=true
+  git fetch --quiet origin trunk
+  if [ "$(git rev-parse FETCH_HEAD)" = "$base" ]; then
+    mkdir -p tmp/pin-moves
+    git bundle create --quiet tmp/pin-moves/moves.bundle "$base..HEAD"
+    echo "$base" >tmp/pin-moves/base
+    say "Handed on for the push to trunk: $(git log --format='%h %s' "$base..HEAD" | paste -sd ';' -)"
+    handed=true
     break
   fi
 done
-if [ "$pushed" != true ]; then
+if [ "$handed" != true ]; then
   [ "$push" != true ] && exit "$status"
-  echo "::error::trunk moved under every try to push"
+  echo "::error::trunk moved under every try"
   exit 1
 fi
 
-# One issue for each hold trunk has now, opened once; and every open
+# One issue for each hold the moves leave, opened once; and every open
 # one whose hold is gone, closed.
 ruby tasks/pin_hold.rb list >tmp/pin-holds.txt
 gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --search "in:title \"$title\"" --json number,title,state >tmp/pin-issues.json
@@ -213,6 +222,6 @@ jq -r '.[] | select(.state == "OPEN") | [.number, .title] | @tsv' tmp/pin-issues
   [[ "$heading" == "$title "* ]] || continue
   held=${heading#"$title "}
   awk -F '\t' -v held="$held" '$1 " " $2 == held { found = 1 } END { exit !found }' tmp/pin-holds.txt && continue
-  gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Trunk no longer holds back ${held% *} from ${held##* } (\`runtime/upstreams.yml\` at $(git rev-parse HEAD))."
+  gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "The pin watch no longer holds back ${held% *} from ${held##* }: the moves it hands on for trunk take the hold out of \`runtime/upstreams.yml\`."
 done
 exit "$status"

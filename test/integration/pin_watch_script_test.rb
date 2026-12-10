@@ -7,7 +7,9 @@ require "open3"
 # .github/scripts/pin-watch.sh, run as the workflow runs it, in a real
 # clone of a real origin, with the tasks it calls replaced by files that
 # do what each test says, and gh and bundle by files that write down what
-# they were asked.
+# they were asked. The script pushes nothing: it hands the moves on as a
+# git bundle, which a clone of trunk takes them from, as pin-watch.yml's
+# push job does.
 class PinWatchScriptTest < Minitest::Test
   SCRIPT = File.expand_path("../../.github/scripts/pin-watch.sh", __dir__)
 
@@ -54,10 +56,12 @@ class PinWatchScriptTest < Minitest::Test
   RUBY
 
   # bundle as the script calls it: bundle exec rake changes a file when
-  # DIR says so.
+  # DIR says so, and the first call moves origin's trunk to the branch
+  # other when DIR says to race.
   FAKE_BUNDLE = <<~SH
     #!/bin/sh
     echo "$@" >>"DIR/bundle.log"
+    [ -f "DIR/race" ] && rm "DIR/race" && git --git-dir="DIR/origin.git" update-ref refs/heads/trunk refs/heads/other
     [ "$*" = "exec rake" ] && [ -f "DIR/rake.changes" ] && echo changed >>"runtime/pins.txt"
     exit 0
   SH
@@ -106,8 +110,41 @@ class PinWatchScriptTest < Minitest::Test
 
     assert_predicate status, :success?, out
     assert_equal ["chore: move zlib to 2", "chore: move libffi to 2", "base"], subjects
-    assert_equal "libffi\nzlib\n", git(@dir, "--git-dir", @origin, "show", "trunk:runtime/pins.txt")
-    assert_equal ["runtime/pins.txt"], git(@dir, "--git-dir", @origin, "diff", "--name-only", "trunk~2", "trunk").lines(chomp: true)
+    assert_equal "libffi\nzlib\n", git(handed, "show", "FETCH_HEAD:runtime/pins.txt")
+    assert_equal ["runtime/pins.txt"], git(handed, "diff", "--name-only", "FETCH_HEAD~2", "FETCH_HEAD").lines(chomp: true)
+  end
+
+  # The push job, which holds the release App's token, pushes the moves;
+  # the watch, which runs the tasks and the gate, never holds it. It names
+  # the commit it made the moves on, which the push job finds on trunk.
+  def test_the_moves_are_handed_on_with_the_commit_they_were_made_on_and_nothing_is_pushed
+    report("libffi" => "newer")
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_equal ["base"], trunk
+    assert_equal git(@dir, "--git-dir", @origin, "rev-parse", "trunk"), File.read(File.join(@work, "tmp", "pin-moves", "base"))
+    assert_includes out, "Handed on for the push to trunk:"
+  end
+
+  # The gate passed each move on the commit it was made on, so a trunk
+  # that moved under the watch starts it over on trunk's new tip.
+  def test_when_trunk_moves_under_the_watch_it_moves_the_pins_again_on_the_new_tip
+    report("libffi" => "newer")
+    other = File.join(@dir, "other")
+    git(@dir, "clone", "--quiet", @origin, other)
+    File.write(File.join(other, "README.md"), "more\n")
+    git(other, "add", "--all")
+    git(other, "commit", "--quiet", "-m", "docs: say more")
+    git(other, "push", "--quiet", "origin", "HEAD:refs/heads/other")
+    FileUtils.touch(File.join(@dir, "race"))
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_equal ["chore: move libffi to 2", "docs: say more", "base"], subjects
+    assert_equal git(other, "rev-parse", "HEAD"), File.read(File.join(@work, "tmp", "pin-moves", "base"))
   end
 
   def test_a_pin_that_fails_its_move_or_its_checks_is_left_and_the_rest_land_and_the_job_fails
@@ -191,6 +228,7 @@ class PinWatchScriptTest < Minitest::Test
     assert_predicate status, :success?, out
     assert_equal ["base"], subjects
     assert_includes out, "Pushed nothing, as asked"
+    refute_path_exists File.join(@work, "tmp", "pin-moves")
     refute_includes File.read(File.join(@dir, "gh.log")), "issue", "a run that pushes nothing opens or closes no issue" if File.exist?(File.join(@dir, "gh.log"))
   end
 
@@ -227,8 +265,27 @@ class PinWatchScriptTest < Minitest::Test
     Open3.capture2e(env, "bash", SCRIPT, chdir: @work)
   end
 
+  # The subjects of the moves the watch handed on, down to trunk's, or
+  # trunk's alone when it handed none on.
   private def subjects
+    clone = handed or return trunk
+    git(clone, "log", "--format=%s", "FETCH_HEAD").lines(chomp: true)
+  end
+
+  private def trunk
     git(@dir, "--git-dir", @origin, "log", "--format=%s", "trunk").lines(chomp: true)
+  end
+
+  # A clone of origin with the moves the watch handed on fetched from
+  # their bundle, as the push job takes them; nil when it handed none on.
+  private def handed
+    bundle = File.join(@work, "tmp", "pin-moves", "moves.bundle")
+    return unless File.exist?(bundle)
+
+    clone = File.join(@dir, "push")
+    git(@dir, "clone", "--quiet", @origin, clone) unless Dir.exist?(clone)
+    git(clone, "fetch", "--quiet", bundle, "HEAD")
+    clone
   end
 
   private def git(dir, *args)

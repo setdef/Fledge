@@ -34,9 +34,11 @@
 # The push is made with PIN_WATCH_PUSH_TOKEN, a token of the GitHub App
 # whose pushes start workflows (cut.yml uses it for a tag): a push with
 # the run's own token starts no run of ci.yml, so nothing would prove the
-# moves, and Cutter would not release them. The script takes it out of
-# the environment on its first line, so no task, rake, or bin/check it
-# runs can read it.
+# moves, and Cutter would not release them. The script unsets it on its
+# first line, so no task, rake, or bin/check it runs inherits it. A
+# process of the same user can still read it from the script's
+# /proc/PID/environ, which unsetting leaves as the runner started it
+# (checked on a Linux node with a child of bash).
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}"

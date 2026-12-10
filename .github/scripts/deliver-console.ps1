@@ -24,6 +24,16 @@
 #              does the same to a program on a pseudoconsole, as Windows
 #              Terminal does when a tab closes.
 #
+# A terminal session, as a person at the keyboard has it, for the tests that
+# need a program to read keys (-Terminal): the program runs on a
+# pseudoconsole that is also its standard input, output and error, as it is
+# in Windows Terminal; waits until what the console shows matches -Ready;
+# types -Keys; waits for the program to end; and writes everything the
+# console showed, without the control sequences it obeys, to -Shown. The
+# program's status must be 0.
+#
+#   deliver-console.ps1 -Terminal PROGRAM,ARGUMENT... -Ready REGEX -Keys TEXT -Shown FILE
+#
 # And a windowed app started from a console, as a person types
 # its name into one: like rubyw.exe, it gets no console, and the console
 # does not wait for it.
@@ -45,6 +55,10 @@
 # convert the value to the parameter's type.
 
 param(
+  [string[]] $Terminal,
+  [string] $Ready,
+  [string] $Keys,
+  [string] $Shown,
   [string] $Archive,
   [string] $Windowed,
   [string[]] $Reference,
@@ -105,7 +119,9 @@ public static string[] Screen() {
 # closing its window does.
 Add-Type -TypeDefinition @'
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 namespace Fledge { public static class PseudoConsole {
   [StructLayout(LayoutKind.Sequential)] public struct Coord { public short X, Y; }
@@ -122,25 +138,34 @@ namespace Fledge { public static class PseudoConsole {
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr l, uint f, IntPtr a, IntPtr v, IntPtr s, IntPtr p, IntPtr r);
   [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref StartupInfoEx si, out ProcessInfo pi);
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool ReadFile(IntPtr h, byte[] b, int n, out int read, IntPtr o);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool WriteFile(IntPtr h, byte[] b, int n, out int written, IntPtr o);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
   [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
   [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out uint code);
   [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, uint code);
 
-  public static IntPtr Pc, Process, OutRead;
+  public static IntPtr Pc, Process, OutRead, InWrite;
+  static readonly MemoryStream shown = new MemoryStream();
+  static Thread drain;
   // Starts a program on a new pseudoconsole; returns its process id.
-  public static int Start(string commandLine, string dir) {
+  public static int Start(string commandLine, string dir) { return Start(commandLine, dir, false); }
+  // With ownHandles, the program's standard input, output and error are the
+  // pseudoconsole (STARTF_USESTDHANDLES with no handles given); without it,
+  // the program gets this process's own, and only its console is the
+  // pseudoconsole's.
+  public static int Start(string commandLine, string dir, bool ownHandles) {
     IntPtr inRead, inWrite, outRead, outWrite;
     CreatePipe(out inRead, out inWrite, IntPtr.Zero, 0);
     CreatePipe(out outRead, out outWrite, IntPtr.Zero, 0);
     if (CreatePseudoConsole(new Coord { X = 120, Y = 30 }, inRead, outWrite, 0, out Pc) != 0) throw new Exception("CreatePseudoConsole");
     CloseHandle(inRead); CloseHandle(outWrite);
-    OutRead = outRead;
-    var drain = new Thread(() => { var b = new byte[4096]; int n; while (ReadFile(outRead, b, b.Length, out n, IntPtr.Zero) && n > 0) {} });
+    OutRead = outRead; InWrite = inWrite;
+    drain = new Thread(() => { var b = new byte[4096]; int n; while (ReadFile(outRead, b, b.Length, out n, IntPtr.Zero) && n > 0) lock (shown) shown.Write(b, 0, n); });
     drain.IsBackground = true; drain.Start();
     IntPtr size = IntPtr.Zero;
     InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
     var si = new StartupInfoEx(); si.StartupInfo.cb = Marshal.SizeOf(typeof(StartupInfoEx));
+    if (ownHandles) si.StartupInfo.dwFlags = 0x100;
     si.lpAttributeList = Marshal.AllocHGlobal(size);
     if (!InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, ref size)) throw new Exception("Initialize");
     if (!UpdateProcThreadAttribute(si.lpAttributeList, 0, (IntPtr)0x20016, Pc, (IntPtr)IntPtr.Size, IntPtr.Zero, IntPtr.Zero)) throw new Exception("Update");
@@ -151,6 +176,15 @@ namespace Fledge { public static class PseudoConsole {
     return pi.dwProcessId;
   }
   public static void Close() { ClosePseudoConsole(Pc); }
+  // Types the text, as UTF-8, into the pseudoconsole.
+  public static void Write(string text) {
+    var bytes = Encoding.UTF8.GetBytes(text); int written;
+    if (!WriteFile(InWrite, bytes, bytes.Length, out written, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception();
+  }
+  // Everything the pseudoconsole has shown so far.
+  public static string Shown() { lock (shown) return Encoding.UTF8.GetString(shown.ToArray()); }
+  // Closes the pseudoconsole, which ends its output, and waits for the rest of it.
+  public static void Finish() { ClosePseudoConsole(Pc); drain.Join(10000); }
   // Waits for the program to end; returns its exit code, or -1 if it did not.
   public static long Await(int seconds) {
     if (WaitForSingleObject(Process, (uint)(seconds * 1000)) != 0) return -1;
@@ -185,6 +219,34 @@ function Quote([string] $argument) { "`"$argument`"" }
 # outer run wrote.
 function Read-Command([string] $work) {
   Get-Content -LiteralPath (Join-Path $work 'command.txt') -Encoding utf8
+}
+
+# Runs a program on a pseudoconsole as a person at the keyboard has it, and
+# writes what the console showed.
+if ($Terminal) {
+  # The sequences a console obeys, which include the program's path (as its
+  # window title), and fall between a program's lines in no fixed order.
+  function Plain([string] $text) { [regex]::Replace($text, '\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)', '') }
+  $saved = $env:PATH
+  $system = $env:SystemRoot
+  $env:PATH = "$system\System32;$system;$system\System32\Wbem"
+  [void][Fledge.PseudoConsole]::Start((@($Terminal | ForEach-Object { Quote $_ }) -join ' '), $system, $true)
+  $env:PATH = $saved
+  if (-not (Await { (Plain ([Fledge.PseudoConsole]::Shown())) -match $Ready })) {
+    [Fledge.PseudoConsole]::Kill()
+    [Fledge.PseudoConsole]::Finish()
+    Fail "the program never showed text matching $Ready, only: $(Plain ([Fledge.PseudoConsole]::Shown()))"
+  }
+  [Fledge.PseudoConsole]::Write($Keys)
+  $status = [Fledge.PseudoConsole]::Await(30)
+  if ($status -ne 0) {
+    [Fledge.PseudoConsole]::Kill()
+    [Fledge.PseudoConsole]::Finish()
+    Fail "the program's exit status is $status, not 0"
+  }
+  [Fledge.PseudoConsole]::Finish()
+  [IO.File]::WriteAllText($Shown, (Plain ([Fledge.PseudoConsole]::Shown())), [Text.UTF8Encoding]::new($false))
+  exit 0
 }
 
 # Inside the new console: sets its code page, starts the probe on it with

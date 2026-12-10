@@ -1358,24 +1358,21 @@ class BuiltAppTest < Minitest::Test
     assert_equal reference_run, built_run
   end
 
-  # A pseudo-terminal is the terminal here, as on a person's computer: the
-  # test is the person at its keyboard.
+  # A pseudo-terminal, or on Windows a pseudoconsole, is the terminal here,
+  # as on a person's computer: the test is the person at its keyboard.
   def test_raw_mode_through_io_console_reads_one_key_without_enter_as_under_ruby
-    skip "Windows has no PTY to give the app" if @platform.windows?
+    built_run, reference_run = both_in_a_terminal("key", ready: /ready\r?\n/, keys: "x")
 
-    built_run, reference_run = both_in_a_terminal("key", ready: /ready\n/, keys: "x")
-
-    assert_equal ["ready\nkey \"x\"\r\n", "echo true false\necho after true\nat_exit NilClass -\n"], reference_run
+    # Windows' console ends every line with a carriage return and a line feed.
+    assert_equal [@platform.windows? ? "ready\r\nkey \"x\"\r\n" : "ready\nkey \"x\"\r\n", "echo true false\necho after true\nat_exit NilClass -\n"], reference_run
     assert_equal reference_run, built_run
   end
 
   def test_reline_reads_a_line_from_the_terminal_as_under_ruby
-    skip "Windows has no PTY to give the app" if @platform.windows?
-
     # Reline writes cursor movements around the line, which depend on the
     # timing of the terminal's answers, so the comparison is of the line
     # the program read and what it logged.
-    built_run, reference_run = both_in_a_terminal("line", ready: /prompt> /, keys: "hello\r").map do |shown, log|
+    built_run, reference_run = both_in_a_terminal("line", ready: /prompt>/, keys: "hello\r").map do |shown, log|
       [shown[/line ".*"/], log]
     end
 
@@ -1863,10 +1860,34 @@ class BuiltAppTest < Minitest::Test
 
   # What test/fixtures/cli_tool does in MODE on a terminal, built and as
   # ruby main.rb, each as [what the terminal showed, log]: once the
-  # terminal shows +ready+, the keys are typed.
+  # terminal shows +ready+, the keys are typed. On Windows the terminal is
+  # a pseudoconsole (.github/scripts/deliver-console.ps1), whose text is
+  # compared without the control sequences that set its modes and title, which
+  # hold the program's path.
   def both_in_a_terminal(mode, ready:, keys:)
     [[cli_tool], [RbConfig.ruby, File.join(CLI_TOOL, "main.rb")]].map do |command|
-      terminal_report(command, mode, ready:, keys:)
+      if @platform.windows?
+        console_report(command, mode, ready:, keys:)
+      else
+        terminal_report(command, mode, ready:, keys:)
+      end
+    end
+  end
+
+  # As #terminal_report, on Windows: PowerShell runs
+  # .github/scripts/deliver-console.ps1, which types the keys into the
+  # pseudoconsole and writes what it showed, and its environment holds
+  # nothing of this Ruby's.
+  def console_report(command, mode, ready:, keys:)
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, "log")
+      shown = File.join(dir, "shown")
+      env = windows_script_environment(dir).merge(
+        "COMMAND" => JSON.generate([*command, mode, log]), "READY" => ready.source, "KEYS" => keys, "SHOWN" => shown,
+      )
+      out, status = Open3.capture2e(env, *powershell("& $env:SCRIPT -Terminal (ConvertFrom-Json $env:COMMAND) -Ready $env:READY -Keys $env:KEYS -Shown $env:SHOWN"))
+      assert_predicate status, :success?, out
+      [File.binread(shown).force_encoding(Encoding::UTF_8), File.read(log)]
     end
   end
 
@@ -1893,8 +1914,8 @@ class BuiltAppTest < Minitest::Test
     nil
   end
 
-  # PTY is in no Ruby for Windows, so it loads here, where only the tests
-  # that skip on Windows get this far.
+  # PTY is in no Ruby for Windows, so it loads here, where only the other
+  # systems get this far (#console_report is Windows').
   def terminal_report(command, mode, ready:, keys:)
     require "pty"
     Dir.mktmpdir do |dir|

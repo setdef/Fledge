@@ -157,6 +157,93 @@ class WorkflowInstalledTest < Minitest::Test
     end
   end
 
+  # README.md's Installation has a developer install the Bundler of the
+  # release's runtimes and run it by its version. The jobs run those
+  # commands with the version the release says, never one written here.
+  def test_each_job_runs_the_commands_the_readme_gives_with_the_runtimes_bundler
+    version, commands = readme_bundler_commands
+
+    refute_empty commands
+    JOBS.each do |job|
+      lines = steps(job).find { |run| run.include?('gem "fledge"') }.lines.map { |line| line.strip.delete('"') }
+
+      commands.each do |command|
+        spellings = ["${bundler}", "$bundler"].map { |variable| command.gsub(version, variable) }
+
+        assert_predicate spellings & lines, :any?, "#{job} does not run #{command}"
+      end
+    end
+    refute_includes File.read(File.join(ROOT, ".github", "workflows", "installed.yml")), version, "installed.yml names Bundler #{version}, which the release says"
+  end
+
+  def test_each_job_asks_for_the_bundler_of_the_runtime_it_builds_with
+    {
+      "installed" => "${{ matrix.platform }}",
+      "installed-musl" => "${{ matrix.platform }}",
+      "installed-mobile" => "${{ matrix.phone }}",
+    }.each do |job, platform|
+      step = workflow.dig("jobs", job, "steps").find { |candidate| candidate["run"].to_s.include?('gem "fledge"') }
+
+      assert_equal platform, step.dig("env", "PLATFORM"), job
+      assert_equal "${{ github.token }}", step.dig("env", "GH_TOKEN"), job
+    end
+  end
+
+  # The musl job installs in a container with no gh, so it reads the
+  # version outside and hands it in.
+  def test_the_musl_job_hands_its_container_the_version_it_read_outside
+    run = steps("installed-musl").find { |step| step.include?('gem "fledge"') }
+
+    assert_includes run, %(BUNDLER=$(checks/.github/scripts/runtime-bundler.sh "$TAG" "$PLATFORM")\n)
+    assert_includes run, "-e BUNDLER "
+    assert_includes run, "bundler=$BUNDLER\n"
+  end
+
+  # The step's script, as YAML parsed it, with stand-ins that log what
+  # they were asked to run, and a script that says the runtime holds 9.9.9.
+  def test_the_steps_install_fledge_with_the_bundler_the_script_names
+    { "installed" => "x86_64-linux", "installed-mobile" => "ios" }.each do |job, platform|
+      output, status, log = run_install_step(job, platform)
+
+      assert_predicate status, :success?, output
+      assert_equal [
+        "runtime-bundler.sh v0.19.1 #{platform}",
+        "gem install bundler -v 9.9.9",
+        *["bundle _9.9.9_ install", "bundle exec fledge --version"] * 2,
+      ], log.lines(chomp: true), job
+    end
+  end
+
+  def test_a_step_stops_when_the_script_names_no_bundler
+    output, status, log = run_install_step("installed", "x86_64-linux", bundler_script: "#!/bin/sh\necho 'no Bundler' >&2\nexit 1\n")
+
+    refute_predicate status, :success?, output
+    refute_includes log, "gem install", "the step went on with no version"
+  end
+
+  def test_the_script_prints_the_bundler_the_releases_notices_list
+    output, status, log = run_runtime_bundler("v0.19.1", "x86_64-linux", "ruby (default gem)\n  Version: 4.1.0\n\nbundler (default gem)\n  Version: 4.1.1\n  License: MIT\n\ncsv (bundled gem)\n  Version: 3.3.5\n")
+
+    assert_predicate status, :success?, output
+    assert_equal "4.1.1\n", output
+    assert_equal "release download v0.19.1 --repo setdef/Fledge --pattern fledge-runtime-0.19.1-x86_64-linux-NOTICES.txt --output -\n", log
+  end
+
+  # A Windows runtime's file has CR LF line ends.
+  def test_the_script_reads_a_notices_file_with_windows_line_ends
+    output, status, = run_runtime_bundler("v0.19.1", "x64-mingw-ucrt", "bundler (default gem)\r\n  Version: 4.1.1\r\n")
+
+    assert_predicate status, :success?, output
+    assert_equal "4.1.1\n", output
+  end
+
+  def test_the_script_fails_when_the_notices_list_no_bundler
+    output, status, = run_runtime_bundler("v0.19.1", "ios", "ruby (default gem)\n  Version: 4.1.0\n")
+
+    refute_predicate status, :success?, output
+    assert_includes output, "fledge-runtime-0.19.1-ios-NOTICES.txt of v0.19.1 lists no Bundler"
+  end
+
   def test_given_a_commit_each_job_installs_it_in_place_of_the_tag
     JOBS.each do |job|
       step = steps(job).find { |run| run.include?('gem "fledge"') }
@@ -243,6 +330,64 @@ class WorkflowInstalledTest < Minitest::Test
     end
   end
 
+  # The step that installs Fledge in +job+, as YAML parsed it, run in a
+  # workspace where the script that names the Bundler is a stand-in
+  # (+bundler_script+, or one that prints 9.9.9), where gem and bundle only
+  # log their arguments, and bundle exec fledge --version prints the tag's.
+  # Returns the output, the status, and the log.
+  private def run_install_step(job, platform, bundler_script: nil)
+    script = steps(job).find { |run| run.include?('gem "fledge"') }
+    Dir.mktmpdir do |dir|
+      work = File.join(dir, "work")
+      FileUtils.mkdir_p([File.join(dir, "bin"), File.join(work, "examples", "hello"), File.join(dir, "temp")])
+      log = File.join(dir, "log")
+      FileUtils.touch(log)
+      [".github", "checks/.github"].each do |root|
+        path = File.join(work, root, "scripts", "runtime-bundler.sh")
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, bundler_script || "#!/bin/sh\necho \"runtime-bundler.sh $*\" >> \"$LOG\"\necho 9.9.9\n")
+        File.chmod(0o755, path)
+      end
+      {
+        "gem" => "#!/bin/sh\necho \"gem $*\" >> \"$LOG\"\n",
+        "bundle" => "#!/bin/sh\necho \"bundle $*\" >> \"$LOG\"\n[ \"$1 $2\" != \"exec fledge\" ] || echo \"fledge ${TAG#v}\"\n",
+      }.each do |name, body|
+        File.write(File.join(dir, "bin", name), body)
+        File.chmod(0o755, File.join(dir, "bin", name))
+      end
+      env = {
+        "TAG" => "v0.19.1",
+        "COMMIT" => "",
+        "PLATFORM" => platform,
+        "LOG" => log,
+        "GITHUB_WORKSPACE" => work,
+        "RUNNER_TEMP" => File.join(dir, "temp"),
+        "PATH" => [File.join(dir, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR),
+      }
+      output, status = Open3.capture2e(env, "bash", "-e", "-c", script, chdir: work)
+      [output, status, File.read(log)]
+    end
+  end
+
+  # The script that names the Bundler, run with a stand-in for gh that logs
+  # its arguments and prints +notices+.
+  private def run_runtime_bundler(tag, platform, notices)
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "bin"))
+      File.write(File.join(dir, "notices"), notices)
+      File.write(File.join(dir, "bin", "gh"), "#!/bin/sh\necho \"$*\" >> \"$LOG\"\ncat \"$NOTICES\"\n")
+      File.chmod(0o755, File.join(dir, "bin", "gh"))
+      env = {
+        "GITHUB_REPOSITORY" => "setdef/Fledge",
+        "LOG" => File.join(dir, "log"),
+        "NOTICES" => File.join(dir, "notices"),
+        "PATH" => [File.join(dir, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR),
+      }
+      output, status = Open3.capture2e(env, "bash", File.join(ROOT, ".github", "scripts", "runtime-bundler.sh"), tag, platform)
+      [output, status, File.exist?(env["LOG"]) ? File.read(env["LOG"]) : ""]
+    end
+  end
+
   # What installed.yml's second checkout, of the checks, puts in a
   # workspace: the scripts as trunk has them, whatever the tag has.
   # With +script+, the phone command's script is that text instead.
@@ -273,6 +418,17 @@ class WorkflowInstalledTest < Minitest::Test
 
     assert_equal 1, lines.size, "README.md's Installation shows one Gemfile line"
     lines.first
+  end
+
+  # The Bundler version README.md's Installation names, and the commands
+  # its console block has a developer run to install it, which name it.
+  private def readme_bundler_commands
+    section = File.read(File.join(ROOT, "README.md"))[/^## Installation\n.*?(?=^## )/m]
+    version = section[/with Bundler (\d[\d.]*\d),/, 1]
+    commands = section[/^```console\n.*?^```$/m].scan(/^\$ (.*)$/).flatten.grep(/bundler|bundle _/)
+
+    refute_nil version, "README.md's Installation names no Bundler version"
+    [version, commands]
   end
 
   private def readme_rdoc_line

@@ -1,0 +1,8 @@
+// An app whose gem carries a native library and the data files the
+// library reads, as the tk gem carries Tcl and its script library:
+// lexicon, a path gem whose library reads one folder that it finds from
+// the path of its own file, and another that the variable LEXICON_LIBRARY
+// names, which the gem's Ruby sets, as the gem for Tk sets TCL_LIBRARY.
+// The tests compile the library (test/support/lexicon.rb).
+name "Library Data"
+kind console

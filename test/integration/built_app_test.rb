@@ -4,6 +4,7 @@ require_relative "../test_helper"
 require_relative "../../tasks/parity"
 require_relative "../support/disk_images"
 require_relative "../support/gems"
+require_relative "../support/lexicon"
 require_relative "../support/loopback_server"
 require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
@@ -1060,6 +1061,42 @@ class BuiltAppTest < Minitest::Test
       assert_predicate status, :success?, depends
 
       assert_match(/\Alibc6 \(>= 2\.\d+\), zlib1g\z/, depends)
+    end
+  end
+
+  # A gem's native library reads data files that the gem carries, as the
+  # tk gem's Tcl reads its script library: in a folder it finds from the
+  # path of its own file, and in another that an environment variable the
+  # gem's Ruby sets names (test/fixtures/library_data). The built app
+  # writes what ruby main.rb writes where it was unpacked, and again once
+  # it is moved to a folder whose name has spaces and characters outside
+  # ASCII.
+  def test_a_gems_library_finds_its_data_files_where_the_app_is_unpacked_and_where_it_is_moved
+    Dir.mktmpdir do |dir|
+      project = LexiconProject.write(dir)
+      reference = ruby_main_rb(project)
+      assert_equal "beside the library: bonjour, from a file beside the library\nby LEXICON_LIBRARY: le renard brun\n", reference,
+        "the premise: ruby main.rb finds both data files"
+
+      launcher = build_and_unpack(dir, project, name: "Library Data")
+      assert_equal [reference, "", 0], run_app({ "HOME" => dir }, launcher, chdir: dir).then { |out, err, status| [out, err, status.exitstatus] }
+
+      moved = File.join(dir, "Moved Apps", "Ünïcödé 日本")
+      FileUtils.mkdir_p(moved)
+      FileUtils.mv(File.dirname(launcher), moved)
+      launcher = File.join(moved, File.basename(File.dirname(launcher)), File.basename(launcher))
+      assert_equal [reference, "", 0], run_app({ "HOME" => dir }, launcher, chdir: dir).then { |out, err, status| [out, err, status.exitstatus] }
+    end
+  end
+
+  # What +project+'s main.rb writes under ruby, with the project's gem on
+  # the load path, as the other tests here run it, in an environment
+  # with none of the test run's Bundler.
+  def ruby_main_rb(project)
+    Bundler.with_unbundled_env do
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.join(project, "gems", "lexicon", "lib"), "main.rb", chdir: project)
+      assert_predicate status, :success?, err
+      out
     end
   end
 

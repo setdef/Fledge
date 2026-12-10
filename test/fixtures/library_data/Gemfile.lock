@@ -1,0 +1,24 @@
+PATH
+  remote: gems/lexicon
+  specs:
+    lexicon (1.0.0)
+
+GEM
+  remote: https://gems.fledge.invalid/
+  specs:
+    fiddle (1.1.8)
+
+PLATFORMS
+  ruby
+
+DEPENDENCIES
+  fiddle (= 1.1.8)
+  lexicon!
+
+CHECKSUMS
+  bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
+  fiddle (1.1.8) sha256=7fa8ee3627271497f3add5503acdbc3f40b32f610fc1cf49634f083ef3f32eee
+  lexicon (1.0.0)
+
+BUNDLED WITH
+  4.0.20

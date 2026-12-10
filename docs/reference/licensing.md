@@ -238,7 +238,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0dev (master 84774d8843) | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 84774d8843) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-2 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
+| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
 | zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+8/x64-mingw-ucrt/zlib.so |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |
@@ -275,7 +275,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0dev (master 84774d8843) | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0dev (master 84774d8843) | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-2 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
+| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
 | zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+8/aarch64-mingw-ucrt/zlib.so |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |

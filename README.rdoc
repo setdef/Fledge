@@ -14,8 +14,13 @@ Add Fledge to your project's +Gemfile+, from its release tag on GitHub:
 
   gem "fledge", github: "setdef/Fledge", tag: "v0.19.1"
 
-Then run <tt>bundle install</tt> with Ruby 4.1, the Ruby every Fledge 0.19.1
-app carries. Bundler fetches a gem from GitHub with Git, so +git+ has to be on
+Then, with Ruby 4.1, the Ruby every Fledge 0.19.1 app carries, install it
+with Bundler 4.1.1, the Bundler every such app carries:
+
+  $ gem install bundler -v 4.1.1
+  $ bundle _4.1.1_ install
+
+Bundler fetches a gem from GitHub with Git, so +git+ has to be on
 your +PATH+, and compiles +bigdecimal+, which Fledge's KDL reader needs, so a C
 compiler has to be there too.
 

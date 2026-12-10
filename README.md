@@ -79,7 +79,7 @@ Fledge has no runtime for an Intel Mac or for 32-bit Windows or Linux, and doesn
 
 To build, you need:
 
-- Ruby 4.1, the Ruby in every runtime, with its Bundler. Before Ruby 4.1.0's release, a Ruby 4.1 preview or a build of Ruby's master works, such as [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head) on Windows. `fledge build` refuses another minor version, such as 4.0, and says which Ruby to use. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews.
+- Ruby 4.1, the Ruby in every runtime. Before Ruby 4.1.0's release, a Ruby 4.1 preview or a build of Ruby's master works, such as [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head) on Windows. `fledge build` refuses another minor version, such as 4.0, and says which Ruby to use. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews.
 - A C compiler, to install Fledge, whose `fledge.kdl` reader depends on `bigdecimal`, a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and RubyInstaller's MSYS2 toolchain (`ridk install`) on Windows.
 - [Git](https://git-scm.com), which Bundler runs to install Fledge from GitHub.
 - The network, the first time you build for a platform, to download its runtime and your gems.
@@ -100,7 +100,7 @@ gem "fledge", github: "setdef/Fledge", tag: "v0.19.1"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Then install it and check that it runs:
+Then install it with Bundler 4.1.1, the Bundler in every Fledge 0.19.1 runtime, and check that it runs:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -108,11 +108,14 @@ Then install it and check that it runs:
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle install
+$ gem install bundler -v 4.1.1
+$ bundle _4.1.1_ install
 $ bundle exec fledge --version
 fledge 0.19.1
 ```
 <!-- SPDX-SnippetEnd -->
+
+`Gemfile.lock` then ends with `BUNDLED WITH 4.1.1`, and `bundle` in the project runs Bundler 4.1.1. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
 
 A release's tag gives you the Fledge that downloads that release's runtimes. A gem in your `Gemfile` ships in the app, Fledge too. To keep Fledge and its gems out of the app, or to build a program that has no `Gemfile`, put the line in a separate `Gemfile`, in another folder, as [Make your app smaller](docs/how-to/smaller-apps.md) shows.
 

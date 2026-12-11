@@ -57,7 +57,7 @@ class RuntimeBuilder
     end
 
     private def launcher_sources
-      (%w[unix.c scrub.c config.c bundler.c locale.c] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
+      (%w[unix.c linked_ruby.c scrub.c config.c bundler.c locale.c] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
         File.join(LAUNCHER, os_file)
     end
 

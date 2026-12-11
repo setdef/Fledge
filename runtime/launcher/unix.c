@@ -17,19 +17,21 @@
  *   lib/ruby/4.1.0+5/          Ruby's standard library
  *   lib/ruby/gems/4.1.0+5/     Ruby's default and bundled gems, and the
  *                              app's own
- *   lib/libcrypt.so.N          libxcrypt, on Linux only (see below)
+ *   lib/libcrypt.so.N          libxcrypt, on glibc Linux only (linked_ruby.c)
  *   libexec/cert.pem           certificate authorities for HTTPS
  *   notices/                   the licenses of everything above
  *   app/                       the app's project, such as app/main.rb, or
  *                              app/exe/my_cool_app beside its Gemfile
  *
- * libruby is linked into this program statically, so the program is the
- * Ruby interpreter. It starts Ruby the way Ruby's own main.c does
- * (main.c lines 37 to 63 at Ruby 4.1.0-preview1): setlocale,
- * ruby_sysinit, then ruby_start_main, whose callback runs
- * RUBY_INIT_STACK, ruby_init, and ruby_run_node(ruby_options(...)). Ruby
- * runs on the process's main thread, where macOS wants windows and
- * events. Beyond that it does six things Ruby's main.c does not:
+ * Ruby runs in this program's process. The program calls Ruby through
+ * the pointers of ruby_api.h, which linked_ruby.c, compiled into it,
+ * points at the static libruby linked into it. It starts Ruby the way
+ * Ruby's own main.c does (main.c lines 37 to 63 at Ruby
+ * 4.1.0-preview1): setlocale, ruby_sysinit, then, since ruby_start_main
+ * is a plain call off WebAssembly (ruby/ruby.h), RUBY_INIT_STACK,
+ * ruby_init, and ruby_run_node(ruby_options(...)). Ruby runs on the
+ * process's main thread, where macOS wants windows and events. Beyond
+ * that it does six things Ruby's main.c does not:
  *
  *   1. It finds the folder it lives in (fledge_executable_path, one file
  *      per operating system), and reads fledge.cfg there, which names the
@@ -74,28 +76,10 @@
  *
  * It exits with the app's exit status, or, when it cannot start the app,
  * with a status from sysexits(3) (launcher.h).
- *
- * Ruby finds its standard library on its own. rv-ruby builds Ruby with
- * --enable-load-relative, so ruby_init_loadpath derives the install
- * prefix at run time from the file that holds libruby (ruby.c lines 593
- * to 743 at Ruby 4.1.0-preview1). Here that file is this program, so the
- * prefix is the folder this program sits in, and Ruby looks for
- * ROOT/lib/ruby/4.1.0+5 as rv-ruby's own bin/ruby does. One wrinkle:
- * when that folder is named bin (in any case) or lib, ruby.c takes its
- * parent as the prefix instead. The launcher refuses to run from such a
- * folder rather than run with a standard library from somewhere else.
- *
- * On Linux, libruby calls crypt(3) from libxcrypt, which is LGPL. The
- * launcher links it dynamically, from ROOT/lib, through an RPATH of
- * $ORIGIN/lib set when it is built, so that whoever receives an app can
- * replace that library. A DT_RPATH, unlike a DT_RUNPATH, is searched
- * before LD_LIBRARY_PATH, so the computer's libraries cannot stand in
- * for it either.
  */
 
 #include "launcher.h"
-
-#include <ruby.h>
+#include "ruby_api.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -103,7 +87,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <sys/stat.h>
 
 /* As in Ruby's main.c (line 35 at v4.1.0-preview1): lets the VM declare
@@ -114,6 +97,9 @@ extern char **environ;
 
 /* The launcher's file name, for messages. Set once in main. */
 static const char *program_name = "launcher";
+
+/* The functions of the app's Ruby. Set once in main. */
+static struct fledge_ruby_api ruby_api;
 
 /*
  * Prints "NAME: message" to standard error and exits with status, as
@@ -252,7 +238,7 @@ bundle_environment(void)
     if (code == NULL) fail("out of memory");
 
     int state = 0;
-    rb_eval_string_protect(code, &state);
+    ruby_api.eval_string_protect(code, &state);
     free(code);
     if (state != 0) fail("could not set up this app's environment");
     forget_set_aside();
@@ -270,7 +256,7 @@ put_ruby_on_path(void)
 {
     int state = 0;
 
-    rb_eval_string_protect(fledge_ruby_on_path_code, &state);
+    ruby_api.eval_string_protect(fledge_ruby_on_path_code, &state);
     if (state != 0) fail("could not set up this app's environment");
 }
 
@@ -287,7 +273,7 @@ pin_rubygems(void)
 {
     int state = 0;
 
-    rb_eval_string_protect("Gem.paths if defined?(Gem.paths)", &state);
+    ruby_api.eval_string_protect("Gem.paths if defined?(Gem.paths)", &state);
     if (state != 0) fail("could not start RubyGems");
 }
 
@@ -313,16 +299,17 @@ name_load_path_by_real_paths(void)
 {
     int state = 0;
 
-    rb_eval_string_protect("$LOAD_PATH.map! do |path|\n"
-                           "  next path unless path.instance_variable_defined?(:@gem_prelude_index)\n"
-                           "  found = path\n"
-                           "  found = File.dirname(found) until File.exist?(found) || File.dirname(found) == found\n"
-                           "  real = (File.realpath(found) + path[found.size..]).force_encoding(path.encoding)\n"
-                           "  next path if real == path\n"
-                           "  real.instance_variable_set(:@gem_prelude_index, real)\n"
-                           "  real.freeze\n"
-                           "end",
-                           &state);
+    ruby_api.eval_string_protect(
+        "$LOAD_PATH.map! do |path|\n"
+        "  next path unless path.instance_variable_defined?(:@gem_prelude_index)\n"
+        "  found = path\n"
+        "  found = File.dirname(found) until File.exist?(found) || File.dirname(found) == found\n"
+        "  real = (File.realpath(found) + path[found.size..]).force_encoding(path.encoding)\n"
+        "  next path if real == path\n"
+        "  real.instance_variable_set(:@gem_prelude_index, real)\n"
+        "  real.freeze\n"
+        "end",
+        &state);
     if (state != 0) fail("could not start this app");
 }
 #endif
@@ -370,21 +357,18 @@ setup_bundler(void)
         fledge_bundler_code(bundler_setup, sizeof bundler_setup, app_config.bundler, 1) != 0) {
         fail("this app is damaged: its Bundler's version is too long");
     }
-    rb_eval_string_protect(require_bundler, &state);
+    ruby_api.eval_string_protect(require_bundler, &state);
     if (state != 0) fail("could not start Bundler");
     if (setenv("BUNDLE_GEMFILE", gemfile, 1) != 0 || setenv("BUNDLE_USER_CONFIG", settings, 1) != 0) {
         fail("could not set up Bundler: %s", strerror(errno));
     }
-    rb_eval_string_protect(bundler_setup, &state);
+    ruby_api.eval_string_protect(bundler_setup, &state);
     if (state != 0) return state;
     if (unsetenv("BUNDLE_USER_CONFIG") != 0) fail("could not clear the environment: %s", strerror(errno));
     return 0;
 }
 
-/*
- * The folder the launcher sits in, refusing one that ruby.c would read
- * as a bin or lib folder.
- */
+/* The folder the launcher sits in. */
 static void
 find_root(size_t size)
 {
@@ -396,21 +380,16 @@ find_root(size_t size)
     if (slash == NULL) fail("could not find where this app is: %s", root);
     program_name = slash + 1;
     *slash = '\0';
+}
 
-    const char *folder = strrchr(root, '/');
-    folder = folder != NULL ? folder + 1 : root;
-    /*
-     * SPDX-SnippetBegin
-     * SPDX-License-Identifier: Ruby OR BSD-2-Clause
-     * SPDX-SnippetCopyrightText: 1993-2007 Yukihiro Matsumoto
-     * SPDX-SnippetComment: The test of ruby_init_loadpath in ruby.c
-     *   (lines 712 to 722) at Ruby v4.1.0-preview1 (2d08b5f42f): "/bin"
-     *   matched in any case, "/lib" exactly.
-     */
-    if (strcasecmp(folder, "bin") == 0 || strcmp(folder, "lib") == 0) {
-        fail("this app cannot run from a folder named \"%s\"; rename the folder or move the app out of it", folder);
-    }
-    /* SPDX-SnippetEnd */
+/* Fills ruby_api in, or says why the app's Ruby cannot start
+ * (ruby_api.h). */
+static void
+find_ruby(void)
+{
+    static char problem[PATH_MAX + 512];
+
+    if (fledge_find_ruby(root, &ruby_api, problem, sizeof problem) != 0) fail("%s", problem);
 }
 
 /*
@@ -519,23 +498,31 @@ static char **ruby_argv;
 static int ruby_argc;
 
 /*
+ * As rb_main in Ruby's main.c, with the launcher's arguments: the
+ * address of a variable in this frame tells Ruby where the stack it
+ * scans for references begins (RUBY_INIT_STACK), so this frame must be
+ * a real one, below main's.
+ *
  * SPDX-SnippetBegin
  * SPDX-License-Identifier: Ruby OR BSD-2-Clause
  * SPDX-SnippetCopyrightText: 1993-2007 Yukihiro Matsumoto
  * SPDX-SnippetComment: rb_main, adapted from Ruby's main.c (lines 37 to
  *   43) at Ruby v4.1.0-preview1 (2d08b5f42f), as Lota's launcher spike
- *   first did (setdef/lota, ADR 002), with name_load_path_by_real_paths
- *   on macOS, pin_rubygems, put_ruby_on_path, setup_bundler,
+ *   first did (setdef/lota, ADR 002), with RUBY_INIT_STACK spelled out
+ *   through a function pointer, and name_load_path_by_real_paths on
+ *   macOS, pin_rubygems, put_ruby_on_path, setup_bundler,
  *   bundle_environment, and restore_environment between ruby_options and
  *   ruby_run_node.
  */
-static int
+static int __attribute__((noinline))
 run_ruby(int argc, char **argv)
 {
-    RUBY_INIT_STACK;
-    ruby_init();
-    void *node = ruby_options(argc, argv);
-    if (ruby_executable_node(node, NULL)) {
+    VALUE variable_in_this_stack_frame = 0;
+
+    ruby_api.init_stack(&variable_in_this_stack_frame);
+    ruby_api.init();
+    void *node = ruby_api.options(argc, argv);
+    if (ruby_api.executable_node(node, NULL)) {
 #ifdef __APPLE__
         name_load_path_by_real_paths();
 #endif
@@ -543,13 +530,13 @@ run_ruby(int argc, char **argv)
         put_ruby_on_path();
         if (app_config.gemfile != NULL) {
             int state = setup_bundler();
-            if (state != 0) return ruby_cleanup(state);
+            if (state != 0) return ruby_api.cleanup(state);
             pin_rubygems();
             bundle_environment();
         }
     }
     restore_environment();
-    return ruby_run_node(node);
+    return ruby_api.run_node(node);
 }
 /* SPDX-SnippetEnd */
 
@@ -632,9 +619,10 @@ main(int argc, char **argv)
     find_launch_documents();
     scrub_environment();
     fledge_coerce_locale();
+    find_ruby();
 
-    ruby_sysinit(&argc, &argv);
+    ruby_api.sysinit(&argc, &argv);
     build_ruby_arguments(argc, argv);
-    return ruby_start_main(run_ruby, ruby_argc, ruby_argv);
+    return run_ruby(ruby_argc, ruby_argv);
 }
 /* SPDX-SnippetEnd */

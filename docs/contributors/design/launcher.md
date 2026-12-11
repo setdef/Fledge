@@ -8,6 +8,8 @@ The launcher is the C program a person runs: every desktop app's program is a co
 | - | - |
 | `unix.c` | the launcher for macOS and Linux: `main`, the start sequence, and Ruby's embedding |
 | `windows.c` | the launcher for Windows: the same sequence in wide characters, with Ruby's DLL loaded at run time |
+| `ruby_api.h` | the eight functions of Ruby's that a launcher calls, each through a pointer |
+| `linked_ruby.c` | points them at the static `libruby` linked into a macOS or Linux launcher |
 | `config.c` | parses `fledge.cfg`, shared by every launcher and by the runtime's `ruby` |
 | `bundler.c` | the Ruby snippets the launcher evaluates: requiring Bundler, `bundler/setup`, putting the runtime's `bin` on `PATH`, and restoring the environment |
 | `scrub.c` | which environment variables are set aside: names that start with `RUBY`, `GEM_`, `GEMRC`, `BUNDLE_`, `BUNDLER_`, or `RI_FORCE_PATH_FOR_DLL`, in any case on Windows |
@@ -25,15 +27,16 @@ Code adapted from Ruby's `main.c` sits between SPDX snippet comments under Ruby'
 
 Each step either succeeds or ends the process; when the launcher ends it, it does so with a message naming the program and an exit status from `launcher.h`:
 
-1. **Find the app.** The launcher's path, links resolved, is the app's root; its file name (without `.exe`) is the program's name. On macOS and Linux, a root folder named `bin` or `lib` is refused.
+1. **Find the app.** The launcher's path, links resolved, is the app's root; its file name (without `.exe`) is the program's name.
 2. **Read `fledge.cfg`.** `fledge_parse_config` takes the top-level keys and the section named for the program, ignoring ASCII case. It refuses an unknown key, a key given twice, a path that could leave the app folder, and a value that isn't the shape its key takes.
 3. **Check the system,** before Ruby starts, so a missing piece is named in a sentence rather than a load error: on Linux, each `system_libraries` library by `dlopen` and each `system_typelibs` typelib through GObject introspection, both in a child process; on Windows, each `visual_c_runtime` DLL in System32. A missing one exits 72 (`EX_OSFILE`).
 4. **On Windows,** limit DLL search to the defaults and the runtime's `ruby_builtin_dlls`, set the process's AppUserModelID to the program's identifier, and load Ruby's DLL from `ruby\bin`.
 5. **On macOS,** for a bundle that declares document types, wait up to 15 seconds for Launch Services' first Apple event, and collect the paths it lists.
 6. **Set aside the environment** that would change Ruby, RubyGems, or Bundler (`scrub.c`), and, on macOS and Linux, choose a UTF-8 locale in place of C (`locale.c`). Windows' launchers declare UTF-8 as their active code page in their manifest instead.
-7. **Start Ruby** on `app/ENTRY`, with `--disable=rubyopt` and `--` before it, the person's arguments after it, and then the Apple event's paths.
-8. **Before the program runs,** with Ruby initialized: on macOS, name the load path's folders by their real paths; pin RubyGems' paths, put the runtime's `bin` first on `PATH`, and, when `fledge.cfg` has a `gemfile`, require the app's Bundler and run `bundler/setup` with the app's Gemfile and `.bundle/config`, frozen. Then hand the set-aside variables back, as described next.
-9. **Run the program,** and return its status.
+7. **Find Ruby's functions.** On macOS and Linux, a root folder named `bin` or `lib` is refused, since Ruby would take its parent as the prefix.
+8. **Start Ruby** on `app/ENTRY`, with `--disable=rubyopt` and `--` before it, the person's arguments after it, and then the Apple event's paths.
+9. **Before the program runs,** with Ruby initialized: on macOS, name the load path's folders by their real paths; pin RubyGems' paths, put the runtime's `bin` first on `PATH`, and, when `fledge.cfg` has a `gemfile`, require the app's Bundler and run `bundler/setup` with the app's Gemfile and `.bundle/config`, frozen. Then hand the set-aside variables back, as described next.
+10. **Run the program,** and return its status.
 
 ## The program runs as ruby runs it
 
@@ -62,7 +65,7 @@ The phone runtimes use 66 and 70 with the same meanings.
 ## Traps
 
 - **`fledge.cfg` has two readers.** `Assembly.launch_config` writes it, and `config.c` (and the phone runtimes) read it; `BuiltApp` reads it back for `--from`. A new key changes all of them, and an old launcher refuses an unknown key by design.
-- **The launcher can't rely on Ruby until step 8.** Everything before runs as plain C, writes its messages to standard error (on Windows, through the console's wide-character API when there is one), and must not allocate Ruby objects.
+- **The launcher can't rely on Ruby until step 9.** Everything before runs as plain C, writes its messages to standard error (on Windows, through the console's wide-character API when there is one), and must not allocate Ruby objects.
 - **Restoring the environment is Bundler's business.** The snippet in `bundler.c` uses Bundler's `EnvironmentPreserver` and its key list, and on Windows re-spells variables whose case Windows folded, so that a Bundler change to either is a launcher change.
 - **The relaunch looks two folders up.** It assumes the runtime's layout, `PREFIX/bin/ruby` beside `PREFIX/fledge.cfg`, or a Mac bundle's `Contents/MacOS` beside `Contents/Resources`.
 

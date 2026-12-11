@@ -114,6 +114,7 @@
 #include <windows.h>
 
 #include "launcher.h"
+#include "ruby_api.h"
 
 #include <locale.h>
 #include <stdarg.h>
@@ -121,15 +122,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-
-/*
- * Ruby's headers declare the functions the launcher calls through
- * pointers, so the pointers' types are Ruby's own. Nothing of Ruby is
- * linked, so ruby/subst.h's renames (snprintf to ruby_snprintf and the
- * like) must not apply.
- */
-#define RUBY_DONT_SUBST
-#include <ruby.h>
 
 /* The DLL's file name, from the Ruby tree the launcher is
  * built against (rake runtime passes it). */
@@ -465,21 +457,8 @@ restore_environment(void)
     forget_set_aside();
 }
 
-/*
- * The five functions Ruby's main.c calls, and the three the launcher calls
- * between ruby_options and ruby_run_node, or in their place, typed by
- * Ruby's own headers.
- */
-static struct {
-    __typeof__(ruby_sysinit) *sysinit;
-    __typeof__(ruby_init_stack) *init_stack;
-    __typeof__(ruby_init) *init;
-    __typeof__(ruby_options) *options;
-    __typeof__(ruby_executable_node) *executable_node;
-    __typeof__(rb_eval_string_protect) *eval_string_protect;
-    __typeof__(ruby_run_node) *run_node;
-    __typeof__(ruby_cleanup) *cleanup;
-} ruby_api;
+/* The functions of the app's Ruby. Set once, by load_ruby. */
+static struct fledge_ruby_api ruby_api;
 
 /*
  * The address of a function Ruby's DLL exports. A FARPROC becomes a

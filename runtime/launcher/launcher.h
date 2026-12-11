@@ -7,10 +7,11 @@
  * What the launcher's files share.
  *
  * The launcher is one program per platform family. unix.c holds what
- * macOS and Linux share: the locale, and the hand-off to a Ruby linked
- * into the launcher. Each of them answers the one question POSIX
- * cannot: "where is the file I am running from?" darwin.c answers it
- * with _NSGetExecutablePath, linux.c with /proc/self/exe. windows.c is
+ * macOS and Linux share: the start of the app, and the hand-off to its
+ * Ruby, whose functions it has from linked_ruby.c, through ruby_api.h.
+ * One file for each answers the one question POSIX cannot, "where is the
+ * file I am running from?": darwin.c with _NSGetExecutablePath, linux.c
+ * with /proc/self/exe. windows.c is
  * the whole launcher on Windows, where everything else differs too: a
  * wide-character entry point, Ruby in a DLL loaded at run time, and an
  * environment kept in two copies. scrub.c holds one rule every

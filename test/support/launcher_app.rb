@@ -31,16 +31,16 @@ module LauncherApp
     program
   end
 
-  # A built app's folder in +dir+/App, whose program runs +main+: the
-  # launcher, its fledge.cfg (plus +config+), its app/main.rb and the
-  # other +files+ of its app folder, and its Ruby's lib. The program
-  # links as Ruby's own ruby does (template/Makefile.in, the $(PROGRAM)
-  # rule, at 4.1.0-preview1): Ruby's LDFLAGS first, which name the
-  # folders of the libraries its MAINLIBS link, then libruby and those
+  # A built app's folder in +dir+, named +folder+, whose program runs
+  # +main+: the launcher, its fledge.cfg (plus +config+), its app/main.rb
+  # and the other +files+ of its app folder, and its Ruby's lib. The
+  # program links as Ruby's own ruby does (template/Makefile.in, the
+  # $(PROGRAM) rule, at 4.1.0-preview1): Ruby's LDFLAGS first, which name
+  # the folders of the libraries its MAINLIBS link, then libruby and those
   # libraries.
-  def compile_app(dir, main, config: "", files: {})
+  def compile_app(dir, main, config: "", files: {}, folder: "App")
     ruby = RbConfig::CONFIG
-    root = File.join(dir, "App")
+    root = File.join(dir, folder)
     FileUtils.mkdir_p(File.join(root, "app"))
     File.symlink(ruby.fetch("libdir"), File.join(root, "lib"))
     File.write(File.join(root, "fledge.cfg"), "entry = main.rb\n#{config}")
@@ -51,7 +51,7 @@ module LauncherApp
     end
     darwin = RUBY_PLATFORM.include?("darwin")
     os_files = darwin ? %w[documents.c darwin.c] : %w[linux.c]
-    sources = (%w[unix.c scrub.c config.c bundler.c locale.c] + os_files).map { |file| File.join(LAUNCHER, file) }
+    sources = (%w[unix.c linked_ruby.c scrub.c config.c bundler.c locale.c] + os_files).map { |file| File.join(LAUNCHER, file) }
     program = File.join(root, "Probe")
     libraries = "#{ruby.fetch('LIBRUBYARG')} #{ruby.fetch('LIBS')} #{ruby.fetch('MAINLIBS', '')}".split
     libraries += %w[-framework CoreServices -framework Carbon] if darwin

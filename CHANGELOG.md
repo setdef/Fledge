@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `fledge ios project` and `fledge android project` refuse a gem's host (`gem=` on `fledge.kdl`'s `host`) that holds a file, folder, or link at `fledge` or under it, naming the gem and the path, and write nothing. That folder holds the app's program, its gems, and Ruby, so a gem's host that changed them gave the app a Ruby other than the one `bundle exec` gives it. v0.19.2 accepted such a host. A host in a folder of the project goes on as it was. Take what the host holds at `fledge` out of it.
+
 ### Fixed
 
+- `fledge ios project` and `fledge android project` take a `host`'s `gem=` only from a gem the app gets from its lockfile for that phone, as [A host in a gem](docs/reference/fledge-kdl.md#a-host-in-a-gem) says. A path gem inside the project that `BUNDLE_WITHOUT` leaves out gave its host, where the same gem outside the project was refused; both are refused now, naming the gem.
 - `fledge ios project` and `fledge android project` no longer stop with a backtrace (`Errno::EEXIST`) when a `host`'s link meets a file or folder of fledge's at the same path, such as a `build.gradle` that links to another file of the host. A host's file, folder, or link takes the place of whatever fledge has at its path. A host whose `build.gradle` is no file, that has a file where the app's icon goes, or that replaces a native library fledge built for an Android extension, is refused with a message that names the host's path.
 
 ## [0.19.2] - 2026-12-11

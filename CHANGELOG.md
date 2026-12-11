@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `fledge ios project` and `fledge android project` no longer stop with a backtrace (`Errno::EEXIST`) when a `host`'s link meets a file or folder of fledge's at the same path, such as a `build.gradle` that links to another file of the host. A host's file, folder, or link takes the place of whatever fledge has at its path. A host whose `build.gradle` is no file, or that has a file where the app's icon goes, is refused with a message that names the host's path.
+- `fledge ios project` and `fledge android project` no longer stop with a backtrace (`Errno::EEXIST`) when a `host`'s link meets a file or folder of fledge's at the same path, such as a `build.gradle` that links to another file of the host. A host's file, folder, or link takes the place of whatever fledge has at its path. A host whose `build.gradle` is no file, that has a file where the app's icon goes, or that replaces a native library fledge built for an Android extension, is refused with a message that names the host's path.
 
 ## [0.19.1] - 2026-12-10
 

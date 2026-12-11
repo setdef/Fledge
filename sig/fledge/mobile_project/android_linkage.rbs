@@ -19,6 +19,8 @@ module Fledge
 
       CPUS: Hash[String, String]
 
+      private def unjudged: (String path, String kind, Array[String] what) -> String
+
       private def check_for: (String? cpu, Array[String] carried) -> Linkage
 
       private def linked_paths: (String root) -> Array[String]

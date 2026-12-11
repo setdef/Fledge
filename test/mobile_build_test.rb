@@ -674,6 +674,26 @@ class MobileBuildTest < Minitest::Test
     refute_includes File.read(File.join(project, "src/main/java/org/setdef/fledge/host/MainActivity.java")), "loadLibrary"
   end
 
+  # What the host replaced of the native libraries fledge put in the
+  # project can't be judged, which is refused in a sentence that names it,
+  # not a backtrace.
+  def test_an_android_host_that_replaces_a_native_library_fledge_built_is_refused
+    {
+      "src/main/jniLibs" => ["src/main/jniLibs/x86_64 is not a folder", "adder's adder/adder.so, the app's lib/x86_64/libfledgeext.so"],
+      "src/main/jniLibs/x86_64/libfledgeext.adder.adder.so/kept" => [
+        "src/main/jniLibs/x86_64/libfledgeext.adder.adder.so is not a file",
+        "adder's adder/adder.so",
+],
+    }.each do |path, (broken, what)|
+      error = assert_raises(Fledge::Error) { android_project_with_library("adder/adder", host: { path => "x\n" }) }
+
+      assert_equal "Hello can't ship for android:\n  #{broken}, so fledge can't tell whether #{what} would load. " \
+        "Take what replaces it out of the host.", error.message
+      refute_path_exists File.join(@dir, "dist", "Hello-android")
+      FileUtils.rm_rf(File.join(@dir, "hello"))
+    end
+  end
+
   # An extension built as a file loads only from the native libraries
   # the package installer extracts, which a build.gradle that sets
   # useLegacyPackaging = false, as Fledge's template did before 0.13.0,

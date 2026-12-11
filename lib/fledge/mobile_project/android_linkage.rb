@@ -105,10 +105,24 @@ module Fledge
       def problems(project, judged)
         judged.group_by(&:first).flat_map do |abi, files|
           folder = File.join(project, "src", "main", "jniLibs", abi)
+          next [unjudged("src/main/jniLibs/#{abi}", "folder", files.map { |_, _, label, path| "#{label}'s #{path}" })] unless File.directory?(folder)
+
           carried = Dir.children(folder).select { |name| name.end_with?(".so") }
           linkage = check_for(nil, carried)
-          files.flat_map { |_, name, label, path| linkage.problems(label, { path => File.binread(File.join(folder, name)) }) }
+          files.flat_map do |_, name, label, path|
+            file = File.join(folder, name)
+            next [unjudged("src/main/jniLibs/#{abi}/#{name}", "file", ["#{label}'s #{path}"])] unless File.file?(file)
+
+            linkage.problems(label, { path => File.binread(file) })
+          end
         end.uniq
+      end
+
+      # Why fledge can't judge what it put at +path+ in the project, which
+      # is no +kind+ (a file or a folder) because a host replaced it, and
+      # so can't tell whether +what+ would load.
+      private def unjudged(path, kind, what)
+        "#{path} is not a #{kind}, so fledge can't tell whether #{what.join(', ')} would load. Take what replaces it out of the host."
       end
 
       # Why the compiled files a gem keeps in its folder in +root+, the

@@ -10,6 +10,7 @@ require_relative "error"
 require_relative "mac_bundle"
 require_relative "platform"
 require_relative "runtimes"
+require_relative "sbom"
 require_relative "version"
 require_relative "assembly"
 
@@ -216,6 +217,28 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     attr_reader :glibc
+
+    # The software bill of materials of the app's runtime, which a new app
+    # keeps. Raises Fledge::Error when the app's +notices+ folder has lost
+    # it, or holds a damaged one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   from.sbom.copyleft.map(&:name) # => ["libfuse", "libxcrypt"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def sbom
+      file = File.join(@contents, Sbom::PATH)
+      raise Error, "--from #{@given} has no #{Sbom::PATH}, which fledge build put in it. Build from an app that keeps its notices folder." unless File.file?(file)
+
+      Sbom.new(File.read(file, encoding: Encoding::UTF_8), @given)
+    end
 
     # +app+, the project to build, as an app built from this one: with
     # this app's Gemfile, and on Linux the system libraries its gems load

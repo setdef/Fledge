@@ -2,6 +2,7 @@
 
 require_relative "error"
 require_relative "archive"
+require_relative "sbom"
 
 module Fledge
   # What a runtime archive holds that an app's gems depend on: where its
@@ -251,6 +252,27 @@ module Fledge
       File.binwrite(target, Archive.read(path, entry))
       File.chmod(0o755, target)
       target
+    end
+
+    # The runtime's software bill of materials. Raises Fledge::Error when
+    # it holds none, or a damaged one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   contents.sbom.copyleft.map(&:name) # => ["libfuse", "libxcrypt"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def sbom
+      entry = Archive.names(path).find { |name| name.split("/", 2).last == Sbom::PATH }
+      raise Error, "#{path} is not a Fledge runtime: it holds no #{Sbom::PATH}" unless entry
+
+      Sbom.new(Archive.read(path, entry).force_encoding(Encoding::UTF_8), path)
     end
 
     # The version of the Ruby whose rbconfig.rb is +rbconfig+ and whose

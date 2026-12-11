@@ -258,6 +258,20 @@ class BuildFromTest < Minitest::Test
       "#{built_player}'s. Build this project with fledge build.", error.message
   end
 
+  # The bill of materials of the runtime a new app keeps is the old
+  # app's, in the notices folder a person may have deleted.
+  def test_the_old_apps_bill_of_materials_is_read_from_its_notices
+    from = built_player
+    read = -> { Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })).sbom }
+
+    error = assert_raises(Fledge::Error) { read.call }
+    assert_equal "--from #{from} has no notices/sbom.spdx.json, which fledge build put in it. Build from an app that keeps its notices folder.", error.message
+
+    FileUtils.mkdir_p(File.join(from, "notices"))
+    File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom("libfuse, which mounts" => "LGPL-2.1-only").content)
+    assert_equal ["libfuse (LGPL-2.1-only)"], read.call.copyleft.map(&:to_s)
+  end
+
   # A Windows app built on the copyleft runtime takes its launchers from
   # that runtime, and from no other.
   def test_an_app_built_on_the_copyleft_runtime_takes_its_launchers_from_it

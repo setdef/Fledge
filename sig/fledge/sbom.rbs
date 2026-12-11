@@ -1,0 +1,24 @@
+module Fledge
+  class Sbom
+    type package = Hash[String, String]
+
+    PATH: String
+    COPYLEFT: Array[LicensePolicy::category]
+    SOURCE: String
+
+    @packages: Array[package]
+
+    class Component < Data
+      attr_reader name: String
+      attr_reader license: String
+
+      def self.new: (name: String, license: String) -> instance
+
+      def to_s: () -> String
+    end
+
+    def initialize: (String text, String place) -> void
+
+    def copyleft: () -> Array[Component]
+  end
+end

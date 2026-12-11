@@ -28,6 +28,8 @@ module Fledge
 
     def tool: (String name, into: String) -> String?
 
+    def sbom: () -> Sbom
+
     private def self.ruby_version_in: (String rbconfig, String? description) -> String?
 
     private def self.searched?: (String path, String bin_dir) -> bool

@@ -784,6 +784,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "libfuse-source", owners.fetch("notices/sources/libfuse/LGPL2.txt")
     sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
     assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libfuse/fuse-3.15.0.tar.xz"
+    assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], Fledge::Sbom.new(JSON.generate(sbom), "the runtime").copyleft.map(&:to_s)
     text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map).text
     lgpl = text[/^LIBRARIES UNDER THE GNU LESSER.*?(?=^SOURCE THAT)/m].to_s
     assert_includes lgpl, "in this app, in\n\n  notices/sources/libxcrypt/\n"

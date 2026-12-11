@@ -7,6 +7,7 @@ require "fledge"
 require "minitest/autorun"
 require "digest"
 require "fileutils"
+require "json"
 require "tmpdir"
 
 # The runtimes the integration tests build apps from, in tmp/runtime or
@@ -79,6 +80,13 @@ module FakeRuntime
       *((platform.windows? || Gem.win_platform?) ? [] : [Fledge::Entry.symlink("lib/current", "ruby")]),
       *extra,
     ])
+  end
+
+  # A runtime's software bill of materials, of components named by the
+  # keys of +licenses+ under their values.
+  def self.sbom(licenses)
+    packages = licenses.map.with_index { |(name, license), index| { "SPDXID" => "SPDXRef-Package-#{index}", "name" => name, "licenseConcluded" => license } }
+    Fledge::Entry.file("notices/sbom.spdx.json", JSON.generate("packages" => packages))
   end
 
   # Writes +entries+ under the folder +top+ into the archive +path+, with

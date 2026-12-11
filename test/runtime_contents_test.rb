@@ -102,6 +102,18 @@ class RuntimeContentsTest < Minitest::Test
     end
   end
 
+  def test_reads_the_runtimes_software_bill_of_materials
+    Dir.mktmpdir do |dir|
+      linux = Fledge::Platform.find("x86_64-linux")
+      runtime = FakeRuntime.write(dir, linux, extra: [FakeRuntime.sbom("libxcrypt, which backs String#crypt" => "LGPL-2.1-or-later")])
+      assert_equal ["libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.copyleft.map(&:to_s)
+
+      bare = FakeRuntime.write(dir, linux)
+      error = assert_raises(Fledge::Error) { Fledge::RuntimeContents.read(bare).sbom }
+      assert_equal "#{bare} is not a Fledge runtime: it holds no notices/sbom.spdx.json", error.message
+    end
+  end
+
   def test_reads_one_slice_of_an_ios_runtime
     Dir.mktmpdir do |dir|
       runtime = FakeRuntime.write_mobile(dir, Fledge::MobilePlatform.find("ios"))

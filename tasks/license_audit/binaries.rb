@@ -44,7 +44,7 @@ class LicenseAudit
 
     private def unreadable(label, format)
       @violate.call("unreadable", label, "is compiled code (#{format}) that no tool on this computer reads. #{@readers.install}")
-      Fledge::Binary.new(format:, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, symbol_versions: {}, subsystem: nil,
+      Fledge::Binary.new(format:, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,
         soname: nil, architectures: [])
     end
   end

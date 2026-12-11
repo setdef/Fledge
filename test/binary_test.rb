@@ -57,25 +57,6 @@ class BinaryTest < Minitest::Test
     assert_empty one(Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])).rpaths
   end
 
-  # The SDK a Mach-O file was linked against is the linker's record of
-  # the Xcode that built it, which the deployment target does not change.
-  # Each load command prints it as the tool does (<tt>objdump -p</tt>
-  # prints LC_BUILD_VERSION's with the SDK before the minimum): the
-  # newest of a universal file's slices counts, and a file that records
-  # none has none.
-  def test_reads_the_newest_macos_sdk_a_mach_o_file_records
-    header = "Mach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64  ARM64        ALL  0x00     EXECUTE 1 1 PIE\n"
-    build = -> (platform, sdk) { "Load command 1\n       cmd LC_BUILD_VERSION\n  platform #{platform}\n       sdk #{sdk}\n     minos 26.0\n" }
-    old = "Load command 1\n      cmd LC_VERSION_MIN_MACOSX\n  version 10.14\n      sdk 10.15\n"
-
-    assert_equal "26.5", Fledge::Binary::Objdump.binary(header + build.call("macos", "26.5")).macos_sdk
-    assert_equal "27.2", Fledge::Binary::Objdump.binary(header + build.call("macos", "26.5") + header + build.call("macos", "27.2")).macos_sdk
-    assert_equal "10.15", Fledge::Binary::Objdump.binary(header + old).macos_sdk
-    assert_nil Fledge::Binary::Objdump.binary(header + build.call("ios", "18.0")).macos_sdk
-    without_sdk = "Load command 1\n       cmd LC_BUILD_VERSION\n  platform macos\n     minos 26.0\n"
-    assert_nil Fledge::Binary::Objdump.binary("#{header}#{without_sdk}").macos_sdk
-  end
-
   # The older RPATH is read where a file has no RUNPATH, as GNU's and
   # LLVM's objdump print either.
   def test_reads_an_older_rpath_where_a_file_has_no_runpath

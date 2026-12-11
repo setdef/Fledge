@@ -32,6 +32,11 @@ class PlanBase
   # request from a fork's branch named trunk is listed as trunk's too.
   EVENTS = %w[push workflow_dispatch].freeze
 
+  # The subject of a commit a person releases by a tag, as 1.0.0 is, which
+  # ci.yml gives a concurrency group of its own. Cutter's commits for its
+  # releases say "write" and "record" instead.
+  RELEASE = /\Achore: release /
+
   # How many of trunk's green runs, and of the releases, are asked for, the
   # newest first.
   ASKED = 50
@@ -53,13 +58,15 @@ class PlanBase
   # The Base whose changes since the run checks, its commit fetched from
   # origin: a pull request's, the commit it merges into; a tag's, the last
   # release, so that the release the tag makes is checked against what
-  # people have; any other's, the commit of trunk's newest green run among
+  # people have; a RELEASE commit's, the same, so that its run on trunk,
+  # which passes before anyone tags it, has checked all that the tag's run
+  # will; any other's, the commit of trunk's newest green run among
   # HEAD's ancestors, or the last release when there is none. Raises Error
   # when GitHub's answer can't be read or origin doesn't give the commit.
   def compared
     told do
       next merged_into if pull_request?
-      next last_release if @tag
+      next last_release if @tag || release_commit?
 
       newest_green || last_release.with(what: "#{last_release.what}, since none of trunk's newest green runs is of a commit before this one")
     end
@@ -76,6 +83,8 @@ class PlanBase
   rescue => e
     raise Error, "can't tell which commit to compare this run's with: #{e.message} (#{e.class})"
   end
+
+  private def release_commit? = @git.call("log", "-1", "--format=%s").match?(RELEASE)
 
   private def pull_request? = @event == "pull_request"
 

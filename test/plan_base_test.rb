@@ -140,6 +140,29 @@ class PlanBaseTest < Minitest::Test
     assert_equal %w[examples/hello], apps_since(base.commit)
   end
 
+  # 1.0.0's commit is tagged once its run on trunk passed, so that run
+  # plans what the tag's will, and nothing is checked first after the tag.
+  def test_a_release_commits_run_on_trunk_is_compared_as_its_tags_run_is
+    released = release("v0.1.0")
+    change("feat: an app")
+    given = { releases: [published("v0.1.0")], green: [passed(head)] }
+    commit("chore: release 1.0.0", allow_empty: true)
+
+    assert_equal released, bases(**given).compared.commit
+    assert_equal bases(tag: true, **given).compared, bases(**given).compared
+  end
+
+  # Cutter's commits for the releases it makes have done that work already.
+  def test_cutters_version_and_record_commits_are_compared_with_the_green_run
+    release("v0.1.0")
+    green = head
+    ["chore: write v0.1.1 into the version files", "chore: record v0.1.1 in the changelog"].each do |subject|
+      commit(subject, allow_empty: true)
+
+      assert_equal green, bases(releases: [published("v0.1.0")], green: [passed(green)]).compared.commit, subject
+    end
+  end
+
   def test_a_pull_request_is_compared_with_the_commit_it_merges_into
     bases = bases(event: "pull_request", green: [passed(head)])
 

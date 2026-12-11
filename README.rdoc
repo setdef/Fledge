@@ -26,7 +26,12 @@ compiler has to be there too.
 
 == Use
 
-In the project's folder, build the app for the computer you're on:
+In the project's folder, a +fledge.kdl+ file beside the +Gemfile+ says how the
+app presents itself. Write this line in it to name the app and its program +greet+:
+
+  name "greet"
+
+Build the app for the computer you're on:
 
   $ bundle exec fledge build
   Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.19.1
@@ -35,11 +40,11 @@ In the project's folder, build the app for the computer you're on:
   Compiling native gems for x86_64-linux with the runtime's Ruby
   Building native extensions. This could take a while...
   Writing the gems' executables for x86_64-linux
-  dist/Greet-x86_64-linux.tar.gz
+  dist/greet-x86_64-linux.tar.gz
 
-Each platform's app is built on a computer of that platform. A +fledge.kdl+
-file beside the +Gemfile+ says how the app presents itself: its name, icon,
-identifier, installers, and the files it opens.
+Each platform's app is built on a computer of that platform. In +fledge.kdl+ you
+can also set the app's version, icon, identifier, installers, and the files it
+opens:
 
   name "Cool App"
   version "1.2.3"

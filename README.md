@@ -36,6 +36,18 @@ puts "Hello, #{name}!"
 ```
 <!-- SPDX-SnippetEnd -->
 
+Beside them is `fledge.kdl`, which says how the app presents itself, here with one line, the app's name. People type a command-line tool's name, so this one is lowercase:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+name "greet"
+```
+<!-- SPDX-SnippetEnd -->
+
 In that folder, build it, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.19.1, on x86-64 Linux:
 
 <!-- SPDX-SnippetBegin -->
@@ -51,16 +63,16 @@ Fetching https://github.com/setdef/Fledge.git
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
-dist/Greet-x86_64-linux.tar.gz
+dist/greet-x86_64-linux.tar.gz
 $ ls dist
-CACHEDIR.TAG        Greet-x86_64-linux.tar.gz
-Greet-x86_64-linux  Greet-x86_64-linux.tar.gz.sha256
-$ env -i PATH=/usr/bin:/bin dist/Greet-x86_64-linux/Greet Ada
+CACHEDIR.TAG        greet-x86_64-linux.tar.gz
+greet-x86_64-linux  greet-x86_64-linux.tar.gz.sha256
+$ env -i PATH=/usr/bin:/bin dist/greet-x86_64-linux/greet Ada
 Hello, Ada!
 ```
 <!-- SPDX-SnippetEnd -->
 
-`dist/Greet-x86_64-linux` is the app, a folder you can move anywhere, and `Greet` in it runs `main.rb`. The `.tar.gz` is that folder packed to send, with its SHA-256 beside it. The first build downloads the runtime, the Ruby that goes into the app, checks it, and keeps it in `~/.cache/fledge` for later builds. Fledge names the app for its folder, camelized, until you name it yourself in [`fledge.kdl`](#name-and-describe-the-app).
+`dist/greet-x86_64-linux` is the app, a folder you can move anywhere, and `greet` in it runs `main.rb`. The `.tar.gz` is that folder packed to send, with its SHA-256 beside it. The first build downloads the runtime, the Ruby that goes into the app, checks it, and keeps it in `~/.cache/fledge` for later builds. Without the `name` line, Fledge names the app for its folder, camelized, so the program would be `Greet`.
 
 ## Compatibility
 
@@ -131,7 +143,7 @@ The app holds your whole project, but for `.git`, `.bundle`, `vendor/bundle`, `v
 
 ### Name and describe the app
 
-`fledge.kdl` is an optional file in your project's folder, beside `Gemfile`, that says how the app presents itself. It is a [KDL 2](https://kdl.dev) document, one node to a line. With this `fledge.kdl`:
+`fledge.kdl` is an optional file in your project's folder, beside `Gemfile`, that says how the app presents itself. It is a [KDL 2](https://kdl.dev) document, one node to a line. The first app's `fledge.kdl` holds one node, `name`, and the program's file name and the app folder's name come from it. A windowed app needs an `identifier`, so its `fledge.kdl` can hold:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -139,26 +151,11 @@ The app holds your whole project, but for `.git`, `.bundle`, `vendor/bundle`, `v
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-name "greet"
-version "1.0.0"
-```
-<!-- SPDX-SnippetEnd -->
-
-the same build names the app and its program `greet`:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```console
-$ bundle exec fledge build
-Compiling native gems for x86_64-linux with the runtime's Ruby
-Building native extensions. This could take a while...
-Writing the gems' executables for x86_64-linux
-dist/greet-x86_64-linux.tar.gz
-$ env -i PATH=/usr/bin:/bin dist/greet-x86_64-linux/greet Grace
-Hello, Grace!
+name "Cool App"
+version "1.2.3"
+kind windowed
+identifier "com.example.CoolApp"
+icon "icons/app"
 ```
 <!-- SPDX-SnippetEnd -->
 

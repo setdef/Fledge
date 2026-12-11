@@ -199,7 +199,7 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
           - leg: linux-arm64
             name: aarch64 Linux
             os: ubuntu-24.04-arm
@@ -210,7 +210,7 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
           - leg: macos
             name: arm64 macOS
             os: macos-26
@@ -221,11 +221,14 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
               test/fixtures/macos_iconv
           # x64 Windows, which builds its own runtime, Ruby compiled from
           # source in the MSYS2 runtime/sources.yml pins, on the
-          # RubyInstaller Ruby mise.toml installs for Fledge itself.
+          # RubyInstaller Ruby mise.toml installs for Fledge itself. It
+          # builds no cpp_extension: a gem whose C++ extension fledge build
+          # compiles doesn't link with that Ruby, which goes with the move
+          # to Outfit's rubies (#377).
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
@@ -242,7 +245,8 @@ jobs:
           # ARM64 Ruby. It builds no my_cool_app, whose parity probe is that
           # app without its native gem, ledger (Parity.gem_app); no
           # rust_lengths, for want of Rust's aarch64-pc-windows-gnullvm
-          # target; and no macos_iconv, which is the Mac's.
+          # target; no cpp_extension, for the reason x64 Windows has none
+          # (#377); and no macos_iconv, which is the Mac's.
           - leg: windows-arm64
             name: ARM64 Windows
             os: windows-11-arm

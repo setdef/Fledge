@@ -12,8 +12,9 @@
 #   92a692c, rewritten as functions of what they read, for the Rubies
 #   Fledge builds, which carry no RubyInstaller. The registry is read
 #   through reg.exe, not win32/registry, and a variable's name in any
-#   case. PKG_CONFIG_PATH starts with the runtime's folder of
-#   pkg-config files, where it has one.
+#   case. The folder of the developer's Ruby is given, where
+#   RubyInstaller takes the running Ruby's. PKG_CONFIG_PATH starts with
+#   the runtime's folder of pkg-config files, where it has one.
 #++
 module Fledge
   class NativeBuild
@@ -22,12 +23,17 @@ module Fledge
     # for <tt>gem install</tt> (<tt>RubyInstaller::Runtime.enable_msys_apps</tt>),
     # for a runtime's Ruby, which may carry no RubyInstaller. It looks in
     # the folder +MSYS2_PATH+ names, then +msys64+ and +msys32+ in the
-    # Ruby's folder and then beside it, then <tt>C:\msys64</tt> and
+    # folder of the developer's Ruby and then beside it, where
+    # RubyInstaller's installer and <tt>ridk install</tt> put one (the
+    # runtime's folder never holds one), then <tt>C:\msys64</tt> and
     # <tt>C:\msys32</tt>, then each folder the MSYS2 installer recorded
     # among the current user's and then the computer's uninstall entries,
     # then each folder on +PATH+, then Scoop's MSYS2, and takes the first
-    # that holds <tt>usr\bin\msys-2.0.dll</tt>. This file is part of
-    # NativeBuild::SCRIPT, which the runtime's Ruby runs.
+    # that holds <tt>usr\bin\msys-2.0.dll</tt>. The order matters on a
+    # computer with two: the developer's shell may have one on +PATH+, and
+    # a program of one can crash when a program of the other starts it.
+    # This file is part of NativeBuild::SCRIPT, which the runtime's Ruby
+    # runs.
     module Msys2
       # What the build says when no MSYS2 is found, as RubyInstaller says it.
       MISSING = "MSYS2 could not be found. Please run 'ridk install'\nor download and install MSYS2 manually from https://msys2.org/"
@@ -57,7 +63,7 @@ module Fledge
       # <tt>locale -uU</tt> from its <tt>usr\bin</tt>, or +nil+; +topdir+
       # and +drives+ are as for find. Raises with MISSING when no MSYS2 is
       # found.
-      def self.environment(env, platform:, ruby_bin:, topdir: RbConfig::TOPDIR, drives: DRIVES, installed: installed_msys2s,
+      def self.environment(env, platform:, ruby_bin:, topdir:, drives: DRIVES, installed: installed_msys2s,
         scoop: method(:scoop), locale: method(:locale)
       )
         root = find(env, topdir:, drives:, installed:, scoop:) or raise MISSING
@@ -65,10 +71,11 @@ module Fledge
       end
 
       # The first folder that holds an MSYS2, in the order the module
-      # describes, with +topdir+ the Ruby's folder and +drives+ the folders
-      # looked in after it and the one it is in (DRIVES), or +nil+. Each
-      # place is asked only when those before it hold none.
-      def self.find(env, topdir: RbConfig::TOPDIR, drives: DRIVES, installed: installed_msys2s, scoop: method(:scoop))
+      # describes, with +topdir+ the folder of the developer's Ruby and
+      # +drives+ the folders looked in after it and the one it is in
+      # (DRIVES), or +nil+. Each place is asked only when those before it
+      # hold none.
+      def self.find(env, topdir:, drives: DRIVES, installed: installed_msys2s, scoop: method(:scoop))
         beside = [topdir, File.dirname(topdir), *drives].flat_map { |folder| %w[msys64 msys32].map { |name| File.join(folder, name) } }
         places = [-> { [variable(env, "MSYS2_PATH"), *beside].compact }, installed, -> { variable(env, "PATH").to_s.split(";") }, scoop]
         places.lazy.flat_map(&:call).find { |place| !place.empty? && File.exist?(File.join(place, "usr", "bin", "msys-2.0.dll")) }

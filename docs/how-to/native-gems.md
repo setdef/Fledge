@@ -10,7 +10,9 @@ When `Gemfile.lock` locks a gem as source (its platform is `ruby`), fledge compi
 | - | - |
 | macOS | Xcode's command line tools (`xcode-select --install`) |
 | Linux | a C compiler and `make`, such as Debian's and Ubuntu's `build-essential`, and the development package of each library the gem compiles against |
-| Windows | MSYS2's toolchain, as RubyInstaller's `ridk install` sets it up; fledge puts it on the build's `PATH`, as `gem install` does |
+| Windows | MSYS2's toolchain, as RubyInstaller's installer with the devkit or its `ridk install` sets it up; fledge puts it on the build's `PATH`, as `gem install` does |
+
+On Windows, fledge uses the MSYS2 that `bundle install` uses with your Ruby: the folder in the environment variable `MSYS2_PATH`, or else the MSYS2 in or beside your Ruby's folder, where RubyInstaller puts it, or else another on the computer, such as `C:\msys64`.
 
 When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops.
 

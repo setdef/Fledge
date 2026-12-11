@@ -62,7 +62,7 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 
 - Windows PowerShell 5.1, which Windows 11 has, to pack the `.zip`.
 - The Windows SDK's `signtool`, for `--sign`, and `makeappx`, for an MSIX package: `winget install Microsoft.WindowsSDK.10.0.26100`.
-- MSYS2's toolchain, for a gem compiled from source, as RubyInstaller's `ridk install` sets it up.
+- MSYS2's toolchain, for a gem compiled from source, as RubyInstaller's installer with the devkit or its `ridk install` sets it up.
 
 The runtime brings the rest: Fledge's launchers, rcedit, NSIS, and LLVM's `llvm-readobj`, which reads Windows' compiled files.
 

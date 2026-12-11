@@ -9,6 +9,7 @@ require_relative "entry"
 require_relative "error"
 require_relative "mobile_extensions"
 require_relative "mobile_platform"
+require_relative "project_files"
 
 module Fledge
   # Puts one app into a phone's runtime: an Xcode project or a Gradle
@@ -200,7 +201,7 @@ module Fledge
       # A file a gem's build rewrote takes the place of the gem's own.
       rewritten = left.map(&:path)
       gems = @files.reject { |entry| rewritten.include?(entry.path) }
-      [*Assembly.app_entries(@app, @app_files, skip:), *gems, *stubs, *left].each { |entry| add(project, root, entry) }
+      [*Assembly.app_entries(ProjectFiles.new(@app, skip:), @app_files), *gems, *stubs, *left].each { |entry| add(project, root, entry) }
       place_commands(root)
       place_links(root) if @built
       place_apart(root) if @built

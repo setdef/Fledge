@@ -11,6 +11,7 @@ require_relative "installers"
 require_relative "mac_bundle"
 require_relative "native_build/floors"
 require_relative "platform"
+require_relative "project_files"
 require_relative "signing"
 require_relative "version"
 require_relative "windows_resources"
@@ -367,8 +368,8 @@ module Fledge
     end
 
     # The entries of the built app's +app+ folder, with paths relative to
-    # the folder that holds it: the folder, +app+'s project (but each
-    # absolute path in +skip+), with the contents +app_files+ gives in
+    # the folder that holds it: the folder, the +project+ (a
+    # Fledge::ProjectFiles), with the contents +app_files+ gives in
     # place of a file's own, and then the files of +app_files+ the project
     # does not have.
     #
@@ -379,14 +380,14 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Assembly.app_entries(Fledge::App.at("examples/hello"), {}, skip: []).map(&:path)
+    #   Fledge::Assembly.app_entries(Fledge::ProjectFiles.new(Fledge::App.at("examples/hello")), {}).map(&:path)
     #   # => ["app", "app/fledge.kdl", "app/main.rb"]
     #--
     # SPDX-SnippetEnd
     #++
-    def self.app_entries(app, app_files, skip:)
+    def self.app_entries(project, app_files)
       remaining = app_files.dup
-      entries = app.entries(skip:).map do |entry|
+      entries = project.entries.map do |entry|
         content = remaining.delete(entry.path)
         entry = entry.with(content:) if content && entry.type == :file
         entry.with(path: "app/#{entry.path}")
@@ -535,7 +536,7 @@ module Fledge
 
     # The project's entries (Assembly.app_entries), read once.
     private def app_entries
-      @app_entries ||= Assembly.app_entries(@app, @app_files, skip: [@out])
+      @app_entries ||= Assembly.app_entries(ProjectFiles.new(@app, skip: [@out]), @app_files)
     end
   end
 end

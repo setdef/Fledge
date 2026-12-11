@@ -63,7 +63,7 @@ The launcher is the same program in every app: each app's details live in `fledg
 ## Traps
 
 - **A failed build leaves nothing.** `Assembly` removes the folder, the archive, and every installer of the same base name before it starts, and again when any step raises. Don't write output anywhere it doesn't know to remove.
-- **The output folder may be inside the project.** `dist` usually is. `App#entries` skips it by its `CACHEDIR.TAG`, and Assembly skips the output folder by path, so an app never contains itself.
+- **The output folder may be inside the project.** `dist` usually is. `ProjectFiles` skips it by its `CACHEDIR.TAG`, and Assembly skips the output folder by path, so an app never contains itself.
 - **Windows paths go to Windows tools as Windows paths.** NSIS's script, `makeappx`'s mapping, and signtool's arguments all take `Nsis.host_path`, with backslashes.
 - **`tar` differs.** GNU tar and BSD tar take different options to record a neutral owner; `Archive` asks the tar which it is. On Windows, `Archive` runs the `tar.exe` in System32, which reads each archive from standard input, and writes a `.zip` with .NET through PowerShell, with forward slashes.
 

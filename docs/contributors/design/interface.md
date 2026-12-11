@@ -136,7 +136,7 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 - **Names** come from `fledge.kdl`, the gemspec, or the folder, camelized as Bundler names a gem's module, and are refused when some system's file names can't hold them.
 - **The main program** is the windowed one, or else the first. It gives the app its installers and, on macOS, its bundle.
 
-`App#entries` walks the project for Assembly, leaving out `NEVER_SHIPPED` (`.git`, `.bundle`, `vendor/bundle`, `vendor/cache`) and any folder a `CACHEDIR.TAG` marks, which is how earlier builds in `dist` stay out.
+`ProjectFiles` walks the project for Assembly, leaving out `App::NEVER_SHIPPED` (`.git`, `.bundle`, `vendor/bundle`, `vendor/cache`) and any folder a `CACHEDIR.TAG` marks, which is how earlier builds in `dist` stay out.
 
 ## Platforms
 

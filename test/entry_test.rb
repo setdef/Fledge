@@ -83,32 +83,22 @@ class EntryTest < Minitest::Test
     end
   end
 
-  def test_walk_skips_the_paths_it_is_told_to_and_what_they_hold
-    Dir.mktmpdir do |root|
-      FileUtils.mkdir_p(File.join(root, "dist/x"))
-      File.write(File.join(root, "dist/x/f"), "f")
-      File.write(File.join(root, "main.rb"), "")
-
-      assert_equal ["main.rb"], Fledge::Entry.walk(root, skip: [File.join(root, "dist")]).map(&:path)
-    end
-  end
-
-  def test_walk_skips_each_folder_prune_picks_and_what_it_holds
+  def test_walk_leaves_out_each_path_its_block_picks_and_what_a_folder_holds
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "a/out/x"))
       FileUtils.mkdir_p(File.join(root, "out"))
       File.write(File.join(root, "a/out/x/f"), "f")
       File.write(File.join(root, "out.rb"), "")
+      File.write(File.join(root, "main.rb"), "")
       asked = []
-      prune = lambda do |folder|
-        asked << folder.delete_prefix("#{root}/")
-        File.basename(folder) == "out"
-      end
 
-      paths = Fledge::Entry.walk(root, prune:).map(&:path)
+      paths = Fledge::Entry.walk(root) do |path, full|
+        asked << [path, full]
+        %w[out out.rb].include?(File.basename(path))
+      end.map(&:path)
 
-      assert_equal %w[a out.rb], paths
-      assert_equal %w[a a/out out], asked.sort, "prune is asked of folders only"
+      assert_equal %w[a main.rb], paths
+      assert_equal %w[a a/out main.rb out out.rb].map { |path| [path, File.join(File.expand_path(root), path)] }, asked, "nothing under a folder left out is asked about"
     end
   end
 

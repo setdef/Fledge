@@ -116,9 +116,10 @@ module Fledge
     end
 
     # The entries under +root+, folders before what they hold, in name
-    # order, with paths relative to +root+. Skips any path in +skip+
-    # (absolute paths), and any folder under +root+ whose absolute path
-    # +prune+ answers true for, with everything under it.
+    # order, with paths relative to +root+. Given a block, leaves out each
+    # path for which the block answers true, and for a folder everything
+    # under it. The block gets the path relative to +root+ and the path on
+    # this computer, before the file there is read.
     #
     # Permissions are normalized: <tt>0o755</tt> for folders and
     # executable files, <tt>0o644</tt> for other files. A built app then
@@ -132,14 +133,13 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Entry.walk("my_app", skip: [File.expand_path("my_app/dist")])
+    #   Fledge::Entry.walk("my_app") { |path| path == "dist" }
     #--
     # SPDX-SnippetEnd
     #++
-    def self.walk(root, skip: [], prune: -> (_folder) { false })
-      skipped = skip.map { |path| File.expand_path(path) }
+    def self.walk(root, &leave_out)
       entries = [] # : Array[Entry]
-      walk_into(File.expand_path(root), "", skipped, prune, entries)
+      walk_into(File.expand_path(root), "", entries, &leave_out)
       entries
     end
 
@@ -171,17 +171,14 @@ module Fledge
       [*folders.uniq.map { |path| directory(path) }, *paths.uniq.map { |path| from_disk(File.join(full, path), path, &read) }].sort_by(&:path)
     end
 
-    private_class_method def self.walk_into(root, relative, skipped, prune, entries) # :nodoc:
+    private_class_method def self.walk_into(root, relative, entries, &leave_out) # :nodoc:
       Dir.children(File.join(root, relative)).sort.each do |child|
         path = relative.empty? ? child : "#{relative}/#{child}"
         full = File.join(root, path)
-        next if skipped.include?(full)
-
-        folder = File.directory?(full) && !File.symlink?(full)
-        next if folder && prune.call(full)
+        next if leave_out&.call(path, full)
 
         entries << from_disk(full, path)
-        walk_into(root, path, skipped, prune, entries) if folder
+        walk_into(root, path, entries, &leave_out) if File.directory?(full) && !File.symlink?(full)
       end
     end
 

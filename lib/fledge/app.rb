@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
 require "rubygems"
-require_relative "cache_tag"
 require_relative "evaluation"
 require_relative "config"
-require_relative "entry"
 require_relative "error"
 require_relative "identity"
 
@@ -28,8 +26,7 @@ module Fledge
   # comes from the gemspec's name, or else the root's folder, camelized
   # as Bundler names a gem's module (<tt>my_cool_app</tt> is
   # +MyCoolApp+), unless <tt>fledge.kdl</tt> names it.
-  # Everything in the root ships but NEVER_SHIPPED and the build's own
-  # output.
+  # Fledge::ProjectFiles says what of the root ships.
   #
   # Use it to name what <tt>fledge build</tt> copies into a runtime.
   #
@@ -300,26 +297,6 @@ module Fledge
       raise Error, "#{what} is a name Windows keeps for itself. #{fix}" if name.match?(RESERVED) || name.end_with?(".", " ")
 
       name
-    end
-
-    # The files, folders, and symlinks to ship, with paths relative to
-    # the root. Leaves out NEVER_SHIPPED, each path in +skip+ (absolute
-    # paths, such as the folder builds go to), and each folder a
-    # Fledge::CacheTag marks, such as one an earlier build went to.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::App.at("my_app/main.rb").entries(skip: [File.expand_path("my_app/dist")])
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def entries(skip: [])
-      Entry.walk(root, skip: skip + NEVER_SHIPPED.map { |name| File.join(root, name) }, prune: -> (folder) { CacheTag.tagged?(folder) })
     end
 
     # The program installers and phones show: the windowed one, or else

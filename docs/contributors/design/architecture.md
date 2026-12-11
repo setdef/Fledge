@@ -18,7 +18,7 @@ When two parts of the design pull apart, these settle it:
 
 | Part | What it does | Where | Design |
 | - | - | - | - |
-| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `app*`, `identity.rb`, `platform.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
+| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `app*`, `project_files.rb`, `identity.rb`, `platform.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `native_build*`, `linkage*`, `binary*`, `carried_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
 | Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, and archive | `assembly*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources.rb`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive.rb`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
 | Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb` | [signing.md](signing.md) |

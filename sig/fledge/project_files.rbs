@@ -1,0 +1,12 @@
+module Fledge
+  class ProjectFiles
+    @app: App
+    @skip: Array[String]
+
+    def initialize: (App app, ?skip: Array[String]) -> void
+
+    def entries: () -> Array[Entry]
+
+    private def never_ships?: (String path, String full) -> bool
+  end
+end

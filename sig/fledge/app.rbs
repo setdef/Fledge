@@ -40,8 +40,6 @@ module Fledge
 
     private def self.valid_name: (String name, String what) -> String
 
-    def entries: (?skip: Array[String]) -> Array[Entry]
-
     def main: () -> App::Program
 
     def entry: () -> String

@@ -155,11 +155,79 @@ Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 
 
 #### 1.0.0
 
-Cutter never picks 1.0.0, and publishes a tag a person pushes only from that tag's run, so `ci.yml` runs on the push of `v1.0.0` as well as on trunk's. The two runs of that commit don't wait for each other: trunk's leaves the release to the tag's, and the tag's builds or takes its own runtimes and tests them, because trunk's run may be replaced by a newer push before it starts. So 1.0.0 can be published while trunk's run of it is red, and a red run of the tag publishes nothing though trunk's passed.
+Cutter never picks 1.0.0. A person tags a commit `v1.0.0`, and Cutter publishes it from the run of `ci.yml` that the tag's push starts. Pushing that tag takes an account that GitHub's ruleset "Release 1.0.0" lets create it. `ci.yml` runs for no other tag, so a tag of another version that a person pushes releases nothing; Cutter makes those tags itself.
 
-- **Only `v1.0.0`.** A pushed tag of any other version starts no run and releases nothing. Cutter makes those tags itself.
-- **The plan of the tag's run compares with the last release.** A new tag's push has no commit before it, and the parent alone would leave out an app that an earlier commit changed in a run that was replaced.
-- **A tag used up stays used up.** Once `v1.0.0` is pushed, rulesets keep it from being moved or deleted. When its run fails for a cause outside the commit, run its failed jobs again; when the commit is at fault, the fix goes out as a later version. `runnerless.yml` runs nothing of a tag's again, so a job that never got a runner waits for a person too.
+Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wrong commit, or on a commit with a fault, uses 1.0.0 up. The steps prove the commit on `trunk` before the tag exists: `trunk`'s run of a commit whose subject starts `chore: release ` plans the same checks as the tag's run ([What a run is compared with](#what-a-run-is-compared-with)), so what fails in the tag's run alone is most likely outside the commit. [Cutter's guide](https://github.com/setdef/Cutter/blob/d18468e4de9540fa0c3c67c99206486e75879760/docs/how-to/release-1.0.md) pushes the commit and the tag together instead. Then a refused push and a rebase leave the tag on a commit that isn't on `trunk`, and the first run to check the commit may be the tag's.
+
+1. **Push one commit that states 1.0.0.** Start from the tip of `trunk`, and change three things:
+
+   - In `CHANGELOG.md`, list what 1.0.0 promises under `## [Unreleased]`.
+   - In `.config/cutter.yml`, add the line `release-without-tag: false` after `title`.
+   - In the files that `.config/cutter.yml` lists, write 1.0.0:
+
+     ```sh
+     ruby -Ilib -rfledge/version -ryaml -e '
+       files = YAML.safe_load_file(".config/cutter.yml").fetch("version-files")
+       files.map { |file| file.fetch("path") }.uniq.each do |path|
+         File.binwrite(path, File.binread(path).gsub(Fledge::VERSION, "1.0.0"))
+       end'
+     ```
+
+   Read the diff, since the command replaces the old version wherever it stands in those files. Commit with the subject `chore: release 1.0.0`, run the checks, and push it as the last commit of the push, with no tag. That subject gives the commit's run a concurrency group of its own, so no newer push replaces the run while it waits. Cutter releases nothing from this commit or a later one: it never lowers the version that the files state, and with the setting it releases only what a person tags. A run of an earlier commit may still release a `0.X.Y`, and 1.0.0 can follow it.
+
+2. **Wait until that commit's run passes.**
+
+   ```sh
+   git fetch origin
+   commit=$(git log -1 --format=%H --grep='^chore: release 1\.0\.0$' origin/trunk)
+   gh run list --workflow ci.yml --branch trunk --commit "$commit"
+   ```
+
+   The run has to be this commit's, since a later commit's checks less. When it fails for a cause outside the commit, run its failed jobs again. When it finds a fault, nothing is used up: push the fix, then a second commit with the same subject (`git commit --allow-empty` makes one), and wait for that commit's run.
+
+3. **Tag that commit, and push the tag alone.** Check first that `git ls-remote --tags origin v1.0.0` prints nothing. The last line pushes only an annotated tag, the one kind Cutter releases, and only if it is on the commit whose run passed:
+
+   ```sh
+   git tag -a v1.0.0 -m "v1.0.0" "$commit"
+   [ "$(git cat-file -t v1.0.0)" = tag ] && [ "$(git rev-parse 'v1.0.0^{commit}')" = "$commit" ] && git push origin v1.0.0
+   ```
+
+   When the push doesn't happen, delete the tag from your clone with `git tag -d v1.0.0` before you try again.
+
+4. **Once GitHub shows the release, let Cutter release from `trunk` again.** `gh release view v1.0.0` lists its files. On the tip of `trunk`, look for version commits that Cutter made since the tag:
+
+   ```sh
+   git log --oneline --grep='^chore: write v' v1.0.0..HEAD
+   ```
+
+   If it lists any, the version files state more than 1.0.0. Put them back:
+
+   ```sh
+   git revert --no-commit $(git log --format=%H --grep='^chore: write v' v1.0.0..HEAD)
+   ```
+
+   Take the line `release-without-tag: false` out, and push both changes as one commit. Cutter makes a version commit when a run of `trunk` passes after the tag is pushed and before 1.0.0 is published. It takes the next version from the tag, and writes 1.1.0, or 2.0.0 when an entry is breaking, whatever the setting says. Left there, that version would hold back the 1.0.1 that the next fix calls for, since Cutter never lowers one.
+
+Leave `trunk` the default branch, though Cutter's guide ends by making `stable` the default: [#405](https://github.com/setdef/Fledge/issues/405) says what breaks.
+
+##### When the tag's run publishes nothing
+
+Keep the setting in until 1.0.0 is published or given up. Without it, the next commit that passes on `trunk` goes out as 1.1.0 or 2.0.0.
+
+```sh
+gh run list --workflow ci.yml --branch v1.0.0
+gh run view RUN --json jobs --jq '.jobs[] | [.databaseId, .name, .conclusion] | @tsv'
+```
+
+The first command gives the run's ID, `RUN` in the others, and the second gives each job's ID, `JOB`. A job run again uses the same commit and tag. GitHub allows it for 30 days after the run first started, 50 times at most ([Re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)).
+
+| What happened | What to do |
+| - | - |
+| A job failed for a cause outside the commit, such as a download or a runner that stopped | `gh run rerun RUN --failed`, which runs the failed and canceled jobs again, then the jobs that need them, Cutter's among them |
+| A job was canceled because no runner took it | The same command. `runnerless.yml` runs such jobs again for `trunk`'s runs only, never for a tag's. |
+| Every job passed, and GitHub has no release | Cutter stopped, which turns no job red, so `--failed` finds nothing to run. The summary of the job `release / release` says why, and so does an issue titled "Cutter can't finish the release of `v1.0.0`". Put right what it says, then run that job again: `gh run rerun --job JOB`. Once the artifact `release-files` has expired, three days after the run, run the job "The release's files" again instead; Cutter's job follows it. |
+| GitHub has the release, and `CHANGELOG.md` on `trunk` has no heading for 1.0.0 | Nothing. The next run of `trunk` that passes records it. |
+| The same check fails again because of the commit, or Cutter's reason is in the commit or the tag | 1.0.0 is used up. Push the fix, and take the setting out in the same push. Cutter then releases everything new since the last published release, as 1.1.0, or as 2.0.0 when an entry is breaking. It refuses a tag `v1.0.1`, which the changelog doesn't call for. |
 
 ## Traps
 

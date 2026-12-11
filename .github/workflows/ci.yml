@@ -52,10 +52,10 @@
 # The release job, last, releases a run's commit with Cutter's release
 # workflow when every other job passed and CHANGELOG.md lists something
 # new, publishing the runtimes and gem this run made. Cutter never picks
-# 1.0.0: a person pushes the commit and the tag v1.0.0 together, trunk's
-# run leaves the commit to the tag's, and the tag's run releases it
-# (Cutter's docs/how-to/release-1.0.md). Nothing here publishes to
-# RubyGems.org.
+# 1.0.0: a person pushes the tag v1.0.0 on a commit whose run on trunk
+# passed, and the tag's run releases it
+# (docs/contributors/design/project-tools.md, "1.0.0"). Nothing here
+# publishes to RubyGems.org.
 
 name: CI
 
@@ -977,9 +977,9 @@ jobs:
       # asks Maven Central or Google's repository for a file: those refuse
       # GitHub's runners with 404 for files they hold and 429 for minutes
       # at a time (issues 27 and 280). Only trunk's run and a tag's fetch a
-      # set, the tag's since it starts beside trunk's run of the commit,
-      # which may not have saved one yet; any other run restores what trunk
-      # saved, and fails here when the cache has none
+      # set, the tag's since GitHub may have evicted the one trunk's run of
+      # the commit saved; any other run restores what trunk saved, and
+      # fails here when the cache has none
       # (tasks/gradle_dependencies.rb, gradle-dependencies.yml). Every
       # Gradle build below runs offline against them.
       - name: Key the Gradle dependencies (${{ matrix.platform }})

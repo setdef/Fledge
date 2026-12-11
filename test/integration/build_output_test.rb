@@ -9,9 +9,12 @@ require "tmpdir"
 # What fledge build prints to standard output when the project's Gemfile
 # and gemspec print: the paths of what it wrote, and nothing else. The
 # evaluation runs in fledge build's own process, as bundle install's does.
+# Which resources a Windows program gets is not what it checks, so FLEDGE
+# runs exe/fledge with none written, and a Windows computer needs no
+# built runtime to run this test.
 class BuildOutputTest < Minitest::Test
-  EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
+  FLEDGE = File.expand_path("../support/fledge_without_rcedit.rb", __dir__)
 
   def test_what_a_gemfile_and_a_gemspec_print_does_not_reach_standard_output
     Dir.mktmpdir do |dir|
@@ -25,7 +28,7 @@ class BuildOutputTest < Minitest::Test
       FakeRuntime.write(runtimes, Fledge::Platform.local)
       env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "NO_COLOR" => "1" }
 
-      out, err, status = Open3.capture3(env, RbConfig.ruby, "-I", LIB, EXE, "build", "--out", File.join(dir, "dist"), root)
+      out, err, status = Open3.capture3(env, RbConfig.ruby, "-I", LIB, FLEDGE, "build", "--out", File.join(dir, "dist"), root)
 
       assert_predicate status, :success?, err
       archive = File.join(dir, "dist", "MyApp-#{Fledge::Platform.local.name}#{Fledge::Platform.local.windows? ? '.zip' : '.tar.gz'}")

@@ -10,6 +10,10 @@ require "fileutils"
 require "json"
 require "tmpdir"
 
+# The fast check before a push sets this to have the run list each test
+# file's skips and why (tasks/skip_summary.rb, tasks/integration_check.rb).
+require_relative "../tasks/skip_summary" if ENV["FLEDGE_SKIP_SUMMARY"]
+
 # The runtimes the integration tests build apps from, in tmp/runtime or
 # the folder FLEDGE_RUNTIME_DIR names, are this checkout's own, which
 # no release lists: every fledge build they run is told so, and says

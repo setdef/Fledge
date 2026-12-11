@@ -11,12 +11,17 @@
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, the unit tests, and the package check
 # (tasks/package.rake), which loads Fledge as an installed gem with only
-# its gemspec's gems, as nothing else here does, in about two seconds. It runs each and then fails if any failed.
-# RubyCritic, which fails nothing, and the integration tests are the
-# gate's (rake), on every system, which CI runs after the push.
+# its gemspec's gems, as nothing else here does, in about two seconds; then
+# the integration tests the commits change (tasks/integration_check.rb),
+# which say which of them skip for what this computer lacks. It runs each
+# and then fails if any failed.
+# RubyCritic, which fails nothing, and the integration tests the commits
+# leave alone are the gate's (rake), on every system, which CI runs after
+# the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
   require_relative "fast_check"
+  require_relative "integration_check"
   require_relative "lint_files"
   require_relative "ruby_header"
   require "rubocop"
@@ -75,6 +80,9 @@ task :check, [:base] do |_task, arguments|
   rescue RuntimeError, SystemExit => e
     failures << "rake #{step}: #{e.message}"
   end
+
+  integration = check.integration_tests
+  failures << "the integration tests #{integration.join(' ')}" unless integration.empty? || IntegrationCheck.new(root:, files: integration).call
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?
   puts "✅ bin/check passed"

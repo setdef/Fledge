@@ -7,7 +7,8 @@
 | File | Role |
 | - | - |
 | `setup.rb` (`bin/setup`) | installs the tools `mise.toml` pins and the bundle, quietly, under a lock so two setups don't race, and builds the docs; on CI, puts the gems in the workspace |
-| `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), their trailers, and lint on the files they changed |
+| `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), their trailers, lint on the files they changed, the unit tests, and the integration tests they change |
+| `integration_check.rb`, `skip_summary.rb` | run the integration test files the commits change through `rake test:integration`, and list at the end of that run each file whose tests skipped, how many, and the message each skipped with, so the person pushing knows that only CI runs them; `test/test_helper.rb` loads `skip_summary.rb` when `FLEDGE_SKIP_SUMMARY` is set |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
 | `parallel_runs.rb` | runs a CI leg's tests, or its builds of apps, in one process per CPU, the test files split by their seconds on trunk (`test/durations.yml`, which `test_durations.rb` writes from trunk's logs), and the tests that need the desktop to themselves one at a time after the rest |
@@ -15,6 +16,8 @@
 | `fixture_gems.rb` (`rake test:fixture_gems`) | the gems written for the tests, in `test/fixtures/gems`, which fixtures keep as `.gem` files in their `vendor/cache` and lock from a host no name server answers for (`gems.fledge.invalid`), or, for `real_gems`, in a `mirror` folder that `.github/scripts/gem-mirror.rb` serves behind a login, so that its build has to ask a gem server; the task builds them again from their sources and writes their SHA-256s into the fixtures' lockfiles, and `test/fixture_gems_test.rb` fails when a kept file no longer holds its source |
 | `adr_digest.rb` (`rake adr:digest`) | prints each ADR's title, problem, drivers, and chosen option |
 | `windows_dlls.rb` | writes `lib/fledge/linkage/windows.yml`, the DLLs every Windows has, from a pinned list |
+
+The integration tests the check runs are chosen by file, and each file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
 
 ## Planning a run of CI
 

@@ -2,11 +2,13 @@
 
 require "open3"
 require_relative "lint_files"
+require_relative "test_tiers"
 
 # What the fast check before a push (bin/check, rake check;
 # CONTRIBUTING.md, "Committing to the trunk") reads from git: the commits about to
 # be pushed, which of them git parses no Provenance trailer in, and the
-# files they and the working tree change, which decide what it lints.
+# files they and the working tree change, which decide what it lints and
+# which integration tests it runs.
 # The commits are those since the base: the commit named, or else where
 # HEAD left its upstream, or else origin/trunk. With none of these
 # known, nothing says which commits are about to be pushed, so the check
@@ -95,6 +97,10 @@ class FastCheck
   # Whether a change can change what RuboCop finds in files it does not
   # touch, so that RuboCop inspects every file.
   def restyled? = touches?(RESTYLING)
+
+  # The integration test files the commits and the working tree change,
+  # and that are still there: the ones the check runs.
+  def integration_tests = among(TestTiers.files(:integration, @root))
 
   # The changed files among +targets+, the files a lint reads.
   def among(targets)

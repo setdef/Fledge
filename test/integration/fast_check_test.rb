@@ -140,6 +140,20 @@ class FastCheckTest < Minitest::Test
     refute_predicate check, :documented?
   end
 
+  # The integration tests the commits change are the ones the fast check
+  # runs: 81da613d changed one that failed on a Mac, and the check passed
+  # it unrun. A unit test, a support file, a test the change deletes, and
+  # a test it leaves alone are not among them.
+  def test_the_integration_tests_a_change_touches_are_the_ones_still_there
+    write("test/integration/kept_test.rb" => "1\n", "test/integration/edited_test.rb" => "1\n", "test/integration/gone_test.rb" => "1\n",
+      "test/unit_test.rb" => "1\n", "test/support/helper.rb" => "1\n")
+    git("update-ref", "refs/remotes/origin/trunk", commit("test: add tests\n\nProvenance: requested\n#{FOOTER}\n"))
+    write("test/integration/edited_test.rb" => "2\n", "test/integration/new_test.rb" => "1\n", "test/unit_test.rb" => "2\n", "test/support/helper.rb" => "2\n")
+    File.delete(File.join(@root, "test/integration/gone_test.rb"))
+
+    assert_equal %w[test/integration/edited_test.rb test/integration/new_test.rb], FastCheck.new(root: @root).integration_tests
+  end
+
   def test_a_base_it_is_given_comes_before_origin_trunk
     marked, unmarked = two_commits
 

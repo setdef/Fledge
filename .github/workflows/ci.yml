@@ -2,7 +2,8 @@
 # of the tag v1.0.0: a job on Linux that plans the run, then one job on
 # each of five kinds of runner, one matrix (issue 307), then the
 # release's files and Cutter's release. The plan says which of each leg's checks the run calls for
-# (tasks/ci_plan.rb):
+# (tasks/ci_plan.rb), from what changed since trunk's newest green run
+# (tasks/plan_base.rb):
 #
 # - a check whose files have not changed since a run for trunk where it
 #   passed is not done again, and the plan names that run: a test suite,
@@ -13,9 +14,10 @@
 # - the lint gate, the licensing page, and the test suites of x86_64
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
 #   Linux and ARM64 Windows, and musl Linux's apps and parity check, in a
-#   releasing run or one that moves the Ruby Fledge releases with;
+#   releasing run, whose commit Cutter would release, or one that moves
+#   the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, for an
-#   app whose files the push changed, and hello in a breaking release's
+#   app whose files changed, and hello in a breaking release's
 #   run, but never an example that locks a third party's gem;
 # - ruby/spec's comparison when its pin moves or the Ruby Fledge releases
 #   with does.
@@ -81,8 +83,8 @@ permissions:
 # that branch's run in progress. No run cancels a tag's, which would
 # stop a release midway, or trunk's: GitHub keeps one run going and one
 # waiting in a group, and a newer push replaces only the waiting one, so every
-# run that starts finishes, and covers every commit pushed since the
-# run before it started. A red run blames that batch, and a commit
+# run that starts finishes, and its plan covers every commit since
+# trunk's newest green run (tasks/plan_base.rb). A red run blames that batch, and a commit
 # inside a batch has no run of its own. A release commit ("chore:
 # release X.Y.Z") gets a group of its own, named for the commit, so its
 # run starts at once and no push replaces it. So does, on trunk, a run started
@@ -120,10 +122,10 @@ jobs:
       legs: ${{ steps.plan.outputs.legs }}
       idle: ${{ steps.plan.outputs.idle }}
     steps:
-      # The commit before, for the plan's comparison when the push brought
-      # one commit, and the licensing records under a version commit,
-      # which tasks/version_commit.rb steps past (VersionCommit::HISTORY);
-      # the plan fetches the push's own base itself.
+      # The commit a pull request merges into, which its plan compares
+      # with, and the licensing records under a version commit, which
+      # tasks/version_commit.rb steps past (VersionCommit::HISTORY); the
+      # plan fetches any other commit it compares with (tasks/plan_base.rb).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 10
@@ -166,7 +168,6 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
           PROVEN: ${{ steps.proven.outputs.run }}
         run: ruby tasks/ci_plan.rb plan
 

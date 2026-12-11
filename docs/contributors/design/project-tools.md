@@ -26,12 +26,25 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | File | Role |
 | - | - |
 | `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
-| `plan_base.rb` | the commit the plan compares a run's with |
+| `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
+| `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 
+### What a run is compared with
+
+A push's event holds the commit before it, and comparing with that commit loses changes. GitHub keeps one run of `trunk` going and one waiting, and a newer push replaces the one that waits, so a commit in between may have no run. A red run ends before it has done all it planned. The plan therefore asks two questions of two commits:
+
+- **What changed?** The apps, the move of Ruby, and ruby/spec's comparison are planned from what changed since the commit of `trunk`'s newest green run that comes before this one. Each green run was compared with the green run before it, so together they leave no commit out, and no list of what is still to check has to be kept. After a red run the next run plans the same work again, until one passes.
+- **Would this commit be released?** Cutter releases from any passing run what the changelog lists since the last release, whichever push added it, so a run does a release's checks while the last release lacks an entry, though its commits add none. The test suites and the phone tests reuse a pass on the same files. The builds of musl Linux's apps, and a breaking release's build of `hello`, have no pass to reuse, and run each time.
+
+A pull request's run answers both from the commit it merges into, since it releases nothing. With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
+
+Rejected: comparing with the last run that started, which loses what a red run never reached; comparing everything with the last release, which would build each app changed since then in every run; and a recorded pass for each app, which needs a list of each app's files kept by hand, and can't answer for an entry in the changelog.
+
 ### Traps
 
+- **Green means the whole run.** A run red only in its last job, such as Cutter's release, isn't compared with, though its checks passed, so the next run does that run's apps again.
 - **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
 - **A check's steps are found by what they mention.** A step of the legs counts as a check's when it mentions the plan's output for that kind of check, such as `tests-`; a step that runs a check without mentioning it is left out of the check's digest, and a change to it reuses the earlier pass.
 - **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.

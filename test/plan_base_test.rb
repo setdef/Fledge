@@ -9,10 +9,37 @@ require_relative "../tasks/ci_plan"
 # repository of the test's own that is its own origin, with a stand-in for
 # GitHub's API.
 class PlanBaseTest < Minitest::Test
-  # Answers the newest release's tag, and no other question.
+  # GitHub's answers: trunk's green runs (+green+), the releases
+  # (+releases+), newest first, and how two commits compare, which the
+  # test's repository tells, unless +status+ stands in for it.
   class GitHub
-    def initialize(latest:) = @latest = latest
-    def get(path) = (path == "releases/latest") ? { "tag_name" => @latest } : raise(path)
+    attr_reader :asked
+
+    def initialize(dir:, green: [], releases: [], status: nil)
+      @dir = dir
+      @green = green
+      @releases = releases
+      @status = status
+    end
+
+    def get(path, **query)
+      case path
+      when "actions/workflows/ci.yml/runs" then (@asked = query) && { "workflow_runs" => @green }
+      when "releases" then @releases
+      when %r{\Acompare/(.+)\.\.\.(\h+)\z} then { "status" => @status || status(commit($1), $2) }
+      end
+    end
+
+    private def commit(name) = Open3.capture2("git", "-C", @dir, "rev-parse", "#{name}^{commit}").first.strip
+
+    private def status(first, second)
+      return "identical" if first == second
+      return "ahead" if before?(first, second)
+
+      before?(second, first) ? "behind" : "diverged"
+    end
+
+    private def before?(first, second) = system("git", "-C", @dir, "merge-base", "--is-ancestor", first, second)
   end
 
   def setup
@@ -28,57 +55,160 @@ class PlanBaseTest < Minitest::Test
 
   def teardown = FileUtils.rm_rf(@dir)
 
-  def test_a_push_to_a_branch_is_compared_with_the_commit_before_it
-    before = head
+  # The fault of issue 406: the first commit's run was replaced by the
+  # second's, which was compared with the first and planned nothing.
+  def test_what_a_replaced_run_never_checked_is_in_the_next_runs_comparison
+    green = head
+    change("replaced while it waited")
+    commit("the newest push", allow_empty: true)
+    base = bases(green: [passed(green)]).compared
 
-    write("examples/hello/main.rb", "puts 2\n")
-    commit("one")
-    commit("two", allow_empty: true)
-
-    assert_equal before, base(before:)
-  end
-
-  # A branch's first push, a dispatch, and a commit the origin no longer
-  # has after a force push give nothing to compare with but the parent.
-  def test_a_run_with_no_commit_before_its_push_is_compared_with_the_parent
-    assert_equal "HEAD~1", base(before: "0" * 40)
-    assert_equal "HEAD~1", base(event: "workflow_dispatch", before: "")
-    assert_equal "HEAD~1", base(before: "f" * 40)
-  end
-
-  # A new tag's push has no commit before it, and the runs of the commits
-  # since the last release may have been replaced while they waited, so a
-  # tag's run checks what changed since that release: its plan calls for
-  # the app an earlier commit changed.
-  def test_a_tags_run_is_compared_with_the_last_release
-    released = head
-    git("tag", "-a", "v0.1.0", "-m", "v0.1.0")
-    write("examples/hello/main.rb", "puts 2\n")
-    commit("feat: an app")
-    commit("chore: release 1.0.0", allow_empty: true)
-    from = base(before: "0" * 40, tag: true, latest: "v0.1.0")
-
-    assert_equal released, from
-    assert_equal %w[examples/hello], apps_since(from)
+    assert_equal green, base.commit
+    assert_equal %w[examples/hello], apps_since(base.commit)
     assert_empty apps_since("HEAD~1")
   end
 
-  # Planned from the parent instead, the release would go out with less
-  # checked, and nothing would say so.
-  def test_a_tags_run_fails_when_the_last_release_cannot_be_fetched
-    assert_raises(RuntimeError) { base(before: "0" * 40, tag: true, latest: "v9.9.9") }
+  # GitHub is asked for the green runs alone, so what a red run planned is
+  # planned again until a run passes.
+  def test_only_trunks_green_runs_are_asked_for
+    github = GitHub.new(dir: @dir, green: [passed(parent)])
+    PlanBase.new(git: method(:git), github:, event: "push").compared
+
+    assert_equal({ branch: "trunk", status: "success", per_page: 50 }, github.asked)
   end
 
-  private def base(before:, event: "push", tag: false, latest: nil)
-    PlanBase.new(git: method(:git), github: GitHub.new(latest:)).commit(event:, before:, tag:)
+  def test_the_newest_green_run_is_compared_with_and_named
+    first = head
+    commit("two", allow_empty: true)
+    second = head
+    commit("three", allow_empty: true)
+
+    assert_equal "#{second}, the commit of trunk's newest green run before it, https://example.com/#{second}",
+      bases(event: "workflow_dispatch", green: [passed(second), passed(first)]).compared.to_s
+  end
+
+  # The build cop runs CI again on older commits, some of them on branches,
+  # after newer ones passed, and a run of HEAD's own may have passed too.
+  def test_a_green_run_of_this_commit_or_one_after_it_is_passed_over
+    green = parent
+    here = head
+    commit("after", allow_empty: true)
+    after = head
+    git("checkout", "-q", here)
+
+    assert_equal green, bases(green: [passed(after), passed(here), passed(green)]).compared.commit
+  end
+
+  def test_a_green_run_on_another_line_of_history_is_passed_over
+    green = parent
+    here = head
+    git("checkout", "-q", green)
+    commit("aside", allow_empty: true)
+    aside = head
+    git("checkout", "-q", here)
+
+    assert_equal green, bases(green: [passed(aside), passed(green)]).compared.commit
+  end
+
+  # A fork's pull request from its own trunk is listed under that branch.
+  def test_a_pull_requests_green_run_is_passed_over
+    green = parent
+    merged = head
+    commit("the push", allow_empty: true)
+
+    assert_equal green, bases(green: [passed(merged, event: "pull_request"), passed(green)]).compared.commit
+  end
+
+  def test_with_no_green_run_a_run_is_compared_with_the_last_release_and_says_so
+    released = release("v0.1.0")
+    change("feat: an app")
+    commit("the push", allow_empty: true)
+    base = bases(releases: [published("v0.1.0")]).compared
+
+    assert_equal "#{released}, the last release, v0.1.0, since none of trunk's newest green runs is of a commit before this one", base.to_s
+    assert_equal %w[examples/hello], apps_since(base.commit)
+  end
+
+  def test_a_tags_run_is_compared_with_the_last_release_whatever_passed_since
+    released = release("v0.1.0")
+    change("feat: an app")
+    green = head
+    commit("chore: release 1.0.0", allow_empty: true)
+    base = bases(tag: true, releases: [published("v0.1.0")], green: [passed(green)]).compared
+
+    assert_equal "#{released}, the last release, v0.1.0", base.to_s
+    assert_equal %w[examples/hello], apps_since(base.commit)
+  end
+
+  def test_a_pull_request_is_compared_with_the_commit_it_merges_into
+    bases = bases(event: "pull_request", green: [passed(head)])
+
+    assert_equal "#{parent}, the commit this pull request merges into", bases.compared.to_s
+    assert_equal bases.compared, bases.released
+  end
+
+  # A second run of a released commit, and one of a commit older than the
+  # newest release, would otherwise find nothing new to release.
+  def test_the_last_release_is_the_newest_published_one_of_an_earlier_commit
+    released = release("v0.1.0")
+    commit("two", allow_empty: true)
+    release("inputs-ruby")
+    release("v0.2.0-draft")
+    commit("three", allow_empty: true)
+    release("v0.2.0")
+    here = head
+    commit("four", allow_empty: true)
+    release("v0.3.0")
+    git("checkout", "-q", here)
+    releases = [published("v0.3.0"), published("v0.2.0"), published("v0.2.0-draft", "draft" => true), published("inputs-ruby", "prerelease" => true), published("v0.1.0")]
+
+    assert_equal "#{released}, the last release, v0.1.0", bases(releases:).released.to_s
+  end
+
+  # Planned from anything nearer instead, less would be checked, and
+  # nothing would say so.
+  def test_an_answer_that_cannot_be_read_fails_the_plan
+    answers = {
+      "no green run and no release" => {},
+      "a run with no commit" => { green: [{ "event" => "push" }] },
+      "no runs" => { green: nil },
+      "an unknown comparison" => { green: [passed(parent)], status: "sideways" },
+      "a run whose commit origin lacks" => { green: [passed("f" * 40)], status: "ahead" },
+    }
+    answers.each do |answer, given|
+      error = assert_raises(PlanBase::Error, answer) { bases(**given).compared }
+
+      assert_includes error.message, "can't tell which commit to compare this run's with"
+    end
+    assert_raises(PlanBase::Error) { bases.released }
+  end
+
+  private def bases(event: "push", tag: false, **) = PlanBase.new(git: method(:git), github: GitHub.new(dir: @dir, **), event:, tag:)
+
+  private def passed(commit, event: "push") = { "head_sha" => commit, "event" => event, "html_url" => "https://example.com/#{commit}" }
+
+  private def published(tag, **given) = { "tag_name" => tag, "draft" => false, "prerelease" => false, **given }
+
+  # Changes an app in a commit of its own.
+  private def change(message)
+    write("examples/hello/main.rb", "puts 2\n")
+    commit(message)
+  end
+
+  # Tags HEAD as +tag+, and answers its commit.
+  private def release(tag)
+    git("tag", "-a", tag, "-m", tag)
+    head
   end
 
   # The apps a run compared with +base+ plans.
   private def apps_since(base)
-    CIPlan.new(leg: "linux-x64", base:, inputs: nil, passed: nil, git: method(:git)).apps
+    CIPlan.new(leg: "linux-x64", base:, released: base, inputs: nil, passed: nil, git: method(:git)).apps
   end
 
   private def head = git("rev-parse", "HEAD").strip
+
+  private def parent = git("rev-parse", "HEAD~1").strip
 
   private def write(path, text)
     FileUtils.mkdir_p(File.dirname(File.join(@dir, path)))

@@ -251,26 +251,77 @@ class CIPlanTest < Minitest::Test
     assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end
 
+  # The run the entry came in was green, and Cutter would still release
+  # this one, whose files may have changed since.
+  def test_a_run_that_adds_no_entry_is_releasing_while_the_last_release_lacks_one
+    released = "HEAD~2"
+    add_entry("Another.")
+    commit("no entry", allow_empty: true)
+
+    assert plan(released:).releasing?
+    refute plan(released:).breaking?
+    refute plan.releasing?
+    assert plan(leg: "linux-arm64", released:).checks.dig("tests-aarch64-linux", :run)
+    refute plan(leg: "linux-arm64", released:, passed: every_check_passed).checks.dig("tests-aarch64-linux", :run)
+  end
+
+  # Once a run that lists the breaking entry is green, only the phone
+  # tests whose files changed run again.
+  def test_a_run_after_a_green_breaking_one_reuses_the_phone_tests_and_builds_hello
+    released = "HEAD~2"
+    add_entry("**Breaking:** Gone.")
+    commit("no entry", allow_empty: true)
+
+    assert plan(released:).breaking?
+    assert_equal %w[examples/hello], plan(released:).apps
+    assert plan(leg: "macos", released:).checks.dig("ios-tests", :run)
+    refute plan(leg: "macos", released:, passed: every_check_passed).checks.dig("ios-tests", :run)
+  end
+
+  def test_the_summary_says_what_the_run_was_compared_with_and_what_it_plans
+    base = PlanBase::Base.new(commit: "abc", what: "a green run")
+    released = PlanBase::Base.new(commit: "def", what: "the last release")
+    says = -> { CIPlan.summary(base, released, CIPlan.every_leg(**context)) }
+
+    assert_equal "Compared with abc, a green run. Apps planned: none. " \
+      "Judged by what CHANGELOG.md lists since def, the last release, this run does no release's checks.", says.call
+    add_entry("Another.")
+
+    assert_includes says.call, "this run does a release's checks."
+    add_entry("**Breaking:** Gone.")
+
+    assert_includes says.call, "Apps planned: examples/hello."
+    assert_includes says.call, "this run does a breaking release's checks."
+  end
+
   def test_an_unknown_leg_is_refused
     error = assert_raises(ArgumentError) { plan(leg: "beos") }
 
     assert_includes error.message, "linux-x64"
   end
 
-  private def plan(passed: {}, leg: "linux-x64") = CIPlan.new(leg:, **context(passed:))
+  private def plan(leg: "linux-x64", **) = CIPlan.new(leg:, **context(**))
 
-  private def context(passed: {})
+  # What a plan takes but its leg: the commit before HEAD is both the one
+  # compared with and the last release, unless +released+ says otherwise.
+  private def context(passed: {}, released: "HEAD~1")
     git = lambda do |*arguments|
       out, status = Open3.capture2("git", "-C", @dir, *arguments)
       raise "git #{arguments.join(' ')} failed" unless status.success?
 
       out
     end
-    { base: "HEAD~1", inputs: Inputs.new, passed: Passed.new(passed), git: }
+    { base: "HEAD~1", released:, inputs: Inputs.new, passed: Passed.new(passed), git: }
   end
 
   private def every_check_passed
     CIPlan::LEGS.values.flatten.to_h { |check| ["passed-#{check}-d-#{check}", "9"] }
+  end
+
+  # Commits a new entry under Unreleased.
+  private def add_entry(text)
+    write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- #{text}\n"))
+    commit("entry")
   end
 
   private def write(path, text)

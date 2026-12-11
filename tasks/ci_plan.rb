@@ -7,30 +7,30 @@ require_relative "github_api"
 require_relative "passed_steps"
 require_relative "plan_base"
 require_relative "step_inputs"
+require_relative "unreleased_entries"
 
 # Which of ci.yml's checks a leg of the run does, as often as each one's
 # risk calls for and no more (issue 307, requirements 6 and 27).
 #
-# One job before the legs plans every leg, from the commits the push
-# brought (BEFORE, the commit before them, to HEAD), or for a tag's run
-# those since the last release, and from earlier runs:
-# a check whose files have not changed since a run for trunk where it
-# passed is not done again (PassedSteps), and the plan names that run.
-# Beyond that:
+# One job before the legs plans every leg, from the commits since the one
+# the run is compared with (PlanBase), on trunk its newest green run's,
+# and from earlier runs: a check whose files have not changed since a run
+# for trunk where it passed is not done again (PassedSteps), and the plan
+# names that run. Beyond that:
 #
 # - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
 #   every push; those of aarch64 Linux and ARM64 Windows, and musl Linux's
-#   apps and parity check, only in a releasing run (one whose commits add
-#   entries to the changelog's Unreleased section) or one that moves the
-#   Ruby Fledge releases with;
+#   apps and parity check, only in a releasing run (one whose commit
+#   Cutter would release, since the changelog lists something new since
+#   the last release) or one that moves the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
-#   that adds a "**Breaking:**" entry) hello too; never an example that
+#   whose new entries include a breaking one) hello too; never an example that
 #   locks a gem from outside its own folder, which a third party's
 #   release or server could turn red (issue 323);
 # - the iOS and Android integration tests, and the Android project on a
-#   macOS and a Windows host, when their files change, and in a breaking
-#   release's run;
+#   macOS and a Windows host, when their files change, and once when a
+#   breaking entry is added;
 # - the install of test/fixtures/windowed_app's .deb with apt on each
 #   Linux leg, and of its MSIX packages with Windows' installer on each
 #   Windows leg, when the code that writes that package changes;
@@ -47,15 +47,18 @@ require_relative "step_inputs"
 #
 #   ruby tasks/ci_plan.rb plan
 #
-# says every leg's answers on standard output, and writes two outputs to
-# GITHUB_OUTPUT: legs, a JSON object that gives each leg its answers as
+# says every leg's answers on standard output, and in the job's summary
+# (GITHUB_STEP_SUMMARY) the commits it compared with and what it planned
+# from them, and writes two outputs to GITHUB_OUTPUT: legs, a JSON object that gives each leg its answers as
 # the NAME=VALUE lines GITHUB_OUTPUT takes, and idle, a JSON array of the
 # legs that do nothing. A leg's answers are, for each check it may do,
 # CHECK (true or false), CHECK-from (the run whose pass is reused), and
 # CHECK-marker (the artifact a pass uploads); the run's kind; and works,
 # whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
-# GITHUB_REF_TYPE, BEFORE, and PROVEN, the ID of the parent's run that proves a version commit, if any.
+# GITHUB_REF_TYPE, and PROVEN, the ID of the parent's run that proves a
+# version commit, if any. It fails when it can't tell which commit to
+# compare with, rather than plan less.
 #
 #   ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]
 #
@@ -140,12 +143,14 @@ class CIPlan
   RELEASE_SUBJECT = /\Achore: (release |write v)/
 
   # +inputs+ is a StepInputs, +passed+ a PassedSteps, +base+ the commit
-  # the run's are compared with (PlanBase), and +git+ answers git's output
-  # for its arguments.
-  def initialize(leg:, base:, inputs:, passed:, git:)
+  # the run's are compared with, +released+ the commit whose changelog
+  # says what is new in the next release (both PlanBase's), and +git+
+  # answers git's output for its arguments.
+  def initialize(leg:, base:, released:, inputs:, passed:, git:)
     @leg = leg
     @checks = LEGS.fetch(leg) { raise ArgumentError, "no leg #{leg}; the legs are #{LEGS.keys.join(', ')}" }
     @base = base
+    @released = released
     @inputs = inputs
     @passed = passed
     @git = git
@@ -165,6 +170,21 @@ class CIPlan
     answers.reject { |_, outputs| outputs.fetch("works") }.keys
   end
 
+  # What a person reads to see why a check was planned or wasn't: the
+  # commits the run was compared with (+base+ and +released+, each a
+  # PlanBase::Base), and, among +answers+, what every leg has alike, the
+  # apps and whether the run does a release's checks.
+  def self.summary(base, released, answers)
+    kind = answers.values.first
+    apps = kind.fetch("apps")
+    checks = if kind.fetch("breaking") then "a breaking release's checks"
+    elsif kind.fetch("releasing") then "a release's checks"
+    else "no release's checks"
+    end
+    "Compared with #{base}. Apps planned: #{apps.empty? ? 'none' : apps}. " \
+      "Judged by what CHANGELOG.md lists since #{released}, this run does #{checks}."
+  end
+
   # Whether the commit is a release commit, whose run Cutter releases from.
   def release?
     @release ||= @git.call("log", "-1", "--format=%s").strip.match?(RELEASE_SUBJECT)
@@ -180,20 +200,17 @@ class CIPlan
     ruby_moved? || !changed(*RUBY_SPEC).empty?
   end
 
-  # The entries the push adds to the changelog's Unreleased section.
-  def added_entries
-    @added_entries ||= unreleased(show("HEAD")) - unreleased(show(@base))
-  end
-
-  # Whether the push adds an entry under Unreleased, which makes its run
-  # release.
+  # Whether Cutter would release the commit, were its run to pass: the
+  # changelog lists something new since the last release, whichever push
+  # added it. The run the entry came in may have been green, and what it
+  # checked changed since.
   def releasing?
-    release? || !added_entries.empty?
+    release? || !new_entries.empty?
   end
 
-  # Whether the push adds a breaking entry.
+  # Whether that release would be a breaking one.
   def breaking?
-    added_entries.any? { |entry| entry.start_with?("- **Breaking:**") }
+    new_entries.any?(&:breaking?)
   end
 
   # The apps whose files the push changed, and in a breaking release's run
@@ -249,8 +266,10 @@ class CIPlan
     checking || @leg == GATE || !apps.empty? || ruby_spec? || (MUSL.include?(@leg) && (releasing? || ruby_moved?))
   end
 
+  # Once a run that lists a breaking entry is green, it has done BREAKING's
+  # checks, and a later run repeats those whose files changed.
   private def runs?(check, from)
-    return true if BREAKING.include?(check) && breaking?
+    return true if BREAKING.include?(check) && entries_since(@base).any?(&:breaking?)
     return false if RELEASING_ONLY.include?(check) && !(releasing? || ruby_moved?)
 
     from.nil?
@@ -278,10 +297,9 @@ class CIPlan
       self.class.third_party?(show("HEAD", lockfile))
   end
 
-  private def unreleased(changelog)
-    section = changelog[/^## \[Unreleased\]\n(.*?)(?=^## )/m, 1] || changelog[/^## \[Unreleased\]\n(.*)/m, 1] || ""
-    section.lines(chomp: true).grep(/\A- /)
-  end
+  private def new_entries = @new_entries ||= entries_since(@released)
+
+  private def entries_since(commit) = UnreleasedEntries.new(show("HEAD")).since(UnreleasedEntries.new(show(commit)))
 end
 
 if $PROGRAM_NAME == __FILE__
@@ -302,9 +320,18 @@ if $PROGRAM_NAME == __FILE__
 
   abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]" unless ARGV == ["plan"]
 
-  base = PlanBase.new(git:, github:).commit(event: ENV["GITHUB_EVENT_NAME"], before: ENV.fetch("BEFORE", ""), tag: ENV["GITHUB_REF_TYPE"] == "tag")
+  begin
+    bases = PlanBase.new(git:, github:, event: ENV["GITHUB_EVENT_NAME"], tag: ENV["GITHUB_REF_TYPE"] == "tag")
+    base = bases.compared
+    released = bases.released
+  rescue PlanBase::Error => e
+    abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
+  end
   proven = ENV.fetch("PROVEN", "")
-  answers = CIPlan.every_leg(proven: proven.empty? ? nil : proven, base:, inputs: StepInputs.new, passed:, git:)
+  answers = CIPlan.every_leg(proven: proven.empty? ? nil : proven, base: base.commit, released: released.commit, inputs: StepInputs.new, passed:, git:)
+  summary = proven.empty? ? CIPlan.summary(base, released, answers) : "Nothing to check: run #{proven} passed on the commit this one follows."
+  puts summary
+  File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), "#{summary}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
   answers.each do |leg, outputs|
     puts "#{leg}:"
     outputs.each do |name, value|

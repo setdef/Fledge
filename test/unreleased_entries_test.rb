@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/unreleased_entries"
+
+# Which entries of a changelog are new since an earlier commit's
+# (tasks/unreleased_entries.rb).
+class UnreleasedEntriesTest < Minitest::Test
+  DATED = "## [0.1.0] - 2026-01-01\n\n### Added\n\n- Old.\n"
+
+  def test_an_entry_is_its_heading_and_its_first_line
+    entries = entries("- Loose.\n\n### Added\n\n- One.\n  More of one.\n\n### Fixed\n\n* Two.\n").to_a
+
+    assert_equal [[nil, "Loose."], ["Added", "One."], ["Fixed", "Two."]], entries.map { |entry| [entry.heading, entry.line] }
+  end
+
+  def test_a_changelog_with_no_unreleased_section_lists_nothing
+    assert_empty UnreleasedEntries.new("").to_a
+    assert_empty UnreleasedEntries.new("# Changelog\n\n#{DATED}").to_a
+  end
+
+  def test_the_section_may_be_the_changelogs_last
+    assert_equal ["One."], UnreleasedEntries.new("## [Unreleased]\n\n### Added\n\n- One.\n").to_a.map(&:line)
+  end
+
+  def test_a_marked_entry_and_one_under_removed_are_breaking
+    assert_equal [true, false, true], entries("### Added\n\n- **Breaking:** One.\n- Two.\n\n### Removed\n\n- Three.\n").to_a.map(&:breaking?)
+  end
+
+  def test_the_new_entries_are_those_the_earlier_changelog_lacks
+    earlier = entries("### Added\n\n- One.\n")
+
+    assert_equal ["Two."], entries("### Added\n\n- Two.\n- One.\n").since(earlier).map(&:line)
+    assert_empty entries("").since(earlier)
+  end
+
+  def test_an_entry_listed_again_is_new_once
+    earlier = entries("### Changed\n\n- Update dependencies.\n")
+
+    assert_equal 1, entries("### Changed\n\n- Update dependencies.\n- Update dependencies.\n").since(earlier).size
+  end
+
+  # Cutter moved what the release listed under its heading, so the same
+  # words are there for another change.
+  def test_after_a_release_is_dated_every_entry_is_new
+    earlier = entries("### Changed\n\n- Update dependencies.\n")
+    later = entries("### Changed\n\n- Update dependencies.\n", dated: "## [0.2.0] - 2026-02-01\n\n### Changed\n\n- Update dependencies.\n\n#{DATED}")
+
+    assert_equal ["Update dependencies."], later.since(earlier).map(&:line)
+  end
+
+  private def entries(unreleased, dated: DATED) = UnreleasedEntries.new("# Changelog\n\n## [Unreleased]\n\n#{unreleased}\n#{dated}")
+end

@@ -40,7 +40,7 @@ version-files:
     after: '"'
   - path: README.rdoc
     before: "the Ruby every Fledge "
-    after: ""
+    after: " app carries"
   - path: docs/README.md
     before: "These pages describe Fledge "
     after: " for the developers"

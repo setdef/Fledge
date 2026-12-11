@@ -43,8 +43,8 @@ module Fledge
       # Of a CMake build tree the build left (Fledge::GemFolder#build_tree?),
       # such as Lota's <tt>ext/lota/build</tt>, only what Ruby may load
       # (::loaded) is the gem's, and the rest is never read, unless
-      # +whole+: the build tree of a path gem inside the project, whose
-      # files the project ships whole.
+      # +whole+: the build tree of a path gem inside the project, which
+      # ships all a build wrote there.
       def self.of(package, gem_dir, whole: false)
         copy = GemFolder.new(gem_dir)
         wrote = copy.paths.reject { |path| package.holds?(path, copy) }

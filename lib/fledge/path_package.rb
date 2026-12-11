@@ -17,7 +17,8 @@ module Fledge
   # app's Gemfile, with its gemspecs evaluated, as
   # <tt>bundle cache --all</tt> copies it (Bundler::Source::Path#cache)
   # and as a git gem's are, with every file of the folder that its Ruby
-  # could read under <tt>bundle exec</tt> (Fledge::GemFiles.shipped). A
+  # could read under <tt>bundle exec</tt> (Fledge::GemFiles.shipped), but
+  # for what git ignores there and the gemspec does not list. A
   # gem with an extension is compiled by Fledge::NativeBuild in a copy of
   # its folder, as a git gem is compiled in its checkout, which a build
   # that needs the repository's other files requires. What the build
@@ -57,7 +58,9 @@ module Fledge
 
     # Reads +gem+'s (a Fledge::PathGem) gemspec. Raises Fledge::Error when
     # the folder holds no gemspec of that name, or one of another version
-    # than the lockfile's.
+    # than the lockfile's. +left_out+ gives, for a path in the folder that
+    # git's rules keep out of the app, what git ignores there that is the
+    # path or holds it, and +nil+ for any other path.
     def initialize(gem, left_out: -> (_path) {})
       @gem = gem
       @left_out = left_out

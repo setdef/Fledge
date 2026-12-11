@@ -22,7 +22,9 @@ module Fledge
   # the whole folder to judge. An app ships every file of the folder but
   # what a cleaner could take away without the app noticing (#shipped,
   # #copies): a CMake build tree, and a copy of a library that the
-  # gem's compiled files load from elsewhere in the folder.
+  # gem's compiled files load from elsewhere in the folder. Of what git
+  # ignores in a path gem's folder, it ships what the gemspec says the gem
+  # has (#named).
   #
   # Use it for Fledge::GitPackage#gem_files and Fledge::PathPackage#gem_files.
   #

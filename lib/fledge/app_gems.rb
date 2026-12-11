@@ -339,7 +339,7 @@ module Fledge
     # The entries that install +gem+ (as +package+, compiled or not) in a
     # built app whose runtime's gem folder is +gem_dir+. A path gem is not
     # installed in the gem folder: Bundler loads it from the folder the
-    # lockfile names, in the app, so one outside the project ships whole in
+    # lockfile names, in the app, so one outside the project ships in
     # Bundler's place for a copy of it, and one inside has what was
     # compiled for it noted as files that replace the project's own, and the
     # libraries its compiled files load noted as files the app needs.

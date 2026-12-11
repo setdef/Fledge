@@ -19,22 +19,23 @@ module Fledge
     # symbol versions make it, so the app needs this computer's glibc,
     # which a Linux with an older one would not have; the app's
     # <tt>.deb</tt> says so (Fledge::Deb), and building on an older
-    # system lowers it. A libstdc++ symbol version (GLIBCXX, CXXABI)
-    # works the same, but the app records no need for it, so the warning
-    # says only that a Linux with the platform's oldest glibc may lack it
-    # (Platform::LIBSTDCXX_MINIMUM).
+    # system lowers it. A file also needs the libstdc++ symbol versions
+    # (GLIBCXX, CXXABI) of the symbols it uses, which the code and the
+    # compiler decide, so a build on AlmaLinux 8 with a gcc-toolset
+    # compiler lowers them. The app records no need for them, so the
+    # warning says only that a Linux with the platform's oldest glibc may
+    # lack them (Platform::LIBSTDCXX_MINIMUM).
     module Floors # :nodoc:
       COMPILED_ADVICE = "Fledge compiled it on this computer, and a compiled file needs the glibc it was compiled with or a newer one: " \
         "build the app on a Linux with an older glibc, such as AlmaLinux 8, to lower that."
       private_constant :COMPILED_ADVICE
 
-      LIBSTDCXX_COMPILED_ADVICE = "Fledge compiled it on this computer, and a compiled file needs the libstdc++ it was compiled with or a newer one: " \
-        "build the app on a Linux with an older GCC, such as AlmaLinux 8, to lower that."
+      LIBSTDCXX_COMPILED_ADVICE = "Fledge compiled it on this computer: build the app on AlmaLinux 8 with its gcc-toolset compiler, " \
+        "such as gcc-toolset-14-gcc-c++, to lower that."
       private_constant :LIBSTDCXX_COMPILED_ADVICE
 
-      LIBSTDCXX_PRECOMPILED_ADVICE = "The gem arrived compiled, and a compiled file needs the libstdc++ it was compiled with or a newer one: use a " \
-        "build of the gem for an older libstdc++ if it has one, or have Bundler compile it from its source, with force_ruby_platform: true on " \
-        "its line in the Gemfile, on a Linux with an older GCC, such as AlmaLinux 8."
+      LIBSTDCXX_PRECOMPILED_ADVICE = "The gem arrived compiled: have Bundler compile it from its source, with force_ruby_platform: true on " \
+        "its line in the Gemfile, on AlmaLinux 8 with its gcc-toolset compiler, such as gcc-toolset-14-gcc-c++, to lower that."
       private_constant :LIBSTDCXX_PRECOMPILED_ADVICE
 
       PRECOMPILED_ADVICE = "The gem arrived compiled, and a compiled file needs the glibc it was compiled with or a newer one: use a " \

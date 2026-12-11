@@ -46,9 +46,9 @@ A `.deb` depends on the glibc the build recorded.
 
 ## Linux: the libstdc++ an app needs
 
-A gem with a C++ extension needs the C++ standard library, `libstdc++.so.6`, of the computer where the app runs. Every Linux has it, so `fledge.kdl` need not list it, but its version differs: a compiled file needs the `GLIBCXX` and `CXXABI` symbol versions of the GCC that compiled it, or newer. A Linux with glibc 2.28 can have a libstdc++ no newer than `GLIBCXX_3.4.24` and `CXXABI_1.3.11` (openEuler 20.03's, from GCC 7.3; Debian 10 and AlmaLinux 8 have `GLIBCXX_3.4.25`).
+A gem with a C++ extension needs the C++ standard library, `libstdc++.so.6`, of the computer where the app runs. Every Linux has it, so `fledge.kdl` need not list it. Its version differs. A compiled file needs the `GLIBCXX` and `CXXABI` symbol versions of the libstdc++ symbols it uses, and the code and the GCC that compiled it decide which those are: a file that uses `std::map` and `std::string` needs `GLIBCXX_3.4.21` when GCC 8.5 compiles it, and when GCC 13.3 does. A file that calls `std::to_chars` on a `double` needs `GLIBCXX_3.4.29` when GCC 13.3 or 15.2 compiles it.
 
-When a compiled file needs a newer one, fledge warns, naming the gem, the file, and the version. A gem can need it with no newer glibc, so this warning can come alone. This extension calls `std::to_chars` on a `double`, which needs `GLIBCXX_3.4.29` and no glibc newer than 2.28:
+A Linux with glibc 2.28 can have a libstdc++ no newer than `GLIBCXX_3.4.24` and `CXXABI_1.3.11` (openEuler 20.03's, from GCC 7.3; Debian 10 and AlmaLinux 8 have `GLIBCXX_3.4.25`). When a compiled file needs a newer one, fledge warns, naming the gem, the file, and the version. A gem can need it with no newer glibc, so this warning can come alone. This extension calls `std::to_chars` on a `double`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -57,11 +57,29 @@ When a compiled file needs a newer one, fledge warns, naming the gem, the file, 
 -->
 ```console
 $ bundle exec fledge build
-fledge build: warning: census 1.0.0's lib/census/census.so needs GLIBCXX_3.4.29 of libstdc++, so the app for x86_64-linux may not start on a Linux with glibc 2.28, the oldest Fledge's runtime runs on, where libstdc++ may have no newer than GLIBCXX_3.4.24 and CXXABI_1.3.11. Fledge compiled it on this computer, and a compiled file needs the libstdc++ it was compiled with or a newer one: build the app on a Linux with an older GCC, such as AlmaLinux 8, to lower that.
+fledge build: warning: census 1.0.0's lib/census/census.so needs GLIBCXX_3.4.29 of libstdc++, so the app for x86_64-linux may not start on a Linux with glibc 2.28, the oldest Fledge's runtime runs on, where libstdc++ may have no newer than GLIBCXX_3.4.24 and CXXABI_1.3.11. Fledge compiled it on this computer: build the app on AlmaLinux 8 with its gcc-toolset compiler, such as gcc-toolset-14-gcc-c++, to lower that.
 ```
 <!-- SPDX-SnippetEnd -->
 
-On a Linux whose libstdc++ is older, the app fails when its Ruby requires the gem, with `version 'GLIBCXX_3.4.29' not found`. To keep an app running there, lower the need as for glibc: build a gem compiled from source on a Linux with an older GCC, such as AlmaLinux 8, and for a precompiled gem, lock a build for an older libstdc++ if the gem has one, or compile it from source with `force_ruby_platform: true` on its line in the `Gemfile`. Unlike glibc, the app records no libstdc++ need, so a `.deb` has no dependency on one.
+On a Linux whose libstdc++ is older, the app fails when its Ruby requires the gem, with `version 'GLIBCXX_3.4.29' not found`.
+
+To keep an app running there, build it on AlmaLinux 8 with the compiler of one of its gcc-toolsets. AlmaLinux 8's own GCC is 8.5, which compiles no `std::to_chars` for a `double` (`no matching function for call to 'to_chars(char [64], char*, double)'`), so install a toolset's and enable it before the build:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ dnf install gcc-toolset-14-gcc-c++
+$ source /opt/rh/gcc-toolset-14/enable
+$ bundle exec fledge build
+```
+<!-- SPDX-SnippetEnd -->
+
+With `gcc-toolset-14`, the same extension needs no `GLIBCXX` version at all, fledge prints no warning, and the app runs on AlmaLinux 8, Debian 10, and openEuler 20.03. For a precompiled gem, have Bundler compile it from its source there, with `force_ruby_platform: true` on its line in the `Gemfile`.
+
+fledge records the newest glibc a build needs, and a `.deb` depends on it. It records no libstdc++ version, so a `.deb` depends on none.
 
 ## Linux: libraries from the distribution
 

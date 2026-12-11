@@ -70,8 +70,7 @@ class NativeBuildFloorsTest < Minitest::Test
     assert_equal [
       "redcarpet 3.6.1's lib/redcarpet.so needs GLIBCXX_3.4.29 of libstdc++, so the app for x86_64-linux may not start on a Linux " \
         "with glibc 2.28, the oldest Fledge's runtime runs on, where libstdc++ may have no newer than GLIBCXX_3.4.24 and CXXABI_1.3.11. Fledge compiled it on this " \
-        "computer, and a compiled file needs the libstdc++ it was compiled with or a newer one: build the app on a Linux with an older GCC, " \
-        "such as AlmaLinux 8, to lower that.",
+        "computer: build the app on AlmaLinux 8 with its gcc-toolset compiler, such as gcc-toolset-14-gcc-c++, to lower that.",
     ], warnings("x86_64-linux", files)
   end
 
@@ -82,8 +81,8 @@ class NativeBuildFloorsTest < Minitest::Test
 
     assert_equal 1, found.size
     assert_includes found.first, "needs CXXABI_1.3.13 of libstdc++"
-    assert_includes found.first, "The gem arrived compiled"
-    assert_includes found.first, "force_ruby_platform: true"
+    assert_includes found.first, "The gem arrived compiled: have Bundler compile it from its source, with force_ruby_platform: true"
+    assert_includes found.first, "AlmaLinux 8 with its gcc-toolset compiler"
   end
 
   def test_a_file_that_needs_newer_libstdcxx_and_glibc_warns_of_each

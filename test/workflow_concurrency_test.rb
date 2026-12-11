@@ -10,12 +10,12 @@ require "yaml"
 class WorkflowConcurrencyTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # Only a branch other than trunk cancels the run in progress; GitHub
-  # names trunk as the repository's default branch.
-  BRANCHES_ONLY = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}"
+  # Only a branch other than trunk cancels the run in progress. The
+  # expressions name trunk, since the default branch may be another one.
+  BRANCHES_ONLY = "${{ github.ref != 'refs/heads/trunk' }}"
 
   # A tag's run, which publishes a release, is canceled by none either.
-  BRANCHES_AND_NO_TAG = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_type != 'tag' }}"
+  BRANCHES_AND_NO_TAG = "${{ github.ref != 'refs/heads/trunk' && github.ref_type != 'tag' }}"
 
   # The fast tier's workflow: the lint and the Linux and Windows unit
   # tests.
@@ -23,8 +23,17 @@ class WorkflowConcurrencyTest < Minitest::Test
 
   # The part of ci.yml's group that names a group for the commit of a
   # dispatched run, or of an attempt after the first, on trunk.
-  OWN_ON_TRUNK = "github.ref == format('refs/heads/{0}', github.event.repository.default_branch) " \
+  OWN_ON_TRUNK = "github.ref == 'refs/heads/trunk' " \
     "&& (github.event_name == 'workflow_dispatch' || github.run_attempt != '1')"
+
+  # With stable as the default branch, a push to trunk would cancel the
+  # run before it in any workflow that reads the default branch (#405).
+  def test_no_workflow_reads_the_repositorys_default_branch
+    files = Dir[File.join(ROOT, ".github", "{workflows,actions}", "**", "*.yml")]
+
+    refute_empty files
+    files.each { |file| refute_includes File.read(file), "default_branch", file }
+  end
 
   def test_ci_cancels_runs_in_progress_on_branches_only
     assert_equal BRANCHES_AND_NO_TAG, workflow("ci.yml").dig("concurrency", "cancel-in-progress")

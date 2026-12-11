@@ -319,9 +319,9 @@ class RunnerlessRunsTest < Minitest::Test
   # followed workflow's concurrency block. A change to a block fails here
   # until RunnerlessRuns#group reads the new one.
   def test_it_knows_the_concurrency_group_of_every_workflow_it_follows
-    trunk_group = "${{ github.workflow }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.sha || 'branch' }}"
+    trunk_group = "${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/trunk' && github.sha || 'branch' }}"
     groups = {
-      "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
+      "ci.yml" => "${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'chore: release ') || (github.ref == 'refs/heads/trunk' && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1'))) && format('-{0}', github.sha) || '' }}",
       "fast.yml" => trunk_group,
       "ruby-spec.yml" => nil,
     }

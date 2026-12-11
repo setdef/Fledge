@@ -29,13 +29,14 @@ permissions:
 # On trunk every push has a group of its own, named for its commit, so
 # no push cancels or replaces another's run, and each commit at the head
 # of a push is judged alone. On a branch a push cancels the run before
-# it, as in ci.yml.
+# it, as in ci.yml. The expressions name trunk and never read the
+# repository's default branch, which may be another branch.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.ref }}-${{
-    github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    github.ref == 'refs/heads/trunk'
     && github.sha || 'branch' }}
-  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' }}
 
 defaults:
   run:

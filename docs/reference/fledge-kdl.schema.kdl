@@ -439,6 +439,14 @@ document {
             }
         }
     }
+    node ship-ignored description="The files and folders the app ships though git ignores them; writing the node again adds to the list" {
+        tag { pattern "(?!)"; }
+        value description="A file or folder, from the project's root" {
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+        }
+    }
     node build-tools description="Whether the app carries the tools fledge build --from runs" {
         max 1
         tag { pattern "(?!)"; }

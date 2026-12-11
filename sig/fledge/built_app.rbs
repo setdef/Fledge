@@ -2,7 +2,6 @@ module Fledge
   class BuiltApp
     HEADER: Regexp
     GLIBC: Regexp
-    LOCKFILES: Hash[String, String]
     GEMS: String
 
     @given: String

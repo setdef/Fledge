@@ -25,13 +25,15 @@ module Fledge
     @from: BuiltApp?
     @glibc: String?
     @app_entries: Array[Entry]?
+    @project: ProjectFiles
+    @needs: Array[String]
     @bundler: String?
     @visual_c_runtime: Array[String]
     @log: CLI::_Output?
 
     attr_reader installers: Array[String]
 
-    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?) -> void
+    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String]) -> void
 
     def base_name: () -> String
 
@@ -49,7 +51,7 @@ module Fledge
 
     private def self.config_value: (String path) -> String
 
-    def self.app_entries: (ProjectFiles project, Hash[String, String] app_files) -> Array[Entry]
+    def self.app_entries: (Array[Entry] project, Hash[String, String] app_files) -> Array[Entry]
 
     private def build: () -> String
 

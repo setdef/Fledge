@@ -17,6 +17,7 @@ require_relative "mobile_platform"
 require_relative "native_build"
 require_relative "path_gem"
 require_relative "path_package"
+require_relative "project_files"
 require_relative "visual_c_runtime"
 
 module Fledge
@@ -77,8 +78,12 @@ module Fledge
     #            Visual C++ runtime from when its project asks for
     #            <tt>windows { visual-c-runtime local }</tt>
     #            (Fledge::VisualCRuntime.system32).
-    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV))
+    # [project] The Fledge::ProjectFiles that says what of the project
+    #           ships, its gems' folders with it.
+    def initialize(app:, bundle:, fetcher:, checkouts:, compiler:, system32: VisualCRuntime.system32(ENV), project: ProjectFiles.new(app))
       @app = app
+      @project = project
+      @needs = [] # : Array[String]
       @bundle = bundle
       @fetcher = fetcher
       @checkouts = checkouts
@@ -194,8 +199,13 @@ module Fledge
       return found if found
 
       gem = @bundle.project_gem(name)
-      PathPackage.new(gem) if gem
+      path_package(gem) if gem
     end
+
+    # The files of the project that the compiled files of its path gems load
+    # (Fledge::Linkage#libraries), by their paths in it, which ship though
+    # git ignores them: empty before #for.
+    attr_reader :needs
 
     # Where on this computer each library the macOS app carries came
     # from, by its file name in the app (Fledge::CarriedLibraries#sources):
@@ -325,7 +335,8 @@ module Fledge
     # installed in the gem folder: Bundler loads it from the folder the
     # lockfile names, in the app, so one outside the project ships whole in
     # Bundler's place for a copy of it, and one inside has what was
-    # compiled for it noted as files that replace the project's own.
+    # compiled for it noted as files that replace the project's own, and the
+    # libraries its compiled files load noted as files the app needs.
     private def entries_for(gem, package, gem_dir)
       path = package.is_a?(CompiledGem) ? package.package : package
       unless gem.is_a?(PathGem) && path.is_a?(PathPackage)
@@ -336,6 +347,7 @@ module Fledge
       return without_copies(gem, path, path.installed_path(gem_dir), path.app_entries(built)) unless gem.inside
 
       @path_files.merge!(path.app_files(built))
+      @needs.concat(path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }.map { |entry| path.in_project(entry.path) })
       []
     end
 
@@ -537,9 +549,15 @@ module Fledge
     private def package_for(gem)
       case gem
       when LockedGem then GemPackage.new(@fetcher.fetch(gem))
-      when PathGem then PathPackage.new(gem)
+      when PathGem then path_package(gem)
       else GitPackage.new(gem, @checkouts.checkout(gem))
       end
+    end
+
+    # The path gem +gem+'s folder, which for one inside the project holds
+    # only what the project ships.
+    private def path_package(gem)
+      PathPackage.new(gem, leaves_out: -> (path) { @project.leaves_out?(path) })
     end
 
     # The packages, with each one that has an extension compiled.

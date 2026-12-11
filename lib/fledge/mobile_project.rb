@@ -115,14 +115,19 @@ module Fledge
     #           the runtime's own, which +files+ install
     #           (Fledge::AppGems#bundler), or +nil+ for the runtime's.
     # [log] Where to say which of Fledge's files the project's host
-    #       replaced, such as <tt>$stderr</tt>, or +nil+ for nowhere.
+    #       replaced, and what of the project stays out, such as <tt>$stderr</tt>, or +nil+ for nowhere.
     # [gem_folders] Each gem's folder in ROOT and what a message calls the
     #               gem (Fledge::AppGems#gem_folders), whose compiled files
     #               an Android project judges where Ruby opens them from
     #               ROOT (MobileProject::AndroidLinkage#zipped).
-    def initialize(app:, runtime:, out:, app_files: {}, files: [], extensions: nil, host: nil, bundler: nil, log: nil, gem_folders: {})
+    # [project] The Fledge::ProjectFiles the app gets its copy of the
+    #           project from.
+    def initialize(app:, runtime:, out:, app_files: {}, files: [], extensions: nil, host: nil, bundler: nil, log: nil, gem_folders: {},
+      project: ProjectFiles.new(app)
+    )
       @app = app
       @gem_folders = gem_folders
+      @project = project
       @bundler = bundler
       @runtime = runtime
       @out = out
@@ -201,7 +206,9 @@ module Fledge
       # A file a gem's build rewrote takes the place of the gem's own.
       rewritten = left.map(&:path)
       gems = @files.reject { |entry| rewritten.include?(entry.path) }
-      [*Assembly.app_entries(ProjectFiles.new(@app, skip:), @app_files), *gems, *stubs, *left].each { |entry| add(project, root, entry) }
+      entries = @project.entries(skip:)
+      @project.notes.each { |note| @log&.puts note }
+      [*Assembly.app_entries(entries, @app_files), *gems, *stubs, *left].each { |entry| add(project, root, entry) }
       place_commands(root)
       place_links(root) if @built
       place_apart(root) if @built

@@ -315,8 +315,9 @@ module FledgeKdlContract
   end
 
   # Whether fledge build takes a document, asked of Fledge::App.at in a
-  # project of its own that holds main.rb, and the file of each program the
-  # document names that every system's folders can hold.
+  # project of its own that holds main.rb, and the file of each program and
+  # each ship-ignored path the document names that every system's folders
+  # can hold.
   class Judge
     # A program's file the judge makes: names of letters, digits, and
     # <tt>_ - . </tt> and spaces, none of which ends in a period or a space.
@@ -341,7 +342,10 @@ module FledgeKdlContract
     # fledge.kdl, or else Fledge's message.
     def message(kase)
       File.write(File.join(@dir, "fledge.kdl"), kase.text)
-      kase.nodes.each { |node| entry(node.values.first&.value) if node.name == "program" }
+      kase.nodes.each do |node|
+        entry(node.values.first&.value) if node.name == "program"
+        node.values.each { |value| entry(value.value) } if node.name == "ship-ignored"
+      end
       Fledge::App.at(@dir, home: File.join(@dir, "home"))
       nil
     rescue Fledge::Error => e

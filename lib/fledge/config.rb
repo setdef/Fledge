@@ -34,7 +34,10 @@ module Fledge
   # (Config::FileAssociation), and each system offers the app for them.
   # Nor can it know whether the app builds others from itself
   # where nothing else is installed: set +build-tools+, and it carries
-  # the tools <tt>fledge build --from</tt> needs.
+  # the tools <tt>fledge build --from</tt> needs. Nor can it know which of
+  # the files git ignores the app needs, such as assets a tool built: list
+  # them in +ship-ignored+, and they ship, where the rest stay out
+  # (Fledge::ProjectFiles).
   #
   # This class reads <tt>fledge.kdl</tt> from the project's root, a
   # {KDL 2}[https://kdl.dev] document (Config::Document), checks each
@@ -66,7 +69,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Config < Data.define(:name, :kind, :identifier, :version, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools)
+  class Config < Data.define(:name, :kind, :identifier, :version, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored)
     ##
     # :attr_reader: name
     # The app's name, or +nil+ for the one Fledge makes.
@@ -164,6 +167,12 @@ module Fledge
     # that a system lacks, so that it can build an app from itself with
     # no runtime at hand; +nil+ for no.
 
+    ##
+    # :attr_reader: ship_ignored
+    # The paths, relative to the project's root, of the files and folders
+    # the app ships though git ignores them (Fledge::ProjectFiles), or
+    # +nil+ for none.
+
     # The file's name, in the project's root.
     FILE = "fledge.kdl"
 
@@ -195,6 +204,7 @@ module Fledge
       windows
       file-association
       build-tools
+      ship-ignored
     ].freeze
 
     # The nodes that, beside +program+ nodes, belong to each program
@@ -249,7 +259,7 @@ module Fledge
     #++
     def self.none
       new(name: nil, kind: nil, identifier: nil, version: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
-        android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil)
+        android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil)
     end
 
     # The configuration in +root+/fledge.kdl, or Config.none when there is
@@ -307,7 +317,8 @@ module Fledge
         macos: Macos.from(nodes.one("macos")),
         windows:,
         file_associations: file_associations(nodes, windowed),
-        build_tools: nodes.flag("build-tools", "build-tools #true")
+        build_tools: nodes.flag("build-tools", "build-tools #true"),
+        ship_ignored: ship_ignored(nodes)
       )
     end
 
@@ -558,6 +569,17 @@ module Fledge
       return associations if windowed
 
       list.fetch(0).refuse("is for a windowed app only, since only a windowed app opens files and folders a person gives it; leave it out, or make the app windowed")
+    end
+
+    # The files and folders of the project that ship though git ignores
+    # them.
+    private_class_method def self.ship_ignored(nodes) # :nodoc:
+      example = 'ship-ignored "public/assets" "lib/version.txt"'
+      nodes.every("ship-ignored").each do |node|
+        wrong = node.strings(example).find { |path| path.empty? || !inside?(path) }
+        node.refuse("must name files and folders in the project, with / between folders, such as #{example}, not #{wrong.inspect}") if wrong
+      end
+      nodes.strings("ship-ignored", example)&.uniq
     end
 
     # The path +value+ of a file in the project (Config.inside?), given at

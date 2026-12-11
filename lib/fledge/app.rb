@@ -79,6 +79,9 @@ module Fledge
     # Gemfile.lock instead, for each target.
     NEVER_SHIPPED = %w[.git .bundle vendor/bundle vendor/cache].freeze
 
+    # The lockfile Bundler keeps beside each name a Gemfile may have.
+    LOCKFILES = { "Gemfile" => "Gemfile.lock", "gems.rb" => "gems.locked" }.freeze
+
     # The files that make a folder a project's root, besides a gemspec.
     MARKERS = ["Gemfile", "gems.rb", Config::FILE, Config::YAML_FILE].freeze
 
@@ -117,12 +120,23 @@ module Fledge
       gemspec = gemspec_in(root)
       config = Config.load(root)
       gemfile = gemfile_in(root, gemspec)
+      named_there(config, root)
       return listed(path, full, root, config, gemspec, gemfile) if config.programs
 
       entry = File.directory?(full) ? default_entry(path, full, root, gemspec) : relative(full, root)
       name = name_for(config, gemspec, root)
       program = Program.new(name:, entry:, identity: Identity.from(config:, gemspec:, name:, root:))
       new(root:, name:, gemfile:, config:, programs: [program])
+    end
+
+    # Refuses a path +ship-ignored+ lists that the project in +root+ does
+    # not have: an asset not built yet, say, which the app would lack.
+    private_class_method def self.named_there(config, root) # :nodoc:
+      missing = (config.ship_ignored || []).reject { |path| File.exist?(File.join(root, path)) || File.symlink?(File.join(root, path)) }
+      return if missing.empty?
+
+      raise Error, "#{File.join(root, Config::FILE)}: ship-ignored lists #{missing.join(', ')}, and the project has nothing there. " \
+        "Make it before you build, or correct the path, which is that of one file or folder and not a pattern."
     end
 
     # The app of a project whose <tt>fledge.kdl</tt> names its programs:
@@ -315,6 +329,25 @@ module Fledge
     #++
     def main
       programs.find { |program| program.identity.windowed? } || programs.fetch(0)
+    end
+
+    # The paths, relative to #root, of the files Bundler sets the app's gems
+    # up from: the Gemfile and its lockfile, or none for a project without
+    # a Gemfile.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::App.at("my_cool_app").bundle_files # => ["Gemfile", "Gemfile.lock"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def bundle_files
+      LOCKFILES.slice(gemfile.to_s).flatten
     end
 
     # The file #main runs, relative to #root, with <tt>/</tt> between

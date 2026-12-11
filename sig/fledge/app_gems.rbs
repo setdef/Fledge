@@ -3,6 +3,8 @@ module Fledge
     READOBJ: String
 
     @app: App
+    @project: ProjectFiles
+    @needs: Array[String]
     @bundle: Bundle
     @fetcher: GemFetcher
     @checkouts: GitCheckout
@@ -19,7 +21,7 @@ module Fledge
     @warnings: Array[String]
     @carrying: CarriedLibraries::AppFiles?
 
-    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild, ?system32: String) -> void
+    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild, ?system32: String, ?project: ProjectFiles) -> void
 
     def app_files: (?force_ruby_platform: bool) -> Hash[String, String]
 
@@ -33,6 +35,8 @@ module Fledge
     attr_reader warnings: Array[String]
 
     attr_reader gem_folders: Hash[String, String]
+
+    attr_reader needs: Array[String]
 
     def carried_libraries: () -> Hash[String, String]
 
@@ -77,6 +81,8 @@ module Fledge
     private def required_ruby: (LockedGem gem) -> Gem::Requirement
 
     private def package_for: (locked_gem gem) -> uncompiled
+
+    private def path_package: (PathGem gem) -> PathPackage
 
     private def compile: (Hash[locked_gem, package] packages) -> Hash[locked_gem, package]
   end

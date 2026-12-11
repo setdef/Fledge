@@ -1,0 +1,19 @@
+module Fledge
+  class ProjectFiles
+    class Paths
+      @spelled: Array[String]
+
+      attr_reader list: Array[String]
+
+      def initialize: (Array[String] list) -> void
+
+      def include?: (String path) -> bool
+
+      def cover?: (String path) -> bool
+
+      def within?: (String path) -> bool
+
+      private def folder: (String path) -> String
+    end
+  end
+end

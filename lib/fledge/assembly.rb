@@ -128,8 +128,12 @@ module Fledge
     #                    (Fledge::AppGems#visual_c_runtime).
     # [log] Where warnings go, such as standard error, or +nil+ for
     #       nowhere.
+    # [project] The Fledge::ProjectFiles the app gets its copy of the
+    #           project from.
+    # [needs] Files of the project the app needs, though git may ignore
+    #         them (Fledge::AppGems#needs).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil
+      log: nil, project: ProjectFiles.new(app), needs: []
     )
       @app = app
       @bundler = bundler
@@ -140,6 +144,8 @@ module Fledge
       @runtime = runtime
       @out = out
       @app_files = app_files
+      @project = project
+      @needs = needs
       @files = files
       @installers = [] # : Array[String]
       @signing = signing
@@ -368,8 +374,8 @@ module Fledge
     end
 
     # The entries of the built app's +app+ folder, with paths relative to
-    # the folder that holds it: the folder, the +project+ (a
-    # Fledge::ProjectFiles), with the contents +app_files+ gives in
+    # the folder that holds it: the folder, the entries
+    # +project+ (Fledge::ProjectFiles#entries), with the contents +app_files+ gives in
     # place of a file's own, and then the files of +app_files+ the project
     # does not have.
     #
@@ -380,14 +386,14 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Assembly.app_entries(Fledge::ProjectFiles.new(Fledge::App.at("examples/hello")), {}).map(&:path)
+    #   Fledge::Assembly.app_entries(Fledge::ProjectFiles.new(Fledge::App.at("examples/hello")).entries, {}).map(&:path)
     #   # => ["app", "app/fledge.kdl", "app/main.rb"]
     #--
     # SPDX-SnippetEnd
     #++
     def self.app_entries(project, app_files)
       remaining = app_files.dup
-      entries = project.entries.map do |entry|
+      entries = project.map do |entry|
         content = remaining.delete(entry.path)
         entry = entry.with(content:) if content && entry.type == :file
         entry.with(path: "app/#{entry.path}")
@@ -534,9 +540,14 @@ module Fledge
       app_entries.each { |entry| add(contents, entry) }
     end
 
-    # The project's entries (Assembly.app_entries), read once.
+    # The project's entries (Assembly.app_entries), read once, having said
+    # what of it stays out.
     private def app_entries
-      @app_entries ||= Assembly.app_entries(ProjectFiles.new(@app, skip: [@out]), @app_files)
+      @app_entries ||= begin
+        entries = @project.entries(skip: [@out], needs: @needs)
+        @project.notes.each { |note| @log&.puts note }
+        Assembly.app_entries(entries, @app_files)
+      end
     end
   end
 end

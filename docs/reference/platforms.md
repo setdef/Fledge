@@ -42,7 +42,7 @@ Beyond Ruby 4.1 and Bundler, a build runs the tools of the system it runs on. fl
 ### Every desktop
 
 - `tar`, which macOS, Linux, and Windows 11 have, to unpack runtimes and pack archives.
-- `git` on `PATH`, for a gem the `Gemfile` takes from git.
+- `git` on `PATH`, for a gem the `Gemfile` takes from git, and for a project in a git repository or with a `.gitignore`, since fledge asks git [what to leave out](built-app.md#the-projects-files).
 - A C compiler, to install Fledge, whose KDL reader needs `bigdecimal` compiled, and for a gem compiled from source: see [Ship gems with C extensions](../how-to/native-gems.md).
 - The network the first time, to download the runtime and gems, unless you [build without reaching GitHub](../how-to/runtimes.md).
 

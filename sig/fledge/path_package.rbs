@@ -3,13 +3,14 @@ module Fledge
     @gem: PathGem
     @contents: Hash[String, String]?
     @files: GemFolder
+    @leaves_out: ^(String) -> bool
 
     attr_reader spec: Gem::Specification
     attr_reader checkout: String
     attr_reader gemspec: String
     attr_reader folder: String
 
-    def initialize: (PathGem gem) -> void
+    def initialize: (PathGem gem, ?leaves_out: ^(String) -> bool) -> void
 
     def scope: () -> String
 
@@ -20,6 +21,8 @@ module Fledge
     def contents: () -> Hash[String, String]
 
     def gem_files: () -> Hash[String, String]
+
+    def in_project: (String path) -> String
 
     def installed_path: (String gem_dir) -> String
 

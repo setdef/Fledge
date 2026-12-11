@@ -212,11 +212,18 @@
 #                        from the program's up, with a Gemfile,
 #                        gems.rb, a gemspec, or a fledge.kdl, but not
 #                        above a git repository's top; else the
-#                        program's own folder. Everything in it ships,
-#                        as app/, except .git, .bundle, vendor/bundle,
-#                        vendor/cache, DIR, and every folder that holds
-#                        a CACHEDIR.TAG, as each folder a build went to
-#                        does.
+#                        program's own folder. It ships as app/,
+#                        except what git ignores in it, every .git,
+#                        .bundle, vendor/bundle, vendor/cache, DIR, and
+#                        every folder that holds a CACHEDIR.TAG, as each
+#                        folder a build went to does. The build says
+#                        which ignored files it left out. The programs,
+#                        the Gemfile, and Gemfile.lock ship though git
+#                        ignores them, and so does what ship-ignored
+#                        lists in fledge.kdl. Outside a git repository,
+#                        its .gitignore files alone say what stays out.
+#                        A ROOT in a repository, or with a .gitignore,
+#                        needs git: without it the build fails.
 #     ROOT/Gemfile.lock  The gems to ship: every group bundle exec sets
 #                        up, development and test among them, less those
 #                        Bundler's without setting leaves out (bundle
@@ -436,6 +443,11 @@
 #                          every system: on macOS the launcher takes it
 #                          from the Apple event Launch Services starts
 #                          the app with.
+#                        ship-ignored: the files and folders in ROOT
+#                          that ship though git ignores them, such as
+#                          ship-ignored "public/assets" "lib/build.txt":
+#                          paths, not patterns. The build fails on one
+#                          ROOT does not have.
 #                        build-tools: #true to carry, in the app's tools
 #                          folder, what fledge build --from needs that
 #                          a system lacks, so that an app with Fledge

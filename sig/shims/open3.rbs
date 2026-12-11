@@ -3,6 +3,7 @@ module Open3
                     | ...
 
   def self.capture3: (Hash[String, String?] env, *String command) -> [String, String, Process::Status]
+                   | (Hash[String, String?] env, *String command, chdir: String, binmode: bool) -> [String, String, Process::Status]
                    | (*String command, binmode: bool, chdir: String, ?stdin_data: String) -> [String, String, Process::Status]
                    | ...
 

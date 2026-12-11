@@ -15,10 +15,11 @@ module Fledge
     @built: MobileExtensions::Built?
     @log: CLI::_Output?
     @gem_folders: Hash[String, String]
+    @project: ProjectFiles
 
     def self.for: (MobilePlatform platform) -> (singleton(MobileProject::IOS) | singleton(MobileProject::Android))
 
-    def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: MobileExtensions?, ?host: Host?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String]) -> void
+    def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: MobileExtensions?, ?host: Host?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String], ?project: ProjectFiles) -> void
 
     def base_name: () -> String
 

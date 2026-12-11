@@ -25,7 +25,7 @@ long_about """
 
     fledge reads the project's fledge.kdl, when it has one, for how the app
     presents itself: its name, icon, identifier, installers, and the files it
-    opens.
+    opens; and for the files git ignores that the app ships.
 
     Run with no arguments, fledge prints its help to standard error and exits
     with status 2. -h and --help print the help wherever they come before --,
@@ -151,9 +151,11 @@ cmd "build" effect="write" help="Build the app for this computer" {
             The project is the nearest folder at or above PATH that holds a Gemfile, a
             gems.rb, a fledge.kdl, or a gemspec, without passing a folder that holds .git,
             or else PATH itself when it is a folder, or the folder that holds it when it is
-            a file. The app carries the whole project but .git, .bundle, vendor/bundle,
-            vendor/cache, and any folder a CACHEDIR.TAG marks, which is how earlier builds
-            stay out.
+            a file. The app carries the project's folder but what git ignores there, every
+            .git, .bundle, vendor/bundle, vendor/cache, and any folder a CACHEDIR.TAG marks,
+            which is how earlier builds stay out. fledge says on standard error which
+            ignored files it left out; ship-ignored in fledge.kdl lists those that ship.
+            A project that is in a git repository or holds a .gitignore needs git on PATH.
             """
         warning "fledge refuses a project at your home folder: it would ship everything in it."
     }

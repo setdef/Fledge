@@ -68,9 +68,6 @@ module Fledge
     # glibc the app needs (Assembly.launch_config).
     GLIBC = /^# Needs glibc (\S+) or newer/
 
-    # The lockfile Bundler keeps beside each name a Gemfile may have.
-    LOCKFILES = { "Gemfile" => "Gemfile.lock", "gems.rb" => "gems.locked" }.freeze
-
     # What <tt>fledge build --from</tt> says to a project that has gems
     # of its own.
     GEMS = "--from builds no gems: build this project with fledge build"
@@ -469,7 +466,7 @@ module Fledge
       gemfile = @gemfile
       return [] unless gemfile
 
-      lockfile = LOCKFILES.fetch(gemfile, "#{gemfile}.lock")
+      lockfile = App::LOCKFILES.fetch(gemfile, "#{gemfile}.lock")
       paths = [gemfile, lockfile, ".bundle", "vendor/cache", *gem_folders(File.join(project, lockfile))]
       paths.uniq.select { |path| File.exist?(File.join(project, path)) }
     end

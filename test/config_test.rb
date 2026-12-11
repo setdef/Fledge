@@ -58,7 +58,7 @@ class ConfigTest < Minitest::Test
     KDL
     assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10",
       icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil), config
+      file_associations: nil, build_tools: nil, ship_ignored: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
   end
@@ -155,7 +155,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, macos, windows, file-association, and build-tools."
+    known = "It knows name, kind, identifier, version, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, macos, windows, file-association, build-tools, and ship-ignored."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl:1: this is not KDL 2: .* at column 6\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -277,7 +277,7 @@ class ConfigTest < Minitest::Test
 
     assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", icon: "art",
       publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil), config.for_program(config.programs.to_a.first)
+      file_associations: nil, build_tools: nil, ship_ignored: nil), config.for_program(config.programs.to_a.first)
   end
 
   # A refusal names the node by its path, and by its first value where
@@ -615,6 +615,16 @@ class ConfigTest < Minitest::Test
   def test_reads_whether_the_app_carries_its_build_tools
     assert_equal [true, false, nil], ["build-tools #true\n", "build-tools #false\n", "name a\n"].map { |kdl| load(kdl).build_tools }
     assert_refusals("build-tools rcedit\n" => /\Afledge\.kdl: build-tools takes #true or #false, such as build-tools #true, not "rcedit"\z/)
+  end
+
+  # ship-ignored: the files and folders that ship though git ignores them.
+  def test_reads_what_ships_though_git_ignores_it
+    assert_equal %w[public/assets lib/version.txt], load("ship-ignored \"public/assets\"\nship-ignored \"lib/version.txt\" \"public/assets\"\n").ship_ignored
+    assert_equal [[], nil], ["ship-ignored\n", "name a\n"].map { |kdl| load(kdl).ship_ignored }
+    refusals = ["/assets", "../assets", "public/assets/", "public\\\\assets", "", " a"].to_h do |path|
+      ["ship-ignored \"a\" \"#{path}\"\n", %r{\Afledge\.kdl: ship-ignored must name files and folders in the project, with / between folders, such as ship-ignored "public/assets" "lib/version\.txt", not ".*"\z}]
+    end
+    assert_refusals("ship-ignored #true\n" => %r{\Afledge\.kdl: ship-ignored takes strings, such as ship-ignored "public/assets" "lib/version\.txt", not #true\z}, **refusals)
   end
 
   # A fledge.yml, the YAML file Fledge read before, is refused, alone or

@@ -48,7 +48,7 @@ fledge takes a git gem at the full commit the lockfile locks, never at a branch'
 
 ## Gems from a folder
 
-A gem from a folder (`path:` in the `Gemfile`) ships with the project when the folder is inside the project. One with a C extension compiles for the runtime's Ruby, wherever it is, and the compiled files replace any you compiled for your Ruby.
+A gem from a folder (`path:` in the `Gemfile`) ships with the project when the folder is inside the project, less what git ignores there. One with a C extension compiles for the runtime's Ruby, wherever it is, and the compiled files replace any you compiled for your Ruby.
 
 A gem from a folder outside the project ships where Bundler looks for its copy, in `vendor/cache`. fledge takes the gem from the project's `vendor/cache` when you keep a copy there, or else from the folder in the `Gemfile`'s `path:`. The path must end in the folder's name, since the copy takes that name: `path: "../my-gem"` works, and `path: ".."` does not.
 
@@ -62,7 +62,7 @@ Under `bundle exec`, a gem from git runs from Bundler's checkout of its reposito
 - a folder that holds a `CACHEDIR.TAG`, as Cargo's `target` does;
 - on Linux, a copy of a library the gem's compiled files load: a file of the same name elsewhere in the folder, such as one a dependency's build leaves beside the library it installed, when the compiled file's run path leads to the other.
 
-A shared library in a build tree or a tagged folder still ships when the gem's compiled files load it, and so does one that fledge's compile of the gem left there for its Ruby to open; a file the gemspec lists, or one under its require paths, always ships. A gem inside the project ships with the project, every file of it.
+A shared library in a build tree or a tagged folder still ships when the gem's compiled files load it, and so does one that fledge's compile of the gem left there for its Ruby to open; a file the gemspec lists, or one under its require paths, always ships. A gem inside the project ships with the project, by [the project's rules](../reference/built-app.md#the-projects-files): less what git ignores, whatever the gemspec lists, but with the files fledge compiled and the libraries they load. List another ignored file it needs in [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored).
 
 fledge compiles a gem's extension in a copy of its folder. The copy leaves out `.git`, Bundler's folders, CMake build trees, and folders that hold a `CACHEDIR.TAG`, and keeps the copies of libraries. So a CMake build tree you made in the gem's folder doesn't stop the build: CMake refuses to configure a tree anywhere but where it made it, and the build makes a tree there, as `gem install` would.
 

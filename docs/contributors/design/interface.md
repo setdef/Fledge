@@ -71,6 +71,7 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
 | `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Macos`, `Windows`, and `Phone` for its nested nodes |
 | `App` | a project: its root, its name, its Gemfile, its `Config`, and its programs, each an `App::Program` with an entry and an `Identity` |
+| `ProjectFiles`, `IgnoredFiles` | what of the project's folder ships, with the note a build prints of it, and what git ignores in a folder; see [What ships of a project](#what-ships-of-a-project) |
 | `Identity` | how one program presents itself: name, kind, identifier, version, publisher, copyright, icon, descriptions, homepage, and file associations, with the gemspec's values as defaults |
 | `Icon` | an icon's base path, which answers each system's file, and refuses a missing one with the sizes that system takes |
 | `Platform`, `MobilePlatform` | where an app runs; see [Platforms](#platforms) |
@@ -136,7 +137,46 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 - **Names** come from `fledge.kdl`, the gemspec, or the folder, camelized as Bundler names a gem's module, and are refused when some system's file names can't hold them.
 - **The main program** is the windowed one, or else the first. It gives the app its installers and, on macOS, its bundle.
 
-`ProjectFiles` walks the project for Assembly, leaving out `App::NEVER_SHIPPED` (`.git`, `.bundle`, `vendor/bundle`, `vendor/cache`) and any folder a `CACHEDIR.TAG` marks, which is how earlier builds in `dist` stay out.
+## What ships of a project
+
+`ProjectFiles` walks the project for Assembly and the phones' projects, and leaves out what the [reference](../../reference/built-app.md#the-projects-files) lists. `IgnoredFiles` answers what git ignores there. Two rules shape both:
+
+- **A file never ships because Fledge couldn't find out.** Where git is needed and can't answer, the build fails, and `CLI::Build` asks before it looks for a runtime, so that it fails before it compiles a gem.
+- **Git's output is only compared.** Fledge walks the folder itself and looks each path up in what git listed, so nothing in a project's `.git`, or in a name git prints, becomes a path Fledge reads or writes. The note of what stayed out escapes a name that holds a character a terminal acts on.
+
+The ways to learn what git ignores that were weighed:
+
+- **`git ls-files --others --ignored --exclude-standard --directory -z`, once for each repository,** chosen: it is git's answer, with the index, every `.gitignore`, `info/exclude`, and the developer's excludes file in it, and it gives a wholly ignored folder as one name.
+- **`git check-ignore --stdin`:** it gives the same answer, for every path of the project piped to it.
+- **A reader of `.gitignore` in Ruby:** it would need no git, but it doesn't know the index, so it would leave out a file git tracks and a pattern matches, and it is a format Fledge would parse for good.
+- **libgit2:** a gem to compile, for one question.
+
+A project in no repository is read against an empty one that `IgnoredFiles` makes for the question, so that a copy without `.git`, as a container's build often has, keeps its `.env` out as the checkout does. Shipping everything there was the other choice, and it ships the files a `.gitignore` beside them lists, without a word. The price is a file that is tracked though a pattern matches it: git can't know that without the index, so such a copy leaves it out, and the build lists it. A repository that ignores the project's folder, such as one that keeps a home folder and ignores `*`, isn't the project's, so its project is read the same way.
+
+The files an app can't start without, its programs, `Gemfile`, and lockfile, ship though git ignores them, since fledge knows of each from what the developer named, and an app without one is no app. The list stops there: which other ignored file an app reads is the developer's to say, with `ship-ignored`. Git isn't asked about a phone's `host` folder: the developer listed it in `fledge.kdl`, and a host can hold what a script fetched, as `test/fixtures/sdl_phone`'s does.
+
+### Why ship-ignored is a list of paths
+
+- **A list node named for what it does,** `ship-ignored "public/assets"`, chosen: it reads right with nobody's help, a list adds to itself as `fledge.kdl`'s other lists do, and KDL Schema can state all of it but whether the path exists.
+- **`ignored-files`,** a noun as most nodes are: someone who wants `.env` kept out would write `ignored-files ".env"`, and ship it.
+- **`include`,** Cargo's word: there it replaces git's rules, so `include "lib"` would be read as "only `lib`".
+- **`artifacts`,** Hatch's word for the same list: in Fledge's documents and in CI, artifacts are what a build writes.
+- **`extra-files` or `files`:** neither says what git has to do with it, and npm's `files` is the whole list of what ships.
+- **A node with `include` and `exclude` in braces, or a switch that turns git's rules off:** `.gitignore` is the list of what stays out already, and a switch would ship the `.env` with the asset.
+- **Patterns:** no node of `fledge.kdl` takes one, a folder's name covers a compiled file whose name differs by system, and a pattern that matches nothing looks the same as one whose files nobody built. Paths can become patterns later, and patterns can't become paths.
+
+A path the project lacks fails the build, as a `program`'s does, and for the same reason. One that git doesn't ignore is accepted, unlike a `system-libraries` entry nothing needs: what git ignores differs between a developer's computer, with an excludes file of its own, and CI.
+
+### What a build says of them
+
+The note is one line on standard error when something stayed out or shipped on its own, and none otherwise, printed with the copy, after the gems compile, so that it stands just before the paths on standard output.
+
+- **The names, the nearest first, ten at most, with what to do,** chosen: an app that lacks a file fails on someone else's computer, and the name is what connects that to this line. `clig.dev` asks for output that is brief on success, for telling a person what the command did where it isn't what they asked for, and for the next thing to run ("Output", "Saying (just) enough").
+- **A count alone:** brief, and no one would learn from `3 files` that one was the app's stylesheet.
+- **Every name:** a project with an editor's file in each folder would fill the screen, and `git status --ignored` lists them.
+- **A warning, with the `warning:` prefix:** Fledge warns of what may be wrong, and this is what every project with a `.gitignore` gets.
+- **A file that lists them in the app or beside it:** the person who gets the app would read the developer's file names.
+- **Nothing:** a person who runs the app would be the first to learn that a file is missing.
 
 ## Platforms
 
@@ -146,6 +186,7 @@ The CLI never takes a desktop platform from the developer: a build is always `Pl
 
 ## Traps
 
+- **What git lists has edges.** `IgnoredFiles` turns `core.fsmonitor` off, since a repository's configuration can name a program there that git would run; turns `core.longpaths` on, since Git for Windows passes over a path of more than 260 characters with a warning and success; compares names composed, since git on macOS gives them so and the disk may not; drops a folder that git lists only because all it holds is ignored; and asks `git check-ignore` first, since `git ls-files` fails in a folder git ignores.
 - **A help header missing its markers or its `SYNOPSIS` is an error,** not an empty page: `CLI#help` and `CLI#usage` raise when they can't find them.
 - **A phone has its own command, not a word of `fledge build`'s.** `CLI::Phone` hands `CLI::Build` the phone, and `CLI::Build::Options` reads every operand as a path, so a folder named `ios` builds as any other. A phone's name with no such folder is the `fledge build ios` of 0.17.0 and earlier: `CLI::Build` refuses it as a usage error that names `fledge ios project`.
 - **The Ruby a build runs on must be the runtime's minor version.** `CLI::Build` compares `RUBY_VERSION` with the runtime's before it resolves a gem: a lockfile resolved on another Ruby, or a gem compiled for one, would not match the app's.

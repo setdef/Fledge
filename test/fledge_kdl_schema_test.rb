@@ -21,6 +21,7 @@ class FledgeKdlSchemaTest < Minitest::Test
     Known.new("no two programs share a name or an identifier, a rule between nodes", /are both (?:named|identified as)/),
     Known.new("an msix node lists each dependency once, a rule between nodes", /lists the dependency .* twice/),
     Known.new("a program's file must exist in the project, which is not a fact about the file", /but the project has no such file/),
+    Known.new("a path of ship-ignored must exist in the project, which is not a fact about the file", /ship-ignored lists .* and the project has nothing there/m),
   ].freeze
 
   def schema = @schema ||= KdlSchema::Schema.load

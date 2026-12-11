@@ -12,8 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ship-ignored` in `fledge.kdl` lists the files and folders an app ships though git ignores them, such as `ship-ignored "public/assets"`. A build fails when the project lacks one. See [ship-ignored](docs/reference/fledge-kdl.md#ship-ignored).
+
 ### Changed
 
+- **Breaking:** an app no longer holds the files that git ignores in its project, such as a `.env`, logs, or built assets, where v0.20.0 shipped them without saying so. `fledge build` and the phones' commands list on standard error what they left out. List what your app needs in `fledge.kdl`'s `ship-ignored`. The programs, the `Gemfile`, and its lockfile ship whether or not git ignores them, and fledge says which did. Each submodule's own rules hold for its files, and outside a git repository the project's `.gitignore` files hold. See [The project's files](docs/reference/built-app.md#the-projects-files).
+- **Breaking:** a build of a project that is in a git repository, or that holds a `.gitignore`, fails when git isn't on `PATH` or refuses the repository, as it does one that another user owns, and gives git's reason. v0.20.0 needed git only for a gem from git.
+- **Breaking:** an app no longer holds the `.git` of a submodule or of another repository inside its project.
 - **Breaking:** `fledge ios project` and `fledge android project` refuse a gem's host (`gem=` on `fledge.kdl`'s `host`) that holds a file, folder, or link at `fledge` or under it, naming the gem and the path, and write nothing. That folder holds the app's program, its gems, and Ruby, so a gem's host that changed them gave the app a Ruby other than the one `bundle exec` gives it. v0.19.2 accepted such a host. A host in a folder of the project goes on as it was. Take what the host holds at `fledge` out of it.
 
 ### Fixed

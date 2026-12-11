@@ -93,7 +93,7 @@ To build, you need:
 
 - Ruby 4.1, the Ruby in every runtime. Before Ruby 4.1.0's release, a Ruby 4.1 preview works. On Windows, where RubyInstaller publishes no preview, use [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head). `fledge build` refuses another minor version, such as 4.0, and says which Ruby to use. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews.
 - A C compiler, to install Fledge, whose `fledge.kdl` reader depends on `bigdecimal`, a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and RubyInstaller's MSYS2 toolchain (`ridk install`) on Windows.
-- [Git](https://git-scm.com), which Bundler runs to install Fledge from GitHub.
+- [Git](https://git-scm.com), which Bundler runs to install Fledge from GitHub, and which fledge asks what your project ignores.
 - The network, the first time you build for a platform, to download its runtime and your gems.
 
 The person who runs the app needs nothing of Ruby.
@@ -139,7 +139,7 @@ To upgrade, change the tag to a newer release's, run `bundle install`, and build
 
 `fledge build` builds the program in the current folder: every program listed in your `fledge.kdl`, or else the one executable your gemspec lists, or else `main.rb`. Give it a path to build another program or project, such as `bundle exec fledge build bin/greet`. It writes into `dist`, or the folder you give `--out`, and prints the path of each archive and installer it wrote on standard output, one per line, so a script can read them. Everything else it says goes to standard error.
 
-The app holds your whole project, but for `.git`, `.bundle`, `vendor/bundle`, `vendor/cache`, and build output such as `dist`. It holds each gem locked in `Gemfile.lock`: a gem from a gem server must have its checksum in `Gemfile.lock`, and a gem with a C extension is compiled against the runtime's Ruby, with your compiler. A build fails, and says what to change, when the app would fail on someone else's computer, such as when a gem's compiled file needs a library the platform doesn't provide. [Ship gems with C extensions](docs/how-to/native-gems.md) covers those gems on each system.
+The app holds your project's folder, but for what git ignores there, such as a `.env`, and for `.git`, `.bundle`, `vendor/bundle`, `vendor/cache`, and build output such as `dist`. The build prints which ignored files it left out, and [`ship-ignored`](docs/reference/fledge-kdl.md#ship-ignored) in `fledge.kdl` lists those your app needs. The app also holds each gem locked in `Gemfile.lock`: a gem from a gem server must have its checksum in `Gemfile.lock`, and a gem with a C extension is compiled against the runtime's Ruby, with your compiler. A build fails, and says what to change, when the app would fail on someone else's computer, such as when a gem's compiled file needs a library the platform doesn't provide. [Ship gems with C extensions](docs/how-to/native-gems.md) covers those gems on each system.
 
 ### Name and describe the app
 
@@ -159,7 +159,7 @@ icon "icons/app"
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge refuses a node it doesn't know, so a typo fails the build. [The `fledge.kdl` reference](docs/reference/fledge-kdl.md) lists every node: the app's icon, identifier, publisher, installers, the files it opens, and what each system needs to know about its libraries.
+fledge refuses a node it doesn't know, so a typo fails the build. [The `fledge.kdl` reference](docs/reference/fledge-kdl.md) lists every node: the app's icon, identifier, publisher, installers, the files it opens, what each system needs to know about its libraries, and the ignored files it ships.
 
 ### Make a windowed app
 

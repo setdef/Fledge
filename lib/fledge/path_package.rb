@@ -58,8 +58,9 @@ module Fledge
     # Reads +gem+'s (a Fledge::PathGem) gemspec. Raises Fledge::Error when
     # the folder holds no gemspec of that name, or one of another version
     # than the lockfile's.
-    def initialize(gem)
+    def initialize(gem, leaves_out: -> (_path) { false })
       @gem = gem
+      @leaves_out = leaves_out
       @checkout = gem.folder
       @folder = "."
       @files = GemFolder.new(checkout)
@@ -186,7 +187,14 @@ module Fledge
     #++
     def gem_files
       listed = spec.files.reject { |path| File.absolute_path?(path) }.select { |path| File.file?(File.join(checkout, path)) }
-      GemFiles.of(spec, listed.to_h { |path| [path, @files.read(path)] }.merge(contents))
+      files = GemFiles.of(spec, listed.to_h { |path| [path, @files.read(path)] }.merge(contents))
+      @gem.inside ? files.reject { |path, _| @leaves_out.call(in_project(path)) } : files
+    end
+
+    # The path in the project of the file at +path+ in the folder of a gem
+    # inside the project.
+    def in_project(path)
+      (@gem.app_path == ".") ? path : "#{@gem.app_path}/#{path}"
     end
 
     # The entries that install the gem in the runtime's gem folder +gem_dir+:
@@ -414,9 +422,8 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def app_files(built)
-      prefix = (@gem.app_path == ".") ? "" : "#{@gem.app_path}/"
       files = {} # : Hash[String, String]
-      built.each { |entry| files["#{prefix}#{entry.path}"] = entry.content.to_s if entry.type == :file }
+      built.each { |entry| files[in_project(entry.path)] = entry.content.to_s if entry.type == :file }
       files
     end
 

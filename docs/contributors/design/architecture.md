@@ -18,7 +18,7 @@ When two parts of the design pull apart, these settle it:
 
 | Part | What it does | Where | Design |
 | - | - | - | - |
-| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `app*`, `project_files.rb`, `identity.rb`, `platform.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
+| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `native_build*`, `linkage*`, `binary*`, `carried_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
 | Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, and archive | `assembly*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources.rb`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive.rb`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
 | Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb` | [signing.md](signing.md) |
@@ -74,7 +74,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 
 - **Platform:** where an app runs, named as RubyGems names it (`x86_64-linux`, `arm64-darwin`, `x64-mingw-ucrt`), or `ios` or `android`. `Platform` and `MobilePlatform` answer each part's questions about it: its archive format, its executables' names, its oldest macOS or glibc, its lockfile names.
 - **Runtime:** an archive of a relocatable CRuby, Fledge's launchers, the tools a build needs on that platform, and notices, built by Fledge's CI.
-- **Project:** the folder an app's files come from, found from the path the developer gives. It is copied whole into the app's `app` folder, less `.git`, Bundler's folders, and folders a `CACHEDIR.TAG` marks.
+- **Project:** the folder an app's files come from, found from the path the developer gives. It is copied into the app's `app` folder, less what git ignores there, every `.git`, Bundler's folders, and folders a `CACHEDIR.TAG` marks (see [What ships of a project](interface.md#what-ships-of-a-project)).
 - **Program:** one file of the project that a launcher runs, with its **identity**: name, kind, identifier, version, icon, and what the systems show. A project has one program, or the several `fledge.kdl` lists.
 - **App:** the folder a build writes, in which every program shares one runtime, one project, and one set of gems.
 - **`fledge.cfg`:** the file Assembly writes and the launcher reads: each program's entry, the Gemfile, and what the launcher checks before Ruby starts. It is the contract between `lib/` and `runtime/launcher` (and `runtime/mobile`), so a change to its keys changes both sides.
@@ -84,7 +84,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 
 - **Errors say what to change.** A failure the developer can fix raises `Fledge::Error` with a message that says which file and which value to change, and how; the CLI prints it prefixed with the command and exits 1. A mistake on the command line raises `UsageError`, which exits 2 with the usage. A backtrace is a bug.
 - **Standard output is the result.** Only the paths of the files a person would hand over go to standard output; progress, warnings, and anything a gemspec or Gemfile prints go to standard error (`Evaluation.to_stderr` holds standard output for that).
-- **Subprocesses take arrays,** through `Command.run` and `Command.read`, which name the tool to install when it can't run. No string reaches a shell, except a signing command the developer wrote for the shell.
+- **Subprocesses take arrays,** most through `Command.run` and `Command.read`, which name the tool to install when it can't run. No string reaches a shell, except a signing command the developer wrote for the shell.
 - **Values are `Data.define`,** with validation in their constructors, and entities are plain classes.
 - **Nothing a developer's Ruby sets reaches a build's Ruby.** A subprocess that runs a Ruby gets `RUBY*`, `GEM_*`, `BUNDLE_*`, `BUNDLER_*`, `GEMRC`, and `RI_FORCE_PATH_FOR_DLL` cleared (`NativeBuild::SCRUBBED`), as the launcher sets them aside for the app.
 

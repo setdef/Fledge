@@ -34,8 +34,9 @@ module Fledge
     attr_reader windows: Config::Windows?
     attr_reader file_associations: Array[Config::FileAssociation]?
     attr_reader build_tools: bool?
+    attr_reader ship_ignored: Array[String]?
 
-    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?) -> instance
+    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?) -> instance
 
     def self.none: () -> Config
 
@@ -56,6 +57,8 @@ module Fledge
     def copyleft_runtime?: (String os) -> bool
 
     private def self.programs: (Config::Nodes nodes, String path) -> Array[Config::Program]?
+
+    private def self.ship_ignored: (Config::Nodes nodes) -> Array[String]?
 
     private def self.unique: (Array[Config::Program] programs, String path, String what) { (Config::Program) -> String } -> void
 

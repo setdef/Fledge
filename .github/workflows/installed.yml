@@ -466,6 +466,9 @@ jobs:
           cat > "$RUNNER_TEMP/install.sh" <<'SH'
           set -eu
           /checks/.github/scripts/alpine-packages.sh apps
+          # The checkout is the runner's, and git, which fledge build asks what
+          # it ignores there, refuses another user's repository.
+          git config --global --add safe.directory /work
           bundler=$BUNDLER
           gem install bundler -v "$bundler"
           mkdir -p /project
@@ -1030,6 +1033,9 @@ jobs:
           cat > "$RUNNER_TEMP/install.sh" <<'SH'
           set -eu
           /checks/.github/scripts/alpine-packages.sh apps
+          # The checkout is the runner's, and git, which fledge build asks what
+          # it ignores there, refuses another user's repository.
+          git config --global --add safe.directory /work
           gem install --no-document /work/gem/fledge.gem
           mkdir -p /project
           printf 'source "https://rubygems.org"\ngem "fledge", "%s"\n' "${TAG#v}" > /project/Gemfile

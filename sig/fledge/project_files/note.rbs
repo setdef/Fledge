@@ -1,0 +1,26 @@
+module Fledge
+  class ProjectFiles
+    class Note
+      SHOWN: Integer
+
+      @left_out: Array[String]
+      @shipped: Array[String]
+
+      def self.listed: (Array[String] paths) -> String
+
+      private def self.readable: (String path) -> String
+
+      def initialize: () -> void
+
+      def leave_out: (String path) -> void
+
+      def ship: (String path) -> void
+
+      def lines: () -> Array[String]
+
+      private def shipped: () -> String?
+
+      private def left_out: () -> String?
+    end
+  end
+end

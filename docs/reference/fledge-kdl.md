@@ -1,6 +1,6 @@
 # fledge.kdl
 
-`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, and what each system needs to know about its libraries. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
+`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, and which of the files git ignores it ships. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
 
 This page is the complete list of nodes. For a walk through the common ones, see the [tutorial](../tutorial.md) and [Make a windowed app](../how-to/windowed-app.md).
 
@@ -10,7 +10,7 @@ This page is the complete list of nodes. For a walk through the common ones, see
 - **Format:** [KDL 2](https://kdl.dev). Each line is a node: a name, then its values. A value is a string in double quotes (`"Cool App"`), a bare word where KDL allows one (`windowed`), or `#true` or `#false`. A property is written `key=value` after the node's name. Children go in braces.
 - **Strictness:** fledge refuses a node or property it does not know, a value of the wrong type, and a node given twice where it takes one value, and names the node and what it expected: the nodes whose braces hold it, then the node, as in `fledge.kdl: windows: visual-c-runtime must be local ... or central`. Where a name comes more than once, as `program`, `file-association`, and `dependency` do, the message adds the node's first value: `fledge.kdl: program "bin/cli" takes no property paht=`. A node of these with no value is "a `program` node with no entry". A typo fails the build instead of being ignored.
 - **Lists:** a node that takes several values takes them all on one line (`installers dmg nsis`). Writing the node again adds its values to the list.
-- **Schema:** [`fledge-kdl.schema.kdl`](fledge-kdl.schema.kdl) gives the shape of each node in [KDL Schema 1.0.0](https://github.com/kdl-org/kdl/blob/main/SCHEMA-SPEC.md), for a tool that checks a `fledge.kdl`: the nodes each level holds, how many of each, and the values and properties each takes. Its header says how to read what KDL Schema leaves open. fledge refuses everything the schema refuses, and also breaks of the rules between nodes that this page gives and a schema can't state, such as `installers` for a console app, and a `program` whose file the project lacks.
+- **Schema:** [`fledge-kdl.schema.kdl`](fledge-kdl.schema.kdl) gives the shape of each node in [KDL Schema 1.0.0](https://github.com/kdl-org/kdl/blob/main/SCHEMA-SPEC.md), for a tool that checks a `fledge.kdl`: the nodes each level holds, how many of each, and the values and properties each takes. Its header says how to read what KDL Schema leaves open. fledge refuses everything the schema refuses, and also breaks of the rules between nodes that this page gives and a schema can't state, such as `installers` for a console app, and a `program` or a `ship-ignored` path that the project lacks.
 - **A `fledge.yml`:** the YAML file of the same settings that Fledge 0.17.0 and earlier read. fledge refuses a project whose root holds one, so that its settings are not quietly ignored: write each key as the node of its name on this page, with hyphens for underscores, and delete the file.
 
 The examples on this page describe one app, Cool App, a notes app made by Example, Inc.
@@ -562,6 +562,49 @@ ios {
 - **Nothing at `fledge`:** fledge refuses a gem's host that holds a file, folder, or link named `fledge`, however its letters are cased, or anything under one, and writes nothing. That folder of the project holds your program, your gems, and Ruby, and a gem that changed them would give the app a Ruby other than the one `bundle exec` gives it. A host in your project may hold files there.
 - **What ships:** a gem's host does what a project's does, and every rule in [ios](#ios) and [android](#android) holds for it. The gem also ships in the app whole, as each of your gems does, its host folder with it, where a host folder in your project stays out.
 - **One host for each phone:** fledge refuses a second `host`. To change a file of a gem's host, copy the folder into your project, name the copy without `gem=`, and keep the copy current when you update the gem.
+
+## ship-ignored
+
+The files and folders the app ships though git ignores them, such as assets a tool builds.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+ship-ignored "public/assets" "lib/version.txt"
+```
+<!-- SPDX-SnippetEnd -->
+
+fledge leaves what git ignores out of the app's copy of the project, and says what it left out: see [The project's files](built-app.md#the-projects-files). List here what the app needs all the same.
+
+> [!WARNING]
+> This node ships what it lists. To keep a file out of the app, such as a `.env` with credentials, list it in `.gitignore` and not here.
+
+- **Each value** is the path of a file or a folder, from the project's root, with `/` between folders and none at the end. A folder ships with everything in it, whatever git ignores there.
+- **Default:** none. An app ships its programs, its `Gemfile`, and the `Gemfile`'s lockfile whether or not git ignores them, so they need no listing.
+- **Not a pattern:** fledge reads `*` as a character of a name. When a file's name differs from system to system, as a compiled extension's does (`.bundle`, `.so`), list its folder.
+- **A path the project lacks** fails the build, so that an app never ships without assets nobody built.
+- **A path git doesn't ignore** is no mistake: it ships as it would have. Git can ignore a file on one computer and not on another.
+- **What never ships still doesn't:** fledge refuses a path in `.git`, in a folder Bundler keeps (`.bundle`, `vendor/bundle`, `vendor/cache`), in the folder the build writes to, or in a folder that holds a `CACHEDIR.TAG`.
+
+A pattern matches nothing, so the build fails:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+// Wrong: the project has no file named *.bundle.
+ship-ignored "lib/cool/*.bundle"
+// Right: whatever the folder holds ships, on each system.
+ship-ignored "lib/cool"
+```
+<!-- SPDX-SnippetEnd -->
+
+A gem that the `Gemfile` takes from a folder outside the project is out of this node's reach: see [What ships of a gem from git or a folder](../how-to/gem-sources.md#what-ships-of-a-gem-from-git-or-a-folder).
 
 ## build-tools
 

@@ -16,6 +16,7 @@ require_relative "../mobile_platform"
 require_relative "../mobile_project"
 require_relative "../native_build"
 require_relative "../platform"
+require_relative "../project_files"
 require_relative "../runtime_contents"
 require_relative "../runtimes"
 require_relative "../signing"
@@ -128,10 +129,11 @@ module Fledge
         gone(options.path) unless phone
         app = App.at(options.path)
         signing = phone ? nil : signing(options, host)
-        if from then build_from(from.adopt(app), from, host, options.out, signing)
+        project = ProjectFiles.new(app).ask
+        if from then build_from(from.adopt(app), project, from, host, options.out, signing)
         # A phone's app runs one program: App#main.
-        elsif phone then build_project(app.with(programs: [app.main]), phone, host, options.out)
-        else build(app, host, options.out, signing)
+        elsif phone then build_project(app.with(programs: [app.main]), project, phone, host, options.out)
+        else build(app, project, host, options.out, signing)
         end
         0
       rescue UsageError
@@ -161,11 +163,11 @@ module Fledge
         Signing.for(host, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
       end
 
-      private def build(app, platform, out, signing)
+      private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
         runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, copyleft: app.config.copyleft_runtime?(platform.os))
         work_folder do |work|
-          gems = gems_for(app, runtimes, work)
+          gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
           contents = same_ruby(RuntimeContents.read(runtime), platform)
           name_copyleft(app, platform, contents)
@@ -174,16 +176,16 @@ module Fledge
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err), out)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out)
         end
       end
 
       # Builds +app+ from the built app +from+: with its runtime
       # and gems, downloading, installing, and compiling nothing.
-      private def build_from(app, from, platform, out, signing)
+      private def build_from(app, project, from, platform, out, signing)
         name_copyleft(app, platform, from)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir(app, out), files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err), out)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:), out)
       end
 
       # Says, for an +app+ that builds on +platform+'s copyleft runtime,
@@ -217,22 +219,22 @@ module Fledge
 
       # Writes +phone+'s project for +app+ (Fledge::MobileProject), on the
       # computer +host+, with the app's gems, each its pure-Ruby build.
-      private def build_project(app, phone, host, out)
+      private def build_project(app, project, phone, host, out)
         phone.check_host(host)
         out_dir = out_dir(app, out)
 
         runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
         writer = MobileProject.for(phone)
         work_folder do |work|
-          gems = gems_for(app, runtimes, work)
+          gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(phone)
           contents = same_ruby(RuntimeContents.read(runtime, under: writer.ruby_under), phone)
           files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
           app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
           gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
-          project = writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
-            host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:).call
-          @out.puts File.join(out, File.basename(project))
+          written = writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
+            host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
+          @out.puts File.join(out, File.basename(written))
         end
       end
 
@@ -272,13 +274,14 @@ module Fledge
       # downloads beside its runtimes, in <tt>~/.cache/fledge/gems</tt>,
       # and the git repositories it fetches in <tt>~/.cache/fledge/git</tt>,
       # and compiles gems for the platform it runs on.
-      private def gems_for(app, runtimes, work)
+      private def gems_for(app, project, runtimes, work)
         return nil unless app.gemfile
 
         cache = File.dirname(runtimes.cache)
         fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
-        AppGems.new(app:, bundle: Bundle.new(app, gemspec_loads: @gemspec_loads), fetcher:, checkouts:, compiler: compiler(runtimes, work), system32: VisualCRuntime.system32(@env))
+        AppGems.new(app:, bundle: Bundle.new(app, gemspec_loads: @gemspec_loads), fetcher:, checkouts:, compiler: compiler(runtimes, work), system32: VisualCRuntime.system32(@env),
+          project:)
       end
 
       # Makes the build's work folder, where gems compile, in the

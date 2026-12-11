@@ -1,0 +1,38 @@
+module Fledge
+  class IgnoredFiles
+    ENVIRONMENT: Hash[String, String?]
+    OPTIONS: Array[String]
+    LIST: Array[String]
+    INSTALL: String
+
+    @root: String
+    @lists: Hash[String, Set[String]]
+    @holders: Hash[String, String?]
+
+    def self.spelled: (String path) -> String
+
+    def initialize: (String root) -> void
+
+    def ask: () -> self
+
+    def holder: (String path) -> String?
+
+    private def find_holder: (String path) -> String?
+
+    private def repository: (String folder) -> String
+
+    private def list: (String repository) -> Set[String]
+
+    private def ignored_in: (String folder) -> Array[String]
+
+    private def in_repository?: (String folder) -> bool
+
+    private def gitignore?: (String folder) -> bool
+
+    private def answer: (String folder) -> String
+
+    private def by_gitignore: (String folder) -> String
+
+    private def git: (String folder, *String arguments, ?no: Integer) -> String?
+  end
+end

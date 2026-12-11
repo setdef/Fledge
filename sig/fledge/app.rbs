@@ -1,6 +1,7 @@
 module Fledge
   class App < Data
     NEVER_SHIPPED: Array[String]
+    LOCKFILES: Hash[String, String]
     MARKERS: Array[String]
     RESERVED: Regexp
 
@@ -13,6 +14,8 @@ module Fledge
     def self.new: (root: String, name: String, gemfile: String?, config: Config, programs: Array[App::Program]) -> instance
 
     def self.at: (String path, ?home: String) -> App
+
+    private def self.named_there: (Config config, String root) -> void
 
     private def self.listed: (String path, String full, String root, Config config, Gem::Specification? gemspec, String? gemfile) -> App
 
@@ -39,6 +42,8 @@ module Fledge
     def self.camelize: (String name) -> String
 
     private def self.valid_name: (String name, String what) -> String
+
+    def bundle_files: () -> Array[String]
 
     def main: () -> App::Program
 

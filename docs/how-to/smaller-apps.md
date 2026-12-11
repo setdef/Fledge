@@ -6,16 +6,48 @@ The examples carry on with the `greet` project from [the tutorial](../tutorial.m
 
 ## Keep files out of the project's copy
 
-fledge copies the whole project folder into the app's `app` folder, and leaves out only:
+fledge copies the project's folder into the app's `app` folder, and leaves out what git ignores, `.git`, Bundler's folders, and the folders builds wrote to. Everything else ships, tests and notes included. [The project's files](../reference/built-app.md#the-projects-files) has the whole list, and what happens outside a git repository.
 
-- `.git`;
-- Bundler's folders at the project's top: `.bundle`, `vendor/bundle`, and `vendor/cache`, since fledge takes the app's gems from `Gemfile.lock` instead;
-- the folder the build writes to, `dist` or the one you give `--out`;
-- every folder, at any depth, that holds a `CACHEDIR.TAG` file, as each folder a build wrote to does.
+### Files git doesn't track
 
-Everything else ships: tests, notes, logs, a `tmp` folder, and files that Git ignores. fledge reads no `.gitignore`, and has no list of files to leave out.
+List in `.gitignore` what isn't part of the project. With `greet` in a git repository, a `.env` in its folder, and notes in `notes`:
 
-For a folder whose files a tool writes and can write again, such as `tmp`, `log`, or `coverage`, add a `CACHEDIR.TAG` that begins with the signature the [Cache Directory Tagging Specification](https://bford.info/cachedir/) gives:
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ printf '.env\n/dist/\n/notes/\n' > .gitignore
+$ bundle exec fledge build
+Compiling native gems for x86_64-linux with the runtime's Ruby
+Building native extensions. This could take a while...
+Writing the gems' executables for x86_64-linux
+Leaving out what git ignores: .env and notes/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
+dist/greet-x86_64-linux.tar.gz
+```
+<!-- SPDX-SnippetEnd -->
+
+Read that line before you hand the app to someone: an app that needs a file on it works in your folder and fails on their computer. To ship a file git ignores, such as the assets another project's build writes in `public/assets`, list it in that project's `fledge.kdl`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+name "greet"
+ship-ignored "public/assets"
+```
+<!-- SPDX-SnippetEnd -->
+
+[ship-ignored](../reference/fledge-kdl.md#ship-ignored) says what it takes.
+
+### Folders git tracks, or a project outside git
+
+Git never ignores a file it tracks, so `.gitignore` can't keep tracked files out, such as tests. Leave those in the app, or move them out of the project's folder.
+
+For a folder whose files a tool writes and can write again, such as `tmp`, `log`, or `coverage`, a `CACHEDIR.TAG` keeps it out with no git. Begin it with the signature the [Cache Directory Tagging Specification](https://bford.info/cachedir/) gives:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -42,6 +74,7 @@ Writing the gems' executables for x86_64-linux
 dist/greet-x86_64-linux.tar.gz
 $ ls -A dist/greet-x86_64-linux/app
 .bundle
+.gitignore
 Gemfile
 Gemfile.lock
 fledge.kdl

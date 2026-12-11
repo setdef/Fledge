@@ -29,7 +29,7 @@ On Linux, for an app named `greet`:
 greet-x86_64-linux/
 ├── greet          the launcher, the program a person runs
 ├── fledge.cfg     what the launcher runs
-├── app/           a copy of the project, with its Gemfile and .bundle/config
+├── app/           the project's files, with its Gemfile and .bundle/config
 ├── bin/           Ruby, and the gems' executables
 ├── include/       Ruby's headers
 ├── lib/           Ruby's library, its standard library, and the gems
@@ -45,6 +45,50 @@ greet-x86_64-linux/
 - **`build-tools`** adds a `tools` folder.
 
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
+
+### The project's files
+
+`app` holds a copy of the project's folder as it is when you build, with changes you haven't committed. fledge leaves out:
+
+- what git ignores there. Git reads the `.gitignore` in each folder, the repository's `.git/info/exclude`, and your excludes file (`core.excludesFile`), and never ignores a file it tracks;
+- the `.git` of the project and of every repository inside it;
+- Bundler's folders at the project's top: `.bundle`, `vendor/bundle`, and `vendor/cache`, since the app's gems come from `Gemfile.lock`;
+- the folder the build writes to;
+- every folder that holds a [`CACHEDIR.TAG`](https://bford.info/cachedir/), as each folder a build wrote to does;
+- in a phone's app, the project's [`host`](fledge-kdl.md#ios) folder.
+
+These ship though git ignores them:
+
+- the files and folders that [`ship-ignored`](fledge-kdl.md#ship-ignored) lists in `fledge.kdl`;
+- each program, the `Gemfile`, and its lockfile, which many projects ignore;
+- for a gem inside the project, what fledge compiled of it, and the libraries in its folder that its compiled files load.
+
+A build says on standard error what it left out because git ignores it, and which files of the second list it shipped. It prints nothing about them when there are none. It lists a folder by its name alone, the files nearest the project's top first, and after ten names only how many more there are; `git status --ignored` lists them all.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```
+Shipping Gemfile.lock, which git ignores, because the app can't run without it
+Leaving out what git ignores: .env, log/, and tmp/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
+```
+<!-- SPDX-SnippetEnd -->
+
+Where the rules come from depends on the project's folder:
+
+| The project is | fledge leaves out |
+| - | - |
+| in a git repository | what that repository's rules ignore |
+| in a repository, with another inside it, such as a submodule | in each, what its rules ignore |
+| in no repository, as a copy in a container may be, or in a folder its repository ignores | what the project's `.gitignore` files list |
+| in no repository, with no `.gitignore` | nothing on git's account, and the build needs no git |
+
+When git is needed and isn't on `PATH`, or refuses to answer, the build fails and says why: an app with your `.env` in it would be worse than none. Git refuses, for example, a repository that another user owns, which a container that mounts a checkout often has, and says which `git config` command allows it. On a computer with no git, build a copy of the project's folder that holds no `.git` and no `.gitignore`, which ships whole.
+
+> [!WARNING]
+> Git doesn't ignore a file only because you never added it. An untracked file that no rule matches ships. `git status` lists those, and `git ls-files --others --exclude-standard` prints their paths alone.
 
 ## fledge.cfg
 

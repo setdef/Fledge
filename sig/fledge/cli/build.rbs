@@ -22,9 +22,9 @@ module Fledge
 
       private def signing: (Options options, Platform host) -> Signing::signer?
 
-      private def build: (App app, Platform platform, String out, Signing::signer? signing) -> void
+      private def build: (App app, ProjectFiles project, Platform platform, String out, Signing::signer? signing) -> void
 
-      private def build_from: (App app, BuiltApp from, Platform platform, String out, Signing::signer? signing) -> void
+      private def build_from: (App app, ProjectFiles project, BuiltApp from, Platform platform, String out, Signing::signer? signing) -> void
 
       private def name_copyleft: (App app, Platform platform, RuntimeContents | BuiltApp holder) -> void
 
@@ -32,7 +32,7 @@ module Fledge
 
       private def out_dir: (App app, String out) -> String
 
-      private def build_project: (App app, MobilePlatform phone, Platform host, String out) -> void
+      private def build_project: (App app, ProjectFiles project, MobilePlatform phone, Platform host, String out) -> void
 
       private def same_ruby: (RuntimeContents contents, Platform | MobilePlatform platform) -> RuntimeContents
 
@@ -40,7 +40,7 @@ module Fledge
 
       private def extensions: (AppGems? gems, MobilePlatform phone, Platform host, Runtimes runtimes, String work, RuntimeContents contents) -> MobileExtensions?
 
-      private def gems_for: (App app, Runtimes runtimes, String work) -> AppGems?
+      private def gems_for: (App app, ProjectFiles project, Runtimes runtimes, String work) -> AppGems?
 
       private def work_folder: [T] () { (String work) -> T } -> T
 

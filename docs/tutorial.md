@@ -226,7 +226,7 @@ app  bin  fledge.cfg  greet  include  lib  libexec  notices
 - `bin`, `include`, `lib`, and `libexec` are the runtime's Ruby, and the gems.
 - `notices` holds the licenses and notices of everything in the runtime.
 
-The app takes the whole project folder, so anything you leave there ships too. Keep scratch files out of the project, or in a folder you mark with a `CACHEDIR.TAG`, as `dist` is.
+The app takes the project's folder, so anything you leave there ships too, unless git ignores it. Once the project is in a git repository, list scratch files, and files with passwords in them, in its `.gitignore`: each build leaves them out, and says so. [The project's files](reference/built-app.md#the-projects-files) covers the rest.
 
 Here is what the launcher reads:
 

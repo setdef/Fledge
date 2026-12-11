@@ -128,6 +128,12 @@ windows {
 
 A gem built so that it links the runtime statically (`/MT`) needs neither.
 
+## Windows on ARM64: sqlite3 doesn't compile
+
+The `sqlite3` gem doesn't compile on Windows on ARM64 (`aarch64-mingw-ucrt`), so `fledge build` can't build an app there whose `Gemfile.lock` locks it. The same app builds on x64 Windows.
+
+`sqlite3` publishes no build for `aarch64-mingw-ucrt`, so a lockfile locks its source, which compiles SQLite through `mini_portile2`. `mini_portile2` reads the target's name from the compiler and gives it to SQLite's `configure` as `--host`. On Windows on ARM64 that name is `aarch64-w64-windows-gnu`, which `configure` rejects. `gem install sqlite3` fails the same way on RubyInstaller's ARM64 Ruby, and fledge compiles a source gem as `gem install` does, so the fault is in the `sqlite3` and `mini_portile2` gems, through `sqlite3` 2.10.2 and `mini_portile2` 2.8.9.
+
 ## Gems on a phone
 
 A phone's app takes every gem's source build. fledge compiles the extensions an `extconf.rb` or a Rakefile builds, including Rust extensions through `rb_sys`, for each phone target, and links them into the app. [Build for iPhone and Android](phones.md) covers it.

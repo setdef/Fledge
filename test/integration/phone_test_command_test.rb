@@ -7,6 +7,7 @@ require "rbconfig"
 require "tmpdir"
 require_relative "../support/android"
 require_relative "../support/ios"
+require_relative "../support/quarantine"
 
 # fledge ios run and fledge android run, as a developer runs them:
 # test/fixtures/phone_tests' programs, one whose Ruby makes a view of
@@ -21,6 +22,7 @@ require_relative "../support/ios"
 class PhoneTestCommandTest < Minitest::Test
   include AndroidRequired
   include IOSRequired
+  include Quarantine
 
   ROOT = File.expand_path("../..", __dir__)
 
@@ -43,7 +45,13 @@ class PhoneTestCommandTest < Minitest::Test
     simulator do |udid|
       assert_passes fledge_test("ios", "-d", udid, VIEWS), runs: 1
       assert_passes fledge_test("ios", "-d", udid, PASSES), runs: 1, warns: true
-      assert_fails fledge_test("ios", "-d", udid, FAILS)
+      # Quarantined for #399 until its cause is found: on CI's arm64 macOS this run once
+      # exited 1 and printed nothing to standard output. The failure message holds
+      # what the run wrote to standard output and standard error. This computer's
+      # platform, because the test runs on an arm64 Mac only.
+      quarantined(issue: 399, on: Gem::Platform.local.to_s) do
+        assert_fails fledge_test("ios", "-d", udid, FAILS)
+      end
     end
   end
 

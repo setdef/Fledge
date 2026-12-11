@@ -300,9 +300,7 @@ module Fledge
         replaced = spec.replaced
         return if replaced.empty?
 
-        host = @app.config.ios&.host
-        shown = (host && File.file?(File.join(@app.root, host, "project.yml"))) ? "#{host}/project.yml" : "project.yml"
-        raise Error, "#{shown} gives #{replaced.join(', ')} in place of #{SPEC}'s, and XcodeGen would leave out fledge's " \
+        raise Error, "#{shown('project.yml')} gives #{replaced.join(', ')} in place of #{SPEC}'s, and XcodeGen would leave out fledge's " \
           "values: give a list where #{SPEC} has a list, and a mapping where it has a mapping, without :REPLACE, so that " \
           "XcodeGen adds yours to fledge's"
       end

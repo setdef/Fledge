@@ -10,6 +10,7 @@ module Fledge
     @app_files: Hash[String, String]
     @files: Array[Entry]
     @extensions: MobileExtensions?
+    @host: Host?
     @bundler: String?
     @built: MobileExtensions::Built?
     @log: CLI::_Output?
@@ -17,21 +18,17 @@ module Fledge
 
     def self.for: (MobilePlatform platform) -> (singleton(MobileProject::IOS) | singleton(MobileProject::Android))
 
-    def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: MobileExtensions?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String]) -> void
+    def initialize: (app: App, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?extensions: MobileExtensions?, ?host: Host?, ?bundler: String?, ?log: CLI::_Output?, ?gem_folders: Hash[String, String]) -> void
 
     def base_name: () -> String
 
     def call: () -> String
 
-    private def build: (String tree, String project, String? host) -> void
+    private def build: (String tree, String project) -> void
 
-    private def host_folder: () -> String?
+    private def shown: (String path) -> String
 
-    private def check_host: (String host) -> String
-
-    private def host_files: (String host) -> Array[String]
-
-    private def place_host: (String host, String project) -> void
+    private def place_host: (Host host, String project) -> void
 
     private def runtime_tree: (String work) -> String
 

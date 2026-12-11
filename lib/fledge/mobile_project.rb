@@ -33,10 +33,10 @@ module Fledge
   # desktop has each linked one's file (MobileExtensions::Stub), fills in the app's identity where the
   # template marks it (<tt>@@NAME@@</tt>), and writes ROOT, with the
   # runtime's notices, so the app carries them. When <tt>fledge.kdl</tt>
-  # names a host for the system (Config::Phone), it copies that folder's
-  # files over the project, and leaves the folder out of the app's copy
-  # of the project, before it fills the marks, so they replace Fledge's
-  # own; and it says which they replaced. Fledge::MobileProject::IOS and
+  # names a host for the system (MobileProject::Host), it copies the
+  # host's files over the project, and leaves the host's folder out of
+  # the app's copy of the project, before it fills the marks, so they
+  # replace Fledge's own; and it says which they replaced. Fledge::MobileProject::IOS and
   # Fledge::MobileProject::Android place the runtime and the icons as each
   # system's tools expect, and IOS has XcodeGen write the Xcode project.
   # It writes <tt>OUT/NAME-ios/</tt> or <tt>OUT/NAME-android/</tt>,
@@ -54,10 +54,12 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   platform = Fledge::MobilePlatform.find("android")
+  #   app = Fledge::App.at("examples/hello")
   #   Fledge::MobileProject.for(platform).new(
-  #     app: Fledge::App.at("examples/hello"),
+  #     app:,
   #     runtime: Fledge::Runtimes.new.archive(platform),
-  #     out: File.expand_path("dist")
+  #     out: File.expand_path("dist"),
+  #     host: Fledge::MobileProject::Host.for(app, platform)
   #   ).call
   #   # => "/path/to/dist/Hello-android"
   #--
@@ -106,6 +108,8 @@ module Fledge
     #              extensions against the runtime, which the project links
     #              into the app or carries as files, or +nil+ for an app
     #              with none.
+    # [host] The MobileProject::Host to lay over the project, or +nil+
+    #        for an app with none.
     # [bundler] The version of the Bundler the app runs with in place of
     #           the runtime's own, which +files+ install
     #           (Fledge::AppGems#bundler), or +nil+ for the runtime's.
@@ -115,7 +119,7 @@ module Fledge
     #               gem (Fledge::AppGems#gem_folders), whose compiled files
     #               an Android project judges where Ruby opens them from
     #               ROOT (MobileProject::AndroidLinkage#zipped).
-    def initialize(app:, runtime:, out:, app_files: {}, files: [], extensions: nil, bundler: nil, log: nil, gem_folders: {})
+    def initialize(app:, runtime:, out:, app_files: {}, files: [], extensions: nil, host: nil, bundler: nil, log: nil, gem_folders: {})
       @app = app
       @gem_folders = gem_folders
       @bundler = bundler
@@ -124,6 +128,7 @@ module Fledge
       @app_files = app_files
       @files = files
       @extensions = extensions
+      @host = host
       @log = log
       @built = nil # : MobileExtensions::Built?
     end
@@ -146,8 +151,8 @@ module Fledge
     end
 
     # Writes the project and returns its folder. Raises Fledge::Error when
-    # the app has no identifier, or one the system cannot take, the host
-    # <tt>fledge.kdl</tt> names is not a folder in the project, an icon
+    # the app has no identifier, or one the system cannot take, its host
+    # is one Fledge refuses (MobileProject::Host#check), an icon
     # file is missing, the runtime is not the phone's, an added file would
     # replace one of the runtime's, or a tool fails.
     #
@@ -164,12 +169,12 @@ module Fledge
     #++
     def call
       identifier
-      host = host_folder
+      @host&.check(included_files)
       FileUtils.rm_rf(folder)
       CacheTag.make_folder(@out)
       Dir.mktmpdir(".fledge-build-", @out) do |work|
         project = File.join(work, base_name)
-        build(runtime_tree(work), project, host)
+        build(runtime_tree(work), project)
         FileUtils.mv(project, folder)
       end
       folder
@@ -178,7 +183,7 @@ module Fledge
       raise
     end
 
-    private def build(tree, project, host)
+    private def build(tree, project)
       FileUtils.cp_r(File.join(TEMPLATES, system), project, preserve: true)
       built = @built = @extensions&.call(tree)
       stubs = built ? built.stubs : [] # : Array[Entry]
@@ -189,8 +194,9 @@ module Fledge
       FileUtils.mkdir_p(root)
       File.write(File.join(root, Assembly::CONFIG), Assembly.launch_config(@app, writer: phone.project_command, bundler: @bundler))
       FileUtils.cp_r(File.join(tree, "notices"), root)
+      host = @host
       skip = [@out]
-      skip << File.join(@app.root, host) if host
+      skip << host.folder if host
       # A file a gem's build rewrote takes the place of the gem's own.
       rewritten = left.map(&:path)
       gems = @files.reject { |entry| rewritten.include?(entry.path) }
@@ -204,49 +210,19 @@ module Fledge
       finish(project)
     end
 
-    # The folder of the project's own files for this system's project,
-    # relative to the project's root, which <tt>fledge.kdl</tt> names
-    # under +ios+ or +android+, or +nil+ for none. Raises
-    # Fledge::Error when it is not a folder, or leads out of the project
-    # through a link, or holds one of #included_files (#check_host).
-    private def host_folder
-      host = ((system == "ios") ? @app.config.ios : @app.config.android)&.host or return nil
-
-      root = File.realpath(@app.root)
-      path = File.join(root, host)
-      return check_host(host) if File.directory?(path) && File.realpath(path).start_with?(File.join(root, ""))
-
-      raise Error, "#{File.join(@app.root, Config::FILE)}: #{system}'s host, #{host}, is not a folder in the project"
+    # What a message calls the project's file at +path+: the host's, where
+    # the host has one, since that is the file the developer can change.
+    private def shown(path)
+      host = @host
+      host&.holds?(path) ? "#{host.name}/#{path}" : path
     end
 
-    # Returns +host+, or raises Fledge::Error when it holds one of
-    # #included_files, whose copy would go stale as Fledge's runtime
-    # changes.
-    private def check_host(host)
-      held = host_files(host) & included_files
-      return host if held.empty?
-
-      raise Error, "#{held.map { |file| "#{host}/#{file}" }.join(', ')}: a host must not replace #{held.join(', ')}, which fledge " \
-        "writes into every project for the project's other files to include. Remove it from #{host}, and add to it from the " \
-        "host's other files instead."
-    end
-
-    # The files in the project's folder +host+, by path relative to it.
-    private def host_files(host)
-      from = File.join(@app.root, host)
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: from).select { |path| File.file?(File.join(from, path)) }.sort
-    end
-
-    # Copies the files in the project's folder +host+ over +project+,
-    # Generation Gap's hand-written half laid over the generated one: each
-    # replaces Fledge's file at its path, or joins the project, before
-    # Fledge fills its marks, so a host's copy of one of #template_files
-    # keeps them. Says which of Fledge's files it replaced.
+    # Lays +host+ over +project+, before Fledge fills its marks, so a
+    # host's copy of one of #template_files keeps them, and says which of
+    # Fledge's files it replaced.
     private def place_host(host, project)
-      files = host_files(host)
-      replaced = files.select { |path| File.exist?(File.join(project, path)) }
-      FileUtils.cp_r(File.join(@app.root, host, "."), project)
-      @log&.puts "#{host} replaces Fledge's #{replaced.join(', ')}" unless replaced.empty?
+      replaced = host.place(project)
+      @log&.puts "#{host.name} replaces Fledge's #{replaced.join(', ')}" unless replaced.empty?
     end
 
     # The runtime archive, unpacked into +work+: its one top folder.
@@ -362,5 +338,6 @@ module Fledge
   end
 end
 
+require_relative "mobile_project/host"
 require_relative "mobile_project/ios"
 require_relative "mobile_project/android"

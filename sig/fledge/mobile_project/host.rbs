@@ -1,0 +1,27 @@
+module Fledge
+  class MobileProject
+    class Host
+      @app: App
+      @phone: MobilePlatform
+      @path: String
+
+      def self.for: (App app, MobilePlatform phone) -> Host?
+
+      def initialize: (app: App, phone: MobilePlatform, path: String) -> void
+
+      def name: () -> String
+
+      def folder: () -> String
+
+      def holds?: (String path) -> bool
+
+      def check: (Array[String] included) -> void
+
+      def place: (String project) -> Array[String]
+
+      private def inside?: () -> bool
+
+      private def files: () -> Array[String]
+    end
+  end
+end

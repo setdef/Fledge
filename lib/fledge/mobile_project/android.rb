@@ -331,9 +331,7 @@ module Fledge
         extensions = libraries.map { |library| [library.gem, library.feature] } # : Array[[String, String]]
         text = File.read(File.join(project, "build.gradle"))
         script = File.read(File.join(project, SCRIPT))
-        host = @app.config.android&.host
-        shown = (host && File.file?(File.join(@app.root, host, "build.gradle"))) ? "#{host}/build.gradle" : "build.gradle"
-        AndroidPackaging.new(extensions.uniq, runtime: runtime_extensions?(project)).refusal(text, shown:, script:)
+        AndroidPackaging.new(extensions.uniq, runtime: runtime_extensions?(project)).refusal(text, shown: shown("build.gradle"), script:)
       end
 
       # Whether the runtime's own extensions are among the app's native

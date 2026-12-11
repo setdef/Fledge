@@ -5,7 +5,7 @@ require_relative "support/gems"
 require_relative "support/binaries"
 require_relative "support/copies_asked"
 require_relative "support/fake_extensions"
-require_relative "support/loopback_server"
+require_relative "support/mobile_build"
 require "stringio"
 require "yaml"
 
@@ -15,39 +15,11 @@ require "yaml"
 # and, for iOS, the real XcodeGen where this computer has it.
 class MobileBuildTest < Minitest::Test
   include CopiesAsked
+  include MobileBuild
 
   # The lines of fledge.links that link the fake Android runtime's one
   # gem's command, bin/rake, to the ruby program for each ABI.
   RAKE_LINKS = "arm64-v8a\tlibfledgerubyexe.so\tbin/rake\nx86_64\tlibfledgerubyexe.so\tbin/rake\n"
-
-  def setup
-    @dir = Dir.mktmpdir
-    FileUtils.mkdir_p(File.join(@dir, ".git"))
-    @runtimes = File.join(@dir, "runtimes")
-    FileUtils.mkdir_p(@runtimes)
-    Fledge::MobilePlatform.names.each { |name| FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find(name)) }
-    @gems = File.join(@dir, "gems")
-    FileUtils.mkdir_p(@gems)
-    @routes = {}
-    @server = LoopbackServer.new(@routes)
-  end
-
-  def teardown
-    @server.stop
-    FileUtils.rm_rf(@dir)
-  end
-
-  # Runs fledge PHONE project with +argv+, and returns its standard
-  # output, standard error, and exit status.
-  def build(phone, *argv, host: "x86_64-linux", ruby: RUBY_VERSION)
-    out = StringIO.new
-    err = StringIO.new
-    env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
-    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), ruby:, sums: FakeRuntime.sums(@runtimes),
-      gemspec_loads: NO_GEMSPEC_LOADS, phone: Fledge::MobilePlatform.new(name: phone))
-    status = Dir.chdir(@dir) { command.call(argv) }
-    [out.string, err.string, status]
-  end
 
   # A phone's Ruby is the minor version that runs fledge too;
   # the fake runtimes are Ruby 4.1.0.
@@ -58,27 +30,6 @@ class MobileBuildTest < Minitest::Test
     assert_equal [1, ""], [status, out]
     assert_includes err, "fledge android project: You are running Ruby 4.2.0, and Fledge #{Fledge::VERSION}'s runtime for android is Ruby 4.1.0.\n"
     refute_path_exists File.join(@dir, "dist/Hello-android")
-  end
-
-  # A lone script with the fledge.kdl +config+ and, when +icons+ names
-  # sizes, an icon's PNG of each, as icons/app-SIZE.png.
-  def script_app(config, icons: [])
-    root = FakeApp.write(@dir)
-    File.write(File.join(root, "fledge.kdl"), config)
-    FileUtils.mkdir_p(File.join(root, "icons"))
-    icons.each { |size| File.write(File.join(root, "icons", "app-#{size}.png"), "PNG #{size}") }
-    root
-  end
-
-  def gem_project(dependencies:, locked:, **)
-    locked.each { |gem| @routes["/gems/#{gem.file_name}"] = [200, {}, File.binread(gem.path)] }
-    root = FakeProject.write(@dir, dependencies:, locked:, remote: @server.url("/"), **)
-    File.write(File.join(root, "fledge.kdl"), "identifier \"com.example.MyApp\"\n")
-    root
-  end
-
-  def read(*path)
-    File.read(File.join(@dir, *path))
   end
 
   def test_an_android_project_holds_the_runtime_the_app_and_its_identity
@@ -402,15 +353,6 @@ class MobileBuildTest < Minitest::Test
       "fledge android project: Gemfile.lock locks no build of binary for android, only for x86_64-linux-gnu. If binary has " \
         "one, run bundle lock --add-platform ruby, then build again.\n",
 ], [status, err]
-  end
-
-  # Writes +files+, by path, into the project's folder +host+.
-  def host_files(root, host, files)
-    files.each do |path, text|
-      file = File.join(root, host, path)
-      FileUtils.mkdir_p(File.dirname(file))
-      File.write(file, text)
-    end
   end
 
   # The files in android's host replace Fledge's at the same paths, or join
@@ -983,9 +925,5 @@ class MobileBuildTest < Minitest::Test
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built),
       host: Fledge::MobileProject::Host.for(app, Fledge::MobilePlatform.find("android")), log:).call
-  end
-
-  private def xcodegen?
-    ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).any? { |folder| File.executable?(File.join(folder, "xcodegen")) }
   end
 end

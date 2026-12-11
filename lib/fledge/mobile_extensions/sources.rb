@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require "rubygems/package"
 require_relative "../error"
 require_relative "../gem_package"
 require_relative "../git_package"
@@ -32,9 +31,7 @@ module Fledge
         FileUtils.rm_rf(dir)
         FileUtils.mkdir_p(File.dirname(dir))
         case package
-        when GemPackage
-          ::Gem::Package.new(package.path).extract_files(dir)
-          dir
+        when GemPackage then package.on_disk(dir)
         when PathPackage
           package.copy_to(dir)
           File.dirname(File.join(dir, package.gemspec))

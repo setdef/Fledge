@@ -25,6 +25,8 @@ module Fledge
 
     def entries: (String gem_dir) -> Array[Entry]
 
+    def on_disk: (String _into) -> String
+
     def copy_to: (String destination) -> String
 
     def copy_listed_to: (String destination) -> String

@@ -238,4 +238,18 @@ class GemFilesTest < Minitest::Test
   def test_a_library_asked_for_that_the_folder_does_not_hold_is_left_out
     assert_empty Fledge::GemFiles.library_entries(Fledge::GemFolder.new(@dir), ["tmp/lib/libgone.so.1"])
   end
+
+  # A checked out or path gem's files are where they are, in the folder
+  # its gemspec is in, and nothing is written where another gem unpacks.
+  def test_a_checked_out_or_path_gems_files_are_in_its_gemspecs_folder
+    into = File.join(@dir, "into")
+    nested = write(File.join(@dir, "monorepo", "alpha"), files: [])
+    gem = Fledge::PathGem.new(name: "alpha", version: "1.0", folder: File.join(@dir, "monorepo"), app_path: "vendor/cache/monorepo",
+      glob: "{,*,*/*}.gemspec", inside: false)
+
+    found = [git_package(files: []), path_package(files: []), Fledge::PathPackage.new(gem)].map { |package| package.on_disk(into) }
+
+    assert_equal [File.join(@dir, "checkout"), File.join(@dir, "alpha"), nested].map { |folder| File.realpath(folder) }, found.map { |folder| File.realpath(folder) }
+    refute_path_exists into
+  end
 end

@@ -39,8 +39,14 @@ module Gem
     def type: () -> Symbol
   end
 
+  class InstallError < StandardError
+  end
+
   class Package
-    class FormatError < StandardError
+    class Error < StandardError
+    end
+
+    class FormatError < Error
     end
 
     def initialize: (String path) -> void

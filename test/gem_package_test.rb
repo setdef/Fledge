@@ -84,4 +84,22 @@ class GemPackageTest < Minitest::Test
     error = assert_raises(Fledge::Error) { Fledge::GemPackage.new(built.path) }
     assert_match(/\A#{Regexp.escape(built.path)} is not a gem RubyGems can install: .*checksum/i, error.message)
   end
+
+  # Where a gem's files are on this computer: unpacked as gem install
+  # unpacks them, which refuses a link that leads out of the gem.
+  def test_unpacks_the_gem_as_rubygems_does
+    built = FakeGem.build(@dir, "tool", files: { "lib/tool.rb" => "# tool\n" })
+
+    folder = Fledge::GemPackage.new(built.path).on_disk(File.join(@dir, "work", "tool"))
+
+    assert_equal File.join(@dir, "work", "tool"), folder
+    assert_equal "# tool\n", File.read(File.join(folder, "lib/tool.rb"))
+  end
+
+  def test_a_gem_whose_link_leads_out_of_it_is_not_unpacked
+    linked = FakeGem.link(FakeGem.build(@dir, "tool"), "lib/secret.rb", "../../outside.rb")
+
+    error = assert_raises(Fledge::Error) { Fledge::GemPackage.new(linked.path).on_disk(File.join(@dir, "work")) }
+    assert_match(%r{\ARubyGems can't unpack tool-1\.0\.0\.gem: installing symlink 'lib/secret\.rb' pointing to parent path }, error.message)
+  end
 end

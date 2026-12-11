@@ -165,6 +165,29 @@ module Fledge
     #++
     attr_reader :path
 
+    # The folder on this computer that holds the gem's files, which the
+    # paths in its specification are relative to: +into+, where RubyGems
+    # unpacks them, and refuses a file or a link that would leave it.
+    # Raises Fledge::Error for a gem RubyGems won't unpack.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.on_disk("/work/i18n") # => "/work/i18n"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def on_disk(into)
+      Gem::Package.new(@path).extract_files(into)
+      into
+    rescue Gem::Package::Error, Gem::InstallError => e
+      raise Error, "RubyGems can't unpack #{spec.file_name}: #{e.message}"
+    end
+
     # The entries that install the gem into the gem folder +gem_dir+, a
     # path relative to the built app.
     #

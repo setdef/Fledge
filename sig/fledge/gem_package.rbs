@@ -16,6 +16,8 @@ module Fledge
 
     def installed_path: (String gem_dir) -> String
 
+    def on_disk: (String into) -> String
+
     def entries: (String gem_dir) -> Array[Entry]
 
     def contents: () -> Hash[String, String]

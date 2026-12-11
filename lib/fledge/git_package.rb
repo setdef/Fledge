@@ -193,6 +193,26 @@ module Fledge
       [Entry.directory(top), *files.map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
     end
 
+    # The folder on this computer that holds the gem's files, which the
+    # paths in its specification are relative to: the gem's folder in its
+    # checkout, so nothing goes into +_into+, where another package
+    # unpacks its files (GemPackage#on_disk).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.on_disk("/work/idna") # => "/tmp/fledge-build/git/Ferro-21a106d0c0d6/gems/idna"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def on_disk(_into)
+      File.dirname(File.join(checkout, gemspec))
+    end
+
     # Makes +destination+ a copy of the checkout, the whole repository's
     # files without git's (Fledge::GemFolder#copy_to), as Bundler keeps a
     # git gem's checkout: a gem's build may need files from outside its own

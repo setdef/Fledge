@@ -3,6 +3,8 @@
 require "digest"
 require "fileutils"
 require "rubygems/package"
+require "stringio"
+require "zlib"
 
 # Real .gem files, built by RubyGems itself, small enough for a unit
 # test, so Fledge::GemPackage and the build read what gem build writes.
@@ -51,6 +53,23 @@ module FakeGem
     path = File.join(directory, File.basename(built))
     FileUtils.mv(built, path)
     Built.new(path:, name:, version:, platform:, sha256: Digest::SHA256.file(path).hexdigest)
+  end
+
+  # +built+ with a symbolic link at +link+ to +target+ added to its files,
+  # written into its .gem file as tar entries, so that a system whose
+  # disks take no link builds the same gem. It drops the checksums, which
+  # RubyGems checks only in a gem that has them.
+  def self.link(built, link, target)
+    members = File.open(built.path, "rb") { |io| Gem::Package::TarReader.new(io).to_h { |entry| [entry.full_name, entry.read] } }
+    members.delete("checksums.yaml.gz")
+    data = StringIO.new(Zlib.gunzip(members.fetch("data.tar.gz")).delete_suffix("\0" * 1024))
+    data.seek(0, IO::SEEK_END)
+    Gem::Package::TarWriter.new(data) { |tar| tar.add_symlink(link, target, 0o777) }
+    members["data.tar.gz"] = Zlib.gzip(data.string)
+    File.open(built.path, "wb") do |io|
+      Gem::Package::TarWriter.new(io) { |tar| members.each { |name, bytes| tar.add_file(name, 0o444) { |file| file.write(bytes) } } }
+    end
+    built.with(sha256: Digest::SHA256.file(built.path).hexdigest)
   end
 end
 

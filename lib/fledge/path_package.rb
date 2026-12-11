@@ -207,6 +207,26 @@ module Fledge
       [] # : Array[Entry]
     end
 
+    # The folder on this computer that holds the gem's files, which the
+    # paths in its specification are relative to: the one its gemspec is
+    # in, so nothing goes into +_into+, where another package unpacks its
+    # files (GemPackage#on_disk).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.on_disk("/work/greeter") # => "/path/to/project/gems/greeter"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def on_disk(_into)
+      File.dirname(File.join(checkout, gemspec))
+    end
+
     # Makes +destination+ a copy of the gem's folder as its developer has
     # it, with the gemspec evaluated, but without git's files or a folder
     # tagged as a build's output (Fledge::CacheTag). Under

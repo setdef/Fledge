@@ -25,6 +25,8 @@ module Fledge
 
     def folder_files: () -> Hash[String, ^() -> String]
 
+    def on_disk: (String _into) -> String
+
     def copy_to: (String destination) -> String
 
     def holds?: (String path, GemFolder copy) -> bool

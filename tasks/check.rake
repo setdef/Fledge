@@ -11,20 +11,24 @@
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, the unit tests, and the package check
 # (tasks/package.rake), which loads Fledge as an installed gem with only
-# its gemspec's gems, as nothing else here does, in about two seconds; then
+# its gemspec's gems, as nothing else here does; then
 # the integration tests the commits change (tasks/integration_check.rb),
-# which say which of them skip for what this computer lacks. It runs each
-# and then fails if any failed.
+# which say which of them skip for what this computer lacks.
+# The unit tests run in one lane and every other step, one after another,
+# in a second, at the same time (tasks/check_steps.rb), so the check takes
+# about as long as the longer lane. Each step prints its output whole when
+# it ends, never among another's. Every step runs, whichever fail, and the
+# check names the failed steps last. Stopping the check stops everything
+# it started (tasks/process_tree.rb).
 # RubyCritic, which fails nothing, and the integration tests the commits
 # leave alone are the gate's (rake), on every system, which CI runs after
 # the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
+  require_relative "check_steps"
   require_relative "fast_check"
   require_relative "integration_check"
-  require_relative "lint_files"
   require_relative "ruby_header"
-  require "rubocop"
 
   root = File.expand_path("..", __dir__)
   check = FastCheck.new(root:, base: arguments[:base])
@@ -33,52 +37,16 @@ task :check, [:base] do |_task, arguments|
   rescue FastCheck::Error => e
     abort "❌ #{e.message}"
   end
-  failures = []
-
-  targets = LintFiles.rubocop_inspects
-  ruby = check.restyled? ? targets : check.among(targets)
-  unless ruby.empty?
-    puts "RuboCop on #{ruby.size} changed file(s)"
-    failures << "RuboCop" unless RuboCop::CLI.new.run(["--force-exclusion", *ruby]).zero?
-  end
 
   # The gate's lint:fix rewrites a header the check leaves be, and the
   # step "Fail if the gate changed a file" then fails the run.
-  RubyHeader.check(root, check.present).each { |problem| failures << problem }
+  failures = RubyHeader.check(root, check.present)
 
-  # actionlint passes without a word when it finds no shellcheck, so a
-  # missing shellcheck fails here, as it does in lint:workflows.
-  shellcheck = LintFiles.which("shellcheck")
-  {
-    LintFiles.shell(root) => (shellcheck && [shellcheck]),
-    LintFiles.workflows(root) => (shellcheck && ["actionlint", "-shellcheck=#{shellcheck}"]),
-    LintFiles.c(root) => %w[clang-format --dry-run --Werror],
-  }.each do |files, command|
-    changed = check.among(files)
-    next if changed.empty?
-    next failures << "#{changed.join(' ')}: no shellcheck on PATH to check with; mise install puts it there" unless command
-
-    sh(*command, *changed) do |ok, _status|
-      failures << "#{File.basename(command.first)} on #{changed.join(' ')}" unless ok
-    end
-  end
-
-  # usage lint reads one spec a time, so a change to the spec runs the
-  # gate's task, which lints each.
-  steps = [
-    *("usage:lint" unless check.among(LintFiles.usage_specs(root)).empty?),
-    "reuse:lint",
-    "lint:alibi",
-    *(%w[steep rbs:validate rbs:parity] if check.typed?),
-    *("lint:safe_rdoc_coverage" if check.documented?),
-    "test",
-    "package:check",
-  ]
-  steps.each do |step|
-    Rake::Task[step].invoke
-  rescue RuntimeError, SystemExit => e
-    failures << "rake #{step}: #{e.message}"
-  end
+  steps = CheckSteps.new(check:, root:)
+  failures.concat(steps.problems)
+  runs = ParallelRuns.new(processes: 2, grouped: false)
+  results = runs.run_lanes([steps.tests, steps.lints])
+  failures.concat(results.reject(&:passed).map { |result| result.job.name })
 
   integration = check.integration_tests
   failures << "the integration tests #{integration.join(' ')}" unless integration.empty? || IntegrationCheck.new(root:, files: integration).call

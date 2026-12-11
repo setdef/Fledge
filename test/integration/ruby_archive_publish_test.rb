@@ -98,7 +98,7 @@ class RubyArchivePublishTest < Minitest::Test
     refute status.success?, out
     assert_includes out, "holds 1 archives"
 
-    archives("4.0.9", platforms: ["aarch64-linux"])
+    archives("4.2.0", platforms: ["aarch64-linux"])
     out, status = publish
 
     refute status.success?, out

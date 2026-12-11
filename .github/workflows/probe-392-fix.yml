@@ -1,0 +1,42 @@
+name: Probe 392 fix
+on:
+  push:
+    branches: [probe/392-fix]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt, devkit: arm, sha256: a50babf0a2f2bd13135b55bdc1f8ba129278959c5c49f9bf5af643b5092c7937 }
+          - { os: windows-latest, platform: x64-mingw-ucrt, devkit: x64, sha256: 84a0913a03bff5be2ba979e4c9e30ee0952aaa4e6b70c281870f309e249a18b0 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      FIX: 428dbff9c6641a5e66cad5c6157cfb9041e1bd54
+      PLATFORM: ${{ matrix.platform }}
+      DEVKIT: ${{ matrix.devkit }}
+      RUNTIME_SHA256: ${{ matrix.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 428dbff9c6641a5e66cad5c6157cfb9041e1bd54
+          path: fixed
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: head
+      - name: The changed tests, and builds on setup-ruby's Ruby
+        timeout-minutes: 9
+        shell: pwsh
+        run: ruby probe/runner.rb
+      - name: Builds on RubyInstaller with its devkit
+        if: always()
+        timeout-minutes: 9
+        shell: pwsh
+        run: ruby probe/devkit.rb

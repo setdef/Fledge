@@ -6,7 +6,7 @@ min_usage_version "7.0"
 
 name "Fledge"
 bin "fledge"
-version "0.19.3"
+version "0.20.0"
 author "setdef"
 license "MIT"
 repository "https://github.com/setdef/Fledge"
@@ -76,7 +76,7 @@ config {
     prop "runtime.mirror" type="url" help="A server that holds copies of Fledge's release files" {
         env "FLEDGE_RUNTIME_MIRROR"
         long_help """
-            fledge downloads a runtime from MIRROR/v0.19.3/NAME in place of Fledge's release,
+            fledge downloads a runtime from MIRROR/v0.20.0/NAME in place of Fledge's release,
             and checks its SHA-256. A mirror that lacks the file,
             or serves other bytes, fails the build: fledge never falls back to the release.
             runtime.dir wins over a mirror.

@@ -108,7 +108,7 @@ Fledge is a gem that Bundler installs from Fledge's repository on GitHub, at a r
   SPDX-License-Identifier: MIT-0
 -->
 ```ruby
-gem "fledge", github: "setdef/Fledge", tag: "v0.19.3"
+gem "fledge", github: "setdef/Fledge", tag: "v0.20.0"
 ```
 <!-- SPDX-SnippetEnd -->
 

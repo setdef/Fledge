@@ -82,8 +82,8 @@ class PhoneTestCommandTest < Minitest::Test
   private def assert_passes(result, runs:, warns: false)
     out, err, status = result
     assert_equal 0, status, "the run passes:\n#{out}\n#{err}"
-    assert_match(/^#{runs} runs, \d+ assertions, 0 failures, 0 errors, 0 skips$/, out)
-    assert_includes err, "PhoneTests warns on standard error\n" if warns
+    assert_match(/^#{runs} runs, \d+ assertions, 0 failures, 0 errors, 0 skips$/, out, "the run prints Minitest's summary:\n#{out}\n#{err}")
+    assert_includes err, "PhoneTests warns on standard error\n", "the run prints the warning:\n#{out}\n#{err}" if warns
   end
 
   # That the run exited 1, as ruby FAILS does, and printed the
@@ -91,8 +91,8 @@ class PhoneTestCommandTest < Minitest::Test
   private def assert_fails(result)
     out, err, status = result
     assert_equal 1, status, "the run fails:\n#{out}\n#{err}"
-    assert_includes out, "PhoneTests fails on purpose"
-    assert_match(/^2 runs, 2 assertions, 1 failures, 0 errors, 0 skips$/, out)
+    assert_includes out, "PhoneTests fails on purpose", "the run prints the failure:\n#{out}\n#{err}"
+    assert_match(/^2 runs, 2 assertions, 1 failures, 0 errors, 0 skips$/, out, "the run prints Minitest's summary:\n#{out}\n#{err}")
   end
 
   # Makes and boots a Simulator of the newest iOS runtime, an iPhone,

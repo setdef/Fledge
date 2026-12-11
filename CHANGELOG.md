@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MSYS2's packages 2026-12-10, from 2026-12-08.
 - Gradle 9.9.4, from 9.9.3.
 
+### Fixed
+
+- `fledge ios run` and `fledge android run` give the system's log 30 seconds, after the app's process has ended, to show the program's exit status and the lines it printed. They failed with no output when the log was slower than that process.
+
 ## [0.19.1] - 2026-12-10
 
 ### Changed

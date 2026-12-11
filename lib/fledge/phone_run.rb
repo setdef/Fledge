@@ -25,7 +25,8 @@ module Fledge
   # host's, stops the app, and answers the status. The status comes only
   # from that line, so a line the log drops never passes a program that
   # failed: without the host's line there is no status, and a process
-  # that ended without one is an error.
+  # that ended without one is an error, once the log has had ENDED_WAIT
+  # seconds to show it.
   #
   # Use it from <tt>fledge ios run</tt> and <tt>fledge android run</tt>.
   #
@@ -59,6 +60,13 @@ module Fledge
     # android/src/main/java/org/setdef/fledge/host/MainActivity.java.
     EXITED = " exited with status "
 
+    # The seconds the system's log has, after the app's process has
+    # ended, to show the line with the program's status. The log may show
+    # an entry some time after its process has gone, the more so on a busy
+    # computer, so a process that ended with no line in the log yet is not
+    # yet one that logged none.
+    ENDED_WAIT = 30
+
     # The status the host's line +text+ gives for the app named +name+,
     # or +nil+ when it is no such line.
     #
@@ -85,17 +93,21 @@ module Fledge
     # [err] Where its standard error goes, such as <tt>$stderr</tt>.
     # [interval] The seconds between two reads of the log.
     # [sleeper] What waits +interval+ seconds (default: Kernel#sleep).
-    def initialize(out:, err:, interval: 2, sleeper: -> (seconds) { sleep(seconds) })
+    # [clock] What says how many seconds have passed since some moment
+    #         (default: the monotonic clock).
+    def initialize(out:, err:, interval: 2, sleeper: -> (seconds) { sleep(seconds) }, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       @out = out
       @err = err
       @interval = interval
       @sleeper = sleeper
+      @clock = clock
     end
 
     # Follows the app +device+ launched until the host logs the program's
     # status, printing each line it logged as it comes, then stops the app
     # and returns the status. Raises Fledge::Error when the app's process
-    # ends with no status logged, as when the system stopped it.
+    # has ended and the log shows no status ENDED_WAIT seconds later, as
+    # when the system stopped it.
     def follow(device)
       shown = 0
       loop do
@@ -104,8 +116,7 @@ module Fledge
         return finish(device, logged, shown) if logged.status
 
         unless device.running?
-          logged = device.logged
-          shown = show(logged.lines, shown)
+          logged, shown = await_status(device, logged, shown)
           return finish(device, logged, shown) if logged.status
 
           raise Error, "#{device.name} ended without logging its program's exit status: the system stopped it, or it crashed. " \
@@ -113,6 +124,19 @@ module Fledge
         end
         @sleeper.call(@interval)
       end
+    end
+
+    # Reads the log every +interval+ seconds until it shows the status,
+    # or ENDED_WAIT seconds have passed, printing what is new, and returns
+    # the last read and how many lines are shown.
+    private def await_status(device, logged, shown)
+      deadline = @clock.call + ENDED_WAIT
+      until logged.status || @clock.call > deadline
+        @sleeper.call(@interval)
+        logged = device.logged
+        shown = show(logged.lines, shown)
+      end
+      [logged, shown]
     end
 
     # Reads the log until two reads +interval+ apart are the same, prints

@@ -1,0 +1,109 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+require "rbconfig"
+require_relative "../../tasks/parallel_runs"
+require_relative "../../tasks/process_tree"
+
+# That stopping what tasks/process_tree.rb started stops everything it
+# started, with real processes: a command that starts another, as a rake
+# task that starts a test run does, and one that ignores TERM.
+class ProcessTreeTest < Minitest::Test
+  # A Ruby that writes its pid to +pidfile+, then starts a second that
+  # writes its own to +child_pidfile+ and sleeps, and waits for it.
+  # +trap+ is Ruby that runs first in the second.
+  def parent_program(pidfile, child_pidfile, trap: "")
+    child = "#{trap}; File.write(#{child_pidfile.inspect}, Process.pid.to_s); sleep"
+    "File.write(#{pidfile.inspect}, Process.pid.to_s); Process.wait(Process.spawn(#{RbConfig.ruby.inspect}, '-e', #{child.inspect}))"
+  end
+
+  def setup
+    @dir = Dir.mktmpdir
+    @pids = []
+  end
+
+  def teardown
+    @pids.each { |pid| ProcessTree.stop([pid], grace: 0) }
+    FileUtils.rm_rf(@dir)
+  end
+
+  def pidfile(name) = File.join(@dir, name)
+
+  # The pid in +path+, once its program has written it.
+  def pid_in(path)
+    Timeout.timeout(30) { sleep 0.05 until File.exist?(path) && !File.zero?(path) }
+    Integer(File.read(path))
+  end
+
+  def running?(pid)
+    Process.kill(0, pid)
+    true
+  rescue Errno::ESRCH, Errno::EPERM
+    false
+  end
+
+  # Whether +pid+ has gone, which Windows' answers once Process.kill finds no process.
+  def gone?(pid)
+    Timeout.timeout(10) { sleep 0.05 while running?(pid) }
+    true
+  rescue Timeout::Error
+    false
+  end
+
+  def test_stopping_a_command_stops_the_command_it_started
+    pid = ProcessTree.spawn(RbConfig.ruby, "-e", parent_program(pidfile("parent"), pidfile("child")))
+    @pids << pid
+    child = pid_in(pidfile("child"))
+    ProcessTree.stop([pid])
+
+    assert gone?(pid_in(pidfile("parent")))
+    assert gone?(child)
+  end
+
+  def test_a_command_that_ignores_term_is_killed_after_the_grace
+    trap = "Signal.trap('TERM', 'IGNORE')"
+    pid = ProcessTree.spawn(RbConfig.ruby, "-e", parent_program(pidfile("parent"), pidfile("child"), trap:))
+    @pids << pid
+    child = pid_in(pidfile("child"))
+    ProcessTree.stop([pid], grace: 1)
+
+    assert gone?(child)
+  end
+
+  def test_run_answers_whether_the_command_passed
+    assert ProcessTree.run(RbConfig.ruby, "-e", "exit 0")
+    refute ProcessTree.run(RbConfig.ruby, "-e", "exit 3")
+  end
+
+  def test_an_exception_while_run_waits_stops_the_command_it_started
+    waiter = Thread.new do
+      ProcessTree.run(RbConfig.ruby, "-e", parent_program(pidfile("parent"), pidfile("child")))
+    rescue Interrupt
+      :interrupted
+    end
+    child = pid_in(pidfile("child"))
+    waiter.raise(Interrupt)
+
+    assert_equal :interrupted, waiter.value
+    assert gone?(child)
+    assert gone?(pid_in(pidfile("parent")))
+  end
+
+  # Ctrl-C and SIGTERM end the process that runs the lanes with an
+  # exception, which the process in this test does not see, so another
+  # Ruby runs them, and this one ends it.
+  def test_ending_a_run_of_lanes_ends_every_process_it_started
+    script = <<~RUBY
+      require #{File.expand_path('../../tasks/parallel_runs', __dir__).inspect}
+      job = -> (name) { ParallelRuns::Job.new(name:, command: [#{RbConfig.ruby.inspect}, "-e", #{parent_program(pidfile('%<name>s'), pidfile('%<name>s-child')).inspect}.gsub("%<name>s", name)]) }
+      ParallelRuns.new(processes: 2, grouped: false).run_lanes([[job.("one")], [job.("two")]])
+    RUBY
+    pid = ProcessTree.spawn(RbConfig.ruby, "-e", script, %i[out err] => File::NULL)
+    @pids << pid
+    children = %w[one-child two-child].map { |name| pid_in(pidfile(name)) }
+    Process.kill(Gem.win_platform? ? "BREAK" : "TERM", pid)
+    Process.wait(pid)
+
+    children.each { |child| assert gone?(child) }
+  end
+end

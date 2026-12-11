@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "process_tree"
+
 # The integration tests that the fast check before a push (bin/check,
 # tasks/check.rake) runs: the files the commits change. They run through
 # rake test:integration, as the gate runs the tier, so a failure here is
@@ -19,6 +21,6 @@ class IntegrationCheck
   def call
     puts "Integration tests the commits change: #{@files.join(', ')}"
     env = { "TEST" => @files.join(","), "FLEDGE_SKIP_SUMMARY" => "1" }
-    system(env, "bundle", "exec", "rake", "test:integration", chdir: @root) || false
+    ProcessTree.run(env, "bundle", "exec", "rake", "test:integration", chdir: @root, in: File::NULL)
   end
 end

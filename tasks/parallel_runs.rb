@@ -4,6 +4,7 @@ require "etc"
 require "rbconfig"
 require "tmpdir"
 require "yaml"
+require_relative "process_tree"
 require_relative "test_tiers"
 
 # Runs a job's tests or builds in one process per CPU (issue 307,
@@ -23,6 +24,11 @@ require_relative "test_tiers"
 # builds each APP with fledge build, as many at once as the computer has
 # CPUs, each into OUT/ and the app's folder's name, a folder of its own;
 # with --only, only the APPs it lists.
+#
+# A run that an exception ends, such as the Interrupt of Ctrl-C or the
+# SignalException of SIGTERM, ends every process it started and what they
+# started (tasks/process_tree.rb) before the exception goes on, so a
+# stopped run leaves nothing running. SIGKILL gives it no such chance.
 class ParallelRuns
   # One process: its name, for the log, and its command, an array that
   # no shell reads.
@@ -115,11 +121,16 @@ class ParallelRuns
 
   # +out+ answers puts, for each process's output and the summary;
   # +runner+ runs a command and answers its combined output and whether
-  # it passed.
-  def initialize(processes: Etc.nprocessors, out: $stdout, runner: method(:capture))
+  # it passed. With +grouped+, each output follows a line that opens a
+  # group of a CI log (GitHub Actions' ::group::), which its log folds;
+  # without, a line that says what ran and how it ended, for a terminal.
+  def initialize(processes: Etc.nprocessors, out: $stdout, runner: method(:capture), grouped: true)
     @processes = processes
     @out = out
     @runner = runner
+    @grouped = grouped
+    @lock = Mutex.new
+    @started = []
   end
 
   # Runs +jobs+, at most this many at once, printing each one's output
@@ -128,20 +139,29 @@ class ParallelRuns
     queue = Queue.new
     jobs.each { |job| queue << job }
     queue.close
-    lock = Mutex.new
     results = {}
-    Array.new([@processes, jobs.size].min) do
+    threads = Array.new([@processes, jobs.size].min) do
       Thread.new do
         while (job = queue.pop)
-          result = time(job)
-          lock.synchronize do
-            report(result)
-            results[job] = result
-          end
+          finish(job, results)
         end
       end
-    end.each(&:join)
+    end
+    wait(threads)
     jobs.map { |job| results.fetch(job) }
+  end
+
+  # Runs each of +lanes+, an array of jobs, in a thread of its own, the
+  # jobs of a lane one after another, so that a job that fails leaves the
+  # rest of its lane and every other lane to run. Prints each job's output
+  # when it ends; returns the results, lane after lane.
+  def run_lanes(lanes)
+    results = {}
+    threads = lanes.map do |jobs|
+      Thread.new { jobs.each { |job| finish(job, results) } }
+    end
+    wait(threads)
+    lanes.flatten(1).map { |job| results.fetch(job) }
   end
 
   # Whether every one of +results+ passed, saying which did not.
@@ -151,6 +171,27 @@ class ParallelRuns
     failed.empty?
   end
 
+  private def finish(job, results)
+    result = time(job)
+    @lock.synchronize do
+      report(result)
+      results[job] = result
+    end
+  end
+
+  # Waits for +threads+; whatever ends the wait, ends the processes still
+  # running and the threads that wait for them.
+  private def wait(threads)
+    threads.each(&:join)
+  ensure
+    stop(threads)
+  end
+
+  private def stop(threads)
+    ProcessTree.stop(@lock.synchronize { @started.dup })
+    threads.each(&:kill)
+  end
+
   private def time(job)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     output, passed = @runner.call(job.command)
@@ -158,18 +199,36 @@ class ParallelRuns
   end
 
   private def report(result)
-    @out.puts "::group::#{result.job.name}: #{result.passed ? 'passed' : 'FAILED'} in #{result.seconds.round}s"
+    seconds = "#{result.passed ? 'passed' : 'FAILED'} in #{result.seconds.round}s"
+    @out.puts(@grouped ? "::group::#{result.job.name}: #{seconds}" : "== #{result.job.name}: #{seconds}")
     @out.puts result.output
-    @out.puts "::endgroup::"
+    @out.puts "::endgroup::" if @grouped
   end
 
+  # The output and whether the command passed; a command that can't start
+  # fails with the reason as its output, so that one missing tool fails its
+  # own job and no other.
   private def capture(command)
     Dir.mktmpdir("parallel-run") do |dir|
       log = File.join(dir, "output.txt")
-      pid = Process.spawn(*command, %i[out err] => [log, "w"])
-      _, status = Process.wait2(pid)
-      [File.read(log, mode: "rb").force_encoding(Encoding::UTF_8).scrub, status.success?]
+      passed = start(command, log)
+      [File.read(log, mode: "rb").force_encoding(Encoding::UTF_8).scrub, passed]
     end
+  end
+
+  private def start(command, log)
+    pid = ProcessTree.spawn(*command, %i[out err] => [log, "w"], :in => File::NULL)
+    @lock.synchronize { @started << pid }
+    begin
+      Process.wait2(pid).last.success?
+    rescue Errno::ECHILD
+      false
+    ensure
+      @lock.synchronize { @started.delete(pid) }
+    end
+  rescue SystemCallError => e
+    File.write(log, "#{command.first}: #{e.message}\n")
+    false
   end
 end
 

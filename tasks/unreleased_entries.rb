@@ -33,7 +33,7 @@ class UnreleasedEntries
     (@changelog[SECTION, 1] || "").lines(chomp: true).filter_map do |line|
       case line
       when /\A### (.+)/ then (heading = $1.strip) && nil
-      when /\A[-*+] (.+)/ then Entry.new(heading:, line: $1)
+      when /\A[-*+]\s+(\S.*)/ then Entry.new(heading:, line: $1)
       end
     end
   end

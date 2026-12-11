@@ -27,6 +27,14 @@ class UnreleasedEntriesTest < Minitest::Test
     assert_equal [true, false, true], entries("### Added\n\n- **Breaking:** One.\n- Two.\n\n### Removed\n\n- Three.\n").to_a.map(&:breaking?)
   end
 
+  # Markdown takes spaces and tabs between a list's mark and its text.
+  def test_the_spaces_after_an_entrys_dash_change_nothing
+    spaced = entries("### Changed\n\n-  **Breaking:** One.\n-\t**Breaking:** Two.\n-    Three.\n")
+
+    assert_equal [true, true, false], spaced.to_a.map(&:breaking?)
+    assert_empty spaced.since(entries("### Changed\n\n- **Breaking:** One.\n- **Breaking:** Two.\n- Three.\n"))
+  end
+
   def test_the_new_entries_are_those_the_earlier_changelog_lacks
     earlier = entries("### Added\n\n- One.\n")
 

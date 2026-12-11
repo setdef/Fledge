@@ -22,9 +22,8 @@ require_relative "parity/windowed"
 # very Ruby the runtime was made from (its own bin/ruby, unpacked from
 # the runtime's archive, without Fledge's RubyGems defaults), as
 # ruby main.rb from the app's folder. Then it does the same for a
-# gem-shaped app: test/fixtures/my_cool_app (on ARM64 Windows, where CI
-# builds it no native gem, the same app without one) with the probe as
-# its exe/my_cool_app, built with its locked gems, against bundle exec ruby
+# gem-shaped app: test/fixtures/my_cool_app with the probe as its
+# exe/my_cool_app, built with its locked gems, against bundle exec ruby
 # exe/my_cool_app on the same Ruby, with the bundle installed there as
 # its developer would install it (bundle install, into GEM_HOME); and
 # again for test/fixtures/bundled_with, whose Gemfile.lock names a

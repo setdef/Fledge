@@ -189,7 +189,7 @@ class ConfigTest < Minitest::Test
       "long-description 1\n" => /: long-description takes a string/,
       "license-file \"../LICENSE\"\n" => %r{\Afledge\.kdl: license-file must name a file in the project, with / between folders, such as license-file "LICENSE\.txt", not "\.\./LICENSE"\z},
       "linux {\n    deb-changelog \"/CHANGELOG\"\n}\n" => %r{\Afledge\.kdl: linux: deb-changelog must name a file in the project, with / between folders, such as deb-changelog "CHANGELOG\.md", not "/CHANGELOG"\z},
-      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
+      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, deb-changelog, and copyleft-runtime\z/,
       "macos \"42\"\n" => /\Afledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ build "42" \}\z/,
       "macos x=1\n" => /\Afledge\.kdl: macos takes no property x=\z/,
       "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl: macos: bulid is not a node macos takes; it takes build and carried-libraries\z/,
@@ -209,7 +209,7 @@ class ConfigTest < Minitest::Test
       "kind windowed\ninstallers msix\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "kind windowed\ninstallers msix\nwindows {\n}\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "windows \"CN=Example\"\n" => /\Afledge\.kdl: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
-      "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl: windows: publisher is not a node windows takes; it takes visual-c-runtime and msix\z/,
+      "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl: windows: publisher is not a node windows takes; it takes visual-c-runtime, msix, and copyleft-runtime\z/,
       "windows {\n    visual-c-runtime #true\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime takes a string, such as visual-c-runtime central, not #true\z/,
       "windows {\n    visual-c-runtime app\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime must be local, to copy Microsoft's Visual C\+\+ runtime from this computer into the app, or central, for computers that have the Visual C\+\+ Redistributable, not "app"\z/,
       "windows {\n    msix allow-unsigned=\"no thanks\"\n}\n" => /\Afledge\.kdl: windows: msix allow-unsigned= takes #true or #false, such as allow-unsigned=#true, not "no thanks"\z/,
@@ -414,18 +414,41 @@ class ConfigTest < Minitest::Test
     assert_equal [], Fledge::Config.none.system_libraries("linux")
   end
 
-  # ADR 108: a project chooses each platform's copyleft runtime once for
-  # Linux and once for Windows, and every other system has none.
+  # ADR 108: a project chooses its copyleft runtimes once for Linux and
+  # once for Windows, and every other system has none. #false means what
+  # leaving the node out does.
   def test_a_project_chooses_the_copyleft_runtime_for_linux_and_windows_alone
-    linux = Fledge::Config::Linux.new(system_libraries: [], system_typelibs: [], deb_depends: [], deb_changelog: nil, copyleft_runtime: true)
-    windows = Fledge::Config::Windows.new(msix_name: nil, msix_publisher: nil, msix_allow_unsigned: true, msix_dependencies: [],
-      visual_c_runtime: nil, copyleft_runtime: true)
-    none = Fledge::Config.none
+    chosen = -> (text) { load(text).then { |config| %w[linux windows darwin].map { |os| config.copyleft_runtime?(os) } } }
 
-    assert_equal [true, false, false], %w[linux windows darwin].map { |os| none.with(linux:).copyleft_runtime?(os) }
-    assert_equal [false, true, false], %w[linux windows darwin].map { |os| none.with(windows:).copyleft_runtime?(os) }
-    assert_equal [false, false], [none.copyleft_runtime?("linux"), none.copyleft_runtime?("windows")]
-    refute load("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\nwindows {\n}\n").then { |config| config.copyleft_runtime?("linux") || config.copyleft_runtime?("windows") }
+    assert_equal [true, false, false], chosen.call("linux {\n    copyleft-runtime #true\n}\n")
+    assert_equal [false, true, false], chosen.call("windows {\n    copyleft-runtime #true\n}\n")
+    assert_equal [false, false, false], chosen.call("linux {\n    copyleft-runtime #false\n}\nwindows {\n    copyleft-runtime #false\n}\n")
+    assert_equal [false, false, false], chosen.call("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\nwindows {\n}\n")
+    assert_equal [false, false, false], chosen.call(nil)
+  end
+
+  # A node written where no system takes it is refused whatever its value,
+  # and told from a misspelled one.
+  def test_refuses_a_copyleft_runtime_where_no_system_takes_it
+    %w[#true #false 1].each do |value|
+      assert_refusals({
+        "copyleft-runtime #{value}\n" =>
+          /\Afledge\.kdl: copyleft-runtime is chosen for each system; write it in that system's braces, such as linux \{ copyleft-runtime #true \}\z/,
+        "macos {\n    copyleft-runtime #{value}\n}\n" =>
+          /\Afledge\.kdl: macos: copyleft-runtime has no place here, since macOS has no copyleft runtime; leave it out\z/,
+        "ios {\n    copyleft-runtime #{value}\n}\n" => /\Afledge\.kdl: ios: copyleft-runtime has no place here, since iOS has no copyleft runtime; leave it out\z/,
+        "android {\n    copyleft-runtime #{value}\n}\n" =>
+          /\Afledge\.kdl: android: copyleft-runtime has no place here, since Android has no copyleft runtime; leave it out\z/,
+      })
+    end
+  end
+
+  def test_refuses_a_copyleft_runtime_that_is_not_true_or_false
+    assert_refusals({
+      "linux {\n    copyleft-runtime lgpl\n}\n" =>
+        /\Afledge\.kdl: linux: copyleft-runtime takes #true or #false, such as copyleft-runtime #true, not "lgpl"\z/,
+      "windows {\n    copyleft-runtime #true\n    copyleft-runtime #false\n}\n" => /\Afledge\.kdl: windows: copyleft-runtime is given twice, and takes one value\z/,
+    })
   end
 
   # The relationships a .deb's Depends gains for what the app's Ruby
@@ -488,7 +511,7 @@ class ConfigTest < Minitest::Test
   def test_refuses_a_system_library_that_is_not_a_librarys_name
     assert_refusals(
       "linux \"libpng16.so.16\"\n" => /\Afledge\.kdl: linux takes no value; write its nodes in braces, such as linux \{ system-libraries "libgtk-3\.so\.0" \}\z/,
-      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
+      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, deb-changelog, and copyleft-runtime\z/,
       "linux {\n    system-libraries 3\n}\n" => /\Afledge\.kdl: linux: system-libraries takes strings/,
       "linux {\n    system-libraries \"/usr/lib/libpng16.so.16\"\n}\n" =>
         %r{\Afledge\.kdl: linux: system-libraries has "/usr/lib/libpng16\.so\.16", which is not a library's name as compiled files give it, with no folder; write them as system-libraries "libgtk-3\.so\.0"\z},

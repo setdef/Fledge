@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `fledge.kdl`'s `copyleft-runtime` in the `linux` and `windows` nodes, `#false` by default: `#true` builds every app for that system on its platform's copyleft runtime, and fledge names the runtime's copyleft components and their licenses on standard error. `x86_64-linux` and `aarch64-linux` have a copyleft runtime, which holds the same components as their default one; on musl Linux and Windows, which have none, a build with `#true` fails. See [Copyleft runtimes](docs/reference/fledge-kdl.md#copyleft-runtimes).
+
 ### Changed
 
 - The runtimes for every platform carry Ruby 4.1.0-preview2, built from its release, in place of a snapshot of Ruby's master. An app's `RUBY_DESCRIPTION` names `4.1.0preview2`, and RubyGems and Bundler read its version as `4.1.0.preview2` where they read `4.1.0.dev`. Later previews, release candidates, and releases of Ruby 4.1 reach the runtimes as Fledge's pins move to them.

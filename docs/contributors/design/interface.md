@@ -107,10 +107,24 @@ Revisit when a `kdl` release takes `bigdecimal` 4, which Ruby 4.1 has compiled a
 
 A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is refused, naming the file and the reference: a build that ignored it would quietly lose the app's name, identifier, and installers, and one that read it would keep a second format to test and document for good. The file still marks a folder as a project's root (`App::MARKERS`), so that a lone script's `fledge.yml` is refused too, not passed over for a folder further up.
 
-A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Two kinds of accessor shape how other parts read it:
+A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Three kinds of accessor shape how other parts read it:
 
 - **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`, `carried_libraries(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
+- **`copyleft_runtime?(os)`** answers for the platform's system too, so that the build, the `fledge.cfg` it writes, and `--from` all ask one question, and no part looks for the node.
 - **`for_program`** narrows a project's `Config` to one listed program, with that program's identity in the top-level places, for a build of that program alone.
+
+### Why copyleft-runtime is a node of each system
+
+`copyleft-runtime` ([Copyleft runtimes](../../reference/fledge-kdl.md#copyleft-runtimes)) is the only way to choose a platform's copyleft runtime (ADR 108). The options weighed in #270, and why each other one lost:
+
+- **A boolean node in `linux` and one in `windows`,** chosen.
+- **A flag of `fledge build`:** a flag is for one run, and a CI job that forgot it would build an app on another runtime. A node and a flag would be two spellings to maintain, and a flag can be added later without breaking a project.
+- **An environment variable:** it varies with the computer and not with the project, and an older Fledge would ignore it, where it refuses a node it doesn't know.
+- **One top-level node:** a project that accepts a license for its Linux app would accept others for its Windows app too.
+- **One node for each component:** CI builds one copyleft runtime for a platform, whole.
+- **A choice of `copyleft` or `permissive`:** every runtime holds Mozilla's CA bundle, under the MPL-2.0, so neither word would be true of the default one.
+
+`Config::CopyleftRuntime` refuses the node at the top level and for a system with no copyleft runtime before `Nodes#known` sees it, so that the message says why, where an unknown node's would read as a misspelling. A platform of `linux` or `windows` that has no copyleft runtime is `Runtimes`' to refuse, since which platforms have one is a fact of the release and not of the file. The line that names the components reads them from the runtime's SBOM (`Sbom`), and `lib/` has no list of its own.
 
 ## Resolving a project
 

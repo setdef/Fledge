@@ -40,7 +40,8 @@ The new app has the engine's runtime, gems, `Gemfile`, and lockfile, the new pro
 
 - no `Gemfile`, `gems.rb`, or gemspec;
 - no file at a path the old app takes from its project, such as its `Gemfile.lock` or a gem it carries from a folder;
-- no `program` nodes, and no `system-libraries`, `carried-libraries`, `visual-c-runtime`, `ios`, or `android` in its `fledge.kdl`, since each changes the runtime or the gems.
+- no `program` nodes, and no `system-libraries`, `carried-libraries`, `visual-c-runtime`, `ios`, or `android` in its `fledge.kdl`, since each changes the runtime or the gems;
+- the same choice of [copyleft runtime](../reference/fledge-kdl.md#copyleft-runtimes) as the old app's project made: `copyleft-runtime #true` in the system's node for an app built on one, and nothing or `#false` for any other.
 
 The old app must have been built by this same version of Fledge, for this platform. fledge refuses one built by another version, or for another platform, and says so.
 

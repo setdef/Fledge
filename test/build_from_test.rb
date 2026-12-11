@@ -217,6 +217,7 @@ class BuildFromTest < Minitest::Test
       "program \"main.rb\"\n" => "program nodes",
       "linux {\n    system-libraries \"libz.so.1\"\n}\n" => "system-libraries",
       "windows {\n    visual-c-runtime central\n}\n" => "visual-c-runtime",
+      "linux {\n    copyleft-runtime #true\n}\n" => "copyleft-runtime",
       "macos {\n    carried-libraries \"libSDL3.0.dylib\"\n}\n" => "carried-libraries",
     }.each do |config, key|
       FileUtils.rm_rf(File.join(@dir, "game"))
@@ -256,6 +257,25 @@ class BuildFromTest < Minitest::Test
     error = assert_raises(Fledge::Error) { built.adopt(choosing) }
     assert_equal "#{File.join(@dir, 'game', 'fledge.kdl')} has copyleft-runtime, which changes the runtime or the gems, and --from keeps " \
       "#{built_player}'s. Build this project with fledge build.", error.message
+  end
+
+  # An app built from one on the copyleft runtime keeps that runtime when
+  # its project chooses it, and the developer is told what it holds.
+  def test_a_project_that_chooses_the_copyleft_runtime_is_built_from_an_app_on_it
+    from = built_player
+    config = File.join(from, "fledge.cfg")
+    File.write(config, File.read(config).sub("\n", "\n# Built on its platform's copyleft runtime.\n"))
+    FileUtils.mkdir_p(File.join(from, "notices"))
+    File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom("libxcrypt, which backs" => "LGPL-2.1-or-later").content)
+    game("linux {\n    copyleft-runtime #true\n}\n")
+
+    out, err, status = build("--from", from, "game")
+
+    assert_equal [0, "dist/Game-x86_64-linux.tar.gz\n"], [status, out]
+    assert_equal "Building on x86_64-linux's copyleft runtime, with libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder\n", err
+    built = File.join(@dir, "dist", "Game-x86_64-linux")
+    assert_path_exists File.join(built, "notices", "sbom.spdx.json")
+    assert_includes File.readlines(File.join(built, "fledge.cfg"), chomp: true), "# Built on its platform's copyleft runtime."
   end
 
   # The bill of materials of the runtime a new app keeps is the old

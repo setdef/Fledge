@@ -348,6 +348,11 @@
 #                          changelog, a file in ROOT, which a .deb
 #                          installs as /usr/share/doc/PACKAGE/
 #                          changelog.gz, compressed with gzip -n -9.
+#                          And copyleft-runtime, #true to build on each
+#                          Linux platform's copyleft runtime, whose
+#                          copyleft components the build names; only
+#                          glibc's platforms have one, and on another
+#                          the build fails (default: #false).
 #                          Other builds ignore it.
 #                        macos: in braces, build, the build number
 #                          a windowed app's Info.plist gives as
@@ -395,7 +400,10 @@
 #                          it is missing, and an MSIX package depends
 #                          on Microsoft's runtime package instead
 #                          (default: neither, and such a gem is
-#                          refused). Other builds ignore it.
+#                          refused). And copyleft-runtime, as in linux;
+#                          no Windows platform has a copyleft runtime,
+#                          so with #true the build fails. Other builds
+#                          ignore it.
 #                        file-association: one kind of document a
 #                          windowed app opens: what a person calls the
 #                          documents, such as "Cool note", with role=

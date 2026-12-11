@@ -259,6 +259,8 @@ class LicensingPage
       It states facts and cites the sections of each license they come from. It is not legal advice, and it makes no claim about what any license requires of you in your situation: ask your own lawyer.
 
       Each app carries the same facts in `notices/NOTICES.txt` (every component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). Each [release](#{RELEASES}) publishes both for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
+
+      On a platform with a [copyleft runtime](fledge-kdl.md#copyleft-runtimes), which a project chooses with `copyleft-runtime #true`, that runtime and the default one hold the same components, the ones the platform's section lists, and the copyleft runtime's files in the release have `-copyleft` after the platform's name.
     HEADER
   end
 

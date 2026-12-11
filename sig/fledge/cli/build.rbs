@@ -26,6 +26,8 @@ module Fledge
 
       private def build_from: (App app, BuiltApp from, Platform platform, String out, Signing::signer? signing) -> void
 
+      private def name_copyleft: (App app, Platform platform, RuntimeContents | BuiltApp holder) -> void
+
       private def written: (Assembly assembly, String out) -> void
 
       private def out_dir: (App app, String out) -> String

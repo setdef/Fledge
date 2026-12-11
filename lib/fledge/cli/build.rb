@@ -168,6 +168,7 @@ module Fledge
           gems = gems_for(app, runtimes, work)
           runtime = runtimes.archive(platform)
           contents = same_ruby(RuntimeContents.read(runtime), platform)
+          name_copyleft(app, platform, contents)
           files = gems ? gems.for(platform, runtime: contents) : [] # : Array[Entry]
           gems&.carried_libraries&.each { |name, source| @err.puts "Carrying #{name} from #{source}" }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
@@ -180,8 +181,21 @@ module Fledge
       # Builds +app+ from the built app +from+: with its runtime
       # and gems, downloading, installing, and compiling nothing.
       private def build_from(app, from, platform, out, signing)
+        name_copyleft(app, platform, from)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir(app, out), files: from.files, signing:, from:, bundler: from.bundler,
           visual_c_runtime: from.visual_c_runtime, log: @err), out)
+      end
+
+      # Says, for an +app+ that builds on +platform+'s copyleft runtime,
+      # which copyleft components the app gets with it and under which
+      # licenses, since what those ask falls on whoever ships the app. The
+      # +holder+ of the runtime, its RuntimeContents or a BuiltApp, is
+      # asked for its bill of materials only then.
+      private def name_copyleft(app, platform, holder)
+        return unless app.config.copyleft_runtime?(platform.os)
+
+        @err.puts "Building on #{platform}'s copyleft runtime, with #{Config::Node.sentence(holder.sbom.copyleft.map(&:to_s))}, " \
+          "whose licenses and sources are in the app's notices folder"
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum

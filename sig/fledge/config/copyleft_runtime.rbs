@@ -1,0 +1,13 @@
+module Fledge
+  class Config
+    module CopyleftRuntime
+      NODE: String
+      EXAMPLE: String
+      WITHOUT: Hash[String, String]
+
+      def self.chosen?: (Config::Nodes nodes) -> bool
+
+      def self.refuse_misplaced: (Config::Nodes nodes) -> void
+    end
+  end
+end

@@ -320,7 +320,8 @@ module Fledge
     private def lacking(platform)
       return "runtime for #{platform} to download" unless @copyleft
 
-      "copyleft runtime for #{platform} to download, and builds on no other runtime in its place"
+      "copyleft runtime for #{platform} to download, and builds on no other runtime in its place. " \
+        "To build on its default runtime, take copyleft-runtime out of fledge.kdl"
     end
 
     # Each file of this version's release, to its SHA-256: from +sums+

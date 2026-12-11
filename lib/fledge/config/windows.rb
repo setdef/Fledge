@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
+require_relative "copyleft_runtime"
 
 module Fledge
   class Config
@@ -47,7 +48,8 @@ module Fledge
     # decides what to do without it.
     #
     # This class reads the node's braces: its +visual-c-runtime+, one of
-    # VISUAL_C_RUNTIME, and its +msix+ node, with its <tt>name=</tt>,
+    # VISUAL_C_RUNTIME, its +copyleft-runtime+ (Config::CopyleftRuntime),
+    # and its +msix+ node, with its <tt>name=</tt>,
     # three to fifty letters, digits, periods, and hyphens, its
     # <tt>publisher=</tt>, its <tt>allow-unsigned=</tt>, which is
     # <tt>#true</tt> unless the package is signed after the build or by
@@ -119,7 +121,7 @@ module Fledge
       end
 
       # The nodes the node's braces may hold.
-      NODES = %w[visual-c-runtime msix].freeze
+      NODES = %w[visual-c-runtime msix copyleft-runtime].freeze
 
       # The properties of the +msix+ node.
       MSIX_PROPERTIES = %w[name publisher allow-unsigned].freeze
@@ -195,7 +197,7 @@ module Fledge
         nodes = node.only(children: NODES).block("windows { visual-c-runtime central }")
         msix = package_node(nodes.one("msix"))
         new(msix_name: package_name(msix), msix_publisher: package_publisher(msix), msix_allow_unsigned: allow_unsigned(msix),
-          msix_dependencies: dependencies(msix), visual_c_runtime: runtime(nodes.one("visual-c-runtime")))
+          msix_dependencies: dependencies(msix), visual_c_runtime: runtime(nodes.one("visual-c-runtime")), copyleft_runtime: CopyleftRuntime.chosen?(nodes))
       end
 
       # The +msix+ +node+, once it has no value, no property but

@@ -304,9 +304,19 @@ document {
                     pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
                 }
             }
+            node copyleft-runtime description="Whether every build for Linux builds on its platform's copyleft runtime" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type boolean
+                    tag { pattern "(?!)"; }
+                }
+            }
         }
     }
-    node windows description="The package identity of an MSIX package, and how the app comes by the Visual C++ runtime" {
+    node windows description="The package identity of an MSIX package, how the app comes by the Visual C++ runtime, and which runtime it builds on" {
         max 1
         tag { pattern "(?!)"; }
         children {
@@ -319,6 +329,16 @@ document {
                     type string
                     tag { pattern "(?!)"; }
                     enum local central
+                }
+            }
+            node copyleft-runtime description="Whether every build for Windows builds on its platform's copyleft runtime" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type boolean
+                    tag { pattern "(?!)"; }
                 }
             }
             node msix description="The package identity an msix installer needs" {

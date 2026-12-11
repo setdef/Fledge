@@ -40,6 +40,60 @@ class BuildCommandTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux")
   end
 
+  # A copy of +platform+'s fake runtime under its copyleft runtime's name,
+  # holding a bill of materials of +licenses+.
+  def copyleft_runtime(platform, licenses)
+    Dir.mktmpdir do |dir|
+      written = FakeRuntime.write(dir, platform, extra: [FakeRuntime.sbom(licenses)])
+      FileUtils.cp(written, File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: true)))
+    end
+  end
+
+  # ADR 108: the choice is the project's, and every build for the system
+  # takes the platform's copyleft runtime, says what it holds on standard
+  # error, and prints what any build does on standard output.
+  def test_a_project_that_chooses_the_copyleft_runtime_builds_on_it_and_is_told_what_it_holds
+    %w[x86_64-linux aarch64-linux].each do |name|
+      copyleft_runtime(Fledge::Platform.find(name), "zlib" => "Zlib", "libfuse, which mounts" => "LGPL-2.1-only", "libxcrypt, which backs" => "LGPL-2.1-or-later")
+      File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #true\n}\n")
+
+      out, err, status = build("hello", host: Gem::Platform.new(name))
+
+      assert_equal [0, "dist/Hello-#{name}.tar.gz\n"], [status, out]
+      assert_equal "Building on #{name}'s copyleft runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
+        "whose licenses and sources are in the app's notices folder\n", err
+      folder = File.join(@dir, "dist/Hello-#{name}")
+      assert_path_exists File.join(folder, "notices/sbom.spdx.json"), "the app holds the copyleft runtime's files"
+      assert_includes File.readlines(File.join(folder, "fledge.cfg"), chomp: true), "# Built on its platform's copyleft runtime."
+    end
+  end
+
+  def test_a_project_that_declines_the_copyleft_runtime_builds_on_the_default_one_without_a_word
+    copyleft_runtime(Fledge::Platform.find("x86_64-linux"), "libxcrypt" => "LGPL-2.1-or-later")
+    File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #false\n}\nwindows {\n    copyleft-runtime #true\n}\n")
+
+    out, err, status = build("hello")
+
+    assert_equal [0, "", "dist/Hello-x86_64-linux.tar.gz\n"], [status, err, out]
+    refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the copyleft fake runtime holds notices"
+  end
+
+  # musl Linux and Windows have no copyleft runtime in every release, and
+  # a build never falls back to the default one.
+  def test_a_platform_with_no_copyleft_runtime_fails_and_writes_nothing
+    { "x86_64-linux-musl" => "linux", "x64-mingw-ucrt" => "windows" }.each do |name, node|
+      File.write(File.join(@app, "fledge.kdl"), "#{node} {\n    copyleft-runtime #true\n}\n")
+
+      out, err, status = build("hello", host: Gem::Platform.new(name), env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") })
+
+      file = Fledge::Runtimes.file_name(Fledge::Platform.find(name), copyleft: true)
+      message = "fledge build: The v#{Fledge::VERSION} release's SHA256SUMS lists no #{file}, so Fledge #{Fledge::VERSION} has no copyleft runtime for #{name} " \
+        "to download, and builds on no other runtime in its place. To build on its default runtime, take copyleft-runtime out of fledge.kdl.\n"
+      assert_equal [1, "", message], [status, out, err]
+      refute_path_exists File.join(@dir, "dist")
+    end
+  end
+
   # The runtime carries the newest patch of its Ruby minor, which is
   # Fledge's to move.
   def test_a_build_on_another_patch_of_the_runtimes_ruby_builds

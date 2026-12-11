@@ -2,6 +2,8 @@
 
 An app's Ruby behaves as it does under `ruby main.rb`, or `bundle exec` for a project with a `Gemfile`: the same requires, globals, `ENV`, standard library, and gems. This page lists every difference your program's code can observe, on each platform, with what it sees, where it holds, and what to do about it. Each comes from what the app needs on the computer of the person who runs it, from the build of Ruby a runtime is made from, or from what a phone forbids. Any difference this page doesn't list is a bug in Fledge: report it on [the Fledge forum](https://forum.setdef.com/c/fledge), with the code that shows it.
 
+An app built on its platform's [copyleft runtime](fledge-kdl.md#copyleft-runtimes) has the same differences as one built on the default runtime, and no others.
+
 "`ruby main.rb`" here means your program run from your project's folder, by the Ruby you build with, in a terminal with a UTF-8 locale. The examples use the app `greet` from [the tutorial](../tutorial.md), built on x86-64 Linux into `dist/greet-x86_64-linux`.
 
 ## Summary

@@ -281,6 +281,7 @@ module Fledge
     end
 
     private_class_method def self.from(nodes, path) # :nodoc:
+      CopyleftRuntime.refuse_misplaced(nodes)
       nodes.known(NODES)
       programs = programs(nodes, path)
       kind = text(nodes, "kind", "kind windowed") { |value, node| kind(value, node) }
@@ -437,8 +438,9 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Config.none.copyleft_runtime?("linux")  # => false
-    #   Fledge::Config.none.copyleft_runtime?("darwin") # => false
+    #   # fledge.kdl: linux { copyleft-runtime #true }
+    #   config.copyleft_runtime?("linux")   # => true
+    #   config.copyleft_runtime?("windows") # => false
     #--
     # SPDX-SnippetEnd
     #++
@@ -609,6 +611,7 @@ module Fledge
   end
 end
 
+require_relative "config/copyleft_runtime"
 require_relative "config/document"
 require_relative "config/file_association"
 require_relative "config/linux"

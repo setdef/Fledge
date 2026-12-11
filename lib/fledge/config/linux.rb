@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
+require_relative "copyleft_runtime"
 
 module Fledge
   class Config
@@ -43,8 +44,9 @@ module Fledge
     # <tt>libgtk-3.so.0</tt>), its +system-typelibs+, each a
     # namespace and its version as libgirepository names a typelib
     # (such as <tt>Gtk-4.0</tt>), its +deb-depends+, each a package
-    # and, if it has them, its version and alternatives, once each, and
-    # its +deb-changelog+, a file in the project.
+    # and, if it has them, its version and alternatives, once each, its
+    # +deb-changelog+, a file in the project, and its +copyleft-runtime+
+    # (Config::CopyleftRuntime).
     #
     # Use it through Fledge::Config#linux.
     #
@@ -96,7 +98,7 @@ module Fledge
       end
 
       # The nodes the node's braces may hold.
-      NODES = %w[system-libraries system-typelibs deb-depends deb-changelog].freeze
+      NODES = %w[system-libraries system-typelibs deb-depends deb-changelog copyleft-runtime].freeze
 
       # How a +deb-changelog+ node is written.
       CHANGELOG = 'deb-changelog "CHANGELOG.md"'
@@ -164,7 +166,8 @@ module Fledge
           system_typelibs: nodes.matching("system-typelibs", TYPELIB, 'system-typelibs "Gtk-4.0"',
             "a namespace and its version, as its typelib file is named less .typelib") || [],
           deb_depends: dependencies(nodes),
-          deb_changelog: changelog && Config.file(changelog.text(CHANGELOG), changelog, CHANGELOG)
+          deb_changelog: changelog && Config.file(changelog.text(CHANGELOG), changelog, CHANGELOG),
+          copyleft_runtime: CopyleftRuntime.chosen?(nodes)
         )
       end
 

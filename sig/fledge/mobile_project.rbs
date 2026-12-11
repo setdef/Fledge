@@ -36,6 +36,8 @@ module Fledge
 
     private def fill: (String path) -> void
 
+    private def place_icon: (String png, String path, String project) -> void
+
     private def identifier: () -> String
 
     private def platform_title: () -> String

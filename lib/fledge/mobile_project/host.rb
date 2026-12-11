@@ -83,9 +83,11 @@ module Fledge
         [folder]
       end
 
-      # Whether the host has the file +path+, relative to its folder.
+      # Whether the host has a file, folder, or link at +path+, relative to
+      # its folder.
       def holds?(path)
-        File.file?(File.join(folder, path))
+        full = File.join(folder, path)
+        File.symlink?(full) || File.exist?(full)
       end
 
       # Raises Fledge::Error when the host is not a folder, or a link leads
@@ -104,12 +106,14 @@ module Fledge
       end
 
       # Copies the host's files over +project+, the folder of the project
-      # Fledge wrote: each replaces Fledge's file at its path, or joins the
-      # project. Returns the paths of the files it replaced, in order.
+      # Fledge wrote: each file, folder, or link replaces whatever Fledge has
+      # at its path, whatever either is, or joins the project; a folder
+      # over a folder of Fledge's adds to it. Returns the paths of what it
+      # replaced, in order.
       def place(project)
-        replaced = files.select { |path| File.exist?(File.join(project, path)) }
-        FileUtils.cp_r(File.join(folder, "."), project)
-        replaced
+        replaced = [] # : Array[String]
+        lay(folder, project, "", replaced)
+        replaced.sort
       end
 
       # The folder the host's is in, and what a message calls it.
@@ -125,9 +129,27 @@ module Fledge
         File.directory?(folder) && File.realpath(folder).start_with?(File.join(File.realpath(root), ""))
       end
 
-      # The host's files, by path relative to its folder.
-      private def files
-        Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).select { |path| holds?(path) }.sort
+      # Copies what is in +from+ into +onto+, which is at +relative+ in the
+      # project, and adds to +replaced+ the path of each thing of Fledge's
+      # that one of them took the place of. A link is copied as a link, and
+      # nothing is written through one of Fledge's.
+      private def lay(from, onto, relative, replaced)
+        Dir.children(from).each do |name|
+          source = File.join(from, name)
+          target = File.join(onto, name)
+          path = relative.empty? ? name : File.join(relative, name)
+          descend = File.directory?(source) && !File.symlink?(source)
+          if File.symlink?(target) || (File.exist?(target) && !(descend && File.directory?(target)))
+            replaced << path
+            FileUtils.rm_rf(target)
+          end
+          if descend
+            FileUtils.mkdir_p(target)
+            lay(source, target, path, replaced)
+          else
+            FileUtils.copy_entry(source, target)
+          end
+        end
       end
     end
   end

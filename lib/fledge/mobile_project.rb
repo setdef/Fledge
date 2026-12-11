@@ -248,9 +248,27 @@ module Fledge
     # (#tokens). Raises KeyError for a token the template has and
     # the writer does not fill.
     private def fill(path)
+      return unless File.file?(path) && !File.symlink?(path)
+
       values = tokens
       text = File.read(path)
       File.write(path, text.gsub(TOKEN) { values.fetch(::Regexp.last_match(1).to_s) })
+    end
+
+    # Writes the app's icon, the file +png+, at +path+ in +project+, in
+    # place of whatever is there, never through a link. Raises
+    # Fledge::Error when a file or a link to nothing, which a host put in
+    # a folder of +path+, leaves no place for it.
+    private def place_icon(png, path, project)
+      target = File.join(project, path)
+      FileUtils.mkdir_p(File.dirname(target))
+      FileUtils.rm_rf(target)
+      FileUtils.cp(png, target)
+    rescue SystemCallError
+      parts = path.split("/")
+      blocking = (1..(parts.size)).map { |size| parts.first(size).join("/") }.find { |part| !File.directory?(File.join(project, part)) } || path
+      raise Error, "#{shown(blocking)} is in the way of the app's icon, which fledge writes to #{path}. Make it a folder fledge can write " \
+        "the icon into, or take it out of the host, or leave the icon out of #{Config::FILE}."
     end
 
     # The app's identifier, which each phone requires. Raises Fledge::Error

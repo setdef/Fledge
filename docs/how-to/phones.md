@@ -155,7 +155,7 @@ android {
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge copies the folder's files over the project it writes: each replaces fledge's file at the same path, or joins the project, and fledge prints which of its files each replaced. It fills its `@@NAME@@` marks in your copies of the files it fills in its template. The host folder stays out of the app's files.
+fledge copies what the folder holds over the project it writes: each file, folder, or link replaces what fledge has at the same path, or joins the project, and fledge prints which of its paths each replaced. It fills its `@@NAME@@` marks in your copies of the files it fills in its template. The host folder stays out of the app's files.
 
 fledge keeps its part of each project in a file it writes into every project: `fledge-spec.yml` on iOS, and `fledge.gradle` on Android. Don't copy fledge's part into your host's `project.yml` or `build.gradle`: include `fledge-spec.yml` in `project.yml`, or apply `fledge.gradle` in `build.gradle`, and add only what your host needs, so that your host keeps building when a later fledge changes its part. See [ios](../reference/fledge-kdl.md#ios) and [android](../reference/fledge-kdl.md#android) for what each file holds.
 

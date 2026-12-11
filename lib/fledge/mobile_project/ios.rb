@@ -288,7 +288,7 @@ module Fledge
         icon = @app.identity.icon
         return FileUtils.rm_rf(File.join(project, ASSETS)) unless icon
 
-        FileUtils.cp(icon.png(Icon::IOS, "ios"), File.join(project, ASSETS, "AppIcon.appiconset", "AppIcon.png"))
+        place_icon(icon.png(Icon::IOS, "ios"), "#{ASSETS}/AppIcon.appiconset/AppIcon.png", project)
       end
 
       # Raises Fledge::Error when +project+'s <tt>project.yml</tt>
@@ -307,10 +307,12 @@ module Fledge
 
       # The spec at +path+ in +project+, as YAML reads it, anchors and
       # aliases included, which XcodeGen reads too; or +nil+ for a file
-      # that isn't YAML, which XcodeGen then refuses with its own message.
+      # that isn't YAML or isn't a file, as a host's folder, or link to
+      # nothing, at +path+ isn't, which XcodeGen then refuses with its own
+      # message.
       private def load_spec(project, path)
         YAML.safe_load_file(File.join(project, path), aliases: true)
-      rescue Psych::SyntaxError
+      rescue Psych::SyntaxError, SystemCallError
         nil
       end
 

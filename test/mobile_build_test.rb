@@ -379,6 +379,116 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-android/fledge/app/host/android"), "the host is the project's, not the app's"
   end
 
+  # A host's file, folder, or link takes the place of Fledge's at its path
+  # whatever either of them is, and the build says what it replaced.
+  def test_a_hosts_file_folder_or_link_takes_the_place_of_whatever_fledge_has_at_its_path
+    return if Gem.win_platform?
+
+    root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\n")
+    host_files(root, "host/android", {
+"host-build.gradle" => "apply from: 'fledge.gradle'\n",
+"gradle.properties/kept" => "// a folder\n",
+"settings.gradle" => "// a file\n",
+"src/main" => "// a file in place of a folder\n",
+})
+    host = File.join(root, "host/android")
+    File.symlink("host-build.gradle", File.join(host, "build.gradle"))
+    File.symlink("src", File.join(host, "gradle"))
+    File.symlink("nowhere", File.join(host, "gradlew"))
+
+    out, err, status = build("android", root)
+
+    assert_equal [0, "dist/Hello-android\n"], [status, out], err
+    assert_equal "host/android replaces Fledge's build.gradle, gradle, gradle.properties, gradlew, settings.gradle, src/main\n", err
+    project = File.join(@dir, "dist/Hello-android")
+    assert_equal ["host-build.gradle", "src", "nowhere"], %w[build.gradle gradle gradlew].map { |path| File.readlink(File.join(project, path)) }
+    assert_equal "// a folder\n", File.read(File.join(project, "gradle.properties/kept"))
+    assert_equal ["// a file\n", "// a file in place of a folder\n"], %w[settings.gradle src/main].map { |path| File.read(File.join(project, path)) }
+    assert_path_exists File.join(project, "fledge/app/main.rb")
+  end
+
+  # The files Fledge reads of the host's after it lays the host over the
+  # project are its to refuse, naming the host's file, when they are not
+  # files.
+  def test_a_hosts_build_gradle_that_is_a_folder_or_a_link_to_nothing_is_refused
+    return if Gem.win_platform?
+
+    [-> (path) { FileUtils.mkdir_p(path) }, -> (path) { File.symlink("nowhere", path) }].each do |make|
+      root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\n")
+      FileUtils.mkdir_p(File.join(root, "host/android"))
+      make.call(File.join(root, "host/android/build.gradle"))
+
+      _, err, status = build("android", root)
+
+      assert_equal [
+        1,
+        "host/android replaces Fledge's build.gradle\nfledge android project: Hello can't ship for android:\nfledge android " \
+          "project:   host/android/build.gradle is not a file, and Gradle builds the project from the file build.gradle, which applies " \
+          "fledge.gradle.\n",
+], [status, err]
+      refute_path_exists File.join(@dir, "dist/Hello-android")
+      FileUtils.rm_rf(File.join(@dir, "hello"))
+    end
+  end
+
+  # Fledge writes the app's icon over what the host has at its path, and
+  # refuses a project whose host left it no folder to write it in.
+  def test_an_icon_replaces_the_hosts_file_at_its_path_and_a_hosts_file_in_its_folder_is_refused
+    return if Gem.win_platform?
+
+    root = script_app("identifier \"com.example.Hello\"\nicon \"icons/app\"\nandroid {\n    host \"host/android\"\n}\n",
+      icons: Fledge::Icon::ANDROID.values)
+    host_files(root, "host/android", { "src/main/res/mipmap-hdpi/ic_launcher.png/kept" => "a folder\n" })
+    assert_equal 0, build("android", root).last
+    assert_equal "PNG 72", read("dist/Hello-android/src/main/res/mipmap-hdpi/ic_launcher.png")
+
+    in_the_way = File.join(root, "host/android/src/main/res/mipmap-mdpi")
+    [-> { File.symlink("nowhere", in_the_way) }, -> { File.write(in_the_way, "a file\n") }].each do |make|
+      make.call
+      _, err, status = build("android", root)
+      assert_equal [
+        1,
+        "fledge android project: host/android/src/main/res/mipmap-mdpi is in the way of the app's icon, which fledge " \
+          "writes to src/main/res/mipmap-mdpi/ic_launcher.png. Make it a folder fledge can write the icon into, or take it out of the " \
+          "host, or leave the icon out of fledge.kdl.\n",
+], [status, err.lines.last(1).join]
+      File.delete(in_the_way)
+    end
+  end
+
+  # XcodeGen reads the host's project.yml, and refuses one that is not a
+  # file in its own words, which fledge prints.
+  def test_an_ios_hosts_project_yml_that_is_a_folder_or_a_link_to_nothing_is_refused_by_xcodegen
+    skip "this computer has no XcodeGen" unless xcodegen?
+    return if Gem.win_platform?
+
+    [-> (path) { FileUtils.mkdir_p(path) }, -> (path) { File.symlink("nowhere", path) }].each do |make|
+      root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
+      FileUtils.mkdir_p(File.join(root, "host/ios"))
+      make.call(File.join(root, "host/ios/project.yml"))
+
+      _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+      assert_equal 1, status
+      assert_match(%r{\Ahost/ios replaces Fledge's project.yml\nfledge ios project: xcodegen failed [^\n]*\nfledge ios project: (Parsing project spec failed|No project spec found)}, err)
+      FileUtils.rm_rf(File.join(@dir, "hello"))
+    end
+  end
+
+  def test_an_ios_hosts_file_where_the_icon_goes_is_refused
+    root = script_app("identifier \"com.example.Hello\"\nicon \"icons/app\"\nios {\n    host \"host/ios\"\n}\n", icons: [Fledge::Icon::IOS])
+    host_files(root, "host/ios", { "Host" => "a file\n" })
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal [
+      1,
+      "host/ios replaces Fledge's Host\nfledge ios project: host/ios/Host is in the way of the app's icon, which fledge writes " \
+        "to Host/Assets.xcassets/AppIcon.appiconset/AppIcon.png. Make it a folder fledge can write the icon into, or take it out of the " \
+        "host, or leave the icon out of fledge.kdl.\n",
+], [status, err]
+  end
+
   # Every app's Ruby runs on Android's main thread, whatever its kind, as
   # under ruby main.rb, and the activity shows nothing of its own.
   def test_every_android_apps_ruby_starts_on_the_main_thread_whatever_its_kind

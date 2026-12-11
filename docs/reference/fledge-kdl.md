@@ -407,7 +407,9 @@ ios {
 ```
 <!-- SPDX-SnippetEnd -->
 
-`host` is a folder in the project whose files fledge copies over the project it writes, before XcodeGen reads it. Each file replaces fledge's file at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, or joins the project. The folder is not part of the app's files.
+`host` is a folder in the project whose files fledge copies over the project it writes, before XcodeGen reads it. Each file, folder, or link replaces whatever fledge has at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, whether fledge has a file, a folder, or a link there, or joins the project. A folder over a folder of fledge's adds its files to it. fledge copies a link as a link and fills its `@@NAME@@` marks only in a file, so it leaves a link and what the link leads to as they are. The folder is not part of the app's files.
+
+fledge writes the app's `icon` into the folders of the project it writes, over what is there, and refuses a host that has a file, or a link to nothing, in a folder of the icon's path, such as `Host/Assets.xcassets`. Make it a folder, take it out of the host, or leave the `icon` out of `fledge.kdl`.
 
 With `gem=`, the folder is in a gem instead, so that a framework's host comes from the version of its gem that your app locks (see [A host in a gem](#a-host-in-a-gem)):
 
@@ -479,7 +481,7 @@ android {
 
 | Node | Value |
 | - | - |
-| `host` | a folder in the project, or with `gem=` in a gem (see [A host in a gem](#a-host-in-a-gem)), whose files fledge copies over the project it writes: each replaces fledge's file at the same path, such as `src/main/java/org/setdef/fledge/host/MainActivity.java`, or joins the project. fledge fills its `@@NAME@@` marks in a copy of one of its Gradle files, the manifest, `strings.xml`, or `MainActivity.java`. |
+| `host` | a folder in the project, or with `gem=` in a gem (see [A host in a gem](#a-host-in-a-gem)), whose files fledge copies over the project it writes: each replaces fledge's file at the same path, such as `src/main/java/org/setdef/fledge/host/MainActivity.java`, or joins the project, as in [ios](#ios). fledge fills its `@@NAME@@` marks in a copy of one of its Gradle files, the manifest, `strings.xml`, or `MainActivity.java`. fledge refuses a host whose `build.gradle` is not a file, and one that has a file in a folder of an icon's path, such as `src/main/res/mipmap-hdpi`. |
 | `host-libraries` | the native libraries the host adds to the app through its Gradle dependencies, such as an AAR's, by the names that appear in the gems' compiled files, each `lib*.so` |
 
 This project takes its Android host from the gem `cool_views`:

@@ -27,7 +27,7 @@ module Fledge
 
       private def inside?: () -> bool
 
-      private def files: () -> Array[String]
+      private def lay: (String from, String onto, String relative, Array[String] replaced) -> void
     end
   end
 end

@@ -300,9 +300,7 @@ module Fledge
         icon = @app.identity.icon or return
 
         Icon::ANDROID.each do |density, size|
-          folder = File.join(project, "src", "main", "res", "mipmap-#{density}")
-          FileUtils.mkdir_p(folder)
-          FileUtils.cp(icon.png(size, "android"), File.join(folder, "ic_launcher.png"))
+          place_icon(icon.png(size, "android"), "src/main/res/mipmap-#{density}/ic_launcher.png", project)
         end
       end
 
@@ -325,11 +323,19 @@ module Fledge
 
       # The refusal AndroidPackaging gives the project's
       # <tt>build.gradle</tt>, and SCRIPT where it applies SCRIPT, named
-      # as the host's file where the host replaced Fledge's.
+      # as the host's file where the host replaced Fledge's, or the
+      # refusal of a <tt>build.gradle</tt> that is no file, as a host's
+      # folder or link to nothing is.
       private def packaging_problem(project)
         libraries = (@built&.targets || {}).values.flat_map(&:libraries)
         extensions = libraries.map { |library| [library.gem, library.feature] } # : Array[[String, String]]
-        text = File.read(File.join(project, "build.gradle"))
+        build = File.join(project, "build.gradle")
+        unless File.file?(build)
+          return "#{shown('build.gradle')} is not a file, and Gradle builds the project from the file build.gradle, which applies " \
+            "#{SCRIPT}."
+        end
+
+        text = File.read(build)
         script = File.read(File.join(project, SCRIPT))
         AndroidPackaging.new(extensions.uniq, runtime: runtime_extensions?(project)).refusal(text, shown: shown("build.gradle"), script:)
       end

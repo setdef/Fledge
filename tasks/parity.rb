@@ -196,7 +196,7 @@ class Parity
         "as enc/windows_1252.so, and UTF-8, the app's, is built into Ruby."),
     Justification.new(fact: "gem commands", platforms: %w[x64-mingw-ucrt], checks: %i[windowed],
       reference: WINDOWED_CHILD_RUBY, app: WINDOWED_CHILD_RUBY,
-      reason: "Quarantined (issue 272), cause not found: in the windowed check, the child ruby either side starts " \
+      reason: "Quarantined (issue 342), cause not found: in the windowed check, the child ruby either side starts " \
         "last among its gem commands has ended with Windows' Ctrl-C exit (STATUS_CONTROL_C_EXIT, which Ruby reports " \
         "as SIGINT) and printed nothing, on the reference side or on the app's, in three of four checks of one " \
         "runtime on one computer, and twice before on CI's runners. A child started by IO.popen from rubyw.exe run " \

@@ -239,7 +239,7 @@ class ParityTest < Minitest::Test
 
   # In the windowed check on x64 Windows, the gem commands' last child
   # ruby has ended with Windows' Ctrl-C exit on either side, for a cause
-  # not found (issue 272); that exit is quarantined, and any other
+  # not found (issue 342); that exit is quarantined, and any other
   # answer of the child still differs.
   def test_a_windowed_child_ruby_ended_by_windows_ctrl_c_exit_is_quarantined_alone
     exited = { "to_i" => 0, "exitstatus" => 0, "termsig" => nil, "inspect" => "#<Process::Status: exit 0>" }

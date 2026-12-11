@@ -78,7 +78,7 @@ class StaleCachesTest < Minitest::Test
     assert_equal [arm, x64], StaleCaches.stale([arm, x64])
   end
 
-  # setup-ruby v1.335.0, which every workflow pins, caches only a bundle
+  # setup-ruby v1.349.0, which every workflow pins, caches only a bundle
   # (bundler.js) and only when a step asks for bundler-cache, which none
   # does; it keeps MSYS2's packages nowhere.
   def test_an_msys2_package_entry_is_stale

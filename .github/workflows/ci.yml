@@ -133,7 +133,7 @@ jobs:
         id: pin
         run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ steps.pin.outputs.ruby }}
           bundler: none
@@ -286,7 +286,7 @@ jobs:
         if: matrix.system != 'Windows' || steps.plan.outputs.works != 'true'
         run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         name: Install Ruby (${{ matrix.platform }})
         if: matrix.system != 'Windows' || steps.plan.outputs.works != 'true'
         with:
@@ -1374,7 +1374,7 @@ jobs:
         id: pin
         run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ steps.pin.outputs.ruby }}
           bundler: none

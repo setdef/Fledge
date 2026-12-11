@@ -20,6 +20,7 @@ module Fledge
     @without: Array[String]
     @only: Array[String]
     @groups: Array[Symbol]
+    @reached: Array[String]
     @sources: Sources?
     @shipped_lockfile: String?
     @gemspec_loads: _GemspecLoads

@@ -121,6 +121,19 @@ class MobileGemHostTest < Minitest::Test
     end
   end
 
+  # A gem in a group that Bundler's without setting leaves out is not one
+  # the app gets, wherever its folder is.
+  def test_a_host_in_a_gem_the_bundle_leaves_out_is_refused_wherever_the_gem_is
+    left_out = "android's host is in the gem trellis, which is not a gem the app gets from its lockfile for android. Add trellis to " \
+      "the Gemfile and run bundle lock, or correct the name after gem=, then build again."
+    ["gems/trellis", "../trellis"].each do |path|
+      root = app_with_trellis_at(path, ANDROID, group: :docs)
+
+      assert_equal "#{root}/fledge.kdl: #{left_out}", refusal("android", root), path
+      FileUtils.rm_rf(File.join(@dir, "my_app"))
+    end
+  end
+
   # A gem the app doesn't lock can't be found by the lockfile, whether the
   # app has one or not.
   def test_a_host_in_a_gem_the_app_does_not_get_is_refused

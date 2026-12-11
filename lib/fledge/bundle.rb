@@ -118,6 +118,7 @@ module Fledge
       @without = [] # : Array[String]
       @only = [] # : Array[String]
       @groups = [] # : Array[Symbol]
+      @reached = [] # : Array[String]
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
       @gemspec_loads = gemspec_loads
@@ -314,6 +315,7 @@ module Fledge
       # own folder, so the sources ask for them there.
       at_project(@gemfile) do
         specs = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups, runs:).specs
+        @reached = specs.map(&:name)
         specs.filter_map { |spec| sources.gem_for(spec, platform) }.sort_by(&:name)
       end
     end
@@ -570,8 +572,11 @@ module Fledge
 
     # The gem named +name+ that the lockfile takes from a folder in the
     # project, as a Fledge::PathGem, or +nil+ when it takes none from
-    # there. Its files ship with the project's, so #gems_for leaves it out
-    # unless Fledge has something to build or write for it.
+    # there, or when the app does not get it: the last #gems_for did not
+    # reach it, as for a gem in a group Bundler's +without+ setting leaves
+    # out. Its files ship with the project's, so #gems_for leaves it out
+    # unless Fledge has something to build or write for it. Ask after
+    # #gems_for.
     #
     # === Example
     #
@@ -586,7 +591,7 @@ module Fledge
     #++
     def project_gem(name)
       spec = @definition.locked_gems.specs.find { |locked| locked.name == name }
-      sources.project_gem(spec) if spec
+      sources.project_gem(spec) if spec && @reached.include?(name)
     end
 
     private def own_folders

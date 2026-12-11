@@ -27,8 +27,8 @@ module Binaries
 
   # Every file the tests use, as what build.rb makes it from: its format
   # and the libraries it needs, the processor it is for when that is not
-  # its format's usual one (CPUS), and for ELF the glibc symbol versions it
-  # needs, the SONAME it gives itself and its RUNPATH, if any, for Mach-O the platform
+  # its format's usual one (CPUS), and for ELF the symbol versions (glibc's, and libstdc++'s) it
+  # needs (from libc.so.6 and libstdc++.so.6, as each names its own), the SONAME it gives itself and its RUNPATH, if any, for Mach-O the platform
   # and oldest version it is built for and, for a dylib rather than a
   # bundle, its install name,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
@@ -118,6 +118,11 @@ needed: [
     { format: "pe", needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll] },
     { format: "pe", needed: %w[KERNEL32.dll MSVCP140.dll VCRUNTIME140.dll libgmp-10.dll] },
     { format: "elf", needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib" },
+    { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.21 GLIBCXX_3.4.29 CXXABI_1.3.9 GLIBC_2.2.5] },
+    { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.24 CXXABI_1.3.11 GLIBC_2.2.5] },
+    { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.9 CXXABI_1.3.13 GLIBC_2.2.5] },
+    { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41] },
+    { format: "elf", cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17] },
   ].freeze
 
   # The processor each format's files are for unless a spec names
@@ -133,7 +138,7 @@ needed: [
   }.freeze
 
   # An ELF shared object for +cpu+ (x86_64 unless given: aarch64, i386,
-  # arm) that needs +needed+, and from libc.so.6 the symbol versions
+  # arm) that needs +needed+, and from libc.so.6 and libstdc++.so.6 the symbol versions
   # +versions+, such as "GLIBC_2.34", whose SONAME is +soname+ (none
   # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+),
   # followed by +payload+.

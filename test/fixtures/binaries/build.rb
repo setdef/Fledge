@@ -29,6 +29,10 @@ class FixtureBuilder
     "x86_64" => "x86_64-linux-gnu", "aarch64" => "aarch64-linux-gnu", "i386" => "i386-linux-gnu", "arm" => "armv7a-linux-gnueabihf"
   }.freeze
 
+  # The symbol-version names each library's versions begin with, as its
+  # system's own library defines them.
+  VERSIONED = { "libc.so.6" => /\AGLIBC_/, "libstdc++.so.6" => /\A(?:GLIBCXX|CXXABI)_/ }.freeze
+
   # llvm-dlltool's machine and lld-link's for a PE file for each
   # processor.
   PE_MACHINES = { "x86_64" => %w[i386:x86-64 x64], "aarch64" => %w[arm64 arm64] }.freeze
@@ -78,9 +82,8 @@ class FixtureBuilder
     target = "--target=#{ELF_TARGETS.fetch(Binaries.cpu(spec))}"
     run(tool("clang"), target, "-fPIC", "-c", source(dir, calls), "-o", object)
     stubs = needed.each_with_index.map do |library, index|
-      exported = [symbol(index)]
-      exported += versions.each_index.map { |offset| symbol(needed.size + offset) } if library == "libc.so.6"
-      elf_stub(dir, library, exported, (library == "libc.so.6") ? versions : [], target)
+      own = versions.each_index.select { |offset| VERSIONED[library]&.match?(versions.fetch(offset)) }
+      elf_stub(dir, library, [symbol(index), *own.map { |offset| symbol(needed.size + offset) }], own.map { |offset| versions.fetch(offset) }, target)
     end
     soname = spec[:soname] ? ["-soname", spec.fetch(:soname)] : []
     runpath = spec[:runpath] ? ["--enable-new-dtags", "-rpath", spec.fetch(:runpath)] : []

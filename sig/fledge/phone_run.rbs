@@ -26,21 +26,16 @@ module Fledge
 
     EXITED: String
 
-    ENDED_WAIT: Integer
-
     @out: CLI::_Output
     @err: CLI::_Output
     @interval: Integer
     @sleeper: ^(Integer) -> void
-    @clock: ^() -> Numeric
 
     def self.status: (String name, String text) -> Integer?
 
-    def initialize: (out: CLI::_Output, err: CLI::_Output, ?interval: Integer, ?sleeper: ^(Integer) -> void, ?clock: ^() -> Numeric) -> void
+    def initialize: (out: CLI::_Output, err: CLI::_Output, ?interval: Integer, ?sleeper: ^(Integer) -> void) -> void
 
     def follow: (_Device device) -> Integer
-
-    private def await_status: (_Device device, Logged logged, Integer shown) -> [Logged, Integer]
 
     private def finish: (_Device device, Logged logged, Integer shown) -> Integer
 

@@ -40,14 +40,10 @@ class PhoneRunTest < Minitest::Test
     end
   end
 
-  # Follows +device+ with a clock that only the follower's waits move,
-  # a second to a wait, and returns its status, standard output, and
-  # standard error.
   def follow(device)
     out = StringIO.new
     err = StringIO.new
-    waited = 0
-    status = Fledge::PhoneRun.new(out:, err:, interval: 1, sleeper: -> (seconds) { waited += seconds }, clock: -> { waited }).follow(device)
+    status = Fledge::PhoneRun.new(out:, err:, interval: 0, sleeper: -> (_) {}).follow(device)
     [status, out.string, err.string]
   end
 
@@ -83,27 +79,6 @@ class PhoneRunTest < Minitest::Test
     error = assert_raises(Fledge::Error) { follow(device) }
 
     assert_match(/Basket ended without logging its program's exit status/, error.message)
-  end
-
-  def test_a_process_that_ended_has_the_time_the_log_needs_to_show_the_hosts_line
-    line = Line.new(text: "1 runs, 1 failures", error: false)
-    device = Device.new([*Array.new(5) { Logged.new(lines: [], status: nil) }, Logged.new(lines: [line], status: 1)], running: [false])
-
-    status, out, = follow(device)
-
-    assert_equal 1, status
-    assert_equal "1 runs, 1 failures\n", out, "the lines that came with the status are printed"
-  end
-
-  def test_a_process_that_ended_with_nothing_in_its_log_fails_after_the_time_the_log_has
-    waited = 0
-    device = Device.new([Logged.new(lines: [], status: nil)], running: [false])
-    follower = Fledge::PhoneRun.new(out: StringIO.new, err: StringIO.new, interval: 1, sleeper: -> (seconds) { waited += seconds }, clock: -> { waited })
-
-    assert_raises(Fledge::Error) { follower.follow(device) }
-
-    assert_operator waited, :>=, Fledge::PhoneRun::ENDED_WAIT
-    assert_operator waited, :<=, Fledge::PhoneRun::ENDED_WAIT + 1
   end
 
   def test_a_status_logged_as_the_process_ends_is_read

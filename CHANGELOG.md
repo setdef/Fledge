@@ -12,11 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge ios project` and `fledge android project` no longer stop with a backtrace (`Errno::EEXIST`) when a `host`'s link meets a file or folder of fledge's at the same path, such as a `build.gradle` that links to another file of the host. A host's file, folder, or link takes the place of whatever fledge has at its path. A host whose `build.gradle` is no file, that has a file where the app's icon goes, or that replaces a native library fledge built for an Android extension, is refused with a message that names the host's path.
+
+## [0.19.2] - 2026-12-11
+
 ### Added
 
 - On glibc Linux, `fledge build` warns when a gem's compiled file needs a newer libstdc++ than a Linux with glibc 2.28 can have (a `GLIBCXX` version newer than 3.4.24, or a `CXXABI` version newer than 1.3.11), naming the gem, the file, and the version it needs. Before, a C++ gem built on a computer with a newer GCC could build with no warning and fail to load on an older Linux with `version 'GLIBCXX_3.4.29' not found`. See [Linux: the libstdc++ an app needs](docs/how-to/native-gems.md#linux-the-libstdc-an-app-needs).
 - `fledge.kdl`'s `copyleft-runtime` in the `linux` and `windows` nodes, `#false` by default: `#true` builds every app for that system on its platform's copyleft runtime, and fledge names the runtime's copyleft components and their licenses on standard error. `x86_64-linux` and `aarch64-linux` have a copyleft runtime, which holds the same components as their default one; on musl Linux and Windows, which have none, a build with `#true` fails. See [Copyleft runtimes](docs/reference/fledge-kdl.md#copyleft-runtimes).
-- `gem=` on `fledge.kdl`'s `host`, in the `ios` and `android` nodes, which takes the host from a folder in a gem the app gets from its lockfile for that phone, as `host "phone/ios" gem="cool_views"` does, where `host` took only a folder in the project. `fledge ios project` and `fledge android project` copy it from the version in `Gemfile.lock`, so a project needs no copy of a framework's host. fledge refuses a gem's host that holds anything at `fledge`, which holds the app's program, its gems, and Ruby. See [A host in a gem](docs/reference/fledge-kdl.md#a-host-in-a-gem).
+- `gem=` on `fledge.kdl`'s `host`, in the `ios` and `android` nodes, which takes the host from a folder in a gem the app locks, as `host "phone/ios" gem="cool_views"` does, where `host` took only a folder in the project. `fledge ios project` and `fledge android project` copy it from the version in `Gemfile.lock`, so a project needs no copy of a framework's host. See [A host in a gem](docs/reference/fledge-kdl.md#a-host-in-a-gem).
 
 ### Changed
 
@@ -25,10 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fledge android project` writes its part of the app module's build, the app's identity, the runtime's AAR, the task that stores the app as `fledge.zip`, and the packaging of native libraries, to `fledge.gradle`, and the `build.gradle` it writes applies that file after the Android Gradle plugin. An Android host's `build.gradle` can apply `fledge.gradle` too and hold only what the host adds; see [android](docs/reference/fledge-kdl.md#android). A host's `build.gradle` that copies all of fledge's template still builds as before. fledge refuses a host that holds a `fledge.gradle`, and a `build.gradle` that sets `useLegacyPackaging = false` after applying `fledge.gradle`.
 - MSYS2's packages 2026-12-10, from 2026-12-08.
 - Gradle 9.9.4, from 9.9.3.
-
-### Fixed
-
-- `fledge ios project` and `fledge android project` no longer stop with a backtrace (`Errno::EEXIST`) when a `host`'s link meets a file or folder of fledge's at the same path, such as a `build.gradle` that links to another file of the host. A host's file, folder, or link takes the place of whatever fledge has at its path. A host whose `build.gradle` is no file, that has a file where the app's icon goes, or that replaces a native library fledge built for an Android extension, is refused with a message that names the host's path.
 
 ## [0.19.1] - 2026-12-10
 
@@ -681,7 +683,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/setdef/Fledge/releases/tag/v0.19.2
 [0.19.1]: https://github.com/setdef/Fledge/releases/tag/v0.19.1
 [0.19.0]: https://github.com/setdef/Fledge/releases/tag/v0.19.0
 [0.18.0]: https://github.com/setdef/Fledge/releases/tag/v0.18.0

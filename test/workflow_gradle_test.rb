@@ -66,8 +66,8 @@ class WorkflowGradleTest < Minitest::Test
   # A job of ruby-spec.yml takes the set from its run's artifact, which
   # the cache cannot evict between two jobs (issue 304), so none of its
   # jobs but the one that fetches it asks the cache for it. ci.yml's legs
-  # restore the set, fetch it on trunk when the cache has none, and point
-  # Gradle at it, in one job, which nothing can evict it from.
+  # restore the set, fetch it on trunk or a tag when the cache has none, and
+  # point Gradle at it, in one job, which nothing can evict it from.
   def test_ruby_spec_takes_the_set_from_its_run_and_a_ci_leg_restores_it_before_gradle_reads_it
     workflow("ruby-spec.yml").fetch("jobs").each do |name, job|
       assert job.fetch("steps", []).none? { |step| step["uses"].to_s.start_with?("actions/cache/restore@") && step.dig("with", "key").to_s.include?("gradle") }, "ruby-spec.yml #{name} restores the dependencies from the cache"
@@ -81,7 +81,15 @@ class WorkflowGradleTest < Minitest::Test
     ]
 
     assert_equal order.sort, order, "ci.yml's leg restores, fetches, points Gradle at the set, then runs Gradle"
-    assert_includes steps[order[1]]["if"], "github.ref == 'refs/heads/trunk'"
+    assert_includes steps[order[1]]["if"], "(github.ref == 'refs/heads/trunk' || github.ref_type == 'tag')"
+  end
+
+  # What a tag's run saved, no other ref's run could restore.
+  def test_only_trunks_run_of_ci_saves_the_set
+    save = workflow("ci.yml").dig("jobs", "check", "steps").find { |step| step["name"].to_s.start_with?("Save the Gradle dependencies") }
+
+    assert_includes save.fetch("if"), "github.ref == 'refs/heads/trunk'"
+    refute_includes save.fetch("if"), "tag"
   end
 
   # Only trunk fetches the set, and the artifact holds what the build

@@ -1,7 +1,7 @@
-# The pipeline, on every push to trunk and every pull request: a job on
-# Linux that plans the run, then one job on each of five kinds of runner,
-# one matrix (issue 307), then the release's files and Cutter's
-# release. The plan says which of each leg's checks the run calls for
+# The pipeline, on every push to trunk, every pull request, and the push
+# of the tag v1.0.0: a job on Linux that plans the run, then one job on
+# each of five kinds of runner, one matrix (issue 307), then the
+# release's files and Cutter's release. The plan says which of each leg's checks the run calls for
 # (tasks/ci_plan.rb):
 #
 # - a check whose files have not changed since a run for trunk where it
@@ -49,17 +49,23 @@
 #
 # The release job, last, releases a run's commit with Cutter's release
 # workflow when every other job passed and CHANGELOG.md lists something
-# new, publishing the runtimes and gem this run made. Nothing here
-# publishes to RubyGems.org.
+# new, publishing the runtimes and gem this run made. Cutter never picks
+# 1.0.0: a person pushes the commit and the tag v1.0.0 together, trunk's
+# run leaves the commit to the tag's, and the tag's run releases it
+# (Cutter's docs/how-to/release-1.0.md). Nothing here publishes to
+# RubyGems.org.
 
 name: CI
 
 on:
   push:
-    # Not on tags: Cutter releases a commit from its run for trunk.
-    # Not on other branches either: a branch's run is started on purpose
+    # Not on other branches: a branch's run is started on purpose
     # (gh workflow run ci.yml --ref BRANCH), as the build cop starts its.
     branches: [trunk]
+    # No other tag: Cutter tags every other release itself, in trunk's
+    # run, some with the App's token, whose pushes start workflows, and
+    # each such tag would run all of this again.
+    tags: [v1.0.0]
   pull_request:
   # The build cop starts runs on branches it makes, and one on trunk after
   # it reverts a commit, since a push made with a workflow's token starts
@@ -72,9 +78,9 @@ permissions:
   actions: read
 
 # A run on a branch, a pull request's or one started by hand, cancels
-# that branch's run in progress. A push to
-# trunk never does: GitHub keeps one run going and one waiting in a
-# group, and a newer push replaces only the waiting one, so every
+# that branch's run in progress. No run cancels a tag's, which would
+# stop a release midway, or trunk's: GitHub keeps one run going and one
+# waiting in a group, and a newer push replaces only the waiting one, so every
 # run that starts finishes, and covers every commit pushed since the
 # run before it started. A red run blames that batch, and a commit
 # inside a batch has no run of its own. A release commit ("chore:
@@ -92,7 +98,7 @@ concurrency:
     || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     && (github.event_name == 'workflow_dispatch' || github.run_attempt != '1')))
     && format('-{0}', github.sha) || '' }}
-  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_type != 'tag' }}
 
 defaults:
   run:
@@ -965,9 +971,11 @@ jobs:
       # input that decides them and kept in the cache, so that no build
       # asks Maven Central or Google's repository for a file: those refuse
       # GitHub's runners with 404 for files they hold and 429 for minutes
-      # at a time (issues 27 and 280). Only trunk fetches a set; any other
-      # run restores what trunk saved, and fails here when the cache has
-      # none (tasks/gradle_dependencies.rb, gradle-dependencies.yml). Every
+      # at a time (issues 27 and 280). Only trunk's run and a tag's fetch a
+      # set, the tag's since it starts beside trunk's run of the commit,
+      # which may not have saved one yet; any other run restores what trunk
+      # saved, and fails here when the cache has none
+      # (tasks/gradle_dependencies.rb, gradle-dependencies.yml). Every
       # Gradle build below runs offline against them.
       - name: Key the Gradle dependencies (${{ matrix.platform }})
         id: gradle
@@ -986,7 +994,7 @@ jobs:
           key: ${{ steps.gradle.outputs.key }}
 
       - name: Fetch the Gradle dependencies and check each against its SHA-256 (${{ matrix.platform }})
-        if: steps.gradle.outputs.key != '' && github.ref == 'refs/heads/trunk' && steps.gradle-cached.outputs.cache-hit != 'true'
+        if: steps.gradle.outputs.key != '' && (github.ref == 'refs/heads/trunk' || github.ref_type == 'tag') && steps.gradle-cached.outputs.cache-hit != 'true'
         run: ruby tasks/gradle_dependencies.rb seed "$RUNNER_TEMP/gradle-dependencies"
 
       - if: steps.gradle.outputs.key != '' && github.ref == 'refs/heads/trunk' && steps.gradle-cached.outputs.cache-hit != 'true'
@@ -1003,7 +1011,7 @@ jobs:
         if: steps.gradle.outputs.key != ''
         working-directory: ${{ runner.temp }}
         run: |
-          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.gradle.outputs.key }}, and only trunk fetches a set"; exit 1; }
+          [ -d gradle-dependencies ] || { echo "::error::The cache has no entry for ${{ steps.gradle.outputs.key }}, and only trunk's run and a tag's fetch a set"; exit 1; }
           mkdir -p gradle-home
           cp -R gradle-dependencies/wrapper gradle-home/wrapper
           echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"

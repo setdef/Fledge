@@ -139,6 +139,14 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 109](../adr/109.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 
+#### 1.0.0
+
+Cutter never picks 1.0.0, and publishes a tag a person pushes only from that tag's run, so `ci.yml` runs on the push of `v1.0.0` as well as on trunk's. The two runs of that commit don't wait for each other: trunk's leaves the release to the tag's, and the tag's builds or takes its own runtimes and tests them, because trunk's run may be replaced by a newer push before it starts. So 1.0.0 can be published while trunk's run of it is red, and a red run of the tag publishes nothing though trunk's passed.
+
+- **Only `v1.0.0`.** A pushed tag of any other version starts no run and releases nothing. Cutter makes those tags itself.
+- **The plan of the tag's run compares with the last release.** A new tag's push has no commit before it, and the parent alone would leave out an app that an earlier commit changed in a run that was replaced.
+- **A tag used up stays used up.** Once `v1.0.0` is pushed, rulesets keep it from being moved or deleted. When its run fails for a cause outside the commit, run its failed jobs again; when the commit is at fault, the fix goes out as a later version. `runnerless.yml` runs nothing of a tag's again, so a job that never got a runner waits for a person too.
+
 ## Traps
 
 - **GitHub's API is shared.** These tools ask GitHub about runs and releases; each retries on failures on GitHub's side, a few times, then stops with what GitHub answered, and never retries a request GitHub refused as wrong.

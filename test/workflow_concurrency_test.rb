@@ -14,6 +14,9 @@ class WorkflowConcurrencyTest < Minitest::Test
   # names trunk as the repository's default branch.
   BRANCHES_ONLY = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}"
 
+  # A tag's run, which publishes a release, is canceled by none either.
+  BRANCHES_AND_NO_TAG = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_type != 'tag' }}"
+
   # The fast tier's workflow: the lint and the Linux and Windows unit
   # tests.
   FAST_TIER = %w[fast.yml].freeze
@@ -24,7 +27,7 @@ class WorkflowConcurrencyTest < Minitest::Test
     "&& (github.event_name == 'workflow_dispatch' || github.run_attempt != '1')"
 
   def test_ci_cancels_runs_in_progress_on_branches_only
-    assert_equal BRANCHES_ONLY, workflow("ci.yml").dig("concurrency", "cancel-in-progress")
+    assert_equal BRANCHES_AND_NO_TAG, workflow("ci.yml").dig("concurrency", "cancel-in-progress")
   end
 
   # Every other push to trunk shares one group, so GitHub keeps one run
@@ -50,13 +53,16 @@ class WorkflowConcurrencyTest < Minitest::Test
     assert_includes group, OWN_ON_TRUNK
   end
 
-  # A push runs the full run only on trunk; a branch's full run is
+  # A push runs the full run only on trunk, and on the tag a person
+  # pushes to release 1.0.0, which Cutter publishes from that tag's run. A
+  # run for every v* tag would run CI again for each release, since Cutter
+  # tags those itself with a token whose pushes start workflows. A branch's full run is
   # started on purpose, as the build cop starts its on bisect/
   # branches, and a pull request still gets one.
-  def test_ci_runs_on_a_push_to_trunk_a_pull_request_and_a_dispatch
+  def test_ci_runs_on_a_push_to_trunk_or_of_v1_0_0_a_pull_request_and_a_dispatch
     on = workflow("ci.yml").fetch(true)
 
-    assert_equal({ "branches" => ["trunk"] }, on.fetch("push"))
+    assert_equal({ "branches" => ["trunk"], "tags" => ["v1.0.0"] }, on.fetch("push"))
     assert_equal %w[pull_request push workflow_dispatch], on.keys.sort
   end
 

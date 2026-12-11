@@ -11,7 +11,8 @@ require_relative "step_inputs"
 # risk calls for and no more (issue 307, requirements 6 and 27).
 #
 # One job before the legs plans every leg, from the commits the push
-# brought (BEFORE, the commit before them, to HEAD) and from earlier runs:
+# brought (BEFORE, the commit before them, to HEAD), or for a tag's run
+# those since the last release, and from earlier runs:
 # a check whose files have not changed since a run for trunk where it
 # passed is not done again (PassedSteps), and the plan names that run.
 # Beyond that:
@@ -52,8 +53,8 @@ require_relative "step_inputs"
 # CHECK (true or false), CHECK-from (the run whose pass is reused), and
 # CHECK-marker (the artifact a pass uploads); the run's kind; and works,
 # whether the leg does anything. It reads GITHUB_REPOSITORY,
-# GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME, BEFORE, and
-# PROVEN, the ID of the parent's run that proves a version commit, if any.
+# GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
+# GITHUB_REF_TYPE, BEFORE, and PROVEN, the ID of the parent's run that proves a version commit, if any.
 #
 #   ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]
 #
@@ -137,8 +138,38 @@ class CIPlan
   # A commit whose run a release publishes from.
   RELEASE_SUBJECT = /\Achore: (release |write v)/
 
+  # What GitHub gives as the commit before a push that has none, as a new
+  # branch's or tag's.
+  NO_COMMIT = /\A0+\z/
+
+  # The commit a run's plan compares HEAD with, fetched from origin with
+  # +git+: for a push to a branch, +before+, the commit before it, or
+  # HEAD's parent when there is none or origin no longer has it; for a
+  # +tag+'s run, the last release's, which +github+, a GitHubAPI, names. A
+  # tag's push has no commit before it, and the runs of the commits since
+  # that release may have been replaced while they waited, so its parent
+  # would leave those commits' apps unchecked. Raises for a tag when that
+  # release can't be read.
+  def self.base(event:, before:, tag:, git:, github:)
+    return released(git:, github:) if tag
+    return "HEAD~1" unless event == "push" && before.match?(/\A\h{40}\z/) && !before.match?(NO_COMMIT)
+
+    begin
+      git.call("fetch", "-q", "--depth=1", "origin", before)
+      before
+    rescue RuntimeError
+      "HEAD~1"
+    end
+  end
+
+  private_class_method def self.released(git:, github:)
+    tag = github.get("releases/latest").fetch("tag_name")
+    git.call("fetch", "-q", "--depth=1", "origin", "refs/tags/#{tag}")
+    git.call("rev-parse", "FETCH_HEAD^{commit}").strip
+  end
+
   # +inputs+ is a StepInputs, +passed+ a PassedSteps, +base+ the commit
-  # before the push's, and +git+ answers git's output for its arguments.
+  # the run's are compared with (CIPlan.base), and +git+ answers git's output for its arguments.
   def initialize(leg:, base:, inputs:, passed:, git:)
     @leg = leg
     @checks = LEGS.fetch(leg) { raise ArgumentError, "no leg #{leg}; the legs are #{LEGS.keys.join(', ')}" }
@@ -297,14 +328,9 @@ if $PROGRAM_NAME == __FILE__
     exit
   end
 
-  before = ENV.fetch("BEFORE", "")
-  base = "HEAD~1"
-  if ENV["GITHUB_EVENT_NAME"] == "push" && before.match?(/\A\h{40}\z/) && !before.match?(/\A0+\z/)
-    _, _, fetched = Open3.capture3("git", "fetch", "-q", "--depth=1", "origin", before)
-    base = before if fetched.success?
-  end
   abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]" unless ARGV == ["plan"]
 
+  base = CIPlan.base(event: ENV["GITHUB_EVENT_NAME"], before: ENV.fetch("BEFORE", ""), tag: ENV["GITHUB_REF_TYPE"] == "tag", git:, github:)
   proven = ENV.fetch("PROVEN", "")
   answers = CIPlan.every_leg(proven: proven.empty? ? nil : proven, base:, inputs: StepInputs.new, passed:, git:)
   answers.each do |leg, outputs|

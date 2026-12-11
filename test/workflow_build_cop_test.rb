@@ -73,7 +73,7 @@ class WorkflowBuildCopTest < Minitest::Test
     assert workflow("build-cop.yml").fetch(true).key?("workflow_dispatch")
   end
 
-  # ci.yml runs on pushes to trunk alone, and Cutter's default would
+  # ci.yml runs on pushes to no branch but trunk, and Cutter's default would
   # guard release/ branches too.
   def test_it_guards_trunk
     assert_equal "trunk", job("build-cop").dig("with", "branches")

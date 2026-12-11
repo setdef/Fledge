@@ -41,7 +41,7 @@ jobs:
     with:
       revert: false
       watch: true
-      # ci.yml runs on pushes to trunk alone.
+      # ci.yml runs on pushes to no other branch.
       branches: trunk
       app-id: ${{ vars.RELEASE_APP_ID }}
       # The key is a secret of this environment, which only runs for trunk,

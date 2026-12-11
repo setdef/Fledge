@@ -257,6 +257,60 @@ class CIPlanTest < Minitest::Test
     assert_includes error.message, "linux-x64"
   end
 
+  def test_a_push_to_a_branch_is_compared_with_the_commit_before_it
+    before = head
+
+    write("examples/hello/main.rb", "puts 2\n")
+    commit("one")
+    commit("two", allow_empty: true)
+
+    assert_equal before, base(before:)
+  end
+
+  # A branch's first push, a dispatch, and a commit the origin no longer
+  # has after a force push give nothing to compare with but the parent.
+  def test_a_run_with_no_commit_before_its_push_is_compared_with_the_parent
+    assert_equal "HEAD~1", base(before: "0" * 40)
+    assert_equal "HEAD~1", base(event: "workflow_dispatch", before: "")
+    assert_equal "HEAD~1", base(before: "f" * 40)
+  end
+
+  # A new tag's push has no commit before it, and the runs of the commits
+  # since the last release may have been replaced while they waited, so a
+  # tag's run checks what changed since that release: its plan calls for
+  # the app an earlier commit changed.
+  def test_a_tags_run_is_compared_with_the_last_release
+    released = head
+    git("tag", "-a", "v0.1.0", "-m", "v0.1.0")
+    write("examples/hello/main.rb", "puts 2\n")
+    commit("feat: an app")
+    commit("chore: release 1.0.0", allow_empty: true)
+    from = base(before: "0" * 40, tag: true, latest: "v0.1.0")
+
+    assert_equal released, from
+    assert_equal %w[examples/hello], CIPlan.new(leg: "linux-x64", **context, base: from).apps
+    assert_empty plan.apps
+  end
+
+  # Planned from the parent instead, the release would go out with less
+  # checked, and nothing would say so.
+  def test_a_tags_run_fails_when_the_last_release_cannot_be_fetched
+    assert_raises(RuntimeError) { base(before: "0" * 40, tag: true, latest: "v9.9.9") }
+  end
+
+  # The base a run's plan compares with, for a repository whose origin is
+  # itself and whose newest release is +latest+.
+  private def base(before:, event: "push", tag: false, latest: nil)
+    git("remote", "add", "origin", @dir)
+    github = Object.new
+    github.define_singleton_method(:get) { |path| (path == "releases/latest") ? { "tag_name" => latest } : raise(path) }
+    CIPlan.base(event:, before:, tag:, git: context.fetch(:git), github:)
+  ensure
+    git("remote", "remove", "origin")
+  end
+
+  private def head = context.fetch(:git).call("rev-parse", "HEAD").strip
+
   private def plan(passed: {}, leg: "linux-x64") = CIPlan.new(leg:, **context(passed:))
 
   private def context(passed: {})

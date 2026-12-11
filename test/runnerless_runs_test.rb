@@ -241,11 +241,11 @@ class RunnerlessRunsTest < Minitest::Test
   end
 
   # A release commit's run and a pin commit's each have a concurrency
-  # group of their own, named for the commit (ci.yml, "Runs, batches, and
-  # the release commit" in releases.md), so their rerun replaces nothing
-  # waiting in trunk's: here release run 44513751573 as recorded, and as
-  # if it were a pin commit's, beside a newer run waiting in trunk's
-  # group (PENDING).
+  # group of their own, named for the commit (the comment above
+  # concurrency: in ci.yml), so their rerun replaces nothing waiting in
+  # trunk's: here release run 44513751573 as recorded, and as if it were
+  # a pin commit's, beside a newer run waiting in trunk's group
+  # (PENDING).
   def test_a_release_or_pin_commits_run_is_not_held_back_by_trunks_group
     [{}, { "head_commit" => { "message" => "chore: pin 0.14.0's runtimes" } }].each do |change|
       with_case("44513751573-1", run: change, waiting: [pending]) do |server, runs|

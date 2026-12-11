@@ -46,7 +46,7 @@
 # the image (almalinux-perl). manylinux2014, whose
 # glibc is 2.17, would lower the floor further, but its GCC 10 analyzer
 # reports a double free in the launcher that is not there, and the
-# launcher's analysis stays a gate (runtimes.md, "The glibc floor").
+# launcher's analysis stays a gate (runtimes.md, "Traps").
 # Move the pins on purpose, and rebuild both platforms.
 
 set -euo pipefail

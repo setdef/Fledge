@@ -1053,9 +1053,10 @@ class PinMoveTest < Minitest::Test
   # it moved, where the pin holds the new version. A file that names
   # that version for another purpose, by chance (mise.rust.toml's LLVM,
   # for bindgen's libclang, when llvm-readobj moved to that release, and
-  # runtimes.md's table of zlib's newest release, when zlib's pin moved
-  # to it), failed the move's proof, with no person there to list it. So
-  # those files are listed, and this holds the two versions that failed.
+  # a design document's table of zlib's newest release, when zlib's pin
+  # moved to it), failed the move's proof, with no person there to list
+  # it. So such files are listed, and this holds the two versions that
+  # failed.
   def test_a_pin_may_move_to_a_version_the_checkout_names_for_itself
     entries = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
     parts = { "llvm-readobj" => "23.1.6", "zlib" => "1.4" }.map { |name, version| [name, entries.fetch(name), version] }

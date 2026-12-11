@@ -15,8 +15,7 @@ require "stringio"
 #
 # It needs the runtime, as test/integration/native_build_test.rb finds
 # it, and runs on macOS and Linux. Windows' runtime holds OpenSSL as
-# DLLs, which a gem links through MSYS2's import libraries
-# (runtimes.md, "The DLLs a compiled gem finds on Windows").
+# DLLs, which a gem links through MSYS2's import libraries.
 class OpensslGemTest < Minitest::Test
   FIXTURE = File.expand_path("../fixtures/openssl_gem", __dir__)
 

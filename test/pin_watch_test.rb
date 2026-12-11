@@ -331,8 +331,8 @@ class PinWatchTest < Minitest::Test
   # another first character of the version (deflate.c, my_version[0]),
   # and its soname is libz.so.1; libxcrypt keeps libcrypt.so.1 through
   # 4.x, and a new soname would be another major. So each takes any
-  # release of its major and reports the next major (runtimes.md,
-  # "Keeping the pins current").
+  # release of its major and reports the next major (project-tools.md,
+  # "Keeping pins current").
   def test_zlib_and_libxcrypt_take_any_release_of_their_major_and_report_the_next_major
     releases = -> (*tags) { JSON.generate(tags.map { |tag| { "tag_name" => tag, "draft" => false, "prerelease" => false } }) }
     url = -> (repository) { "https://api.github.com/repos/#{repository}/releases?per_page=100" }
@@ -549,7 +549,7 @@ class PinWatchTest < Minitest::Test
   end
 
   # The watch cannot read when an upstream stops a line, so it reads the
-  # days the upstream released on (runtimes.md, "A line that has ended").
+  # days the upstream released on (tasks/pin_watch.rb, ENDED_DAYS).
   # OpenSSL never went more than 118 days between releases on the page,
   # so the floor of 180 days holds: 3.3's last release, 3.3.7, came out
   # on 2026-04-07, and newer lines released four times before 2026-10-04.
@@ -608,8 +608,8 @@ class PinWatchTest < Minitest::Test
     assert_empty undated.map(&:name), "the end of a line nothing dates would pass unheard"
   end
 
-  # runtimes.md, "The watch": releases GitHub marks as prereleases are
-  # left out unless the pin is a prerelease too.
+  # runtime/upstreams.yml, github: releases GitHub marks as prereleases
+  # are left out unless the pin is a prerelease too.
   def test_a_github_prerelease_counts_when_the_pin_is_a_prerelease_and_not_when_it_is_a_release
     tool = HELD.except("hold").merge("tag" => '\Av(?<version>\d+\.\d+\.\d+(?:-rc\d+)?)\z')
     url = PinWatch::Upstream.from("tool", tool).url

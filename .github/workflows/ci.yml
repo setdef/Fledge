@@ -599,6 +599,19 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File .github/scripts/make-test-identity.ps1
 
+      # XcodeGen writes each app's Xcode project in fledge ios project, as a
+      # developer installs it, pinned by SHA-256. It goes in before the
+      # tests, which write iOS projects, and FLEDGE_REQUIRE_XCODEGEN makes a
+      # test that finds none fail instead of skip, so a Mac that cannot
+      # install it fails its leg.
+      - name: Install XcodeGen (arm64-darwin)
+        if: matrix.leg == 'macos' && (steps.plan.outputs.tests-arm64-darwin == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        run: |
+          archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
+          unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+          echo "FLEDGE_REQUIRE_XCODEGEN=1" >> "$GITHUB_ENV"
+
       # lib/fledge/linkage/windows.yml lets an ARM64 gem's DLL need
       # opengl32.dll and glu32.dll, because Windows 11 on ARM64 has both
       # in System32 as ARM64 or ARM64X files. This reads each file's
@@ -675,16 +688,12 @@ jobs:
           from: ${{ steps.plan.outputs.runtime-ios-from }}
           marker: ${{ steps.plan.outputs.runtime-ios-marker }}
 
-      # XcodeGen writes each app's Xcode project in fledge ios project, as a
-      # developer installs it, pinned by SHA-256; and a folder with the iOS
-      # runtime and this Mac's, whose Ruby runs mkmf to compile a gem's
-      # extension for the phone and is stock Ruby for the comparisons.
-      - name: Install XcodeGen, and gather the iOS and Mac runtimes (ios)
+      # A folder with the iOS runtime and this Mac's, whose Ruby runs mkmf to
+      # compile a gem's extension for the phone and is stock Ruby for the
+      # comparisons.
+      - name: Gather the iOS and Mac runtimes (ios)
         if: matrix.leg == 'macos' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
         run: |
-          archive=$(ruby .github/scripts/fetch_pin.rb mobile xcodegen)
-          unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen"
-          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
           mkdir -p "$RUNNER_TEMP/runtimes/phone"
           cp "$RUNNER_TEMP"/runtimes/ios/* "$RUNNER_TEMP"/runtimes/arm64-darwin/* "$RUNNER_TEMP/runtimes/phone/"
 

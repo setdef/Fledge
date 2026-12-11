@@ -89,7 +89,7 @@ class MobileGemHostTest < Minitest::Test
   end
 
   def test_an_ios_project_takes_its_host_from_the_gem_the_lockfile_locks
-    skip "this computer has no XcodeGen" unless xcodegen?
+    needs_xcodegen
     root = app_with_trellis({
       "phone/ios/Host/main.m" => "int main(void) { return 0; }\n",
       "phone/ios/project.yml" => "include:\n  - fledge-spec.yml\ntargets:\n  @@NAME@@:\n    settings:\n      base:\n        FROM_TRELLIS: YES\n",

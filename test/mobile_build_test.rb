@@ -252,7 +252,7 @@ class MobileBuildTest < Minitest::Test
   # ruby main.rb, so every app's main thread has the 64 MB stack Ruby
   # had on a thread of its own, and the project switches nothing by kind.
   def test_every_ios_apps_main_thread_has_rubys_stack_whatever_its_kind
-    skip "this computer has no XcodeGen" unless xcodegen?
+    needs_xcodegen
     settings = %w[console windowed].map do |kind|
       root = script_app("identifier \"com.example.Hello\"\nkind #{kind}\n")
       _, err, status = build("ios", root, host: "arm64-darwin-24")
@@ -265,7 +265,7 @@ class MobileBuildTest < Minitest::Test
   end
 
   def test_an_ios_app_without_an_icon_has_no_asset_catalog
-    skip "this computer has no XcodeGen" unless xcodegen?
+    needs_xcodegen
     root = script_app("identifier \"com.example.Hello\"\n")
 
     _, err, status = build("ios", root, host: "arm64-darwin-24")
@@ -473,7 +473,7 @@ class MobileBuildTest < Minitest::Test
   # XcodeGen reads the host's project.yml, and refuses one that is not a
   # file in its own words, which fledge prints.
   def test_an_ios_hosts_project_yml_that_is_a_folder_or_a_link_to_nothing_is_refused_by_xcodegen
-    skip "this computer has no XcodeGen" unless xcodegen?
+    needs_xcodegen
     return if Gem.win_platform?
 
     [-> (path) { FileUtils.mkdir_p(path) }, -> (path) { File.symlink("nowhere", path) }].each do |make|
@@ -539,7 +539,7 @@ class MobileBuildTest < Minitest::Test
   # which XcodeGen merges in: a setting beside Fledge's, and a linker
   # flag after Fledge's.
   def test_an_ios_hosts_project_yml_adds_to_fledges_spec
-    skip "this computer has no XcodeGen" unless xcodegen?
+    needs_xcodegen
     root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
     host_files(root, "host/ios", {
       "Host/main.m" => "int main(void) { return 0; }\n",
@@ -608,7 +608,7 @@ class MobileBuildTest < Minitest::Test
   # 0.17.0's runtime is a static library, which the app links and does
   # not embed; a runtime whose Ruby is a framework is embedded too.
   def test_an_ios_app_embeds_rubys_framework_only_when_the_runtime_has_one
-    skip "this computer has no XcodeGen" unless xcodegen?
+    needs_xcodegen
     root = script_app("identifier \"com.example.Hello\"\n")
     embed = lambda do
       assert_equal 0, build("ios", root, host: "arm64-darwin-24").last

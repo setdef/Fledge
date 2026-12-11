@@ -3,11 +3,14 @@
 require "stringio"
 require_relative "gems"
 require_relative "loopback_server"
+require_relative "xcodegen"
 
 # What a test of fledge ios project or fledge android project builds
 # with: fake phones' runtimes, projects of a script or of a gem, whose
 # locked gems a server on this computer serves, and the command itself.
 module MobileBuild
+  include XcodeGenRequired
+
   def setup
     @dir = Dir.mktmpdir
     FileUtils.mkdir_p(File.join(@dir, ".git"))
@@ -65,9 +68,5 @@ module MobileBuild
       FileUtils.mkdir_p(File.dirname(file))
       File.write(file, text)
     end
-  end
-
-  def xcodegen?
-    ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).any? { |folder| File.executable?(File.join(folder, "xcodegen")) }
   end
 end

@@ -29,8 +29,14 @@ class MobileGemHostTest < Minitest::Test
   end
 
   # An app whose Gemfile takes trellis from the folder +path+, with +files+.
-  def app_with_trellis_at(path, files)
-    root = gem_project(dependencies: {}, locked: [], platforms: PHONES, gemfile: "gem \"trellis\", path: #{path.inspect}\n", lock_dependencies: ["trellis!"])
+  # In +group+, when there is one, which the project's Bundler settings
+  # leave out.
+  def app_with_trellis_at(path, files, group: nil)
+    gemfile = "gem \"trellis\", path: #{path.inspect}\n"
+    gemfile = "group #{group.to_sym.inspect} do\n  #{gemfile}end\n" if group
+    root = gem_project(dependencies: {}, locked: [], platforms: PHONES, gemfile:, lock_dependencies: ["trellis!"])
+    FileUtils.mkdir_p(File.join(root, ".bundle"))
+    File.write(File.join(root, ".bundle/config"), "---\nBUNDLE_WITHOUT: \"#{group}\"\n") if group
     lock = File.join(root, "Gemfile.lock")
     File.write(lock, "PATH\n  remote: #{path}\n  specs:\n    trellis (1.2.0)\n\n#{File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  trellis (1.2.0)\n")}")
     File.write(File.join(root, "fledge.kdl"), CONFIG)
@@ -186,6 +192,41 @@ class MobileGemHostTest < Minitest::Test
         "host in the project, which host can name without gem=.", refusal("android", root), "#{path} -> #{target}"
       File.delete(link)
     end
+  end
+
+  # What is at fledge in the project is the app's program, its gems, and
+  # Ruby, which a gem's host may not change, whatever it holds there.
+  REFUSED_FLEDGE = "trellis's phone/android/fledge: a gem's host must hold nothing at fledge or under it, which is the app's " \
+    "program, its gems, and Ruby, so that the app's Ruby is the one bundle exec gives it. Take it out of the host, or copy the host " \
+    "into the project and name the copy without gem=."
+
+  def test_a_gems_host_that_holds_anything_at_fledge_is_refused
+    [
+      { "phone/android/fledge/fledge.cfg" => "entry = other.rb\n", "phone/android/fledge/app/exe/my_app" => "# the gem's\n" },
+      { "phone/android/fledge/lib/ruby/added.rb" => "# in the app's Ruby\n" },
+      { "phone/android/fledge" => "a file\n" },
+].each_with_index do |files, index|
+      root = app_with_trellis(ANDROID.merge(files), version: "1.2.#{index}")
+
+      assert_equal REFUSED_FLEDGE, refusal("android", root), files.keys.first
+    end
+  end
+
+  # A link, from a gem in a folder.
+  def test_a_gems_host_with_a_link_at_fledge_is_refused
+    return if Gem.win_platform?
+
+    linked = app_with_trellis_at("gems/trellis", ANDROID)
+    File.symlink("src", File.join(linked, "gems/trellis/phone/android/fledge"))
+
+    assert_equal REFUSED_FLEDGE, refusal("android", linked)
+  end
+
+  # A computer that ignores case would write FLEDGE into the same folder.
+  def test_a_gems_host_with_another_spelling_of_fledge_is_refused
+    shouted = app_with_trellis(ANDROID.merge("phone/android/FLEDGE/x" => "x\n"))
+
+    assert_equal REFUSED_FLEDGE.sub("android/fledge", "android/FLEDGE"), refusal("android", shouted)
   end
 
   # A refusal of a file in the host names the gem's, which is the one to

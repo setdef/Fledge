@@ -407,6 +407,20 @@ class MobileBuildTest < Minitest::Test
     assert_path_exists File.join(project, "fledge/app/main.rb")
   end
 
+  # What a gem's host may not hold, the project's own may, as it always
+  # has: the developer wrote it.
+  def test_a_hosts_files_in_the_projects_fledge_folder_replace_the_apps
+    root = script_app("identifier \"com.example.Hello\"\nandroid {\n    host \"host/android\"\n}\n")
+    host_files(root, "host/android", { "fledge/fledge.cfg" => "entry = other.rb\n", "fledge/lib/ruby/added.rb" => "# added\n" })
+
+    out, err, status = build("android", root)
+
+    assert_equal [0, "dist/Hello-android\n", "host/android replaces Fledge's fledge/fledge.cfg\n"], [status, out, err]
+    assert_equal "entry = other.rb\n", read("dist/Hello-android/fledge/fledge.cfg")
+    assert_equal "# added\n", read("dist/Hello-android/fledge/lib/ruby/added.rb")
+    assert_path_exists File.join(@dir, "dist/Hello-android/fledge/app/main.rb")
+  end
+
   # The files Fledge reads of the host's after it lays the host over the
   # project are its to refuse, naming the host's file, when they are not
   # files.

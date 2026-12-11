@@ -559,6 +559,7 @@ ios {
 - **The gem** is any gem your app gets from its lockfile for that phone: from a gem server, from git, or from a folder. fledge refuses any other name.
 - **The path** starts at the gem's folder, the one its gemspec is in, with `/` between folders. It may not leave the gem (`..`) or name the gem's folder itself. fledge refuses a folder the gem doesn't have.
 - **Links:** fledge refuses a host that a symbolic link leads out of the gem, and a host that holds a link to anything but a file or folder of that host, by a relative path. It copies any other link as a link.
+- **Nothing at `fledge`:** fledge refuses a gem's host that holds a file, folder, or link named `fledge`, however its letters are cased, or anything under one, and writes nothing. That folder of the project holds your program, your gems, and Ruby, and a gem that changed them would give the app a Ruby other than the one `bundle exec` gives it. A host in your project may hold files there.
 - **What ships:** a gem's host does what a project's does, and every rule in [ios](#ios) and [android](#android) holds for it. The gem also ships in the app whole, as each of your gems does, its host folder with it, where a host folder in your project stays out.
 - **One host for each phone:** fledge refuses a second `host`. To change a file of a gem's host, copy the folder into your project, name the copy without `gem=`, and keep the copy current when you update the gem.
 

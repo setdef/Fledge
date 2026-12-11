@@ -50,6 +50,8 @@ A host that a framework ships is in its gem, so `host "phone/ios" gem="cool_view
 
 A gem is somebody else's, so a `GemHost` is checked more than a project's host. RubyGems refuses a `.gem` with a link out of it, but nothing has checked a path gem's links. A link in the host that leads out of the host is refused even when it stays in the gem, since the copy would lead elsewhere. Links are not replaced by what they lead to: the links in a macOS framework, which an XCFramework can hold, are part of what its code signature covers.
 
+Nothing in a gem's host may be at `fledge`, which holds the app's program, its gems, and Ruby: a gem that changed them would give the app a Ruby other than `bundle exec`'s (architecture.md, "What the design answers to", item 2). `GemHost#check` refuses it, in any case of letters since a Mac's usual file system would write `FLEDGE` into `fledge`, and so before anything is written. A host in the project keeps the freedom it had, since the developer wrote it.
+
 The gem ships with its host in it, where the project's host folder stays out of the app. Leaving the host out would give the app's Ruby a gem with fewer files than `bundle exec` gives it.
 
 The spellings weighed, each against what the schema can state, since [the schema](interface.md#the-schema) defines the file for tools, and against the rest of `fledge.kdl`:

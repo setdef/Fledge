@@ -80,9 +80,18 @@ module Fledge
       end
 
       # Checks the host as any host is checked, and raises Fledge::Error
-      # for a link in it that leads out of it, or nowhere.
+      # for anything at ROOT, the folder of the app's program, gems, and
+      # Ruby, which a gem must not change, and for a link in it that leads
+      # out of it, or nowhere.
       def check(included)
         super
+        taken = Dir.children(folder).select { |entry| entry.casecmp?(ROOT) }.sort
+        unless taken.empty?
+          raise Error, "#{taken.map { |entry| "#{name}/#{entry}" }.join(', ')}: a gem's host must hold nothing at #{ROOT} or under it, " \
+            "which is the app's program, its gems, and Ruby, so that the app's Ruby is the one bundle exec gives it. Take it out of " \
+            "the host, or copy the host into the project and name the copy without gem=."
+        end
+
         astray = links.reject { |path| stays?(path) }
         return if astray.empty?
 

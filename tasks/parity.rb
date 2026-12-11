@@ -53,12 +53,6 @@ class Parity
   PROBE = File.join(ROOT, "test", "fixtures", "parity")
   # The gem-shaped app whose exe/my_cool_app the probe stands in for.
   GEM_APP = File.join(ROOT, "test", "fixtures", "my_cool_app")
-  # Platforms on which the gem-shaped check takes GEM_APP without its
-  # native gem, ledger: those whose CI jobs build no my_cool_app
-  # (ci.yml's ARM64 Windows leg).
-  WITHOUT_LEDGER = %w[aarch64-mingw-ucrt].freeze
-  # GEM_APP without ledger, which stands in for it on WITHOUT_LEDGER.
-  GEM_APP_WITHOUT_LEDGER = File.join(ROOT, "test", "fixtures", "my_cool_app_without_ledger")
   # The app whose Gemfile.lock names another Bundler than the runtime's,
   # whose exe/bundled_with the probe stands in for.
   BUNDLED_WITH_APP = File.join(ROOT, "test", "fixtures", "bundled_with")
@@ -249,16 +243,10 @@ class Parity
       results << check(" under LC_CTYPE=C", nil, locale: { "LC_CTYPE" => "C" })
     end
     results << check_windowed
-    results << check_bundle(Parity.gem_app(platform.name))
+    results << check_bundle
     results << check_bundle(BUNDLED_WITH_APP, "bundled_with", "BundledWith", " of an app whose lockfile names another Bundler")
     results << check_time_zones
     results.all?
-  end
-
-  # The gem-shaped app on the platform named +platform+: GEM_APP, or
-  # GEM_APP_WITHOUT_LEDGER on WITHOUT_LEDGER.
-  def self.gem_app(platform)
-    WITHOUT_LEDGER.include?(platform) ? GEM_APP_WITHOUT_LEDGER : GEM_APP
   end
 
   # The gem-shaped check: the probe as the program exe/PROGRAM of

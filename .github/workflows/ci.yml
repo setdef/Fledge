@@ -243,8 +243,8 @@ jobs:
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
           # Windows 11 on ARM64, which builds its own runtime as x64 Windows
           # does, in MSYS2's CLANGARM64 environment, on RubyInstaller's
-          # ARM64 Ruby. It builds no my_cool_app, whose parity probe is that
-          # app without its native gem, ledger (Parity.gem_app); no
+          # ARM64 Ruby. It lists no my_cool_app among its apps, which its tests
+          # and parity check build themselves; no
           # rust_lengths, for want of Rust's aarch64-pc-windows-gnullvm
           # target; no cpp_extension, for the reason x64 Windows has none
           # (#377); and no macos_iconv, which is the Mac's.

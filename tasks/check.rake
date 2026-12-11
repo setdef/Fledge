@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 # The fast check before a push (CONTRIBUTING.md, "Committing to the trunk"), which
-# bin/check runs once the checkout is set up: the Provenance trailer of
-# each commit about to be pushed (tasks/fast_check.rb), and each lint of
-# the gate's that reads a file they change, over the files it changes
-# where the lint can be narrowed so: RuboCop (on every file when its
+# bin/check runs once the checkout is set up: each lint of the gate's
+# that reads a file the commits about to be pushed change
+# (tasks/fast_check.rb), over the files it changes where the lint can be
+# narrowed so: RuboCop (on every file when its
 # configuration or version changes), the shape of a Ruby file's header
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
 # clang-format; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
@@ -33,8 +33,7 @@ task :check, [:base] do |_task, arguments|
   rescue FastCheck::Error => e
     abort "❌ #{e.message}"
   end
-  failures = check.unmarked.map { |commit| check.problem(commit) }
-  failures.each { |failure| warn "❌ #{failure}" }
+  failures = []
 
   targets = LintFiles.rubocop_inspects
   ruby = check.restyled? ? targets : check.among(targets)

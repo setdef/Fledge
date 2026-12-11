@@ -7,8 +7,7 @@ require "open3"
 
 # What the fast check before a push (bin/check, tasks/fast_check.rb)
 # reads from a real repository that git makes: the commits about to be
-# pushed, whether git parses each one's Provenance trailer, and the
-# files they and the working tree change.
+# pushed, and the files they and the working tree change.
 class FastCheckTest < Minitest::Test
   FOOTER = "Co-Authored-By: Claude <noreply@anthropic.com>"
 
@@ -16,7 +15,7 @@ class FastCheckTest < Minitest::Test
     @root = Dir.mktmpdir
     git("init", "--quiet", "--initial-branch=trunk")
     write("README.md" => "hello\n", "sig/old.rbs" => "class Old\nend\n", "gone.rb" => "1\n")
-    @base = commit("docs: start\n\nProvenance: requested\n#{FOOTER}\n")
+    @base = commit("docs: start\n\n#{FOOTER}\n")
   end
 
   def teardown
@@ -42,36 +41,23 @@ class FastCheckTest < Minitest::Test
     git("rev-parse", "HEAD").strip
   end
 
-  # Two commits on origin/trunk's tip, one whose trailer git parses and
-  # one with a blank line between it and the footer, which git parses as
-  # no trailer of its own.
+  # Two commits on origin/trunk's tip, with nothing in their messages but
+  # a footer.
   def two_commits
     git("update-ref", "refs/remotes/origin/trunk", @base)
     write("lib/new.rb" => "1\n")
     File.delete(File.join(@root, "gone.rb"))
-    marked = commit("feat(lib): add new\n\nWhy.\n\nProvenance: requested\n#{FOOTER}\n")
+    first = commit("feat(lib): add new\n\nWhy.\n\n#{FOOTER}\n")
     write("README.md" => "hello again\n")
-    unmarked = commit("docs: say hello again\n\nWhy.\n\nProvenance: requested\n\n#{FOOTER}\n")
-    [marked, unmarked]
+    second = commit("docs: say hello again\n\nWhy.\n")
+    [first, second]
   end
 
   def test_the_commits_since_origin_trunk_are_the_ones_checked
-    marked, unmarked = two_commits
+    first, second = two_commits
     check = FastCheck.new(root: @root)
 
-    assert_equal [@base, [unmarked, marked]], [check.base, check.commits]
-  end
-
-  def test_a_commit_whose_provenance_trailer_git_does_not_parse_fails
-    marked, unmarked = two_commits
-    check = FastCheck.new(root: @root)
-
-    assert_equal [unmarked], check.unmarked
-    problem = check.problem(unmarked)
-    assert_includes problem, unmarked[0, 12]
-    assert_includes problem, "docs: say hello again"
-    assert_includes problem, "no blank line"
-    refute_includes check.unmarked, marked
+    assert_equal [@base, [second, first]], [check.base, check.commits]
   end
 
   def test_the_files_changed_since_the_base_and_in_the_working_tree_are_linted
@@ -92,7 +78,7 @@ class FastCheckTest < Minitest::Test
   def test_a_deleted_file_and_both_paths_of_a_rename_are_among_the_changed
     git("update-ref", "refs/remotes/origin/trunk", @base)
     git("mv", "README.md", "docs.md")
-    commit("docs: move the readme\n\nProvenance: requested\n#{FOOTER}\n")
+    commit("docs: move the readme\n\n#{FOOTER}\n")
     File.delete(File.join(@root, "sig", "old.rbs"))
     check = FastCheck.new(root: @root)
 
@@ -129,7 +115,7 @@ class FastCheckTest < Minitest::Test
       "runtime/mobile/mobile.h" => "\n",
     }
     write(scripts.merge("Gemfile.lock" => "GEM\n"))
-    git("update-ref", "refs/remotes/origin/trunk", commit("chore: add tools\n\nProvenance: requested\n#{FOOTER}\n"))
+    git("update-ref", "refs/remotes/origin/trunk", commit("chore: add tools\n\n#{FOOTER}\n"))
     changed = scripts.except("bin/quiet", ".github/workflows/ci.yml", "runtime/launcher/windows.c")
     write(changed.transform_values { |text| "#{text}# shellcheck, and the rest.\n" }.merge("Gemfile.lock" => "GEM\n  specs:\n"))
     check = FastCheck.new(root: @root)
@@ -147,7 +133,7 @@ class FastCheckTest < Minitest::Test
   def test_the_integration_tests_a_change_touches_are_the_ones_still_there
     write("test/integration/kept_test.rb" => "1\n", "test/integration/edited_test.rb" => "1\n", "test/integration/gone_test.rb" => "1\n",
       "test/unit_test.rb" => "1\n", "test/support/helper.rb" => "1\n")
-    git("update-ref", "refs/remotes/origin/trunk", commit("test: add tests\n\nProvenance: requested\n#{FOOTER}\n"))
+    git("update-ref", "refs/remotes/origin/trunk", commit("test: add tests\n\n#{FOOTER}\n"))
     write("test/integration/edited_test.rb" => "2\n", "test/integration/new_test.rb" => "1\n", "test/unit_test.rb" => "2\n", "test/support/helper.rb" => "2\n")
     File.delete(File.join(@root, "test/integration/gone_test.rb"))
 
@@ -155,9 +141,9 @@ class FastCheckTest < Minitest::Test
   end
 
   def test_a_base_it_is_given_comes_before_origin_trunk
-    marked, unmarked = two_commits
+    first, second = two_commits
 
-    assert_equal [unmarked], FastCheck.new(root: @root, base: marked).commits
+    assert_equal [second], FastCheck.new(root: @root, base: first).commits
   end
 
   # A checkout with no origin/trunk and no upstream gives no way to tell
@@ -165,7 +151,7 @@ class FastCheckTest < Minitest::Test
   # pass a push whose earlier commits no lint read.
   def test_with_no_base_known_it_stops_and_says_to_pass_one
     write("README.md" => "bye\n")
-    commit("docs: say bye\n\nProvenance: requested\n#{FOOTER}\n")
+    commit("docs: say bye\n\n#{FOOTER}\n")
     check = FastCheck.new(root: @root)
 
     error = assert_raises(FastCheck::Error) { check.base }

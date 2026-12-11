@@ -54,7 +54,6 @@ docs/reference/licensing.md from it.
 
 Audited-commit: $commit
 Licensing-run: $url
-Provenance: requested
 EOF
   if git push --quiet origin HEAD:refs/heads/trunk; then
     echo "Pushed the licensing record that run $run wrote to trunk as $(git rev-parse HEAD)." | tee -a "$summary"

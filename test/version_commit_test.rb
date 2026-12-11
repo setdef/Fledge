@@ -185,7 +185,7 @@ class VersionCommitTest < Minitest::Test
   # A message as licensing-record.sh writes it, for a run of +ran+.
   private def record_message(ran)
     "docs(licensing): write the licensing record from run 42's runtimes\n\n" \
-      "Audited-commit: #{ran}\nLicensing-run: https://github.com/setdef/Fledge/actions/runs/42\nProvenance: requested\n"
+      "Audited-commit: #{ran}\nLicensing-run: https://github.com/setdef/Fledge/actions/runs/42\n"
   end
 
   # Commits +files+, a path mapped to its text, in a repository at +dir+

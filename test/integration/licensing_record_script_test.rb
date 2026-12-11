@@ -52,7 +52,7 @@ class LicensingRecordScriptTest < Minitest::Test
       message = repo.git("log", "-1", "--format=%B", pushed)
       assert_match(/\Adocs\(licensing\): /, message)
       assert_equal "#{ran}\n", repo.trailer(pushed, "Audited-commit")
-      assert_equal "requested\n", repo.trailer(pushed, "Provenance")
+      refute_includes message, "Provenance"
       assert_includes message, "https://github.com/setdef/Fledge/actions/runs/42"
     end
   end

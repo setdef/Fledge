@@ -247,6 +247,7 @@ class PinWatchScriptTest < Minitest::Test
 
     assert_predicate status, :success?, out
     assert_equal ["chore: hold back the pins whose moves were reverted", "base"], subjects
+    refute_includes git(handed, "log", "-1", "--format=%B", "FETCH_HEAD"), "Provenance"
     gh = File.read(File.join(@dir, "gh.log"))
 
     assert_equal 1, gh.scan("issue create").size, gh

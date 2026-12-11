@@ -247,8 +247,7 @@ class PinMove
   # it: a subject in Conventional Commits' form; a body that says what
   # moved and why, wrapped at 72; the Pin-moved trailer, which names the
   # upstream and the release, for the hold a revert of the commit calls
-  # for (tasks/pin_hold.rb); and the trailer every commit of Fledge's
-  # carries (CONTRIBUTING.md).
+  # for (tasks/pin_hold.rb).
   def message(finding)
     finding = finding.to_h
     name, from, to = finding.values_at("name", "current", "newer")
@@ -257,7 +256,7 @@ class PinMove
       "SHA-256. Trunk's next full run of CI proves the move, and the build cop reverts it if that run is red " \
       "because of it, after which the watch holds the pin back from #{to}."
     "chore: move #{title(name)} to #{to}\n\n#{body.gsub(/(.{1,72})(?:\s+|\z)/, "\\1\n")}\n" \
-      "#{PinHold::MOVED}: #{name} #{to}\nProvenance: requested\n"
+      "#{PinHold::MOVED}: #{name} #{to}\n"
   end
 
   # Writes every text this move changed into the checkout.

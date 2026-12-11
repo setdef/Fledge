@@ -829,14 +829,14 @@ class PinMoveTest < Minitest::Test
 
   # The Pin-moved trailer names the upstream and the release, for the
   # hold a revert of the move calls for (tasks/pin_hold.rb).
-  def test_the_commit_message_names_the_move_and_ends_with_its_trailers
+  def test_the_commit_message_names_the_move_and_ends_with_its_trailer
     checkout do |root|
       message = mover(root, Answers.new({})).message(finding("ca-certificates", "2026-03-19", "2026-11-05"))
 
       assert_equal "chore: move Mozilla's CA certificates to 2026-11-05", message.lines.first.chomp
       assert_includes message.tr("\n", " "), "Mozilla's CA certificates behind upstream, at 2026-03-19,"
       assert(message.lines.all? { |line| line.chomp.size <= 72 }, message)
-      assert_match(/\n\nPin-moved: ca-certificates 2026-11-05\nProvenance: requested\n\z/, message)
+      assert_match(/\n\nPin-moved: ca-certificates 2026-11-05\n\z/, message)
     end
   end
 

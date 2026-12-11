@@ -32,7 +32,7 @@ class PinHoldHistoryTest < Minitest::Test
   # Cutter's revert links the red run after its failed jobs, or says CI
   # never started there (Cutter's lib/cutter/build_cop/revert_message.rb).
   def test_reads_each_reverted_move_newest_first_with_the_run_its_revert_links
-    ffi = commit("chore: move libffi to 3.7.1\n\nPin-moved: libffi 3.7.1\nProvenance: requested", "ffi\n")
+    ffi = commit("chore: move libffi to 3.7.1\n\nPin-moved: libffi 3.7.1", "ffi\n")
     feature = commit("feat: something", "feature\n")
     by_cop = revert(ffi, "Failed jobs, in #{RUN}:\n\n- Check (x64 Windows)\n- Licensing page is current")
     revert(feature, "Failed jobs, in #{RUN}:\n\n- Check (x64 Windows)")

@@ -5,7 +5,7 @@ In this tutorial we write a two-line Ruby program, build it into an app with Fle
 You need:
 
 - a computer running Linux, macOS on Apple silicon, or Windows (the [platforms reference](reference/platforms.md) lists them all);
-- Ruby 4.1, the Ruby of Fledge's runtimes. A preview of 4.1, or a build of Ruby's master, will do: fledge builds with any Ruby 4.1. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews. On Windows, use RubyInstaller's Ruby 4.1, or, until it publishes one, the x64 or ARM64 build of [`rubyinstaller-head`](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), its daily build of Ruby's master;
+- Ruby 4.1, the Ruby of Fledge's runtimes. A preview of 4.1 will do: fledge builds with any Ruby 4.1. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews. On Windows, use RubyInstaller's Ruby 4.1, or, until it publishes one, the x64 or ARM64 build of [`rubyinstaller-head`](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), its daily build of Ruby's master;
 - a C compiler, since Bundler compiles `bigdecimal`, a gem Fledge depends on, when it installs Fledge (the [platforms reference](reference/platforms.md#every-desktop) lists the rest of what a build needs);
 - [Git](https://git-scm.com), on your `PATH`, which Bundler runs to fetch Fledge from GitHub.
 

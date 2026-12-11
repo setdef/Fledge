@@ -59,30 +59,29 @@ class RuntimeBuilderTest < Minitest::Test
 
   # musl Linux builds its Ruby from source, from pins of its
   # own: Ruby's source, and what its extensions link statically. Ruby's
-  # source is a snapshot of Ruby's master, kept as a pre-release named
-  # for its day and revision, whose revision the license audit looks
+  # source is a release of Ruby 4.1, whose revision the license audit looks
   # for in the runtime's programs (runtime/licenses.yml, ruby).
   def test_musl_pins_the_sources_its_ruby_builds_from
     pins = builder("x86_64-linux").sources.fetch("musl-ruby")
     ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby" }
-    revision = ruby.fetch("embedded").first.fetch("evidence")
+    version = pins.dig("ruby", "version")
 
     assert_equal %w[ca-certificates libffi libyaml openssl ruby zlib], pins.keys.sort
     pins.each_value do |pin|
       assert_match(%r{\Ahttps://}, pin.fetch("url"))
       assert_match(/\A\h{64}\z/, pin.fetch("sha256"))
     end
-    assert_equal "4.1.0-dev", pins.dig("ruby", "version")
-    assert_match(%r{\Ahttps://github\.com/setdef/Fledge/releases/download/inputs-ruby-master-\d{8}-#{revision}/snapshot-master\.tar\.gz\z},
-      pins.dig("ruby", "url"))
+    assert_match(/\A4\.1\.\d+(?:-(?:preview|rc)\d+)?\z/, version)
+    assert_equal "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-#{version}.tar.gz", pins.dig("ruby", "url")
     assert_equal pins.dig("ruby", "url"), ruby.fetch("download")
-    assert_equal "4.1.0dev (master #{revision})", ruby.fetch("version")
+    assert_equal version, ruby.fetch("version")
+    assert_match(/\A\h{10}\z/, ruby.fetch("embedded").first.fetch("evidence"))
   end
 
   # The Ruby that Fledge's own archives for macOS, glibc Linux, and
-  # Windows are built from is the snapshot musl Linux is built from, so
+  # Windows are built from is the release musl Linux is built from, so
   # one revision of Ruby's source is in every runtime.
-  def test_macos_and_glibc_linux_build_the_snapshot_musl_linux_builds
+  def test_macos_and_glibc_linux_build_the_release_musl_linux_builds
     sources = builder("x86_64-linux").sources
 
     assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("ruby-build", "ruby")

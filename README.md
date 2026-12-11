@@ -79,7 +79,7 @@ Fledge has no runtime for an Intel Mac or for 32-bit Windows or Linux, and doesn
 
 To build, you need:
 
-- Ruby 4.1, the Ruby in every runtime. Before Ruby 4.1.0's release, a Ruby 4.1 preview or a build of Ruby's master works, such as [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head) on Windows. `fledge build` refuses another minor version, such as 4.0, and says which Ruby to use. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews.
+- Ruby 4.1, the Ruby in every runtime. Before Ruby 4.1.0's release, a Ruby 4.1 preview works. On Windows, where RubyInstaller publishes no preview, use [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head). `fledge build` refuses another minor version, such as 4.0, and says which Ruby to use. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews.
 - A C compiler, to install Fledge, whose `fledge.kdl` reader depends on `bigdecimal`, a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and RubyInstaller's MSYS2 toolchain (`ridk install`) on Windows.
 - [Git](https://git-scm.com), which Bundler runs to install Fledge from GitHub.
 - The network, the first time you build for a platform, to download its runtime and your gems.

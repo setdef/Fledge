@@ -93,7 +93,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_moves_the_audits_entry_of_the_from_source_rubys_revision_and_download
-    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    before = snapshot_licenses
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     after = kept.licenses(before, "21ee43fb1e")
     components = YAML.safe_load(after).fetch("components")
@@ -106,7 +106,7 @@ class RubySnapshotTest < Minitest::Test
   end
 
   def test_an_audit_that_cannot_be_moved_fails
-    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    before = snapshot_licenses
 
     assert_raises(RubySnapshot::Error) { snapshot.licenses(before.sub("  - id: ruby\n", "  - id: ruby-elsewhere\n"), "21ee43fb1e") }
     revision = YAML.safe_load(before).fetch("components").find { |c| c.fetch("id") == "ruby" }.fetch("embedded").first.fetch("evidence")
@@ -119,7 +119,7 @@ class RubySnapshotTest < Minitest::Test
   # Fledge builds from the same snapshot, so its entry names that
   # snapshot too.
   def test_moves_the_version_and_download_of_the_entries_that_name_the_same_source
-    before = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    before = snapshot_licenses
     kept = snapshot.kept("setdef/Fledge", "21ee43fb1e")
     components = YAML.safe_load(kept.licenses(before, "21ee43fb1e")).fetch("components")
 
@@ -128,6 +128,16 @@ class RubySnapshotTest < Minitest::Test
       assert_equal "4.1.0dev (master 21ee43fb1e)", entry.fetch("version"), id
       assert_equal kept.url, entry.fetch("download"), id
     end
+  end
+
+  # runtime/licenses.yml as it reads while the runtimes' Ruby is a
+  # snapshot of Ruby's master: the entries for Ruby name its version and
+  # its revision as a snapshot gives them.
+  private def snapshot_licenses
+    text = File.read(File.join(ROOT, "runtime", "licenses.yml"))
+    ruby = YAML.safe_load(text).fetch("components").find { |component| component.fetch("id") == RubySnapshot::COMPONENT }
+    text.gsub("version: #{ruby.fetch('version')}", "version: 4.1.0dev (master 9edafa91ca)")
+      .sub(%(evidence: "#{ruby.fetch('embedded').first.fetch('evidence')}"), 'evidence: "9edafa91ca"')
   end
 
   private def write_tarball(path, files)

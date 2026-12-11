@@ -808,11 +808,11 @@ class PinMoveTest < Minitest::Test
   def test_a_held_upstream_is_refused_with_its_reason
     checkout do |root|
       move = mover(root, Answers.new({}))
-      error = assert_raises(PinMove::Error) { move.call(finding("ruby", "4.1.0-preview1", "4.1.0-preview2")) }
+      error = assert_raises(PinMove::Error) { move.call(finding("appimage-runtime", "20260101", "20260201")) }
 
-      assert_match(/\Aruby is held: The step from Ruby 4.1's preview to 4.1.0 is the maintainer's/, error.message)
+      assert_match(/\Aappimage-runtime is held: Fledge builds the runtime from a release's source/, error.message)
       assert_includes move.movable, "libffi"
-      refute_includes move.movable, "ruby"
+      refute_includes move.movable, "appimage-runtime"
     end
   end
 

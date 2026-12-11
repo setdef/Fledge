@@ -1,5 +1,5 @@
-# Keeps the pins of runtime/sources.yml current, each day, Ruby's master
-# among them, with nobody in the loop unless that fails
+# Keeps the pins of runtime/sources.yml current, each day, Ruby 4.1's
+# newest preview among them, with nobody in the loop unless that fails
 # (.github/scripts/pin-watch.sh). It asks every upstream whether it has
 # released a newer version than the pin (tasks/pin_watch.rb reads where
 # from runtime/upstreams.yml), moves each pin that is behind in a commit

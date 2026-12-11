@@ -495,7 +495,8 @@ class PinWatchTest < Minitest::Test
   def held_ruby(today, stamp = "Mon, 02 Nov 2026 10:00:00 GMT")
     index = "ruby-4.1.0-preview2\t#{RUBY_PREVIEW2}\tsha1\nruby-4.1.0-preview1\t#{RUBY_PREVIEW2.sub('2', '1')}\tsha1\n"
     answers = Answers.new({ entry("ruby")["page"] => index }, RUBY_PREVIEW2 => stamp)
-    [watch({ "ruby" => { "version" => "4.1.0-preview1" } }, "ruby" => entry("ruby").merge("pins" => ["ruby"])).run(answers, today:).first, answers]
+    held = entry("ruby").merge("pins" => ["ruby"], "hold" => "A person moves it.")
+    [watch({ "ruby" => { "version" => "4.1.0-preview1" } }, "ruby" => held).run(answers, today:).first, answers]
   end
 
   def test_a_held_preview_of_ruby_is_dated_by_its_tarball_and_is_overdue_after_the_held_days
@@ -595,10 +596,14 @@ class PinWatchTest < Minitest::Test
     assert_equal [:beyond, nil, "4.1.0"], [found.status, found.last, found.beyond]
   end
 
+  # Ruby's index dates nothing, so it is dated by its tarballs
+  # (modified), which date only the releases in the line. The watch cannot
+  # hear the end of Ruby 4.1, and reports a release of a later line as
+  # news (beyond), which is how a person hears of it.
   def test_every_line_that_ships_is_dated_by_an_upstream_with_a_line_whose_releases_github_dates
     upstreams = PinWatch.load(ROOT).upstreams.select(&:line)
     dated = upstreams.select(&:github?).flat_map(&:pins)
-    undated = upstreams.select(&:ships).reject { |upstream| upstream.github? || upstream.pins.intersect?(dated) }
+    undated = upstreams.select(&:ships).reject { |upstream| upstream.github? || upstream.modified || upstream.pins.intersect?(dated) }
 
     assert_empty undated.map(&:name), "the end of a line nothing dates would pass unheard"
   end

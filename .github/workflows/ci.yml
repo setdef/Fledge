@@ -125,10 +125,9 @@ jobs:
           persist-credentials: false
 
       # The plan's Ruby is setup-ruby's prebuilt build of the Ruby mise.toml
-      # pins, head for its ruby-dev, the line the plan's tests run on: every
-      # leg waits for the plan, and mise compiles Ruby's master for four to
-      # five minutes (#351). The plan runs only the standard library, so it
-      # takes no bundle and no other tool.
+      # pins, the line the plan's tests run on: every leg waits for the
+      # plan (#351). The plan runs only the standard library, so it takes
+      # no bundle and no other tool.
       - name: Read the Ruby pin
         id: pin
         run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
@@ -275,9 +274,8 @@ jobs:
           [ -n "$PLAN" ] || { echo "::error::the plan has no answers for the leg $LEG"; exit 1; }
           printf '%s\n' "$PLAN" | tee -a "$GITHUB_OUTPUT"
 
-      # The Ruby mise.toml pins, as setup-ruby's prebuilt build: mise
-      # compiles Ruby's master for four to five minutes, and stalls its
-      # other downloads meanwhile (#353, #358). On Windows, a checking
+      # The Ruby mise.toml pins, as setup-ruby's prebuilt build, in place
+      # of mise's (#353, #358). On Windows, a checking
       # leg takes RubyInstaller's head build from mise below. An idle
       # leg, which runs on Linux whatever its system, needs only Ruby,
       # to hand on its runtimes, and no other tool.
@@ -1369,7 +1367,7 @@ jobs:
           persist-credentials: false
 
       # Ruby alone, as setup-ruby's prebuilt build of the line mise.toml
-      # pins, where mise would compile Ruby's master (#353).
+      # pins (#353).
       - name: Read the Ruby pin
         id: pin
         run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"

@@ -47,8 +47,7 @@ class WorkflowLayoutTest < Minitest::Test
   end
 
   # The plan runs on a prebuilt Ruby of the line mise.toml pins, as
-  # setup-ruby names it, since mise compiles Ruby's master for minutes
-  # and every leg waits for the plan (#351).
+  # setup-ruby names it, since every leg waits for the plan (#351).
   def test_the_plan_takes_a_prebuilt_ruby_of_the_line_mise_toml_pins
     steps = jobs.dig("plan", "steps")
     pin = steps.find { |step| step["id"] == "pin" }
@@ -61,8 +60,7 @@ class WorkflowLayoutTest < Minitest::Test
   end
 
   # A leg takes a prebuilt Ruby of the line mise.toml pins from
-  # setup-ruby, where mise would compile Ruby's master on each run for
-  # minutes (#353): every leg but a checking Windows leg, which takes
+  # setup-ruby (#353): every leg but a checking Windows leg, which takes
   # RubyInstaller's build from mise. mise installs no ruby on any leg.
   def test_each_leg_takes_a_prebuilt_ruby_and_mise_compiles_none
     check = jobs.fetch("check")

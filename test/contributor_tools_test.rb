@@ -6,9 +6,10 @@ require "tmpdir"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
-# Each is pinned by SHA-256, but the Ruby, which is Ruby's master until Ruby
-# 4.1.0: mise compiles ruby-dev on macOS and Linux, and on Windows installs
-# RubyInstaller's own head build.
+# Each is pinned by SHA-256, but the Ruby, which is the release the runtimes'
+# Ruby is built from: mise installs it on macOS and Linux, and on Windows
+# installs RubyInstaller's own head build, since RubyInstaller publishes no
+# 4.1 preview.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -16,17 +17,17 @@ class ContributorToolsTest < Minitest::Test
   def sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
   def ruby_pins = sources.fetch("ruby")
 
-  def test_mise_installs_ruby_dev_on_macos_and_linux_only
-    assert_match(/^ruby = \{ version = "ruby-dev", os = \["linux", "macos"\], depends = /, mise_toml)
+  def test_mise_installs_the_runtimes_ruby_on_macos_and_linux_only
+    assert_match(/^ruby = \{ version = "#{Regexp.escape(ruby_pins.fetch('version'))}", os = \["linux", "macos"\], depends = /, mise_toml)
   end
 
-  # A stock Mac lacks what Ruby's master takes to build: autoconf and
-  # automake for autoreconf, a Ruby 3.1 or later for configure's BASERUBY,
-  # and libyaml for Psych, which make install's RDoc needs. mise installs
-  # them from conda on macOS only, before it builds Ruby, and hands
-  # configure libyaml's folder, where conda:yaml is installed.
-  def test_mise_installs_on_macos_only_what_ruby_dev_is_built_with
-    tools = %w[conda:autoconf conda:automake conda:yaml conda:ruby]
+  # A stock Mac lacks what a Ruby takes to build: a Ruby 3.1 or later for
+  # configure's BASERUBY, and libyaml for Psych, which make install's RDoc
+  # needs. mise installs them from conda on macOS only, before it builds
+  # Ruby, and hands configure libyaml's folder, where conda:yaml is
+  # installed.
+  def test_mise_installs_on_macos_only_what_ruby_is_built_with
+    tools = %w[conda:yaml conda:ruby]
     ruby = mise_toml[/^ruby = .*$/]
 
     assert_includes ruby, %(depends = [#{tools.map { |tool| %("#{tool}") }.join(', ')}])
@@ -37,8 +38,9 @@ class ContributorToolsTest < Minitest::Test
     assert_includes ruby, "-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/#{yaml}/lib"
   end
 
-  # ruby-dev has no precompiled build, so mise compiles it, and a setting
-  # that names jdx/ruby's downloads or forbids compiling would fail it.
+  # mise finds jdx/ruby's build of the release itself, and compiles Ruby
+  # where it finds none, so a setting that names jdx/ruby's downloads or
+  # forbids compiling would fail one of the two.
   def test_mise_gives_ruby_no_settings
     refute_match(/^ruby\./, mise_toml)
   end

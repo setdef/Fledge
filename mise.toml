@@ -20,24 +20,25 @@ min_version = "2026.10.11"
 fetch_remote_versions_timeout = "5m"
 
 [tools]
-# Fledge runs on Ruby's master until Ruby 4.1.0 is out, as its runtimes'
-# Ruby is built from it (runtime/sources.yml's ruby-master). On macOS and
-# Linux, mise's ruby-dev compiles it, once, and keeps that build until
-# mise uninstall ruby@ruby-dev. Once Ruby 4.1.0 is out, ruby-dev becomes
-# "latest", Ruby's newest release, along with the Ruby that README.md and
-# docs/tutorial.md name. mise has no ruby-dev on Windows, so the
-# rubyinstaller-head table below installs RubyInstaller's head build
-# there; the table goes once RubyInstaller publishes Ruby 4.1.0, and
-# mise's own ruby installs that release on Windows too.
+# Fledge runs on Ruby 4.1's newest preview, the Ruby its runtimes are built
+# from (runtime/sources.yml's ruby), at an exact version. The pin watch
+# moves it with them (runtime/upstreams.yml, ruby), through each later
+# preview and release candidate to 4.1.0 and each patch of it. On macOS
+# and Linux mise installs it, from jdx/ruby's build where it finds one
+# and by compiling it where it does not.
+# RubyInstaller publishes no 4.1 preview, so the rubyinstaller-head table
+# below installs its head build on Windows; the table goes once
+# RubyInstaller publishes Ruby 4.1.0, and mise's own ruby installs that
+# release on Windows too.
 #
-# Linux has what building Ruby's master takes: GitHub's runner images list
-# autoconf, automake, libyaml-dev, and a Ruby 3.2 to bootstrap with, and
-# the build machines' Linux nodes built it. A stock Mac has none of those,
-# so on macOS mise installs them from conda, without root, before it
-# builds Ruby, and the depends option puts their folders on the build's
-# PATH (mise 2026.4.4 added depends, and 2026.10.3 gave it to ruby-build):
+# The depends and install_env options give a stock Mac what compiling
+# takes. Linux has it:
+# GitHub's runner images list libyaml-dev and a Ruby 3.2 to bootstrap
+# with, and the build machines' Linux nodes built it. On macOS mise
+# installs them from conda, without root, before it builds Ruby, and
+# the depends option puts their folders on the build's PATH (mise 2026.4.4
+# added depends, and 2026.10.3 gave it to ruby-build):
 #
-# - autoconf and automake, since Ruby's checkout needs autoreconf;
 # - a Ruby 3.1 or later, since configure refuses the Mac's own 2.6 as the
 #   BASERUBY that generates Ruby's headers;
 # - libyaml (conda's yaml), since Psych does not build without yaml.h, and
@@ -47,11 +48,9 @@ fetch_remote_versions_timeout = "5m"
 #   and the rpath keeps psych.bundle loading libyaml.
 #
 # The conda Ruby does not shadow the one that builds: mise x puts
-# ruby-dev's bin first. Those tools install on macOS only; elsewhere
+# the pinned Ruby's bin first. Those tools install on macOS only; elsewhere
 # install_env renders empty.
-ruby = { version = "ruby-dev", os = ["linux", "macos"], depends = ["conda:autoconf", "conda:automake", "conda:yaml", "conda:ruby"], install_env = { RUBY_CONFIGURE_OPTS = "{% if os() == 'macos' %}--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5{% endif %}", LDFLAGS = "{% if os() == 'macos' %}-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5/lib{% endif %}" } }
-"conda:autoconf" = { version = "2.72", os = ["macos"] }
-"conda:automake" = { version = "1.17", os = ["macos"] }
+ruby = { version = "4.1.0-preview2", os = ["linux", "macos"], depends = ["conda:yaml", "conda:ruby"], install_env = { RUBY_CONFIGURE_OPTS = "{% if os() == 'macos' %}--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5{% endif %}", LDFLAGS = "{% if os() == 'macos' %}-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5/lib{% endif %}" } }
 "conda:yaml" = { version = "0.2.5", os = ["macos"] }
 "conda:ruby" = { version = "4.0.10", os = ["macos"] }
 python = "3.12"

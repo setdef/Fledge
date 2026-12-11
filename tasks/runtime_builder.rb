@@ -247,7 +247,7 @@ class RuntimeBuilder
   # the #assets of each runtime released for each desktop and mobile
   # platform (RuntimeBuilder.released), and its source bundle only where
   # the platform ships a component whose source Fledge publishes.
-  # release.yml checks the release against it.
+  # tasks/release_files.rb checks the release against it.
   def self.release_assets(version: Fledge::VERSION)
     [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
       lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?

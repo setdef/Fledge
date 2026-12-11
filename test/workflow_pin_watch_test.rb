@@ -50,15 +50,14 @@ class WorkflowPinWatchTest < Minitest::Test
     assert_equal({ "ref" => "trunk", "fetch-depth" => 0, "persist-credentials" => false }, checkout.fetch("with"))
   end
 
-  # The token comes from the App cut.yml pushes a tag with, and may write
+  # The token comes from the App that ci.yml gives Cutter, and may write
   # contents alone: no move changes a workflow (test/pin_move_test.rb).
-  def test_the_token_comes_from_the_app_cut_uses_and_may_only_write_contents
+  def test_the_token_comes_from_the_app_the_release_job_uses_and_may_only_write_contents
     mint = step("push", "push-token")
-    cut = YAML.safe_load_file(File.join(WORKFLOWS, "cut.yml"), aliases: true).dig("jobs", "tag", "steps").find { |s| s["id"] == "tag-token" }
+    release = YAML.safe_load_file(File.join(WORKFLOWS, "ci.yml"), aliases: true).dig("jobs", "release")
 
-    assert_equal cut.fetch("uses"), mint.fetch("uses")
-    assert_equal cut.dig("with", "app-id"), mint.dig("with", "app-id")
-    assert_equal cut.dig("with", "private-key"), mint.dig("with", "private-key")
+    assert_equal release.dig("with", "app-id"), mint.dig("with", "app-id")
+    assert_equal release.dig("secrets", "app-private-key"), mint.dig("with", "private-key")
     assert_equal({ "permission-contents" => "write" }, mint.fetch("with").except("app-id", "private-key"))
   end
 

@@ -11,7 +11,7 @@ require_relative "github_api"
 # type hosted even after multiple attempts". The jobs that need it are
 # skipped, and the run is red until a person runs its failed jobs
 # again, though nothing in it failed. A release waits on it too, since
-# release.yml publishes only from a run that passed.
+# Cutter releases only from a run that passed.
 #
 # This class tells such a run apart from every other red run, and asks
 # GitHub to run its failed jobs again, as <tt>gh run rerun --failed</tt>

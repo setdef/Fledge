@@ -4,8 +4,8 @@ require_relative "test_helper"
 require "yaml"
 require_relative "../tasks/runtime_builder"
 
-# What CI's artifacts are named: ci.yml's release-files job and release.yml
-# each download every artifact of a run named runtime-*, and refuse
+# What CI's artifacts are named: ci.yml's release-files job
+# downloads every artifact of the run named runtime-*, and refuses
 # anything among them that is not a release asset. So an artifact named
 # so holds release assets and nothing else, whatever else a job keeps.
 class WorkflowArtifactsTest < Minitest::Test

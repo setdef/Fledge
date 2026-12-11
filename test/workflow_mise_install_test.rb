@@ -46,7 +46,7 @@ class WorkflowMiseInstallTest < Minitest::Test
       end
     end
 
-    assert_operator installs, :>=, 20
+    assert_operator installs, :>=, 18
   end
 
   def test_every_mise_action_step_that_installs_nothing_is_beside_the_script

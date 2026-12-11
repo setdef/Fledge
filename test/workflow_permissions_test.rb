@@ -4,9 +4,7 @@ require_relative "test_helper"
 require "yaml"
 
 # A run whose called workflow asks for more than its caller grants ends in
-# startup_failure with no jobs (issue 341): v0.18.0's tag started
-# release.yml, whose job installed granted contents: read to installed.yml,
-# one of whose jobs asks for actions: read. So a job that calls a workflow
+# startup_failure with no jobs (issue 341). So a job that calls a workflow
 # of this repository grants at least every permission that any job of that
 # workflow asks for.
 class WorkflowPermissionsTest < Minitest::Test

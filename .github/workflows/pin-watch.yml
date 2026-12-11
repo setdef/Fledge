@@ -13,12 +13,12 @@
 # the red run's log, until its upstream releases a newer one.
 #
 # A push made with the run's own token doesn't start a run of ci.yml, so the
-# push job pushes with a token of the release App, which cut.yml pushes
-# a tag with. No process may hold that token on a runner where code from
-# the checkout or an upstream runs (issue 348): the watch job runs the
-# tasks, the gate, and the tools mise installs, so it hands the moves on
-# as an artifact, and the push job, on a runner of its own, runs only
-# scripts written here and actions pinned by SHA.
+# push job pushes with a token of the release App, which ci.yml gives
+# Cutter to tag releases with. No process may hold that token on a
+# runner where code from the checkout or an upstream runs (issue 348):
+# the watch job runs the tasks, the gate, and the tools mise installs, so
+# it hands the moves on as an artifact, and the push job, on a runner of
+# its own, runs only scripts written here and actions pinned by SHA.
 #
 # The run fails, and GitHub tells the account that owns its schedule,
 # only when a person is needed: an upstream could not be read or listed
@@ -191,9 +191,10 @@ jobs:
           git update-ref refs/pin-watch/moves FETCH_HEAD
 
       # The App's ID is a number, which this release of the action still
-      # takes as app-id, as cut.yml gives it. The token may write contents
-      # alone, since a move never changes a workflow, and is scoped to
-      # this repository; the action revokes it when the job ends.
+      # takes as app-id and calls deprecated in favor of client-id. The
+      # token may write contents alone, since a move never changes a
+      # workflow, and is scoped to this repository; the action revokes it
+      # when the job ends.
       - name: Mint a token for the push
         id: push-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

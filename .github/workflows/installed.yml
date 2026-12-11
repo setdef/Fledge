@@ -22,27 +22,20 @@
 #
 # It runs each day at 22:37 UTC, in the quietest hour of setdef's
 # Actions, on the newest release, when no earlier run passed that release
-# and on Sundays (the tag job, below), and release.yml calls it after it
-# publishes one, with the tag alone; run it by hand (workflow_dispatch) to check any
-# published tag again. Run by
-# hand with a commit too, whose Fledge::VERSION is the tag's, it installs
-# that commit in place of the tag, with the README's line naming the
-# commit's ref where it names the tag, and builds with the tag's
-# runtimes; the package managers' job, which installs only the tag, is
-# skipped. Before a release exists, nothing can run this: its Fledge
-# checks every runtime against the release's SHA256SUMS.
+# and on Sundays (the tag job, below); run it by hand (workflow_dispatch)
+# to check any published tag again. Run by hand with a commit too, whose
+# Fledge::VERSION is the tag's, it installs that commit in place of the
+# tag, with the README's line naming the commit's ref where it names the
+# tag, and builds with the tag's runtimes; the package managers' job,
+# which installs only the tag, is skipped. Before a release exists,
+# nothing can run this: its Fledge checks every runtime against the
+# release's SHA256SUMS.
 
 name: Installed from a tag
 
 on:
   schedule:
     - cron: "37 22 * * *"
-  workflow_call:
-    inputs:
-      tag:
-        description: The release tag to install, such as v0.1.0
-        required: true
-        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -208,8 +201,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # The scripts that check the result come from this workflow's own
-      # commit: the tag's, when release.yml calls it, and the checks as
-      # they are now when a published tag is checked again by hand.
+      # commit, so a published tag is checked as the checks are now.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

@@ -56,15 +56,14 @@ name: CI
 
 on:
   push:
-    # Not on tags: release.yml looks up the tagged commit's run on trunk.
+    # Not on tags: Cutter releases a commit from its run for trunk.
     # Not on other branches either: a branch's run is started on purpose
-    # (gh workflow run ci.yml --ref BRANCH), as cut.yml and the build cop
-    # start theirs.
+    # (gh workflow run ci.yml --ref BRANCH), as the build cop starts its.
     branches: [trunk]
   pull_request:
-  # cut.yml and the build cop start runs on branches of their own, and the
-  # build cop one on trunk after it reverts a commit, since a push made
-  # with a workflow's token starts no run.
+  # The build cop starts runs on branches it makes, and one on trunk after
+  # it reverts a commit, since a push made with a workflow's token starts
+  # no run.
   workflow_dispatch:
 
 permissions:
@@ -1443,15 +1442,13 @@ jobs:
   # GitHub refuses the run's token a tag at a commit whose workflow files
   # differ from those on trunk's tip, and a run of this file takes hours,
   # in which a push to trunk can change a workflow file: Cutter then
-  # releases nothing from the commit. The GitHub App that cut.yml mints
-  # tokens from tags it instead. The App's ID is a repository variable,
-  # since a job that calls a workflow can't read a secret for an input,
-  # and its key is a secret of the environment
-  # release, which only runs for trunk, a release/ branch, and a version
-  # tag may use: a run for another ref (a bisect/ branch) names
-  # no environment, and Cutter previews nothing there. The App's
-  # tag starts release.yml, which leaves the tag to this run (its cutter
-  # job finds the run still going).
+  # releases nothing from the commit. So Cutter gets a GitHub App, which
+  # tags it instead. The App's ID is a repository variable, since a job
+  # that calls a workflow can't read a secret for an input, and its key is
+  # a secret of the environment release, which only runs for trunk, a
+  # release/ branch, and a version tag may use: a run for another ref (a
+  # bisect/ branch) names no environment, and Cutter previews nothing
+  # there.
   release:
     needs: [plan, check, version, release-files]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}

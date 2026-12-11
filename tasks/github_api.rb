@@ -15,8 +15,7 @@ require "uri"
 # This class asks 50 items a page, follows the pages, and asks again
 # after a pause while GitHub fails on its side, as CIRuns does with
 # its own copy of the same lines. RunnerlessRuns asks through it, and
-# CIRuns, which release.yml runs, can move onto it in a change of its
-# own.
+# CIRuns can move onto it in a change of its own.
 class GitHubAPI
   # GitHub's API answered something other than success.
   class Error < StandardError; end

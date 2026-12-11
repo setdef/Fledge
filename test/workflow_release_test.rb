@@ -69,19 +69,13 @@ class WorkflowReleaseTest < Minitest::Test
   # GitHub refuses the run's token a tag at a commit whose workflow files
   # differ from trunk's tip, as a commit's do whenever a workflow file
   # changed while its run's hours went by, and Cutter then releases
-  # nothing. The release job gives it the GitHub App that cut.yml mints
-  # tokens from: its ID in the repository variable cut.yml reads, and its
-  # key kept in the environment release, as cut.yml keeps it.
-  def test_the_release_job_gives_cutter_the_app_cut_yml_uses
+  # nothing. The release job gives it the GitHub App: its ID in a
+  # repository variable, and its key, a secret of the environment release.
+  def test_the_release_job_gives_cutter_the_app
     release = jobs.fetch("release")
-    minted = %w[cut.yml].map do |name|
-      YAML.load_file(File.join(ROOT, ".github/workflows/#{name}"), aliases: true).fetch("jobs").values.filter_map { |job| job["steps"]&.find { |step| step["uses"].to_s.start_with?("actions/create-github-app-token@") } }.first.fetch("with")
-    end
 
     assert_equal "${{ vars.RELEASE_APP_ID }}", release.dig("with", "app-id")
-    assert_equal ["${{ vars.RELEASE_APP_ID }}"], minted.map { |with| with.fetch("app-id") }.uniq
     assert_equal({ "app-private-key" => "${{ secrets.RELEASE_APP_PRIVATE_KEY }}" }, release.fetch("secrets"))
-    assert_equal ["${{ secrets.RELEASE_APP_PRIVATE_KEY }}"], minted.map { |with| with.fetch("private-key") }.uniq
     assert_equal({ "contents" => "write", "actions" => "write", "issues" => "write" }, release.fetch("permissions"))
   end
 
@@ -93,7 +87,6 @@ class WorkflowReleaseTest < Minitest::Test
     release = jobs.fetch("release")
 
     assert_equal "${{ (github.ref == 'refs/heads/trunk' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}", release.dig("with", "app-environment")
-    assert_equal "release", YAML.load_file(File.join(ROOT, ".github/workflows/cut.yml"), aliases: true).dig("jobs", "tag", "environment")
   end
 
   # A pull request's run would refuse Cutter's jobs for its event.

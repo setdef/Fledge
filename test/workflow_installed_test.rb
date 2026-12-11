@@ -116,16 +116,10 @@ class WorkflowInstalledTest < Minitest::Test
   end
 
   # Run by hand with a commit, the workflow installs that commit in place
-  # of the tag, so a release's steps can run before its tag exists. release.yml
-  # must never reach that: it calls with the tag alone, and workflow_call
-  # declares no commit, so there inputs.commit is empty.
-  def test_release_yml_calls_it_with_the_tag_alone
+  # of the tag, and it installs the tag when no commit is given.
+  def test_a_dispatch_needs_no_commit
     triggers = workflow.fetch(true) # Psych reads YAML 1.1's on as true
-    release = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "release.yml"))
 
-    assert_equal %w[tag], triggers.dig("workflow_call", "inputs").keys
-    assert_equal %w[tag], release.dig("jobs", "installed", "with").keys
-    assert_equal "./.github/workflows/installed.yml", release.dig("jobs", "installed", "uses")
     assert_includes triggers.dig("workflow_dispatch", "inputs").keys, "commit"
     refute triggers.dig("workflow_dispatch", "inputs", "commit", "required"), "a dispatch needs no commit"
   end

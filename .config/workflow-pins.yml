@@ -32,9 +32,6 @@ jdx/mise-action:
 ruby/setup-ruby:
   tag: v1.349.0
   commit: d04e0ade5751d863a3a446549819cebffb0a6973
-rubygems/configure-rubygems-credentials:
-  tag: v2.1.0
-  commit: dc5a8d8553e6ee01fc26761a49e99e733d17954a
 setdef/Cutter:
   tag: v0.10.4
   commit: d18468e4de9540fa0c3c67c99206486e75879760

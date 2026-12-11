@@ -50,8 +50,8 @@ class WorkflowBuildCopTest < Minitest::Test
   end
 
   # A revert that changes a workflow file needs the App that ci.yml's
-  # release job and cut.yml use: its ID in the repository variable they
-  # read, and its key, a secret of the environment release. A calling job
+  # release job uses: its ID in the repository variable that job reads,
+  # and its key, a secret of the environment release. A calling job
   # can't name an environment, so Cutter's job does, through
   # app-environment.
   def test_it_gives_cutter_the_app_that_the_release_job_does

@@ -49,7 +49,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 
 ### The watch job and the push job
 
-GitHub doesn't start a workflow run for a push made with a run's `GITHUB_TOKEN` ("Triggering a workflow" in GitHub's documentation), so the moves go to `trunk` with a token of the release App, the one `cut.yml` pushes a tag with. No process may hold that token on a runner where code from the checkout or an upstream runs ([#348](https://github.com/setdef/Fledge/issues/348)): the tasks, `bin/check`, `rake`, the gems, and the tools mise installs. Unsetting the variable doesn't keep the token from them, since a child process can read its parent's `/proc/PID/environ`, and a Linux runner gives every process passwordless `sudo`. Each job on a GitHub-hosted runner with more than one CPU, such as `ubuntu-24.04`, gets a new virtual machine, so the token stays on a runner of its own:
+GitHub doesn't start a workflow run for a push made with a run's `GITHUB_TOKEN` ("Triggering a workflow" in GitHub's documentation), so the moves go to `trunk` with a token of the release App, the one `ci.yml` gives Cutter to tag releases with. No process may hold that token on a runner where code from the checkout or an upstream runs ([#348](https://github.com/setdef/Fledge/issues/348)): the tasks, `bin/check`, `rake`, the gems, and the tools mise installs. Unsetting the variable doesn't keep the token from them, since a child process can read its parent's `/proc/PID/environ`, and a Linux runner gives every process passwordless `sudo`. Each job on a GitHub-hosted runner with more than one CPU, such as `ubuntu-24.04`, gets a new virtual machine, so the token stays on a runner of its own:
 
 - **The watch job** runs `.github/scripts/pin-watch.sh` with the run's own token and in no environment. It holds, watches, moves, and runs the gate, and then, if `trunk`'s tip is still the commit it made the moves on, hands them on as an artifact: a git bundle of the moves and that commit's SHA. If `trunk` moved meanwhile, it starts over on the new tip, because the gate passed each move on the commit it was made on. The issues for held pins stay in this job, which has the token that may write them.
 - **The push job** runs in the `release` environment, whose secrets include the App's private key, and runs only scripts written in `pin-watch.yml` and actions pinned by SHA, never a file from its checkout or a tool. It takes the moves from the bundle, refuses them if `trunk` doesn't hold their base or if they change a file under `.github`, mints a token that may write contents alone, and pushes without force. If `trunk` moved after the watch handed the moves on, git rebases them onto its tip first, and a conflict fails the job; the next day's watch makes the moves again on whatever `trunk` holds then.
@@ -132,23 +132,9 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | - | - |
 | `ruby_archive.rb` | builds and publishes a Ruby archive of Fledge's as a pre-release, never overwriting one |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
-| `.github/scripts/release-cut.sh` | the checks of `cut.yml`'s check job, and the wait of its wait job |
+| `release_files.rb` | gathers what a release publishes from a run's runtimes, its gem, and its licensing page, and refuses a set that isn't exactly the release's |
 
-### The cut workflow's three jobs
-
-`cut.yml` tags a trunk commit by hand with a token of the release App, because a tag pushed with the run's own token doesn't start a run of `release.yml`. The rule of "Keeping pins current" holds here too ([#393](https://github.com/setdef/Fledge/issues/393)): no process holds that token on a runner where code from the checkout or an upstream runs. So each of the three jobs gets a runner of its own:
-
-- **The check job** runs `release-cut.sh check` after mise has installed Ruby, with the run's own token and in no environment, so a run that only checks doesn't wait for the `release` environment's approval. It hands the commit and version on as job outputs.
-- **The tag job** runs when `publish` is set, in the `release` environment whose secrets include the App's private key, and runs only scripts written in `cut.yml` and actions pinned by SHA. It takes the commit and version from the check, mints the token, and tags and pushes with git alone.
-- **The wait job** has the run's own token and no secret. It runs `release-cut.sh wait`, which waits for the run of `release.yml` that the tag's push started and fails unless that run passes. Its checkout holds that one script, for `gh` to find the repository from.
-
-The token may write contents and workflows. `cut.yml` may tag a commit older than `trunk`'s tip, and Cutter's reference says GitHub refuses a token without the workflows permission a tag at a commit whose workflow files differ from the tip's (`docs/reference/release.md` at the commit `ci.yml` pins Cutter at, in the steps for a release with no tag pushed). That is read from the reference; no tag has been pushed with a token that lacks the permission to see it refused.
-
-#### Traps
-
-- **The tag job's steps stay inline.** A step that runs a script from the checkout, or Ruby, Bundler, `rake`, or mise, puts code from the repository beside the token. `test/workflow_cut_test.rb` fails on one.
-- **The tag job can't confirm that CI passed.** Asking takes Ruby and a file of the repository, which the tag job doesn't run. It fails unless the check's commit is a full SHA, is the commit the run was asked to release, and is on `trunk`, and unless the version is three numbers, so that the version becomes part of a ref name and a URL only in that shape.
-- **A run that tags can fail after the tag exists.** The wait job fails when `release.yml` is red or never starts, and the tag stays: nothing here deletes a tag, and `release.yml` can be run by hand against it.
+Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 109](../adr/109.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 
 ## Traps
 

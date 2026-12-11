@@ -6,9 +6,9 @@ require "yaml"
 # How long ci.yml keeps what a run uploads. What a later workflow reads from a
 # run is kept longer than what only the run's own jobs read, which is
 # kept three days, long enough to run a failed job again over a weekend.
-# What release.yml publishes, the runtimes,
-# is kept ninety days, the longest a public repository's setting allows,
-# so that a release can be tagged long after its run. The licensing
+# The runtimes are kept ninety days, the longest a public repository's
+# setting allows, since a later run whose files have not changed takes
+# them from the run that built them. The licensing
 # record, which licensing-record.yml takes from a run once it has passed,
 # or days later when someone runs that job again, a failed leg's logs, and
 # ruby/spec's reports are kept two weeks.
@@ -17,8 +17,8 @@ require "yaml"
 class WorkflowRetentionTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # What release.yml downloads from a ci.yml run.
-  RELEASED = { "runtime-" => ".github/workflows/release.yml" }.freeze
+  # What a later run of ci.yml downloads from the run that built it.
+  REUSED = { "runtime-" => ".github/actions/runtime/action.yml" }.freeze
 
   # What licensing-record.yml downloads from a ci.yml run that passed.
   READ_LATER = { "licensing-record" => ".github/workflows/licensing-record.yml" }.freeze
@@ -45,14 +45,16 @@ class WorkflowRetentionTest < Minitest::Test
     assert_equal [[PASSED, 90]], uploads.select { |name, _| name == PASSED }
   end
 
-  def test_what_a_release_publishes_is_kept_ninety_days
-    RELEASED.each do |name, reader|
-      assert_includes File.read(File.join(ROOT, reader)), "#{name}*", "#{reader} no longer reads #{name}: move it to three days"
+  def test_the_runtimes_a_later_run_takes_are_kept_ninety_days
+    REUSED.each do |name, reader|
+      steps = YAML.load_file(File.join(ROOT, reader)).dig("runs", "steps")
+      assert steps.any? { |step| step.dig("with", "run-id") && step.dig("with", "name").to_s.start_with?(name) },
+        "#{reader} no longer takes #{name} from another run: move it to three days"
     end
-    released = uploads.select { |name, _| RELEASED.keys.any? { |prefix| name.start_with?(prefix) } }
+    reused = uploads.select { |name, _| REUSED.keys.any? { |prefix| name.start_with?(prefix) } }
 
-    assert_equal %w[runtime-${{], released.map(&:first).map { |name| name.sub(/\$\{\{.*\z/, "${{") }.uniq.sort
-    released.each { |name, days| assert_equal 90, days, "#{name}, which release.yml reads, is kept #{days.inspect} days" }
+    assert_equal %w[runtime-${{], reused.map(&:first).map { |name| name.sub(/\$\{\{.*\z/, "${{") }.uniq.sort
+    reused.each { |name, days| assert_equal 90, days, "#{name}, which a later run takes, is kept #{days.inspect} days" }
   end
 
   def test_what_only_the_run_reads_is_kept_three_days
@@ -72,7 +74,7 @@ class WorkflowRetentionTest < Minitest::Test
     end
   end
 
-  private def read_later?(name) = name == PASSED || [*RELEASED.keys, *READ_LATER.keys, *LOGS].any? { |prefix| name.start_with?(prefix) }
+  private def read_later?(name) = name == PASSED || [*REUSED.keys, *READ_LATER.keys, *LOGS].any? { |prefix| name.start_with?(prefix) }
 
   # Each upload in ci.yml and the actions it runs, by artifact name, with
   # its retention-days.

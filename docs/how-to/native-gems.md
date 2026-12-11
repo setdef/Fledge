@@ -44,6 +44,25 @@ To keep an app running on older distributions:
 
 A `.deb` depends on the glibc the build recorded.
 
+## Linux: the libstdc++ an app needs
+
+A gem with a C++ extension needs the C++ standard library, `libstdc++.so.6`, of the computer where the app runs. Every Linux has it, so `fledge.kdl` need not list it, but its version differs: a compiled file needs the `GLIBCXX` and `CXXABI` symbol versions of the GCC that compiled it, or newer. A Linux with glibc 2.28 can have a libstdc++ no newer than `GLIBCXX_3.4.24` and `CXXABI_1.3.11` (openEuler 20.03's, from GCC 7.3; Debian 10 and AlmaLinux 8 have `GLIBCXX_3.4.25`).
+
+When a compiled file needs a newer one, fledge warns, naming the gem, the file, and the version. A gem can need it with no newer glibc, so this warning can come alone. This extension calls `std::to_chars` on a `double`, which needs `GLIBCXX_3.4.29` and no glibc newer than 2.28:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ bundle exec fledge build
+fledge build: warning: census 1.0.0's lib/census/census.so needs GLIBCXX_3.4.29 of libstdc++, so the app for x86_64-linux may not start on a Linux with glibc 2.28, the oldest Fledge's runtime runs on, where libstdc++ may have no newer than GLIBCXX_3.4.24 and CXXABI_1.3.11. Fledge compiled it on this computer, and a compiled file needs the libstdc++ it was compiled with or a newer one: build the app on a Linux with an older GCC, such as AlmaLinux 8, to lower that.
+```
+<!-- SPDX-SnippetEnd -->
+
+On a Linux whose libstdc++ is older, the app fails when its Ruby requires the gem, with `version 'GLIBCXX_3.4.29' not found`. To keep an app running there, lower the need as for glibc: build a gem compiled from source on a Linux with an older GCC, such as AlmaLinux 8, and for a precompiled gem, lock a build for an older libstdc++ if the gem has one, or compile it from source with `force_ruby_platform: true` on its line in the `Gemfile`. Unlike glibc, the app records no libstdc++ need, so a `.deb` has no dependency on one.
+
 ## Linux: libraries from the distribution
 
 fledge refuses a gem whose compiled file needs a library that neither every Linux distribution, nor Fledge's runtime, nor the gem itself provides, since the app could not load it on another computer. When every computer the app goes to gets that library from its distribution, such as GTK for a desktop app, list it:

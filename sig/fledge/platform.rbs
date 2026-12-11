@@ -3,6 +3,7 @@ module Fledge
     NAMES: Array[String]
     MACOS_MINIMUM: String
     GLIBC_MINIMUM: String
+    LIBSTDCXX_MINIMUM: Hash[String, String]
 
     attr_reader name: String
 
@@ -30,6 +31,8 @@ module Fledge
     def libraries: () -> String
 
     def glibc_minimum: () -> String?
+
+    def libstdcxx_minimum: () -> Hash[String, String]?
 
     def lockfile_names: () -> Array[String]
 

@@ -119,8 +119,10 @@ class PlatformTest < Minitest::Test
       end
       if os == "linux" && !platform.musl?
         assert_equal "2.28", platform.glibc_minimum
+        assert_equal({ "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }, platform.libstdcxx_minimum)
       else
         assert_nil platform.glibc_minimum, name
+        assert_nil platform.libstdcxx_minimum, name
       end
     end
   end

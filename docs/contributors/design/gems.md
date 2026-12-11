@@ -17,7 +17,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `GemFolder`, `GemFiles` | a git or path gem's folder, walked once without `.git`, its build output, and which of its files are judged and ship |
 | `CompiledGem` | a package with what its build left: compiled files, extension files, and build info |
 | `NativeBuild` | compiles packages with extensions, and writes gems' executables, by running scripts on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
-| `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS and glibc a compiled file needs; extensions that built nothing; which built files ship |
+| `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
 | `Binary`, `Binary::Readers` | reads compiled files' needs, run paths, processors, and floors, with `objdump` or `llvm-readobj` |
 | `CarriedLibraries` | copies listed macOS libraries into the app, and points the files that load them at the copies |
@@ -52,7 +52,7 @@ A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since 
 
 Every compiled file the app's gems carry passes `Linkage` for the platform. A file for another processor or another system's loader is never judged, since it is never loaded. A needed library passes when the system provides it (a fixed list for each OS, and every DLL in `linkage/windows.yml`), the runtime ships it, the gem itself carries it, or `fledge.kdl` lists it (`system-libraries`, `carried-libraries`, `host-libraries`, `visual-c-runtime`). A git or path gem's compiled file may load a library from elsewhere in its folder (Lota's loads the libraries a task of its repository built under `tmp/`): `Linkage` takes the one the loader would, on macOS where dyld's run paths lead, on Linux the first in a folder the file's RUNPATH (or RPATH) lists, or else any of that name, which the gem's Ruby may load by its path first. The app carries the libraries taken, and leaves out the other files of their names. Everything else is a refusal, grouped one per file, with the `fledge.kdl` line that would allow it where one could. On macOS, `Linkage::Dyld` follows `@rpath` and `@loader_path` through the run paths of each file and of the files that load it, as dyld does, so a library the gem carries but no run path reaches is refused too.
 
-`Floors` reads each file's oldest macOS (a refusal above the platform's) and newest glibc symbol (a warning above 2.28, and the figure `fledge.cfg` and a `.deb` record).
+`Floors` reads each file's oldest macOS (a refusal above the platform's) and newest glibc symbol (a warning above 2.28, and the figure `fledge.cfg` and a `.deb` record), and its newest `GLIBCXX` and `CXXABI` symbols (a warning above `Platform::LIBSTDCXX_MINIMUM`, which nothing records). That floor is the newest libstdc++ every Linux with glibc 2.28 has, so it is auditwheel's manylinux_2_28 policy's, as `Linkage`'s list of system libraries is, and not Debian 10's or AlmaLinux 8's, whose libstdc++ has one version more. The warning is not a refusal, so a file that needs exactly that one version, which loads on those, only warns.
 
 `Linkage#unused` refuses a listed library nothing needs, so `fledge.kdl` can't carry stale entries.
 

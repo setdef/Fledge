@@ -57,6 +57,16 @@ module Fledge
     # whose gems need a newer one needs that (Fledge::Deb).
     GLIBC_MINIMUM = "2.28"
 
+    # The newest libstdc++ symbol versions every Linux with glibc 2.28
+    # has, by family: GLIBCXX_3.4.24 and CXXABI_1.3.11, the newest that
+    # auditwheel 6.4.2's <tt>manylinux-policy.json</tt> allows a
+    # manylinux_2_28 wheel, which is the policy Linkage::SYSTEM_LIBRARIES
+    # follows. openEuler 20.03's libstdc++ 7.3.0 has no newer, though
+    # Debian 10's 8.3.0 and AlmaLinux 8's 8.5.0 have GLIBCXX_3.4.25.
+    # A compiled file that needs a newer one may not load there
+    # (Fledge::NativeBuild::Floors).
+    LIBSTDCXX_MINIMUM = { "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }.freeze
+
     ##
     # :attr_reader: name
     # The RubyGems platform name, such as <tt>"x86_64-linux"</tt>.
@@ -270,6 +280,26 @@ module Fledge
     #++
     def glibc_minimum
       (os == "linux" && !musl?) ? GLIBC_MINIMUM : nil
+    end
+
+    # The newest libstdc++ symbol version of each family (GLIBCXX,
+    # CXXABI) that every Linux the platform's apps run on has
+    # (LIBSTDCXX_MINIMUM), or +nil+ for a platform that is not Linux
+    # with glibc.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Platform.find("x86_64-linux").libstdcxx_minimum # => { "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def libstdcxx_minimum
+      (os == "linux" && !musl?) ? LIBSTDCXX_MINIMUM : nil
     end
 
     # The names a Gemfile.lock's PLATFORMS section gives this platform,

@@ -12,9 +12,9 @@ class NativeBuildFloorsTest < Minitest::Test
     Fledge::NativeBuild::Floors.problems("redcarpet 3.6.1", entries, Fledge::Platform.find(platform), readers: TestReaders.all)
   end
 
-  def warnings(platform, files)
+  def warnings(platform, files, **)
     entries = files.map { |path, content| Fledge::Entry.file(path, content) }
-    Fledge::NativeBuild::Floors.warnings("redcarpet 3.6.1", entries, Fledge::Platform.find(platform), readers: TestReaders.all)
+    Fledge::NativeBuild::Floors.warnings("redcarpet 3.6.1", entries, Fledge::Platform.find(platform), readers: TestReaders.all, **)
   end
 
   def test_a_mach_o_file_for_a_newer_macos_than_the_platforms_oldest_is_a_problem
@@ -51,6 +51,54 @@ class NativeBuildFloorsTest < Minitest::Test
         "it on this computer, and a compiled file needs the glibc it was compiled with or a newer one: build the app on a Linux " \
         "with an older glibc, such as AlmaLinux 8, to lower that."
     }, warnings("x86_64-linux", files)
+  end
+
+  # A compiler targets the libstdc++ of the computer it runs on as it
+  # does the glibc, and a newer GCC's std::to_chars needs
+  # GLIBCXX_3.4.29 though it needs nothing newer of glibc, so no glibc
+  # warning comes with it. The Linux of the platform's oldest glibc may
+  # have an older libstdc++, so the warning says which version the file
+  # needs, and that the app may not load there.
+  def test_an_elf_file_that_needs_a_newer_libstdcxx_than_the_platforms_oldest_is_a_warning
+    TestReaders.need(self, :elf)
+    files = {
+      "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.21 GLIBCXX_3.4.29 CXXABI_1.3.9 GLIBC_2.2.5]),
+      "lib/at_the_floor.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.24 CXXABI_1.3.11 GLIBC_2.2.5]),
+      "lib/plain.so" => Binaries.elf(needed: ["libc.so.6"]),
+    }
+
+    assert_equal [
+      "redcarpet 3.6.1's lib/redcarpet.so needs GLIBCXX_3.4.29 of libstdc++, so the app for x86_64-linux may not start on a Linux " \
+        "with glibc 2.28, the oldest Fledge's runtime runs on, where libstdc++ may have no newer than GLIBCXX_3.4.24 and CXXABI_1.3.11. Fledge compiled it on this " \
+        "computer, and a compiled file needs the libstdc++ it was compiled with or a newer one: build the app on a Linux with an older GCC, " \
+        "such as AlmaLinux 8, to lower that.",
+    ], warnings("x86_64-linux", files)
+  end
+
+  def test_a_file_newer_in_both_libstdcxx_families_names_both_and_a_precompiled_one_says_what_lowers_them
+    TestReaders.need(self, :elf)
+    files = { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.9 CXXABI_1.3.13 GLIBC_2.2.5]) }
+    found = warnings("x86_64-linux", files, precompiled: true)
+
+    assert_equal 1, found.size
+    assert_includes found.first, "needs CXXABI_1.3.13 of libstdc++"
+    assert_includes found.first, "The gem arrived compiled"
+    assert_includes found.first, "force_ruby_platform: true"
+  end
+
+  def test_a_file_that_needs_newer_libstdcxx_and_glibc_warns_of_each
+    TestReaders.need(self, :elf)
+    files = { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41]) }
+
+    assert_equal ["needs glibc 2.41", "needs GLIBCXX_3.4.30 of libstdc++"], warnings("x86_64-linux", files).map { |warning| warning[/needs [^,]+/] }
+  end
+
+  def test_a_file_for_another_processor_is_not_judged_by_the_platforms_libstdcxx
+    TestReaders.need(self, :elf)
+    arm = Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17])
+
+    assert_empty warnings("x86_64-linux", { "lib/libfoo.aarch64.so" => arm })
+    assert_equal 1, warnings("aarch64-linux", { "lib/libfoo.aarch64.so" => arm }).size
   end
 
   # An extconf.rb's Makefile installs the extension into the gem's require
@@ -116,6 +164,7 @@ class NativeBuildFloorsTest < Minitest::Test
   def test_a_platform_without_that_floor_judges_no_file_by_it
     assert_empty problems("x86_64-linux", { "lib/redcarpet.bundle" => Binaries.macho(minos: "27.0") })
     assert_empty warnings("x64-mingw-ucrt", { "lib/redcarpet.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.99]) })
+    assert_empty warnings("x86_64-linux-musl", { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41]) })
     assert_empty problems("arm64-darwin", {
       "lib/redcarpet.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.99]),
       "lib/redcarpet.dll" => Binaries.pe(needed: %w[KERNEL32.dll]),

@@ -14,6 +14,8 @@ Fledge 0.19.1 builds apps for these platforms. Each platform's app is built on a
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
 | `aarch64-mingw-ucrt` | Windows on ARM64 | Windows 11 and later on ARM64 | `.zip` | `nsis`, `msix` |
 
+On Linux with glibc, the oldest systems an app runs on have glibc 2.28 and a libstdc++ with `GLIBCXX_3.4.24` and `CXXABI_1.3.11`, its newest symbol versions. `fledge build` warns when a gem's compiled file needs a newer glibc or libstdc++ than these: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-libstdc-an-app-needs).
+
 The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux.
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.

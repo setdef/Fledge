@@ -214,6 +214,55 @@ class NativeBuildTest < Minitest::Test
     assert_includes err, "build the app on a Linux with an older glibc, such as AlmaLinux 8, to lower that."
   end
 
+  # A compiler targets the libstdc++ of the computer it runs on as it
+  # does glibc, and std::to_chars on a double, which GCC 11's libstdc++
+  # added (GLIBCXX_3.4.29), needs nothing newer of glibc than the floor:
+  # the only warning is the libstdc++ one, naming the version.
+  def test_a_gem_compiled_against_a_newer_libstdcxx_than_the_floor_ships_and_the_build_says_what_the_file_needs
+    skip "the libstdc++ floor is Linux's with glibc" unless @platform.libstdcxx_minimum
+    version, = Open3.capture2e("c++", "-dumpversion")
+    skip "this computer's GCC, #{version.strip}, has no std::to_chars for a double, which GCC 11 added" if version.to_i < 11
+    source = <<~CPP
+      #include <ruby.h>
+      #include <charconv>
+
+      static VALUE shorten(VALUE self, VALUE number)
+      {
+          char buffer[64];
+          auto done = std::to_chars(buffer, buffer + sizeof buffer, NUM2DBL(number));
+          return rb_str_new(buffer, done.ptr - buffer);
+      }
+
+      extern "C" void Init_shorty(void)
+      {
+          rb_define_singleton_method(rb_define_module("Shorty"), "shorten", RUBY_METHOD_FUNC(shorten), 1);
+      }
+    CPP
+    files = {
+      "ext/shorty/extconf.rb" => "require \"mkmf\"\ncreate_makefile(\"shorty/shorty\")\n",
+      "ext/shorty/shorty.cc" => source,
+      "lib/shorty.rb" => "require \"shorty/shorty\"\n",
+      "LICENSE" => "shorty is MIT\n",
+    }
+    shorty = FakeGem.build(@dir, "shorty", "1.0.0", files:, extensions: ["ext/shorty/extconf.rb"])
+    @routes["/gems/#{shorty.file_name}"] = [200, {}, File.binread(shorty.path)]
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: { "shorty" => ">= 0" }, locked: [shorty], remote: @server.url("/"))
+    File.write(File.join(root, "exe", "my_app"), "require \"shorty\"\nputs Shorty.shorten(0.1 + 0.2)\n")
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    out, ran, folder = run_app
+    assert_predicate ran, :success?, out
+    assert_equal "0.30000000000000004\n", out
+    compiled = Dir.glob(File.join(gem_dir(folder), "gems/shorty-1.0.0/lib/shorty/shorty.so")).first.to_s
+    versions = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("linux")).fetch(compiled).symbol_versions
+    assert_operator Gem::Version.new(versions.fetch("GLIBCXX")), :>, Gem::Version.new(@platform.libstdcxx_minimum.fetch("GLIBCXX")), "the premise"
+    assert_includes err, "fledge build: warning: shorty 1.0.0's lib/shorty/shorty.so needs GLIBCXX_#{versions.fetch('GLIBCXX')} of libstdc++, so the app " \
+      "for #{@platform} may not start on a Linux with glibc #{@platform.glibc_minimum}"
+    refute_includes err, "needs glibc"
+  end
+
   # A gem whose extconf.rb fails, as rugged's does without CMake, shows
   # what RubyGems' own `gem install` shows: the build's output, which
   # holds the cause. Fledge adds one plain sentence naming the gem, and

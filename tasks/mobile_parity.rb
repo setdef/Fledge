@@ -23,8 +23,8 @@ require_relative "parity"
 # linked into the app on iOS and a file Ruby loads on Android;
 # test/fixtures/cmake_phone, whose gem's
 # extconf.rb builds a C++ library with CMake for each of the phone's
-# targets, and whose Android host loads the native libraries a host may
-# name in a fixed list; test/fixtures/rake_phone,
+# targets, and which carries the app's Android host, which loads the
+# native libraries a host may name in a fixed list; test/fixtures/rake_phone,
 # whose path gem, rakesum, builds its C extensions from a Rakefile, with
 # mkmf, as digest-crc's does; test/fixtures/rust_phone,
 # whose gem's Rust extension, with no crates, Cargo builds for each of

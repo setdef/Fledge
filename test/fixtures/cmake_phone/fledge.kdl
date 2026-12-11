@@ -10,9 +10,9 @@
 name CmakePhone
 identifier "com.setdef.fledge.CmakePhone"
 
-// On Android, a host of its own, as a framework that owns startup
-// ships one, which loads the native libraries a host may name in a
-// fixed list (host/android).
+// On Android, a host its gem carries, as a framework that owns
+// startup ships one, which loads the native libraries a host may
+// name in a fixed list (gems/tally/phone/android).
 android {
-    host "host/android"
+    host "phone/android" gem=tally
 }

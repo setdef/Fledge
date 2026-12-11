@@ -18,6 +18,7 @@ Gem::Specification.new do |spec|
     "ext/tally/lib/CMakeLists.txt",
     "ext/tally/lib/tally.cc",
     "ext/tally/lib/tally.h",
+    "phone/android/src/main/java/org/setdef/fledge/host/MainActivity.java",
   ]
   spec.extensions = ["ext/tally/extconf.rb"]
 end

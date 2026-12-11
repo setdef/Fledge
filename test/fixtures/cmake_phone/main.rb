@@ -8,9 +8,10 @@
 # The app that shows a phone's CMake toolchain files at
 # work, on iOS, iPadOS, and Android: a gem whose
 # extconf.rb builds a C++ library with CMake, linked
-# into the C extension over it. On Android the app has
-# a host of its own, which loads the native libraries a
-# host may name, as a framework's does (host/android).
+# into the C extension over it. On Android the app takes
+# its host from that gem, as from a framework's, and the
+# host loads the native libraries a host may name
+# (gems/tally/phone/android).
 # The library says which system CMake configured it for
 # and which processor its compiler aimed at, so the
 # line CI's phone checks read from the system log

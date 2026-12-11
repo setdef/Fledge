@@ -39,7 +39,7 @@ module Fledge
         result = File.join(@work, "result.json")
         script = File.join(@work, "build.rb")
         File.write(script, source)
-        File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result }))
+        File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "ruby" => (@prefix if ENV["PROBE_FIX"] == "B") }))
         @log.puts message
         status = Open3.popen2e(env, ruby, script, plan) do |_, output, thread|
           output.each_line { |line| @log.puts line }
@@ -110,6 +110,9 @@ module Fledge
         env["GEM_HOME"] = home
         env["GEM_PATH"] = "#{home}#{File::PATH_SEPARATOR}"
         env["RUBYGEMS_USE_PSYCH"] = "true"
+        if ENV["PROBE_FIX"] == "E" && defined?(RubyInstaller::Runtime) && !@env.to_h["MSYS2_PATH"]
+          env["MSYS2_PATH"] = RubyInstaller::Runtime.msys2_installation.msys_path
+        end
         minimum = @platform.macos_minimum
         env["MACOSX_DEPLOYMENT_TARGET"] = minimum if minimum
         env

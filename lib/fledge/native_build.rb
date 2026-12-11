@@ -86,7 +86,8 @@ module Fledge
       home = plan.fetch("home")
       if Gem.win_platform?
         begin
-          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin")))
+          ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin"), topdir: plan["ruby"] || RbConfig::TOPDIR))
+          warn "PROBE MSYS2: #{ENV["RI_DEVKIT"]}"
         rescue RuntimeError => e
           warn e.message
           exit 1

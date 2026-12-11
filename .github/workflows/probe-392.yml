@@ -21,13 +21,8 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: ruby probe/check.rb
-      - name: The smallest mix of two MSYS2s
-        if: always()
-        timeout-minutes: 3
-        shell: pwsh
-        run: ruby probe/mix.rb
       - name: A person's computer, as README.md says to set it up
         if: always()
-        timeout-minutes: 10
+        timeout-minutes: 15
         shell: pwsh
         run: ruby probe/person.rb

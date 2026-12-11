@@ -14,17 +14,9 @@ head "facts"
     require "digest"; puts Digest::SHA256.hexdigest(b)
   end
 end
-run(all, "reg", "query", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "/s", "/f", "MSYS2", "/d")
-run(all, "reg", "query", "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "/s", "/f", "MSYS2", "/d")
-%w[make sh echo rm].each { |x| run(all, "where.exe", x) }
-
 hello = project("hello")
 head "install, as the check does"
 run(all, RUBY, "-S", "gem", "install", "bundler", "-v", "4.1.1")
 run(all, RUBY, "-S", "bundle", "_4.1.1_", "install", dir: hello, limit: 150)
-found(all, RUBY, hello)
-head "V0 the check's environment (predicted: segmentation fault)"
-build(all, RUBY, hello)
-head "V1 MSYS2_PATH names setup-ruby's MSYS2 (predicted: passes)"
-build(all.merge("MSYS2_PATH" => OWN), RUBY, hello)
-
+p prefix: RbConfig::CONFIG["prefix"]
+builds("setup-ruby", all, RUBY, hello)

@@ -19,15 +19,12 @@ def try(name, root, alone)
   hello = project(name)
   run(env, ruby, "-S", "gem", "install", "bundler", "-v", "4.1.1", tail: 4)
   run(env, ruby, "-S", "bundle", "_4.1.1_", "install", dir: hello, tail: 8, limit: 150)
-  found(env, ruby, hello)
-  head "#{name}: fledge build, #{alone}"
-  build(env, ruby, hello)
+  run(env, ruby, "-e", 'p prefix: RbConfig::CONFIG["prefix"], msys2: RubyInstaller::Runtime.msys2_installation.msys_path')
+  run(env, "#{root}/msys64/usr/bin/uname.exe", "-r")
+  builds("#{name}, alone", env, ruby, hello, only: name == "devkit" ? %w[none B E] : %w[B E])
   FileUtils.mv(AWAY, BARE)
-  head "#{name}: the same, with another, bare MSYS2 in C:\\msys64"
-  found(env, ruby, hello)
-  build(env, ruby, hello)
-  head "#{name}: the same, after ridk enable"
-  run(env.merge("XDG_CACHE_HOME" => CACHE), "cmd.exe", "/d", "/c", "#{root.tr("/", "\\")}\\bin\\ridk.cmd enable && bundle exec fledge build", dir: hello, limit: 150)
+  builds("#{name}, with C:/msys64", env, ruby, hello, only: %w[B E])
+  builds("#{name}, with C:/msys64, after ridk enable", env, ruby, hello, only: %w[B E], enable: "#{root}/bin/ridk.cmd")
 ensure
   FileUtils.mv(BARE, AWAY) if File.directory?(BARE)
 end

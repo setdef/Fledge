@@ -29,7 +29,7 @@ def project(name)
   FileUtils.mkdir_p(dir)
   File.write("#{dir}/main.rb", "puts 'hi'\n")
   File.write("#{dir}/fledge.kdl", "name \"hello\"\n")
-  File.write("#{dir}/Gemfile", "source \"https://rubygems.org\"\ngem \"fledge\", github: \"setdef/Fledge\", tag: \"#{ENV.fetch("TAG")}\"\n")
+  File.write("#{dir}/Gemfile", "source \"https://rubygems.org\"\ngem \"fledge\", github: \"setdef/Fledge\", ref: \"#{ENV.fetch("GITHUB_SHA")}\"\n")
   dir
 end
 # The MSYS2 fledge's lookup finds from +env+, its Ruby's folder being the
@@ -38,7 +38,19 @@ def found(env, ruby, dir)
   code = 'require "fledge"; require "fledge/native_build"; m = Fledge::NativeBuild::Msys2; puts "fledge finds: #{m.find(ENV.to_h, topdir: "C:/no/such/ruby").inspect}"'
   run(env, ruby, "-S", "bundle", "exec", ruby, "-e", code, dir:)
 end
-def build(env, ruby, dir)
-  FileUtils.rm_rf("#{dir}/dist")
-  run(env.merge("XDG_CACHE_HOME" => CACHE), ruby, "-S", "bundle", "exec", "fledge", "build", dir:, limit: 150, tail: 18).last
+RESULTS = []
+# One build under each candidate, in its own words; +enable+ is ridk.cmd, run first.
+def builds(name, env, ruby, dir, only: %w[none B E], enable: nil)
+  only.each do |fix|
+    head "#{name}, fix #{fix}"
+    FileUtils.rm_rf("#{dir}/dist")
+    env = env.merge("XDG_CACHE_HOME" => CACHE, "PROBE_FIX" => fix)
+    command = enable ? ["cmd.exe", "/d", "/c", "#{enable.tr("/", "\\")} enable >NUL && bundle exec fledge build"] : [ruby, "-S", "bundle", "exec", "fledge", "build"]
+    out, ok = run(env, *command, dir:, limit: 150, tail: 5)
+    said = out[/PROBE MSYS2: .*/] || out[/MSYS2 could not be found/]
+    exe = Dir["#{dir}/dist/**/hello.exe"].first
+    ran = exe ? IO.popen([exe], &:read).strip : nil
+    RESULTS << [name, fix, ok ? "PASS" : "FAIL", said, out[/Segmentation fault/], "app says #{ran.inspect}"]
+  end
 end
+at_exit { puts "\n######## RESULTS", RESULTS.map { |r| r.compact.join(" | ") } }

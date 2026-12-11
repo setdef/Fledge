@@ -9,6 +9,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 | `MobileProject` | the shared steps: copy the template, place the runtime, the app, the gems, and the extensions, lay the host over it, fill the marks, place the icons, and finish |
 | `MobileProject::IOS` | places the XCFramework, makes frameworks of Ruby's own extensions and of libraries for FFI, links the gems' extensions into a static XCFramework, and runs XcodeGen |
 | `MobileProject::Android` | places the runtime's AAR and Ruby's tree, links the gems' extensions into native libraries under `jniLibs`, and checks the result |
+| `MobileProject::Host`, `MobileProject::GemHost` | the files an app has in place of Fledge's, in a folder of the project or of a gem the app locks: whether the folder may be used, what a message calls it, and the copy over the project |
 | `IOSRubyExtensions`, `IOSLibraries` | the iOS runtime's own extensions, and libraries for FFI, each as a framework the app embeds, with links from the paths Ruby loads them by |
 | `AndroidLibraries`, `AndroidLinkage`, `AndroidPackaging` | Android's native libraries and the links Ruby reads to find them; their needs judged against what Android, the runtime, the app, and the host provide; and the Gradle setting that makes Android install them as files |
 | `MobileExtensions` | compiles every gem's extensions for every target of the phone, and returns what to link and register |
@@ -32,7 +33,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 
 ## A host's files
 
-A framework that starts the app its own way, as SDL's `SDL_RunApp` and `SDLActivity` do, ships a host folder whose files `MobileProject#place_host` copies over the project, each in place of Fledge's at its path (Generation Gap). A host that copied all of a project file kept a copy of how Fledge wires the runtime in, which went stale whenever the runtime changed: Lota 0.8.0's host stopped building so (#164, #186). So the project file a host adds to holds none of Fledge's part. Fledge's part is a file of its own, which the project file names for its tool to bring in, and a host's project file names it the same way:
+A framework that starts the app its own way, as SDL's `SDL_RunApp` and `SDLActivity` do, ships a host folder whose files `MobileProject::Host` copies over the project, each in place of Fledge's at its path (Generation Gap). A host that copied all of a project file kept a copy of how Fledge wires the runtime in, which went stale whenever the runtime changed: Lota 0.8.0's host stopped building so (#164, #186). So the project file a host adds to holds none of Fledge's part. Fledge's part is a file of its own, which the project file names for its tool to bring in, and a host's project file names it the same way:
 
 - **iOS:** `fledge-spec.yml` holds the app's target, and `project.yml` only lists it under XcodeGen's `include`. XcodeGen merges the including spec over the included one as data (`Sources/ProjectSpec/SpecFile.swift`): mappings key by key, lists with the included items first, and a scalar or a `KEY:REPLACE` in place of the included value, without a word. So every value in `fledge-spec.yml` that a host may add to, `OTHER_LDFLAGS` among them, is a list, and `IOSHostSpec` refuses a host's `project.yml` that would replace a list or mapping of Fledge's.
 - **Android:** `fledge.gradle` holds the module's configuration, and `build.gradle` applies the Android Gradle plugin in its `plugins {}` block, beside any plugin a host adds, and then `fledge.gradle` with `apply from:`. Gradle runs the script where that line is, so `AndroidPackaging` reads `build.gradle` with the script's text at that line.
@@ -40,6 +41,22 @@ A framework that starts the app its own way, as SDL's `SDL_RunApp` and `SDLActiv
 `included_files` names Fledge's part, and a host that holds one is refused before anything is written. A host's file that is a whole copy of a template from before still builds, as it did, with its marks filled.
 
 Fledge doesn't merge a host's file into its own: XcodeGen merges the two, and a merger of Fledge's would repeat XcodeGen's.
+
+### A host in a gem
+
+A host that a framework ships is in its gem, so `host "phone/ios" gem="cool_views"` takes the folder from the gem `Gemfile.lock` locks (#118). `AppGems` finds the gem among those it has for the phone, and the gem's package gives a folder on disk with its files (`on_disk`): the checkout or the path gem's folder where it is, or the `.gem` unpacked by RubyGems. From there a `GemHost` is a `Host` in another folder. A gem declares nothing to Fledge about a host, since every framework would then follow a convention of Fledge's.
+
+A gem is somebody else's, so a `GemHost` is checked more than a project's host. RubyGems refuses a `.gem` with a link out of it, but nothing has checked a path gem's links. A link in the host that leads out of the host is refused even when it stays in the gem, since the copy would lead elsewhere. Links are not replaced by what they lead to: the links in a macOS framework, which an XCFramework can hold, are part of what its code signature covers.
+
+The gem ships with its host in it, where the project's host folder stays out of the app. Leaving the host out would give the app's Ruby a gem with fewer files than `bundle exec` gives it.
+
+The spellings weighed, each against what the schema can state, since [the schema](interface.md#the-schema) defines the file for tools, and against the rest of `fledge.kdl`:
+
+- **The folder as `host`'s value, and the gem as its property** (`host "phone/ios" gem="cool_views"`), chosen. The value is a folder with or without a gem, as `program`'s value is its file whatever its properties are, and every combination the schema takes means something. Without `gem=` the same line names a folder in the project, so a missing `gem=` fails as a folder the project lacks, not silently.
+- **The gem and the folder as two properties** (`host gem="cool_views" path="phone/ios"`): a folder would be a value in one form and a property in the other, and KDL Schema 1.0.0 can't state that a node takes a value or else both properties, so the schema would take a node with neither, or with a value and a `path=`, that `Config` refuses.
+- **Nodes in `host`'s braces** (`host { gem "cool_views"; path "phone/ios" }`): the schema has the same gap, in more lines.
+- **One string for both** (`host "cool_views:phone/ios"`): Fledge would have a syntax of its own to parse and to refuse, and a folder's name may hold a colon.
+- **A node of its own** (`host-gem`): two nodes would say one thing, with a rule between them that a schema can't state.
 
 ## Compiling extensions
 

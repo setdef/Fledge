@@ -391,15 +391,20 @@ document {
         max 1
         tag { pattern "(?!)"; }
         children {
-            node host description="A folder in the project whose files fledge copies over the project" {
+            node host description="A folder whose files fledge copies over the project it writes" {
                 max 1
                 tag { pattern "(?!)"; }
-                value {
+                value description="The folder, from the project's root, or from the gem's" {
                     min 1
                     max 1
                     type string
                     tag { pattern "(?!)"; }
                     pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+                }
+                prop gem description="The gem in the app's lockfile whose folder holds the host, in place of the project's" {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9._-]+$"#
                 }
             }
         }
@@ -408,15 +413,20 @@ document {
         max 1
         tag { pattern "(?!)"; }
         children {
-            node host description="A folder in the project whose files fledge copies over the project" {
+            node host description="A folder whose files fledge copies over the project it writes" {
                 max 1
                 tag { pattern "(?!)"; }
-                value {
+                value description="The folder, from the project's root, or from the gem's" {
                     min 1
                     max 1
                     type string
                     tag { pattern "(?!)"; }
                     pattern #"^[^\x00\t\n\v\f\r ]"# #"[^\x00\t\n\v\f\r ]$"# #"^[^\x00\n\r\\]*$"# #"^[^/]+(/[^/]+)*$"# #"^(?!\.\.?(/|$))"# #"^(?![^\x00]*/\.\.?(/|$))"#
+                }
+                prop gem description="The gem in the app's lockfile whose folder holds the host, in place of the project's" {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9._-]+$"#
                 }
             }
             node host-libraries description="The native libraries the host adds through its Gradle dependencies" {

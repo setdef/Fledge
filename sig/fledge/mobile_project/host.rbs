@@ -5,7 +5,7 @@ module Fledge
       @phone: MobilePlatform
       @path: String
 
-      def self.for: (App app, MobilePlatform phone) -> Host?
+      def self.for: (App app, MobilePlatform phone, ?gems: AppGems?, ?work: String?) -> Host?
 
       def initialize: (app: App, phone: MobilePlatform, path: String) -> void
 
@@ -13,11 +13,17 @@ module Fledge
 
       def folder: () -> String
 
+      def left_out: () -> Array[String]
+
       def holds?: (String path) -> bool
 
       def check: (Array[String] included) -> void
 
       def place: (String project) -> Array[String]
+
+      private def root: () -> String
+
+      private def holder: () -> String
 
       private def inside?: () -> bool
 

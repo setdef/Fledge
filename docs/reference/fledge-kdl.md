@@ -409,6 +409,20 @@ ios {
 
 `host` is a folder in the project whose files fledge copies over the project it writes, before XcodeGen reads it. Each file replaces fledge's file at the same path, such as `Host/main.m`, `Host/Info.plist`, or `project.yml`, or joins the project. The folder is not part of the app's files.
 
+With `gem=`, the folder is in a gem instead, so that a framework's host comes from the version of its gem that your app locks (see [A host in a gem](#a-host-in-a-gem)):
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+ios {
+    host "phone/ios" gem="cool_views"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
 fledge writes its part of XcodeGen's spec into every project as `fledge-spec.yml`: the app's target, with its identity, the runtime, the gems' extensions, the linker's flags, and the build phase that copies Ruby and your program into the app. fledge's own `project.yml` only includes it. A host's `project.yml` includes it too, and holds only what the host adds to fledge's part, so that it keeps working when a later fledge changes that part:
 
 <!-- SPDX-SnippetBegin -->
@@ -465,8 +479,22 @@ android {
 
 | Node | Value |
 | - | - |
-| `host` | a folder in the project whose files fledge copies over the project: each replaces fledge's file at the same path, such as `src/main/java/org/setdef/fledge/host/MainActivity.java`, or joins the project. fledge fills its `@@NAME@@` marks in a copy of one of its Gradle files, the manifest, `strings.xml`, or `MainActivity.java`. |
+| `host` | a folder in the project, or with `gem=` in a gem (see [A host in a gem](#a-host-in-a-gem)), whose files fledge copies over the project it writes: each replaces fledge's file at the same path, such as `src/main/java/org/setdef/fledge/host/MainActivity.java`, or joins the project. fledge fills its `@@NAME@@` marks in a copy of one of its Gradle files, the manifest, `strings.xml`, or `MainActivity.java`. |
 | `host-libraries` | the native libraries the host adds to the app through its Gradle dependencies, such as an AAR's, by the names that appear in the gems' compiled files, each `lib*.so` |
+
+This project takes its Android host from the gem `cool_views`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+android {
+    host "phone/android" gem="cool_views"
+}
+```
+<!-- SPDX-SnippetEnd -->
 
 fledge accepts a gem's library that needs a listed host library, and refuses a listed one that none of the app's libraries needs. A library in the host's `src/main/jniLibs` needs no listing.
 
@@ -495,6 +523,42 @@ android {
 Gradle runs `fledge.gradle` where `build.gradle` applies it, so a value that `build.gradle` sets after that line takes the place of fledge's, as `minSdk = 28` takes the place of fledge's 26 here. Keep `useLegacyPackaging`, which `fledge.gradle` sets to `true`: without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a `build.gradle` that sets it to `false` after the `apply from:` line, or that neither applies `fledge.gradle` nor sets it to `true`. A host must not hold a `fledge.gradle` of its own, and fledge refuses one that does.
 
 Android's `applicationId` is the `identifier`, and Android is stricter than other systems: each part between dots must begin with a letter and hold only letters, digits, and underscores. fledge refuses `com.example.cool-app` for Android and suggests `com.example.cool_app`.
+
+## A host in a gem
+
+A framework that starts the app its own way can ship a host for each phone in its gem. Name the gem with `gem=` on `host`, in `ios`, in `android`, or in both, and give the folder's path in the gem, which the framework's documentation says. fledge copies the host from there each time it writes the project, so your project holds no copy, and `bundle update` moves the gem and its host together. Without `gem=`, the folder is in your project.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+ios {
+    // Wrong: fledge looks for phone/ios in your project, and refuses a project with no such folder.
+    host "phone/ios"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+ios {
+    // Right: phone/ios is in the gem cool_views.
+    host "phone/ios" gem="cool_views"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+- **The gem** is any gem your app gets from its lockfile for that phone: from a gem server, from git, or from a folder. fledge refuses any other name.
+- **The path** starts at the gem's folder, the one its gemspec is in, with `/` between folders. It may not leave the gem (`..`) or name the gem's folder itself. fledge refuses a folder the gem doesn't have.
+- **Links:** fledge refuses a host that a symbolic link leads out of the gem, and a host that holds a link to anything but a file or folder of that host, by a relative path. It copies any other link as a link.
+- **What ships:** a gem's host does what a project's does, and every rule in [ios](#ios) and [android](#android) holds for it. The gem also ships in the app whole, as each of your gems does, its host folder with it, where a host folder in your project stays out.
+- **One host for each phone:** fledge refuses a second `host`. To change a file of a gem's host, copy the folder into your project, name the copy without `gem=`, and keep the copy current when you update the gem.
 
 ## build-tools
 

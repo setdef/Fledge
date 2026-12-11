@@ -1,7 +1,9 @@
 module Fledge
   type locked_gem = LockedGem | GitGem | PathGem
 
-  type package = GemPackage | GitPackage | PathPackage | CompiledGem
+  type uncompiled = GemPackage | GitPackage | PathPackage
+
+  type package = uncompiled | CompiledGem
 
   type target = Platform | MobilePlatform
 end

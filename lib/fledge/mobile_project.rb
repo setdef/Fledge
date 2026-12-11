@@ -34,9 +34,9 @@ module Fledge
   # template marks it (<tt>@@NAME@@</tt>), and writes ROOT, with the
   # runtime's notices, so the app carries them. When <tt>fledge.kdl</tt>
   # names a host for the system (MobileProject::Host), it copies the
-  # host's files over the project, and leaves the host's folder out of
-  # the app's copy of the project, before it fills the marks, so they
-  # replace Fledge's own; and it says which they replaced. Fledge::MobileProject::IOS and
+  # host's files over the project, and leaves a folder that is only the
+  # host's out of the app's copy of the project, before it fills the
+  # marks, so they replace Fledge's own; and it says which they replaced. Fledge::MobileProject::IOS and
   # Fledge::MobileProject::Android place the runtime and the icons as each
   # system's tools expect, and IOS has XcodeGen write the Xcode project.
   # It writes <tt>OUT/NAME-ios/</tt> or <tt>OUT/NAME-android/</tt>,
@@ -196,7 +196,7 @@ module Fledge
       FileUtils.cp_r(File.join(tree, "notices"), root)
       host = @host
       skip = [@out]
-      skip << host.folder if host
+      skip.concat(host.left_out) if host
       # A file a gem's build rewrote takes the place of the gem's own.
       rewritten = left.map(&:path)
       gems = @files.reject { |entry| rewritten.include?(entry.path) }
@@ -339,5 +339,6 @@ module Fledge
 end
 
 require_relative "mobile_project/host"
+require_relative "mobile_project/gem_host"
 require_relative "mobile_project/ios"
 require_relative "mobile_project/android"

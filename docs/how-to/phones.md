@@ -163,3 +163,38 @@ When a host adds native libraries through its Gradle dependencies, list them in 
 
 > [!WARNING]
 > An Android host's `build.gradle` must keep the `useLegacyPackaging = true` that `fledge.gradle` sets: don't set it to `false` after the `apply from: 'fledge.gradle'` line. Without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a host `build.gradle` that drops it.
+
+### Use a host that a gem ships
+
+A framework that draws the app itself, such as a game engine, can ship its host in its gem. Add the gem to the `Gemfile`, run `bundle lock`, and name the gem with `gem=` beside the folder's path in the gem, which the framework's documentation says:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+ios {
+    host "phone/ios" gem="cool_views"
+}
+android {
+    host "phone/android" gem="cool_views"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+fledge takes the host from the version of the gem that `Gemfile.lock` locks, and says whose files replaced its own:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ bundle exec fledge android project
+cool_views's phone/android replaces Fledge's build.gradle, src/main/java/org/setdef/fledge/host/MainActivity.java
+dist/Basket-android
+```
+<!-- SPDX-SnippetEnd -->
+
+Don't copy the gem's host into your project: the copy stays as it was when you update the gem. See [A host in a gem](../reference/fledge-kdl.md#a-host-in-a-gem) for what fledge refuses.

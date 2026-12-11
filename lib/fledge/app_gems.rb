@@ -91,6 +91,7 @@ module Fledge
       @warnings = [] # : Array[String]
       @gem_folders = {} # : Hash[String, String]
       @libraries = {} # : Hash[locked_gem, Array[String]]
+      @packages = {} # : Hash[locked_gem, uncompiled]
     end
 
     # What the app's +app+ folder holds in place of the project's own
@@ -140,7 +141,8 @@ module Fledge
         arch: runtime.arch) { |gem| required_ruby(gem) }
         .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
       locked << bundler if bundler
-      packages = locked.to_h { |gem| [gem, package_for(gem)] } # : Hash[locked_gem, package]
+      @packages = locked.to_h { |gem| [gem, package_for(gem)] }
+      packages = @packages # : Hash[locked_gem, package]
       stubs = [] # : Array[Entry]
       problems = case platform
       when MobilePlatform
@@ -167,6 +169,32 @@ module Fledge
       carried = carrying.entries(@app.name)
       @path_files.merge!(carrying.path_files)
       carried
+    end
+
+    # The package of the gem named +name+, before any of it is compiled,
+    # for a part of the build that reads the gem's files: one of those
+    # #for added to the runtime, or a gem in a folder of the project, whose
+    # files ship with the project's; or +nil+ when the app gets no such
+    # gem. Ask after #for.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   gems.for(Fledge::MobilePlatform.find("android"), runtime: contents)
+    #   gems.package("cool_views").spec.version.to_s # => "1.2.0"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def package(name)
+      _, found = @packages.find { |gem, _| gem.name == name }
+      return found if found
+
+      gem = @bundle.project_gem(name)
+      PathPackage.new(gem) if gem
     end
 
     # Where on this computer each library the macOS app carries came

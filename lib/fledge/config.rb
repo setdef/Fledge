@@ -18,12 +18,12 @@ module Fledge
   # together: give each a +program+ node (Config::Program), with its
   # own path, name, kind, identifier, and icon, and they ship as one
   # folder that shares one runtime, one copy of the project, and one set
-  # of gems. Nor can it know the files a phone's project needs
-  # that no gem supplies, such as SDL3's host for a game whose SDL owns
-  # the main loop: name a folder of them in an +ios+ or +android+ node
-  # (Config::Phone), and <tt>fledge ios project</tt> or <tt>fledge android
-  # project</tt> copies them over the project it writes. Nor
-  # can it know which libraries a project's gems may load from a Linux
+  # of gems. Nor can it know the files a phone's project needs in place
+  # of Fledge's, such as SDL3's host for a game whose SDL owns the main
+  # loop: name a folder of them, in the project or in a gem it locks, in
+  # an +ios+ or +android+ node (Config::Phone), and <tt>fledge ios
+  # project</tt> or <tt>fledge android project</tt> copies them over the
+  # project it writes. Nor can it know which libraries a project's gems may load from a Linux
   # distribution, such as a webview's WebKitGTK: list them in a +linux+
   # node (Config::Linux), and the build accepts them, and a <tt>.deb</tt>
   # depends on them. Nor can it know the package identity of
@@ -569,8 +569,8 @@ module Fledge
       node.refuse("must name a file in the project, with / between folders, such as #{example}, not #{value.inspect}")
     end
 
-    # Whether +path+ names a file or folder in the project: relative to
-    # its root, with <tt>/</tt> between folders, none of them empty,
+    # Whether +path+ names a file or folder in the project, or in the gem
+    # a phone's host is in: relative to its root, with <tt>/</tt> between folders, none of them empty,
     # <tt>.</tt>, or <tt>..</tt>, no backslash, line break, or NUL, which
     # no file system's paths hold, and no space at either end.
     # Config::Program and Config::Phone check their paths with it.

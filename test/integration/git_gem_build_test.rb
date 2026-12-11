@@ -26,11 +26,12 @@ class GitGemBuildTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def build(*argv, host: "x86_64-linux")
+  def build(*argv, host: "x86_64-linux", phone: nil)
     out = StringIO.new
     err = StringIO.new
     env = { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
-    status = Dir.chdir(@dir) { Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums: FakeRuntime.sums(@runtimes)).call(argv) }
+    command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums: FakeRuntime.sums(@runtimes), phone:)
+    status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]
   end
 
@@ -85,8 +86,27 @@ class GitGemBuildTest < Minitest::Test
 
   # A project whose Gemfile takes alpha from the git repository +repo+ at
   # +revision+.
-  def git_project(repo, revision)
-    root = FakeProject.write(@dir, dependencies: {}, locked: [], remote: @server.url("/"),
+  # A phone's host comes from the gem's folder in the checkout of the
+  # commit the lockfile locks, not from the branch's newest.
+  def test_a_phones_host_comes_from_a_git_gem_at_the_locked_commit
+    android = Fledge::MobilePlatform.find("android")
+    FakeRuntime.write_mobile(@runtimes, android)
+    strings = "phone/android/src/main/res/values/strings.xml"
+    repo, revision = FakeRepo.write(@dir, "Monorepo", gems: { "alpha" => { "lib/alpha.rb" => "# alpha\n", strings => "<!-- locked -->\n" } })
+    File.write(File.join(repo, "gems/alpha", strings), "<!-- newer -->\n")
+    FakeRepo.git(repo, "-c", "user.name=Fledge", "-c", "user.email=fledge@example.com", "commit", "--quiet", "--all", "-m", "Newer")
+    root = git_project(repo, revision, platforms: %w[ruby])
+    File.write(File.join(root, "fledge.kdl"), %(identifier "com.example.MyApp"\nandroid {\n    host "phone/android" gem="alpha"\n}\n))
+
+    out, err, status = build(root, phone: android)
+
+    assert_equal [0, "dist/MyApp-android\n"], [status, out], err
+    assert_includes err, "alpha's phone/android replaces Fledge's src/main/res/values/strings.xml\n"
+    assert_equal "<!-- locked -->\n", File.read(File.join(@dir, "dist/MyApp-android/src/main/res/values/strings.xml"))
+  end
+
+  def git_project(repo, revision, **)
+    root = FakeProject.write(@dir, dependencies: {}, locked: [], remote: @server.url("/"), **,
       gemfile: "gem \"alpha\", git: #{repo.inspect}, branch: \"trunk\", glob: \"gems/*/*.gemspec\"\n", lock_dependencies: ["alpha!"])
     lock = File.join(root, "Gemfile.lock")
     text = File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  alpha (1.0)\n")

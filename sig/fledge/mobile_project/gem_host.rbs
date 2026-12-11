@@ -1,0 +1,26 @@
+module Fledge
+  class MobileProject
+    class GemHost < Host
+      @spec: Gem::Specification
+      @root: String
+
+      def self.in: (String name, app: App, phone: MobilePlatform, path: String, gems: AppGems?, work: String?) -> GemHost
+
+      def initialize: (app: App, phone: MobilePlatform, path: String, spec: Gem::Specification, root: String) -> void
+
+      def name: () -> String
+
+      def left_out: () -> Array[String]
+
+      def check: (Array[String] included) -> void
+
+      private def root: () -> String
+
+      private def holder: () -> String
+
+      private def links: () -> Array[String]
+
+      private def stays?: (String path) -> bool
+    end
+  end
+end

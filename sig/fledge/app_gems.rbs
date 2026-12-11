@@ -9,6 +9,7 @@ module Fledge
     @compiler: NativeBuild
     @path_files: Hash[String, String]
     @libraries: Hash[locked_gem, Array[String]]
+    @packages: Hash[locked_gem, uncompiled]
     @extension_packages: Hash[locked_gem, package]
     @extension_dependencies: Hash[locked_gem, package]
     @bundler: String?
@@ -23,6 +24,8 @@ module Fledge
     def app_files: (?force_ruby_platform: bool) -> Hash[String, String]
 
     def for: (target platform, runtime: RuntimeContents) -> Array[Entry]
+
+    def package: (String name) -> uncompiled?
 
     attr_reader bundler: String?
 
@@ -73,7 +76,7 @@ module Fledge
 
     private def required_ruby: (LockedGem gem) -> Gem::Requirement
 
-    private def package_for: (locked_gem gem) -> package
+    private def package_for: (locked_gem gem) -> uncompiled
 
     private def compile: (Hash[locked_gem, package] packages) -> Hash[locked_gem, package]
   end

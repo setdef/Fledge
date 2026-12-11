@@ -3,17 +3,23 @@ module Fledge
     class Phone < Data
       NODES: Hash[String, Array[String]]
 
+      GEM: Regexp
+
       LIBRARY: Regexp
 
       attr_reader host: String?
 
+      attr_reader host_gem: String?
+
       attr_reader host_libraries: Array[String]
 
-      def self.new: (host: String?, host_libraries: Array[String]) -> instance
+      def self.new: (host: String?, host_gem: String?, host_libraries: Array[String]) -> instance
 
       def self.from: (Config::Node? node, String phone) -> Phone?
 
       private def self.host: (Config::Node? node, String phone) -> String?
+
+      private def self.host_gem: (Config::Node? node) -> String?
     end
   end
 end

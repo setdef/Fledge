@@ -16,14 +16,17 @@ module Fledge
     # keeps such files apart from the ones a generator writes, so that
     # writing again loses nothing.
     #
-    # This class reads one phone's node: its +host+, a folder in the
-    # project whose files Fledge copies over the project it writes, and on
+    # This class reads one phone's node: its +host+, a folder whose files
+    # Fledge copies over the project it writes, in the project or, with
+    # <tt>gem=</tt>, in a gem the app locks, such as a framework that
+    # ships its own (MobileProject::Host); and on
     # Android its +host-libraries+, the native libraries the host's own
     # Gradle dependencies add to the app, which a gem's library may need
     # though no file Fledge reads holds them (MobileProject::AndroidLinkage).
     # It refuses a node it does not know, and a path that leaves the
-    # project. Whether the folder exists is for that phone's build to
-    # check, so a desktop build, which ignores these nodes, never needs it.
+    # project or the gem. Whether the folder exists, and the app locks the
+    # gem, is for that phone's build to check, so a desktop build, which
+    # ignores these nodes, never needs either.
     #
     # Use it through Fledge::Config#ios and Fledge::Config#android.
     #
@@ -36,18 +39,25 @@ module Fledge
     #++
     #   # fledge.kdl:
     #   #   ios {
-    #   #       host "host/ios"
+    #   #       host "phone/ios" gem="cool_views"
     #   #   }
-    #   Fledge::Config.load("path/to/project").ios.host # => "host/ios"
+    #   ios = Fledge::Config.load("path/to/project").ios
+    #   ios.host     # => "phone/ios"
+    #   ios.host_gem # => "cool_views"
     #--
     # SPDX-SnippetEnd
     #++
-    class Phone < Data.define(:host, :host_libraries)
+    class Phone < Data.define(:host, :host_gem, :host_libraries)
       ##
       # :attr_reader: host
-      # The folder of the project's own files for the phone's project,
-      # relative to the project's root, with <tt>/</tt> between folders,
-      # or +nil+ for none.
+      # The folder of the files for the phone's project, relative to the
+      # project's root, or to the folder of the gem #host_gem names, with
+      # <tt>/</tt> between folders, or +nil+ for none.
+
+      ##
+      # :attr_reader: host_gem
+      # The name of the gem whose folder holds #host, or +nil+ when the
+      # project's does.
 
       ##
       # :attr_reader: host_libraries
@@ -57,6 +67,10 @@ module Fledge
 
       # The nodes each phone's node may hold in its braces.
       NODES = { "ios" => %w[host].freeze, "android" => %w[host host-libraries].freeze }.freeze
+
+      # A gem's name, as RubyGems allows one
+      # (<tt>Gem::Specification::VALID_NAME_PATTERN</tt>).
+      GEM = /\A[A-Za-z0-9._-]+\z/
 
       # A name Android's package installer extracts from an APK's
       # <tt>lib/ABI/</tt> for an app that is not debuggable: +lib+, the
@@ -92,20 +106,34 @@ module Fledge
         return nil if node.nil?
 
         nodes = node.only(children: NODES.fetch(phone)).block("#{phone} { host \"host/#{phone}\" }")
-        new(host: host(nodes.one("host"), phone),
+        host = nodes.one("host")
+        new(host: host(host, phone), host_gem: host_gem(host),
           host_libraries: nodes.matching("host-libraries", LIBRARY, 'host-libraries "libSDL3.so"',
             "a name Android extracts from an APK: name a library lib*.so, with no folder") || [])
       end
 
       # The host's folder at +node+: a string, relative to the project's
-      # root, as a program's path is (Config.inside?), or +nil+ when there
-      # is no such node.
+      # root, or to the gem's when the node has <tt>gem=</tt>, as a
+      # program's path is (Config.inside?), or +nil+ when there is no such
+      # node.
       private_class_method def self.host(node, phone) # :nodoc:
-        example = "host \"host/#{phone}\""
-        value = node&.text(example)
-        return value if value.nil? || Config.inside?(value)
+        return nil if node.nil?
 
-        node&.refuse("must name a folder in the project, with / between folders, such as #{example}, not #{value.inspect}")
+        holder, example = node.properties.key?("gem") ? ["gem", %(host "phone/#{phone}" gem="cool_views")] : ["project", %(host "host/#{phone}")]
+        value = node.text(example, properties: %w[gem])
+        return value if Config.inside?(value)
+
+        node.refuse("must name a folder in the #{holder}, with / between folders, such as #{example}, not #{value.inspect}")
+      end
+
+      # The name of the gem that holds the host's folder, at +node+'s
+      # <tt>gem=</tt>, or +nil+ when it has none.
+      private_class_method def self.host_gem(node) # :nodoc:
+        example = 'gem="cool_views"'
+        value = node&.text_property("gem", example)
+        return value if value.nil? || value.match?(GEM)
+
+        node&.refuse("gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}")
       end
     end
   end

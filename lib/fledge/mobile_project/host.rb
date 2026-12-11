@@ -6,10 +6,11 @@ require_relative "../error"
 
 module Fledge
   class MobileProject
-    # The project's own files for a phone's project, which
-    # <tt>fledge.kdl</tt>'s +host+ names (Config::Phone): the hand-written
-    # half of Vlissides' Generation Gap, laid over the project Fledge
-    # generates.
+    # The files an app has for a phone's project in place of Fledge's, in
+    # the folder <tt>fledge.kdl</tt>'s +host+ names (Config::Phone): the
+    # hand-written half of Vlissides' Generation Gap, laid over the
+    # project Fledge generates. The folder is the project's own, unless
+    # +host+ names a gem, whose folder is then a MobileProject::GemHost.
     #
     # A framework that starts the app its own way needs its own
     # <tt>main.m</tt> or Activity in place of Fledge's, and Fledge writes
@@ -42,11 +43,16 @@ module Fledge
     #++
     class Host
       # The host +app+'s <tt>fledge.kdl</tt> names for +phone+, a
-      # Fledge::MobilePlatform, or +nil+ for none.
-      def self.for(app, phone)
+      # Fledge::MobilePlatform, or +nil+ for none. For a host in a gem,
+      # +gems+ is the Fledge::AppGems that has found the app's gems for
+      # +phone+, or +nil+ for an app with no Gemfile, and +work+ a folder
+      # to unpack the gem in (GemHost.in).
+      def self.for(app, phone, gems: nil, work: nil)
         config = app.config
-        path = { "ios" => config.ios, "android" => config.android }.fetch(phone.name)&.host
-        new(app:, phone:, path:) if path
+        said = { "ios" => config.ios, "android" => config.android }.fetch(phone.name)
+        path = said&.host or return nil
+        gem = said&.host_gem
+        gem ? GemHost.in(gem, app:, phone:, path:, gems:, work:) : new(app:, phone:, path:)
       end
 
       # Creates the host.
@@ -68,7 +74,13 @@ module Fledge
 
       # The host's folder, as an absolute path.
       def folder
-        File.join(@app.root, @path)
+        File.join(root, @path)
+      end
+
+      # The folders to leave out of the app's copy of the project: the
+      # host's, which is for the phone's project alone.
+      def left_out
+        [folder]
       end
 
       # Whether the host has the file +path+, relative to its folder.
@@ -76,12 +88,12 @@ module Fledge
         File.file?(File.join(folder, path))
       end
 
-      # Raises Fledge::Error when the host is not a folder, or leads out of
-      # the project through a link, or holds one of +included+, the files
-      # of Fledge's part of the project, whose copy would go stale as
+      # Raises Fledge::Error when the host is not a folder, or a link leads
+      # it out of the project, or it holds one of +included+, the files of
+      # Fledge's part of the project, whose copy would go stale as
       # Fledge's runtime changes.
       def check(included)
-        raise Error, "#{File.join(@app.root, Config::FILE)}: #{@phone}'s host, #{@path}, is not a folder in the project" unless inside?
+        raise Error, "#{File.join(@app.root, Config::FILE)}: #{@phone}'s host, #{@path}, is not a folder in #{holder}" unless inside?
 
         held = included.select { |path| holds?(path) }
         return if held.empty?
@@ -100,8 +112,17 @@ module Fledge
         replaced
       end
 
+      # The folder the host's is in, and what a message calls it.
+      private def root
+        @app.root
+      end
+
+      private def holder
+        "the project"
+      end
+
       private def inside?
-        File.directory?(folder) && File.realpath(folder).start_with?(File.join(File.realpath(@app.root), ""))
+        File.directory?(folder) && File.realpath(folder).start_with?(File.join(File.realpath(root), ""))
       end
 
       # The host's files, by path relative to its folder.

@@ -17,6 +17,10 @@ module Fledge
 
       private def own_gem: (Bundler::LazySpecification spec, Bundler::Source::Path source) -> PathGem?
 
+      private def path_gem: (Bundler::LazySpecification spec, Bundler::Source::Path source, folder: String, app_path: String, inside: bool) -> PathGem
+
+      def project_gem: (Bundler::LazySpecification spec) -> PathGem?
+
       private def copy_of: (Bundler::LazySpecification spec, String original) -> String
 
       private def outside_app_path: (Bundler::LazySpecification spec, String original, Bundler::Source::Path source) -> String

@@ -108,7 +108,22 @@ module Fledge
         return nil if inside && !gemspec&.extensions&.any? && (original == @root || !gemspec&.executables&.any?)
 
         app_path = inside ? relative_to_root(original) : outside_app_path(spec, original, source)
+        path_gem(spec, source, folder:, app_path:, inside:)
+      end
+
+      private def path_gem(spec, source, folder:, app_path:, inside:)
         PathGem.new(name: spec.name, version: spec.version.to_s, folder:, app_path:, glob: source.options["glob"] || GEMSPECS, inside:)
+      end
+
+      # The gem of +spec+ as a Fledge::PathGem when it comes from a folder
+      # in the project, even when its files ship with the project's and
+      # #gem_for has none to add; or +nil+ for a gem from anywhere else.
+      def project_gem(spec)
+        source = spec.source
+        return nil if !source.is_a?(Bundler::Source::Path) || source.is_a?(Bundler::Source::Git)
+
+        folder = own_folder(spec)
+        path_gem(spec, source, folder:, app_path: relative_to_root(folder), inside: true) if folder
       end
 
       # (The lockfile's own spelling of the path is in +options+: once a

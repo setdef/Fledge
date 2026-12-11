@@ -447,6 +447,19 @@ class BundleTest < Minitest::Test
     assert_empty gems(bundle_at(root), LINUX)
   end
 
+  # What a build leaves for the project to ship, it can still find by
+  # name, to read the gem's files where they are.
+  def test_finds_a_path_gem_inside_the_project_by_name_and_no_gem_from_anywhere_else
+    inside = bundle_at(path_project(path: "gems/elsewhere", folder: "my_app/gems/elsewhere"))
+
+    assert_equal Fledge::PathGem.new(name: "elsewhere", version: "1.0", folder: File.join(@dir, "my_app/gems/elsewhere"),
+      app_path: "gems/elsewhere", glob: "{,*,*/*}.gemspec", inside: true), inside.project_gem("elsewhere")
+    assert_nil inside.project_gem("nowhere")
+    assert_nil bundle_at(path_project).project_gem("elsewhere"), "a folder outside the project"
+    assert_nil bundle_at(git_project).project_gem("g"), "a checkout"
+    assert_nil bundle_at(FakeProject.write(@dir, name: "other", dependencies: { "native" => ">= 0" }, locked: [@linux])).project_gem("native"), "a gem server"
+  end
+
   # Bundler never compiles a path gem's extension; bundle exec loads what
   # the developer last compiled there, for their own Ruby.
   def test_a_path_gem_with_an_extension_is_compiled_for_the_runtimes_ruby_wherever_it_is

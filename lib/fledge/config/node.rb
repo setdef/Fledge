@@ -174,10 +174,10 @@ module Fledge
       end
 
       # The node's one value, a string with more than white space, for a
-      # node with no property and no child. Raises Fledge::Error,
-      # suggesting +example+, for anything else.
-      def text(example)
-        value = only.one(example)
+      # node with no child and no property but those in +properties+.
+      # Raises Fledge::Error, suggesting +example+, for anything else.
+      def text(example, properties: [])
+        value = only(properties:).one(example)
         return value if value.is_a?(String) && !value.strip.empty?
 
         refuse("takes a string, such as #{example}, not #{Node.shown(value)}")

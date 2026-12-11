@@ -30,7 +30,7 @@ module Fledge
 
       def one: (String example) -> value
 
-      def text: (String example) -> String
+      def text: (String example, ?properties: Array[String]) -> String
 
       def strings: (String example) -> Array[String]
 

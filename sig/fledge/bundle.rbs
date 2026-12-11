@@ -72,6 +72,8 @@ module Fledge
 
     private def group_settings: () -> String
 
+    def project_gem: (String name) -> PathGem?
+
     private def own_folders: () -> Array[String]
 
     private def sources: () -> Sources

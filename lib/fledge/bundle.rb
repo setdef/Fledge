@@ -568,6 +568,27 @@ module Fledge
       "BUNDLE_WITHOUT: \"#{@without.join(':')}\"\nBUNDLE_WITH: \"#{@with.join(':')}\"\nBUNDLE_ONLY: \"#{@only.join(':')}\"\n"
     end
 
+    # The gem named +name+ that the lockfile takes from a folder in the
+    # project, as a Fledge::PathGem, or +nil+ when it takes none from
+    # there. Its files ship with the project's, so #gems_for leaves it out
+    # unless Fledge has something to build or write for it.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   bundle.project_gem("greeter").app_path # => "gems/greeter"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def project_gem(name)
+      spec = @definition.locked_gems.specs.find { |locked| locked.name == name }
+      sources.project_gem(spec) if spec
+    end
+
     private def own_folders
       @definition.locked_gems.specs.filter_map { |spec| sources.own_folder(spec) }.uniq
     end

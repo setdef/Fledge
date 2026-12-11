@@ -346,18 +346,40 @@ class ConfigTest < Minitest::Test
     assert_equal ["dmg"], load(%(installers dmg\nprogram a\nprogram b kind=windowed identifier="com.example.B"\n)).installers
   end
 
-  # ios and android each name the folder of the project's own host files, which
-  # fledge ios project or fledge android project copies over the project it
-  # writes. The folder is checked when that phone's project is built, so
-  # a desktop build never needs it.
+  # ios and android each name the folder of host files that fledge ios
+  # project or fledge android project copies over the project it writes.
+  # The folder is checked when that phone's project is built, so a
+  # desktop build never needs it.
   def test_reads_each_phones_host
     config = load(%(ios {\n    host "host/ios"\n}\nandroid {\n    host "host/android"\n}\n))
 
-    assert_equal [Fledge::Config::Phone.new(host: "host/ios", host_libraries: []), Fledge::Config::Phone.new(host: "host/android", host_libraries: [])],
-      [config.ios, config.android]
+    assert_equal Fledge::Config::Phone.new(host: "host/ios", host_gem: nil, host_libraries: []), config.ios
+    assert_equal Fledge::Config::Phone.new(host: "host/android", host_gem: nil, host_libraries: []), config.android
     assert_equal [nil, nil], [load("ios {\n}\n").ios&.host, load("name a\n").android]
     assert_equal "missing", load("ios {\n    host missing\n}\n").ios&.host, "the folder is a phone build's to check"
     assert_equal config.ios, config.for_program(program).ios
+  end
+
+  # With gem=, the folder is in a gem the app locks, which is a phone
+  # build's to find too.
+  def test_reads_the_gem_a_phones_host_is_in
+    config = load(%(ios {\n    host "phone/ios" gem="cool_views"\n}\nandroid {\n    host "host/android"\n}\n))
+
+    assert_equal [["phone/ios", "cool_views"], ["host/android", nil]], [config.ios, config.android].map { |phone| [phone&.host, phone&.host_gem] }
+  end
+
+  def test_refuses_a_host_it_cannot_take_from_a_gem
+    assert_refusals(
+      "ios {\n    host gem=\"cool_views\"\n}\n" => %r{\Afledge\.kdl: ios: host takes one value, such as host "phone/ios" gem="cool_views", not 0\z},
+      "ios {\n    host gem=\"cool_views\" path=\"phone/ios\"\n}\n" => /\Afledge\.kdl: ios: host takes no property path=; it takes gem=\z/,
+      "android {\n    host \"../android\" gem=\"cool_views\"\n}\n" =>
+        %r{\Afledge\.kdl: android: host must name a folder in the gem, with / between folders, such as host "phone/android" gem="cool_views", not "\.\./android"\z},
+      "ios {\n    host \"/phone/ios\" gem=\"cool_views\"\n}\n" => %r{: host must name a folder in the gem, .*, not "/phone/ios"\z},
+      "ios {\n    host \"phone/ios\" gem=\"cool_views 1.2\"\n}\n" =>
+        /\Afledge\.kdl: ios: host gem= must be the name of a gem the app locks, such as gem="cool_views", not "cool_views 1\.2"\z/,
+      "ios {\n    host \"phone/ios\" gem=\"../cool_views\"\n}\n" => %r{: host gem= must be the name of a gem the app locks, .*, not "\.\./cool_views"\z},
+      "ios {\n    host \"phone/ios\" gem=#true\n}\n" => /: host gem= takes a string, such as gem="cool_views", not #true\z/,
+    )
   end
 
   def test_refuses_a_host_it_cannot_copy
@@ -382,7 +404,7 @@ class ConfigTest < Minitest::Test
   def test_reads_the_libraries_an_android_host_adds
     config = load(%(android {\n    host-libraries "libSDL3.so" "libc++_shared.so" "libSDL3.so"\n}\n))
 
-    assert_equal Fledge::Config::Phone.new(host: nil, host_libraries: %w[libSDL3.so libc++_shared.so]), config.android
+    assert_equal Fledge::Config::Phone.new(host: nil, host_gem: nil, host_libraries: %w[libSDL3.so libc++_shared.so]), config.android
     assert_equal [], load(%(android {\n    host "host/android"\n}\n)).android&.host_libraries
     assert_equal [], load("android {\n    host-libraries\n}\n").android&.host_libraries
   end

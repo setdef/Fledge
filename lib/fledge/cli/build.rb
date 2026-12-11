@@ -231,7 +231,7 @@ module Fledge
           app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
           gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
           project = writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
-            host: MobileProject::Host.for(app, phone), bundler: gems&.bundler, log: @err, gem_folders:).call
+            host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:).call
           @out.puts File.join(out, File.basename(project))
         end
       end

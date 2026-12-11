@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `fledge.kdl`'s `copyleft-runtime` in the `linux` and `windows` nodes, `#false` by default: `#true` builds every app for that system on its platform's copyleft runtime, and fledge names the runtime's copyleft components and their licenses on standard error. `x86_64-linux` and `aarch64-linux` have a copyleft runtime, which holds the same components as their default one; on musl Linux and Windows, which have none, a build with `#true` fails. See [Copyleft runtimes](docs/reference/fledge-kdl.md#copyleft-runtimes).
+- `gem=` on `fledge.kdl`'s `host`, in the `ios` and `android` nodes, which takes the host from a folder in a gem the app locks, as `host "phone/ios" gem="cool_views"` does, where `host` took only a folder in the project. `fledge ios project` and `fledge android project` copy it from the version in `Gemfile.lock`, so a project needs no copy of a framework's host. See [A host in a gem](docs/reference/fledge-kdl.md#a-host-in-a-gem).
 
 ### Changed
 

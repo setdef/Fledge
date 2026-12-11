@@ -1,0 +1,26 @@
+name: Probe 392
+on:
+  push:
+    branches: [probe/392-msys2-arm64]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    env:
+      TAG: v0.19.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: head
+      - name: Facts, the check's build, and the smallest mix of two MSYS2s
+        shell: pwsh
+        run: ruby probe/mix.rb
+      - name: A person's computer, as README.md says to set it up
+        if: always()
+        shell: pwsh
+        run: ruby probe/person.rb

@@ -32,7 +32,7 @@ module Fledge
 
       def self.newest: (Array[String] versions) -> String?
 
-      def self.glibc: (String section) -> String?
+      def self.symbol_versions: (String section) -> Hash[String, String]
 
       def self.major_minor: (String version) -> String
     end

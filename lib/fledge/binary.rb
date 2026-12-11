@@ -52,7 +52,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :macos_sdk, :glibc_minimum, :subsystem, :soname, :architectures)
+  class Binary < Data.define(:format, :needed, :rpaths, :assemblies, :macos_minimum, :macos_sdk, :symbol_versions, :subsystem, :soname, :architectures)
     ##
     # :attr_reader: format
     # The file's format: <tt>:elf</tt>, <tt>:macho</tt>, <tt>:pe</tt>, or
@@ -89,10 +89,11 @@ module Fledge
     # the deployment target it was given.
 
     ##
-    # :attr_reader: glibc_minimum
-    # The oldest glibc an ELF file runs on: the newest
-    # <tt>GLIBC_X.Y</tt> symbol version it needs, as auditwheel reads it
-    # to judge a wheel's manylinux tag, or +nil+.
+    # :attr_reader: symbol_versions
+    # The newest version of each family of symbol versions an ELF file
+    # needs, by family, as auditwheel reads them to judge a wheel's
+    # manylinux tag: <tt>{ "GLIBC" => "2.34", "GLIBCXX" => "3.4.29" }</tt>.
+    # Empty for other formats.
 
     ##
     # :attr_reader: subsystem
@@ -115,6 +116,12 @@ module Fledge
     # tool's own name for one Fledge does not name: one for most files,
     # one for each slice of a universal Mach-O file, and none for a static
     # archive. A file's code runs only in a process of one of them.
+
+    # The oldest glibc an ELF file runs on: the newest <tt>GLIBC_X.Y</tt>
+    # symbol version it needs, or +nil+.
+    def glibc_minimum
+      symbol_versions["GLIBC"]
+    end
 
     # ELF's e_machine values for the processors #architectures names (the
     # gABI's EM_386, EM_ARM, EM_X86_64, and EM_AARCH64).
@@ -233,7 +240,7 @@ module Fledge
     end
 
     private_class_method def self.archive # :nodoc:
-      new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, glibc_minimum: nil, subsystem: nil,
+      new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, macos_sdk: nil, symbol_versions: {}, subsystem: nil,
         soname: nil, architectures: [])
     end
 

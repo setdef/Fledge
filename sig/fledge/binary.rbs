@@ -9,14 +9,14 @@ module Fledge
     attr_reader assemblies: Array[String]
     attr_reader macos_minimum: String?
     attr_reader macos_sdk: String?
-    attr_reader glibc_minimum: String?
+    attr_reader symbol_versions: Hash[String, String]
     attr_reader subsystem: Integer?
     attr_reader soname: String?
     attr_reader architectures: Array[String]
 
     ELF_MACHINES: Hash[Integer, String]
 
-    def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, macos_sdk: String?, glibc_minimum: String?,
+    def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, macos_sdk: String?, symbol_versions: Hash[String, String],
       subsystem: Integer?, soname: String?, architectures: Array[String]) -> instance
 
 
@@ -25,6 +25,8 @@ module Fledge
     def self.read: (Array[String] paths, readers: Readers) -> Hash[String, Binary]
 
     def self.parse: (Hash[String, String] files, readers: Readers) -> Hash[String, Binary]
+
+    def glibc_minimum: () -> String?
 
     def for?: (String cpu) -> bool
 

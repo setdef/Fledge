@@ -66,10 +66,10 @@ module Fledge
         if section.match?(/^Mach header\s*$/)
           commands = section.split(/^Load command \d+\s*$/)
           Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),
-            macos_sdk: macos_sdk(commands), glibc_minimum: nil, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
+            macos_sdk: macos_sdk(commands), symbol_versions: {}, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
         else
           Binary.new(format: :elf, needed: section.scan(/^\s+NEEDED\s+(\S+)\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],
-            macos_minimum: nil, macos_sdk: nil, glibc_minimum: glibc(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
+            macos_minimum: nil, macos_sdk: nil, symbol_versions: symbol_versions(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
         end
       end
 
@@ -140,11 +140,16 @@ module Fledge
         versions.max_by { |version| Gem::Version.new(version) }
       end
 
-      # The newest <tt>GLIBC_X.Y</tt> among the file's version
-      # references, as X.Y.
-      def self.glibc(section)
+      # The newest version of each family of symbol versions among the
+      # file's version references, by the family's name:
+      # <tt>GLIBC_2.34</tt> is "2.34" of "GLIBC", <tt>GLIBCXX_3.4.29</tt>
+      # "3.4.29" of "GLIBCXX". A reference with no dotted number
+      # (<tt>CXXABI_TM_1</tt>, <tt>GLIBCXX_LDBL_3.4</tt>) is no version
+      # to compare, and is left out.
+      def self.symbol_versions(section)
         references = section[/^Version References:\s*\n(.*?)(?:\n\s*\n|\z)/m, 1].to_s
-        references.scan(/\sGLIBC_(\d+(?:\.\d+)+)\s*$/).flatten.map(&:to_s).max_by { |version| Gem::Version.new(version) }
+        found = references.scan(/\s([A-Z]+)_(\d+(?:\.\d+)*)\s*$/).map { |family, version| [family.to_s, version.to_s] }
+        found.group_by(&:first).transform_values { |pairs| pairs.map(&:last).max_by { |version| Gem::Version.new(version) }.to_s }
       end
 
       # +version+ as MAJOR.MINOR.

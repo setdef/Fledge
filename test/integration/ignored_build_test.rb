@@ -12,6 +12,35 @@ class IgnoredBuildTest < Minitest::Test
   # What a project of my_app holds that git ignores.
   IGNORED = { ".env" => "TOKEN=secret\n", "log/app.log" => "a line\n", "public/assets/app.css" => "a{}\n", "notes.txt" => "mine\n" }.freeze
 
+  # What else it holds: a repository of its own, engine, and the rules.
+  PROJECT = {
+    "main.rb" => "",
+    "engine/a.c" => "",
+    "engine/.token" => "secret\n",
+    "engine/.gitignore" => ".token\n",
+    ".gitignore" => "Gemfile.lock\n.env\n/log/\n/public/\n/notes.txt\n/dist/\n",
+  }.freeze
+
+  # A gem outside the project, whose gemspec lists one file git ignores.
+  ELSEWHERE = {
+    ".gitignore" => ".env\n/tmp/\n/data/\n*.so\n",
+    ".env" => "TOKEN=secret\n",
+    "tmp/a/b.o" => "an object",
+    "data/built.txt" => "a table\n",
+    "lib/elsewhere.so" => "a library",
+    "lib/elsewhere.rb" => "",
+    "shaders/blur.glsl" => "a shader",
+    "elsewhere.gemspec" => <<~RUBY,
+      Gem::Specification.new do |spec|
+        spec.name = "elsewhere"
+        spec.version = "1.0"
+        spec.summary = "x"
+        spec.authors = ["x"]
+        spec.files = ["lib/elsewhere.rb", "data/built.txt"]
+      end
+    RUBY
+  }.freeze
+
   def setup
     @dir = File.realpath(Dir.mktmpdir)
     @runtimes = File.join(@dir, "runtimes")
@@ -20,8 +49,7 @@ class IgnoredBuildTest < Minitest::Test
     FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("android"))
     @root = FakeProject.write(@dir)
     write(IGNORED)
-    write("main.rb" => "", "engine/a.c" => "", "engine/.token" => "secret\n", "engine/.gitignore" => ".token\n",
-      ".gitignore" => "Gemfile.lock\n.env\n/log/\n/public/\n/notes.txt\n/dist/\n")
+    write(PROJECT)
     [@root, File.join(@root, "engine")].each { |folder| FakeRepo.git(folder, "init", "--quiet") }
   end
 
@@ -29,9 +57,9 @@ class IgnoredBuildTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
-  def write(files)
+  def write(files, root = @root)
     files.each do |path, content|
-      full = File.join(@root, path)
+      full = File.join(root, path)
       FileUtils.mkdir_p(File.dirname(full))
       File.binwrite(full, content)
     end
@@ -66,7 +94,7 @@ class IgnoredBuildTest < Minitest::Test
   end
 
   def test_the_files_fledge_kdl_lists_ship
-    write("fledge.kdl" => "ship-ignored \"public/assets\" \"notes.txt\"\n")
+    write({ "fledge.kdl" => "ship-ignored \"public/assets\" \"notes.txt\"\n" })
 
     _, err, status = build("exe/my_app")
 
@@ -77,7 +105,7 @@ class IgnoredBuildTest < Minitest::Test
 
   def test_a_phones_project_leaves_them_out_too
     lockfile = File.read(File.join(@root, "Gemfile.lock")).sub("PLATFORMS\n", "PLATFORMS\n  ruby\n")
-    write("fledge.kdl" => "identifier \"com.example.MyApp\"\n", "Gemfile.lock" => lockfile)
+    write({ "fledge.kdl" => "identifier \"com.example.MyApp\"\n", "Gemfile.lock" => lockfile })
 
     _, err, status = build("exe/my_app", phone: "android")
 
@@ -89,7 +117,7 @@ class IgnoredBuildTest < Minitest::Test
   # It says so before it looks for a runtime, so that a build that can't
   # succeed downloads and compiles nothing.
   def test_a_path_fledge_kdl_lists_that_is_not_there_fails_the_build
-    write("fledge.kdl" => "ship-ignored \"public/asset\"\n")
+    write({ "fledge.kdl" => "ship-ignored \"public/asset\"\n" })
 
     out, err, status = build("exe/my_app")
 
@@ -107,5 +135,28 @@ class IgnoredBuildTest < Minitest::Test
 
     assert_equal [1, ""], [status, out]
     assert_match(/\Afledge build: git could not say which files it ignores in #{Regexp.escape(@root)}, which an app leaves out:\nfledge build: fatal: /, err)
+  end
+
+  # A gem the project takes from a folder beside it: the folder is one its
+  # developer works in too, so git is asked in it, and the gem's gemspec,
+  # which ship-ignored can't speak for, says what the gem has all the same.
+  def test_a_path_gem_from_outside_the_project_ships_what_its_gemspec_lists_of_what_git_ignores
+    folder = File.join(@dir, "elsewhere")
+    write(ELSEWHERE, folder)
+    FakeRepo.git(folder, "init", "--quiet")
+    File.write(File.join(@root, "Gemfile"), "source \"https://rubygems.org\"\ngem \"elsewhere\", path: \"../elsewhere\"\n")
+    File.write(File.join(@root, "Gemfile.lock"), "PATH\n  remote: ../elsewhere\n  specs:\n    elsewhere (1.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n\n" \
+      "PLATFORMS\n  ruby\n  x86_64-linux\n\nDEPENDENCIES\n  elsewhere!\n")
+
+    [nil, "android"].each do |phone|
+      write({ "fledge.kdl" => "identifier \"com.example.MyApp\"\n" })
+      _, err, status = build("exe/my_app", phone:)
+
+      assert_equal 0, status, err
+      assert_includes err, "Leaving out of elsewhere 1.0 what git ignores: .env and tmp/. If the gem needs one, list it in its gemspec's files. " \
+        "What its compiled files load ships already\n"
+      assert_equal %w[.gitignore data/built.txt elsewhere.gemspec lib/elsewhere.rb lib/elsewhere.so shaders/blur.glsl],
+        shipped(phone ? "dist/MyApp-android/fledge" : "dist/MyApp-x86_64-linux").grep(%r{\Avendor/cache/elsewhere/}).map { |path| path.delete_prefix("vendor/cache/elsewhere/") }
+    end
   end
 end

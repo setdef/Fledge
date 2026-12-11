@@ -3,14 +3,17 @@ module Fledge
     @gem: PathGem
     @contents: Hash[String, String]?
     @files: GemFolder
-    @leaves_out: ^(String) -> bool
+    @left_out: ^(String) -> String?
+    @ignored: Array[String]?
+    @shipped: Array[String]?
+    @evaluated_gemspecs: Hash[String, String]?
 
     attr_reader spec: Gem::Specification
     attr_reader checkout: String
     attr_reader gemspec: String
     attr_reader folder: String
 
-    def initialize: (PathGem gem, ?leaves_out: ^(String) -> bool) -> void
+    def initialize: (PathGem gem, ?left_out: ^(String) -> String?) -> void
 
     def scope: () -> String
 
@@ -21,8 +24,6 @@ module Fledge
     def contents: () -> Hash[String, String]
 
     def gem_files: () -> Hash[String, String]
-
-    def in_project: (String path) -> String
 
     def installed_path: (String gem_dir) -> String
 
@@ -43,6 +44,12 @@ module Fledge
     def holds?: (String path, GemFolder copy) -> bool
 
     def app_entries: (Array[Entry] built) -> Array[Entry]
+
+    def ignored_names: () -> Array[String]
+
+    private def ignored: () -> Array[String]
+
+    private def shipped: () -> Array[String]
 
     def app_files: (Array[Entry] built) -> Hash[String, String]
 

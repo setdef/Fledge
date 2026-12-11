@@ -54,15 +54,29 @@ A gem from a folder outside the project ships where Bundler looks for its copy, 
 
 ## What ships of a gem from git or a folder
 
-Under `bundle exec`, a gem from git runs from Bundler's checkout of its repository, and a gem from a folder runs in that folder, so its Ruby can read any file there, such as data it opens through `__dir__`, whether its gemspec lists the file or not. fledge ships the gem's folder the same way, every file in it, less what no gem loads:
+Under `bundle exec`, a gem from git runs from Bundler's checkout of its repository, and a gem from a folder runs in that folder, so its Ruby can read any file there, such as data it opens through `__dir__`, whether its gemspec lists the file or not. fledge ships the gem's folder the same way, less:
 
+- for a gem from a folder outside the project, what git ignores in that folder, such as a `.env` or a log. The build says what it left out;
 - `.git`;
 - Bundler's folders at the gem's top, `.bundle`, `vendor/bundle`, and `vendor/cache`, which no gem's Ruby reads under `bundle exec`, and which fledge leaves out of the project's copy too;
 - a CMake build tree, a folder that holds `CMakeCache.txt`, such as the `build` folder a gem's `extconf.rb` has CMake configure;
 - a folder that holds a `CACHEDIR.TAG`, as Cargo's `target` does;
 - on Linux, a copy of a library the gem's compiled files load: a file of the same name elsewhere in the folder, such as one a dependency's build leaves beside the library it installed, when the compiled file's run path leads to the other.
 
-A shared library in a build tree or a tagged folder still ships when the gem's compiled files load it, and so does one that fledge's compile of the gem left there for its Ruby to open; a file the gemspec lists, or one under its require paths, always ships. A gem inside the project ships with the project, by [the project's rules](../reference/built-app.md#the-projects-files): less what git ignores, whatever the gemspec lists, but with the files fledge compiled and the libraries they load. List another ignored file it needs in [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored).
+A shared library that git ignores, or that is in a build tree or a tagged folder, still ships when the gem's compiled files load it, and so does one that fledge's compile of the gem left there for its Ruby to open; a file the gemspec lists, or one under its require paths, always ships. So when a gem needs a file git ignores, such as data a task built, list it in the gemspec's `files`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+# Git ignores data/table.bin, so git ls-files doesn't give it.
+spec.files = `git ls-files -z`.split("\x0") + ["data/table.bin"]
+```
+<!-- SPDX-SnippetEnd -->
+
+A gem inside the project ships with the project, by [the project's rules](../reference/built-app.md#the-projects-files): less what git ignores, whatever the gemspec lists, but with the files fledge compiled and the libraries they load. List another ignored file it needs in [`ship-ignored`](../reference/fledge-kdl.md#ship-ignored).
 
 fledge compiles a gem's extension in a copy of its folder. The copy leaves out `.git`, Bundler's folders, CMake build trees, and folders that hold a `CACHEDIR.TAG`, and keeps the copies of libraries. So a CMake build tree you made in the gem's folder doesn't stop the build: CMake refuses to configure a tree anywhere but where it made it, and the build makes a tree there, as `gem install` would.
 

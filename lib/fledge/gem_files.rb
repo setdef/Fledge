@@ -61,11 +61,17 @@ module Fledge
     # or it is under a require path. +nil+ when the gem holds the whole
     # folder.
     private_class_method def self.keeper(spec)
-      folders = spec.require_paths.reject { |path| File.absolute_path?(path) }.map { |path| File.join(path, "") }
-      return nil if spec.files.empty? || folders.include?("./")
+      folders = require_folders(spec)
+      named_by(spec, folders) unless spec.files.empty? || folders.include?("./")
+    end
 
+    private_class_method def self.named_by(spec, folders)
       listed = spec.files.to_set
       -> (path) { listed.include?(path) || folders.any? { |folder| path.start_with?(folder) } }
+    end
+
+    private_class_method def self.require_folders(spec)
+      spec.require_paths.reject { |path| File.absolute_path?(path) }.map { |path| File.join(path, "") }
     end
 
     # Of +paths+ (relative to the gem's folder), those the gem whose
@@ -85,6 +91,27 @@ module Fledge
     def self.kept(spec, paths)
       keeping = keeper(spec)
       keeping ? paths.select { |path| keeping.call(path) } : paths
+    end
+
+    # Of +paths+ (relative to the gem's folder), those the gemspec +spec+
+    # says the gem has: the files it lists, and those under a require path.
+    # Unlike #kept, a gemspec that lists no files, or a require path that is
+    # the whole folder, names no file by that.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::GemFiles.named(spec, ["lib/a.rb", ".env"]) # => ["lib/a.rb"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.named(spec, paths)
+      naming = named_by(spec, require_folders(spec))
+      paths.select { |path| naming.call(path) }
     end
 
     # The paths of the files and links of a git or path gem's folder

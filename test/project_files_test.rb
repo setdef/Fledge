@@ -148,8 +148,7 @@ class ProjectFilesTest < Minitest::Test
 
     assert_includes project.entries(needs: ["gems/a/tmp/lib/liba.so"]).map(&:path), "gems/a/tmp/lib/liba.so"
     assert_equal "Shipping gems/a/tmp/lib/liba.so, which git ignores, because the app can't run without it", project.notes.first
-    refute project.leaves_out?("main.rb")
-    assert project.leaves_out?("gems/a/tmp/liba.o")
+    assert_equal [nil, "gems/a/tmp"], ["main.rb", "gems/a/tmp/liba.o"].map { |path| project.left_out(path) }
   end
 
   def test_a_note_lists_the_nearest_names_first_and_counts_the_rest

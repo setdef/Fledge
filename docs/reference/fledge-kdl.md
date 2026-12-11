@@ -604,7 +604,7 @@ ship-ignored "lib/cool"
 ```
 <!-- SPDX-SnippetEnd -->
 
-A gem that the `Gemfile` takes from a folder outside the project is out of this node's reach: see [What ships of a gem from git or a folder](../how-to/gem-sources.md#what-ships-of-a-gem-from-git-or-a-folder).
+For a gem that the `Gemfile` takes from a folder outside the project, the gem's gemspec is the list: see [What ships of a gem from git or a folder](../how-to/gem-sources.md#what-ships-of-a-gem-from-git-or-a-folder).
 
 ## build-tools
 

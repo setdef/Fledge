@@ -46,10 +46,10 @@ class GemFilesTest < Minitest::Test
     Fledge::GitPackage.new(gem, checkout)
   end
 
-  def path_package(files:, require_paths: ["lib"])
+  def path_package(files:, require_paths: ["lib"], **)
     folder = write(File.join(@dir, "alpha"), files:, require_paths:)
     Fledge::PathPackage.new(Fledge::PathGem.new(name: "alpha", version: "1.0", folder:, app_path: "vendor/cache/alpha",
-      glob: "{,*,*/*}.gemspec", inside: false))
+      glob: "{,*,*/*}.gemspec", inside: false), **)
   end
 
   def test_a_git_gem_is_judged_by_its_listed_files_and_its_require_paths
@@ -173,6 +173,22 @@ class GemFilesTest < Minitest::Test
     package = path_package(files: [])
 
     assert_includes package.app_entries([]).map(&:path), "app/vendor/cache/alpha/test/fixtures/broken.so"
+  end
+
+  # The gemspec is what says which ignored file the gem has: one that
+  # lists no files, or whose require path is its folder, would name the
+  # developer's .env with the rest.
+  def test_a_path_gem_leaves_out_what_git_ignores_and_its_gemspec_does_not_name
+    left_out = -> (path) { { "README.md" => "README.md", "lib/alpha/alpha.so" => "lib/alpha", "vendor/libalpha.so" => "vendor", "test/fixtures/broken.so" => "test", "alpha.gemspec" => "alpha.gemspec" }[path] }
+    shipped = lambda do |**gem|
+      Bundler.clear_gemspec_cache
+      package = path_package(left_out:, **gem)
+      [package.ignored_names, package.app_entries([]).select { |entry| entry.type == :file }.map { |entry| entry.path.delete_prefix("app/vendor/cache/alpha/") }]
+    end
+
+    assert_equal [%w[README.md test/], %w[alpha.gemspec lib/alpha.rb lib/alpha/alpha.so vendor/libalpha.so]], shipped.call(files: %w[lib/alpha.rb vendor/libalpha.so])
+    assert_equal [%w[README.md test/ vendor/], %w[alpha.gemspec lib/alpha.rb lib/alpha/alpha.so]], shipped.call(files: [])
+    assert_equal [%w[README.md lib/alpha/ test/ vendor/], %w[alpha.gemspec lib/alpha.rb]], shipped.call(files: ["lib/alpha.rb"], require_paths: ["."])
   end
 
   # A compiled file of the gem loads a library by the name it gives, and the

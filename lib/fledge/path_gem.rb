@@ -95,6 +95,24 @@ module Fledge
       "path-#{full_name}"
     end
 
+    # The path in the project of the file at +path+ in the folder of a gem
+    # inside it.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   gem.in_project("lib/greeter.rb") # => "gems/greeter/lib/greeter.rb"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def in_project(path)
+      (app_path == ".") ? path : "#{app_path}/#{path}"
+    end
+
     # How a person reads the gem's name: <tt>NAME VERSION</tt>.
     #
     # === Example

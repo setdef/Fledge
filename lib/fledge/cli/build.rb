@@ -173,6 +173,7 @@ module Fledge
           name_copyleft(app, platform, contents)
           files = gems ? gems.for(platform, runtime: contents) : [] # : Array[Entry]
           gems&.carried_libraries&.each { |name, source| @err.puts "Carrying #{name} from #{source}" }
+          gems&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, files:, signing:, bundler: gems&.bundler,
@@ -230,6 +231,7 @@ module Fledge
           runtime = runtimes.archive(phone)
           contents = same_ruby(RuntimeContents.read(runtime, under: writer.ruby_under), phone)
           files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
+          gems&.notes&.each { |note| @err.puts note }
           app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
           gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
           written = writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),

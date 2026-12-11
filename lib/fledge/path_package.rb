@@ -58,9 +58,9 @@ module Fledge
     # Reads +gem+'s (a Fledge::PathGem) gemspec. Raises Fledge::Error when
     # the folder holds no gemspec of that name, or one of another version
     # than the lockfile's.
-    def initialize(gem, leaves_out: -> (_path) { false })
+    def initialize(gem, left_out: -> (_path) {})
       @gem = gem
-      @leaves_out = leaves_out
+      @left_out = left_out
       @checkout = gem.folder
       @folder = "."
       @files = GemFolder.new(checkout)
@@ -188,13 +188,7 @@ module Fledge
     def gem_files
       listed = spec.files.reject { |path| File.absolute_path?(path) }.select { |path| File.file?(File.join(checkout, path)) }
       files = GemFiles.of(spec, listed.to_h { |path| [path, @files.read(path)] }.merge(contents))
-      @gem.inside ? files.reject { |path, _| @leaves_out.call(in_project(path)) } : files
-    end
-
-    # The path in the project of the file at +path+ in the folder of a gem
-    # inside the project.
-    def in_project(path)
-      (@gem.app_path == ".") ? path : "#{@gem.app_path}/#{path}"
+      @gem.inside ? files.reject { |path, _| @left_out.call(path) } : files
     end
 
     # The entries that install the gem in the runtime's gem folder +gem_dir+:
@@ -338,7 +332,8 @@ module Fledge
     # The entries that put a gem from a folder outside the project in
     # Bundler's place for it, in the built app, with paths relative to the
     # folder that holds +app+: the files of the gem's folder that an app
-    # ships (Fledge::GemFiles.shipped), its gemspecs evaluated, and
+    # ships (Fledge::GemFiles.shipped) but those of #ignored, its gemspecs
+    # evaluated, and
     # +built+ (the Entry of each file a compile wrote, with paths relative
     # to the gem's folder) over them.
     #
@@ -357,13 +352,44 @@ module Fledge
       top = "app/#{@gem.app_path}"
       replacements = built.to_h { |entry| [entry.path, entry] }
       gemspecs = evaluated_gemspecs
-      files = @files.entries(GemFiles.shipped(spec, @files, always: gemspecs.keys)).map do |entry|
+      files = @files.entries(shipped - ignored).map do |entry|
         next entry if entry.type != :file
 
         entry = entry.with(content: gemspecs.fetch(entry.path)) if gemspecs.key?(entry.path)
         replacements.delete(entry.path) || entry
       end
       [Entry.directory(top), *[*files, *replacements.values].map { |entry| entry.with(path: "#{top}/#{entry.path}") }]
+    end
+
+    # What of the gem's folder stays out of the app because git ignores it,
+    # by the names git gives it, where a folder's ends in a slash. The
+    # gemspec says what the gem has (Fledge::GemFiles.named), so what it
+    # lists ships all the same.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.ignored_names # => [".env", "tmp/"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def ignored_names
+      ignored.map { |path| @left_out.call(path).to_s.then { |name| (name == path) ? name : "#{name}/" } }.uniq
+    end
+
+    private def ignored
+      @ignored ||= begin
+        paths = shipped.select { |path| @left_out.call(path) }
+        paths - GemFiles.named(spec, paths) - evaluated_gemspecs.keys
+      end
+    end
+
+    private def shipped
+      @shipped ||= GemFiles.shipped(spec, @files, always: evaluated_gemspecs.keys)
     end
 
     # The paths in the gem's folder of the copies of the libraries at
@@ -423,7 +449,7 @@ module Fledge
     #++
     def app_files(built)
       files = {} # : Hash[String, String]
-      built.each { |entry| files[in_project(entry.path)] = entry.content.to_s if entry.type == :file }
+      built.each { |entry| files[@gem.in_project(entry.path)] = entry.content.to_s if entry.type == :file }
       files
     end
 
@@ -432,13 +458,11 @@ module Fledge
     # which runs git keeps working where the app runs
     # (Bundler::Source::Git#serialize_gemspecs_in).
     private def evaluated_gemspecs
-      specs = {} # : Hash[String, String]
-      Dir.glob(@gem.glob, base: checkout).each do |relative|
+      @evaluated_gemspecs ||= Dir.glob(@gem.glob, base: checkout).filter_map do |relative|
         spec = Evaluation.to_stderr { Bundler.load_gemspec(File.join(checkout, relative)) } or next
         spec.installed_by_version = Gem::VERSION
-        specs[relative] = spec.to_ruby
-      end
-      specs
+        [relative, spec.to_ruby]
+      end.to_h
     end
   end
 end

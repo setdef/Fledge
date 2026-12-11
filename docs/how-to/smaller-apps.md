@@ -28,7 +28,7 @@ dist/greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
-Read that line before you hand the app to someone: an app that needs a file on it works in your folder and fails on their computer. To ship a file git ignores, such as the assets another project's build writes in `public/assets`, list it in that project's `fledge.kdl`:
+Read that line before you hand the app to someone: an app that needs one of those files works in your folder and fails on their computer. To ship a file git ignores, such as the assets another project's build writes in `public/assets`, list it in that project's `fledge.kdl`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -36,7 +36,7 @@ Read that line before you hand the app to someone: an app that needs a file on i
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-name "greet"
+name "Cool App"
 ship-ignored "public/assets"
 ```
 <!-- SPDX-SnippetEnd -->
@@ -47,7 +47,7 @@ ship-ignored "public/assets"
 
 Git never ignores a file it tracks, so `.gitignore` can't keep tracked files out, such as tests. Leave those in the app, or move them out of the project's folder.
 
-For a folder whose files a tool writes and can write again, such as `tmp`, `log`, or `coverage`, a `CACHEDIR.TAG` keeps it out with no git. Begin it with the signature the [Cache Directory Tagging Specification](https://bford.info/cachedir/) gives:
+For a folder whose files a tool writes and can write again, such as `tmp`, `log`, or `coverage`, a `CACHEDIR.TAG` keeps it out whether or not git knows of it. Begin it with the signature the [Cache Directory Tagging Specification](https://bford.info/cachedir/) gives:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -71,6 +71,7 @@ $ bundle exec fledge build
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
+Leaving out what git ignores: .env and notes/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
 dist/greet-x86_64-linux.tar.gz
 $ ls -A dist/greet-x86_64-linux/app
 .bundle

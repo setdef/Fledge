@@ -63,7 +63,7 @@ These ship though git ignores them:
 - each program, the `Gemfile`, and its lockfile, which many projects ignore;
 - for a gem inside the project, what fledge compiled of it, and the libraries in its folder that its compiled files load.
 
-A build says on standard error what it left out because git ignores it, and which files of the second list it shipped. It prints nothing about them when there are none. It lists a folder by its name alone, the files nearest the project's top first, and after ten names only how many more there are; `git status --ignored` lists them all.
+A build says on standard error what it left out because git ignores it, and what it shipped, unasked, because the app can't run without it. It prints nothing about them when there are none. It lists a folder by its name alone, the files nearest the project's top first, and after ten names only how many more there are; `git status --ignored` lists them all.
 
 <!-- SPDX-SnippetBegin -->
 <!--

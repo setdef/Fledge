@@ -59,10 +59,11 @@ module Fledge
       self
     end
 
-    # Whether +path+, relative to the project's root, stays out of the app
-    # because git ignores it and <tt>fledge.kdl</tt> does not list it.
-    def leaves_out?(path)
-      @ignored.holder(path) ? !@listed.cover?(path) : false
+    # What git ignores that is +path+, relative to the project's root, or
+    # holds it (IgnoredFiles#holder), when that keeps +path+ out of the app:
+    # +nil+ for a path <tt>fledge.kdl</tt> lists.
+    def left_out(path)
+      @ignored.holder(path) unless @listed.cover?(path)
     end
 
     # The files, folders, and links that ship, each a Fledge::Entry with
@@ -96,7 +97,7 @@ module Fledge
     # list names it or what it holds; the note gets it when they do, or when
     # it ships because it is +needed+.
     private def leave_out?(path, full, needed)
-      return false unless leaves_out?(path)
+      return false unless left_out(path)
 
       if needed.include?(path)
         @note.ship(path)

@@ -4,6 +4,12 @@ module Fledge
 
     private def self.keeper: (Gem::Specification spec) -> (^(String) -> bool)?
 
+    private def self.named_by: (Gem::Specification spec, Array[String] folders) -> ^(String) -> bool
+
+    private def self.require_folders: (Gem::Specification spec) -> Array[String]
+
+    def self.named: (Gem::Specification spec, Array[String] paths) -> Array[String]
+
     def self.kept: (Gem::Specification spec, Array[String] paths) -> Array[String]
 
     def self.shipped: (Gem::Specification spec, GemFolder folder, ?always: Array[String]) -> Array[String]

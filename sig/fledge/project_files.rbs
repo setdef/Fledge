@@ -9,7 +9,7 @@ module Fledge
 
     def ask: () -> self
 
-    def leaves_out?: (String path) -> bool
+    def left_out: (String path) -> String?
 
     def entries: (?skip: Array[String], ?needs: Array[String]) -> Array[Entry]
 

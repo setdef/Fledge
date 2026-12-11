@@ -11,6 +11,7 @@ require_relative "gem_package"
 require_relative "gem_wrapper"
 require_relative "git_checkout"
 require_relative "git_package"
+require_relative "ignored_files"
 require_relative "linkage"
 require_relative "mobile_extensions"
 require_relative "mobile_platform"
@@ -84,6 +85,7 @@ module Fledge
       @app = app
       @project = project
       @needs = [] # : Array[String]
+      @notes = [] # : Array[String]
       @bundle = bundle
       @fetcher = fetcher
       @checkouts = checkouts
@@ -206,6 +208,10 @@ module Fledge
     # (Fledge::Linkage#libraries), by their paths in it, which ship though
     # git ignores them: empty before #for.
     attr_reader :needs
+
+    # What #for left out of the path gems from outside the project because
+    # git ignores it, a line for each gem: empty before #for.
+    attr_reader :notes
 
     # Where on this computer each library the macOS app carries came
     # from, by its file name in the app (Fledge::CarriedLibraries#sources):
@@ -344,11 +350,22 @@ module Fledge
       end
 
       built = package.is_a?(CompiledGem) ? package.built : [] # : Array[Entry]
-      return without_copies(gem, path, path.installed_path(gem_dir), path.app_entries(built)) unless gem.inside
+      unless gem.inside
+        note(gem, path.ignored_names)
+        return without_copies(gem, path, path.installed_path(gem_dir), path.app_entries(built))
+      end
 
       @path_files.merge!(path.app_files(built))
-      @needs.concat(path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }.map { |entry| path.in_project(entry.path) })
+      @needs.concat(path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }.map { |entry| gem.in_project(entry.path) })
       []
+    end
+
+    # Notes what git ignores of +gem+'s folder that the app doesn't get.
+    private def note(gem, ignored)
+      return if ignored.empty?
+
+      @notes << "Leaving out of #{gem} what git ignores: #{ProjectFiles::Note.listed(ignored)}. If the gem needs one, list it in its gemspec's " \
+        "files. What its compiled files load ships already"
     end
 
     # +entries+, the entries that install +gem+ (as +package+) at
@@ -554,10 +571,14 @@ module Fledge
       end
     end
 
-    # The path gem +gem+'s folder, which for one inside the project holds
-    # only what the project ships.
+    # The path gem +gem+'s folder. The project's rules say what git keeps
+    # out of one inside the project, and git, asked in the folder, of any
+    # other.
     private def path_package(gem)
-      PathPackage.new(gem, leaves_out: -> (path) { @project.leaves_out?(path) })
+      return PathPackage.new(gem, left_out: -> (path) { @project.left_out(gem.in_project(path)) }) if gem.inside
+
+      ignored = IgnoredFiles.new(gem.folder).ask
+      PathPackage.new(gem, left_out: -> (path) { ignored.holder(path) })
     end
 
     # The packages, with each one that has an extension compiled.

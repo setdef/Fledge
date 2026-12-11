@@ -5,6 +5,7 @@ module Fledge
     @app: App
     @project: ProjectFiles
     @needs: Array[String]
+    @notes: Array[String]
     @bundle: Bundle
     @fetcher: GemFetcher
     @checkouts: GitCheckout
@@ -38,6 +39,8 @@ module Fledge
 
     attr_reader needs: Array[String]
 
+    attr_reader notes: Array[String]
+
     def carried_libraries: () -> Hash[String, String]
 
     private def locked_bundler: (RuntimeContents runtime, String running) -> LockedGem?
@@ -55,6 +58,8 @@ module Fledge
     private def wrappers: (Gem::Specification spec, package package, String bin_dir) -> Array[Entry]
 
     private def entries_for: (locked_gem gem, package package, String gem_dir) -> Array[Entry]
+
+    private def note: (PathGem gem, Array[String] ignored) -> void
 
     private def library_entries: (locked_gem gem, GitPackage | PathPackage package, String installed) -> Array[Entry]
 

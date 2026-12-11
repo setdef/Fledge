@@ -13,6 +13,8 @@ module Fledge
 
     def scope: () -> String
 
+    def in_project: (String path) -> String
+
     def to_s: () -> String
   end
 end

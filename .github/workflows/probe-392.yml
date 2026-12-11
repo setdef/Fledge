@@ -17,10 +17,17 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: head
-      - name: Facts, the check's build, and the smallest mix of two MSYS2s
+      - name: Facts, and the check's build
+        timeout-minutes: 5
+        shell: pwsh
+        run: ruby probe/check.rb
+      - name: The smallest mix of two MSYS2s
+        if: always()
+        timeout-minutes: 3
         shell: pwsh
         run: ruby probe/mix.rb
       - name: A person's computer, as README.md says to set it up
         if: always()
+        timeout-minutes: 10
         shell: pwsh
         run: ruby probe/person.rb

@@ -18,7 +18,7 @@ def try(name, root, alone)
   env = person(root)
   hello = project(name)
   run(env, ruby, "-S", "gem", "install", "bundler", "-v", "4.1.1", tail: 4)
-  run(env, ruby, "-S", "bundle", "_4.1.1_", "install", dir: hello, tail: 8)
+  run(env, ruby, "-S", "bundle", "_4.1.1_", "install", dir: hello, tail: 8, limit: 150)
   found(env, ruby, hello)
   head "#{name}: fledge build, #{alone}"
   build(env, ruby, hello)
@@ -27,7 +27,7 @@ def try(name, root, alone)
   found(env, ruby, hello)
   build(env, ruby, hello)
   head "#{name}: the same, after ridk enable"
-  run(env.merge("XDG_CACHE_HOME" => CACHE), "cmd.exe", "/d", "/c", "#{root.tr("/", "\\")}\\bin\\ridk.cmd enable && bundle exec fledge build", dir: hello)
+  run(env.merge("XDG_CACHE_HOME" => CACHE), "cmd.exe", "/d", "/c", "#{root.tr("/", "\\")}\\bin\\ridk.cmd enable && bundle exec fledge build", dir: hello, limit: 150)
 ensure
   FileUtils.mv(BARE, AWAY) if File.directory?(BARE)
 end
@@ -35,14 +35,14 @@ FileUtils.mv(BARE, AWAY) if File.directory?(BARE)
 begin
   head "RubyInstaller's head build with its devkit"
   exe = timed("download") { fetch("rubyinstaller-devkit-head-arm.exe") }
-  timed("install") { run(ENV.to_h, exe, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=C:\\RubyDevkit", "/TASKS=nomodpath,noridkinstall", "/COMPONENTS=ruby,msys2") }
+  timed("install") { run(ENV.to_h, exe, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=C:\\RubyDevkit", "/TASKS=nomodpath,noridkinstall", "/COMPONENTS=ruby,msys2", limit: 240) }
   puts "msys64 in the Ruby's folder: #{File.directory?("C:/RubyDevkit/msys64")}"
   try("devkit", "C:/RubyDevkit", "no other MSYS2")
 
   head "RubyInstaller's head build, then ridk install"
   exe = timed("download") { fetch("rubyinstaller-head-arm.exe") }
-  timed("install") { run(ENV.to_h, exe, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=C:\\RubyRidk", "/TASKS=nomodpath,noridkinstall") }
-  timed("ridk install") { run(person("C:/RubyRidk"), "cmd.exe", "/d", "/c", "C:\\RubyRidk\\bin\\ridk.cmd install 1 3") }
+  timed("install") { run(ENV.to_h, exe, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=C:\\RubyRidk", "/TASKS=nomodpath,noridkinstall", limit: 120) }
+  timed("ridk install") { run(person("C:/RubyRidk"), "cmd.exe", "/d", "/c", "C:\\RubyRidk\\bin\\ridk.cmd install 1 3", limit: 300) }
   puts "msys64 in the Ruby's folder: #{File.directory?("C:/RubyRidk/msys64")}"
   run(ENV.to_h, "reg", "query", "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "/s", "/f", "MSYS2", "/d")
   try("ridk", "C:/RubyRidk", "no other MSYS2")

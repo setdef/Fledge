@@ -99,24 +99,13 @@ class BuiltAppTest < Minitest::Test
   # seconds.
   def app = built(HELLO)
 
-  def my_cool_app
-    gem_shaped!
-    built(MY_COOL_APP)
-  end
-
-  # CI builds no test/fixtures/my_cool_app, whose Gemfile the gem-shaped
-  # probe shares, on some platforms (Parity::WITHOUT_LEDGER).
-  def gem_shaped!
-    skip "CI builds no test/fixtures/my_cool_app on #{@platform}" if
-      Parity::WITHOUT_LEDGER.include?(@platform.name)
-  end
+  def my_cool_app = built(MY_COOL_APP)
 
   def probe = built(PROBE)
 
   # The probe as a gem-shaped app's program (Parity.gem_probe), run with
   # Bundler as bundle exec would.
   def bundled_probe
-    gem_shaped!
     kept(:bundled_probe) do |place|
       archive = shared_build("bundled_probe") { |work| Parity.gem_probe(File.join(work, "parity-bundle"), name: "ParityBundle") }.first
       unpack_app(archive, "ParityBundle", place)
@@ -806,7 +795,7 @@ class BuiltAppTest < Minitest::Test
         "BUNDLE_GEMFILE" => File.join(evil, "Gemfile"), "RUBYGEMS_GEMDEPS" => "-")
       programs = [probe]
       programs << windowed_probe if @platform.os == "darwin" || @platform.windows?
-      programs << bundled_probe unless Parity::WITHOUT_LEDGER.include?(@platform.name)
+      programs << bundled_probe
 
       programs.product([{ "HOME" => dir }, person, hostile]).each do |program, env|
         out, err, status = run_app(env, program, "restart")

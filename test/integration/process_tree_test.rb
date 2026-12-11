@@ -90,19 +90,24 @@ class ProcessTreeTest < Minitest::Test
   end
 
   # Ctrl-C and SIGTERM end the process that runs the lanes with an
-  # exception, which the process in this test does not see, so another
-  # Ruby runs them, and this one ends it.
+  # exception in its main thread, which this process would not survive, so
+  # another Ruby runs them and raises Interrupt itself once both jobs are
+  # up. Windows has no signal that runs a Ruby's handlers from outside.
   def test_ending_a_run_of_lanes_ends_every_process_it_started
+    jobs = %w[one two].map { |name| "ParallelRuns::Job.new(name: #{name.inspect}, command: [#{RbConfig.ruby.inspect}, '-e', #{parent_program(pidfile(name), pidfile("#{name}-child")).inspect}])" }
     script = <<~RUBY
       require #{File.expand_path('../../tasks/parallel_runs', __dir__).inspect}
-      job = -> (name) { ParallelRuns::Job.new(name:, command: [#{RbConfig.ruby.inspect}, "-e", #{parent_program(pidfile('%<name>s'), pidfile('%<name>s-child')).inspect}.gsub("%<name>s", name)]) }
-      ParallelRuns.new(processes: 2, grouped: false).run_lanes([[job.("one")], [job.("two")]])
+      main = Thread.current
+      Thread.new do
+        sleep 0.05 until %w[one-child two-child].all? { |name| File.exist?(File.join(#{@dir.inspect}, name)) && !File.zero?(File.join(#{@dir.inspect}, name)) }
+        main.raise(Interrupt)
+      end
+      ParallelRuns.new(processes: 2, grouped: false).run_lanes([[#{jobs.first}], [#{jobs.last}]])
     RUBY
     pid = ProcessTree.spawn(RbConfig.ruby, "-e", script, %i[out err] => File::NULL)
     @pids << pid
     children = %w[one-child two-child].map { |name| pid_in(pidfile(name)) }
-    Process.kill(Gem.win_platform? ? "BREAK" : "TERM", pid)
-    Process.wait(pid)
+    Timeout.timeout(30) { Process.wait(pid) }
 
     children.each { |child| assert gone?(child) }
   end

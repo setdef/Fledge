@@ -111,8 +111,41 @@ class CIPlan
   # The checks a breaking release's run does whatever their files.
   BREAKING = %w[ios-tests android-tests android-project-arm64-darwin android-project-x64-mingw-ucrt].freeze
 
-  # The folders one app's files are in, as fledge build reads a project.
-  APP_FOLDERS = %w[examples test/fixtures].freeze
+  # The apps a step of ci.yml builds when their files change, each as its
+  # folder, which holds all its files, as fledge build reads a project:
+  # those a leg builds for its desktop, those a step names, and the phone
+  # apps (MobileParity::APPS). The plan job has no bundle to load that
+  # list with, so test/ci_plan_test.rb holds this one to all three. Any
+  # other folder of test/fixtures changes only what the tests read, and
+  # their digest covers it.
+  BUILT_APPS = %w[
+    examples/basket
+    examples/hello
+    examples/lota_pop
+    test/fixtures/bundled_with
+    test/fixtures/cmake_phone
+    test/fixtures/console
+    test/fixtures/cpp_extension
+    test/fixtures/ffi_library_phone
+    test/fixtures/ffi_phone
+    test/fixtures/https
+    test/fixtures/macos_iconv
+    test/fixtures/mobile_app
+    test/fixtures/mobile_commands
+    test/fixtures/mobile_hello
+    test/fixtures/my_cool_app
+    test/fixtures/native_phone
+    test/fixtures/parity
+    test/fixtures/programs
+    test/fixtures/rake_phone
+    test/fixtures/real_gems
+    test/fixtures/rust_lengths
+    test/fixtures/rust_phone
+    test/fixtures/sdl_phone
+    test/fixtures/system_library
+    test/fixtures/time_zones
+    test/fixtures/windowed_app
+  ].freeze
 
   # The apps a breaking release's run builds and runs whatever their files:
   # one of each kind, since hello is a desktop, an iOS, and an Android
@@ -213,11 +246,11 @@ class CIPlan
     new_entries.any?(&:breaking?)
   end
 
-  # The apps whose files the push changed, and in a breaking release's run
-  # BREAKING_APPS, each as its folder, less the examples that lock a third
-  # party's gem.
+  # The apps of BUILT_APPS whose files changed, and in a breaking release's
+  # run BREAKING_APPS, less the examples that lock a third party's gem.
   def apps
-    folders = changed(*APP_FOLDERS).filter_map { |path| path[%r{\A(examples/[^/]+|test/fixtures/[^/]+)/}, 1] }
+    paths = changed(*BUILT_APPS)
+    folders = BUILT_APPS.select { |folder| paths.any? { |path| path.start_with?("#{folder}/") } }
     (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort.reject { |folder| third_party_example?(folder) }
   end
 

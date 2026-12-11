@@ -3,7 +3,9 @@
 require_relative "test_helper"
 require "open3"
 require "tmpdir"
+require "yaml"
 require_relative "../tasks/ci_plan"
+require_relative "../tasks/mobile_parity"
 
 # Which of ci.yml's checks a leg does (tasks/ci_plan.rb), from the commits
 # a push brought, in a repository of the test's own, and from earlier
@@ -95,17 +97,36 @@ class CIPlanTest < Minitest::Test
     assert_equal %w[examples/hello], plan.apps
   end
 
+  # test/fixtures/weave is the tests' alone: no step builds it.
+  def test_a_changed_fixture_no_step_builds_is_no_app
+    write("test/fixtures/weave/main.rb", "puts 1\n")
+    write("test/fixtures/console_of_another/main.rb", "puts 1\n")
+    commit("fixtures")
+
+    assert_empty plan.apps
+  end
+
+  # An app ci.yml starts to build, or stops building, changes the list.
+  def test_the_apps_planned_are_those_the_steps_of_ci_yml_build
+    workflow = File.read(File.expand_path("../.github/workflows/ci.yml", __dir__))
+    desktop = YAML.safe_load(workflow, aliases: true).dig("jobs", "check", "strategy", "matrix", "include").flat_map { |leg| leg.fetch("apps").split }
+    named = workflow.scan(/contains\(steps\.(?:plan|phone)\.outputs\.apps, '([^']+)'\)/).flatten
+
+    assert_includes named, "test/fixtures/real_gems"
+    assert_equal (desktop.map { |app| app.sub(%r{/exe/.*\z}, "") } + named + MobileParity::APPS.map(&:path)).uniq.sort, CIPlan::BUILT_APPS
+  end
+
   # An example that locks a gem from outside its folder is built by no
   # run (issue 323), whatever changed; a fixture's gem server, written
   # for the tests, is the fixture's own.
   def test_no_example_that_locks_a_third_partys_gem_is_built
-    write("examples/sinatra/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.2.9)\n")
-    write("examples/game/Gemfile.lock", "PATH\n  remote: ../../tmp/lota\n  specs:\n    lota (0.0.1)\n")
-    write("examples/local/Gemfile.lock", "PATH\n  remote: gems/own\n  specs:\n    own (1.0.0)\n")
-    write("test/fixtures/served/Gemfile.lock", "GEM\n  remote: https://gems.fledge.invalid/\n  specs:\n    relay (1.0.0)\n")
+    write("examples/basket/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.2.9)\n")
+    write("examples/lota_pop/Gemfile.lock", "PATH\n  remote: ../../tmp/lota\n  specs:\n    lota (0.0.1)\n")
+    write("examples/hello/Gemfile.lock", "PATH\n  remote: gems/own\n  specs:\n    own (1.0.0)\n")
+    write("test/fixtures/real_gems/Gemfile.lock", "GEM\n  remote: https://gems.fledge.invalid/\n  specs:\n    relay (1.0.0)\n")
     commit("apps")
 
-    assert_equal %w[examples/local test/fixtures/served], plan.apps
+    assert_equal %w[examples/hello test/fixtures/real_gems], plan.apps
   end
 
   def test_a_lockfile_with_a_gem_server_or_a_repository_locks_a_third_partys_gem

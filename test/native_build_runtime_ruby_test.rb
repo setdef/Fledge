@@ -82,6 +82,38 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     end
   end
 
+  # A prelude that has NativeBuild::SCRIPT set up Windows' build on any
+  # system, with no MSYS2 named by this computer's environment.
+  ON_WINDOWS = <<~RUBY
+    def Gem.win_platform? = true
+    Object.send(:remove_const, :RUBY_PLATFORM)
+    RUBY_PLATFORM = "x64-mingw-ucrt"
+    ENV.delete("MSYS2_PATH")
+  RUBY
+
+  # What ends the same script: the folder of the MSYS2 it found, as the
+  # run's one result.
+  FOUND = %(File.write(plan.fetch("result"), JSON.generate([ENV.fetch("RI_DEVKIT")]))\n)
+
+  # RubyInstaller keeps MSYS2 in the developer's Ruby's folder, where
+  # bundle install finds it. The runtime's Ruby runs the script that
+  # compiles gems, and its folder never holds one, so a build that looks
+  # there takes another MSYS2 of the computer's, or finds none.
+  def test_a_windows_build_finds_the_msys2_in_the_developers_rubys_folder
+    Dir.mktmpdir do |dir|
+      msys2 = File.join(dir, "Ruby41-x64", "msys64")
+      FileUtils.mkdir_p(File.join(msys2, "usr", "bin"))
+      File.write(File.join(msys2, "usr", "bin", "msys-2.0.dll"), "")
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), runtimes: Fledge::Runtimes.new(env: {}),
+        work: dir, log: StringIO.new, env: ENV, prefix: File.dirname(msys2))
+      ruby.instance_variable_set(:@ruby, RbConfig.ruby)
+
+      found = ruby.run([], source: ON_WINDOWS + Fledge::NativeBuild::SCRIPT + FOUND)
+
+      assert_equal [msys2.tr("/", "\\")], found
+    end
+  end
+
   # A folder whose name only begins with the prefix's is another one.
   def test_a_folder_beside_the_developers_ruby_stays
     path = "/rubies/4.1.0-other/lib/pkgconfig"

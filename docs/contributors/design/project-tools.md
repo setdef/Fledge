@@ -26,6 +26,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | File | Role |
 | - | - |
 | `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
+| `plan_base.rb` | the commit the plan compares a run's with |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 

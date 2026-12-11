@@ -5,6 +5,7 @@ require "json"
 require "open3"
 require_relative "github_api"
 require_relative "passed_steps"
+require_relative "plan_base"
 require_relative "step_inputs"
 
 # Which of ci.yml's checks a leg of the run does, as often as each one's
@@ -138,38 +139,9 @@ class CIPlan
   # A commit whose run a release publishes from.
   RELEASE_SUBJECT = /\Achore: (release |write v)/
 
-  # What GitHub gives as the commit before a push that has none, as a new
-  # branch's or tag's.
-  NO_COMMIT = /\A0+\z/
-
-  # The commit a run's plan compares HEAD with, fetched from origin with
-  # +git+: for a push to a branch, +before+, the commit before it, or
-  # HEAD's parent when there is none or origin no longer has it; for a
-  # +tag+'s run, the last release's, which +github+, a GitHubAPI, names. A
-  # tag's push has no commit before it, and the runs of the commits since
-  # that release may have been replaced while they waited, so its parent
-  # would leave those commits' apps unchecked. Raises for a tag when that
-  # release can't be read.
-  def self.base(event:, before:, tag:, git:, github:)
-    return released(git:, github:) if tag
-    return "HEAD~1" unless event == "push" && before.match?(/\A\h{40}\z/) && !before.match?(NO_COMMIT)
-
-    begin
-      git.call("fetch", "-q", "--depth=1", "origin", before)
-      before
-    rescue RuntimeError
-      "HEAD~1"
-    end
-  end
-
-  private_class_method def self.released(git:, github:)
-    tag = github.get("releases/latest").fetch("tag_name")
-    git.call("fetch", "-q", "--depth=1", "origin", "refs/tags/#{tag}")
-    git.call("rev-parse", "FETCH_HEAD^{commit}").strip
-  end
-
   # +inputs+ is a StepInputs, +passed+ a PassedSteps, +base+ the commit
-  # the run's are compared with (CIPlan.base), and +git+ answers git's output for its arguments.
+  # the run's are compared with (PlanBase), and +git+ answers git's output
+  # for its arguments.
   def initialize(leg:, base:, inputs:, passed:, git:)
     @leg = leg
     @checks = LEGS.fetch(leg) { raise ArgumentError, "no leg #{leg}; the legs are #{LEGS.keys.join(', ')}" }
@@ -330,7 +302,7 @@ if $PROGRAM_NAME == __FILE__
 
   abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]" unless ARGV == ["plan"]
 
-  base = CIPlan.base(event: ENV["GITHUB_EVENT_NAME"], before: ENV.fetch("BEFORE", ""), tag: ENV["GITHUB_REF_TYPE"] == "tag", git:, github:)
+  base = PlanBase.new(git:, github:).commit(event: ENV["GITHUB_EVENT_NAME"], before: ENV.fetch("BEFORE", ""), tag: ENV["GITHUB_REF_TYPE"] == "tag")
   proven = ENV.fetch("PROVEN", "")
   answers = CIPlan.every_leg(proven: proven.empty? ? nil : proven, base:, inputs: StepInputs.new, passed:, git:)
   answers.each do |leg, outputs|

@@ -5,16 +5,15 @@
 // fledge build writes a double-clickable app for each
 // desktop. The identifier is what iOS and Android know
 // it by. Lota draws with SDL3, which owns a phone's
-// screen, so each phone names Lota's host: the startup
-// files that run Ruby inside SDL. They are Lota's, in
-// ext/lota/phone/host.
+// screen, so each phone takes its host from the gem
+// lota: the startup files that run Ruby inside SDL.
 name Pop
 kind windowed
 identifier "com.setdef.fledge.Pop"
 version "1.0.0"
 ios {
-    host "host/ios"
+    host "ext/lota/phone/host/ios" gem=lota
 }
 android {
-    host "host/android"
+    host "ext/lota/phone/host/android" gem=lota
 }

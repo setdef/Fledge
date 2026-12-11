@@ -24,11 +24,9 @@
 # - on Windows, for a desktop, it builds the same libraries into the
 #   same place with Lota's WindowsBuild, as Lota's Windows CI does, with
 #   MSYS2's compiler, CMake, and Ninja.
-# - for a phone (PROJECT phone), it copies the host Lota keeps in
-#   ext/lota/phone/host to the project's host folder, where its
-#   fledge.kdl lists it, and unpacks Rice under vendor/cache, which a
-#   phone's build compiles Lota's extension with (README.md, "Build it
-#   with Fledge").
+# - for a phone (PROJECT phone), it unpacks Rice under vendor/cache,
+#   which a phone's build compiles Lota's extension with (README.md,
+#   "Build it with Fledge").
 #
 #   lota-pop.sh PROJECT [phone]
 
@@ -72,9 +70,6 @@ fi
 git -C "$clone" submodule update --init --depth 1 vendor/love
 
 if [ "$target" = phone ]; then
-  rm -rf "$project/host"
-  cp -R "$clone/ext/lota/phone/host" "$project/host"
-
   # Rice goes under vendor/cache, which fledge build never puts in the
   # app, for the build option --with-rice-dir to name.
   work=$(mktemp -d)

@@ -12,15 +12,13 @@ Lota (github.com/setdef/Lota) is a Ruby library for 2D games, built on the engin
 
 - **A game that is only Ruby.** [`game/main.rb`](game/main.rb) draws circles and reads clicks, and [`game/conf.rb`](game/conf.rb) names the window. [`main.rb`](main.rb) starts the game as Lota's own fuser does. No file in the folder is C, Objective-C, Swift, Java, or Kotlin.
 - **A gem that is not on RubyGems.org** ([Ship gems from private servers, git, and folders](../../docs/how-to/gem-sources.md)).
-- **A framework's own host on a phone.** SDL3 owns a phone's screen and starts the app its own way, so Lota brings the startup files that run Ruby inside SDL. `fledge.kdl`'s `ios` and `android` nodes name the folder with `host`, and `fledge ios project` and `fledge android project` lay those files over the project each writes ([Change the host](../../docs/how-to/phones.md#change-the-host)). You do not write them.
+- **A framework's own host on a phone.** SDL3 owns a phone's screen and starts the app its own way, so Lota brings the startup files that run Ruby inside SDL. `fledge.kdl`'s `ios` and `android` nodes give the folder of those files and the gem it is in, `host "ext/lota/phone/host/ios" gem=lota`, and `fledge ios project` and `fledge android project` copy them from Lota's gem over the project each writes ([Use a host that a gem ships](../../docs/how-to/phones.md#use-a-host-that-a-gem-ships)). You neither write nor copy them.
 - **A game that says it is running.** Each dot that appears prints a line on standard error, such as `Pop: 3 dots, 0 popped`, which a phone's system log shows, since a phone gives an app no environment variable to end it with. The score line on standard output is the one a desktop's check reads.
 - **A windowed app.** `kind windowed` in `fledge.kdl` makes a double-clickable app on each desktop, with no console.
 
 ## Get Lota
 
 Lota's source and gems are under the AGPL-3.0-or-later, or a commercial license from setdef; a game built with Lota is distributed under one of them. This example's own files are MIT-0, so you can start your game from them.
-
-For a phone, the host is in Lota, at `ext/lota/phone/host`.
 
 ## Run it with Ruby
 
@@ -41,7 +39,7 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
 bundle exec fledge build ~/Fledge/examples/lota_pop
 ```
 
-On each system, the same command builds that system's app. A phone's project needs the host first, as above:
+On each system, the same command builds that system's app. A phone's project has a command of its own:
 
 ```sh
 bundle exec fledge ios project ~/Fledge/examples/lota_pop

@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.19.1 builds apps for these platforms. Each platform's app is built on a computer of that platform: `fledge build` builds for the computer it runs on, and has no way to build for another. A phone's project is the exception, written on a desktop whose tools build it.
+Fledge 0.19.2 builds apps for these platforms. Each platform's app is built on a computer of that platform: `fledge build` builds for the computer it runs on, and has no way to build for another. A phone's project is the exception, written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -29,7 +29,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 ## Ruby
 
-Every runtime of Fledge 0.19.1 is a Ruby 4.1, but not every one is the same build of it.
+Every runtime of Fledge 0.19.2 is a Ruby 4.1, but not every one is the same build of it.
 
 The builds come from different points in Ruby's source, so a program can meet a change in Ruby's behavior on one platform that it does not meet on another. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 

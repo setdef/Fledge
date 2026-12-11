@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** an app no longer holds what git ignores in the folder of a path gem outside the project, unless the gem's gemspec lists the file, it is under a require path, or a compiled file of the gem loads it. The build lists what it left out, by gem. See [What ships of a gem from git or a folder](docs/how-to/gem-sources.md#what-ships-of-a-gem-from-git-or-a-folder).
 - **Breaking:** a build of a project that is in a git repository, or that holds a `.gitignore`, fails when git isn't on `PATH` or refuses the repository, as it does one that another user owns, and gives git's reason. v0.20.0 needed git only for a gem from git.
 - **Breaking:** an app no longer holds the `.git` of a submodule or of another repository inside its project.
+
+## [0.20.0] - 2026-12-11
+
+### Changed
+
 - **Breaking:** `fledge ios project` and `fledge android project` refuse a gem's host (`gem=` on `fledge.kdl`'s `host`) that holds a file, folder, or link at `fledge` or under it, naming the gem and the path, and write nothing. That folder holds the app's program, its gems, and Ruby, so a gem's host that changed them gave the app a Ruby other than the one `bundle exec` gives it. v0.19.2 accepted such a host. A host in a folder of the project goes on as it was. Take what the host holds at `fledge` out of it.
 
 ### Fixed
@@ -697,7 +702,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.19.2...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/setdef/Fledge/releases/tag/v0.20.0
 [0.19.2]: https://github.com/setdef/Fledge/releases/tag/v0.19.2
 [0.19.1]: https://github.com/setdef/Fledge/releases/tag/v0.19.1
 [0.19.0]: https://github.com/setdef/Fledge/releases/tag/v0.19.0

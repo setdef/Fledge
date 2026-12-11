@@ -208,7 +208,7 @@ Rulesets keep a pushed `v1.0.0` from being moved or deleted, so a tag on the wro
 
    Take the line `release-without-tag: false` out, and push both changes as one commit. Cutter makes a version commit when a run of `trunk` passes after the tag is pushed and before 1.0.0 is published. It takes the next version from the tag, and writes 1.1.0, or 2.0.0 when an entry is breaking, whatever the setting says. Left there, that version would hold back the 1.0.1 that the next fix calls for, since Cutter never lowers one.
 
-Leave `trunk` the default branch, though Cutter's guide ends by making `stable` the default: [#405](https://github.com/setdef/Fledge/issues/405) says what breaks.
+Leave `trunk` the default branch, though Cutter's guide ends by making `stable` the default. GitHub runs a scheduled or `workflow_run` workflow from the newest commit on the default branch, so the build cop, the pin watch, and the other scheduled workflows would run as the last release has them: a fix to one would wait for a release, and a change that touches no changelog entry may never get one. Those that check out `trunk` would run trunk's scripts under that older workflow. The `release` environment's branch rule would also have to allow `stable`, which the build cop's and the pin watch's runs would be refused without. Workflows name `trunk` in their concurrency groups, so they don't depend on which branch is the default ([#405](https://github.com/setdef/Fledge/issues/405)).
 
 ##### When the tag's run publishes nothing
 

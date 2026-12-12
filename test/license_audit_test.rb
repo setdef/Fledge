@@ -439,7 +439,7 @@ class LicenseAuditTest < Minitest::Test
   def test_two_entries_of_one_id_are_refused
     components = [
       { "id" => "openssl", "platforms" => ["x86_64-linux"] },
-      { "id" => "openssl", "platforms" => ["x86_64-linux-musl"] },
+      { "id" => "openssl", "platforms" => %w[x86_64-linux aarch64-linux] },
     ]
 
     error = assert_raises(ArgumentError) { LicenseAudit.entries({ "components" => components }, {}, "x86_64-linux") }

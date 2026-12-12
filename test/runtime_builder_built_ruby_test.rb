@@ -329,7 +329,7 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
   end
 
   def test_the_folder_keeps_each_platforms_rubies_used_last
-    others = { "aarch64-linux" => "a", "x86_64-linux-musl" => "b" }.map do |name, digit|
+    others = { "aarch64-linux" => "a", "aarch64-linux-android" => "b" }.map do |name, digit|
       File.join(@store, "ruby-#{name}-#{digit * 64}.tar.gz")
     end
     old = (1..RuntimeBuilder::BuiltRuby::KEPT).map do |age|

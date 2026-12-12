@@ -74,11 +74,6 @@ class LicensingPageFromRuntimesTest < Minitest::Test
           "notices/sources/libxcrypt/BUILD.txt" => "how it was built\n"
         ))
       end
-      %w[x86_64-linux-musl aarch64-linux-musl].each do |platform|
-        runtime(directory, platform, unix(lambda do |more|
-          Binaries.elf(needed: %w[libc.so], payload: "#{RubySourcePin.revision} #{LicenseEvidence.of('rust-std-musl')} #{LicenseEvidence.of('gcc-runtime-musl')}#{more}")
-        end))
-      end
       %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
         runtime(directory, platform, "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]), "ruby/lib/ruby/4.0.0/set.rb" => "class Set; end\n")
       end

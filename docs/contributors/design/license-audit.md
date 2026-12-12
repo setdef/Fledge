@@ -4,13 +4,13 @@ Every app carries a runtime, so a runtime's licenses are every app developer's. 
 
 ## Why copyleft code is a project's choice
 
-Under ADR 111, Outfit's licensing rulings determine what a default runtime and an opt-in runtime may hold, and a project opts in to the second. The LGPL doesn't ask for an app's source when the library is a shared one, and Fledge can publish the library's source for every developer, so source isn't the reason. The reasons are what Fledge can't do for them:
+ADR 111 decides that Outfit's licensing rulings decide what a default runtime and an opt-in runtime may hold, and that a project opts in to the second. The LGPL doesn't ask for an app's source when the library is a shared one, and Fledge can publish the library's source for every developer, so source isn't the reason. The reasons are what Fledge can't do for them:
 
 - **A duty only the app's developer can meet.** The LGPL-2.1, section 6, says: "If the work during execution displays copyright notices, you must include the copyright notice for the Library among them". Only the developer knows whether and where their app shows one. With such a library in every default runtime, each developer would have to learn of the duty, though none chose the library.
 - **Organizations that refuse copyleft code** would refuse Fledge with it.
-- **Each license has a ruling.** A component under a license that `licensing.md` rules "opt-in only" stays out of a default runtime, however much it does, and one under a license it hasn't ruled on stays out of both runtimes until it does.
+- **It holds for all of it or none.** One copyleft component left in a default runtime keeps both costs.
 
-Mozilla's CA bundle, under the MPL-2.0, is in every runtime, and `licensing.md` rules the MPL-2.0 "opt-in only", so ADR 111 doesn't let it stay in a default runtime.
+Mozilla's CA bundle, under the MPL-2.0, stays in every runtime: it ships unmodified, in its source form, with its notice, and asks for neither the app's source nor Fledge's.
 
 The audit doesn't enforce the decision. `LicensePolicy` is one policy for a platform's two runtimes, and the default runtimes of Linux and Windows hold components under the LGPL and the CPL, which the policy admits with their source.
 

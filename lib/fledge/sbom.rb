@@ -20,6 +20,11 @@ module Fledge
   # unmodified file (Fledge::LicensePolicy). A component's published
   # source is a package of its own there, which it leaves out.
   #
+  # A runtime on a ruby that Outfit built keeps Outfit's bill of
+  # materials for that ruby (REFERRED), and its own bill lists what Fledge
+  # adds and refers to Outfit's as an external document for the rest, so
+  # the components of both count.
+  #
   # Use it through Fledge::RuntimeContents#sbom or Fledge::BuiltApp#sbom.
   #
   # === Example
@@ -37,6 +42,11 @@ module Fledge
   class Sbom
     # The file's path in a runtime's top folder, and in an app's.
     PATH = "notices/sbom.spdx.json"
+
+    # The path of Outfit's bill of materials for a ruby Outfit built, in a
+    # runtime's top folder and in an app's, where a runtime on that ruby
+    # keeps it.
+    REFERRED = "notices/outfit/sbom.spdx.json"
 
     # The categories of LicensePolicy whose licenses ask for a
     # component's source, or for a way to replace it. A file-level
@@ -67,12 +77,30 @@ module Fledge
       end
     end
 
-    # The bill that +text+ holds, read from +place+, which a message names.
-    # Raises Fledge::Error when it is not JSON.
-    def initialize(text, place)
-      @packages = JSON.parse(text).fetch("packages")
+    # The bill that +text+ holds, read from +place+, which a message names,
+    # with +referred+, the text of the bill at REFERRED, where +place+ has
+    # one. Raises Fledge::Error when a bill is not JSON, or when +text+
+    # refers to an external document and +referred+ is nil.
+    def initialize(text, place, referred: nil)
+      document = Sbom.document(text, "#{place}'s #{PATH}", "Fledge")
+      @packages = document.fetch("packages")
+      return if document.fetch("externalDocumentRefs", []).empty?
+
+      raise Error, "#{place} has no #{REFERRED}, the bill of materials of its ruby, which its #{PATH} refers to" unless referred
+
+      @packages += Sbom.document(referred, "#{place}'s #{REFERRED}", "Outfit").fetch("packages")
+    end
+
+    # The SPDX document +text+ holds, which lists packages. Raises
+    # Fledge::Error, naming +file+ and the +writer+ who wrote it, when it
+    # doesn't.
+    def self.document(text, file, writer)
+      document = JSON.parse(text)
+      raise TypeError unless document.is_a?(Hash) && document.fetch("packages").is_a?(Array)
+
+      document
     rescue JSON::ParserError, KeyError, TypeError
-      raise Error, "#{place}'s #{PATH} is damaged: it is not the software bill of materials Fledge wrote"
+      raise Error, "#{file} is damaged: it is not the software bill of materials #{writer} wrote"
     end
 
     # The components under a copyleft license (COPYLEFT), each a

@@ -89,8 +89,26 @@ module FakeRuntime
   # A runtime's software bill of materials, of components named by the
   # keys of +licenses+ under their values.
   def self.sbom(licenses)
-    packages = licenses.map.with_index { |(name, license), index| { "SPDXID" => "SPDXRef-Package-#{index}", "name" => name, "licenseConcluded" => license } }
-    Fledge::Entry.file("notices/sbom.spdx.json", JSON.generate("packages" => packages))
+    Fledge::Entry.file(Fledge::Sbom::PATH, JSON.generate("packages" => packages(licenses)))
+  end
+
+  # The bill of materials of a runtime on a ruby Outfit built, which
+  # refers to Outfit's bill for that ruby (outfit_sbom), of components
+  # named by the keys of +licenses+ under their values.
+  def self.sbom_beside_outfits(licenses)
+    refers = [{ "externalDocumentId" => "DocumentRef-outfit-ruby" }]
+    Fledge::Entry.file(Fledge::Sbom::PATH, JSON.generate("externalDocumentRefs" => refers, "packages" => packages(licenses)))
+  end
+
+  # The bill of materials of the ruby Outfit built, which a runtime on
+  # that ruby keeps beside its own, of components named by the keys of
+  # +licenses+ under their values.
+  def self.outfit_sbom(licenses)
+    Fledge::Entry.file(Fledge::Sbom::REFERRED, JSON.generate("packages" => packages(licenses)))
+  end
+
+  private_class_method def self.packages(licenses)
+    licenses.map.with_index { |(name, license), index| { "SPDXID" => "SPDXRef-Package-#{index}", "name" => name, "licenseConcluded" => license } }
   end
 
   # Writes +entries+ under the folder +top+ into the archive +path+, with

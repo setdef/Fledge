@@ -162,7 +162,7 @@ The app's runtime comes with programs such as `ruby`, `gem`, and `rake`. They ar
 
 ## Leave the program in its folder
 
-Don't copy the program out of its folder. A copy looks for its runtime beside itself, and fails to start. It says the app is incomplete and that its `fledge.cfg` is missing:
+Don't copy the program out of its folder. A copy looks for its runtime beside itself, and fails to start. On Linux, the system can't load a library the app keeps in its `lib` folder:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -173,11 +173,11 @@ Don't copy the program out of its folder. A copy looks for its runtime beside it
 $ # Wrong: the copy has no runtime beside it.
 $ cp ~/.local/opt/greet-x86_64-linux/greet /tmp/greet-copy
 $ /tmp/greet-copy Ada
-greet-copy: this app is incomplete: /tmp/fledge.cfg is missing
+/tmp/greet-copy: error while loading shared libraries: libcrypt.so.2: cannot open shared object file: No such file or directory
 ```
 <!-- SPDX-SnippetEnd -->
 
-On Linux on ARM64, the copy stops before that, since the system can't load a library the app keeps in its `lib` folder: `error while loading shared libraries: libcrypt.so.2: cannot open shared object file: No such file or directory`.
+On macOS and Windows, the program says it is incomplete and that its `fledge.cfg` is missing.
 
 ## Update the app
 

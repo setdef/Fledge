@@ -24,15 +24,6 @@ class LicenseAuditTest < Minitest::Test
   ZLIB = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
-  # runtime/sources.yml, but for x86_64-linux's Ruby pin, which names
-  # Fledge's build, as the trees here are shaped: those of a ruby Outfit
-  # built are test/license_audit_outfit_test.rb's.
-  FLEDGE_BUILT = File.join(Dir.mktmpdir("license-audit-sources"), "sources.yml").tap do |path|
-    sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-    sources.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "fledge" }
-    File.write(path, YAML.dump(sources))
-  end
-
   def setup
     TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit")
@@ -81,7 +72,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def audit
-    LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0").call
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0").call
   end
 
   def rules(report)
@@ -219,7 +210,7 @@ class LicenseAuditTest < Minitest::Test
     File.write(path, map.to_yaml)
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
 
-    report = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, map: path, fledge: "0.0.0").call
+    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, fledge: "0.0.0").call
     assert_includes report.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/appimage-runtime"]
   ensure
     FileUtils.rm_f(path) if path
@@ -235,12 +226,12 @@ class LicenseAuditTest < Minitest::Test
     nsis["platforms"] << "x86_64-linux"
     path = File.join(@tree, "..", "#{File.basename(@tree)}-map.yml")
     File.write(path, map.to_yaml)
-    published = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, map: path, fledge: "0.0.0").call
+    published = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, fledge: "0.0.0").call
     assert_empty published.violations.map(&:to_s)
 
     nsis.delete("source")
     File.write(path, map.to_yaml)
-    unpublished = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, map: path, fledge: "0.0.0").call
+    unpublished = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map: path, fledge: "0.0.0").call
     assert_includes unpublished.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/nsis/COPYING"]
   ensure
     FileUtils.rm_f(path) if path
@@ -304,7 +295,7 @@ class LicenseAuditTest < Minitest::Test
 
     assert_empty rules(audit)
     map = YAML.safe_load_file(LicenseAudit::MAP)
-    sources = YAML.safe_load_file(FLEDGE_BUILT)
+    sources = YAML.safe_load_file(LicenseAudit::SOURCES)
     asked = -> { LicenseAudit.entries(map, sources, "x86_64-linux").map { |entry| entry.fetch("id") } }
 
     assert_includes asked.call, "libyaml-fledge"
@@ -331,7 +322,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def archive_audit(**)
-    run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0", archive: true, **)
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", archive: true, **)
     [run, run.call]
   end
 
@@ -548,7 +539,7 @@ class LicenseAuditTest < Minitest::Test
 
   def test_reads_the_libraries_elf_pe_and_mach_o_files_need
     TestReaders.need(self, :elf, :macho, :pe)
-    audit = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0", readers: TestReaders.all)
+    audit = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", readers: TestReaders.all)
     found = audit.compiled({
       "a.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2]),
       "b.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll],
@@ -575,7 +566,7 @@ class LicenseAuditTest < Minitest::Test
     readers = Fledge::Binary::Readers.new(commands: TestReaders.all.commands.slice(:elf), install: "Set FLEDGE_LLVM.")
     write("#{ARCH}/stray.bundle", Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
 
-    report = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0", readers:).call
+    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", readers:).call
 
     assert_includes rules(report), ["unreadable", "#{ARCH}/stray.bundle"]
   end
@@ -601,7 +592,7 @@ class LicenseAuditTest < Minitest::Test
   # developer's. So the heading names the runtime,
   # and the opening says what is not listed.
   def test_notices_say_they_list_the_runtime_and_not_the_apps_own_code_or_gems
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     text = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
 
     assert_equal "The Fledge runtime in this app", text.lines.first.chomp
@@ -618,7 +609,7 @@ class LicenseAuditTest < Minitest::Test
   def test_notices_read_license_texts_as_utf8_whatever_the_default_encoding
     write_gem("ghost", "1.0.0", ["MIT"])
     File.delete(File.join(@tree, "lib/ruby/gems/4.1.0+5/gems/ghost-1.0.0/LICENSE.txt"))
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     report = audit_run.call
     default = Encoding.default_external
     verbose = $VERBOSE
@@ -638,7 +629,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_notices_tell_the_recipient_how_to_replace_the_lgpl_library_and_where_its_source_is
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map)
     text = notices.text
 
@@ -659,7 +650,7 @@ class LicenseAuditTest < Minitest::Test
   # source is, and none names a notice of changed programs: Fledge's
   # files are MIT, which asks for none.
   def test_every_platforms_notices_name_fledges_files_and_no_notice_of_changes
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     report = audit_run.call
     windows = LicenseAudit::Notices.new(report.with(platform: "x64-mingw-ucrt"), commit: "5d14416a", map: audit_run.map).text
     linux = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map).text
@@ -675,7 +666,7 @@ class LicenseAuditTest < Minitest::Test
   # app's host, which its developer builds, starts Ruby through Fledge's
   # embedding API.
   def test_only_a_desktops_notices_name_the_program_the_apps_user_runs
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p([File.join(tree, "include"), File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults")])
@@ -696,7 +687,7 @@ class LicenseAuditTest < Minitest::Test
   # one is named: a phone runtime ships nothing whose source a license
   # asks for, and a phone project's fledge.cfg names no version.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "5d14416a")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "5d14416a")
     linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults"))
@@ -782,7 +773,7 @@ class LicenseAuditTest < Minitest::Test
       assert_equal File.join(@tree, "notices/sources"), linux_bundle(directory).copy_into(@tree)
     end
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
-    run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     report = run.call
     owners = report.owners.transform_values(&:id)
 
@@ -814,7 +805,7 @@ class LicenseAuditTest < Minitest::Test
   # Fledge's own files, made from the same files, stays true.
   def test_the_rubys_description_is_rubys_and_not_among_fledges_own_files
     write("RUBY_DESCRIPTION", DESCRIPTION)
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0")
     report = audit_run.call
     ours = LicenseAudit::Notices.new(report, commit: "5d14416a", map: audit_run.map).text[/^FLEDGE'S OWN FILES.*?(?=^Their source)/m].to_s
 
@@ -828,7 +819,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
       [*Fledge::Platform.names, *Fledge::MobilePlatform.names].each do |platform|
-        report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0", sources: FLEDGE_BUILT).call
+        report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0").call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
       end
@@ -889,19 +880,15 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # The tree, made aarch64 Linux's, whose Ruby pin names Fledge's build,
-  # as the tree is shaped: x86_64 Linux's names Outfit's.
   def test_the_command_fails_on_a_violation_unless_it_was_expected
-    File.rename(File.join(@tree, ARCH), File.join(@tree, ARCH.sub("x86_64", "aarch64")))
     write("stray.txt", "hello\n")
     out = StringIO.new
     expect = File.join(@tree, "..", "#{File.basename(@tree)}-expect.yml")
-    platform = ["--platform", "aarch64-linux", "--tree", @tree, "--version", "0.0.0"]
     File.write(expect, ["unaccounted: stray.txt"].to_yaml)
 
-    assert_equal 1, LicenseAudit::CLI.new(platform, out:).call
+    assert_equal 1, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--tree", @tree, "--version", "0.0.0"], out:).call
     assert_includes out.string, "VIOLATION: unaccounted: stray.txt"
-    assert_equal 0, LicenseAudit::CLI.new([*platform, "--expect", expect], out: StringIO.new).call
+    assert_equal 0, LicenseAudit::CLI.new(["--platform", "x86_64-linux", "--tree", @tree, "--version", "0.0.0", "--expect", expect], out: StringIO.new).call
   ensure
     FileUtils.rm_f(expect)
   end

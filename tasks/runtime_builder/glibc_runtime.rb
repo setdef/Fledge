@@ -17,15 +17,14 @@ class RuntimeBuilder
       @builder = builder
     end
 
-    # Raises unless the program +output+ has the RPATH +rpath+, or none
-    # when +rpath+ is nil, and no RUNPATH, which LD_LIBRARY_PATH would
-    # override; and unless every library it needs is glibc's (SYSTEM) or
-    # matches one of +libraries+ (each a name or a Regexp).
+    # Raises unless the program +output+ has the RPATH +rpath+ and no
+    # RUNPATH, which LD_LIBRARY_PATH would override; and unless every
+    # library it needs is glibc's (SYSTEM) or matches one of +libraries+
+    # (each a name or a Regexp).
     def check_links(output, rpath:, libraries: [])
       dynamic = @builder.capture("readelf", "-d", output)
       raise "#{output} has a RUNPATH, which LD_LIBRARY_PATH overrides" if dynamic.include?("(RUNPATH)")
-      raise "#{output} has an RPATH, and needs none" if rpath.nil? && dynamic.include?("(RPATH)")
-      raise "#{output} has no RPATH of #{rpath}" if rpath && !dynamic.include?("Library rpath: [#{rpath}]")
+      raise "#{output} has no RPATH of #{rpath}" unless dynamic.include?("Library rpath: [#{rpath}]")
 
       needed = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
       foreign = libraries.reduce(needed.grep_v(SYSTEM)) { |left, library| left.grep_v(library) }

@@ -46,13 +46,4 @@ class RuntimeBuilderGlibcRuntimeTest < Minitest::Test
     assert_equal "launcher has a RUNPATH, which LD_LIBRARY_PATH overrides", runpath.message
     assert_equal "launcher has no RPATH of $ORIGIN/lib", other.message
   end
-
-  # A launcher that loads libruby by its path needs no RPATH, and one it
-  # had would lead the loader to whatever folder it names.
-  def test_a_program_that_needs_no_rpath_passes_without_one_and_is_refused_with_one
-    assert_nil check(dynamic(%w[libc.so.6 libdl.so.2]), rpath: nil)
-    error = assert_raises(RuntimeError) { check(dynamic(%w[libc.so.6], rpath: "$ORIGIN/lib"), rpath: nil) }
-
-    assert_equal "launcher has an RPATH, and needs none", error.message
-  end
 end

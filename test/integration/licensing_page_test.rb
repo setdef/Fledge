@@ -16,15 +16,6 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   # library's code holds.
   FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
 
-  # runtime/sources.yml, but for x86_64-linux's Ruby pin, which names
-  # Fledge's build, as the runtimes here are shaped: no test can hold the
-  # notices and SBOM of Outfit's release that its pin lists.
-  FLEDGE_BUILT = File.join(Dir.mktmpdir("licensing-page-sources"), "sources.yml").tap do |path|
-    sources = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__))
-    sources.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "fledge" }
-    File.write(path, YAML.dump(sources))
-  end
-
   # A macOS runtime's launcher or bin/ruby, with +more+ in it.
   def darwin_binary(more)
     Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{FLEDGE_RUST}#{more}")
@@ -87,10 +78,10 @@ class LicensingPageFromRuntimesTest < Minitest::Test
       runtime(directory, "ios", slices.merge("FledgeRuby.xcframework/Info.plist" => "<plist/>\n"))
       runtime(directory, "android", "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n", "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
         "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults, "libexec/cert.pem" => CaBundles.curl)
-      findings = LicensingPage.audit(directory, version: "9.8.7", sources: FLEDGE_BUILT)
-      text = LicensingPage.new(findings, version: "9.8.7", sources: FLEDGE_BUILT).text
-      recorded = LicensingPage.parse(LicensingPage.new(findings, sources: FLEDGE_BUILT).audited)
-      assert_equal text, LicensingPage.new(recorded, version: "9.8.7", sources: FLEDGE_BUILT).text, "the page from the recorded findings is the page from the runtimes"
+      findings = LicensingPage.audit(directory, version: "9.8.7")
+      text = LicensingPage.new(findings, version: "9.8.7").text
+      recorded = LicensingPage.parse(LicensingPage.new(findings).audited)
+      assert_equal text, LicensingPage.new(recorded, version: "9.8.7").text, "the page from the recorded findings is the page from the runtimes"
       text
     end
   end

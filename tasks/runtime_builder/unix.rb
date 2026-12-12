@@ -10,10 +10,9 @@ require_relative "recipe"
 
 class RuntimeBuilder
   # macOS and Linux: the launcher and bin/ruby, compiled against the
-  # headers of the Ruby in @prefix, so each builds only on its own
-  # platform. A subclass gets its Ruby, links the programs, and names in
-  # ruby_file the launcher's source that points ruby_api.h's functions at
-  # that Ruby's.
+  # headers of the Ruby in @prefix, with the file that gives the launcher
+  # its Ruby's functions (ruby_api.h) that a subclass names as
+  # ruby_file. Each builds only on its own platform.
   class Unix < Recipe
     # The launcher and bin/ruby, which Hardening reads.
     def programs(stage)
@@ -21,9 +20,9 @@ class RuntimeBuilder
     end
 
     # The object files of the launcher and of bin/ruby, one array for
-    # each, which Hardening reads: a libruby linked into a program brings
-    # a canary and checked calls of its own, so Fledge's code is read
-    # before it is linked.
+    # each, which Hardening reads: libruby, which each program holds
+    # whole, brings a canary and checked calls, so Fledge's code
+    # is read before it is linked.
     def objects
       @objects || []
     end
@@ -58,11 +57,11 @@ class RuntimeBuilder
       []
     end
 
-    # Runs gcc's static analyzer over each of +sources+, with +flags+,
-    # warnings as errors, as clang's checks every other platform's launcher.
-    private def analyze_with_gcc(cc, sources, *flags)
+    # Runs gcc's static analyzer over each of +sources+, warnings as
+    # errors, as clang's checks every other platform's launcher.
+    private def analyze_with_gcc(cc, sources)
       sources.each do |source|
-        @builder.run(cc, "-fanalyzer", "-Werror", "-std=gnu11", *flags, *includes, "-c", source, "-o", File::NULL)
+        @builder.run(cc, "-fanalyzer", "-Werror", "-std=gnu11", *includes, "-c", source, "-o", File::NULL)
       end
     end
 

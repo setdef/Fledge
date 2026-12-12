@@ -90,7 +90,9 @@ module Fledge
 
     private def compile: (Target target, locked_gem gem, package package, Array[String] args, Integer first) -> Array[Report | Library | FfiLibrary]
 
-    private def rake: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args, Integer number) -> Array[Report | FfiLibrary]
+    private def rake: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args, Integer number) -> Array[Report | Library | FfiLibrary]
+
+    private def in_gem: (String root, String path) -> String
 
     private def extension_api: (Target target) -> String
 

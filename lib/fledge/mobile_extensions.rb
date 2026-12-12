@@ -640,11 +640,23 @@ module Fledge
 
     # What the Rakefile at +extension+, a path in +package+'s gem
     # unpacked at +root+, built (RakeBuild), with the paths where a
-    # desktop has each library for Ruby's ffi.
+    # desktop has each library for Ruby's ffi, and, for an extension
+    # built as a file (+files+, for Android), each Library's: in the
+    # gem, where the build left it, since RubyGems copies only what a
+    # Rakefile installs.
     private def rake(target, gem, package, root, extension, args, number)
-      rake_build.call(target, gem, package.spec, root, extension, args, number).map do |built|
-        built.is_a?(FfiLibrary) ? built.with(links: FfiLibrary.links(package, built.file, gem_dir: @gem_dir)) : built
+      rake_build.call(target, gem, package.spec, root, extension, args, number, shared: @files && !target.abi.nil?).map do |built|
+        case built
+        when FfiLibrary then built.with(links: FfiLibrary.links(package, built.file, gem_dir: @gem_dir))
+        when Library then built.with(links: FfiLibrary.links(package, in_gem(root, built.path), gem_dir: @gem_dir))
+        else built
+        end
       end
+    end
+
+    # The path of +path+, a file under +root+, in the gem unpacked there.
+    private def in_gem(root, path)
+      File.realpath(path).delete_prefix("#{File.realpath(root)}/")
     end
 
     # The name RubyGems gives a gem's extension folder in the Ruby of

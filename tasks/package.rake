@@ -34,14 +34,21 @@ namespace :package do
     stray = spec.files.grep(%r{\A(?:test|tasks|docs?|examples|\.github)/})
     abort "❌ The gem packs development files: #{stray.join(', ')}" if stray.any?
 
-    # The gems the gemspec depends on, and those they depend on, as
+    # The gems the gemspec depends on, and those they depend on, at any depth, as
     # Gemfile.lock locks them: gem install --local takes each from the
     # .gem file Bundler installed it from, copied into the folder it
     # installs from, so the install needs no network and finds no other
     # gem.
     locked = Bundler.definition.specs.to_h { |locked_spec| [locked_spec.name, locked_spec] }
-    needed = spec.runtime_dependencies.map(&:name)
-    needed.each { |name| needed |= locked.fetch(name).runtime_dependencies.map(&:name) }
+    needed = [] # every gem the gem needs, at any depth
+    pending = spec.runtime_dependencies.map(&:name)
+    until pending.empty?
+      name = pending.shift
+      next if needed.include?(name)
+
+      needed << name
+      pending.concat(locked.fetch(name).runtime_dependencies.map(&:name))
+    end
     needed.each { |name| FileUtils.cp(locked.fetch(name).cache_file, work) }
 
     # gem build runs in the empty GEM_HOME too. Every gem command loads

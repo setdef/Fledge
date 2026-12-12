@@ -57,8 +57,14 @@ class RuntimeBuilder
     end
 
     private def launcher_sources
-      (%w[unix.c linked_ruby.c scrub.c config.c bundler.c locale.c] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
+      (["unix.c", ruby_file, "scrub.c", "config.c", "bundler.c", "locale.c"] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
         File.join(LAUNCHER, os_file)
+    end
+
+    # The file that gives the launcher its Ruby's functions (ruby_api.h):
+    # the libruby linked into it.
+    private def ruby_file
+      "linked_ruby.c"
     end
 
     # The files only this system's launcher has, and not its bin/ruby.
@@ -66,11 +72,11 @@ class RuntimeBuilder
       []
     end
 
-    # Runs gcc's static analyzer over each of +sources+, warnings as
-    # errors, as clang's checks every other platform's launcher.
-    private def analyze_with_gcc(cc, sources)
+    # Runs gcc's static analyzer over each of +sources+, with +flags+,
+    # warnings as errors, as clang's checks every other platform's launcher.
+    private def analyze_with_gcc(cc, sources, *flags)
       sources.each do |source|
-        @builder.run(cc, "-fanalyzer", "-Werror", "-std=gnu11", *includes, "-c", source, "-o", File::NULL)
+        @builder.run(cc, "-fanalyzer", "-Werror", "-std=gnu11", *flags, *includes, "-c", source, "-o", File::NULL)
       end
     end
 

@@ -24,7 +24,7 @@ class LicensingPageTest < Minitest::Test
   end
 
   def linux(text)
-    section(text, LicensingPage::TITLES.fetch("x86_64-linux"))
+    section(text, LicensingPage::TITLES.fetch("aarch64-linux"))
   end
 
   # The page from the map as the block changes it, in a file of its own.
@@ -59,7 +59,7 @@ class LicensingPageTest < Minitest::Test
 
     assert_includes text, "for Fledge 9.8.7, every third-party component"
     assert_equal 1, text.scan("9.8.7").size
-    assert_includes linux(text), "`fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz`"
+    assert_includes linux(text), "`fledge-runtime-VERSION-aarch64-linux-lgpl-sources.tar.gz`"
     assert_match(/^\| Fledge launcher and RubyGems defaults \| VERSION \| `MIT` \|/, linux(text))
     refute_includes text, Fledge::VERSION
   end
@@ -72,10 +72,10 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_a_component_the_runtime_lacks_has_no_row_and_one_newly_mapped_has_one
-    lacking = linux(page(change("x86_64-linux", absent: [*findings.fetch("x86_64-linux").absent, "zlib-fledge"])).text)
+    lacking = linux(page(change("aarch64-linux", absent: [*findings.fetch("aarch64-linux").absent, "zlib-fledge"])).text)
     mapped = linux(with_map do |map|
       sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-      zlib = LicenseAudit.entries(map, sources, "x86_64-linux").find { |entry| entry.fetch("id") == "zlib-fledge" }
+      zlib = LicenseAudit.entries(map, sources, "aarch64-linux").find { |entry| entry.fetch("id") == "zlib-fledge" }
       map.fetch("components") << Marshal.load(Marshal.dump(zlib)).merge("id" => "zlib-new", "name" => "zlib, newly mapped")
     end)
 
@@ -84,27 +84,37 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_the_maps_correction_of_a_gems_license_wins_over_what_its_specification_declares
-    name = findings.fetch("x86_64-linux").gems.keys.first
+    name = findings.fetch("aarch64-linux").gems.keys.first
     text = with_map { |map| map.fetch("gems")[name] = { "license" => "MIT-0" } }
 
     assert_includes linux(text), "- `MIT-0`: #{name}\n"
   end
 
   def test_what_the_map_no_longer_asks_of_the_findings_drops_out_of_runtime_audited_yml
-    found = findings.fetch("x86_64-linux")
-    changed = change("x86_64-linux", absent: [*found.absent, "no-such-component"], files: found.files.merge("zlib" => ["lib/libz.so"]))
+    found = findings.fetch("aarch64-linux")
+    changed = change("aarch64-linux", absent: [*found.absent, "no-such-component"], files: found.files.merge("zlib" => ["lib/libz.so"]))
 
     assert_equal page.audited, page(changed).audited
   end
 
   def test_findings_that_lack_what_only_a_runtime_can_say_name_what_to_do
-    found = findings.fetch("x86_64-linux")
-    missing = [findings.except("android"), change("x86_64-linux", files: found.files.except("libxcrypt"))]
+    found = findings.fetch("aarch64-linux")
+    missing = [findings.except("android"), change("aarch64-linux", files: found.files.except("libxcrypt"))]
 
     messages = missing.map { |each| assert_raises(RuntimeError) { page(each).text }.message }
 
     assert_includes messages[0], "runtime/audited.yml records no runtime for android"
-    assert_includes messages[1], "runtime/audited.yml names no files of libxcrypt on x86_64-linux"
+    assert_includes messages[1], "runtime/audited.yml names no files of libxcrypt on aarch64-linux"
     messages.each { |message| assert_includes message, "bundle exec rake \"licensing[DIR]\"" }
+  end
+
+  # Outfit's notices list the components of Outfit's ruby, so a
+  # platform whose ruby is Outfit's says the table lists Fledge's
+  # additions alone.
+  def test_a_platform_on_outfits_ruby_says_its_ruby_is_outfits
+    text = page.text
+
+    assert_includes section(text, LicensingPage::TITLES.fetch("x86_64-linux")), "The ruby in this platform's runtimes is Outfit's"
+    refute_includes linux(text), "Outfit"
   end
 end

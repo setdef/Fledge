@@ -100,15 +100,12 @@ arm64-darwin:
 x86_64-linux:
   prefix: ''
   abi: 4.1.0+8
-  absent:
-  - libxcrypt-static
+  absent: []
   files:
     fledge:
     - launcher
     - lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb
     libfuse: []
-    libxcrypt:
-    - lib/libcrypt.so.2
   embedded:
     fledge:
     - bin/ruby

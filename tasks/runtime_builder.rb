@@ -101,6 +101,7 @@ class RuntimeBuilder
     @host = host
     @work = work
     @downloads = downloads
+    @sources_file = sources
     @sources = YAML.safe_load_file(sources)
     @rubies = rubies
   end
@@ -132,6 +133,17 @@ class RuntimeBuilder
   # Whether this builder builds its platform's copyleft runtime.
   def copyleft?
     @copyleft
+  end
+
+  # The pin of runtime/sources.yml's outfit for the ruby of Outfit's
+  # (ADR 110) this runtime takes, its platform's default ruby or for a
+  # copyleft runtime its opt-in ruby (ADR 111), or nil when the
+  # platform's Ruby pin names another build.
+  def outfit_pin
+    return nil unless sources.dig("ruby", "platforms", platform.name, "build") == "outfit"
+
+    sources.dig("outfit", "platforms", platform.name, @copyleft ? "optin" : "default") or
+      raise "runtime/sources.yml's outfit pin has no #{@copyleft ? 'optin' : 'default'} ruby for #{platform}"
   end
 
   # The Rubies this computer's builds of this platform's runtime compiled
@@ -283,7 +295,7 @@ class RuntimeBuilder
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft, sources: @sources_file)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, archive:)
     problems = LicenseAudit.problems(report, notices)
@@ -453,8 +465,10 @@ class RuntimeBuilder
       Windows
     elsif platform.musl?
       Musl
+    elsif platform.name.end_with?("-darwin")
+      Darwin
     else
-      platform.name.end_with?("-darwin") ? Darwin : Linux
+      outfit_pin ? OutfitLinux : Linux
     end
   end
 
@@ -476,6 +490,7 @@ require_relative "runtime_builder/recipe"
 require_relative "runtime_builder/unix"
 require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/linux"
+require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
 require_relative "runtime_builder/musl"

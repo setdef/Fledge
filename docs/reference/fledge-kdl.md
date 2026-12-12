@@ -359,14 +359,19 @@ windows {
 ```
 <!-- SPDX-SnippetEnd -->
 
-These platforms have one, which holds these copyleft components:
+These platforms have one, which contains these copyleft components:
 
-| Platforms | Component | What it does | License |
-| - | - | - | - |
-| Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later |
-| Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only |
+| Platforms | Component | What it does | License | In the default runtime too |
+| - | - | - | - | - |
+| Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | on ARM64 only |
+| Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only | yes |
 
-The default runtimes of those glibc platforms hold the same two components, so opting in changes neither what your app can do nor what its licenses ask of you. fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, on either runtime:
+On ARM64, the default runtime contains the same two components, so opting in changes neither what your app can do nor what its licenses ask of you.
+
+> [!WARNING]
+> On x86-64, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in for `linux` if your app uses those methods through `String#crypt`.
+
+fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, for each component your app's runtime contains:
 
 - **For both:** ship the `notices` folder with the app.
 - **For libxcrypt:** if your app displays copyright notices while it runs, include libxcrypt's among them, with a reference to the license. Leave `lib/libcrypt.so.2` a file of its own. Have your app's terms, if it has any, permit a customer to modify the app for their own use, and to reverse engineer it to debug those changes.

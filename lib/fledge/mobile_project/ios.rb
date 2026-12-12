@@ -137,7 +137,7 @@ module Fledge
 }.transform_values { |value| JSON.generate(value) }
         frameworks = @ruby_frameworks || [] # : Array[String]
         frameworks += libraries.frameworks.keys if @built
-        strings.merge("EXTENSIONS" => IOS.dependencies(extensions: linked?, frameworks:))
+        strings.merge("EXTENSIONS" => IOS.dependencies(extensions: linked?, frameworks:, linked: @built ? libraries.linked : []))
       end
 
       # The block of SPEC's dependencies that the mark
@@ -145,7 +145,9 @@ module Fledge
       # the app's gems have +extensions+, and each of +frameworks+, the
       # runtime's own extensions and the libraries for Ruby's ffi, embedded
       # and not linked, since Ruby or its ffi opens each by its path, as on
-      # a desktop, where no program links it.
+      # a desktop, where no program links it; but those of +frameworks+
+      # that +linked+ names (default: none) are linked as well, since the
+      # app's host may call them (IOSLibraries#linked).
       #
       # === Example
       #
@@ -158,8 +160,10 @@ module Fledge
       #--
       # SPDX-SnippetEnd
       #++
-      def self.dependencies(extensions:, frameworks:)
-        blocks = frameworks.map { |name| "- framework: #{IOSLibraries::FOLDER}/#{name}.xcframework\n        embed: true\n        link: false" }
+      def self.dependencies(extensions:, frameworks:, linked: [])
+        blocks = frameworks.map do |name|
+          "- framework: #{IOSLibraries::FOLDER}/#{name}.xcframework\n        embed: true#{"\n        link: false" unless linked.include?(name)}"
+        end
         blocks.unshift("- framework: #{EXTENSIONS}\n        embed: false") if extensions
         blocks.join("\n      ")
       end

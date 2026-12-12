@@ -127,7 +127,13 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.local_libs(env, dir)
-        printer = "$(info #{LOCAL_LIBS_MARK}$(LOCAL_LIBS))\n#{LOCAL_LIBS_GOAL}:\n\t@:\n"
+        variable(env, dir, "LOCAL_LIBS")
+      end
+
+      # The value of the variable +name+ in the Makefile in +dir+, as make
+      # expands it with the environment +env+ (#local_libs).
+      def self.variable(env, dir, name)
+        printer = "$(info #{LOCAL_LIBS_MARK}$(#{name}))\n#{LOCAL_LIBS_GOAL}:\n\t@:\n"
         output, status = Open3.capture2e(env, "make", "-s", "-f", "Makefile", "-f", "-", LOCAL_LIBS_GOAL, stdin_data: printer, chdir: dir)
         raise Error, "make could not read the Makefile in #{dir}:\n#{output}" unless status.success?
 
@@ -199,6 +205,33 @@ module Fledge
         folders = flags.filter_map { |flag| flag.delete_prefix("-L") if flag.start_with?("-L") }
         named = flags.grep(/\A-l./).filter_map { |flag| archive(flag.delete_prefix("-l"), folders) }
         (flags.grep(/\.a\z/) + named).uniq.reject { |path| inside.any? { |prefix| path.start_with?(prefix) } }
+      end
+
+      # +text+, flags a Makefile in +dir+ links with, with each of the
+      # static libraries in +libraries+, by its path, replaced by what it
+      # maps to: where +text+ names it by its path, from +dir+, or as a
+      # <tt>-lNAME</tt> that finds it (.foreign_archives). Every other
+      # flag stays as it is.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Fledge::MobileExtensions::Linking.substitute("-lz /sdl/libSDL3.a", { "/sdl/libSDL3.a" => "/work/fledgelib.SDL3" }, dir: "/work")
+      #   # => "-lz /work/fledgelib.SDL3"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def self.substitute(text, libraries, dir:)
+        tokens = text.shellsplit
+        folders = tokens.filter_map { |flag| File.expand_path(flag.delete_prefix("-L"), dir) if flag.start_with?("-L") }
+        tokens.map do |token|
+          found = token.start_with?("-l") ? archive(token.delete_prefix("-l"), folders) : File.expand_path(token, dir)
+          libraries.fetch(found.to_s, token)
+        end.shelljoin
       end
 
       # The static library <tt>-lNAME</tt> links from +folders+, if the

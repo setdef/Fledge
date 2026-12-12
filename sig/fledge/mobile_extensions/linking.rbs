@@ -9,6 +9,10 @@ module Fledge
 
       def self.local_libs: (Hash[String, String?] env, String dir) -> String
 
+      def self.variable: (Hash[String, String?] env, String dir, String name) -> String
+
+      def self.substitute: (String text, Hash[String, String] libraries, dir: String) -> String
+
       LOCAL_LIBS_MARK: String
 
       LOCAL_LIBS_GOAL: String

@@ -16,7 +16,7 @@ module Fledge
 
       def self.mach_o?: (String path) -> bool
 
-      def self.dependencies: (extensions: bool, frameworks: Array[String]) -> String
+      def self.dependencies: (extensions: bool, frameworks: Array[String], ?linked: Array[String]) -> String
 
       private def system: () -> String
 

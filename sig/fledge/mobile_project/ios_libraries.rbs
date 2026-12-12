@@ -1,7 +1,7 @@
 module Fledge
   class MobileProject
     class IOSLibraries
-      type library = MobileExtensions::Library | MobileExtensions::FfiLibrary
+      type library = MobileExtensions::Library | MobileExtensions::FfiLibrary | MobileExtensions::ForeignLibrary
 
       FOLDER: String
       PREFIX: String
@@ -27,6 +27,8 @@ module Fledge
       def initialize: (MobileExtensions::Built built, identifier: String, version: String) -> void
 
       def frameworks: () -> Hash[String, Hash[String, library]]
+
+      def linked: () -> Array[String]
 
       def call: (String project) -> Array[String]
 

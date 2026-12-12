@@ -4,6 +4,7 @@ require "fileutils"
 require "json"
 require_relative "../error"
 require_relative "ffi_library"
+require_relative "foreign_library"
 require_relative "linking"
 require_relative "rake_build"
 require_relative "rust"
@@ -54,6 +55,13 @@ module Fledge
         @load_path = load_path
         @environment = environment
         @run = run
+        @foreign = {} # : Hash[[String, String], ForeignLibrary]
+      end
+
+      # The ForeignLibrary of each static library the extensions built
+      # for +target+ link from outside their gems, made once each.
+      def foreign_libraries(target)
+        @foreign.filter_map { |(name, _), library| library if name == target.name }
       end
 
       # Compiles the extension the +extconf+ in +folder+ builds for
@@ -62,21 +70,17 @@ module Fledge
       # rb_sys (+rust+), with Cargo, and returns its Report. With +shared+
       # it makes the shared object mkmf or Cargo makes on a desktop
       # instead, its Init function its own, and returns its Library, whose
-      # links the caller knows; but given +within+, an extension whose
-      # link takes a static library from outside that folder
-      # (Linking.foreign_archives) is configured again and built as
-      # without +shared+.
+      # links the caller knows; but given +within+, each static library
+      # its link takes from outside that folder (Linking.foreign_archives)
+      # is linked as its ForeignLibrary instead (#foreign_libraries).
       def call(target, gem, folder, extconf, args, number, rust:, shared: false, within: nil)
         init = "Init_fledge_#{number}"
         env = @environment.merge(target.environment).merge("FLEDGE_INIT" => init, "FLEDGE_REPORT" => report_path(folder), **RUST_FILES)
         what = "compiling #{gem}'s extension #{extconf} for #{target.name}"
         reports = configure(env, target, folder, extconf, args, rust:, shared:, what:)
-        if shared && within && foreign?(reports, env, folder, within)
-          shared = false
-          reports = configure(env, target, folder, extconf, args, rust:, shared:, what:)
-        end
         env = env.merge("FLEDGE_SHARED" => (shared ? "1" : nil))
-        make(env, reports, folder, gem, target, what:, shared:)
+        overrides = substitutions(reports, env, target, folder, (within if shared), gem)
+        make(env, reports, folder, gem, target, what:, shared:, overrides:)
         describe(reports, folder, init, gem, target, env, shared:)
       end
 
@@ -121,16 +125,32 @@ module Fledge
         JSON.parse(File.read(report_path(folder)))
       end
 
-      # Whether the one C extension of +reports+, configured in +folder+,
-      # links a static library from outside +within+
-      # (Linking.foreign_archives), by what its Makefile, read with +env+,
-      # would link.
-      private def foreign?(reports, env, folder, within)
+      # The variables to give make for the one C extension of +reports+,
+      # configured in +folder+ for +target+, whose Makefile, read with
+      # +env+, links a static library from outside +within+
+      # (Linking.foreign_archives): +LIBS+ and +LOCAL_LIBS+ as make expands
+      # them, each such library replaced by its ForeignLibrary, made once
+      # for every extension that links it. A variable given to make
+      # overrides the Makefile's, and an <tt>extconf.rb</tt> may add to
+      # +LOCAL_LIBS+ after mkmf writes it (Linking.local_libs), so the
+      # Makefile stays as mkmf and the <tt>extconf.rb</tt> wrote it. None
+      # for an extension that links no such library, and none without
+      # +within+.
+      private def substitutions(reports, env, target, folder, within, gem)
         report = reports.first
-        return false if reports.size != 1 || report["rust"]
+        return [] if within.nil? || reports.size != 1 || report["rust"]
 
-        flags = Linking.link_flags("#{report.fetch('libs')} #{Linking.local_libs(env, folder)}", dir: folder)
-        !Linking.foreign_archives(flags, within:).empty?
+        values = %w[LIBS LOCAL_LIBS].to_h { |name| [name, Linking.variable(env, folder, name)] }
+        libs = "#{report.fetch('libs')} #{values.fetch('LOCAL_LIBS')}"
+        flags = Linking.link_flags(libs, dir: folder)
+        libraries = Linking.foreign_archives(flags, within:).to_h do |archive|
+          made = @foreign[[target.name, archive]] ||= ForeignLibrary.build(target, archive, flags, gem: gem.name, run: @run, env: @environment,
+            into: File.join(@work, "foreign"), cxx: Linking.cxx_runtime?(libs))
+          [archive, made.path]
+        end
+        return [] if libraries.empty?
+
+        values.map { |name, value| "#{name}=#{Linking.substitute(value, libraries, dir: folder)}" }
       end
 
       # Runs the Makefile the extconf.rb in +folder+ wrote: <tt>make
@@ -140,9 +160,11 @@ module Fledge
       # +shared+ its default goal, which copies the shared library Cargo
       # makes to the extension's file, with the
       # Makefile's own Cargo arguments, which the shim made from the
-      # developer's RB_SYS_EXTRA_CARGO_ARGS where it is set.
-      private def make(env, reports, folder, gem, target, what:, shared:)
-        return @run.call(env, "make", *(shared ? [] : ["static"]), chdir: folder, what:) unless reports.any? { |report| report["rust"] }
+      # developer's RB_SYS_EXTRA_CARGO_ARGS where it is set. mkmf's
+      # Makefile runs with +overrides+, its variables given on make's
+      # command line (#substitutions).
+      private def make(env, reports, folder, gem, target, what:, shared:, overrides: [])
+        return @run.call(env, "make", *(shared ? [] : ["static"]), *overrides, chdir: folder, what:) unless reports.any? { |report| report["rust"] }
 
         triple = target.environment.fetch("CARGO_BUILD_TARGET")
         Rust.check(triple, gem: gem.to_s, env:)

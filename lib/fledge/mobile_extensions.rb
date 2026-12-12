@@ -8,6 +8,7 @@ require_relative "mobile_extensions/android_library"
 require_relative "mobile_extensions/built_for"
 require_relative "mobile_extensions/extconf_build"
 require_relative "mobile_extensions/ffi_library"
+require_relative "mobile_extensions/foreign_library"
 require_relative "mobile_extensions/host_gems"
 require_relative "mobile_extensions/left_files"
 require_relative "mobile_extensions/library"
@@ -60,8 +61,9 @@ module Fledge
   # lets an app load a dynamic library from a framework it carries, so
   # with +files+ an extension built for iOS is the dynamic library mkmf
   # or Cargo makes, which the app carries as a framework
-  # (Fledge::MobileProject::IOSLibraries), unless an <tt>extconf.rb</tt>'s
-  # link takes a static library from outside its gem.
+  # (Fledge::MobileProject::IOSLibraries); a static library an
+  # <tt>extconf.rb</tt> links from outside its gem is a framework of its
+  # own, which the app and the extension link (ForeignLibrary).
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
@@ -265,9 +267,10 @@ module Fledge
     # What the extensions of one target came to: the archives mkmf made,
     # the flags that link them (libraries, frameworks, and paths their
     # extconf.rb added), whether any is C++, whose runtime the link
-    # must bring, the extensions built as files, and the libraries for
-    # Ruby's ffi that Rakefiles built.
-    class TargetBuild < Data.define(:target, :archives, :flags, :cxx, :libraries, :ffi_libraries)
+    # must bring, the extensions built as files, the libraries for
+    # Ruby's ffi that Rakefiles built, and the static libraries from
+    # outside the gems that extensions built as files link, made dynamic.
+    class TargetBuild < Data.define(:target, :archives, :flags, :cxx, :libraries, :ffi_libraries, :foreign_libraries)
       ##
       # :attr_reader: target
       # The Target compiled for.
@@ -293,6 +296,17 @@ module Fledge
       # :attr_reader: ffi_libraries
       # The FfiLibrary of each shared library a Rakefile built that is no
       # extension of Ruby's.
+
+      ##
+      # :attr_reader: foreign_libraries
+      # The ForeignLibrary of each static library from outside its gem
+      # that an extension built as a file links, which the app links too.
+
+      # Creates it, with no ForeignLibrary unless +foreign_libraries+
+      # names some.
+      def initialize(foreign_libraries: [], **)
+        super
+      end
     end
 
     # What one extension's build came to: the feature it registers under,
@@ -558,7 +572,8 @@ module Fledge
         reports = separation.call(target, linked, gems: @gems)
         ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
         registrations = same_registrations(registrations, reports)
-        [target.name, Linking.target_build(target, reports, libraries:, ffi_libraries:)]
+        build = Linking.target_build(target, reports, libraries:, ffi_libraries:)
+        [target.name, build.with(foreign_libraries: extconf_build.foreign_libraries(target))]
       end
       same_files(builds.values)
       refuse_clash(registrations)
@@ -677,9 +692,9 @@ module Fledge
     # stands where a desktop has its file. Returns its Report; or, built
     # as a file (+files+), its Library, with the paths where a desktop
     # has its file, and no Stub. With +files+, every extension is built
-    # as a file, but on iOS a C or C++ one whose link takes a static
-    # library from outside its gem (ExtconfBuild), which an app's host
-    # may call too, as sdl_phone's calls SDL3. On iOS, a
+    # as a file, on iOS with each static library its link takes from
+    # outside its gem made dynamic (ExtconfBuild), since an app's host
+    # may call it too, as sdl_phone's calls SDL3. On iOS, a
     # library with no Init function is a library for Ruby's ffi, as
     # sassc's <tt>extconf.rb</tt> builds libsass, and its FfiLibrary is
     # returned instead (#ffi_library).

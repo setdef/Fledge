@@ -649,6 +649,15 @@ class MobileBuildTest < Minitest::Test
       Fledge::MobileProject::IOS.dependencies(extensions: true, frameworks: ["a"])
   end
 
+  # The framework of a static library from outside the gems, which the
+  # host may call, as sdl_phone's main.m calls SDL3, is linked into the
+  # app as well as embedded.
+  def test_a_framework_the_host_may_call_is_linked_as_well_as_embedded
+    assert_equal "- framework: Frameworks/fledgelib.SDL3.xcframework\n        embed: true\n      " \
+      "- framework: Frameworks/b.xcframework\n        embed: true\n        link: false",
+      Fledge::MobileProject::IOS.dependencies(extensions: false, frameworks: %w[fledgelib.SDL3 b], linked: ["fledgelib.SDL3"])
+  end
+
   def test_the_version_code_grows_with_the_version
     assert_equal [1, 1000, 1_002_003, 2_100_000_000], %w[0.0.0 0.1.0.pre.1 1.2.3 2100.0.0].map { |version|
       Fledge::MobileProject::Android.version_code(version)

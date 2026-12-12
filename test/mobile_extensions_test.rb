@@ -288,6 +288,24 @@ class MobileExtensionsTest < Minitest::Test
     assert_empty Fledge::MobileExtensions::Linking.foreign_archives(["-lm", "-Wl,-framework,UIKit"], within: gem)
   end
 
+  # A static library from outside the gem gives way to the dynamic
+  # library made of it wherever a Makefile's flags name it: by its path,
+  # relative to the extension's folder or not, or by a -l that finds it.
+  # Every other flag, a library of the gem's own among them, stays.
+  def test_a_static_library_from_outside_the_gem_is_replaced_wherever_the_flags_name_it
+    outside = File.join(@dir, "sdl", "lib")
+    FileUtils.mkdir_p(outside)
+    archive = File.join(outside, "libSDL3.a")
+    FileUtils.touch(archive)
+    libraries = { archive => File.join(@dir, "fledgelib.SDL3") }
+    linking = Fledge::MobileExtensions::Linking
+
+    assert_equal "./libown.a #{File.join(@dir, 'fledgelib.SDL3')} -lz",
+      linking.substitute("./libown.a #{archive} -lz", libraries, dir: @dir)
+    assert_equal File.join(@dir, "fledgelib.SDL3"), linking.substitute("sdl/lib/libSDL3.a", libraries, dir: @dir)
+    assert_equal "-Lsdl/lib #{File.join(@dir, 'fledgelib.SDL3')} -lm", linking.substitute("-Lsdl/lib -lSDL3 -lm", libraries, dir: @dir)
+  end
+
   # An Android extension built as a file keeps the NDK's static C++
   # runtime and unwinder to itself, and exports the rest of what it
   # links, its own static libraries too, as a desktop's mkmf leaves them.

@@ -8,6 +8,7 @@ module Fledge
       @load_path: Array[String]
       @environment: Hash[String, String?]
       @run: RakeBuild::_Run
+      @foreign: Hash[[String, String], ForeignLibrary]
 
       def initialize: (ruby: String, work: String, load_path: Array[String], environment: Hash[String, String?], run: RakeBuild::_Run) -> void
 
@@ -17,9 +18,11 @@ module Fledge
 
       private def configure: (Hash[String, String?] env, Target target, String folder, String extconf, Array[String] args, rust: bool, shared: bool, what: String) -> Array[Hash[String, String]]
 
-      private def foreign?: (Array[Hash[String, String]] reports, Hash[String, String?] env, String folder, String within) -> bool
+      def foreign_libraries: (Target target) -> Array[ForeignLibrary]
 
-      private def make: (Hash[String, String?] env, Array[Hash[String, String]] reports, String folder, locked_gem gem, Target target, what: String, shared: bool) -> void
+      private def substitutions: (Array[Hash[String, String]] reports, Hash[String, String?] env, Target target, String folder, String? within, locked_gem gem) -> Array[String]
+
+      private def make: (Hash[String, String?] env, Array[Hash[String, String]] reports, String folder, locked_gem gem, Target target, what: String, shared: bool, ?overrides: Array[String]) -> void
 
       private def describe: (Array[Hash[String, String]] reports, String folder, String init, locked_gem gem, Target target, Hash[String, String?] env, shared: bool) -> (Report | Library)
 

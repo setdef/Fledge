@@ -780,28 +780,48 @@ class MobileExtensionsBuildTest < Minitest::Test
   end
 
   # An iOS extension whose link takes a static library from outside its
-  # gem, as sdl_demo's takes libSDL3.a, whose functions the host's
-  # main.m calls too, is still linked into the app and registered: its
-  # objects alone are archived, with its Init function renamed, and the
-  # library is linked with it.
-  def test_an_ios_extension_that_links_a_static_library_from_outside_its_gem_is_linked_into_the_app
+  # gem, as sdl_demo's takes libSDL3.a, whose functions the host's main.m
+  # calls too, is still a file: the static library becomes a dynamic
+  # library of its own for each slice, with every member in it and its
+  # framework's install name, and the extension links that in place of
+  # the archive, so the app, which links the same framework, holds one
+  # copy of the library. Nothing registers.
+  def test_an_ios_extension_links_a_static_library_from_outside_its_gem_as_a_dynamic_library
     runtimes = real_runtimes("ios")
-    outside = File.join(@dir, "outside", "libout.a")
-    FileUtils.mkdir_p(File.dirname(outside))
-    File.write(outside, "!<arch>\n")
-    gem = extconf_gem("outward", <<~RUBY, "outward.c" => "#include <ruby.h>\nvoid Init_outward(void) { rb_define_module(\"Outward\"); }\n")
+    outside = File.join(@dir, "outside")
+    { "ios-arm64" => "iphoneos", "ios-arm64-simulator" => "iphonesimulator" }.each do |slice, sdk|
+      folder = File.join(outside, slice)
+      FileUtils.mkdir_p(folder)
+      File.write(File.join(folder, "out.c"), "int out_answer(void) { return 42; }\n")
+      triple = slice.end_with?("simulator") ? "arm64-apple-ios15.0-simulator" : "arm64-apple-ios15.0"
+      system("xcrun", "--sdk", sdk, "clang", "-target", triple, "-c", "out.c", "-o", "out.o", chdir: folder, exception: true)
+      system("ar", "rcs", "libout.a", "out.o", chdir: folder, exception: true)
+    end
+    gem = extconf_gem("outward", <<~RUBY, "outward.c" => <<~C)
       require "mkmf"
-      $LOCAL_LIBS << " #{outside}"
+      slice = RbConfig::CONFIG.fetch("CC").include?("-simulator") ? "ios-arm64-simulator" : "ios-arm64"
+      $LOCAL_LIBS << " #{outside}/\#{slice}/libout.a"
       create_makefile("outward/outward")
     RUBY
+      #include <ruby.h>
+      int out_answer(void);
+      static VALUE answer(VALUE self) { return INT2FIX(out_answer()); }
+      void Init_outward(void) { rb_define_module_function(rb_define_module("Outward"), "answer", answer, 0); }
+    C
 
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) }, files: true)
 
-    assert_equal [["outward/outward", "Init_fledge_0"]], built.registrations
-    built.targets.each_value do |target|
-      assert_empty target.libraries
-      assert_equal outside, target.archives.fetch(1)
-      assert_match(/ T _Init_fledge_0$/, Open3.capture2("xcrun", "nm", "-g", "--defined-only", target.archives.fetch(0)).first)
+    assert_empty built.registrations
+    built.targets.each do |name, target|
+      assert_empty target.archives
+      extension = target.libraries.fetch(0).path
+      out = target.foreign_libraries.fetch(0)
+      assert_equal "libout.a", out.file
+      linked = Open3.capture2("xcrun", "otool", "-L", extension).first
+      assert_includes linked, "@rpath/fledgelib.out.framework/fledgelib.out", "#{name}: the extension links the library's framework"
+      refute_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", extension).first.split, "_out_answer", "#{name}: no copy of its own"
+      assert_includes Open3.capture2("xcrun", "otool", "-D", out.path).first, "@rpath/fledgelib.out.framework/fledgelib.out", name
+      assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", out.path).first.split, "_out_answer", "#{name}: the library exports it"
     end
   end
 

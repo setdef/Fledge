@@ -78,7 +78,8 @@ module Fledge
       # The name of +library+'s framework: for an extension, EXTENSION and
       # its file; for a library for ffi, PREFIX, its gem's name, and its
       # path in the gem; with the slashes as dots, each character outside
-      # UNSAFE a hyphen.
+      # UNSAFE a hyphen; for a static library from outside the gems, the
+      # name MobileExtensions::ForeignLibrary.name_for gives it.
       #
       # === Example
       #
@@ -92,6 +93,8 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.framework_name(library)
+        return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, "-") if library.is_a?(MobileExtensions::ForeignLibrary)
+
         start = library.is_a?(MobileExtensions::Library) ? EXTENSION : "#{PREFIX}.#{library.gem}"
         "#{start}.#{library.file.tr('/', '.')}".gsub(UNSAFE, "-")
       end
@@ -215,13 +218,20 @@ module Fledge
       # would have one name, or slices that built different libraries.
       def frameworks
         @frameworks ||= begin
-          slices = @built.targets.transform_values { |build| named([*build.libraries, *build.ffi_libraries]) }
+          slices = @built.targets.transform_values { |build| named([*build.libraries, *build.ffi_libraries, *build.foreign_libraries]) }
           files = slices.values.map { |named| named.transform_values(&:file) }.uniq
           raise Error, "the app's gems built different libraries for each iOS slice: #{files.map { |named| named.values.sort }.join(' and ')}" if
             files.size > 1
 
           (files.first || {}).keys.to_h { |name| [name, slices.transform_values { |named| named.fetch(name) }] }
         end
+      end
+
+      # The names of the frameworks the app links, as well as embeds: those
+      # of the static libraries from outside the gems, whose functions an
+      # app's host may call (MobileExtensions::ForeignLibrary).
+      def linked
+        @built.targets.values.first&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }
       end
 
       # Writes each framework's XCFramework into +project+'s FOLDER, and

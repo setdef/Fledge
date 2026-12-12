@@ -13,9 +13,11 @@ module Fledge
       attr_reader cxx: bool
       attr_reader libraries: Array[Library]
       attr_reader ffi_libraries: Array[FfiLibrary]
+      attr_reader foreign_libraries: Array[ForeignLibrary]
 
-      def self.new: (target: Target, archives: Array[String], flags: Array[String], cxx: bool, libraries: Array[Library], ffi_libraries: Array[FfiLibrary]) -> instance
-                  | (Target target, Array[String] archives, Array[String] flags, bool cxx, Array[Library] libraries, Array[FfiLibrary] ffi_libraries) -> instance
+      def self.new: (target: Target, archives: Array[String], flags: Array[String], cxx: bool, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> instance
+
+      def initialize: (target: Target, archives: Array[String], flags: Array[String], cxx: bool, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> void
     end
 
     class Report < Data

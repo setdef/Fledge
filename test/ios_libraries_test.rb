@@ -52,6 +52,22 @@ class IOSLibrariesTest < Minitest::Test
       File.readlink(File.join(root, "app/gems/adder/lib/adder/adder.bundle"))
   end
 
+  # A static library from outside the gems, made dynamic, is a framework
+  # named for the library, which the app links as well as embeds, and to
+  # which no link leads, since no gem looks for it by a path.
+  def test_a_static_library_from_outside_the_gems_is_a_framework_the_app_links
+    root = File.join(@dir, "fledge")
+    sdl = Fledge::MobileExtensions::ForeignLibrary.new(gem: "sdl_demo", file: "libSDL3.a", path: File.join(@dir, "fledgelib.SDL3"), links: [])
+    libraries = libraries({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, [], [sdl])
+
+    frameworks = libraries.frameworks
+    libraries.link(root)
+
+    assert_equal({ "fledgelib.SDL3" => { "ios-arm64" => sdl, "ios-arm64-simulator" => sdl } }, frameworks)
+    assert_equal ["fledgelib.SDL3"], libraries.linked
+    refute_path_exists root
+  end
+
   # The link is relative, so it reaches the framework from wherever the
   # bundle is: up out of fledge/ and each folder of the path, then into
   # Frameworks/. Both paths are expanded, since on Windows an expanded
@@ -156,10 +172,14 @@ class IOSLibrariesTest < Minitest::Test
       links: ["app/gems/#{gem}/lib/#{feature}.bundle"])
   end
 
-  private def libraries(slices, extensions = [])
+  private def libraries(slices, extensions = [], foreign_libraries = [])
     targets = slices.to_h do |slice, ffi_libraries|
       target = Fledge::MobileExtensions::Target.new(name: slice, root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
-      [slice, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: extensions, ffi_libraries:)]
+      [
+        slice,
+        Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: extensions, ffi_libraries:,
+          foreign_libraries:),
+]
     end
     built = Fledge::MobileExtensions::Built.new(registrations: [], targets:, ndk: nil, stubs: [], left: [], apart: {})
     Fledge::MobileProject::IOSLibraries.new(built, identifier: "com.example.Hello", version: "1.0.0")

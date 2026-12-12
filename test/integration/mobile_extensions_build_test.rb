@@ -403,6 +403,43 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "aarch64-linux-android" => "AArch64", "x86_64-linux-android" => "Advanced Micro Devices X86-64" }, machines)
   end
 
+  # For iOS too, the same Rakefile's extensions built as files are the
+  # dynamic libraries its own make links: each, for its slice's
+  # platform, links the runtime's FledgeRuby.framework, looks up no
+  # symbol in whatever image defines it, and exports its own Init
+  # function, which Ruby's dln looks up. Nothing registers, and a link
+  # is made where the build left each file, in the gem's ext folder.
+  def test_the_extensions_a_rakefile_builds_for_ios_are_dynamic_libraries_with_their_own_init_functions
+    runtimes = real_runtimes("ios")
+
+    built = compile(runtimes, ios, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) }, files: true)
+
+    assert_equal [], built.registrations
+    platforms = built.targets.to_h do |name, target|
+      assert_equal [], target.archives
+      libraries = target.libraries.sort_by(&:feature)
+      assert_equal [
+        ["rakesum/adler/adler_ext", ["app/vendor/cache/rakesum/ext/rakesum/adler/adler_ext.bundle"]],
+        ["rakesum/fletcher/fletcher_ext", ["app/vendor/cache/rakesum/ext/rakesum/fletcher/fletcher_ext.bundle"]],
+],
+        libraries.map { |library| [library.feature, library.links] }
+      [
+        name,
+        libraries.map do |library|
+          own = "_Init_#{File.basename(library.feature)}"
+          assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", library.path).first.split, own, "#{name}: dln finds #{own}"
+          assert_includes Open3.capture2("xcrun", "otool", "-L", library.path).first, "@rpath/FledgeRuby.framework/FledgeRuby",
+            "#{name}: Ruby is the runtime's"
+          assert_empty Open3.capture2("xcrun", "nm", "-m", "-u", library.path).first.lines.grep(/dynamically looked up/),
+            "#{name}: no symbol is looked up in whatever image defines it"
+          header = Open3.capture2("xcrun", "otool", "-hv", library.path).first.lines.last.split
+          [header[4], Open3.capture2("xcrun", "vtool", "-show-build", library.path).first[/platform (\S+)/, 1]]
+        end.uniq,
+]
+    end
+    assert_equal({ "ios-arm64" => [%w[DYLIB IOS]], "ios-arm64-simulator" => [%w[DYLIB IOSSIMULATOR]] }, platforms)
+  end
+
   # A Rakefile that links a library for Ruby's ffi, as ffi-compiler's
   # tasks do with the compiler in CC, makes no extension of Ruby's: the
   # build finds the library it wrote in the gem, built for each slice,

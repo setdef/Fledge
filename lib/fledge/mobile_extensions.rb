@@ -58,10 +58,11 @@ module Fledge
   # object mkmf or Cargo makes on a desktop instead (Library), which the
   # app's Ruby loads from the paths where a desktop has its file. iOS
   # lets an app load a dynamic library from a framework it carries, so
-  # with +files+ a C or C++ extension an <tt>extconf.rb</tt> builds for
-  # iOS is the dynamic library mkmf makes, which the app carries as a
-  # framework (Fledge::MobileProject::IOSLibraries), unless its link
-  # takes a static library from outside its gem.
+  # with +files+ a C or C++ extension an <tt>extconf.rb</tt> or a
+  # Rakefile builds for iOS is the dynamic library mkmf makes, which the
+  # app carries as a framework (Fledge::MobileProject::IOSLibraries),
+  # unless an <tt>extconf.rb</tt>'s link takes a static library from
+  # outside its gem.
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
@@ -645,11 +646,10 @@ module Fledge
     # What the Rakefile at +extension+, a path in +package+'s gem
     # unpacked at +root+, built (RakeBuild), with the paths where a
     # desktop has each library for Ruby's ffi, and, for an extension
-    # built as a file (+files+, for Android), each Library's: in the
-    # gem, where the build left it, since RubyGems copies only what a
-    # Rakefile installs.
+    # built as a file (+files+), each Library's: in the gem, where the
+    # build left it, since RubyGems copies only what a Rakefile installs.
     private def rake(target, gem, package, root, extension, args, number)
-      rake_build.call(target, gem, package.spec, root, extension, args, number, shared: @files && !target.abi.nil?).map do |built|
+      rake_build.call(target, gem, package.spec, root, extension, args, number, shared: @files).map do |built|
         case built
         when FfiLibrary then built.with(links: FfiLibrary.links(package, built.file, gem_dir: @gem_dir))
         when Library then built.with(links: FfiLibrary.links(package, in_gem(root, built.path), gem_dir: @gem_dir))

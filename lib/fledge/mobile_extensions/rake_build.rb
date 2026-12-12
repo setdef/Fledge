@@ -9,8 +9,8 @@ require_relative "ffi_library"
 module Fledge
   class MobileExtensions
     # Runs a gem's Rakefile for one target of a phone, as RubyGems runs it,
-    # and keeps the extensions it builds with mkmf: archives to link into
-    # an iOS app, and, for Android, the shared objects themselves.
+    # and keeps the extensions it builds with mkmf: the shared objects
+    # themselves, or archives to link into the app.
     #
     # A gem may name a Rakefile (or an <tt>mkrf_conf</tt> script) in its
     # gemspec's +extensions+, and RubyGems then runs Rake there
@@ -26,11 +26,11 @@ module Fledge
     # and cibuildwheel give a Python build the target's sysconfig. Each
     # <tt>create_makefile</tt> the build calls is mkmf's, aimed at the
     # phone as an <tt>extconf.rb</tt> is, with a line in a report (HOOK).
-    # For iOS, where Fledge links an app gem's extensions into the app,
-    # the Init function is renamed, and once the build is done, it runs mkmf's
-    # <tt>make static</tt> in each folder the report names. For Android it
-    # keeps the shared object the build's own +make+ linked, as a
-    # desktop's (SHARED_LINK), its Init function its own. It names each
+    # Built as files, it keeps the shared object the build's own +make+
+    # linked, as a desktop's (SHARED_LINK), its Init function its own.
+    # Linked into the app, the Init function is renamed, and once the
+    # build is done, it runs mkmf's <tt>make static</tt> in each folder
+    # the report names. It names each
     # extension by its folder's place in the gem's require
     # paths. A Rakefile that builds nothing gives no extension. The gems
     # the gem depends on are on the load path of every Ruby the build
@@ -94,20 +94,22 @@ module Fledge
       # link as it is), to rename the extension's Init function, as Ruby's
       # <tt>ext/extmk.rb</tt> does (through <tt>$CPPFLAGS</tt>, as SHIM
       # does), unless the extension is built as a file
-      # (+FLEDGE_SHARED+), and to report where it ran. On iOS
-      # that shared link names no Ruby, since mkmf links an extension of a
-      # static Ruby against none, so it looks Ruby's functions up when
-      # loaded (<tt>-undefined dynamic_lookup</tt>, as a Mac's static Ruby
-      # links its extensions). No phone loads it: only the static archive
-      # goes into the app.
+      # (+FLEDGE_SHARED+), and to report where it ran. Built as a file,
+      # the shared object links the phone's Ruby (SHARED_LINK). Linked into
+      # an iOS app, the shared link names no Ruby, since mkmf links an
+      # extension of a static Ruby against none, so it looks Ruby's
+      # functions up when loaded (<tt>-undefined dynamic_lookup</tt>, as a
+      # Mac's static Ruby links its extensions); no phone loads it, since
+      # only the static archive goes into the app.
       HOOK = <<~'RUBY'
         module FledgeStaticExtension
           def create_makefile(target, *rest, &block)
             require "json"
             $static = false
-            $DLDFLAGS << " -undefined dynamic_lookup" if RbConfig::CONFIG["target_os"].start_with?("darwin")
+            shared = ENV.key?("FLEDGE_SHARED")
+            $DLDFLAGS << " -undefined dynamic_lookup" if !shared && RbConfig::CONFIG["target_os"].start_with?("darwin")
             name = File.basename(target)
-            $CPPFLAGS << " -DInit_#{name}=#{ENV.fetch('FLEDGE_INIT_PREFIX')}#{name}" unless ENV.key?("FLEDGE_SHARED")
+            $CPPFLAGS << " -DInit_#{name}=#{ENV.fetch('FLEDGE_INIT_PREFIX')}#{name}" unless shared
             result = super
             report = { "target" => target, "dir" => Dir.pwd, "libs" => $libs,
                        "archive" => "#{name}.#{CONFIG['LIBEXT']}", "library" => "#{name}.#{CONFIG['DLEXT']}" }
@@ -268,8 +270,8 @@ module Fledge
         return if paths.empty?
 
         raise Error, "#{gem}'s #{File.basename(extension)} installed #{File.basename(paths.first)} for #{target.name}, a shared library " \
-          "that is not an extension mkmf built. Fledge links in the extensions a Rakefile builds with mkmf, and ships the " \
-          "other libraries it builds where it leaves them in the gem, not what it installs. #{advice(gem, target)}"
+          "that is not an extension mkmf built. Fledge ships the extensions a Rakefile builds with mkmf, and the other " \
+          "libraries it builds, where it leaves them in the gem, not what it installs. #{advice(gem, target)}"
       end
 
       # The FfiLibrary for the shared library at +path+, +file+ in the gem,

@@ -5,8 +5,11 @@ class LicenseAudit
   # component owns, what each compiled file links and has compiled in,
   # every violation, and the bytes of each file the audit read from
   # inside an archive (LicenseAudit#bytes), by its ARCHIVE!ENTRY name;
-  # +copyleft+ says whether the tree is its platform's copyleft runtime.
-  class Report < Data.define(:platform, :copyleft, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived)
+  # +copyleft+ says whether the tree is its platform's copyleft runtime;
+  # +outfit+ is the OutfitRuby the tree holds, or nil, and +vouched+ each
+  # of its files the audit left to Outfit's, with Outfit's SPDX id.
+  class Report < Data.define(:platform, :copyleft, :tree, :components, :owners, :binaries, :links, :embeds, :violations, :archived,
+    :outfit, :vouched)
     # The bytes of the file at +path+ in the tree, or of the archive
     # entry it names.
     def bytes(path)

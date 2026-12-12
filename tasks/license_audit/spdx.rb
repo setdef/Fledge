@@ -16,6 +16,12 @@ class LicenseAudit
   # packages: a file STATIC_LINKs each component compiled into it, and
   # DYNAMIC_LINKs each file in the runtime it loads.
   #
+  # Of a runtime whose ruby is Outfit's, it lists only the files Fledge
+  # accounts for, and refers to Outfit's SBOM, which the runtime carries,
+  # for the rest: the runtime CONTAINS the ruby that document describes,
+  # and a file of Fledge's that loads one of Outfit's DYNAMIC_LINKs it
+  # there (SPDX 2.3, section 6.6, external document references).
+  #
   # It names the runtime by its platform, and Fledge by the +commit+ that
   # built it, never by a version of Fledge's, as Notices does, so that
   # every release whose runtime is built from the same files publishes it
@@ -39,6 +45,7 @@ class LicenseAudit
         "SPDXID" => "SPDXRef-DOCUMENT",
         "name" => name,
         "documentNamespace" => "https://github.com/setdef/Fledge/spdx/#{name}-#{@commit}-#{digest}",
+        **({ "externalDocumentRefs" => [@report.outfit.external_reference] } if @report.outfit),
         "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: fledge-license-audit-#{@commit}"] },
         "packages" => [runtime_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
@@ -111,6 +118,7 @@ class LicenseAudit
     private def relationships(present)
       describes = [{ "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Package-runtime" }]
       contains = present.map { |component| relationship("SPDXRef-Package-runtime", "CONTAINS", package_id(component)) }
+      contains << relationship("SPDXRef-Package-runtime", "CONTAINS", @report.outfit.package) if @report.outfit
       owns = @report.owners.sort.map { |path, owner| relationship(package_id(owner), "CONTAINS", file_id(path)) }
       static = @report.embeds.sort.flat_map do |path, ids|
         ids.uniq.filter_map do |id|
@@ -119,7 +127,7 @@ class LicenseAudit
         end
       end
       dynamic = @report.links.sort.flat_map do |path, libraries|
-        libraries.values.grep(String).uniq.map { |library| relationship(file_id(path), "DYNAMIC_LINK", file_id(library)) }
+        libraries.values.grep(String).uniq.map { |library| relationship(file_id(path), "DYNAMIC_LINK", @report.vouched[library] || file_id(library)) }
       end
       describes + contains + owns + static + dynamic
     end

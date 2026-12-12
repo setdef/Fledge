@@ -15,11 +15,20 @@ Under ADR 111, Outfit's licensing rulings determine what Fledge puts in an app o
 | `LicenseAudit` | audits one runtime tree for a platform: owns every file by its most specific component, reads compiled files' needs, and applies the policy |
 | `LicenseAudit::Inventory`, `::Component`, `::Binaries` | the files and their owners; one component; what each compiled file needs and what is compiled into it |
 | `LicenseAudit::Policy`, `Fledge::LicensePolicy` | categorizes an SPDX expression, taking the least restrictive alternative of an `OR` and the most restrictive part of an `AND`, and says what each category requires |
+| `LicenseAudit::OutfitRuby` | the files of a runtime's ruby that the audit leaves to Outfit's, by Outfit's SBOM, and Outfit's notices and SBOM, which Fledge's refer to |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
 | `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle` | write the runtime's `NOTICES`, its SPDX SBOM accounting for every file and link, and the bundle of LGPL components' sources and build instructions |
 | `LicenseAudit::Report`, `::Violation`, `::Failure`, `::CLI` | the result, each breach of the policy, and the command CI runs |
 | `LicensingPage` | writes `docs/reference/licensing.md` and `runtime/audited.yml` from every platform's runtime |
 | `.github/workflows/licensing-record.yml` | once a run of CI on trunk passes, pushes the `audited.yml` that run wrote, and the page written from it, when trunk's differ (`.github/scripts/licensing-record.sh`) |
+
+## A ruby Fledge didn't build
+
+A runtime whose platform's Ruby pin in `runtime/sources.yml` says `build: outfit` holds Outfit's ruby whole, and Fledge relies on Outfit's audit for it (ADR 111). Outfit's audit holds that ruby to Outfit's rulings and writes its notices and SBOM, which the runtime keeps in `notices/outfit/`. Fledge's audit judges the rest by Fledge's policy: the launchers, the runtime's `bin/ruby`, the RubyGems defaults, the tools, and any file of Outfit's that the build changed. Fledge's `NOTICES.txt` lists those and sends the reader to Outfit's notices for the ruby. Fledge's SBOM lists them too, and refers to Outfit's as an external document, which holds the ruby that the runtime CONTAINS and the libraries that Fledge's files DYNAMIC_LINK.
+
+The audit takes a file as Outfit's only when Outfit's SBOM lists its path with its SHA-256, and only when that SBOM has the SHA-256 that Outfit's release lists in its `SHA256SUMS`, which the pin lists too. So nothing in the tree alone makes the audit take a file as Outfit's, and a file Fledge replaced, such as `bin/ruby`, is Fledge's to account for.
+
+Two other ways were weighed. Merging Outfit's notices and SBOM into Fledge's would give one file of each, but would rewrite Outfit's documents, so nobody could check them against Outfit's release, and Fledge would carry code to merge SPDX documents. Auditing Outfit's files with Fledge's map again would need an entry for every component Outfit compiles in, a copy of what Outfit's audit already keeps.
 
 ## The categories
 

@@ -1,0 +1,146 @@
+# frozen_string_literal: true
+
+require "digest"
+require "json"
+require "yaml"
+require_relative "test_helper"
+require_relative "support/binaries"
+require_relative "../tasks/license_audit"
+
+# The license audit of a runtime whose ruby is Outfit's
+# (LicenseAudit::OutfitRuby): a small tree shaped like an x86_64 Linux
+# runtime made from one, Outfit's files listed in an SBOM written as
+# Outfit's release writes it, and the files Fledge adds, audited against
+# the real runtime/licenses.yml and a runtime/sources.yml whose
+# x86_64-linux Ruby pin says build: outfit.
+class LicenseAuditOutfitTest < Minitest::Test
+  OUTFIT = {
+    "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0dev"),
+    "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
+    "lib/ruby/4.1.0+8/set.rb" => "class Set; end\n",
+    "lib/ruby/4.1.0+8/x86_64-linux/openssl.so" => Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL"),
+    "lib/ruby/gems/4.1.0+8/specifications/default/json-3.2.0.gemspec" => "Gem::Specification.new { |s| s.name = 'json'; s.version = '3.2.0'; s.licenses = ['GPL-2.0'] }\n",
+    "libexec/cert.pem" => "-----BEGIN CERTIFICATE-----\n",
+    "RUBY_DESCRIPTION" => "ruby 4.1.0dev (2026-12-12 master 8e92f5f0cb)\n",
+  }.freeze
+
+  NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-x86_64_linux-test"
+
+  def setup
+    TestReaders.need(self, :elf)
+    @tree = Dir.mktmpdir("license-audit-outfit")
+    OUTFIT.each { |path, bytes| write(path, bytes) }
+    FileUtils.ln_s("libruby.so.4.1.0", File.join(@tree, "lib/libruby.so.4.1"))
+    write("notices/outfit/NOTICES.txt", "The ruby in this folder\n")
+    write("notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom))
+    write("launcher", Binaries.elf(needed: %w[libc.so.6], payload: "GCC: (GNU) 14.2.1"))
+    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby: could not run GCC: (GNU) 14.2.1"))
+    write("lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
+    @pins_dir = Dir.mktmpdir("license-audit-outfit-pins")
+    @sources = File.join(@pins_dir, "sources.yml")
+    File.write(@sources, YAML.dump(sources))
+  end
+
+  def teardown
+    FileUtils.rm_rf([@tree, @pins_dir])
+  end
+
+  def test_the_audit_judges_only_the_files_fledge_adds_to_outfits_ruby
+    report = audit
+
+    assert_empty report.violations.map(&:to_s)
+    assert_equal %w[bin/ruby launcher lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb], report.owners.keys.sort
+    assert_equal [*OUTFIT.keys, "lib/libruby.so.4.1", "notices/outfit/NOTICES.txt", "notices/outfit/sbom.spdx.json"].sort, report.vouched.keys.sort
+    assert_equal %w[fledge gcc-runtime ruby-main], report.present.map(&:id).sort
+  end
+
+  def test_a_file_of_outfits_that_was_changed_is_fledges_to_account_for
+    write("lib/ruby/4.1.0+8/set.rb", "class Set; def changed; end; end\n")
+
+    assert_includes audit.violations.map { |violation| [violation.rule, violation.path] }, ["unaccounted", "lib/ruby/4.1.0+8/set.rb"]
+  end
+
+  def test_an_sbom_that_is_not_the_one_outfits_release_lists_vouches_for_nothing
+    sources.dig("outfit", "platforms", "x86_64-linux", "default", "sbom")["sha256"] = "0" * 64
+    File.write(@sources, YAML.dump(sources))
+
+    rules = audit.violations.map { |violation| [violation.rule, violation.path] }
+
+    assert_includes rules, ["outfit", "notices/outfit/sbom.spdx.json"]
+    assert_includes rules, ["unaccounted", "lib/libruby.so.4.1.0"]
+  end
+
+  def test_the_sbom_refers_to_outfits_for_the_ruby_and_the_libraries_fledges_files_load
+    report = audit
+    sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 12, 12)).to_h
+    relationships = sbom.fetch("relationships").map { |relationship| relationship.values_at("spdxElementId", "relationshipType", "relatedSpdxElement") }
+    ruby = sbom.fetch("files").find { |file| file.fetch("fileName") == "./bin/ruby" }.fetch("SPDXID")
+
+    assert_equal [
+{
+"externalDocumentId" => "DocumentRef-outfit-ruby",
+"spdxDocument" => NAMESPACE,
+"checksum" => { "algorithm" => "SHA1", "checksumValue" => Digest::SHA1.file(File.join(@tree, "notices/outfit/sbom.spdx.json")).hexdigest },
+},
+],
+      sbom.fetch("externalDocumentRefs")
+    assert_equal %w[./bin/ruby ./launcher ./lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb], sbom.fetch("files").map { |file| file.fetch("fileName") }
+    assert_includes relationships, ["SPDXRef-Package-runtime", "CONTAINS", "DocumentRef-outfit-ruby:SPDXRef-Outfit-ruby"]
+    assert_includes relationships, [ruby, "DYNAMIC_LINK", "DocumentRef-outfit-ruby:SPDXRef-File-lib-libcrypt.so.2"]
+  end
+
+  def test_the_notices_send_the_reader_to_outfits_for_the_ruby
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
+    text = LicenseAudit::Notices.new(run.call, commit: "5d14416a", map: run.map).text
+    head = text.split("COMPONENTS").first.tr("\n", " ")
+
+    assert_includes head, "The ruby in this runtime is Outfit's (https://github.com/outfit-rb), which gives its own notices: " \
+      "notices/outfit/NOTICES.txt, with its SBOM in notices/outfit/sbom.spdx.json"
+    assert_includes head, "https://example.invalid/ruby.notices.txt"
+    assert_includes head, "notices/sbom.spdx.json, an SPDX 2.3 software bill of materials, lists every file Fledge added to the runtime"
+    refute_includes text, "json (default gem)"
+  end
+
+  private def audit
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources).call
+  end
+
+  private def write(path, content)
+    full = File.join(@tree, path)
+    FileUtils.mkdir_p(File.dirname(full))
+    File.binwrite(full, content)
+  end
+
+  # The SBOM Outfit's release writes for the ruby: every file, by its path
+  # in the ruby's folder, with its checksums.
+  private def outfit_sbom
+    files = OUTFIT.map do |path, bytes|
+      checksums = [
+        { "algorithm" => "SHA1", "checksumValue" => Digest::SHA1.hexdigest(bytes) },
+        { "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest(bytes) },
+      ]
+      { "SPDXID" => "SPDXRef-File-#{path.tr('/+', '--')}", "fileName" => "./#{path}", "checksums" => checksums }
+    end
+    described = { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Outfit-ruby" }
+    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "files" => files, "relationships" => [described] }
+  end
+
+  # runtime/sources.yml, with the x86_64-linux Ruby pin saying build:
+  # outfit, and an outfit pin for the tree's notices and SBOM.
+  private def sources
+    @sources_yml ||= YAML.safe_load_file(LicenseAudit::SOURCES).tap do |pins|
+      pins.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "outfit" }
+      pins["outfit"] = { "platforms" => { "x86_64-linux" => { "default" => outfit_pin } } }
+    end
+  end
+
+  private def outfit_pin
+    sha = -> (path) { Digest::SHA256.file(File.join(@tree, path)).hexdigest }
+    {
+      "url" => "https://example.invalid/ruby.tar.gz",
+      "sha256" => "0" * 64,
+      "notices" => { "url" => "https://example.invalid/ruby.notices.txt", "sha256" => sha.call("notices/outfit/NOTICES.txt") },
+      "sbom" => { "url" => "https://example.invalid/ruby.spdx.json", "sha256" => sha.call("notices/outfit/sbom.spdx.json") },
+    }
+  end
+end

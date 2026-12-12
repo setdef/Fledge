@@ -100,25 +100,33 @@ class LicenseAudit
   end
 
   # Audits the tree and returns the Report.
+  #
+  # Of a runtime whose ruby is Outfit's (OutfitRuby), it judges only the
+  # files that aren't Outfit's, and a library those files load may be
+  # one of Outfit's.
   def call
     files = walk
+    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:) unless archive
+    outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
+    vouched = outfit ? outfit.vouched(files) : {}
+    audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
     components = inventory.map_components
     gems = inventory.gem_components
     ordered = components.reject(&:fallback) + gems + components.select(&:fallback)
-    owners = assign(files, ordered)
-    binaries = read_binaries(files)
+    owners = assign(audited, ordered)
+    binaries = read_binaries(audited)
     links = check_links(binaries, files)
-    embeds = check_embedded(components, files)
+    embeds = check_embedded(components, audited)
     check_binary_ownership(binaries, owners)
     check_macos_floor(binaries)
     check_signatures(binaries, owners, embeds)
-    check_pins(components, files)
+    check_pins(components, audited)
     texts = CopyleftText.new(self, method(:violate))
-    texts.check_files(files, owners, binaries)
-    texts.check_gem_archives(files, owners)
+    texts.check_files(audited, owners, binaries)
+    texts.check_gem_archives(audited, owners)
     report = Report.new(platform:, copyleft:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
-      archived: @archived)
+      archived: @archived, outfit:, vouched:)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
     report
@@ -495,6 +503,7 @@ require_relative "license_audit/report"
 require_relative "license_audit/violation"
 require_relative "license_audit/spdx"
 require_relative "license_audit/notices"
+require_relative "license_audit/outfit_ruby"
 require_relative "license_audit/source_bundle"
 require_relative "license_audit/cli"
 

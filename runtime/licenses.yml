@@ -127,9 +127,11 @@ signatures:
 #              them: upstream (the build of a platform whose Ruby pin
 #              in runtime/sources.yml has no build key, as musl Linux's
 #              and the phones' have none), or fledge (Fledge's own,
-#              tasks/ruby_archive.rb), as the platform's Ruby pin in
-#              runtime/sources.yml says by its build key; an entry
-#              without it describes any
+#              tasks/ruby_archive.rb), or outfit (Outfit's, which the
+#              runtime takes whole, and whose files Fledge's audit leaves
+#              to Outfit's SBOM: tasks/license_audit/outfit_ruby.rb), as
+#              the platform's Ruby pin in runtime/sources.yml says by its
+#              build key; an entry without it describes any
 components:
   - id: fledge
     name: Fledge launcher and RubyGems defaults
@@ -749,6 +751,7 @@ components:
     source: libxcrypt
     ships: lib/libcrypt.so.2, a shared library the launcher and bin/ruby load when they start
     platforms: [x86_64-linux, aarch64-linux]
+    ruby_build: [upstream, fledge]
     # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
     # which Fledge's own Ruby archive holds and a runtime does not.
     files: [lib/libcrypt.so.2, lib/libcrypt.so]
@@ -820,6 +823,7 @@ components:
     source: libxcrypt
     ships: notices/sources/libxcrypt/, in every app
     platforms: [x86_64-linux, aarch64-linux]
+    ruby_build: [upstream, fledge]
     files: ["notices/sources/libxcrypt/**"]
 
   - id: appimage-runtime-source
@@ -863,6 +867,25 @@ components:
   # The release of Ruby 4.1 that Fledge builds, everywhere
   # (runtime/sources.yml, musl-ruby). Its evidence is the short revision
   # of the release's commit, which Ruby compiles into its description.
+  # Of a runtime whose ruby is Outfit's, Ruby's code that Fledge
+  # compiles: the launcher's rb_main and the runtime's bin/ruby, both
+  # adapted from Ruby's main.c (runtime/launcher/unix.c, ruby_main.c).
+  - id: ruby-main
+    name: Ruby's main.c, adapted in the launcher and bin/ruby
+    version: 4.1.0-preview1
+    license: Ruby OR BSD-2-Clause
+    kind: program
+    supplier: "Organization: Ruby core team"
+    download: https://github.com/ruby/ruby/blob/v4_1_0_preview1/main.c
+    notice: ruby
+    ships: bin/ruby, Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
+    platforms: [x86_64-linux]
+    ruby_build: outfit
+    files: [bin/ruby]
+    binaries: [bin/ruby]
+    embedded:
+      - files: [launcher]
+
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
     version: 4.1.0-preview2
@@ -873,6 +896,7 @@ components:
     notice: ruby
     ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    ruby_build: [upstream, fledge]
     fallback: true
     embedded:
       - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]

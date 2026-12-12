@@ -77,6 +77,7 @@ class LicenseAudit
     private def header(present)
       return archive_header if @archive
 
+      listed = @report.outfit ? "every file Fledge added to the runtime" : "every file of the runtime"
       intro = <<~HEADER
         The Fledge runtime in this app
 
@@ -84,13 +85,14 @@ class LicenseAudit
         which copied a Ruby runtime into it. The runtime is the work of the
         people below, under the licenses named. The full text of each license
         is at the end of this file. notices/sbom.spdx.json, an SPDX 2.3
-        software bill of materials, lists every file of the runtime with its
+        software bill of materials, lists #{listed} with its
         checksums, and what each compiled file links.
 
         The app's own code, and the gems its developer added, are not listed
         here: their licenses are for the app's developer to give.
 
       HEADER
+      intro += outfit_header if @report.outfit
       return intro unless present.any? { |component| component.source && component.kind != "source" }
 
       intro + <<~VERSION
@@ -100,6 +102,23 @@ class LicenseAudit
         fledge.cfg names its version.
 
       VERSION
+    end
+
+    # Of a runtime whose ruby is Outfit's, which Outfit gives notices
+    # for, this file lists what Fledge added to it.
+    private def outfit_header
+      outfit = @report.outfit
+      <<~OUTFIT
+        The ruby in this runtime is Outfit's (https://github.com/outfit-rb),
+        which gives its own notices: #{outfit.notices}, with
+        its SBOM in #{outfit.sbom}, both also at
+
+        #{outfit.urls.map { |url| "  #{url}" }.join("\n")}
+
+        This file, and notices/sbom.spdx.json, list only what Fledge added to
+        that ruby.
+
+      OUTFIT
     end
 
     private def archive_header

@@ -24,6 +24,10 @@ class FastCheck
   # The files that change what RuboCop asks of every file: its
   # configuration, and the lockfile that pins it and its plugins.
   RESTYLING = /\A(?:\.rubocop.*\.yml|Gemfile\.lock)\z/
+  # The code the integration tests load: every one of them loads lib/
+  # through the test helper, so a change to any of it can change any of
+  # their results, and the check runs the whole tier.
+  LOADED = %r{\A(?:lib/|exe/|tasks/|test/support/|test/test_helper\.rb\z)}
   # The refs tried, in order, for a base no one names.
   BASES = %w[@{upstream} origin/trunk].freeze
 
@@ -77,9 +81,13 @@ class FastCheck
   # touch, so that RuboCop inspects every file.
   def restyled? = touches?(RESTYLING)
 
-  # The integration test files the commits and the working tree change,
-  # and that are still there: the ones the check runs.
-  def integration_tests = among(TestTiers.files(:integration, @root))
+  # The integration test files the check runs: every one, when the
+  # commits or the working tree change code they load (LOADED), or else
+  # the ones they change that are still there.
+  def integration_tests
+    tier = TestTiers.files(:integration, @root)
+    touches?(LOADED) ? tier : among(tier)
+  end
 
   # The changed files among +targets+, the files a lint reads.
   def among(targets)

@@ -21,14 +21,26 @@
 
 ### How the check takes about as long as its longest lane
 
-The unit tests take as long as the lints together, and the steps use little of the computer beyond one processor, so `rake check` runs them in lanes at once: the unit tests; every lint, the type checks, and the package check, one after another; and, when the check runs any, the integration tests. Starting every step at once would be no faster, since the longest lane still sets the time, and would put eight processes on the computer a person is typing on. Running the unit tests in several processes costs that computer the same, and the tests share their process's environment and folder. Choosing the tests a change reaches needs a record of which those are, which nothing in the repository keeps, and the whole unit tier fits in the time of the other lane.
+The unit tests take as long as the lints together, and the steps use little of the computer beyond one processor, so `rake check` runs them in lanes at once: the unit tests; every lint, the type checks, and the package check, one after another; and, when the check runs any, the integration tests. Starting every step at once would be no faster, since the longest lane still sets the time, and would put eight processes on the computer a person is typing on. Running the unit tests in several processes costs that computer the same, and the tests share their process's environment and folder. Choosing the tests a change reaches needs a record of which those are, which nothing in the repository keeps, and the whole unit tier fits in the time of the lints' lane.
 
 Each step is a command of its own and not a rake task run in the check's process, so that its output goes to a file and is printed whole when it ends, never among another's, and so that stopping the check can end it. A step that fails leaves the rest of its lane and the other lanes to run, and the check names the failed steps last.
 
 - **A stopped check ends what it started.** Each step starts in a process group of its own. A terminal sends Ctrl-C only to its foreground group, so the check's process ends the groups itself, with TERM and then, five seconds later, KILL; on Windows a group takes no signal, and `taskkill /T /F` ends the tree. A process that leaves its group, and SIGKILL of the check itself, leave what they started running.
 - **A long list of files goes to rake.** RuboCop names each changed file on its command line, and Windows limits a command to 32,767 characters, so a list longer than 8,000 characters has RuboCop's rake task inspect every file git tracks, as it does when RuboCop's configuration changes.
 
-The integration tests the check runs are chosen by file, and each file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
+### Which integration tests the check runs
+
+The check runs the whole integration tier when the commits or the working tree change code those tests load: `lib/`, `exe/`, `tasks/`, `test/support/`, or `test/test_helper.rb` (`FastCheck::LOADED`). Otherwise it runs only the integration test files they change. Every integration test loads all of `lib/` through the test helper, and many reach Fledge's code through a child process (`exe/fledge`, `rake`, a script), so a change to that code can change any of their results. A change to `sig/` alone runs none, since no integration test reads it; Steep and the RBS checks cover it. Without a runtime in `tmp/runtime`, the tier took 41 seconds on a Linux build machine, where the check's other lanes took about 24, and 248 seconds on a Mac.
+
+Rejected:
+
+- **Running the tier after the other two lanes:** on Linux the check would take about 70 seconds instead of about 46.
+- **Splitting the tier across every processor,** as CI's legs do: it puts a process per processor on the computer a person is typing on.
+- **A map of which code each test runs,** from coverage: the lines that define a file's classes and methods run whenever Ruby loads the file, so only a map of methods, with the coverage of every child process, could narrow anything, and it would still select nearly every test for most changes to `lib/`.
+- **Following each test file's `require`s:** every one reaches all of `lib/` through the test helper, and no `require` shows code a test runs in a child process.
+- **Running the tests that call a method the change removes or edits:** it chooses tests by reading the diff, and misses every test that reaches the method through other code.
+
+Each integration test file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
 
 ## Planning a run of CI
 

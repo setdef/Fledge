@@ -365,6 +365,7 @@ These platforms have one, which holds these copyleft components:
 | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later |
 | Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only |
+| musl Linux, Windows | no copyleft runtime | | |
 
 The default runtimes of those glibc platforms hold the same two components, so opting in changes neither what your app can do nor what its licenses ask of you. fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, on either runtime:
 
@@ -385,7 +386,7 @@ Building on x86_64-linux's copyleft runtime, with libfuse (LGPL-2.1-only) and li
 ```
 <!-- SPDX-SnippetEnd -->
 
-- fledge never builds on the default runtime in place of a copyleft one. With `#true`, a build on a platform that has no copyleft runtime fails.
+- fledge never builds on the default runtime in place of a copyleft one. With `#true`, a build on a platform that has no copyleft runtime fails, so a project that opts in for `linux` doesn't build on musl Linux.
 - `fledge build --from` keeps the old app's runtime, and refuses a project whose `copyleft-runtime` chooses the other one.
 - fledge refuses `copyleft-runtime` at the top level of the file, and in `macos`, `ios`, and `android`, which have no copyleft runtime, whatever its value.
 - There is no flag and no environment variable for it: the choice is the project's.

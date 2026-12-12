@@ -60,6 +60,10 @@ module Fledge
 
     private def refuse_unprovided: (String label, String path, Array[String] libraries) -> String
 
+    private def glibc_need: (Binary binary) -> String?
+
+    private def built_for_glibc: (String label, String path, String library) -> String
+
     private def refuse_android: (String label, String path, Array[String] libraries) -> String
 
     private def refuse_android_host: (String label, String path, Array[String] libraries) -> String

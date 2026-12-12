@@ -83,7 +83,7 @@ The same command builds each system's app on a computer of that system:
 | Windows, x64 | `Focus Timer-x64-mingw-ucrt.zip`, holding `Focus Timer.exe`, and `Focus Timer-x64-mingw-ucrt-setup.exe`, which shows `LICENSE.txt` and installs without an administrator | Microsoft's Visual C++ runtime on the building computer, which the app carries |
 | Linux, x86-64 or ARM64, with glibc | `Focus Timer-x86_64-linux.tar.gz`, with a desktop entry and icons, and `Focus Timer-x86_64-linux.AppImage` (or `aarch64-linux`) | squashfs-tools 4.4 or newer, for the AppImage; the people who run the app need a desktop with GTK 3 |
 
-Those four platforms are the ones LibUI has a build for, so Focus Timer builds on no other, such as Windows on ARM64.
+Those four platforms are the ones LibUI has a build for, so Focus Timer builds on no other, such as Linux with musl or Windows on ARM64.
 
 ## Read the code
 

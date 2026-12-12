@@ -13,8 +13,9 @@
 #   on each Linux leg and of its MSIX packages on each Windows leg;
 # - the lint gate, the licensing page, and the test suites of x86_64
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
-#   Linux and ARM64 Windows, in a releasing run, whose commit Cutter
-#   would release, or one that moves the Ruby Fledge releases with;
+#   Linux and ARM64 Windows, and musl Linux's apps and parity check, in a
+#   releasing run, whose commit Cutter would release, or one that moves
+#   the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, for an
 #   app whose files changed, and hello in a breaking release's
 #   run, but never an example that locks a third party's gem;
@@ -371,8 +372,8 @@ jobs:
           xcodebuild -version
           cmake --version
 
-      # The images runtime/sources.yml pins, by key, which the checks
-      # that run with docker run use.
+      # The images runtime/sources.yml pins, by key, which the musl Linux
+      # checks run with docker run.
       - name: Read the pinned images (${{ matrix.platform }})
         run: .github/scripts/pinned-images.sh env >> "$GITHUB_ENV"
 
@@ -550,7 +551,7 @@ jobs:
       # this runtime (tasks/ruby_spec.rb): every example that fails on one
       # side only fails the leg unless RubySpec::JUSTIFIED explains it.
       # Early on macOS and Windows, which it fails more often per minute
-      # than their tests do, and on Linux last.
+      # than their tests do, and on Linux last, with musl's.
       - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
         if: matrix.system != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
@@ -911,6 +912,65 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.audit-linux-arm64-marker }}
 
+      # The musl Linux runtime: CRuby built from its pinned source in
+      # Alpine, as rv-ruby builds its own musl Rubies, with docker run
+      # rather than a job container, since GitHub's JavaScript actions
+      # cannot run in an Alpine container on an ARM runner. The runner's
+      # download folder is mounted as the container's own, and the commit
+      # the runtime's notices name is given, since git in the container
+      # may not read a checkout another user owns.
+      - name: Build the ${{ matrix.platform }}-musl runtime in Alpine
+        if: (matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-x86_64-linux-musl == 'true') || (matrix.leg == 'linux-arm64' && steps.plan.outputs.runtime-aarch64-linux-musl == 'true')
+        run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          mkdir -p "$HOME/.cache/fledge/downloads"
+          docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -w /fledge \
+            -e SOURCE_DATE_EPOCH -e FLEDGE_COMMIT="$GITHUB_SHA" -e PLATFORM="$PLATFORM-musl" -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
+            sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge" EXIT; .github/scripts/alpine-packages.sh build && ruby tasks/runtime_builder.rb "$PLATFORM"'
+
+      - if: matrix.system == 'Linux'
+        name: Give the run the ${{ matrix.platform }}-musl runtime
+        uses: ./.github/actions/runtime
+        with:
+          platform: ${{ matrix.platform }}-musl
+          built: ${{ steps.plan.outputs[format('runtime-{0}-musl', matrix.platform)] }}
+          from: ${{ steps.plan.outputs[format('runtime-{0}-musl-from', matrix.platform)] }}
+          marker: ${{ steps.plan.outputs[format('runtime-{0}-musl-marker', matrix.platform)] }}
+
+      - name: Check the license audit, release assets, and SBOM of x86_64-linux-musl
+        if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux-musl ')
+        run: .github/scripts/license-checks.sh x86_64-linux-musl tmp/runtime
+
+      # musl Linux's apps, built in Alpine with Ruby, as a developer on
+      # Alpine builds them: hello, the parity and console probes,
+      # my_cool_app, whose ledger compiles from source, windowed_app, with
+      # its AppImage, programs, and fiddle_libc, which calls the C library through the runtime's
+      # fiddle; then the parity check, the probe app built from this
+      # runtime against the Ruby the runtime build compiled, as ruby
+      # main.rb, then as my_cool_app's program against bundle exec; and
+      # BuiltAppTest's HTTPS request, which builds the HTTPS probe itself,
+      # since no leg runs the tests on musl. In a releasing run, one that
+      # moves Ruby, or one that built the runtime.
+      - name: Build musl Linux's apps in Alpine, and check parity and an HTTPS request there (${{ matrix.platform }}-musl)
+        if: matrix.system == 'Linux' && steps.plan.outputs.works == 'true' && (steps.plan.outputs.releasing == 'true' || steps.plan.outputs.ruby-moved == 'true' || steps.plan.outputs[format('runtime-{0}-musl', matrix.platform)] == 'true')
+        run: |
+          cat > "$RUNNER_TEMP/musl-apps.sh" <<'SH'
+          set -eu
+          trap '.github/scripts/hand-back.sh /fledge' EXIT
+          .github/scripts/alpine-packages.sh apps
+          .github/scripts/alpine-packages.sh parity
+          git config --global --add safe.directory /fledge
+          bundle install
+          for app in test/fixtures/hello test/fixtures/parity test/fixtures/console test/fixtures/my_cool_app test/fixtures/windowed_app test/fixtures/programs test/fixtures/fiddle_libc; do
+            bundle exec ruby -I lib exe/fledge build -o /tmp/dist "$app"
+          done
+          bundle exec ruby tasks/parity.rb
+          FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby -I test test/integration/built_app_test.rb -n test_an_https_request_trusts_the_certificate_authorities_its_runtime_finds
+          SH
+          docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/scripts" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
+            -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 -e BUNDLE_FROZEN -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" sh /scripts/musl-apps.sh
+
       # The phone apps whose files changed, which the steps below read:
       # the Gradle dependencies are keyed only when one is due.
       - name: Choose the phone apps whose files changed (${{ matrix.platform }})
@@ -1180,6 +1240,16 @@ jobs:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/${{ matrix.platform }}
         run: bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"
 
+      - name: Compare stock Ruby and the built app with ruby/spec, in Alpine (${{ matrix.platform }}-musl)
+        if: matrix.system == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
+        run: |
+          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec"
+          docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$RUNNER_TEMP:/out" -v "$GITHUB_STEP_SUMMARY:/summary.md" \
+            -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" -v "$RUNNER_TEMP/runtimes/$PLATFORM-musl:/runtimes" -w /fledge \
+            -e PLATFORM="$PLATFORM-musl" -e FLEDGE_RUNTIME_DIR=/runtimes -e FLEDGE_RUNTIME_DIR_UNCHECKED=1 \
+            -e RUBY_SPEC_OUT="/out/ruby-spec/$PLATFORM-musl" -e GITHUB_STEP_SUMMARY=/summary.md -e XDG_CACHE_HOME=/cache -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" \
+            sh -c 'trap ".github/scripts/hand-back.sh /fledge /cache/fledge /out" EXIT; .github/scripts/alpine-packages.sh apps && git config --global --add safe.directory /fledge && bundle install && bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"'
+
       # The other legs' runtimes that are due the license audit's own checks,
       # once each leg has uploaded its own.
       - name: Wait for the other legs' runtimes among ${{ steps.plan.outputs.audits }}
@@ -1189,7 +1259,7 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux) ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 ;; esac
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''
@@ -1206,7 +1276,7 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'

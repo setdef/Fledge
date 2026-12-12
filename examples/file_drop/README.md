@@ -12,7 +12,7 @@ Moving a file from a phone to the computer beside it, or between two computers t
 
 - **A server as a console app.** `kind: console` gives Drop a terminal window on every system, which shows the address and the password, and closing it stops Drop.
 - **Gems with compiled extensions.** Puma and its nio4r are C extensions, published only as source, so `fledge build` compiles them for the app's Ruby, and building Drop needs a compiler ([Ship gems with C extensions](../../docs/how-to/native-gems.md#compile-from-source)).
-- **Every desktop.** The `Gemfile.lock` locks every platform Fledge builds for, so the same project builds on macOS, on Linux, and on Windows on x64 or ARM64.
+- **Every desktop.** The `Gemfile.lock` locks every platform Fledge builds for, so the same project builds on macOS, on Linux with glibc or musl, and on Windows on x64 or ARM64.
 - **What a server on a network needs.** Drop listens on every address, prints this computer's private IPv4 addresses, asks for a password it makes as it starts, refuses forms that other web pages send, writes uploads into the person's home folder and never into the app's own, and sets `$stdout.sync` so what it prints reaches a pipe or a log at once.
 
 ## Run it with Ruby
@@ -82,7 +82,7 @@ dist/Drop-arm64-darwin.tar.gz
 
 Fledge downloads the gems the lockfile locks, compiles Puma's and nio4r's extensions against the app's own Ruby, and writes the archive, 28 MB, with its `.sha256` beside it. Unpacked, `dist/Drop-arm64-darwin/Drop` starts Drop and takes the same options as `ruby main.rb`.
 
-On each system the same command builds that system's app, once a compiler is there: Xcode's command line tools on a Mac, a C compiler and `make` on Linux, and RubyInstaller's MSYS2 tools (`ridk install`) on Windows. Windows gets `dist/Drop-x64-mingw-ucrt.zip`, holding `Drop.exe` (or `aarch64-mingw-ucrt` on ARM64), and Linux a `.tar.gz` for its processor, such as `dist/Drop-x86_64-linux.tar.gz` or `dist/Drop-aarch64-linux.tar.gz`. Drop is a console app, so it gets an archive and no installer. The first time Drop listens on Windows, Windows Defender Firewall asks whether to let it accept connections from the network.
+On each system the same command builds that system's app, once a compiler is there: Xcode's command line tools on a Mac, a C compiler and `make` on Linux, and RubyInstaller's MSYS2 tools (`ridk install`) on Windows. Windows gets `dist/Drop-x64-mingw-ucrt.zip`, holding `Drop.exe` (or `aarch64-mingw-ucrt` on ARM64), and Linux a `.tar.gz` for its processor and C library, such as `dist/Drop-x86_64-linux.tar.gz` or `dist/Drop-aarch64-linux-musl.tar.gz`. Drop is a console app, so it gets an archive and no installer. The first time Drop listens on Windows, Windows Defender Firewall asks whether to let it accept connections from the network.
 
 ## Read the code
 

@@ -16,6 +16,10 @@ class WorkflowContainerOwnershipTest < Minitest::Test
     WORKFLOW.dig("jobs", "check", "steps").select { |step| step["run"].to_s.include?(%(-v "$GITHUB_WORKSPACE:/fledge")) }
   end
 
+  def test_the_leg_has_container_steps_that_share_its_checkout
+    assert_operator container_steps.size, :>=, 3
+  end
+
   def test_each_container_that_mounts_the_checkout_hands_it_back_when_it_ends
     container_steps.each do |step|
       run = step.fetch("run")

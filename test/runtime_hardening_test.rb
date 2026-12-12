@@ -149,10 +149,11 @@ class RuntimeHardeningTest < Minitest::Test
     assert_empty RuntimeBuilder::Hardening.object("SYMBOL TABLE:\n0000000000000000         *UND*\t0000000000000000 puts\n")
   end
 
-  def test_the_object_files_of_a_linux_program_need_the_canary_and_checked_calls
+  def test_the_object_files_of_a_linux_program_need_the_canary_and_on_glibc_checked_calls
     required = RuntimeBuilder::Hardening::REQUIRED
 
     assert_equal %w[stack\ protector FORTIFY], required.fetch(:glibc_objects)
+    assert_equal %w[stack\ protector], required.fetch(:musl_objects)
   end
 
   # objdump -p and -T read a linked program; an object file needs -t.
@@ -182,11 +183,13 @@ class RuntimeHardeningTest < Minitest::Test
     end
   end
 
-  # Mach-O has no RELRO: a platform asks only for what it has.
+  # musl has no fortified calls, and Mach-O no RELRO: a platform asks only
+  # for what it has.
   def test_each_kind_requires_only_what_its_platform_provides
     required = RuntimeBuilder::Hardening::REQUIRED
 
     assert_includes required.fetch(:glibc), "FORTIFY"
+    refute_includes required.fetch(:musl), "FORTIFY"
     refute_includes required.fetch(:darwin), "RELRO"
     assert_equal %w[DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT], required.fetch(:windows)
   end
@@ -292,6 +295,22 @@ class RuntimeHardeningTest < Minitest::Test
   # the link flags: libruby, which each program holds whole, brings a
   # canary and checked calls, so only the objects show whether
   # Fledge's code was compiled with the flags.
+  def test_a_musl_compile_makes_object_files_with_the_flags_and_links_them
+    compile, link, recipe, dir = compile_commands(RuntimeBuilder::Musl, "aarch64-linux-musl")
+    object = File.join(dir, "objects", "launcher", "unix.o")
+
+    assert_equal 2, compile.size
+    compile.each do |command|
+      RuntimeBuilder::Hardening::COMPILE.fetch(:musl).each { |flag| assert_includes command, flag }
+      refute_includes command.join(" "), "_FORTIFY_SOURCE"
+      refute_includes command, "-pie"
+    end
+    RuntimeBuilder::Hardening::LINK.fetch(:musl).each { |flag| assert_includes link, flag }
+    assert_includes link, object
+    refute(link.any? { |word| word.end_with?(".c") }, "the link takes the objects, not the sources")
+    assert_equal [[object, File.join(dir, "objects", "launcher", "scrub.o")]], recipe.objects
+  end
+
   def test_a_glibc_compile_makes_object_files_with_the_flags_and_fortify_and_links_them
     compile, link, recipe, dir = compile_commands(RuntimeBuilder::Linux, "x86_64-linux")
     object = File.join(dir, "objects", "launcher", "unix.o")

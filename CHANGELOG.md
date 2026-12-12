@@ -23,10 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** a build of a project that is in a git repository, or that holds a `.gitignore`, fails when git isn't on `PATH` or refuses the repository, as it does one that another user owns, and gives git's reason. v0.20.0 needed git only for a gem from git.
 - **Breaking:** an app no longer holds the `.git` of a submodule or of another repository inside its project.
 
-### Removed
-
-- **Breaking:** musl Linux is no longer a platform. `x86_64-linux-musl` and `aarch64-linux-musl` have no runtime, so `fledge build` on Alpine or another Linux with musl stops with `Fledge has no runtime for this computer's platform`, and releases hold no musl runtime. Build on a Linux with glibc 2.28 or newer instead. Apps built for musl Linux with v0.20.0 or earlier keep running. A platform returns when a Ruby for it is available for Fledge to take.
-
 ## [0.20.0] - 2026-12-11
 
 ### Changed

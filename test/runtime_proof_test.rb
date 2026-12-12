@@ -23,10 +23,10 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "android"], build_command("android")
   end
 
-  # Windows runtimes are built on Windows, so the proof on a Mac takes a
-  # runtime already built.
+  # Windows runtimes are built on Windows, and musl ones in CI's Alpine
+  # image, so the proof on a Mac takes a runtime already built.
   def test_a_runtime_built_elsewhere_is_named_by_its_folder
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux-musl].each do |name|
       error = assert_raises(RuntimeProof::Failed) { build_command(name) }
 
       assert_includes error.message, "FLEDGE_RUNTIME_DIR", name
@@ -287,7 +287,7 @@ class RuntimeProofTest < Minitest::Test
   # Where no runtime builds, a proof with no runtime named would run no
   # check on the platform at all, and pass.
   def test_a_proof_that_can_neither_build_nor_find_a_runtime_fails_saying_what_it_needs
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
+    %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux-musl].each do |platform|
       [nil, ""].each do |unset|
         error = assert_raises(RuntimeProof::Failed) { proof(%w[CHANGELOG.md], platform:, runtimes: unset).call }
 

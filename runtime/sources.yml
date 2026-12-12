@@ -308,16 +308,21 @@ almalinux-perl:
 # The Docker Hub images CI runs in, each by tag and by the digest of the
 # tag's multi-platform index, from Docker Hub's record of the tag, which
 # a workflow reads with .github/scripts/pinned-images.sh: alpine-ruby,
-# the Alpine with Ruby that builds AppImage's runtime; the glibc Linux
-# distributions CI runs apps on; and Arch Linux with its build tools,
-# which builds the AUR recipe.
-# A tag that names a release moves to the next release in its line; one that names no release (debian:trixie-slim) is moved by
+# the Alpine with Ruby that builds the musl runtimes and the apps a
+# developer on Alpine builds; alpine, the bare Alpine installed.yml's delivery runs
+# them on; the glibc Linux distributions it runs those apps on;
+# and Arch Linux with its build tools, which builds the AUR recipe.
+# A tag that names a release (alpine:X.Y.Z) moves to the next release
+# in its line; one that names no release (debian:trixie-slim) is moved by
 # Docker under the same name, so its version is the day Docker Hub says
 # the tag was last pushed, and its move is the digest alone.
 images:
   alpine-ruby:
     version: "2026-11-12"
     image: ruby:4.1.0-preview1-alpine3.24@sha256:95302085717d6a6fecba2c9e93e990167277b4b5ce4519b5fe7bd28436092fbb
+  alpine:
+    version: 3.24.4
+    image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
   debian-trixie-slim:
     version: "2026-11-24"
     image: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
@@ -340,27 +345,43 @@ images:
     version: "2026-12-07"
     image: archlinux:base-devel@sha256:4ae23828f35c51930f5c86bb48832100e371907cd9762bd1a1ff5dcee6dae062
 
-# The Alpine 3.24 packages CI installs in images.alpine-ruby, by version
-# as apk names them: what builds AppImage's runtime, whose musl, zstd, and
-# mimalloc are musl-dev's, zstd-static's, and mimalloc2-dev's. Each is the
-# build last proven, and CI installs its upstream version, the pin
-# without its -rN, as NAME~VERSION, which any build of it satisfies.
-# .github/scripts/alpine-packages.sh reads their versions here, where the
+# The Alpine 3.24 packages CI installs in images.alpine-ruby and
+# images.alpine, by version as apk names them: what builds a musl
+# runtime and AppImage's runtime (whose musl, zstd, and mimalloc are
+# musl-dev's, zstd-static's, and mimalloc2-dev's), what a developer on
+# Alpine builds apps with, and what installed.yml's delivery and the
+# parity check run there. Each is the build last proven, and CI
+# installs its upstream version, the pin without its -rN, as NAME~VERSION,
+# which any build of it satisfies. .github/scripts/alpine-packages.sh
+# says which each job takes, and reads their versions here, where the
 # move can rewrite them. An Alpine branch keeps only each package's
 # newest build, so a pin whose upstream version the branch no longer
-# serves stops the job that builds AppImage's runtime until it moves.
+# serves stops every musl job until it moves.
 alpine-packages:
   binutils: 2.45.1-r1
   build-base: 0.5-r4
+  cargo: 1.96.1-r0
+  curl: 8.23.0-r0
+  desktop-file-utils: 0.28-r0
+  file: 5.47-r2
   gcc: 15.2.0-r5
+  git: 2.54.1-r0
+  glib: 2.88.4-r0
   linux-headers: 7.0.0-r1
   make: 4.4.1-r4
   meson: 1.11.1-r0
   mimalloc2-dev: 2.2.7-r0
   musl-dev: 1.2.6-r3
+  perl: 5.42.3-r0
+  pkgconf: 2.5.1-r0
+  procps-ng: 4.0.6-r0
+  rust: 1.96.1-r0
   samurai: 1.2-r8
+  squashfs-tools: 4.7.5-r0
   tar: 1.35-r5
+  util-linux-misc: 2.42.3-r1
   xz: 5.8.5-r0
+  zstd: 1.6.0-r1
   zstd-dev: 1.6.0-r1
   zstd-static: 1.6.0-r1
 
@@ -822,14 +843,20 @@ mobile:
     url: https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
     sha256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 
-# The libraries and certificates that Fledge's builds of Ruby take, beside
-# the Ruby source below: OpenSSL, libyaml, libffi, and zlib, built from
-# these sources and linked statically into the extensions that use them
-# (the OpenSSL 3.5 the mobile runtimes link, above, the libyaml and libffi
-# every other runtime has, and the zlib the glibc and macOS runtimes
-# compile in), and Mozilla's CA certificates as curl publishes them, the
-# file those runtimes carry as libexec/cert.pem. The key keeps the name
-# of the musl Linux runtimes that it was written for.
+# The musl Linux runtimes (x86_64-linux-musl, aarch64-linux-musl):
+# CRuby built from its source on a computer of each, in
+# Alpine, because a build that links the standard library's extensions
+# into its own bin/ruby leaves them where Fledge's launcher cannot reach
+# them. Configured as the glibc builds are (a static libruby,
+# --enable-load-relative, YJIT), with every extension a shared object,
+# and OpenSSL, libyaml, libffi, and zlib built from these sources and
+# linked statically into the extensions that use them: the OpenSSL 3.5
+# the mobile runtimes link (above), the libyaml and libffi every
+# other runtime has, the zlib the glibc and macOS runtimes compile in, and
+# Mozilla's CA certificates as curl publishes them, the file those
+# runtimes carry as libexec/cert.pem. CI builds them in images.alpine-ruby and
+# delivers them on images.alpine, and installs the packages that build
+# them by version (alpine-packages, above).
 #
 # Their Ruby's source is the tarball of a release of Ruby 4.1, which
 # Ruby serves at https://cache.ruby-lang.org/pub/ruby/4.1/, with the

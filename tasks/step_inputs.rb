@@ -19,8 +19,8 @@ require_relative "runtime_builder/key"
 # shows as a failure of a check that ran, not of one that was reused.
 class StepInputs
   # A runtime's inputs, as its build judges a runtime it left behind
-  # (RuntimeBuilder::Key::INPUTS), and the scripts CI builds the glibc
-  # runtimes and keys their downloads with. One list serves every
+  # (RuntimeBuilder::Key::INPUTS), and the scripts CI builds the glibc and
+  # musl runtimes and keys their downloads with. One list serves every
   # platform: a change to one platform's builder builds every runtime again.
   RUNTIME = [
     *RuntimeBuilder::Key::INPUTS.values.flatten,

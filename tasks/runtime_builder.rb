@@ -60,9 +60,10 @@ require_relative "../lib/fledge/version"
 # as ruby tasks/runtime_builder.rb [PLATFORM [copyleft]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
-# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime FILE
-# builds AppImage's runtime into FILE, in Alpine (AppImageRuntime), for
-# .github/scripts/glibc-runtime.sh to give a glibc Linux runtime.
+# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime
+# PLATFORM FILE builds AppImage's runtime into FILE, in Alpine (AppImageRuntime),
+# for .github/scripts/glibc-runtime.sh to give PLATFORM's glibc Linux runtime.
+# Alpine is not a platform of Fledge's, so PLATFORM is named, not read from the computer.
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
 
@@ -223,6 +224,15 @@ class RuntimeBuilder
   # not build apps for yet. Raises Fledge::UsageError for any other name.
   def self.platform(name)
     Mobile::PLATFORMS.fetch(name) { Fledge::Platform.find(name) }
+  end
+
+  # A builder for AppImage's runtime for the platform named +name+. That
+  # runtime builds in Alpine Linux, whose platform (musl) is not one
+  # Fledge has a runtime for, so the builder is given the platform and
+  # never asks the computer for it.
+  def self.appimage_runtime_builder(name)
+    platform = platform(name)
+    new(platform:, host: platform)
   end
 
   # Whether this is a mobile runtime (ADR 099).
@@ -494,8 +504,9 @@ if $PROGRAM_NAME == __FILE__
     exit
   end
   if ARGV.first == "appimage-runtime"
-    file = ARGV[1] or abort "usage: ruby tasks/runtime_builder.rb appimage-runtime FILE"
-    builder = RuntimeBuilder.new
+    _, name, file = ARGV
+    abort "usage: ruby tasks/runtime_builder.rb appimage-runtime PLATFORM FILE" unless file
+    builder = RuntimeBuilder.appimage_runtime_builder(name)
     puts RuntimeBuilder::AppImageRuntime.new(builder:, build_dir: File.join(builder.build_dir, "appimage-runtime")).call(File.expand_path(file))
     exit
   end

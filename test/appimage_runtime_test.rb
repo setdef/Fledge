@@ -57,6 +57,24 @@ class AppImageRuntimeTest < Minitest::Test
     assert_empty @commands.ran
   end
 
+  # The recipe builds in Alpine, whose platform, musl, is none Fledge
+  # has a runtime for, so its builder is made for the platform named,
+  # not for the computer's.
+  def test_its_builder_is_for_the_platform_named_though_the_computer_is_musl
+    builder = with_computer(Gem::Platform.new("aarch64-linux-musl")) { RuntimeBuilder.appimage_runtime_builder("aarch64-linux") }
+
+    assert_equal "aarch64-linux", builder.platform.name
+    assert_equal "aarch64-linux", builder.host.name
+  end
+
+  private def with_computer(platform)
+    local = Gem::Platform.method(:local)
+    Gem::Platform.define_singleton_method(:local) { platform }
+    yield
+  ensure
+    Gem::Platform.define_singleton_method(:local, local)
+  end
+
   # Windows has no executable bit and knows a program by its extension, so
   # File.executable? is false there for a file chmod made executable:
   # the mode the code asked chmod for is what these tests check.

@@ -184,7 +184,7 @@ appimage_runtime() {
   image=$(pin images alpine-ruby image)
   rm -f "$root/$built"
   set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
-    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $built"
+    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $platform $built"
   if command -v docker >/dev/null; then
     docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge -e XDG_CACHE_HOME=/cache \
       -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"

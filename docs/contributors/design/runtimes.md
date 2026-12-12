@@ -46,7 +46,7 @@ CI builds each glibc Linux platform's copyleft runtime right after its default o
 
 Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RuntimeBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves, and a move of zlib's pin changes Ruby's zlib extension and this program together.
 
-It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists.
+It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists. Alpine's platform, musl, is not one Fledge has a runtime for, so that build is told its platform by name (`RuntimeBuilder.appimage_runtime_builder`) and never asks the computer for it.
 
 ## The tasks
 

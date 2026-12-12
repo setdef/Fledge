@@ -10,6 +10,8 @@ module Fledge
       def self.new: (gem: String, feature: String, path: String, flags: Array[String], links: Array[String]) -> instance
                   | (String gem, String feature, String path, Array[String] flags, Array[String] links) -> instance
 
+      def file: () -> String
+
       def self.links: (package package, String feature, platform: String, gem_dir: String, api: String, ?ext: String) -> Array[String]
     end
   end

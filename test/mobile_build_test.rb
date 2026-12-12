@@ -1014,6 +1014,40 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(project, "Host", "fledge_extensions.c")
   end
 
+  # A gem's extension built as a file is a framework the app embeds and
+  # doesn't link, as each of Ruby's own extensions is, with a link at
+  # the path where a desktop has its file: nothing is linked into the
+  # app, and nothing registers it.
+  def test_an_ios_extension_built_as_a_file_is_a_framework_the_app_embeds_with_a_link_at_its_path
+    app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
+    shared = File.join(@dir, "adder.bundle")
+    File.write(shared, "Mach-O adder")
+    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
+      target = Fledge::MobileExtensions::Target.new(name: slice, root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
+      library = Fledge::MobileExtensions::Library.new(gem: "adder", feature: "adder/adder", path: shared, flags: [],
+        links: ["app/gems/adder/lib/adder/adder.bundle"])
+      [slice, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [library], ffi_libraries: [])]
+    end, ndk: nil, stubs: [], left: [], apart: {})
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("ios")))
+    run = Fledge::Command.method(:run)
+    Fledge::Command.define_singleton_method(:run) do |*command, **options|
+      (command.first == Fledge::Archive.tar) ? run.call(*command, **options) : ""
+    end
+    project = begin
+      Fledge::MobileProject::IOS.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built)).call
+    ensure
+      Fledge::Command.define_singleton_method(:run, run)
+    end
+
+    name = "fledgeext.adder.adder.bundle"
+    dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
+    assert_includes dependencies, { "framework" => "Frameworks/#{name}.xcframework", "embed" => true, "link" => false }
+    refute_includes dependencies.map { |dependency| dependency["framework"] }, Fledge::MobileProject::IOS::EXTENSIONS
+    assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}",
+      File.readlink(File.join(project, "fledge", "app", "gems", "adder", "lib", "adder", "adder.bundle"))
+    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
+  end
+
   # Writes +phone+'s project for a script app whose one gem's Rakefile
   # built a library for ffi, each of +files+ in llhttp-ffi 0.5.1, holding
   # +content+, for the target +name+ (+abi+ on Android), and returns its

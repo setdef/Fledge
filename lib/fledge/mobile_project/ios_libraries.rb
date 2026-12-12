@@ -14,7 +14,10 @@ module Fledge
     # project, each in a framework of its own, and a link at each path
     # where the gem's Ruby looks for it.
     #
-    # A gem's Rakefile may build a library for Ruby's ffi to open by its
+    # A gem's extension built as a file (MobileExtensions::Library) is
+    # one, which Ruby's dln opens from where a desktop has its file, as it
+    # opens the runtime's extensions (IOSRubyExtensions); and a gem's
+    # Rakefile may build a library for Ruby's ffi to open by its
     # path in the gem (MobileExtensions::FfiLibrary). iOS takes a
     # third-party dynamic library only inside a framework, in the app's
     # <tt>Frameworks</tt> folder ("Placing content in a bundle",
@@ -53,8 +56,15 @@ module Fledge
       # The folder of the project that holds the frameworks' XCFrameworks.
       FOLDER = "Frameworks"
 
-      # What begins a framework's name: <tt>fledgeffi.GEM.PATH</tt>.
+      # What begins the name of a library for ffi's framework:
+      # <tt>fledgeffi.GEM.PATH</tt>.
       PREFIX = "fledgeffi"
+
+      # What begins the name of a gem's extension's framework:
+      # <tt>fledgeext.FEATURE.EXT</tt>, as the runtime's own begin with
+      # <tt>fledgerubyext</tt>. A feature names one extension in the app
+      # whichever gem has it, since <tt>require</tt> finds one file for it.
+      EXTENSION = "fledgeext"
 
       # The characters a framework's name may not hold, since it ends its
       # CFBundleIdentifier, which takes only letters, digits, hyphens, and
@@ -65,8 +75,9 @@ module Fledge
       # CFBundleSupportedPlatforms names it.
       PLATFORMS = { "ios-arm64" => "iPhoneOS", "ios-arm64-simulator" => "iPhoneSimulator" }.freeze
 
-      # The name of +library+'s framework: PREFIX, its gem's name, and its
-      # path in the gem with the slashes as dots, each character outside
+      # The name of +library+'s framework: for an extension, EXTENSION and
+      # its file; for a library for ffi, PREFIX, its gem's name, and its
+      # path in the gem; with the slashes as dots, each character outside
       # UNSAFE a hyphen.
       #
       # === Example
@@ -81,7 +92,8 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.framework_name(library)
-        "#{PREFIX}.#{library.gem}.#{library.file.tr('/', '.')}".gsub(UNSAFE, "-")
+        start = library.is_a?(MobileExtensions::Library) ? EXTENSION : "#{PREFIX}.#{library.gem}"
+        "#{start}.#{library.file.tr('/', '.')}".gsub(UNSAFE, "-")
       end
 
       # What a link at +path+, relative to the Ruby root, which is the
@@ -198,13 +210,14 @@ module Fledge
       end
 
       # Each library's framework by its name, with the library for each
-      # slice. Raises Fledge::Error for two libraries whose frameworks
+      # slice: the extensions built as files and the libraries for ffi.
+      # Raises Fledge::Error for two libraries whose frameworks
       # would have one name, or slices that built different libraries.
       def frameworks
         @frameworks ||= begin
-          slices = @built.targets.transform_values { |build| named(build.ffi_libraries) }
+          slices = @built.targets.transform_values { |build| named([*build.libraries, *build.ffi_libraries]) }
           files = slices.values.map { |named| named.transform_values(&:file) }.uniq
-          raise Error, "the app's gems built different libraries for ffi for each iOS slice: #{files.map { |named| named.values.sort }.join(' and ')}" if
+          raise Error, "the app's gems built different libraries for each iOS slice: #{files.map { |named| named.values.sort }.join(' and ')}" if
             files.size > 1
 
           (files.first || {}).keys.to_h { |name| [name, slices.transform_values { |named| named.fetch(name) }] }
@@ -236,7 +249,7 @@ module Fledge
       # +libraries+, one slice's, by their frameworks' names, refusing two
       # with one name.
       private def named(libraries)
-        named = {} # : Hash[String, MobileExtensions::FfiLibrary]
+        named = {} # : Hash[String, library]
         libraries.each do |library|
           name = IOSLibraries.framework_name(library)
           if (other = named[name])

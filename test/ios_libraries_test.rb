@@ -3,7 +3,7 @@
 require_relative "test_helper"
 
 # Fledge::MobileProject::IOSLibraries: what an iOS app's frameworks of
-# libraries for Ruby's ffi are named, what each one's Info.plist says,
+# gems' extensions and of libraries for Ruby's ffi are named, what each one's Info.plist says,
 # and the links at the paths where the gems look for them, from
 # libraries described in memory. The frameworks themselves, made with
 # Xcode's tools, are test/integration/mobile_extensions_build_test.rb's.
@@ -25,6 +25,31 @@ class IOSLibrariesTest < Minitest::Test
 
     assert_equal %w[fledgeffi.llhttp-ffi.ext.aarch64-darwin.libllhttp-ext.bundle fledgeffi.scrypt.ext.scrypt.aarch64-darwin.libscrypt-ext.bundle],
       names
+  end
+
+  # A gem's extension's framework is named for its feature and its
+  # file's extension, as the runtime's fledgerubyext.cgi.escape.bundle
+  # is, with the same hyphens.
+  def test_an_extensions_framework_is_named_for_its_feature
+    names = [extension("adder", "adder/adder"), extension("snake", "snake_case/snake_case")]
+      .map { |each| Fledge::MobileProject::IOSLibraries.framework_name(each) }
+
+    assert_equal %w[fledgeext.adder.adder.bundle fledgeext.snake-case.snake-case.bundle], names
+  end
+
+  # A gem's extension built as a file is a framework like a library for
+  # ffi, with a link at each path where a desktop has its file.
+  def test_an_extension_built_as_a_file_is_a_framework_linked_from_each_of_its_paths
+    root = File.join(@dir, "fledge")
+    adder = extension("adder", "adder/adder")
+    libraries = libraries({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, [adder])
+
+    frameworks = libraries.frameworks
+    libraries.link(root)
+
+    assert_equal({ "fledgeext.adder.adder.bundle" => { "ios-arm64" => adder, "ios-arm64-simulator" => adder } }, frameworks)
+    assert_equal "../../../../../../Frameworks/fledgeext.adder.adder.bundle.framework/fledgeext.adder.adder.bundle",
+      File.readlink(File.join(root, "app/gems/adder/lib/adder/adder.bundle"))
   end
 
   # The link is relative, so it reaches the framework from wherever the
@@ -80,14 +105,14 @@ class IOSLibrariesTest < Minitest::Test
       error.message
   end
 
-  # One app holds one set of frameworks for both slices, as it registers
-  # one set of extensions.
+  # One app holds one set of frameworks for both slices, each an
+  # XCFramework of the two.
   def test_slices_that_built_different_libraries_are_refused
     error = assert_raises(Fledge::Error) do
       libraries("ios-arm64" => [library("thing", "ext/a.so")], "ios-arm64-simulator" => [library("thing", "ext/b.so")]).frameworks
     end
 
-    assert_equal "the app's gems built different libraries for ffi for each iOS slice: ext/a.so and ext/b.so", error.message
+    assert_equal "the app's gems built different libraries for each iOS slice: ext/a.so and ext/b.so", error.message
   end
 
   # A link replaces the file the gem's package held at its path, as
@@ -126,10 +151,15 @@ class IOSLibrariesTest < Minitest::Test
     Fledge::MobileExtensions::FfiLibrary.new(gem:, file:, path: File.join(@dir, File.basename(file)), links: ["app/gems/#{gem}/#{file}"])
   end
 
-  private def libraries(slices)
+  private def extension(gem, feature)
+    Fledge::MobileExtensions::Library.new(gem:, feature:, path: File.join(@dir, "#{File.basename(feature)}.bundle"), flags: [],
+      links: ["app/gems/#{gem}/lib/#{feature}.bundle"])
+  end
+
+  private def libraries(slices, extensions = [])
     targets = slices.to_h do |slice, ffi_libraries|
       target = Fledge::MobileExtensions::Target.new(name: slice, root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
-      [slice, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [], ffi_libraries:)]
+      [slice, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: extensions, ffi_libraries:)]
     end
     built = Fledge::MobileExtensions::Built.new(registrations: [], targets:, ndk: nil, stubs: [], left: [], apart: {})
     Fledge::MobileProject::IOSLibraries.new(built, identifier: "com.example.Hello", version: "1.0.0")

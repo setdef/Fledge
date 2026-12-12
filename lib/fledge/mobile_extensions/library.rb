@@ -46,6 +46,12 @@ module Fledge
       # The paths, relative to the app's Ruby root, where a desktop has
       # its file.
 
+      # Its file's path under the gem's require path: the feature, with
+      # the shared object's extension (<tt>adder/adder.bundle</tt>).
+      def file
+        "#{feature}#{File.extname(path)}"
+      end
+
       # Where a desktop's RubyGems leaves the file of +package+'s extension
       # +feature+, for the Ruby of the gem platform +platform+ whose gem
       # folder is +gem_dir+, relative to the Ruby root, as the gem's

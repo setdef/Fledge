@@ -1,17 +1,20 @@
 module Fledge
   class MobileProject
     class IOSLibraries
+      type library = MobileExtensions::Library | MobileExtensions::FfiLibrary
+
       FOLDER: String
       PREFIX: String
+      EXTENSION: String
       UNSAFE: Regexp
       PLATFORMS: Hash[String, String]
 
       @built: MobileExtensions::Built
       @identifier: String
       @version: String
-      @frameworks: Hash[String, Hash[String, MobileExtensions::FfiLibrary]]?
+      @frameworks: Hash[String, Hash[String, library]]?
 
-      def self.framework_name: (MobileExtensions::FfiLibrary library) -> String
+      def self.framework_name: (library library) -> String
 
       def self.target: (String path, String name) -> String
 
@@ -23,13 +26,13 @@ module Fledge
 
       def initialize: (MobileExtensions::Built built, identifier: String, version: String) -> void
 
-      def frameworks: () -> Hash[String, Hash[String, MobileExtensions::FfiLibrary]]
+      def frameworks: () -> Hash[String, Hash[String, library]]
 
       def call: (String project) -> Array[String]
 
       def link: (String ruby_root) -> void
 
-      private def named: (Array[MobileExtensions::FfiLibrary] libraries) -> Hash[String, MobileExtensions::FfiLibrary]
+      private def named: (Array[library] libraries) -> Hash[String, library]
     end
   end
 end

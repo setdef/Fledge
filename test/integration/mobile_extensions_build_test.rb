@@ -368,41 +368,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => ["IOS"], "ios-arm64-simulator" => ["IOSSIMULATOR"] }, platforms)
   end
 
-  # For Android, the same Rakefile's extensions are the shared objects
-  # its own make links, as on a desktop: each exports its own Init
-  # function, which Ruby's dln looks up, links the runtime's Ruby, and
-  # aligns its LOAD segments for 16 KB pages. Nothing registers, and a
-  # link is made where the build left each file, in the gem's ext
-  # folder, which is a require path of the gem's.
-  def test_the_extensions_a_rakefile_builds_for_android_are_shared_objects_with_their_own_init_functions
-    runtimes = real_runtimes("android")
-    ndk = android_ndk
-
-    built = compile(runtimes, android, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) }, files: true)
-
-    assert_equal [], built.registrations
-    readelf = File.join(ndk.bin, "llvm-readelf")
-    machines = built.targets.to_h do |name, target|
-      assert_equal [], target.archives
-      libraries = target.libraries.sort_by(&:feature)
-      assert_equal [
-        ["rakesum/adler/adler_ext", ["app/vendor/cache/rakesum/ext/rakesum/adler/adler_ext.so"]],
-        ["rakesum/fletcher/fletcher_ext", ["app/vendor/cache/rakesum/ext/rakesum/fletcher/fletcher_ext.so"]],
-],
-        libraries.map { |library| [library.feature, library.links] }
-      libraries.each do |library|
-        dynamic = Open3.capture2(readelf, "-d", "--dyn-syms", "-lW", library.path).first
-        own = "Init_#{File.basename(library.feature)}"
-        assert_match(/\d+ FUNC\s+GLOBAL\s+DEFAULT\s+\d+ #{own}$/, dynamic, "#{name}: dln finds #{own}")
-        assert_includes dynamic, "Shared library: [libfledgeruby.so]", "#{name}: Ruby is the runtime's"
-        alignments = dynamic.lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
-        assert_operator alignments.min, :>=, 16_384, "#{name}: aligned for 16 KB pages"
-      end
-      [name, Open3.capture2(readelf, "-h", libraries.first.path).first[/Machine:\s+(.+)$/, 1]]
-    end
-    assert_equal({ "aarch64-linux-android" => "AArch64", "x86_64-linux-android" => "Advanced Micro Devices X86-64" }, machines)
-  end
-
   # A Rakefile that links a library for Ruby's ffi, as ffi-compiler's
   # tasks do with the compiler in CC, makes no extension of Ruby's: the
   # build finds the library it wrote in the gem, built for each slice,

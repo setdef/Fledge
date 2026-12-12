@@ -39,10 +39,15 @@ module DebHelpers
 
   # The .deb of the app in #folder, with the compiled file at
   # +extension+ as a gem's <tt>lib/wrapper.so</tt>, and each of +files+,
-  # by its name, beside it, for an app that needs +glibc+, or else the
-  # glibc read from those files, as Fledge::Assembly reads it.
-  def build(dir, identity: self.identity, platform: X86, system_libraries: [], system_typelibs: [], deb_depends: [], extension: nil, files: {}, glibc: nil)
+  # by its name, beside it, and each Fledge::Entry of +shipped+ elsewhere
+  # in the app, as the runtime's <tt>lib/libruby.so.4.1.0</tt> is, for an app that
+  # needs +glibc+, or else the glibc read from those files, as
+  # Fledge::Assembly reads it.
+  def build(dir, identity: self.identity, platform: X86, system_libraries: [], system_typelibs: [], deb_depends: [], extension: nil, files: {},
+    shipped: [], glibc: nil
+  )
     folder = folder(dir, identity)
+    shipped.each { |entry| entry.write_into(folder) }
     gem = "lib/ruby/gems/4.0.0/gems/wrapper-1.0.0/lib"
     if extension
       path = File.join(folder, gem, "wrapper.so")

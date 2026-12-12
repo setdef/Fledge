@@ -50,6 +50,32 @@ class DebDependenciesTest < Minitest::Test
     end
   end
 
+  # A library the app ships, as a runtime on Outfit's ruby ships
+  # lib/libruby.so.4.1, belongs to the package, so a gem's extension that
+  # needs it adds no dependency for it, while the library fledge.kdl
+  # lists as the distribution's still does. No package provides the
+  # shipped library, and dpkg-shlibdeps stops for want of its dependency
+  # information wherever the extension's RUNPATH leads it to a copy
+  # outside the package, here the folder the extension was linked in, as
+  # mkmf's RUNPATH leads to the folder where a build unpacked the runtime.
+  def test_a_library_the_app_ships_adds_no_dependency
+    need_dpkg_deb
+    Dir.mktmpdir do |dir|
+      zlib_extension(dir) # needs cc and dpkg-shlibdeps, as the other tests here do
+      library = File.join(dir, "libshipped.so.1.0")
+      compile(library, "int shipped_answer(void) { return 42; }\n", "-Wl,-soname,libshipped.so.1")
+      File.symlink("libshipped.so.1.0", File.join(dir, "libshipped.so.1"))
+      extension = File.join(dir, "wrapper.so")
+      compile(extension, "int shipped_answer(void);\nconst char *zlibVersion(void);\n" \
+        "int wrapper_answer(void) { return shipped_answer() + (zlibVersion() != 0); }\n",
+        "-L#{dir}", "-l:libshipped.so.1", "-l:libz.so.1", "-Wl,-rpath,#{dir}")
+      shipped = [Fledge::Entry.file("lib/libshipped.so.1.0", File.binread(library)), Fledge::Entry.symlink("lib/libshipped.so.1", "libshipped.so.1.0")]
+      depends = field(build(File.join(dir, "app").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:, shipped:, system_libraries: ["libz.so.1"]), "Depends")
+
+      assert_match(/\Alibc6 \(>= 2\.28\), zlib1g \(>= [^)]+\)\z/, depends)
+    end
+  end
+
   # A gem's extension compiled on a Linux whose glibc is newer than the
   # runtime's floor needs that glibc where it calls a function glibc
   # added since, here arc4random, from glibc 2.36: the package depends
@@ -99,5 +125,12 @@ class DebDependenciesTest < Minitest::Test
 
       assert_match(/\Alibc6 \(>= 2\.28\), zlib1g \(>= [^)]+\)\z/, depends)
     end
+  end
+
+  # Compiles the C +source+ into the shared library +path+ with this
+  # computer's cc and the linker's +options+.
+  private def compile(path, source, *options)
+    out, status = Open3.capture2e("cc", "-shared", "-fPIC", "-x", "c", "-", "-o", path, *options, stdin_data: source)
+    assert_predicate status, :success?, out
   end
 end

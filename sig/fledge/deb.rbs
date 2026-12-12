@@ -24,6 +24,8 @@ module Fledge
 
     private def self.dependencies: (String work, String root, String cpu, Array[String] libraries) -> Array[String]
 
+    private def self.shipped_libraries: (Array[Binary] binaries, Array[String] libraries) -> String
+
     private def self.elf?: (String path) -> bool
 
     private def self.line: (String text) -> String

@@ -249,7 +249,8 @@ module Fledge
     # look for that processor's packages of the libraries.
     # dpkg-shlibdeps reads <tt>debian/control</tt> in the folder it runs
     # in, so +work+ gets an empty one; the tree's <tt>DEBIAN</tt> folder
-    # tells it the files are a package's.
+    # tells it the files are a package's. A library the app ships is the
+    # package's, so it depends on nothing (#shipped_libraries).
     private_class_method def self.dependencies(work, root, cpu, libraries)
       return [] if libraries.empty?
 
@@ -259,9 +260,27 @@ module Fledge
 
       FileUtils.mkdir_p(File.join(work, "debian"))
       File.write(File.join(work, "debian", "control"), "")
+      File.write(File.join(work, "debian", "shlibs.local"), shipped_libraries(binaries.values, libraries))
       folders = binaries.keys.map { |path| "-l#{File.dirname(path)}" }.uniq
       output = Command.read("dpkg-shlibdeps", "-O", "-xlibc6", *folders, *needing.map { |path| "-e#{path}" }, chdir: work, install: SHLIBDEPS)
       output[/^shlibs:Depends=(.*)$/, 1].to_s.split(",").map(&:strip).reject(&:empty?)
+    end
+
+    # The lines of a <tt>debian/shlibs.local</tt> (deb-shlibs(5)) that
+    # give each library among +binaries+ that has a SONAME, other than
+    # those of +libraries+, an empty list of dependencies. No package
+    # provides such a library, so dpkg-shlibdeps would stop for want of
+    # its dependency information wherever a file's RUNPATH led it to a
+    # copy outside the package, such as the folder where the build
+    # unpacked the runtime; it reads this file first. deb-shlibs(5) splits
+    # a name into the library and its version as <tt>NAME.so.VERSION</tt>
+    # or <tt>NAME-VERSION.so</tt>; dpkg-shlibdeps never asks for the
+    # information of a library whose name has neither form.
+    private_class_method def self.shipped_libraries(binaries, libraries)
+      (binaries.filter_map(&:soname).uniq - libraries).filter_map do |soname|
+        name, version = soname.match(/\A(.+)\.so\.(.+)\z/)&.captures || soname.match(/\A(.+)-(\d.*)\.so\z/)&.captures
+        "#{name} #{version}\n" if name
+      end.join
     end
 
     # The packages of +typelibs+, each a namespace and its version as

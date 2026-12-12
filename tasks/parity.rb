@@ -217,13 +217,13 @@ class Parity
   attr_reader :platform
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "parity"),
-    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, builder: RuntimeBuilder.new(platform:)
+    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout
   )
     @platform = platform
     @work = File.expand_path(work)
     @runtimes = runtimes
     @out = out
-    @builder = builder
+    @builder = RuntimeBuilder.new(platform:)
   end
 
   # Runs the check and returns true when every difference is justified.
@@ -484,14 +484,8 @@ class Parity
   # and Bundler's setup, and not the Ruby, which is the same on both
   # sides; on Windows it stays so until the reference is ruby-lang.org's
   # own Windows Ruby. The ruby/spec comparison runs its stock Ruby with it.
-  #
-  # Where the runtime's ruby is Outfit's, the reference is Outfit's ruby as
-  # its release publishes it, whose bin/ruby is Outfit's, not the
-  # runtime's, so that the check sees what a plain ruby does where
-  # Fledge's bin/ruby differs, as with no locale set.
   def unpack_reference
-    pin = @builder.outfit_pin
-    archive = pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform))
+    archive = File.join(@runtimes, Fledge::Runtimes.file_name(platform))
     into = File.join(@work, "reference")
     FileUtils.mkdir_p(into)
     # tar reads the archive from its own folder, since the GNU tar that

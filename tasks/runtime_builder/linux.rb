@@ -70,13 +70,6 @@ class RuntimeBuilder
         @builder.run("patchelf", "--remove-rpath", extension) unless @builder.capture("patchelf", "--print-rpath", extension).strip.empty?
       end
       copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime"))
-      check_glibc_floor(stage)
-    end
-
-    # Raises, naming each, when a file of the runtime in +stage+ needs a
-    # newer glibc than the platform's floor, which every app built on the
-    # runtime would inherit.
-    private def check_glibc_floor(stage)
       floor = @builder.platform.glibc_minimum.to_s
       late = Linux.above_glibc_floor(stage, floor, readers: Fledge::Binary::Readers.local("linux"))
       raise "these need a glibc newer than #{floor}, the floor of #{@builder.platform} apps: #{late.join(', ')}" unless late.empty?

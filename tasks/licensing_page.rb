@@ -134,9 +134,9 @@ class LicensingPage
   end
 
   # The findings of each platform's runtime archive in +runtimes+, by
-  # platform, of every platform or those of +platforms+, by the pins of
-  # +sources+. Raises when a runtime breaks the license policy.
-  def self.audit(runtimes, version: Fledge::VERSION, platforms: PLATFORMS, sources: LicenseAudit::SOURCES)
+  # platform, of every platform or those of +platforms+. Raises when a
+  # runtime breaks the license policy.
+  def self.audit(runtimes, version: Fledge::VERSION, platforms: PLATFORMS)
     platforms.to_h do |platform|
       archives = Dir.glob(File.join(runtimes, "fledge-runtime-*-#{platform}.tar.gz"))
       raise "#{runtimes} holds no single runtime for #{platform}: #{archives}" unless archives.size == 1
@@ -144,7 +144,7 @@ class LicensingPage
       Dir.mktmpdir("licensing-#{platform}") do |directory|
         Fledge::Archive.unpack(archives.first.to_s, into: directory)
         tree = Dir.glob(File.join(directory, "fledge-runtime-*")).first or raise "#{archives.first} holds no runtime folder"
-        audit = LicenseAudit.new(platform:, tree:, fledge: version, sources:)
+        audit = LicenseAudit.new(platform:, tree:, fledge: version)
         report = audit.call
         raise "the #{platform} runtime breaks the license policy: #{report.violations.first}" unless report.violations.empty?
 
@@ -331,7 +331,7 @@ class LicensingPage
     <<~SECTION
       ## #{TITLES.fetch(platform)}
 
-      #{outfit(platform)}| Component | Version | License | How it ships |
+      | Component | Version | License | How it ships |
       |---|---|---|---|
       #{rows.join("\n")}
 
@@ -341,16 +341,6 @@ class LicensingPage
 
       **What you must do on this platform:** #{obligations}
     SECTION
-  end
-
-  # Where the platform's ruby is Outfit's (ADR 110), what of the section
-  # is Outfit's to say: Outfit's license audit lists that ruby's
-  # components, and the table lists what Fledge adds to it.
-  private def outfit(platform)
-    return "" unless @sources.dig("ruby", "platforms", platform, "build") == "outfit"
-
-    "The ruby in this platform's runtimes is Outfit's (https://github.com/outfit-rb), whose notices and SBOM list its own components; " \
-      "an app holds them in `notices/outfit/`. The table lists what Fledge adds to that ruby.\n\n"
   end
 
   private def obligation(platform, summary)

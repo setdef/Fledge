@@ -139,7 +139,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     assert_includes everywhere, "**Fledge's own files** in an app are `launcher`, the program your app's users run, renamed for your app; " \
       "`bin/ruby`, the Ruby that `RbConfig.ruby` names, which is Ruby's `main.c` with Fledge's code compiled in; " \
       "and `lib/ruby/4.0.0/rubygems/defaults/operating_system.rb`."
-    assert_includes section(text, "Linux on x86-64 (x86_64-linux)"), "; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's;"
+    assert_includes section(text, "Linux on x86-64 (x86_64-linux)"), "; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in;"
   end
 
   # A phone's app is built from the project fledge build writes,

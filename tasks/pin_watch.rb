@@ -411,14 +411,15 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     def member_sha256(url, member)
       Dir.mktmpdir("pin-move") do |folder|
         archive = download(url, folder)
-        digest = Digest::SHA256.new
-        Open3.pipeline_r(decompress(archive), ["tar", "-xOf", "-", member]) do |out, threads|
-          while (chunk = out.read(1 << 16))
-            digest << chunk
-          end
-          raise Error, "#{url} holds no #{member}" unless threads.map(&:value).all?(&:success?)
+        Open3.popen2("tar", "-xOf", "-", member) do |to_tar, from_tar, tar|
+          [to_tar, from_tar].each(&:binmode)
+          digest = Thread.new { Digest::SHA256.new.tap { |sum| while (chunk = from_tar.read(1 << 16)) do sum << chunk end } }
+          unpacked = unpack(archive, to_tar)
+          to_tar.close
+          raise Error, "#{url} holds no #{member}" unless tar.value.success? && unpacked
+
+          digest.value.hexdigest
         end
-        digest.hexdigest
       end
     end
 
@@ -431,6 +432,26 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         raise Error, "#{url} is no Zstandard file" unless status.success?
 
         bytes
+      end
+    end
+
+    # Whether the decompressor unpacking +archive+ succeeded, having
+    # written what it unpacked to +sink+. tar quits reading at the
+    # archive's end marker, before the decompressor has written the
+    # padding after it, so a decompressor wired straight to tar is
+    # sometimes killed by the closed pipe, and a good archive reported
+    # bad. This reads the decompressor to its end whether or not tar
+    # still listens.
+    private def unpack(archive, sink)
+      Open3.popen2(*decompress(archive)) do |input, unpacked, decompressor|
+        input.close
+        unpacked.binmode
+        begin
+          IO.copy_stream(unpacked, sink)
+        rescue Errno::EPIPE, Errno::EINVAL # a closed pipe, which Windows may report as either
+          IO.copy_stream(unpacked, File::NULL)
+        end
+        decompressor.value.success?
       end
     end
 

@@ -8,7 +8,9 @@ require_relative "../../tasks/pin_watch"
 
 # PinWatch::Fetch#member_sha256, with the real zstd and tar, on a
 # Zstandard-compressed tarball shaped as LLVM's release archive is: the
-# file the move of llvm-readobj hashes.
+# file the move of llvm-readobj hashes. The tarball is padded after its
+# end marker, where tar stops reading, so that tar always quits while zstd
+# is still writing, as it does now and then on any tarball.
 class PinMemberTest < Minitest::Test
   MEMBER = "clang+llvm-9.9.9-x86_64-pc-windows-msvc/bin/llvm-readobj.exe"
 
@@ -17,8 +19,9 @@ class PinMemberTest < Minitest::Test
     File.binwrite(File.join(folder, MEMBER), "the program\r\n")
     File.binwrite(File.join(folder, File.dirname(MEMBER), "clang.exe"), "another program")
     archive = File.join(folder, "llvm.tar.zst")
-    tar = Open3.pipeline(["tar", "-cf", "-", "-C", folder, MEMBER.split("/").first], ["zstd", "-q", "--long=31", "-o", archive])
-    assert tar.all?(&:success?), "could not write #{archive}"
+    tar, tarred = Open3.capture2("tar", "-cf", "-", "-C", folder, MEMBER.split("/").first, binmode: true)
+    _, zstd = Open3.capture2("zstd", "-q", "--long=31", "-o", archive, stdin_data: tar + ("\0" * (5 << 20)), binmode: true)
+    assert [tarred, zstd].all?(&:success?), "could not write #{archive}"
     File.binread(archive)
   end
 

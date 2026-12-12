@@ -87,6 +87,7 @@ class FixtureBuilder
     end
     soname = spec[:soname] ? ["-soname", spec.fetch(:soname)] : []
     runpath = spec[:runpath] ? ["--enable-new-dtags", "-rpath", spec.fetch(:runpath)] : []
+    runpath = ["--disable-new-dtags", "-rpath", spec.fetch(:rpath)] if spec[:rpath]
     run(tool("ld.lld"), "-shared", "--no-as-needed", "--hash-style=gnu", *soname, *runpath, object, *stubs, "-o", output)
   end
 

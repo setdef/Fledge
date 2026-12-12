@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "patchelf"
 require "tmpdir"
 require_relative "../binary"
 require_relative "../entry"
@@ -43,6 +42,10 @@ module Fledge
       end
 
       private_class_method def self.clean(entry)
+        # Required here, where a build rewrites a file: code that loads
+        # lib/ without the bundle, as .github/scripts/fetch_pin.rb does
+        # through tasks/runtime_builder.rb, never needs the gem.
+        require "patchelf"
         Dir.mktmpdir("fledge-run-paths") do |dir|
           path = File.join(dir, "file")
           File.binwrite(path, entry.content.to_s)

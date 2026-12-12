@@ -61,7 +61,7 @@ class RuntimeBuilder
     end
 
     # The kind of program this recipe compiles, for RuntimeBuilder::Hardening
-    # (:glibc, :musl, :darwin, or :windows), or nil where it compiles
+    # (:glibc, :darwin, or :windows), or nil where it compiles
     # none.
     def hardening_kind
       nil
@@ -74,7 +74,7 @@ class RuntimeBuilder
 
     # The object files, one array for each program, that this recipe
     # linked its programs from, which Hardening reads too (as the kind's
-    # objects: :glibc_objects, :musl_objects, or :darwin_objects): none.
+    # objects: :glibc_objects or :darwin_objects): none.
     def objects
       []
     end

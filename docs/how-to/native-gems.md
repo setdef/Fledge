@@ -117,10 +117,6 @@ linux {
 
 The same goes for GObject introspection data that a gem such as `gtk4` reads while the app runs: list it in `system-typelibs`, and the app checks for it at start.
 
-## Linux with musl
-
-Fledge has runtimes for Alpine and other Linux distributions with musl. A gem built for glibc cannot load there, so fledge refuses it, and says to use the gem's musl build or have Bundler compile it from source, with `force_ruby_platform: true` on its line in the `Gemfile`. Build the musl app on a musl Linux, such as in an Alpine container.
-
 ## macOS: the oldest macOS
 
 Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACOSX_DEPLOYMENT_TARGET=26.0`, and refuses a compiled file that needs a newer macOS. A gem whose file needs a newer one usually sets a deployment target in its `extconf.rb`; the refusal shows the file, so you can check.

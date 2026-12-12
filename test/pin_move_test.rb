@@ -351,29 +351,40 @@ class PinMoveTest < Minitest::Test
 
   ALPINE_LICENSES = <<~YAML
     components:
-      - id: gcc-runtime-musl
-        version: 15.2.0
-        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
-
       - id: gcc-runtime-alpine
         version: 15.2.0
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
-      - id: rust-std-musl
+      - id: rust-std-example
         version: 1.96.1
         download: https://github.com/rust-lang/rust/tree/1.96.1
         evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
   YAML
 
-  def alpine_checkout(&)
-    sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  rust: 1.96.1-r0\n"
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES,
-      "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml")), &)
+  # The shipped upstreams, with an Alpine package whose license entry
+  # takes evidence from its release's record, as Rust's standard library
+  # did for the runtimes that compiled it in.
+  def alpine_upstreams
+    upstreams = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml"))
+    upstreams.fetch("watched").fetch("alpine-packages").fetch("packages")["rust"] = {
+      "ships" => true,
+      "licenses" => ["rust-std-example"],
+      "evidence" => {
+"url" => "https://static.rust-lang.org/dist/channel-rust-{version}.toml",
+"pattern" => '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"',
+},
+    }
+    upstreams.to_yaml
   end
 
-  # GCC's libgcc is compiled into the musl runtimes and AppImage's
-  # runtime, so its move rewrites what the license map says of both, by
-  # GCC's own version, and is a change an app's developer reads of.
+  def alpine_checkout(&)
+    sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  rust: 1.96.1-r0\n"
+    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES, "runtime/upstreams.yml" => alpine_upstreams, &)
+  end
+
+  # GCC's libgcc is linked into AppImage's runtime, so its move rewrites
+  # what the license map says of it, by GCC's own version, and is a change
+  # an app's developer reads of.
   def test_an_alpine_package_that_ships_moves_its_licenses_and_the_changelog
     alpine_checkout do |root|
       move = PinMove.load(root, Answers.new({}))
@@ -385,9 +396,8 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  # Rust's standard library carries the paths of the commit it was built
-  # from, which the license audit finds, and Rust's manifest of each
-  # release names.
+  # A library carries the paths of the commit it was built from, which the
+  # license audit finds, and its release's manifest names, as Rust's does.
   def test_a_move_takes_the_evidence_each_release_s_record_gives
     manifest = -> (version, commit) { "[pkg.rustc]\nversion = \"#{version} (#{commit[0, 9]} 2026-06-30)\"\ngit_commit_hash = \"#{commit}\"\n" }
     old = "31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd"

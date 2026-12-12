@@ -45,10 +45,6 @@
 system_libraries:
   linux:
     - /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|libgcc_s\.so\.1|ld-linux[-\w.]*\.so\.\d)\z/
-  # musl Linux's C library, by its own name and Alpine's, and its
-  # dynamic linker.
-  linux-musl:
-    - /\A(?:libc\.so|libc\.musl-(?:x86_64|aarch64)\.so\.1|ld-musl-(?:x86_64|aarch64)\.so\.1)\z/
   darwin:
     - /\A\/usr\/lib\/[^\/]+\.dylib\z/
     - /\A\/System\/Library\/Frameworks\//
@@ -71,8 +67,6 @@ platforms:
   arm64-darwin: {os: darwin, arch: arm64-darwin25, gem_arch: arm64-darwin-25, so: bundle}
   x86_64-linux: {os: linux, arch: x86_64-linux, gem_arch: x86_64-linux, so: so}
   aarch64-linux: {os: linux, arch: aarch64-linux, gem_arch: aarch64-linux, so: so}
-  x86_64-linux-musl: {os: linux-musl, arch: x86_64-linux-musl, gem_arch: x86_64-linux-musl, so: so}
-  aarch64-linux-musl: {os: linux-musl, arch: aarch64-linux-musl, gem_arch: aarch64-linux-musl, so: so}
   x64-mingw-ucrt: {os: windows, arch: x64-mingw-ucrt, gem_arch: x64-mingw-ucrt, so: so}
   aarch64-mingw-ucrt: {os: windows, arch: aarch64-mingw-ucrt, gem_arch: aarch64-mingw-ucrt, so: so}
   # iOS's Ruby reports arm64-darwin on devices and in the Simulator, and
@@ -125,8 +119,8 @@ signatures:
 #              does not: the launcher, AppImage, Fledge's extensions
 #   ruby_build: which build of Ruby the entry describes, or a list of
 #              them: upstream (the build of a platform whose Ruby pin
-#              in runtime/sources.yml has no build key, as musl Linux's
-#              and the phones' have none), or fledge (Fledge's own,
+#              in runtime/sources.yml has no build key, as the phones' have
+#              none), or fledge (Fledge's own,
 #              tasks/ruby_archive.rb), or outfit (Outfit's, which the
 #              runtime takes whole, and whose files Fledge's audit leaves
 #              to Outfit's SBOM: tasks/license_audit/outfit_ruby.rb), as
@@ -144,7 +138,7 @@ components:
     download: https://github.com/setdef/Fledge
     notice: fledge
     ships: "the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, which hold Fledge's code beside Ruby's; and {prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
     files:
       - launcher
       - launcher.exe
@@ -245,34 +239,6 @@ components:
       - files: [launcher, bin/ruby]
         evidence: "GCC: ("
 
-  # The musl runtimes build their Ruby from source in Alpine,
-  # with Alpine's Rust and GCC, whose versions runtime/sources.yml pins
-  # (alpine-packages).
-  - id: rust-std-musl
-    name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
-    version: 1.96.1
-    license: MIT OR Apache-2.0
-    kind: program
-    download: https://github.com/rust-lang/rust/tree/1.96.1
-    notice: rust
-    ships: compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against
-    platforms: [x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [launcher, "{prefix}bin/ruby", "{prefix}lib/libruby*-static.a"]
-        evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
-
-  - id: gcc-runtime-musl
-    name: GCC's runtime library (libgcc), linked statically into the launcher, bin/ruby, and Ruby's extensions (-static-libgcc)
-    version: 15.2.0
-    license: GPL-3.0-or-later WITH GCC-exception-3.1
-    kind: program
-    download: https://gcc.gnu.org/
-    ships: compiled into the launcher, bin/ruby, and the extensions in lib/ruby/
-    platforms: [x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: [launcher, bin/ruby]
-        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
-
   - id: gcc-runtime-msys2
     name: GCC's runtime library (libgcc), linked statically by MSYS2's GCC into Ruby's DLL and extensions
     version: "13 to 16"
@@ -309,21 +275,6 @@ components:
     embedded:
       - files: [launcher.exe, launcherw.exe, "{prefix}bin/{ruby,rubyw}.exe"]
 
-  - id: openssl-musl
-    name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
-    version: 3.5.10
-    license: Apache-2.0
-    kind: program
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
-    notice: openssl
-    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
-    platforms: [x86_64-linux-musl, aarch64-linux-musl]
-    files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
-    binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: "OpenSSL 3.5.10 "
-
   # Fledge's own build of Ruby takes its OpenSSL from musl-ruby's pin. A
   # runtime keeps its headers, static libraries, and pkg-config files for
   # compiling gems (RuntimeBuilder::Unix::GEM_LIBRARIES), which Fledge's
@@ -358,8 +309,8 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
         evidence: "OpenSSL 3.5.10 "
 
-  # libyaml as Fledge's own build of Ruby compiles it, from the pin the
-  # musl runtimes' Ruby takes. It links libyaml statically into psych; a
+  # libyaml as Fledge's own build of Ruby compiles it, from the pin
+  # musl-ruby names. It links libyaml statically into psych; a
   # runtime keeps its header and static library for compiling gems, and
   # Fledge's Ruby archive installs neither.
   - id: libyaml-fledge
@@ -372,21 +323,6 @@ components:
     ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: fledge
-    files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
-    binaries: ["{prefix}lib/libyaml.a"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
-        evidence: "0.2.7\0"
-
-  - id: libyaml-musl
-    name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
-    version: 0.2.7
-    license: MIT
-    kind: program
-    download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
-    notice: libyaml
-    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
-    platforms: [x86_64-linux-musl, aarch64-linux-musl]
     files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
     binaries: ["{prefix}lib/libyaml.a"]
     embedded:
@@ -406,8 +342,8 @@ components:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
 
-  # zlib as Fledge's own build of Ruby compiles it, from the pin the musl
-  # runtimes' Ruby takes.
+  # zlib as Fledge's own build of Ruby compiles it, from the pin
+  # musl-ruby names.
   - id: zlib-fledge
     name: zlib, compiled into Ruby's zlib extension
     version: 1.4
@@ -420,19 +356,6 @@ components:
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.4 "
-
-  - id: zlib-musl
-    name: zlib, compiled into Ruby's zlib extension
-    version: 1.4
-    license: Zlib
-    kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
-    notice: zlib
-    ships: "compiled into lib/ruby/{abi}/{arch}/zlib.so"
-    platforms: [x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.so"]
         evidence: "deflate 1.4 "
 
   # BLAKE3's reference C implementation, which Ruby 4.1 vendors in
@@ -452,7 +375,7 @@ components:
     download: https://github.com/BLAKE3-team/BLAKE3/tree/1.8.5
     notice: blake3
     ships: compiled into lib/ruby/{abi}/{arch}/digest/blake3.{so}
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/digest/blake3.{so}"]
         evidence: "1.8.5\0"
@@ -477,7 +400,7 @@ components:
     notice: appimage-runtime
     source: appimage-runtime
     ships: tools/appimage-runtime, which fledge build puts at the front of the app's AppImage, and in its folder and archive only when fledge.kdl sets build-tools
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     files: [tools/appimage-runtime]
     binaries: [tools/appimage-runtime]
     embedded:
@@ -494,7 +417,7 @@ components:
     notice: libfuse
     source: libfuse
     ships: linked into tools/appimage-runtime, whose own source Fledge publishes with libfuse's, so it can be rebuilt with another libfuse
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "3.18.3"
@@ -508,7 +431,7 @@ components:
     download: https://github.com/vasi/squashfuse/releases/download/0.6.5/squashfuse-0.6.5.tar.gz
     notice: squashfuse
     ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "squashfuse 0.6.5"
@@ -522,7 +445,7 @@ components:
     download: https://github.com/facebook/zstd/releases/tag/v1.6.0
     notice: zstd
     ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "libzstd, licensed under the terms of"
@@ -536,7 +459,7 @@ components:
     download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "inflate 1.4 "
@@ -550,7 +473,7 @@ components:
     download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
     notice: musl
     ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "musl libc, licensed under the terms of"
@@ -564,7 +487,7 @@ components:
     download: https://github.com/microsoft/mimalloc/tree/v2.2.7
     notice: mimalloc
     ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "mimalloc: "
@@ -577,7 +500,7 @@ components:
     archive: false
     download: https://gcc.gnu.org/
     ships: linked into tools/appimage-runtime
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     embedded:
       - files: [tools/appimage-runtime]
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
@@ -669,8 +592,8 @@ components:
       - files: [tools/llvm-readobj.exe]
         evidence: "Unknown frame descriptor"
 
-  # libffi as Fledge's own build of Ruby compiles it, from the pin the
-  # musl runtimes' Ruby takes.
+  # libffi as Fledge's own build of Ruby compiles it, from the pin
+  # musl-ruby names.
   - id: libffi-fledge
     name: libffi, compiled into the fiddle gem's extension
     version: 3.8.3
@@ -683,19 +606,6 @@ components:
     ruby_build: fledge
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.3\0"
-
-  - id: libffi-musl
-    name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.3
-    license: MIT
-    kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
-    notice: libffi
-    ships: compiled into the fiddle gem's extension
-    platforms: [x86_64-linux-musl, aarch64-linux-musl]
-    embedded:
-      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.so"]
         evidence: "3.8.3\0"
 
   - id: libffi-mobile
@@ -781,7 +691,7 @@ components:
     download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
     ships: libexec/cert.pem, unmodified
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
     ruby_build: [upstream, fledge]
     files: ["{prefix}libexec/cert.pem"]
     # The pin's own SHA-256 in runtime/sources.yml (musl-ruby and mobile
@@ -836,7 +746,7 @@ components:
     notice: appimage-runtime
     source: appimage-runtime
     ships: notices/sources/appimage-runtime/, in every app
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/appimage-runtime/**"]
 
   - id: libfuse-source
@@ -849,7 +759,7 @@ components:
     notice: libfuse
     source: libfuse
     ships: notices/sources/libfuse/, in every app
-    platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
+    platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/libfuse/**"]
 
   - id: nsis-source
@@ -895,7 +805,7 @@ components:
     download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
     notice: ruby
     ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
     ruby_build: [upstream, fledge]
     fallback: true
     embedded:

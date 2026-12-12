@@ -260,14 +260,6 @@ class CIPlanTest < Minitest::Test
     assert_empty CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed)))
   end
 
-  # Both Linux legs build musl Linux's apps in a releasing run.
-  def test_the_linux_legs_work_in_a_releasing_run
-    write("CHANGELOG.md", CHANGELOG.sub("- One thing.\n", "- One thing.\n- Another.\n"))
-    commit("entry")
-
-    assert_equal(%w[macos windows-x64 windows-arm64], CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed))))
-  end
-
   def test_in_a_proven_run_every_leg_is_idle
     assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end

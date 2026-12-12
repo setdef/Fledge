@@ -7,8 +7,9 @@
  * The functions of Ruby's that a launcher calls, each through a pointer,
  * so that the same launcher starts a Ruby that is linked into it and one
  * it loads when it starts. windows.c fills the pointers in from Ruby's
- * DLL, and for macOS and Linux linked_ruby.c does from the libruby linked
- * into the launcher.
+ * DLL. On macOS and Linux, linked_ruby.c fills them in from the libruby
+ * linked into the launcher, and loaded_ruby.c from the runtime's shared
+ * libruby, which it loads.
  *
  * Only a file that calls Ruby includes this one, and it includes
  * Ruby's headers through it.

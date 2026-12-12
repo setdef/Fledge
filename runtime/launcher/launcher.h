@@ -8,7 +8,8 @@
  *
  * The launcher is one program per platform family. unix.c holds what
  * macOS and Linux share: the start of the app, and the hand-off to its
- * Ruby, whose functions it has from linked_ruby.c, through ruby_api.h.
+ * Ruby, whose functions it has through ruby_api.h, from linked_ruby.c
+ * or loaded_ruby.c.
  * One file for each answers the one question POSIX cannot, "where is the
  * file I am running from?": darwin.c with _NSGetExecutablePath, linux.c
  * with /proc/self/exe. windows.c is

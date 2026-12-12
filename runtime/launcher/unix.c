@@ -17,6 +17,7 @@
  *   lib/ruby/4.1.0+5/          Ruby's standard library
  *   lib/ruby/gems/4.1.0+5/     Ruby's default and bundled gems, and the
  *                              app's own
+ *   lib/libruby.so.N           Ruby's shared library, which loaded_ruby.c loads
  *   lib/libcrypt.so.N          libxcrypt, on glibc Linux only (linked_ruby.c)
  *   libexec/cert.pem           certificate authorities for HTTPS
  *   notices/                   the licenses of everything above
@@ -25,7 +26,9 @@
  *
  * Ruby runs in this program's process. The program calls Ruby through
  * the pointers of ruby_api.h, which linked_ruby.c, compiled into it,
- * points at the static libruby linked into it. It starts Ruby the way
+ * points at the static libruby linked into it, or which loaded_ruby.c
+ * points at the runtime's shared libruby, lib/libruby.so.N or
+ * lib/libruby.N.dylib, which it loads. It starts Ruby the way
  * Ruby's own main.c does (main.c lines 37 to 63 at Ruby
  * 4.1.0-preview1): setlocale, ruby_sysinit, then, since ruby_start_main
  * is a plain call off WebAssembly (ruby/ruby.h), RUBY_INIT_STACK,

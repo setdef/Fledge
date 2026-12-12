@@ -159,10 +159,8 @@ class WorkflowLayoutTest < Minitest::Test
     ["Build the apps whose files changed", "Replace libcrypt in hello"],
     ["Install windowed_app's MSIX packages", "Run the tests"],
     ["Install windowed_app's .deb", "Replace libcrypt in hello"],
-    ["Replace libcrypt in hello", "Build the ${{ matrix.platform }}-musl runtime"],
     ["Write test/fixtures/mobile_app's Android project", "Build the phone apps whose files changed with fledge ios project"],
     ["Build the phone apps whose files changed with fledge ios project", "Compare stock Ruby and the app in the iOS Simulator"],
-    ["Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages", "Compare stock Ruby and the built app with ruby/spec, in Alpine"],
   ].freeze
 
   def test_each_leg_runs_its_checks_in_the_order_of_their_failures_per_minute
@@ -181,7 +179,7 @@ class WorkflowLayoutTest < Minitest::Test
   # Windows, and less than every other check on Linux.
   def test_ruby_spec_runs_before_the_tests_on_macos_and_windows_and_last_on_linux
     steps = jobs.dig("check", "steps")
-    spec = steps.each_index.select { |index| steps[index]["run"].to_s.match?(%r{ruby tasks/ruby_spec\.rb "\$PLATFORM"\z}) && !steps[index]["run"].include?("docker") }
+    spec = steps.each_index.select { |index| steps[index]["run"].to_s.match?(%r{ruby tasks/ruby_spec\.rb "\$PLATFORM"\z}) }
     tests = steps.index { |step| step["name"].to_s.start_with?("Run the tests") }
     emulator = steps.rindex { |step| step["name"].to_s.include?("on the emulator") }
 

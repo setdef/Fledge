@@ -19,10 +19,10 @@ require_relative "unreleased_entries"
 # names that run. Beyond that:
 #
 # - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
-#   every push; those of aarch64 Linux and ARM64 Windows, and musl Linux's
-#   apps and parity check, only in a releasing run (one whose commit
-#   Cutter would release, since the changelog lists something new since
-#   the last release) or one that moves the Ruby Fledge releases with;
+#   every push; those of aarch64 Linux and ARM64 Windows only in a
+#   releasing run (one whose commit Cutter would release, since the
+#   changelog lists something new since the last release) or one that
+#   moves the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
 #   whose new entries include a breaking one) hello too; never an example that
@@ -72,19 +72,17 @@ class CIPlan
       runtime-x64-mingw-ucrt
       runtime-aarch64-mingw-ucrt
       runtime-x86_64-linux
-      runtime-x86_64-linux-musl
       runtime-android
       runtime-arm64-darwin
       runtime-ios
       runtime-aarch64-linux
-      runtime-aarch64-linux-musl
       tests-x86_64-linux
       android-tests
       audit-linux-x64
       deb-install-x86_64-linux
       system-library-install-x86_64-linux
     ],
-    "linux-arm64" => %w[runtime-aarch64-linux runtime-aarch64-linux-musl tests-aarch64-linux audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
+    "linux-arm64" => %w[runtime-aarch64-linux tests-aarch64-linux audit-linux-arm64 deb-install-aarch64-linux system-library-install-aarch64-linux],
     "macos" => %w[runtime-arm64-darwin runtime-ios tests-arm64-darwin ios-tests android-project-arm64-darwin],
     "windows-x64" => %w[runtime-x64-mingw-ucrt tests-x64-mingw-ucrt android-project-x64-mingw-ucrt msix-install-x64-mingw-ucrt],
     "windows-arm64" => %w[runtime-aarch64-mingw-ucrt tests-aarch64-mingw-ucrt msix-install-aarch64-mingw-ucrt],
@@ -94,7 +92,7 @@ class CIPlan
   # them is built: the x86_64 Linux leg audits every platform's; the
   # aarch64 Linux leg replaces its libcrypt.
   AUDITED = {
-    "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux x86_64-linux-musl android arm64-darwin ios aarch64-linux aarch64-linux-musl],
+    "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux android arm64-darwin ios aarch64-linux],
     "audit-linux-arm64" => %w[aarch64-linux],
   }.freeze
 
@@ -103,10 +101,6 @@ class CIPlan
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"
-
-  # The legs that build musl Linux's apps in a releasing run, or one that
-  # moves Ruby, whatever their checks.
-  MUSL = %w[linux-x64 linux-arm64].freeze
 
   # The checks a breaking release's run does whatever their files.
   BREAKING = %w[ios-tests android-tests android-project-arm64-darwin android-project-x64-mingw-ucrt].freeze
@@ -293,10 +287,10 @@ class CIPlan
   end
 
   # Whether the leg does anything but hand on runtimes, given whether any
-  # of its checks runs: the gate, the apps' builds, ruby/spec, and musl
-  # Linux's apps run apart from the checks.
+  # of its checks runs: the gate, the apps' builds, and ruby/spec run
+  # apart from the checks.
   private def works?(checking)
-    checking || @leg == GATE || !apps.empty? || ruby_spec? || (MUSL.include?(@leg) && (releasing? || ruby_moved?))
+    checking || @leg == GATE || !apps.empty? || ruby_spec?
   end
 
   # Once a run that lists a breaking entry is green, it has done BREAKING's

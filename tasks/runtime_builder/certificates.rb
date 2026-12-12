@@ -20,7 +20,7 @@ class RuntimeBuilder
   # finds no certificates. rv-ruby renames the variable OpenSSL reads
   # them from, so that no other program's OpenSSL takes it, and has
   # Ruby's openssl.rb point it at libexec/cert.pem beside the Ruby,
-  # unless SSL_CERT_FILE names others. The musl runtimes and the phones'
+  # unless SSL_CERT_FILE names others. The Windows runtimes and the phones'
   # carry the same two edits, so a program's ENV gains the same variable
   # at require "openssl" as under rv-ruby's ruby main.rb, and holds none
   # before.

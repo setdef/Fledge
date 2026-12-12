@@ -32,7 +32,7 @@ check() {
   cmp "$tree/notices/sbom.spdx.json" "$runtimes"/fledge-runtime-*-"$name".spdx.json
   cmp "$tree/notices/NOTICES.txt" "$runtimes"/fledge-runtime-*-"$name"-NOTICES.txt
   case "$platform" in
-    *-linux | *-linux-musl | *-mingw-ucrt)
+    *-linux | *-mingw-ucrt)
       mkdir -p "$work-bundle"
       tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
       bundle=$(echo "$work-bundle"/fledge-runtime-*-lgpl-sources)

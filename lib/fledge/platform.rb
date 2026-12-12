@@ -43,7 +43,7 @@ module Fledge
   class Platform < Data.define(:name)
     # The names of the platforms Fledge has runtimes for, in the order
     # it lists them.
-    NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze
+    NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].freeze
 
     # The oldest macOS an arm64-darwin app runs on: the launcher and
     # bin/ruby are built for it, a Mac app's Info.plist names it, and no
@@ -114,7 +114,8 @@ module Fledge
     # RubyGems names a Mac with its Darwin version and a Linux computer
     # with its C library, when that is not glibc. A target needs neither:
     # one macOS runtime serves every supported version, and only glibc
-    # Linux has runtimes. RubyInstaller's Ruby names Windows exactly as
+    # Linux has runtimes, so a Linux with musl, named <tt>x86_64-linux-musl</tt>,
+    # has none. RubyInstaller's Ruby names Windows exactly as
     # the target is named, +x64-mingw-ucrt+.
     #
     # [gem_platform] A Gem::Platform (default: Gem::Platform.local).
@@ -144,7 +145,6 @@ module Fledge
       version = gem_platform.version
       return "#{cpu}-darwin" if os == "darwin"
       return "#{cpu}-linux" if os == "linux" && [nil, "gnu"].include?(version)
-      return "#{cpu}-linux-musl" if os == "linux" && version == "musl"
 
       gem_platform.to_s
     end
@@ -223,28 +223,9 @@ module Fledge
       (os == "darwin") ? MACOS_MINIMUM : nil
     end
 
-    # Whether the platform is Linux with musl's C library in place of
-    # glibc's, as Alpine is.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Platform.find("x86_64-linux-musl").musl? # => true
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def musl?
-      name.end_with?("-linux-musl")
-    end
-
     # Which system's libraries an app's compiled gems may assume on the
-    # platform (Fledge::Linkage): "linux-musl" on musl Linux, which has
-    # none of glibc's, "windows-arm64" on ARM64 Windows, whose System32
-    # holds ARM64 DLLs, not x64's, and otherwise the platform's #os.
+    # platform (Fledge::Linkage): "windows-arm64" on ARM64 Windows, whose
+    # System32 holds ARM64 DLLs, not x64's, and otherwise the platform's #os.
     #
     # === Example
     #
@@ -253,19 +234,18 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Platform.find("aarch64-linux-musl").libraries # => "linux-musl"
+    #   Fledge::Platform.find("aarch64-mingw-ucrt").libraries # => "windows-arm64"
     #--
     # SPDX-SnippetEnd
     #++
     def libraries
-      return "linux-musl" if musl?
       return "windows-arm64" if name == "aarch64-mingw-ucrt"
 
       os
     end
 
     # The oldest glibc the platform's apps run on (GLIBC_MINIMUM), or +nil+
-    # for a platform that is not Linux with glibc.
+    # for a platform that is not Linux.
     #
     # === Example
     #
@@ -279,13 +259,12 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def glibc_minimum
-      (os == "linux" && !musl?) ? GLIBC_MINIMUM : nil
+      (os == "linux") ? GLIBC_MINIMUM : nil
     end
 
     # The newest libstdc++ symbol version of each family (GLIBCXX,
     # CXXABI) that every Linux the platform's apps run on has
-    # (LIBSTDCXX_MINIMUM), or +nil+ for a platform that is not Linux
-    # with glibc.
+    # (LIBSTDCXX_MINIMUM), or +nil+ for a platform that is not Linux.
     #
     # === Example
     #
@@ -299,7 +278,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def libstdcxx_minimum
-      (os == "linux" && !musl?) ? LIBSTDCXX_MINIMUM : nil
+      (os == "linux") ? LIBSTDCXX_MINIMUM : nil
     end
 
     # The names a Gemfile.lock's PLATFORMS section gives this platform,

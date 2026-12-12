@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On x86_64 Linux, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.21.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
 
+### Removed
+
+- **Breaking:** musl Linux is no longer a platform. `x86_64-linux-musl` and `aarch64-linux-musl` have no runtime, so `fledge build` on Alpine or another Linux with musl stops with `Fledge has no runtime for this computer's platform`, and releases hold no musl runtime. Build on a Linux with glibc 2.28 or newer instead. Apps built for musl Linux with v0.20.0 or earlier keep running.
+
 ## [0.21.0] - 2026-12-12
 
 ### Added
@@ -38,10 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** an app no longer holds what git ignores in the folder of a path gem outside the project, unless the gem's gemspec lists the file, it is under a require path, or a compiled file of the gem loads it. The build lists what it left out, by gem. See [What ships of a gem from git or a folder](docs/how-to/gem-sources.md#what-ships-of-a-gem-from-git-or-a-folder).
 - **Breaking:** a build of a project that is in a git repository, or that holds a `.gitignore`, fails when git isn't on `PATH` or refuses the repository, as it does one that another user owns, and gives git's reason. v0.20.0 needed git only for a gem from git.
 - **Breaking:** an app no longer holds the `.git` of a submodule or of another repository inside its project.
-
-### Removed
-
-- **Breaking:** musl Linux is no longer a platform. `x86_64-linux-musl` and `aarch64-linux-musl` have no runtime, so `fledge build` on Alpine or another Linux with musl stops with `Fledge has no runtime for this computer's platform`, and releases hold no musl runtime. Build on a Linux with glibc 2.28 or newer instead. Apps built for musl Linux with v0.20.0 or earlier keep running.
 
 ## [0.20.0] - 2026-12-11
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require "minitest/mock"
 require "rbconfig"
 require_relative "../../tasks/parallel_runs"
 require_relative "../../tasks/process_tree"
@@ -58,6 +59,14 @@ class ProcessTreeTest < Minitest::Test
 
     assert gone?(pid_in(pidfile("parent")))
     assert gone?(child)
+  end
+
+  def test_a_group_that_another_account_holds_is_not_alive
+    kill = -> (*) { raise Errno::EPERM }
+
+    Process.stub(:kill, kill) do
+      refute ProcessTree.alive?(1, windows: false)
+    end
   end
 
   def test_a_command_that_ignores_term_is_killed_after_the_grace

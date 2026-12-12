@@ -56,7 +56,12 @@ module Fledge
   # Ruby has dln, so with +files+ an extension an <tt>extconf.rb</tt> or
   # a Rakefile builds for Android, in C, C++, or Rust, is the shared
   # object mkmf or Cargo makes on a desktop instead (Library), which the
-  # app's Ruby loads from the paths where a desktop has its file.
+  # app's Ruby loads from the paths where a desktop has its file. iOS
+  # lets an app load a dynamic library from a framework it carries, so
+  # with +files+ a C or C++ extension an <tt>extconf.rb</tt> builds for
+  # iOS is the dynamic library mkmf makes, which the app carries as a
+  # framework (Fledge::MobileProject::IOSLibraries), unless its link
+  # takes a static library from outside its gem.
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
@@ -496,9 +501,9 @@ module Fledge
     # [dependencies] The packages of the gems those gems depend on, by
     #                gem (default: none), whose code an extconf.rb may
     #                require, as rb-sys's is.
-    # [files] Whether to build each extension for Android as a file Ruby
-    #         loads, a Library, as on a desktop, rather than to link it in
-    #         (default: +false+).
+    # [files] Whether to build each extension that can be one as a file
+    #         Ruby loads, a Library, as on a desktop, rather than to link
+    #         it in (default: +false+).
     def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, files: false)
       @platform = platform
       @files = files
@@ -671,25 +676,40 @@ module Fledge
     # path in +package+'s gem unpacked at +root+, builds (ExtconfBuild),
     # with Cargo when the gem depends on rb_sys, and keeps the Stub that
     # stands where a desktop has its file. Returns its Report; or, built
-    # as a file (+files+, for Android), its Library, with
-    # the paths where a desktop has its file, and no Stub. On iOS, an
-    # archive with no Init function is a library for Ruby's ffi, as
+    # as a file (+files+), its Library, with the paths where a desktop
+    # has its file, and no Stub. With +files+, every extension is built
+    # as a file for Android, and for iOS every C or C++ one whose link
+    # takes no static library from outside its gem (ExtconfBuild), which
+    # an app's host may call too, as sdl_phone's calls SDL3. On iOS, a
+    # library with no Init function is a library for Ruby's ffi, as
     # sassc's <tt>extconf.rb</tt> builds libsass, and its FfiLibrary is
     # returned instead (#ffi_library).
     private def extconf(target, gem, package, root, extension, args, number)
       rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
-      shared = @files && !target.abi.nil?
+      apple = target.abi.nil?
+      shared = @files && !(apple && rust)
       folder = File.dirname(File.join(root, extension))
-      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared:)
-      if report.is_a?(Library)
-        return report.with(links: Library.links(package, report.feature, platform: target.name, gem_dir: @gem_dir,
-          api: extension_api(target)))
-      end
-      return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && target.abi.nil? && !init?(target, report)
+      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared:, within: (root if apple))
+      return built_as_file(target, package, report) if report.is_a?(Library)
+      return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(target, report)
 
       stub = Stub.for(package, report.feature, root:, gem_dir: @gem_dir, phone: @platform)
       @stubs[stub.path] = stub if stub
       report
+    end
+
+    # +library+, an extension built as a file for +target+, with the
+    # paths where a desktop has its file (Library.links); or, on iOS, one
+    # that exports no Init function, as a library for Ruby's ffi
+    # (#ffi_library).
+    private def built_as_file(target, package, library)
+      apple = target.abi.nil?
+      if apple && !Separation::Tools.for(target, @runner).names(library.path).include?("Init_#{File.basename(library.feature)}")
+        return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, links: []))
+      end
+
+      library.with(links: Library.links(package, library.feature, platform: apple ? @platform.gem_platforms.first : target.name,
+        gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(".")))
     end
 
     # Whether the archive of +report+, an extension compiled for

@@ -28,7 +28,7 @@ On an iPhone, iOS refuses code written into memory at run time, which is how Fid
 
 A desktop's gems load their C extensions as files, found by path. fledge compiles each gem's extension for each of the phone's targets, and keeps as much of the desktop's shape as each phone allows:
 
-- **iOS** loads no library from a loose file, so every gem's extension is linked into the app itself, and Ruby finds it, when the program requires it, by the name it would find the file by.
+- **iOS** loads code only from the app's program and the frameworks the app carries. A gem's C or C++ extension that an `extconf.rb` builds becomes a framework of the app, as each of Ruby's extensions is, and Ruby loads it through a link at the path where a desktop keeps its file. An extension that a Rakefile or Cargo builds, or whose build links a static library from outside its gem, is linked into the app itself, and Ruby finds it, when the program requires it, by the name it would find the file by.
 - **Android** installs an app's native libraries as files. Each gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, becomes a separate native library, which Android installs with the app, and Ruby loads it through a link at the path where a desktop keeps its file.
 
 Where an extension is linked in, and a gem's Ruby code requires it by a path, fledge leaves a Ruby file at that path that loads the linked extension, so that the gem's code needs no change.

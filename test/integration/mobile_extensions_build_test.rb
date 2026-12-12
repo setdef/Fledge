@@ -704,26 +704,68 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, built.targets.transform_values(&:archives))
   end
 
-  def test_fledge_ios_project_links_the_extensions_into_the_project
+  # fledge ios project ships native_phone's C and C++ extension as a
+  # framework the app embeds and doesn't link, as each of Ruby's own
+  # extensions is: each slice's binary is the dynamic library mkmf
+  # links, for that slice's platform, against the runtime's Ruby, with
+  # its install name in the framework, and it exports its own Init
+  # function, which Ruby's dln looks up. A link at the path where a
+  # desktop has the file leads to it, so lib/adder.rb's require_relative
+  # finds it there. Nothing is linked into the app or registered, and no
+  # Ruby file stands at the extension's path.
+  def test_fledge_ios_project_ships_a_c_extension_as_a_framework_linked_from_its_path
     runtimes = real_runtimes("ios")
-    out = StringIO.new
-    err = StringIO.new
-    env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Phone.new(out:, err:, env:, phone: ios).call(["project", "-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/native_phone", __dir__)])
+    project = build_example("ios", "native_phone", runtimes, "NativePhone-ios")
 
-    assert_equal 0, status, err.string
-    project = File.join(@dir, "dist", "NativePhone-ios")
-    assert_equal %w[Info.plist ios-arm64 ios-arm64-simulator], Dir.children(File.join(project, "FledgeExtensions.xcframework")).sort
-    unit = File.read(File.join(project, "Host", "fledge_extensions.c"))
-    assert_includes unit, 'fledge_ruby_add_extension("adder/adder", Init_fledge_0)'
-    stub = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder", "adder.rb")
-    assert_equal Fledge::MobileExtensions::Stub.source("adder/adder", ios), File.read(stub), "lib/adder.rb's require_relative finds it"
+    name = "fledgeext.adder.adder.bundle"
+    refute_path_exists File.join(project, "FledgeExtensions.xcframework")
+    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
+    gem = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder")
+    refute_path_exists File.join(gem, "adder.rb")
+    assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}", File.readlink(File.join(gem, "adder.bundle"))
     yml = File.read(File.join(project, "fledge-spec.yml"))
-    assert_includes yml, "- framework: FledgeExtensions.xcframework"
-    assert_includes yml, 'OTHER_LDFLAGS: ["$(inherited)","-lc++","-Wl,-stack_size,0x4000000"]'
+    assert_includes yml, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false"
+    refute_includes yml, "FledgeExtensions"
+    assert_includes yml, 'OTHER_LDFLAGS: ["$(inherited)","-Wl,-stack_size,0x4000000"]', "the framework links the C++ runtime itself"
+    platforms = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
+      binary = File.join(project, "Frameworks", "#{name}.xcframework", slice, "#{name}.framework", name)
+      header = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split
+      linked = Open3.capture2("xcrun", "otool", "-L", binary).first
+      assert_includes linked, "@rpath/#{name}.framework/#{name}", "#{slice}: its install name"
+      assert_includes linked, "@rpath/FledgeRuby.framework/FledgeRuby", "#{slice}: Ruby is the runtime's"
+      assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, "_Init_adder", "#{slice}: dln finds Init_adder"
+      [slice, [header[4], Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1]]]
+    end
+    assert_equal({ "ios-arm64" => %w[DYLIB IOS], "ios-arm64-simulator" => %w[DYLIB IOSSIMULATOR] }, platforms)
     marks = Dir.glob(File.join(project, "fledge", "lib", "ruby", "gems", "*", "**", "gem.build_complete"))
     assert_empty marks, "a path gem needs no mark, as on a desktop"
     assert_rubys_extensions_are_what_xcode_makes(project)
+  end
+
+  # An iOS extension whose link takes a static library from outside its
+  # gem, as sdl_demo's takes libSDL3.a, whose functions the host's
+  # main.m calls too, is still linked into the app and registered: its
+  # objects alone are archived, with its Init function renamed, and the
+  # library is linked with it.
+  def test_an_ios_extension_that_links_a_static_library_from_outside_its_gem_is_linked_into_the_app
+    runtimes = real_runtimes("ios")
+    outside = File.join(@dir, "outside", "libout.a")
+    FileUtils.mkdir_p(File.dirname(outside))
+    File.write(outside, "!<arch>\n")
+    gem = extconf_gem("outward", <<~RUBY, "outward.c" => "#include <ruby.h>\nvoid Init_outward(void) { rb_define_module(\"Outward\"); }\n")
+      require "mkmf"
+      $LOCAL_LIBS << " #{outside}"
+      create_makefile("outward/outward")
+    RUBY
+
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) }, files: true)
+
+    assert_equal [["outward/outward", "Init_fledge_0"]], built.registrations
+    built.targets.each_value do |target|
+      assert_empty target.libraries
+      assert_equal outside, target.archives.fetch(1)
+      assert_match(/ T _Init_fledge_0$/, Open3.capture2("xcrun", "nm", "-g", "--defined-only", target.archives.fetch(0)).first)
+    end
   end
 
   # Each of Ruby's extensions is an XCFramework in the app's project,

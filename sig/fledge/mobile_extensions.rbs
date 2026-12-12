@@ -100,6 +100,8 @@ module Fledge
 
     private def init?: (Target target, Report report) -> bool
 
+    private def built_as_file: (Target target, package package, Library library) -> (Library | FfiLibrary)
+
     private def ffi_library: (Target target, package package, FfiLibrary library) -> FfiLibrary
 
     private def separation: () -> Separation

@@ -8,9 +8,7 @@
 # As Bundler's bundle gem --ext=c wrote it from Bundler
 # 2.2.0 to 4.0.0: the extension by its path beside this
 # file, where a desktop's RubyGems copies the file it
-# compiles. On Android the extension is a file there too,
-# which Ruby loads. On iOS it is linked into the app and
-# registered under the name extconf.rb gave create_makefile,
-# and a phone's project command puts a Ruby file at that path that
-# requires it by that name, so this finds it there too.
+# compiles. On a phone a link there leads to the file:
+# Android's native library, or iOS's framework, which
+# Ruby loads.
 require_relative "adder/adder"

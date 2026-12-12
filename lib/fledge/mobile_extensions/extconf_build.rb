@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "json"
 require_relative "../error"
 require_relative "ffi_library"
@@ -61,17 +62,20 @@ module Fledge
       # rb_sys (+rust+), with Cargo, and returns its Report. With +shared+
       # it makes the shared object mkmf or Cargo makes on a desktop
       # instead, its Init function its own, and returns its Library, whose
-      # links the caller knows.
-      def call(target, gem, folder, extconf, args, number, rust:, shared: false)
+      # links the caller knows; but given +within+, an extension whose
+      # link takes a static library from outside that folder
+      # (Linking.foreign_archives) is configured again and built as
+      # without +shared+.
+      def call(target, gem, folder, extconf, args, number, rust:, shared: false, within: nil)
         init = "Init_fledge_#{number}"
-        report = File.join(folder, "fledge-report.json")
-        env = @environment.merge(target.environment).merge("FLEDGE_INIT" => init, "FLEDGE_REPORT" => report, **RUST_FILES)
-        env["FLEDGE_SHARED"] = "1" if shared
+        env = @environment.merge(target.environment).merge("FLEDGE_INIT" => init, "FLEDGE_REPORT" => report_path(folder), **RUST_FILES)
         what = "compiling #{gem}'s extension #{extconf} for #{target.name}"
-        includes = [MobileExtensions.rbconfig_folder(target, @work), *@load_path].flat_map { |path| ["-I", path] }
-        shims = rust ? [write("fledge_mobile_mkmf.rb", SHIM), write("fledge_mobile_rb_sys.rb", Rust::SHIM)] : [write("fledge_mobile_mkmf.rb", SHIM)]
-        @run.call(env, @ruby, "--disable-gems", *includes, *shims.flat_map { |shim| ["-r", shim] }, extconf, *args, chdir: folder, what:)
-        reports = JSON.parse(File.read(report))
+        reports = configure(env, target, folder, extconf, args, rust:, shared:, what:)
+        if shared && within && foreign?(reports, env, folder, within)
+          shared = false
+          reports = configure(env, target, folder, extconf, args, rust:, shared:, what:)
+        end
+        env = env.merge("FLEDGE_SHARED" => (shared ? "1" : nil))
         make(env, reports, folder, gem, target, what:, shared:)
         describe(reports, folder, init, gem, target, env, shared:)
       end
@@ -97,6 +101,36 @@ module Fledge
         raise Error, "#{gem}'s extconf.rb made no #{File.basename(library)} for #{target.name}" unless File.file?(library)
 
         FfiLibrary.new(gem: gem.name, file: "#{report.fetch('feature')}#{File.extname(library)}", path: library, links: [])
+      end
+
+      # The shim's report in +folder+.
+      private def report_path(folder)
+        File.join(folder, "fledge-report.json")
+      end
+
+      # Runs the +extconf+ in +folder+ for +target+ with +env+ and the
+      # gem's build options +args+, through SHIM and, for a Rust
+      # extension (+rust+), Rust::SHIM, as a file with +shared+, and
+      # returns the shim's reports of it, written afresh.
+      private def configure(env, target, folder, extconf, args, rust:, shared:, what:)
+        env = env.merge("FLEDGE_SHARED" => (shared ? "1" : nil))
+        FileUtils.rm_f(report_path(folder))
+        includes = [MobileExtensions.rbconfig_folder(target, @work), *@load_path].flat_map { |path| ["-I", path] }
+        shims = rust ? [write("fledge_mobile_mkmf.rb", SHIM), write("fledge_mobile_rb_sys.rb", Rust::SHIM)] : [write("fledge_mobile_mkmf.rb", SHIM)]
+        @run.call(env, @ruby, "--disable-gems", *includes, *shims.flat_map { |shim| ["-r", shim] }, extconf, *args, chdir: folder, what:)
+        JSON.parse(File.read(report_path(folder)))
+      end
+
+      # Whether the one C extension of +reports+, configured in +folder+,
+      # links a static library from outside +within+
+      # (Linking.foreign_archives), by what its Makefile, read with +env+,
+      # would link.
+      private def foreign?(reports, env, folder, within)
+        report = reports.first
+        return false if reports.size != 1 || report["rust"]
+
+        flags = Linking.link_flags("#{report.fetch('libs')} #{Linking.local_libs(env, folder)}", dir: folder)
+        !Linking.foreign_archives(flags, within:).empty?
       end
 
       # Runs the Makefile the extconf.rb in +folder+ wrote: <tt>make

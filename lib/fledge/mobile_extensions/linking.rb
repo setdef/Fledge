@@ -172,6 +172,45 @@ module Fledge
         TargetBuild.new(target:, archives: archives.uniq, flags: flags.uniq, cxx: reports.any?(&:cxx), libraries:, ffi_libraries:)
       end
 
+      # The static libraries +flags+ link from outside +within+, the gem's
+      # folder the build unpacked: each <tt>.a</tt> named by its path, and
+      # each <tt>-lNAME</tt> found as <tt>libNAME.a</tt> in a <tt>-L</tt>
+      # folder that holds no dynamic library or stub of the name, which
+      # Apple's linker would take first. A library under +within+, by
+      # the path given or by its real path, is the build's own, made for
+      # this target alone, as the ffi gem's libffi is; one outside it is
+      # another's, such as the libSDL3.a sdl_demo's build options name,
+      # which an app's host may call too.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   Fledge::MobileExtensions::Linking.foreign_archives(["/sdl/lib/libSDL3.a", "/work/gem/ext/libown.a"], within: "/work/gem")
+      #   # => ["/sdl/lib/libSDL3.a"]
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def self.foreign_archives(flags, within:)
+        inside = [within, File.realpath(within)].map { |folder| "#{folder}/" }
+        folders = flags.filter_map { |flag| flag.delete_prefix("-L") if flag.start_with?("-L") }
+        named = flags.grep(/\A-l./).filter_map { |flag| archive(flag.delete_prefix("-l"), folders) }
+        (flags.grep(/\.a\z/) + named).uniq.reject { |path| inside.any? { |prefix| path.start_with?(prefix) } }
+      end
+
+      # The static library <tt>-lNAME</tt> links from +folders+, if the
+      # library Apple's linker finds for it is one: in the first folder
+      # that holds the name, a stub or a dynamic library before an archive.
+      private_class_method def self.archive(name, folders)
+        found = folders.lazy.filter_map do |folder|
+          %w[tbd dylib a].map { |ext| File.join(folder, "lib#{name}.#{ext}") }.find { |path| File.file?(path) }
+        end.first
+        found if found&.end_with?(".a")
+      end
+
       # The shared libraries +flags+ link from the folders they name, each
       # <tt>-lNAME</tt> found as <tt>libNAME.so</tt> in a <tt>-L</tt> folder,
       # such as SDL3's <tt>libSDL3.so</tt>. An Android app loads native

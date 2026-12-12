@@ -11,7 +11,13 @@ module Fledge
 
       def initialize: (ruby: String, work: String, load_path: Array[String], environment: Hash[String, String?], run: RakeBuild::_Run) -> void
 
-      def call: (Target target, locked_gem gem, String folder, String extconf, Array[String] args, Integer number, rust: bool, ?shared: bool) -> (Report | Library)
+      def call: (Target target, locked_gem gem, String folder, String extconf, Array[String] args, Integer number, rust: bool, ?shared: bool, ?within: String?) -> (Report | Library)
+
+      private def report_path: (String folder) -> String
+
+      private def configure: (Hash[String, String?] env, Target target, String folder, String extconf, Array[String] args, rust: bool, shared: bool, what: String) -> Array[Hash[String, String]]
+
+      private def foreign?: (Array[Hash[String, String]] reports, Hash[String, String?] env, String folder, String within) -> bool
 
       private def make: (Hash[String, String?] env, Array[Hash[String, String]] reports, String folder, locked_gem gem, Target target, what: String, shared: bool) -> void
 

@@ -15,6 +15,10 @@ module Fledge
 
       def self.target_build: (Target target, Array[Report] reports, libraries: Array[Library], ?ffi_libraries: Array[FfiLibrary]) -> TargetBuild
 
+      def self.foreign_archives: (Array[String] flags, within: String) -> Array[String]
+
+      private def self.archive: (String name, Array[String] folders) -> String?
+
       def self.shared_libraries: (Array[String] flags) -> Array[String]
 
       def self.carry_shared_libraries: (Array[String] flags, into: String) -> Array[String]

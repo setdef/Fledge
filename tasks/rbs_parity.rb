@@ -260,9 +260,6 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the kdl gem with the first fledge.kdl it reads, and
   # sig/shims/kdl.rbs declares it, so it loads here too.
   require "kdl"
-  # Fledge loads the patchelf gem when a build first rewrites a file, and
-  # sig/shims/patchelf.rbs declares it, so it loads here too.
-  require "patchelf"
   options[:lib].each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) }
   options[:lib].each do |dir|
     Dir.glob("**/*.rb", base: dir).sort.each { |file| require File.expand_path(file, dir) }

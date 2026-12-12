@@ -14,8 +14,6 @@ When `Gemfile.lock` locks a gem as source (its platform is `ruby`), fledge compi
 
 On Windows, fledge uses the MSYS2 that `bundle install` uses with your Ruby: the folder in the environment variable `MSYS2_PATH`, or else the MSYS2 in or beside your Ruby's folder, where RubyInstaller puts it, or else another on the computer, such as `C:\msys64`.
 
-On Linux, a compiled file's RUNPATH (or RPATH) lists the folders where the loader looks first for the libraries the file needs, and Ruby's build tools put the runtime's library folder in it, a folder of the computer that builds. fledge takes every folder that isn't relative to the file out of the list, and keeps those that start with `$ORIGIN`. A file left with none lists `$ORIGIN`, its own folder.
-
 When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops.
 
 > [!WARNING]

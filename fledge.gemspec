@@ -43,9 +43,6 @@ Gem::Specification.new do |spec|
   # Reads fledge.kdl, which is KDL 2 (Fledge::Config::Document), through the
   # gem's public interface: KDL.parse alone.
   spec.add_dependency "kdl", "~> 2.2"
-  # Edits the RUNPATH of an ELF file a gem's build wrote, in pure Ruby
-  # (Fledge::NativeBuild::RunPaths).
-  spec.add_dependency "patchelf", "~> 1.7"
 
   spec.bindir = "exe"
   spec.executables = ["fledge"]

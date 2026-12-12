@@ -62,6 +62,7 @@ It links musl statically, so it builds in Alpine. The glibc image has no musl, s
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
 - **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `FLEDGE_COMMIT` (`LicenseAudit.commit`).
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
+
 ## What this part doesn't do
 
 - Build a runtime during `fledge build`. Developers never compile Ruby.

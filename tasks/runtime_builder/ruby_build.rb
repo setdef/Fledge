@@ -17,9 +17,9 @@ class RuntimeBuilder
   # built from their pins and linked statically into the extensions that
   # use them, with Mozilla's CA certificates as libexec/cert.pem, found
   # as rv-ruby's Ruby finds them (Certificates) or as the computer's own
-  # programs do (SystemCertificates). RubyArchive builds the Ruby of
-  # the macOS and glibc Linux runtimes with it, which Fledge also
-  # publishes for developers. On Windows it
+  # programs do (SystemCertificates). The musl recipe builds its Ruby
+  # with it, and RubyArchive the Ruby of the macOS and glibc Linux
+  # runtimes, which Fledge also publishes for developers. On Windows it
   # builds Ruby's DLL instead (Shared), in an MSYS2 of the build's own
   # (Msys2).
   #

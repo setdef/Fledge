@@ -174,17 +174,18 @@ on_host() {
 }
 
 # appimage_runtime ROOT CACHE RUBIES: AppImage's runtime links musl
-# statically, and this image has no musl, so it is built first in
-# Alpine (runtime/sources.yml's images.alpine-ruby), into the checkout,
-# and FLEDGE_APPIMAGE_RUNTIME names it for the build in this image,
-# which puts it in tools/. The file is removed first, so that a failed
-# build leaves none an earlier commit made.
+# statically, and this image has no musl, so it is built first in the
+# Alpine image the musl runtimes build in (runtime/sources.yml's
+# images.alpine-ruby), into the checkout, and FLEDGE_APPIMAGE_RUNTIME
+# names it for the build in this image, which puts it in tools/. The
+# file is removed first, so that a failed build leaves none an earlier
+# commit made.
 appimage_runtime() {
   local root=$1 cache=$2 rubies=$3 image built=tmp/appimage-runtime/runtime-$machine
   image=$(pin images alpine-ruby image)
   rm -f "$root/$built"
   set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
-    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $platform $built"
+    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $built"
   if command -v docker >/dev/null; then
     docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge -e XDG_CACHE_HOME=/cache \
       -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"

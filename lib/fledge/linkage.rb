@@ -51,7 +51,10 @@ module Fledge
   #++
   class Linkage
     # By system (Fledge::Platform#libraries), the patterns of the
-    # libraries it provides, which an app need not ship. On Linux, the
+    # libraries it provides, which an app need not ship. On musl Linux,
+    # those PEP 656 lets a musllinux_1_2 wheel assume, auditwheel 6.8.2's
+    # <tt>musllinux-policy.json</tt>: musl's C library, by its own name
+    # and Alpine's, and zlib. On Linux, the
     # libraries PEP 600 lets a manylinux_2_28 wheel assume of every
     # distribution with glibc 2.28, Fledge's floor (Platform::GLIBC_MINIMUM):
     # auditwheel 6.4.2's <tt>manylinux-policy.json</tt>,
@@ -77,6 +80,7 @@ module Fledge
         /\A(?:libGL\.so\.1|libICE\.so\.6|libSM\.so\.6|libX11\.so\.6|libXext\.so\.6|libXrender\.so\.1|libanl\.so\.1|libatomic\.so\.1|libc\.so\.6|libdl\.so\.2|libexpat\.so\.1|libgcc_s\.so\.1|libglib-2\.0\.so\.0|libgobject-2\.0\.so\.0|libgthread-2\.0\.so\.0|libm\.so\.6|libnsl\.so\.1|libpthread\.so\.0|libresolv\.so\.2|librt\.so\.1|libstdc\+\+\.so\.6|libutil\.so\.1|libz\.so\.1)\z/,
         /\Ald-linux[-\w.]*\.so\.\d\z/,
       ],
+      "linux-musl" => [/\A(?:libc\.so|libc\.musl-(?:x86_64|aarch64)\.so\.1|libz\.so\.1)\z/, /\Ald-musl-(?:x86_64|aarch64)\.so\.1\z/],
       "android" => [
         /\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\+\+|libsync|libvulkan|libz)\.so\z/,
       ],
@@ -84,6 +88,17 @@ module Fledge
       "windows" => [/\Aapi-ms-win-[a-z0-9-]+\.dll\z/i, /\Acombase\.dll\z/i],
       "windows-arm64" => [/\Aapi-ms-win-[a-z0-9-]+\.dll\z/i, /\Acombase\.dll\z/i],
     }.freeze
+
+    # The libraries of glibc itself among those SYSTEM_LIBRARIES lets
+    # every glibc Linux provide: the C library, the libraries glibc
+    # ships beside it, and its dynamic loader. musl
+    # Linux has none of them (musl's own C library is +libc.so+, or
+    # Alpine's <tt>libc.musl-ARCH.so.1</tt>), so a file that needs one
+    # was built for glibc, as a gem for plain <tt>x86_64-linux</tt> often
+    # is, which RubyGems 4.1.0.beta2 installs on musl when nothing more
+    # fitting is published (Gem::Platform#=== in its
+    # <tt>rubygems/platform.rb</tt>, lines 216 and 217).
+    GLIBC = /\A(?:libanl\.so\.1|libc\.so\.6|libdl\.so\.2|libm\.so\.6|libnsl\.so\.1|libpthread\.so\.0|libresolv\.so\.2|librt\.so\.1|libutil\.so\.1|ld-linux[-\w.]*\.so\.\d)\z/
 
     # The file that holds SYSTEM_DLLS.
     WINDOWS_DLLS = File.join(File.dirname(__FILE__), "linkage", "windows.yml")
@@ -116,7 +131,7 @@ module Fledge
 
     # The format each operating system's loader loads.
     FORMATS = {
-      "linux" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
+      "linux" => :elf, "linux-musl" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
     }.freeze
 
     # A library a file names that the gem carries, for a refusal: the
@@ -226,6 +241,9 @@ module Fledge
       loaded = binaries.values.filter_map(&:soname)
       binaries.flat_map do |path, binary|
         next [] if binary.needed.any? { |library| library.match?(RUBY_DLL) && !shipped.include?(library.downcase) }
+
+        glibc = glibc_need(binary)
+        next [built_for_glibc(label, path, glibc)] if glibc
 
         refusals = binary.needed.reject { |library| system?(library) }.filter_map do |library|
           if !shipped.include?(File.basename(library).downcase)
@@ -355,9 +373,10 @@ module Fledge
     # Whether +library+, which no file of the gem is named, is a name
     # one of the gem's libraries gives itself (+loaded+, each one's
     # Binary#soname), by which the loader gives the need that library
-    # once the gem has loaded it by its path: glibc's, on +linux+, for any
-    # name equal to a loaded library's SONAME (_dl_map_object in glibc
-    # 2.39's <tt>elf/dl-load.c</tt>, lines 1959 to 1985), dyld's for an
+    # once the gem has loaded it by its path: glibc's, on +linux+ (not
+    # musl's, whose source was not read for it), for any name equal to a
+    # loaded library's SONAME (_dl_map_object in glibc 2.39's
+    # <tt>elf/dl-load.c</tt>, lines 1959 to 1985), dyld's for an
     # <tt>@rpath/</tt> name equal to a loaded image's install name, before
     # it searches a run path (Loader::getLoader in dyld-1378's
     # <tt>Loader.cpp</tt>, lines 797 to 808). Whether the gem loads it
@@ -428,6 +447,29 @@ module Fledge
           "#{them} from this computer."
       else "#{problem}."
       end
+    end
+
+    # On musl Linux, the first library of GLIBC that +binary+ needs and
+    # the project did not list as the distribution's, or +nil+.
+    private def glibc_need(binary)
+      return unless @os == "linux-musl"
+
+      binary.needed.find { |library| library.match?(GLIBC) && !@declared.include?(library) }
+    end
+
+    # Why the file at +path+, which needs +library+ of glibc, would not
+    # load on musl Linux: once for the file, since what else it needs is
+    # no matter while it was built for glibc, and with advice a
+    # developer on musl can follow, which listing the library under
+    # <tt>linux { system-libraries }</tt> is not. Bundler's
+    # +force_ruby_platform+ is its Gemfile option for installing a gem
+    # from its source in place of a build for a platform
+    # (<tt>bundler/man/gemfile.5.ronn</tt> in Bundler 4.0.20, lines 261
+    # to 263).
+    private def built_for_glibc(label, path, library)
+      "#{label}'s #{path} needs #{library}, of glibc, so it was built for Linux with glibc, and could not load on Linux with " \
+        "musl, which has no glibc. Use a build of the gem for musl Linux, or, if the gem's source compiles here, have Bundler " \
+        "install the gem from its source, with force_ruby_platform: true on its line in the Gemfile."
     end
 
     # Why the file at +path+ would not load +libraries+ on an Android

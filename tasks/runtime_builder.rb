@@ -64,10 +64,9 @@ require_relative "../lib/fledge/version"
 # as ruby tasks/runtime_builder.rb [PLATFORM [copyleft]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
-# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime
-# PLATFORM FILE builds AppImage's runtime into FILE, in Alpine (AppImageRuntime),
-# for .github/scripts/glibc-runtime.sh to give PLATFORM's glibc Linux runtime.
-# Alpine is not a platform of Fledge's, so PLATFORM is named, not read from the computer.
+# (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime FILE
+# builds AppImage's runtime into FILE, in Alpine (AppImageRuntime), for
+# .github/scripts/glibc-runtime.sh to give a glibc Linux runtime.
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
 
@@ -126,12 +125,12 @@ class RuntimeBuilder
   # +name+: its default runtime, and on glibc Linux its copyleft runtime
   # too, which travels in the same artifact of a CI run, since the two
   # have the same inputs. Only a glibc Linux build unpacks the Ruby an
-  # earlier build kept (BuiltRuby); a Windows build compiles its Ruby
-  # each time, and CI compiles no platform's Ruby twice for two runtimes
-  # whose Rubies are the same (#270).
+  # earlier build kept (BuiltRuby); a musl Linux or Windows build compiles
+  # its Ruby each time, and CI compiles no platform's Ruby twice for two
+  # runtimes whose Rubies are the same (#270).
   def self.released(name)
     platform = platform(name)
-    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux"
+    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux" && !platform.musl?
     [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
   end
 
@@ -240,15 +239,6 @@ class RuntimeBuilder
   # not build apps for yet. Raises Fledge::UsageError for any other name.
   def self.platform(name)
     Mobile::PLATFORMS.fetch(name) { Fledge::Platform.find(name) }
-  end
-
-  # A builder for AppImage's runtime for the platform named +name+. That
-  # runtime builds in Alpine Linux, whose platform (musl) is not one
-  # Fledge has a runtime for, so the builder is given the platform and
-  # never asks the computer for it.
-  def self.appimage_runtime_builder(name)
-    platform = platform(name)
-    new(platform:, host: platform)
   end
 
   # Whether this is a mobile runtime (ADR 099).
@@ -477,6 +467,8 @@ class RuntimeBuilder
       (platform.name == "ios") ? IOS : Android
     elsif platform.windows?
       Windows
+    elsif platform.musl?
+      Musl
     elsif platform.name.end_with?("-darwin")
       Darwin
     else
@@ -507,6 +499,7 @@ require_relative "runtime_builder/linux"
 require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
+require_relative "runtime_builder/musl"
 require_relative "runtime_builder/msys2"
 require_relative "runtime_builder/windows_ruby"
 require_relative "runtime_builder/windows"
@@ -523,9 +516,8 @@ if $PROGRAM_NAME == __FILE__
     exit
   end
   if ARGV.first == "appimage-runtime"
-    _, name, file = ARGV
-    abort "usage: ruby tasks/runtime_builder.rb appimage-runtime PLATFORM FILE" unless file
-    builder = RuntimeBuilder.appimage_runtime_builder(name)
+    file = ARGV[1] or abort "usage: ruby tasks/runtime_builder.rb appimage-runtime FILE"
+    builder = RuntimeBuilder.new
     puts RuntimeBuilder::AppImageRuntime.new(builder:, build_dir: File.join(builder.build_dir, "appimage-runtime")).call(File.expand_path(file))
     exit
   end

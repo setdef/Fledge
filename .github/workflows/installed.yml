@@ -410,6 +410,107 @@ jobs:
           -Probe "$env:RUNNER_TEMP/dist/Parity-x64-mingw-ucrt.zip" -Platform x64-mingw-ucrt
           -Expected (Get-Content -LiteralPath "$env:RUNNER_TEMP/my_cool_app.expected" -Raw).TrimEnd()
 
+  # musl Linux from the tag: in Alpine with Ruby, as a developer
+  # on Alpine installs Fledge, with Bundler, from the tag, fledge build
+  # downloads the musl runtime from the release, checked against the
+  # release's SHA256SUMS, and builds hello and my_cool_app; then a bare Alpine with
+  # no Ruby runs each.
+  installed-musl:
+    name: Install, build, and deliver (${{ matrix.platform }})
+    needs: tag
+    if: ${{ needs.tag.outputs.run == 'true' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: x86_64-linux-musl
+          - os: ubuntu-24.04-arm
+            platform: aarch64-linux-musl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit || needs.tag.outputs.tag }}
+          sparse-checkout: |
+            examples/hello
+            test/fixtures/my_cool_app
+            test/fixtures/parity
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: checks
+          sparse-checkout: |
+            .github/scripts
+            runtime/sources.yml
+          sparse-checkout-cone-mode: false
+
+      # The images of the workflow's own commit, as its scripts are.
+      - name: Read the pinned images
+        run: checks/.github/scripts/pinned-images.sh env checks/runtime/sources.yml >> "$GITHUB_ENV"
+
+      - name: Install Fledge from the tag in Alpine, and build hello, the parity probe, and my_cool_app
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          COMMIT: ${{ inputs.commit }}
+          PLATFORM: ${{ matrix.platform }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh is here, not in the container, which is told the version.
+          BUNDLER=$(checks/.github/scripts/runtime-bundler.sh "$TAG" "$PLATFORM")
+          export BUNDLER
+          cat > "$RUNNER_TEMP/install.sh" <<'SH'
+          set -eu
+          /checks/.github/scripts/alpine-packages.sh apps
+          # The checkout is the runner's, and git, which fledge build asks what
+          # it ignores there, refuses another user's repository.
+          git config --global --add safe.directory /work
+          bundler=$BUNDLER
+          gem install bundler -v "$bundler"
+          mkdir -p /project
+          for folder in /work/examples/hello /project; do
+            cat > "$folder/Gemfile" <<GEMFILE
+          source "https://rubygems.org"
+          gem "fledge", github: "setdef/Fledge", tag: "$TAG"
+          GEMFILE
+            [ -z "$COMMIT" ] || { sed "s|tag: \"$TAG\"|ref: \"$COMMIT\"|" "$folder/Gemfile" > "$folder/Gemfile.commit" && mv "$folder/Gemfile.commit" "$folder/Gemfile"; }
+            cd "$folder"
+            bundle "_${bundler}_" install
+            version=$(bundle exec fledge --version)
+            [ "$version" = "fledge ${TAG#v}" ] || { echo "bundle exec fledge --version printed '$version' in $folder, not 'fledge ${TAG#v}'"; exit 1; }
+          done
+          export XDG_CACHE_HOME=/tmp/cache
+          cd /work/examples/hello
+          bundle exec fledge build -o /work/dist 2>> /tmp/build.err || {
+            cat /tmp/build.err
+            echo "fledge build refused examples/hello, whose Gemfile takes Fledge from $TAG as README.md's Installation says"
+            exit 1
+          }
+          cd /project
+          for app in test/fixtures/parity test/fixtures/my_cool_app; do
+            bundle exec fledge build -o /work/dist "/work/$app" 2>> /tmp/build.err || { cat /tmp/build.err; echo "fledge build, run from a Gemfile of Fledge's own, refused $app"; exit 1; }
+          done
+          cat /tmp/build.err
+          grep -F "${FLEDGE_RUNTIME_MIRROR:-https://github.com/setdef/Fledge/releases/download}/$TAG" /tmp/build.err
+          cd /work/test/fixtures/my_cool_app && bundle install && bundle exec ruby exe/my_cool_app > /work/dist/my_cool_app.expected
+          SH
+          network=()
+          [ -z "${FLEDGE_RUNTIME_MIRROR:-}" ] || network=(--network host)
+          docker run --rm "${network[@]}" -v "$GITHUB_WORKSPACE:/work" -v "$GITHUB_WORKSPACE/checks:/checks" -v "$RUNNER_TEMP:/scripts" \
+            -e TAG -e COMMIT -e BUNDLER -e FLEDGE_RUNTIME_MIRROR "$ALPINE_RUBY" sh /scripts/install.sh
+
+      - name: Run hello and my_cool_app on Alpine with no Ruby installed
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work -e PLATFORM "$ALPINE" sh -c '
+          checks/.github/scripts/deliver.sh "dist/Hello-$PLATFORM.tar.gz" "dist/Parity-$PLATFORM.tar.gz" "Hello from Ruby 4.1.0 on $PLATFORM" --no-ruby-installed &&
+          checks/.github/scripts/deliver.sh "dist/MyCoolApp-$PLATFORM.tar.gz" "dist/Parity-$PLATFORM.tar.gz" "$(cat dist/my_cool_app.expected)" --no-ruby-installed'
+
   # A phone's project from the tag: fledge ios project on a Mac and
   # fledge android project on Linux, installed from the tag with Bundler,
   # download that version's mobile runtime from the release, checked
@@ -881,11 +982,107 @@ jobs:
           -Probe "$env:RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.zip" -Platform ${{ matrix.platform }}
           -Expected "Hello from Ruby 4.1.0 on ${{ matrix.platform }}"
 
+  installed-gem-musl:
+    name: Install the built gem, build, and deliver (${{ matrix.platform }})
+    needs: [tag, gem]
+    if: ${{ needs.tag.outputs.run == 'true' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: x86_64-linux-musl
+          - os: ubuntu-24.04-arm
+            platform: aarch64-linux-musl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit || needs.tag.outputs.tag }}
+          sparse-checkout: |
+            examples/hello
+            test/fixtures/windowed_app
+            test/fixtures/parity
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: checks
+          sparse-checkout: |
+            .github/scripts
+            runtime/sources.yml
+          sparse-checkout-cone-mode: false
+
+      # The images of the workflow's own commit, as its scripts are.
+      - name: Read the pinned images
+        run: checks/.github/scripts/pinned-images.sh env checks/runtime/sources.yml >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fledge-gem
+          path: gem
+
+      - name: Install the built gem in Alpine, and build hello, the parity probe, and windowed_app
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          cat > "$RUNNER_TEMP/install.sh" <<'SH'
+          set -eu
+          /checks/.github/scripts/alpine-packages.sh apps
+          # The checkout is the runner's, and git, which fledge build asks what
+          # it ignores there, refuses another user's repository.
+          git config --global --add safe.directory /work
+          gem install --no-document /work/gem/fledge.gem
+          mkdir -p /project
+          printf 'source "https://rubygems.org"\ngem "fledge", "%s"\n' "${TAG#v}" > /project/Gemfile
+          cd /project
+          bundle install --local
+          bundle exec fledge --version
+          fledge --version
+          export XDG_CACHE_HOME=/tmp/cache
+          fledge build -o /work/dist /work/examples/hello 2>> /tmp/build.err
+          for app in test/fixtures/parity test/fixtures/windowed_app; do
+            bundle exec fledge build -o /work/dist "/work/$app" 2>> /tmp/build.err
+          done
+          cat /tmp/build.err
+          grep -F "${FLEDGE_RUNTIME_MIRROR:-https://github.com/setdef/Fledge/releases/download}/$TAG" /tmp/build.err
+          mkdir -p /tmp/player /tmp/game
+          printf 'puts "player"\n' > /tmp/player/main.rb
+          printf 'name Player\nbuild-tools #true\n' > /tmp/player/fledge.kdl
+          printf 'puts "game"\n' > /tmp/game/main.rb
+          printf 'name Game\n' > /tmp/game/fledge.kdl
+          bundle exec fledge build -o /tmp/from /tmp/player
+          XDG_CACHE_HOME=/tmp/empty FLEDGE_RUNTIME_MIRROR=http://127.0.0.1:9 \
+            bundle exec fledge build --from "/tmp/from/Player-$PLATFORM" -o /tmp/from /tmp/game
+          [ "$("/tmp/from/Game-$PLATFORM/Game")" = game ]
+          SH
+          network=()
+          [ -z "${FLEDGE_RUNTIME_MIRROR:-}" ] || network=(--network host)
+          docker run --rm "${network[@]}" -v "$GITHUB_WORKSPACE:/work" -v "$GITHUB_WORKSPACE/checks:/checks" -v "$RUNNER_TEMP:/scripts" \
+            -e TAG -e PLATFORM -e FLEDGE_RUNTIME_MIRROR "$ALPINE_RUBY" sh /scripts/install.sh
+
+      - name: Run hello and windowed_app on Alpine with no Ruby installed
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          cat > "$RUNNER_TEMP/deliver.sh" <<'SH'
+          set -eu
+          checks/.github/scripts/alpine-packages.sh deliver
+          checks/.github/scripts/deliver.sh "dist/Hello-$PLATFORM.tar.gz" "dist/Parity-$PLATFORM.tar.gz" "Hello from Ruby 4.1.0 on $PLATFORM" --no-ruby-installed
+          checks/.github/scripts/deliver-windowed.sh "dist/Hello Window-$PLATFORM.tar.gz"
+          checks/.github/scripts/deliver-appimage.sh "dist/Hello Window-$PLATFORM.AppImage" extract
+          SH
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -v "$RUNNER_TEMP:/scripts" -w /work -e PLATFORM "$ALPINE" sh /scripts/deliver.sh
+
   # Says that every check of the tag passed, by its name, which a later
   # scheduled run looks for (the tag job, above).
   passed:
     name: Installed ${{ needs.tag.outputs.tag }}
-    needs: [tag, package-managers, sums, installed, installed-mobile, gem, installed-gem]
+    needs: [tag, package-managers, sums, installed, installed-musl, installed-mobile, gem, installed-gem, installed-gem-musl]
     if: ${{ needs.tag.outputs.run == 'true' && !inputs.commit }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -36,13 +36,14 @@ class InstallersTest < Minitest::Test
   end
 
   # A .deb needs dpkg-deb, which not every Linux computer has, so it is
-  # asked for; a list that asks for it builds none on a Mac, as it builds
-  # no setup program there.
-  def test_a_deb_is_asked_for_and_is_for_linux
+  # asked for; and it is for glibc Linux, so a list that asks for it
+  # builds none on musl, as it builds no setup program on a Mac.
+  def test_a_deb_is_asked_for_and_is_for_glibc_linux
     Dir.mktmpdir do |dir|
       chosen = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers dmg nsis appimage deb\n")
+      musl = Fledge::Platform.find("x86_64-linux-musl")
 
-      assert_equal [["dmg"], ["appimage", "deb"], ["nsis"]], [MACOS, LINUX, WINDOWS].map { |platform| Fledge::Installers.formats(chosen, platform) }
+      assert_equal [["dmg"], ["appimage", "deb"], ["nsis"], ["appimage"]], [MACOS, LINUX, WINDOWS, musl].map { |platform| Fledge::Installers.formats(chosen, platform) }
     end
   end
 

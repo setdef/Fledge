@@ -98,28 +98,20 @@ class BuildCommandTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the copyleft fake runtime holds notices"
   end
 
-  # Windows has no copyleft runtime in every release, and a build never
-  # falls back to the default one.
+  # musl Linux and Windows have no copyleft runtime in every release, and
+  # a build never falls back to the default one.
   def test_a_platform_with_no_copyleft_runtime_fails_and_writes_nothing
-    File.write(File.join(@app, "fledge.kdl"), "windows {\n    copyleft-runtime #true\n}\n")
+    { "x86_64-linux-musl" => "linux", "x64-mingw-ucrt" => "windows" }.each do |name, node|
+      File.write(File.join(@app, "fledge.kdl"), "#{node} {\n    copyleft-runtime #true\n}\n")
 
-    out, err, status = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") })
+      out, err, status = build("hello", host: Gem::Platform.new(name), env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") })
 
-    file = Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), copyleft: true)
-    message = "fledge build: The v#{Fledge::VERSION} release's SHA256SUMS lists no #{file}, so Fledge #{Fledge::VERSION} has no copyleft runtime for x64-mingw-ucrt " \
-      "to download, and builds on no other runtime in its place. To build on its default runtime, take copyleft-runtime out of fledge.kdl.\n"
-    assert_equal [1, "", message], [status, out, err]
-    refute_path_exists File.join(@dir, "dist")
-  end
-
-  # musl Linux has no runtime, so a build there says so, as on any other
-  # computer Fledge has no runtime for.
-  def test_a_musl_linux_computer_has_no_runtime
-    _, err, status = build("hello", host: Gem::Platform.new("x86_64-linux-musl"))
-
-    assert_equal 1, status
-    assert_equal "fledge build: Fledge has no runtime for this computer's platform (x86_64-linux-musl). " \
-      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
+      file = Fledge::Runtimes.file_name(Fledge::Platform.find(name), copyleft: true)
+      message = "fledge build: The v#{Fledge::VERSION} release's SHA256SUMS lists no #{file}, so Fledge #{Fledge::VERSION} has no copyleft runtime for #{name} " \
+        "to download, and builds on no other runtime in its place. To build on its default runtime, take copyleft-runtime out of fledge.kdl.\n"
+      assert_equal [1, "", message], [status, out, err]
+      refute_path_exists File.join(@dir, "dist")
+    end
   end
 
   # The runtime carries the newest patch of its Ruby minor, which is
@@ -333,7 +325,7 @@ class BuildCommandTest < Minitest::Test
 
     assert_equal 1, status
     assert_equal "fledge build: Fledge has no runtime for this computer's platform (x86_64-darwin-23). " \
-      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
+      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
   end
 
   def test_a_missing_runtime_is_an_error

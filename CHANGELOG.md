@@ -26,10 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On x86_64 Linux, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.21.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
 
-### Removed
-
-- **Breaking:** musl Linux is no longer a platform. `x86_64-linux-musl` and `aarch64-linux-musl` have no runtime, so `fledge build` on Alpine or another Linux with musl stops with `Fledge has no runtime for this computer's platform`, and releases hold no musl runtime. Build on a Linux with glibc 2.28 or newer instead. Apps built for musl Linux with v0.20.0 or earlier keep running.
-
 ## [0.21.0] - 2026-12-12
 
 ### Added

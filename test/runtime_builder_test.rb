@@ -57,19 +57,20 @@ class RuntimeBuilderTest < Minitest::Test
 
   # Every desktop but x86_64 Linux, which takes Outfit's ruby, builds its
   # Ruby from source, and its pin says so by its build key, so that the
-  # license audit asks for what that build holds.
+  # license audit asks for what that build holds; musl Linux's Ruby has pins
+  # of its own.
   def test_every_platform_names_the_build_of_its_ruby
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
-    assert_equal Fledge::Platform.names.sort, pins.keys.sort
+    assert_equal Fledge::Platform.names.reject { |name| name.end_with?("-musl") }.sort, pins.keys.sort
     pins.each { |name, pin| assert_equal({ "build" => (name == "x86_64-linux") ? "outfit" : "fledge" }, pin, name) }
   end
 
-  # The libraries the Rubies link statically, and Ruby's source, are
-  # pinned together. Ruby's
+  # musl Linux builds its Ruby from source, from pins of its
+  # own: Ruby's source, and what its extensions link statically. Ruby's
   # source is a release of Ruby 4.1, whose revision the license audit looks
   # for in the runtime's programs (runtime/licenses.yml, ruby).
-  def test_the_pins_of_the_sources_a_ruby_builds_from
+  def test_musl_pins_the_sources_its_ruby_builds_from
     pins = builder("x86_64-linux").sources.fetch("musl-ruby")
     ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby" }
     version = pins.dig("ruby", "version")
@@ -87,9 +88,9 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # The Ruby that Fledge's own archives for macOS, glibc Linux, and
-  # Windows are built from is the release the libraries' pins name, so
+  # Windows are built from is the release musl Linux is built from, so
   # one revision of Ruby's source is in every runtime.
-  def test_macos_and_glibc_linux_build_the_release_the_library_pins_name
+  def test_macos_and_glibc_linux_build_the_release_musl_linux_builds
     sources = builder("x86_64-linux").sources
 
     assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("ruby-build", "ruby")
@@ -211,38 +212,39 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "gpl is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime", error.message
   end
 
-  # Linux ships an LGPL library, and Windows NSIS, whose
+  # Linux, musl Linux too, ships an LGPL library, and Windows NSIS, whose
   # license asks for its source, so their releases carry the source; macOS
   # ships neither. The mobile runtimes carry three each
   # (test/mobile_runtime_test.rb).
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 33, assets.size
+    assert_equal 41, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-mingw-ucrt-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-linux-lgpl-sources.tar.gz"
-    refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
+    assert_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-lgpl-sources.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
     %w[x86_64-linux aarch64-linux].each do |name|
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft.tar.gz"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft-lgpl-sources.tar.gz"
     end
+    refute_includes assets, "fledge-runtime-1.2.3-x86_64-linux-musl-copyleft.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-copyleft.tar.gz"
   end
 
   # ADR 111's copyleft runtime of each glibc Linux platform is published
-  # beside its default runtime. Windows' is not: its build compiles Ruby
-  # again, which CI may not do for a runtime whose Ruby is the default's
-  # (#270).
+  # beside its default runtime. musl Linux's and Windows' are not: their
+  # builds compile Ruby again, which CI may not do for a runtime whose
+  # Ruby is the default's (#270).
   def test_a_release_publishes_a_glibc_linux_platforms_copyleft_runtime_beside_its_default
     linux = RuntimeBuilder.released("aarch64-linux")
 
     assert_equal [["aarch64-linux", false], ["aarch64-linux", true]], linux.map { |each| [each.platform.name, each.copyleft?] }
-    %w[x64-mingw-ucrt arm64-darwin ios].each do |name|
+    %w[x86_64-linux-musl x64-mingw-ucrt arm64-darwin ios].each do |name|
       assert_equal [[name, false]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
     end
   end
@@ -754,13 +756,13 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_runtime_built_at_another_version_is_named_for_this_one
     Dir.mktmpdir do |folder|
       old = builder("x86_64-linux").assets(version: "0.17.0").values
-      other = builder("aarch64-linux").assets(version: "0.17.0").values
-      (old + other).each { |name| File.write(File.join(folder, name), name) }
+      musl = builder("x86_64-linux-musl").assets(version: "0.17.0").values
+      (old + musl).each { |name| File.write(File.join(folder, name), name) }
 
       named = builder("x86_64-linux").name_assets(folder, version: "0.18.1")
 
       assert_equal builder("x86_64-linux").assets(version: "0.18.1").values.sort, named.sort
-      assert_equal (named + other).sort, Dir.children(folder).sort
+      assert_equal (named + musl).sort, Dir.children(folder).sort
       assert_equal old.first, File.read(File.join(folder, "fledge-runtime-0.18.1-x86_64-linux.tar.gz"))
       assert_empty builder("x86_64-linux").name_assets(folder, version: "0.18.1")
     end
@@ -832,8 +834,8 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # Pinned commands whose tar writes the lines of Ruby's and OpenSSL's
-  # sources RubyBuild edits, and that stop at Ruby's configure.
-  class UnpackedRuby < Pinned
+  # sources the musl recipe edits, and that stop at Ruby's configure.
+  class UnpackedMusl < Pinned
     Configured = Class.new(StandardError)
 
     def run(*command, chdir: nil, **)
@@ -855,18 +857,34 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # A Ruby is built from its source as Ruby wrote it: Thread#name= on a
-  # thread that has ended crashed Ruby on musl until ruby/ruby
-  # 6fdd452087, which the pinned snapshot of Ruby's master holds, and
-  # RubyBuild edits no line of it.
-  def test_a_ruby_is_built_from_its_source_unedited
+  # The musl runtime's Ruby is built from its source as Ruby wrote it:
+  # Thread#name= on a thread that has ended crashed Ruby on musl until
+  # ruby/ruby 6fdd452087, which the pinned snapshot of Ruby's master
+  # holds, and the recipe edits no line of it.
+  def test_a_musl_ruby_is_built_from_its_source_unedited
     Dir.mktmpdir do |dir|
-      commands = ruby_build_commands
-      build = ruby_build(commands, dir)
+      commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
+      recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
+      commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux-musl") }
 
-      assert_raises(UnpackedRuby::Configured) { build.call }
+      assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
       assert_equal "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n",
         File.read(File.join(dir, "sources", "ruby", "thread.c"))
+    end
+  end
+
+  # A musl runtime keeps the bundled gems its own Ruby's source bundles,
+  # which a later snapshot of Ruby's master may add to, and not
+  # runtime/sources.yml's list of those of the prebuilt Rubies.
+  def test_a_musl_runtime_keeps_the_bundled_gems_of_the_source_it_built
+    Dir.mktmpdir do |dir|
+      gems = File.join(dir, "sources", "ruby", "gems")
+      FileUtils.mkdir_p(gems)
+      File.write(File.join(gems, "bundled_gems"), "# gem-name version-to-bundle repository-url\n" \
+        "minitest 6.1.0 https://github.com/minitest/minitest\nnewer 1.0.0 https://github.com/ruby/newer\n\n")
+      recipe = RuntimeBuilder::Musl.new(builder: builder("x86_64-linux-musl"), build_dir: dir)
+
+      assert_equal %w[minitest newer], recipe.__send__(:bundled_gems)
     end
   end
 
@@ -877,24 +895,15 @@ class RuntimeBuilderTest < Minitest::Test
   # linked that Ruby's libyaml 0.2.5 in place of the pinned one.
   def test_ruby_is_configured_with_only_its_own_libraries_on_pkg_configs_path
     Dir.mktmpdir do |dir|
-      commands = ruby_build_commands
-      build = ruby_build(commands, dir)
+      commands = UnpackedMusl.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
+      recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
+      commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux-musl") }
 
-      assert_raises(UnpackedRuby::Configured) { build.call }
+      assert_raises(UnpackedMusl::Configured) { recipe.__send__(:unpack_ruby) }
       env, configure = commands.ran.last
       assert_equal "./configure", configure
       assert_equal File.join(dir, "deps", "lib", "pkgconfig"), env.fetch("PKG_CONFIG_PATH")
     end
-  end
-
-  private def ruby_build_commands
-    commands = UnpackedRuby.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
-    commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux") }
-    commands
-  end
-
-  private def ruby_build(commands, dir)
-    RuntimeBuilder::RubyBuild.new(builder: commands, build_dir: dir, pins: commands.sources.fetch("musl-ruby"), edits: [], openssl_target: "linux-x86_64")
   end
 
   # A glibc runtime's every ELF file is held to the platform's glibc
@@ -919,6 +928,25 @@ class RuntimeBuilderTest < Minitest::Test
         RuntimeBuilder::GlibcRuntime.above_floor(stage, "2.17", readers: TestReaders.all)
       assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
         RuntimeBuilder::GlibcRuntime.above_floor(stage, "2.34", readers: TestReaders.all)
+    end
+  end
+
+  # gcc's analyzer checks every musl launcher source, warnings as errors,
+  # as it does on glibc Linux, before anything links.
+  def test_a_musl_compile_analyzes_each_source_before_it_links
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "aarch64-linux-musl"))
+      commands = Commands.new
+      recipe = RuntimeBuilder::Musl.new(builder: commands, build_dir: dir)
+      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
+      sources = %w[unix.c scrub.c].map { |file| File.join(RuntimeBuilder::Recipe::LAUNCHER, file) }
+
+      recipe.compile(File.join(dir, "launcher"), sources, "$ORIGIN/lib")
+
+      analyzed = commands.ran.take(2)
+      assert_equal sources, analyzed.map { |command| command[-3] }
+      analyzed.each { |command| assert_equal %w[cc -fanalyzer -Werror -std=gnu11], command.take(4) }
+      assert_includes commands.ran[2], "-O2"
     end
   end
 

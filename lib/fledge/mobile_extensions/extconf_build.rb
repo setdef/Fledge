@@ -59,9 +59,9 @@ module Fledge
       # +target+, with the gem's build options +args+, its Init function
       # renamed <tt>Init_fledge_NUMBER</tt>, or, when its gem depends on
       # rb_sys (+rust+), with Cargo, and returns its Report. With +shared+
-      # it makes the shared object mkmf makes on a desktop instead, its
-      # Init function its own, and returns its Library, whose links the
-      # caller knows.
+      # it makes the shared object mkmf or Cargo makes on a desktop
+      # instead, its Init function its own, and returns its Library, whose
+      # links the caller knows.
       def call(target, gem, folder, extconf, args, number, rust:, shared: false)
         init = "Init_fledge_#{number}"
         report = File.join(folder, "fledge-report.json")
@@ -102,7 +102,9 @@ module Fledge
       # Runs the Makefile the extconf.rb in +folder+ wrote: <tt>make
       # static</tt> for mkmf's, which makes the static archive, or with
       # +shared+ its default goal, the shared object; or for
-      # rb-sys's, the goal that has Cargo make the static library, with the
+      # rb-sys's, the goal that has Cargo make the static library, or with
+      # +shared+ its default goal, which copies the shared library Cargo
+      # makes to the extension's file, with the
       # Makefile's own Cargo arguments, which the shim made from the
       # developer's RB_SYS_EXTRA_CARGO_ARGS where it is set.
       private def make(env, reports, folder, gem, target, what:, shared:)
@@ -110,7 +112,8 @@ module Fledge
 
         triple = target.environment.fetch("CARGO_BUILD_TARGET")
         Rust.check(triple, gem: gem.to_s, env:)
-        @run.call(env.merge("RB_SYS_EXTRA_CARGO_ARGS" => nil), "make", "-f", Rust::MAKEFILE, "SOEXT=a", "fledge-rust", chdir: folder, what:)
+        goal = shared ? [] : ["-f", Rust::MAKEFILE, "SOEXT=a", "fledge-rust"] # : Array[String]
+        @run.call(env.merge("RB_SYS_EXTRA_CARGO_ARGS" => nil), "make", *goal, chdir: folder, what:)
       end
 
       # What one extension's build came to, from the shim's +reports+ and
@@ -119,7 +122,7 @@ module Fledge
         raise Error, "#{gem}'s extconf.rb called create_makefile #{reports.size} times, and Fledge links one extension for each" if reports.size != 1
 
         report = reports.first
-        return describe_rust(report, folder, gem, target) if report["rust"]
+        return describe_rust(report, folder, gem, target, shared:) if report["rust"]
 
         archive = File.join(folder, report.fetch("archive"))
         raise Error, "#{gem}'s extension made no #{File.basename(archive)} for #{target.name}" unless File.file?(archive)
@@ -137,8 +140,17 @@ module Fledge
 
       # What a Rust extension's build in +folder+ came to: the static
       # library Cargo made, which keeps the Init function rb-sys names
-      # after the extension, and the native libraries rustc said it needs.
-      private def describe_rust(report, folder, gem, target)
+      # after the extension, and the native libraries rustc said it needs;
+      # or with +shared+ the Library of the extension's file, which names
+      # the libraries it needs itself.
+      private def describe_rust(report, folder, gem, target, shared:)
+        if shared
+          library = File.join(folder, report.fetch("library"))
+          raise Error, "#{gem}'s Rust extension made no #{File.basename(library)} for #{target.name}" unless File.file?(library)
+
+          return Library.new(gem: gem.name, feature: report.fetch("feature"), path: library, flags: [], links: [])
+        end
+
         named = File.join(folder, Rust::LIBRARY)
         archive = File.expand_path(File.read(named).strip, folder) if File.file?(named)
         raise Error, "#{gem}'s Rust extension made no static library for #{target.name}" unless archive && File.file?(archive)

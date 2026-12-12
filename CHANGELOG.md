@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- On Android, a gem's C or C++ extension that a Rakefile builds ships as a native library of the app's own, `libfledgeext.FEATURE.so`, which Ruby loads from the path in the gem where the build left it, as a desktop's Ruby does, so `$LOADED_FEATURES` holds that path. It had been linked into `libfledgeext.so`, and `$LOADED_FEATURES` held only its feature.
+- On Android, a gem's extension that a Rakefile or Rust (through `rb_sys`) builds ships as a native library of the app's own, `libfledgeext.FEATURE.so`, which Ruby loads from the path where a desktop's Ruby loads it, so `$LOADED_FEATURES` holds that path: for a Rakefile's, the path in the gem where the build left it, and for a Rust extension, its path under the gem's require path. Each had been linked into `libfledgeext.so`, and `$LOADED_FEATURES` held only its feature. A Rust extension for Android now builds as the gem's `Cargo.toml` says, as on a desktop, which for an extension is a `cdylib`.
 
 ## [0.21.0] - 2026-12-12
 

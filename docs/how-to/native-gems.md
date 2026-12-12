@@ -175,7 +175,7 @@ The `sqlite3` gem doesn't compile on Windows on ARM64 (`aarch64-mingw-ucrt`), so
 
 ## Gems on a phone
 
-A phone's app takes every gem's source build. fledge compiles the extensions an `extconf.rb` or a Rakefile builds, including Rust extensions through `rb_sys`, for each phone target, and links them into the app. [Build for iPhone and Android](phones.md) covers it.
+A phone's app takes every gem's source build. fledge compiles the extensions an `extconf.rb` or a Rakefile builds, including Rust extensions through `rb_sys`, for each phone target: on iOS it links them into the app, and on Android each is a native library of the app. [Build for iPhone and Android](phones.md) covers it.
 
 ## What fledge doesn't judge
 

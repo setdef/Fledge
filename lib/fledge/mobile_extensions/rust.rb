@@ -15,13 +15,17 @@ module Fledge
     # exports, which come from the phone runtime's <tt>rbconfig.rb</tt>,
     # with the phone's headers (MobileExtensions::SHIM). bindgen reads those
     # headers for the target, given the target's SDK or sysroot here
-    # (BINDGEN_EXTRA_CLANG_ARGS_TARGET, which bindgen documents). The shim
-    # (SHIM) asks Cargo for a static library, as Tauri builds a Rust
-    # library into an iOS or Android app, and asks rustc which native
+    # (BINDGEN_EXTRA_CLANG_ARGS_TARGET, which bindgen documents). For
+    # iOS, the shim (SHIM) asks Cargo for a static library, as Tauri
+    # builds a Rust library into an iOS app, and asks rustc which native
     # libraries it needs (<tt>--print native-static-libs</tt>), which the
-    # app links with it. The extension keeps its own
-    # <tt>Init_</tt> function, which rb-sys's macro names after the
-    # extension, so two Rust extensions of one name cannot be in one app.
+    # app links with it. For Android, Cargo makes the shared library a
+    # desktop's makes, the crate type the gem's <tt>Cargo.toml</tt> names,
+    # which rustc links with the NDK's compiler, since rb-sys names
+    # RbConfig's +CC+ as the linker (<tt>CargoBuilder#linker_args</tt>,
+    # <tt>lib/rb_sys/cargo_builder.rb</tt> at 0.9.130). The extension
+    # keeps its own <tt>Init_</tt> function, which rb-sys's macro names
+    # after the extension.
     #
     # Use Rust.environment for the target's variables, Rust.check for its
     # standard library, and Rust::SHIM before an <tt>extconf.rb</tt> that
@@ -67,7 +71,18 @@ module Fledge
       # that Cargo makes a static library with the gem's own
       # Cargo arguments (or the developer's, in RB_SYS_EXTRA_CARGO_ARGS,
       # which rb-sys's Makefile takes first), rustc writes the native
-      # libraries it needs, and the report names it as Rust. For iOS it
+      # libraries it needs, and the report names it as Rust. With
+      # +FLEDGE_SHARED+ Cargo makes the shared library instead, linked
+      # against +FLEDGE_LIBRUBYARG+, as SHARED_LINK links an extension mkmf
+      # makes, where rb-sys links one against no Ruby off Windows, and with
+      # +FLEDGE_DLDFLAGS+, the flags of every Android extension built as a
+      # file (Targets::DLDFLAGS). The library's folder goes in rustc's
+      # arguments, which rb-sys's Makefile hands to the shell as words, so
+      # that a folder with a space in its name stays one; the flags go in
+      # rb-sys's extra Rust flags, which its Makefile exports as
+      # +RUSTFLAGS+ after make expands them, as it expands
+      # +FLEDGE_DLDFLAGS+ in mkmf's Makefile, so <tt>$$ORIGIN</tt>
+      # reaches the linker as <tt>$ORIGIN</tt>. For iOS it
       # gives rb-sys's build script Rust's name for the system,
       # <tt>ios</tt> (FLEDGE_RUST_TARGET_OS), where the runtime's
       # <tt>rbconfig.rb</tt> records <tt>darwin</tt>, the system Ruby's
@@ -87,14 +102,20 @@ module Fledge
               block&.call(config)
               raise "Fledge compiles a Rust extension for a phone with cargo rustc, and #{target} asks for cargo build" if config.use_cargo_build
 
-              args = ENV.key?("RB_SYS_EXTRA_CARGO_ARGS") ? ENV.fetch("RB_SYS_EXTRA_CARGO_ARGS").shellsplit : config.extra_cargo_args
-              config.extra_cargo_args = [*args, "--crate-type", "staticlib"]
-              config.extra_rustc_args += ["--print=native-static-libs=#{File.join(Dir.pwd, ENV.fetch('FLEDGE_RUST_NATIVE_LIBS'))}"]
+              link = ->(flags) { flags.shellsplit.flat_map { |flag| ["-C", "link-arg=#{flag}"] } }
+              if ENV.key?("FLEDGE_SHARED")
+                config.extra_rustc_args += link[ENV.fetch("FLEDGE_LIBRUBYARG")]
+                config.extra_rustflags += link[ENV.fetch("FLEDGE_DLDFLAGS", "")]
+              else
+                args = ENV.key?("RB_SYS_EXTRA_CARGO_ARGS") ? ENV.fetch("RB_SYS_EXTRA_CARGO_ARGS").shellsplit : config.extra_cargo_args
+                config.extra_cargo_args = [*args, "--crate-type", "staticlib"]
+                config.extra_rustc_args += ["--print=native-static-libs=#{File.join(Dir.pwd, ENV.fetch('FLEDGE_RUST_NATIVE_LIBS'))}"]
+              end
               config.env = config.env.merge("RBCONFIG_target_os" => ENV.fetch("FLEDGE_RUST_TARGET_OS")) if ENV.key?("FLEDGE_RUST_TARGET_OS")
             end
             File.write(ENV.fetch("FLEDGE_RUST_MAKEFILE"), "include Makefile\nfledge-rust: $(RUSTLIB)\n\t@echo \"$(RUSTLIB)\" > #{ENV.fetch('FLEDGE_RUST_LIBRARY')}\n")
             reports = File.exist?(ENV.fetch("FLEDGE_REPORT")) ? JSON.parse(File.read(ENV.fetch("FLEDGE_REPORT"))) : []
-            reports << { "feature" => target, "rust" => "yes", "dir" => Dir.pwd }
+            reports << { "feature" => target, "rust" => "yes", "dir" => Dir.pwd, "library" => "#{File.basename(target)}.#{RbConfig::CONFIG['DLEXT']}" }
             File.write(ENV.fetch("FLEDGE_REPORT"), JSON.generate(reports))
             result
           end

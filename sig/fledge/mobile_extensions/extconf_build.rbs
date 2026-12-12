@@ -17,7 +17,7 @@ module Fledge
 
       private def describe: (Array[Hash[String, String]] reports, String folder, String init, locked_gem gem, Target target, Hash[String, String?] env, shared: bool) -> (Report | Library)
 
-      private def describe_rust: (Hash[String, String] report, String folder, locked_gem gem, Target target) -> Report
+      private def describe_rust: (Hash[String, String] report, String folder, locked_gem gem, Target target, shared: bool) -> (Report | Library)
 
       def ffi_library: (Target target, locked_gem gem, String folder) -> FfiLibrary
 

@@ -53,10 +53,10 @@ module Fledge
   # (Stub), so that a <tt>require_relative</tt> of the path finds it.
   #
   # Android lets an app load a library its installer extracted, and its
-  # Ruby has dln, so with +files+ a C or C++ extension an
-  # <tt>extconf.rb</tt> builds for Android is the shared object mkmf
-  # makes on a desktop instead (Library), which the app's Ruby loads from
-  # the paths where a desktop has its file.
+  # Ruby has dln, so with +files+ an extension an <tt>extconf.rb</tt> or
+  # a Rakefile builds for Android, in C, C++, or Rust, is the shared
+  # object mkmf or Cargo makes on a desktop instead (Library), which the
+  # app's Ruby loads from the paths where a desktop has its file.
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
@@ -496,9 +496,8 @@ module Fledge
     # [dependencies] The packages of the gems those gems depend on, by
     #                gem (default: none), whose code an extconf.rb may
     #                require, as rb-sys's is.
-    # [files] Whether to build each C or C++ extension an
-    #         <tt>extconf.rb</tt> builds for Android as a file Ruby loads,
-    #         a Library, as on a desktop, rather than to link it in
+    # [files] Whether to build each extension for Android as a file Ruby
+    #         loads, a Library, as on a desktop, rather than to link it in
     #         (default: +false+).
     def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, files: false)
       @platform = platform
@@ -672,14 +671,14 @@ module Fledge
     # path in +package+'s gem unpacked at +root+, builds (ExtconfBuild),
     # with Cargo when the gem depends on rb_sys, and keeps the Stub that
     # stands where a desktop has its file. Returns its Report; or, built
-    # as a file (+files+, for Android, and not Rust), its Library, with
+    # as a file (+files+, for Android), its Library, with
     # the paths where a desktop has its file, and no Stub. On iOS, an
     # archive with no Init function is a library for Ruby's ffi, as
     # sassc's <tt>extconf.rb</tt> builds libsass, and its FfiLibrary is
     # returned instead (#ffi_library).
     private def extconf(target, gem, package, root, extension, args, number)
       rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
-      shared = @files && !target.abi.nil? && !rust
+      shared = @files && !target.abi.nil?
       folder = File.dirname(File.join(root, extension))
       report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared:)
       if report.is_a?(Library)

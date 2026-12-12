@@ -790,26 +790,37 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal({ "ios-arm64" => ["2"], "ios-arm64-simulator" => ["7"] }, platforms, "LC_BUILD_VERSION's platforms: 2 is iOS, 7 its Simulator")
   end
 
-  # The same for each Android ABI: libfledgeext.so defines the Init
-  # function, takes Ruby from the runtime's library, and is for the
-  # ABI's processor.
-  def test_fledge_android_project_links_a_rust_extension_built_for_each_abi
+  # For Android, the Rust extension is the shared library Cargo makes on
+  # a desktop, a native library of the package, linked from the path in
+  # the app's Ruby where a desktop has the file, like an extension mkmf
+  # makes: rustc links it with the NDK's compiler, which rb-sys names as
+  # the linker, for the ABI's processor, against the runtime's Ruby, and
+  # aligned for 16 KB pages; it exports its own Init function, which
+  # Ruby's dln looks up. Nothing is linked into libfledgeext.so, and no
+  # Ruby file stands at the extension's path.
+  def test_fledge_android_project_ships_a_rust_extension_as_a_native_library_linked_from_its_path
     runtimes = real_runtimes("android")
     ndk = android_ndk
     rust_targets("android", %w[aarch64-linux-android x86_64-linux-android])
     project = build_example("android", "rust_phone", runtimes, "RustPhone-android")
 
-    stub = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty", "rusty.rb")
-    assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty", android), File.read(stub), "a require_relative of the extension finds it"
+    refute_path_exists File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty", "rusty.rb")
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = { "arm64-v8a" => "AArch64", "x86_64" => "Advanced Micro Devices X86-64" }.to_h do |abi, machine|
-      library = File.join(project, "src", "main", "jniLibs", abi, "libfledgeext.so")
-      dynamic = Open3.capture2(readelf, "-d", "--dyn-syms", library).first
-      refute_match(/UND\s+Init_rusty/, dynamic, "#{abi}: the extension is linked in")
+      folder = File.join(project, "src", "main", "jniLibs", abi)
+      linked = Open3.capture2(readelf, "--syms", File.join(folder, "libfledgeext.so")).first
+      refute_match(/Init_/, linked, "#{abi}: nothing is linked into libfledgeext.so")
+      dynamic = Open3.capture2(readelf, "-h", "-d", "--dyn-syms", "-lW", File.join(folder, "libfledgeext.rusty.rusty.so")).first
+      assert_match(/\d+ FUNC\s+GLOBAL\s+DEFAULT\s+\d+ Init_rusty$/, dynamic, "#{abi}: dln finds Init_rusty")
       assert_includes dynamic, "Shared library: [libfledgeruby.so]", "#{abi}: Ruby is the runtime's"
-      [abi, Open3.capture2(readelf, "-h", library).first[/Machine:\s+(.+)$/, 1] == machine]
+      alignments = dynamic.lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
+      assert_operator alignments.min, :>=, 16_384, "#{abi}: aligned for 16 KB pages"
+      [abi, dynamic[/Machine:\s+(.+)$/, 1] == machine]
     end
     assert_equal({ "arm64-v8a" => true, "x86_64" => true }, machines)
+    assert_equal "arm64-v8a\tlibfledgeext.rusty.rusty.so\tapp/gems/rusty/lib/rusty/rusty.so\n" \
+      "x86_64\tlibfledgeext.rusty.rusty.so\tapp/gems/rusty/lib/rusty/rusty.so\n",
+      File.readlines(File.join(project, "fledge", "fledge.links")).grep(/\tlibfledgeext\./).join
   end
 
   # fledge android project ships a C and C++ extension as a file: each

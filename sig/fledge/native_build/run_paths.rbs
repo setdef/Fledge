@@ -1,0 +1,17 @@
+module Fledge
+  class NativeBuild
+    module RunPaths
+      OWN_FOLDER: String
+
+      RELATIVE: Regexp
+
+      def self.relative: (Array[Entry] entries) -> Array[Entry]
+
+      private def self.elf?: (Entry entry) -> bool
+
+      private def self.clean: (Entry entry) -> Entry
+
+      private def self.relative_folders: (String? listed) -> String?
+    end
+  end
+end

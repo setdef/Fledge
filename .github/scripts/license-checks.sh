@@ -25,6 +25,12 @@ runtimes=${2:?usage: license-checks.sh PLATFORM RUNTIMES}
 check() {
   name=$1
   work="$RUNNER_TEMP/audit-$name"
+  # The copyleft runtime holds Outfit's opt-in ruby, which the audit takes
+  # as Outfit's only when told which runtime the tree is.
+  case "$name" in
+    *-copyleft) set -- --copyleft ;;
+    *) set -- ;;
+  esac
   rm -rf "$work" "$work-bundle"
   mkdir -p "$work"
   tar -xzf "$runtimes"/fledge-runtime-*-"$name".tar.gz -C "$work"
@@ -44,12 +50,12 @@ check() {
       if [ -e "$tree/notices/sources" ]; then echo "::error::$platform's runtime holds notices/sources/, but ships nothing that asks for its source"; exit 1; fi
       ;;
   esac
-  ruby tasks/license_audit.rb --platform "$platform" --tree "$tree"
+  ruby tasks/license_audit.rb --platform "$platform" "$@" --tree "$tree"
   # The tampering goes into a copy, so that the SBOM check reads the
   # runtime as it was built.
   cp -R "$tree" "$work/tampered"
   extension=$(ruby .github/scripts/plant_gpl.rb "$platform" "$work/tampered")
-  if ruby tasks/license_audit.rb --platform "$platform" --tree "$work/tampered" > "$work/tampered.txt"; then
+  if ruby tasks/license_audit.rb --platform "$platform" "$@" --tree "$work/tampered" > "$work/tampered.txt"; then
     cat "$work/tampered.txt"
     echo "::error::the audit passed $name's runtime with a GPL library and a GPL gem in it"
     exit 1

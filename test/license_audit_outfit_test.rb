@@ -123,6 +123,19 @@ class LicenseAuditOutfitTest < Minitest::Test
     refute_includes section, "libxcrypt"
   end
 
+  # The copyleft runtime holds Outfit's opt-in ruby, whose notices and SBOM
+  # the pin lists apart from the default ruby's, so the command is told
+  # which runtime a tree is.
+  def test_the_command_judges_a_copyleft_runtime_by_the_opt_in_ruby
+    pins = sources
+    pins["outfit"]["platforms"]["x86_64-linux"] = { "optin" => outfit_pin }
+    File.write(@sources, YAML.dump(pins))
+    out = StringIO.new
+    arguments = %w[--platform x86_64-linux --version 0.0.0 --copyleft --tree] << @tree
+
+    assert_equal 0, LicenseAudit::CLI.new(arguments, out:, pins: @sources).call, out.string
+  end
+
   private def audit
     LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources).call
   end

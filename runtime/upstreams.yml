@@ -196,18 +196,12 @@ watched:
   # first; a tag that names none is the same tag pushed again, so its
   # version is the day Docker Hub's record of the tag says it was last
   # pushed. Either way the move takes the new digest from that record.
-  # None ships: what the musl runtimes are built with is pinned by
+  # None ships: what AppImage's runtime is built with is pinned by
   # package (alpine-packages, below), not by image.
   alpine-ruby:
     pins: [images.alpine-ruby]
     page: https://hub.docker.com/v2/namespaces/library/repositories/ruby/tags/4.1.0-preview1-alpine3.24
     pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  alpine:
-    pins: [images.alpine]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/alpine/tags?page_size=100
-    pattern: '"name": ?"(?<version>\d+\.\d+\.\d+)"'
-    line: 2
     ships: false
   debian-trixie-slim:
     pins: [images.debian-trixie-slim]
@@ -293,13 +287,11 @@ watched:
   # none is a build of the pinned version. A branch keeps only each
   # package's newest build, so the one it serves is the next version,
   # older or newer.
-  # The branch is the image's: 3.25 moves with images.alpine, by a person.
-  # Most only build or check; the packages below ship. The musl runtimes
-  # compile in GCC's libgcc and Rust's standard library, and AppImage's
-  # runtime links libgcc, musl-dev's musl, zstd-static's zstd, and
+  # The branch is the image's: 3.25 moves with images.alpine-ruby, by a person.
+  # Most only build or check; the packages below ship. AppImage's runtime
+  # links libgcc, musl-dev's musl, zstd-static's zstd, and
   # mimalloc2-dev's mimalloc. runtime/licenses.yml records each by its
-  # upstream version, which the move rewrites, with the commit Rust's
-  # paths name, from Rust's manifest of the release.
+  # upstream version, which the move rewrites.
   alpine-packages:
     pins: [alpine-packages]
     apk: https://dl-cdn.alpinelinux.org/alpine/v3.24/{repository}/{arch}/APKINDEX.tar.gz
@@ -307,16 +299,10 @@ watched:
     architectures: [x86_64, aarch64]
     ships: false
     packages:
-      gcc: {ships: true, licenses: [gcc-runtime-musl, gcc-runtime-alpine]}
+      gcc: {ships: true, licenses: [gcc-runtime-alpine]}
       musl-dev: {ships: true, licenses: [musl]}
       zstd-static: {ships: true, licenses: [zstd]}
       mimalloc2-dev: {ships: true, licenses: [mimalloc]}
-      rust:
-        ships: true
-        licenses: [rust-std-musl]
-        evidence:
-          url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
-          pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
   # MSYS2's packages, which compile a Windows runtime's Ruby and give it
   # the two DLLs every Windows app ships, libz-1.dll and libffi-8.dll,
   # read from the database of each repository they come from. Each
@@ -434,24 +420,24 @@ watched:
     tag: '\Aopenssl-(?<version>\d+\.\d+\.\d+)\z'
     line: 2
     names: [OpenSSL]
-    licenses: [openssl-fledge, openssl-musl, openssl-mobile, openssl-windows]
+    licenses: [openssl-fledge, openssl-mobile, openssl-windows]
     named: [runtime/mobile/openssl_certificates.c, runtime/openssl/mingwarm64.conf]
   libyaml:
     pins: [mobile.libyaml, musl-ruby.libyaml]
     github: yaml/libyaml
     tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libyaml-mobile, libyaml-musl, libyaml-fledge, libyaml-windows]
+    licenses: [libyaml-mobile, libyaml-fledge, libyaml-windows]
   libffi:
     pins: [mobile.libffi, musl-ruby.libffi]
     github: libffi/libffi
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libffi-mobile, libffi-musl, libffi-fledge, libffi-windows]
+    licenses: [libffi-mobile, libffi-fledge, libffi-windows]
   zlib:
     pins: [musl-ruby.zlib]
     github: madler/zlib
     tag: '\Av(?<version>\d+\.\d+(?:\.\d+)*)\z'
     line: 1
-    licenses: [zlib-musl, zlib-fledge, zlib-windows, zlib-appimage]
+    licenses: [zlib-fledge, zlib-windows, zlib-appimage]
     named: [mise.toml]
   # curl's page of Mozilla's CA certificates, which links every dated
   # extract it has published.

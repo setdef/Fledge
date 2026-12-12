@@ -94,8 +94,8 @@ class RuntimeBuilder
     # prefix's own copy and are stripped themselves, so strip -S, which
     # GNU's strip and Apple's both take for "debug information only",
     # leaves out what nothing reads: most of the file on Linux, where
-    # Ruby's C is compiled with DWARF (165 MB to 20 MB for Fledge's musl
-    # one, at Ruby 4.1.0-preview1), and on macOS the debug map of the Rust in YJIT and
+    # Ruby's C is compiled with DWARF (about 70 MB of an unpacked glibc
+    # Linux app), and on macOS the debug map of the Rust in YJIT and
     # ZJIT, which names object files only the build machine had
     # (13.3 MB to 11.5 MB).
     private def copy_static_libruby(stage)

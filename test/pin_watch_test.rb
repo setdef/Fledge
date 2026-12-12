@@ -743,13 +743,12 @@ class PinWatchTest < Minitest::Test
   # An Alpine package whose code a runtime carries has entries in the
   # license map, which its move rewrites, and its move is news for an
   # app's developer; one that only builds or checks has neither. musl,
-  # zstd, mimalloc, and libgcc are linked into AppImage's runtime, and
-  # libgcc and Rust's standard library into the musl runtimes.
+  # zstd, mimalloc, and libgcc are linked into AppImage's runtime.
   def test_an_alpine_package_ships_when_the_license_map_records_what_it_compiles_in
     sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
     packages = PinWatch.watched({ "alpine-packages" => entry("alpine-packages") }, sources)
 
-    assert_equal(%w[gcc mimalloc2-dev musl-dev rust zstd-static], packages.select { |_, upstream| upstream.fetch("ships", true) }.map { |_, upstream| upstream.fetch("package") }.sort)
+    assert_equal(%w[gcc mimalloc2-dev musl-dev zstd-static], packages.select { |_, upstream| upstream.fetch("ships", true) }.map { |_, upstream| upstream.fetch("package") }.sort)
     packages.each_value do |upstream|
       assert_equal upstream.fetch("ships", true), upstream.key?("licenses"), "alpine-packages.#{upstream.fetch('package')} ships only with entries in the license map"
     end

@@ -8,8 +8,8 @@ require_relative "../../tasks/runtime_builder"
 # rest of the mobile runtimes' parts that need no runtime are
 # test/mobile_runtime_test.rb's.
 class MobileCertificatesTest < Minitest::Test
-  # A phone's Ruby, as a musl runtime's, finds its CA certificates as
-  # rv-ruby's Ruby does: OpenSSL reads them from a variable of rv-ruby's
+  # A phone's Ruby, as a desktop runtime's does, finds its CA
+  # certificates as rv-ruby's Ruby does: OpenSSL reads them from a variable of rv-ruby's
   # name, which openssl.rb sets as openssl loads, to SSL_CERT_FILE or
   # else to libexec/cert.pem beside the Ruby, so ENV holds nothing of the
   # runtime's before require "openssl" and the same after it as under

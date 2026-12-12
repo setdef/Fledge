@@ -28,19 +28,17 @@ class AlpinePackagesScriptTest < Minitest::Test
     end
   end
 
-  def test_every_role_installs_each_package_as_name_tilde_its_upstream_version
-    %w[build appimage apps deliver parity].each do |role|
-      args = asked(role)
+  def test_the_appimage_role_installs_each_package_as_name_tilde_its_upstream_version
+    args = asked("appimage")
 
-      assert_equal %w[add --no-cache], args.first(2)
-      packages = args.drop(2)
-      refute_empty packages, role
-      packages.each do |package|
-        name, upstream = package.split("~", 2)
+    assert_equal %w[add --no-cache], args.first(2)
+    packages = args.drop(2)
+    refute_empty packages
+    packages.each do |package|
+      name, upstream = package.split("~", 2)
 
-        assert upstream, "#{package} in role #{role} has no ~"
-        assert_equal PINS.fetch(name).sub(/-r\d+\z/, ""), upstream, "#{name} in role #{role}"
-      end
+      assert upstream, "#{package} has no ~"
+      assert_equal PINS.fetch(name).sub(/-r\d+\z/, ""), upstream, name
     end
   end
 
@@ -49,12 +47,14 @@ class AlpinePackagesScriptTest < Minitest::Test
       FileUtils.mkdir_p(File.join(dir, ".github/scripts"))
       FileUtils.mkdir_p(File.join(dir, "runtime"))
       FileUtils.cp(SCRIPT, File.join(dir, ".github/scripts/alpine-packages.sh"))
-      File.write(File.join(dir, "runtime/sources.yml"), "alpine-packages:\n  glib: 2.88.4-rc1-r10\n")
+      names = %w[build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev]
+      versions = names.to_h { |name| [name, "1.0-r0"] }.merge("meson" => "1.11.1-rc1-r10")
+      File.write(File.join(dir, "runtime/sources.yml"), { "alpine-packages" => versions }.to_yaml)
       File.write(File.join(dir, "apk"), FAKE_APK.sub("DIR", dir), perm: 0o755)
-      _out, err, status = Open3.capture3({ "PATH" => "#{dir}:#{ENV.fetch('PATH')}" }, "sh", File.join(dir, ".github/scripts/alpine-packages.sh"), "parity")
+      _out, err, status = Open3.capture3({ "PATH" => "#{dir}:#{ENV.fetch('PATH')}" }, "sh", File.join(dir, ".github/scripts/alpine-packages.sh"), "appimage")
 
       assert_predicate status, :success?, err
-      assert_equal "add --no-cache glib~2.88.4-rc1", File.read(File.join(dir, "apk.args")).strip
+      assert_includes File.read(File.join(dir, "apk.args")).split, "meson~1.11.1-rc1"
     end
   end
 end

@@ -9,7 +9,7 @@ require "fileutils"
 
 class RuntimeBuilder
   # The edits a runtime makes to Ruby's own source before it builds it:
-  # the phones' and musl Linux's, and Windows' one (ruby_c_script_name).
+  # the phones', and Windows' one (ruby_c_script_name).
   # Each replaces lines of Ruby's files that it names, and raises when
   # they are not there, so that a new Ruby whose files moved on fails the
   # build at the edit to look at again, rather than building a Ruby that

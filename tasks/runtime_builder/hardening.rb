@@ -20,12 +20,11 @@ class RuntimeBuilder
   # with (Fledge::Binary::Readers), so a change of the build image's
   # compiler cannot drop one unseen.
   #
-  # A protection a platform's C library or object format does not have
-  # is not in its list, and nothing here pretends otherwise: musl has no
-  # fortified calls, Mach-O has no RELRO, no BIND_NOW, and no
-  # stack-flag to make non-executable (a Mach-O stack is not executable
-  # unless a program asks for it), and PE's stack canary is not in a
-  # stripped file to read.
+  # A protection a platform's object format does not have is not in its
+  # list, and nothing here pretends otherwise: Mach-O has no RELRO, no
+  # BIND_NOW, and no stack-flag to make non-executable (a Mach-O stack
+  # is not executable unless a program asks for it), and PE's stack
+  # canary is not in a stripped file to read.
   class Hardening
     # The compiler flags each kind asks for, with what each is for.
     # -fPIE and -fstack-protector-strong: the position-independent code
@@ -39,7 +38,6 @@ class RuntimeBuilder
     # over, so that the definition is Fledge's.
     COMPILE = {
       glibc: %w[-fPIE -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3],
-      musl: %w[-fPIE -fstack-protector-strong],
       darwin: %w[-fPIE -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2],
       darwin_objects: [],
       windows: [],
@@ -54,7 +52,6 @@ class RuntimeBuilder
     # its default.
     LINK = {
       glibc: %w[-pie -Wl,-z,relro,-z,now,-z,noexecstack],
-      musl: %w[-pie -Wl,-z,relro,-z,now,-z,noexecstack],
       darwin: %w[-Wl,-pie],
       darwin_objects: [],
       windows: %w[-Wl,--dynamicbase,--high-entropy-va,--nxcompat],
@@ -64,10 +61,8 @@ class RuntimeBuilder
     # refusal gives them.
     REQUIRED = {
       glibc: %w[PIE RELRO BIND_NOW non-executable\ stack stack\ protector FORTIFY],
-      musl: %w[PIE RELRO BIND_NOW non-executable\ stack stack\ protector],
       darwin: %w[PIE stack\ protector FORTIFY],
       glibc_objects: %w[stack\ protector FORTIFY],
-      musl_objects: %w[stack\ protector],
       darwin_objects: %w[stack\ protector FORTIFY],
       windows: %w[DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT],
     }.freeze
@@ -80,8 +75,8 @@ class RuntimeBuilder
 
     attr_reader :kind
 
-    # +kind+ is :glibc, :musl, :darwin, :windows, or the kind of a Unix
-    # platform's object files, :glibc_objects, :musl_objects, or
+    # +kind+ is :glibc, :darwin, :windows, or the kind of a Unix
+    # platform's object files, :glibc_objects or
     # :darwin_objects (the files a program is linked from, which show
     # whether Fledge's code was compiled with the flags, where the
     # program also holds libruby's, which brings a canary and checked

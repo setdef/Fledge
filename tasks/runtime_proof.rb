@@ -161,9 +161,6 @@ class RuntimeProof
 
       raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
         "it builds on #{hosts.join(', ')} (ruby tasks/runtime_builder.rb #{name}); build it there and name its folder in FLEDGE_RUNTIME_DIR"
-    elsif platform.is_a?(Fledge::Platform) && platform.musl?
-      raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
-        "it builds in CI's Alpine image (ci.yml's Linux legs); name a runtime's folder in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.os == "linux"
       ["bash", ".github/scripts/glibc-runtime.sh", name]
     elsif platform.is_a?(Fledge::Platform)

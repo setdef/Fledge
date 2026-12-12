@@ -60,6 +60,19 @@ class ProcessTreeTest < Minitest::Test
     assert gone?(child)
   end
 
+  def test_a_group_that_another_account_holds_is_not_alive
+    kill = Process.method(:kill)
+    Process.define_singleton_method(:kill) { |*| raise Errno::EPERM }
+    begin
+      refute ProcessTree.alive?(1, windows: false)
+    ensure
+      # Restoring Process.kill redefines the stub, which Ruby warns about under -w.
+      verbose, $VERBOSE = $VERBOSE, nil
+      Process.define_singleton_method(:kill, kill)
+      $VERBOSE = verbose
+    end
+  end
+
   def test_a_command_that_ignores_term_is_killed_after_the_grace
     trap = "Signal.trap('TERM', 'IGNORE')"
     pid = ProcessTree.spawn(RbConfig.ruby, "-e", parent_program(pidfile("parent"), pidfile("child"), trap:))

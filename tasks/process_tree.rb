@@ -67,6 +67,13 @@ module ProcessTree
     true
   rescue Errno::ESRCH
     false
+  rescue Errno::EPERM
+    # kill(2) fails with EPERM when the caller may not signal the group's
+    # members, which are another account's processes. This process started
+    # the command, so a member of its group is its own to signal; once the
+    # command has ended, another account's process holding the group's ID
+    # is not a leftover of the command, and nothing can be done to it.
+    false
   end
 
   # Whether the command of +pid+ and everything it started have ended.

@@ -29,17 +29,13 @@ class RuntimeHardeningIntegrationTest < Minitest::Test
   # out, for the program built without hardening.
   UNHARDENED = {
     glibc: %w[-fno-pie -no-pie -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -Wl,-z,norelro,-z,lazy,-z,execstack],
-    musl: %w[-fno-pie -no-pie -fno-stack-protector -Wl,-z,norelro,-z,lazy,-z,execstack],
     darwin: %w[-fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0],
   }.freeze
 
   def setup
     platform = Fledge::Platform.local
     skip "Windows programs are cross-compiled by the runtime build" if platform.windows?
-    @kind = if platform.musl? then :musl
-    elsif platform.os == "darwin" then :darwin
-    else :glibc
-    end
+    @kind = (platform.os == "darwin") ? :darwin : :glibc
     @readers = Fledge::Binary::Readers.local(platform.os)
     @hardening = RuntimeBuilder::Hardening.new(kind: @kind, readers: @readers)
     @cc = ENV.fetch("CC", (@kind == :darwin) ? "clang" : "cc")
@@ -92,7 +88,6 @@ class RuntimeHardeningIntegrationTest < Minitest::Test
   end
 
   def test_the_build_refuses_an_object_compiled_without_fortify
-    skip "musl has no fortified calls" if @kind == :musl
     Dir.mktmpdir do |dir|
       flags = RuntimeBuilder::Hardening::COMPILE.fetch(@kind).grep_v(/FORTIFY/) + %w[-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0]
       object = object(dir, "no_fortify", flags)
@@ -118,7 +113,7 @@ class RuntimeHardeningIntegrationTest < Minitest::Test
       missing = @hardening.missing(program)
 
       assert_includes missing, "stack protector"
-      assert_includes missing, "FORTIFY" unless @kind == :musl
+      assert_includes missing, "FORTIFY"
       assert_equal %w[PIE RELRO BIND_NOW non-executable\ stack], missing & %w[PIE RELRO BIND_NOW non-executable\ stack] unless @kind == :darwin
       error = assert_raises(RuntimeError) { @hardening.check([program]) }
       assert_includes error.message, "#{program} lacks "

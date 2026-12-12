@@ -73,7 +73,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # docker run, not a job container, as CI's musl runtimes are built,
+      # docker run, not a job container, as CI's glibc runtimes are built,
       # so the same script runs here and on a contributor's computer.
       - name: Build and check the archive in Ubuntu 22.04
         env:

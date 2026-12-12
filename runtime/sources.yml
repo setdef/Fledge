@@ -311,9 +311,10 @@ almalinux-perl:
 # the Alpine with Ruby that builds AppImage's runtime; the glibc Linux
 # distributions CI runs apps on; and Arch Linux with its build tools,
 # which builds the AUR recipe.
-# A tag that names a release moves to the next release in its line; one that names no release (debian:trixie-slim) is moved by
-# Docker under the same name, so its version is the day Docker Hub says
-# the tag was last pushed, and its move is the digest alone.
+# A tag that names a release moves to the next release in its line; one
+# that names no release (debian:trixie-slim) is moved by Docker under
+# the same name, so its version is the day Docker Hub says the tag was
+# last pushed, and its move is the digest alone.
 images:
   alpine-ruby:
     version: "2026-11-12"

@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **Breaking:** musl Linux is no longer a platform. `x86_64-linux-musl` and `aarch64-linux-musl` have no runtime, so `fledge build` on Alpine or another Linux with musl stops with `Fledge has no runtime for this computer's platform`, and releases hold no musl runtime. Build on a Linux with glibc 2.28 or newer instead. Apps built for musl Linux with v0.20.0 or earlier keep running. A platform returns when a Ruby for it is available for Fledge to take.
+- **Breaking:** musl Linux is no longer a platform. `x86_64-linux-musl` and `aarch64-linux-musl` have no runtime, so `fledge build` on Alpine or another Linux with musl stops with `Fledge has no runtime for this computer's platform`, and releases hold no musl runtime. Build on a Linux with glibc 2.28 or newer instead. Apps built for musl Linux with v0.20.0 or earlier keep running.
 
 ## [0.20.0] - 2026-12-11
 

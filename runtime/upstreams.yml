@@ -203,12 +203,6 @@ watched:
     page: https://hub.docker.com/v2/namespaces/library/repositories/ruby/tags/4.1.0-preview1-alpine3.24
     pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
     ships: false
-  alpine:
-    pins: [images.alpine]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/alpine/tags?page_size=100
-    pattern: '"name": ?"(?<version>\d+\.\d+\.\d+)"'
-    line: 2
-    ships: false
   debian-trixie-slim:
     pins: [images.debian-trixie-slim]
     page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/trixie-slim
@@ -293,7 +287,7 @@ watched:
   # none is a build of the pinned version. A branch keeps only each
   # package's newest build, so the one it serves is the next version,
   # older or newer.
-  # The branch is the image's: 3.25 moves with images.alpine, by a person.
+  # The branch is the image's: 3.25 moves with images.alpine-ruby, by a person.
   # Most only build or check; the packages below ship. AppImage's runtime
   # links libgcc, musl-dev's musl, zstd-static's zstd, and
   # mimalloc2-dev's mimalloc. runtime/licenses.yml records each by its

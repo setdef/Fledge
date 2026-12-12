@@ -290,11 +290,6 @@ class BuildFromTest < Minitest::Test
     FileUtils.mkdir_p(File.join(from, "notices"))
     File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom("libfuse, which mounts" => "LGPL-2.1-only").content)
     assert_equal ["libfuse (LGPL-2.1-only)"], read.call.copyleft.map(&:to_s)
-
-    File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only").content)
-    FileUtils.mkdir_p(File.join(from, "notices", "outfit"))
-    File.write(File.join(from, "notices", "outfit", "sbom.spdx.json"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later").content)
-    assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], read.call.copyleft.map(&:to_s), "with Outfit's bill, which the app's refers to"
   end
 
   # A Windows app built on the copyleft runtime takes its launchers from

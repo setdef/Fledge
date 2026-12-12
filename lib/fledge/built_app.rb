@@ -234,8 +234,7 @@ module Fledge
       file = File.join(@contents, Sbom::PATH)
       raise Error, "--from #{@given} has no #{Sbom::PATH}, which fledge build put in it. Build from an app that keeps its notices folder." unless File.file?(file)
 
-      referred = File.join(@contents, Sbom::REFERRED)
-      Sbom.new(File.read(file, encoding: Encoding::UTF_8), @given, referred: (File.read(referred, encoding: Encoding::UTF_8) if File.file?(referred)))
+      Sbom.new(File.read(file, encoding: Encoding::UTF_8), @given)
     end
 
     # +app+, the project to build, as an app built from this one: with

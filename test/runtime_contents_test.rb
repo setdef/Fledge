@@ -114,17 +114,6 @@ class RuntimeContentsTest < Minitest::Test
     end
   end
 
-  # A runtime on Outfit's ruby keeps Outfit's bill of materials for that
-  # ruby, which the runtime's refers to.
-  def test_reads_the_bill_of_materials_the_runtimes_refers_to
-    Dir.mktmpdir do |dir|
-      bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
-      runtime = FakeRuntime.write(dir, Fledge::Platform.find("x86_64-linux"), extra: bills)
-
-      assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.copyleft.map(&:to_s)
-    end
-  end
-
   def test_reads_one_slice_of_an_ios_runtime
     Dir.mktmpdir do |dir|
       runtime = FakeRuntime.write_mobile(dir, Fledge::MobilePlatform.find("ios"))

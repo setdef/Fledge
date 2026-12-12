@@ -68,6 +68,26 @@ class BuildCommandTest < Minitest::Test
     end
   end
 
+  # On a copyleft runtime whose ruby is Outfit's opt-in ruby, the
+  # runtime's bill lists what Fledge adds, such as libfuse, and refers to
+  # Outfit's bill for the ruby's, such as libxcrypt: the build names
+  # every copyleft component the app gets.
+  def test_a_build_on_a_copyleft_runtime_of_outfits_ruby_names_outfits_copyleft_components_too
+    platform = Fledge::Platform.find("x86_64-linux")
+    Dir.mktmpdir do |dir|
+      bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
+      FileUtils.cp(FakeRuntime.write(dir, platform, extra: bills), File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: true)))
+    end
+    File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #true\n}\n")
+
+    out, err, status = build("hello")
+
+    assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n"], [status, out]
+    assert_equal "Building on x86_64-linux's copyleft runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
+      "whose licenses and sources are in the app's notices folder\n", err
+    assert_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices/outfit/sbom.spdx.json")
+  end
+
   def test_a_project_that_declines_the_copyleft_runtime_builds_on_the_default_one_without_a_word
     copyleft_runtime(Fledge::Platform.find("x86_64-linux"), "libxcrypt" => "LGPL-2.1-or-later")
     File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #false\n}\nwindows {\n    copyleft-runtime #true\n}\n")

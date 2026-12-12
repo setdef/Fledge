@@ -3,6 +3,7 @@ module Fledge
     type package = Hash[String, String]
 
     PATH: String
+    REFERRED: String
     COPYLEFT: Array[LicensePolicy::category]
     SOURCE: String
 
@@ -17,7 +18,9 @@ module Fledge
       def to_s: () -> String
     end
 
-    def initialize: (String text, String place) -> void
+    def initialize: (String text, String place, ?referred: String?) -> void
+
+    def self.document: (String text, String file, String writer) -> Hash[String, untyped]
 
     def copyleft: () -> Array[Component]
   end

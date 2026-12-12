@@ -8,12 +8,12 @@ require_relative "parallel_runs"
 # as commands that tasks/parallel_runs.rb runs in lanes at once: the
 # unit tests in one, which take as long as the lints together; every
 # lint, the type checks, and the package check, one after another, in
-# the second; and the integration tests the commits change, when they
-# change any, in the third. The integration tests that need the desktop
-# to themselves run one at a time once the lanes have ended. A step is a
-# command of its own, and not a rake task run in this process, so that
-# its output is whole and apart from the other lanes', and so that
-# stopping the check can end it.
+# the second; and the integration tests, when the commits change a file
+# that any reads, in the third. The integration tests that need the
+# desktop to themselves run one at a time once the lanes have ended. A
+# step is a command of its own, and not a rake task run in this process,
+# so that its output is whole and apart from the other lanes', and so
+# that stopping the check can end it.
 #
 # Which steps the check has depends on the files the commits change
 # (tasks/fast_check.rb), and a step that needs a tool this computer lacks
@@ -52,8 +52,8 @@ class CheckSteps
     [job("rake test", *rake("test"))]
   end
 
-  # The integration tests the commits change, but for those that need the
-  # desktop to themselves, or none.
+  # The integration tests the check runs (FastCheck#integration_tests),
+  # but for those that need the desktop to themselves, or none.
   def integration
     files = @check.integration_tests - ParallelRuns::ALONE
     files.empty? ? [] : [IntegrationCheck.new(files:).job]

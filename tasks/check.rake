@@ -11,9 +11,10 @@
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, the unit tests, and the package check
 # (tasks/package.rake), which loads Fledge as an installed gem with only
-# its gemspec's gems, as nothing else here does; and the integration
-# tests the commits change (tasks/integration_check.rb), which say which
-# of them skip for what this computer lacks.
+# its gemspec's gems, as nothing else here does; and every integration
+# test, unless each file the commits change is one that no integration
+# test reads (tasks/fast_check.rb). A test that needs what this computer
+# lacks skips with a message that says what (tasks/integration_check.rb).
 # The unit tests run in one lane, every other step one after another in
 # a second, and the integration tests in a third, at the same time
 # (tasks/check_steps.rb), so the check takes about as long as the longest
@@ -22,9 +23,9 @@
 # output whole when it ends, never among another's. Every step runs,
 # whichever fail, and the check names the failed steps last. Stopping the
 # check stops everything it started (tasks/process_tree.rb).
-# RubyCritic, which fails nothing, and the integration tests the commits
-# leave alone are the gate's (rake), on every system, which CI runs after
-# the push.
+# RubyCritic, which fails nothing, and the integration tests that a change
+# to unread files leaves unrun are the gate's (rake), on every system,
+# which CI runs after the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
   require_relative "check_steps"

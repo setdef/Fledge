@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On iOS, a gem's extension that an `extconf.rb`, a Rakefile, or Rust (through `rb_sys`) builds ships as a framework of the app, `fledgeext.FEATURE.bundle`, which Ruby loads from the path where a desktop's Ruby loads the extension's file, as it loads Ruby's own extensions, so `$LOADED_FEATURES` holds that path: for a Rakefile's, the path in the gem where the build left it. A Rust extension for iOS builds as the gem's `Cargo.toml` says, as on a desktop, which for an extension is a `cdylib`. It had been linked into the app through `FledgeExtensions.xcframework`, and `$LOADED_FEATURES` held only its feature. An extension whose `extconf.rb` links a static library from outside its gem, as one that links SDL3 for an app whose host calls SDL3 too, is still linked into the app.
 - On Android, a gem's extension that a Rakefile or Rust (through `rb_sys`) builds ships as a native library of the app's own, `libfledgeext.FEATURE.so`, which Ruby loads from the path where a desktop's Ruby loads it, so `$LOADED_FEATURES` holds that path: for a Rakefile's, the path in the gem where the build left it, and for a Rust extension, its path under the gem's require path. Each had been linked into `libfledgeext.so`, and `$LOADED_FEATURES` held only its feature. A Rust extension for Android now builds as the gem's `Cargo.toml` says, as on a desktop, which for an extension is a `cdylib`.
+- manylinux_2_28 2026.12.11-1, from 2026.12.09-1.
 
 ### Removed
 

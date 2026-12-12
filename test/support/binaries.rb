@@ -28,7 +28,7 @@ module Binaries
   # Every file the tests use, as what build.rb makes it from: its format
   # and the libraries it needs, the processor it is for when that is not
   # its format's usual one (CPUS), and for ELF the symbol versions (glibc's, and libstdc++'s) it
-  # needs (from libc.so.6 and libstdc++.so.6, as each names its own), the SONAME it gives itself and its RUNPATH, or the older RPATH, if any, for Mach-O the platform
+  # needs (from libc.so.6 and libstdc++.so.6, as each names its own), the SONAME it gives itself and its RUNPATH, if any, for Mach-O the platform
   # and oldest version it is built for and, for a dylib rather than a
   # bundle, its install name,
   # for PE the DLLs it delay-loads and whether it is a console or a GUI
@@ -118,11 +118,6 @@ needed: [
     { format: "pe", needed: %w[KERNEL32.dll libxml2-16.dll libgmp-10.dll] },
     { format: "pe", needed: %w[KERNEL32.dll MSVCP140.dll VCRUNTIME140.dll libgmp-10.dll] },
     { format: "elf", needed: %w[libc.so.6 libxml2.so.2], runpath: "$ORIGIN/../tmp/installdir/lib:/opt/xml/lib" },
-    { format: "elf", needed: %w[libc.so.6], runpath: "/opt/xml/lib:${ORIGIN}/../lib" },
-    { format: "elf", needed: %w[libc.so.6], runpath: "/opt/xml/lib" },
-    { format: "elf", needed: %w[libc.so.6], runpath: "/x" },
-    { format: "elf", needed: %w[libc.so.6], runpath: "$ORIGIN/../lib" },
-    { format: "elf", needed: %w[libc.so.6], rpath: "/opt/xml/lib:$ORIGIN/../lib" },
     { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.21 GLIBCXX_3.4.29 CXXABI_1.3.9 GLIBC_2.2.5] },
     { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.24 CXXABI_1.3.11 GLIBC_2.2.5] },
     { format: "elf", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.9 CXXABI_1.3.13 GLIBC_2.2.5] },
@@ -145,10 +140,10 @@ needed: [
   # An ELF shared object for +cpu+ (x86_64 unless given: aarch64, i386,
   # arm) that needs +needed+, and from libc.so.6 and libstdc++.so.6 the symbol versions
   # +versions+, such as "GLIBC_2.34", whose SONAME is +soname+ (none
-  # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+), or
-  # whose older RPATH is +rpath+, followed by +payload+.
-  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil, rpath: nil)
-    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath:, rpath: }.compact, payload)
+  # when +nil+), and whose RUNPATH is +runpath+ (none when +nil+),
+  # followed by +payload+.
+  def self.elf(needed: [], payload: "", versions: [], soname: nil, cpu: nil, runpath: nil)
+    file({ format: "elf", needed:, versions:, soname:, cpu:, runpath: }.compact, payload)
   end
 
   # A Mach-O bundle for +cpu+ (arm64 unless given: x86_64) that loads

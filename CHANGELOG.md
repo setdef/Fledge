@@ -16,10 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On Android, a gem's extension that a Rakefile or Rust (through `rb_sys`) builds ships as a native library of the app's own, `libfledgeext.FEATURE.so`, which Ruby loads from the path where a desktop's Ruby loads it, so `$LOADED_FEATURES` holds that path: for a Rakefile's, the path in the gem where the build left it, and for a Rust extension, its path under the gem's require path. Each had been linked into `libfledgeext.so`, and `$LOADED_FEATURES` held only its feature. A Rust extension for Android now builds as the gem's `Cargo.toml` says, as on a desktop, which for an extension is a `cdylib`.
 
-### Fixed
-
-- On Linux, an app no longer ships the folder where `fledge build` unpacked the runtime in the RUNPATH of a gem's compiled extension, which Linux's loader searches first for the libraries the extension needs. `fledge build` takes every folder that isn't relative to the file out of the RUNPATH and RPATH of each file it compiled, and keeps the ones that start with `$ORIGIN`. A file left with none keeps `$ORIGIN`. See [Compile from source](docs/how-to/native-gems.md#compile-from-source).
-
 ## [0.21.0] - 2026-12-12
 
 ### Added

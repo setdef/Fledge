@@ -148,11 +148,14 @@ class IgnoredFilesTest < Minitest::Test
 
   # Git refuses a repository that belongs to another user, as a checkout
   # mounted in a container may, and says how to allow it. The variable is
-  # one git's own tests set.
+  # one git's own tests set. Git skips the check for a directory that the
+  # system or the user's configuration trusts, as the system configuration
+  # of GitHub's Ubuntu runners trusts every one, so the test gives git none.
   def test_a_repository_git_refuses_fails_with_what_git_says
     repository(ignore: ".env\n")
 
-    error = assert_raises(Fledge::Error) { with_env("GIT_TEST_ASSUME_DIFFERENT_OWNER" => "1") { Fledge::IgnoredFiles.new(@root).ask } }
+    untrusting = { "GIT_TEST_ASSUME_DIFFERENT_OWNER" => "1", "GIT_CONFIG_SYSTEM" => File::NULL, "GIT_CONFIG_GLOBAL" => File::NULL }
+    error = assert_raises(Fledge::Error) { with_env(untrusting) { Fledge::IgnoredFiles.new(@root).ask } }
 
     assert_match(/\Agit could not say which files it ignores in #{Regexp.escape(@root)}, which an app leaves out:\nfatal: detected dubious ownership/, error.message)
     assert_includes error.message, "git config --global --add safe.directory"

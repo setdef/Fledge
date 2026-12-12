@@ -461,13 +461,34 @@ class ParityTest < Minitest::Test
       archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
       FileUtils.mkdir_p(File.dirname(archive))
       system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "runtime"), "root", chdir: File.dirname(archive), exception: true)
-      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new)
+      builder = RuntimeBuilder.new(platform:)
+      builder.define_singleton_method(:outfit_pin) { nil }
+      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new, builder:)
 
       ruby = parity.reference_ruby
 
       assert ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby"))), ruby
       FileUtils.rm_rf(File.join(dir, "work"))
       assert_equal ruby, parity.reference_ruby, "unpacked once"
+    end
+  end
+
+  # Where the runtime's ruby is Outfit's, the reference is Outfit's ruby
+  # as its release publishes it, not the runtime, whose bin/ruby is
+  # Fledge's.
+  def test_the_reference_of_a_runtime_on_outfits_ruby_is_outfits_ruby
+    platform = Fledge::Platform.local
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "outfit", "ruby-x86_64_linux", "bin"))
+      File.write(File.join(dir, "outfit", "ruby-x86_64_linux", "bin", platform.executable("ruby")), "")
+      archive = File.join(dir, "ruby-4.1.0-dev.x86_64_linux.tar.gz")
+      system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "outfit"), "ruby-x86_64_linux", chdir: dir, exception: true)
+      builder = RuntimeBuilder.new(platform:)
+      builder.define_singleton_method(:outfit_pin) { { "url" => "https://example.invalid/ruby.tar.gz", "sha256" => "0" * 64 } }
+      builder.define_singleton_method(:fetch_pin) { |_pin| archive }
+      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new, builder:)
+
+      assert parity.reference_ruby.end_with?(File.join("reference", "ruby-x86_64_linux", "bin", platform.executable("ruby")))
     end
   end
 end

@@ -19,10 +19,11 @@
  *
  * RTLD_NOW finds a missing function of the library here, where the
  * launcher can still say so, rather than when Ruby first calls it.
- * RTLD_GLOBAL makes libruby's functions those of the extensions Ruby
- * loads later, as they are in a bin/ruby that links libruby. Those
- * extensions name libruby by the same name, so the dynamic loader finds
- * it among the libraries already loaded, wherever their run paths lead.
+ * RTLD_GLOBAL puts libruby's functions in the process's global scope,
+ * where they are in a bin/ruby that links libruby, for an extension that
+ * names no libruby. An extension that names libruby names it by the same
+ * name, so the dynamic loader finds it among the libraries already
+ * loaded, wherever the extension's run paths lead.
  */
 
 #include "ruby_api.h"

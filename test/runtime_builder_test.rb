@@ -16,6 +16,14 @@ class RuntimeBuilderTest < Minitest::Test
     RuntimeBuilder.new(platform: Fledge::Platform.find(name))
   end
 
+  # runtime/sources.yml, but for x86_64-linux's Ruby pin, which names
+  # Fledge's build, as the stages these tests audit are shaped.
+  FLEDGE_BUILT = File.join(Dir.mktmpdir("runtime-builder-sources"), "sources.yml").tap do |path|
+    sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
+    sources.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "fledge" }
+    File.write(path, YAML.dump(sources))
+  end
+
   # bundle exec rake runtime sets RUBYOPT=-rbundler/setup, which the
   # miniruby of a cross build on the build machine cannot load without
   # rbconfig; the steps run as they do under ruby tasks/runtime_builder.rb.
@@ -47,14 +55,14 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop builds its Ruby from source, so its pin names no
-  # archive and says so by its build key, so that the license audit asks
-  # for what that build holds.
-  def test_every_platform_builds_its_ruby_from_source
+  # Every desktop but x86_64 Linux, which takes Outfit's ruby, builds its
+  # Ruby from source, and its pin says so by its build key, so that the
+  # license audit asks for what that build holds.
+  def test_every_platform_names_the_build_of_its_ruby
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
     assert_equal Fledge::Platform.names.sort, pins.keys.sort
-    pins.each { |name, pin| assert_equal({ "build" => "fledge" }, pin, name) }
+    pins.each { |name, pin| assert_equal({ "build" => (name == "x86_64-linux") ? "outfit" : "fledge" }, pin, name) }
   end
 
   # The libraries the Rubies link statically, and Ruby's source, are
@@ -264,7 +272,8 @@ class RuntimeBuilderTest < Minitest::Test
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      out, = capture_io { report = builder("x86_64-linux").license(linux_stage(stage)) }
+      built = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources: FLEDGE_BUILT)
+      out, = capture_io { report = built.license(linux_stage(stage)) }
 
       assert_equal "x86_64-linux: 5 files in 6 components meet the license policy\n", out
       assert_empty report.violations
@@ -289,7 +298,7 @@ class RuntimeBuilderTest < Minitest::Test
   # bundle, and its SBOM names it, not the default runtime beside it.
   def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
-      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true)
+      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true, sources: FLEDGE_BUILT)
       capture_io { copyleft.license(linux_stage(stage)) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))

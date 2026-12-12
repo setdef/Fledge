@@ -12,10 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- On x86_64 Linux, the class `AbstractMethodError` ([225a6e747a](https://github.com/ruby/ruby/commit/225a6e747a)), which v0.21.0's ruby lacked, so a program that uses it doesn't raise a `NameError`.
+
 ### Changed
 
+- **Breaking:** an app built for x86_64 Linux contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2: Outfit's default ruby, or on the [copyleft runtime](docs/reference/fledge-kdl.md#copyleft-runtimes) its opt-in ruby. The default runtime doesn't contain libxcrypt, so there `String#crypt` computes only the traditional DES hash, and for a `$6$` (SHA-512) or `$y$` (yescrypt) salt returns another result than v0.21.0 did, without an error; opt in for `linux` if your app hashes passwords that way. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby. `fledge build` on the copyleft runtime names libxcrypt among its copyleft components.
 - On iOS, a gem's C or C++ extension that an `extconf.rb` builds ships as a framework of the app, `fledgeext.FEATURE.bundle`, which Ruby loads from the path where a desktop's Ruby loads the extension's file, as it loads Ruby's own extensions, so `$LOADED_FEATURES` holds that path. It had been linked into the app through `FledgeExtensions.xcframework`, and `$LOADED_FEATURES` held only its feature. An extension whose build links a static library from outside its gem, as one that links SDL3 for an app whose host calls SDL3 too, is still linked into the app.
 - On Android, a gem's extension that a Rakefile or Rust (through `rb_sys`) builds ships as a native library of the app's own, `libfledgeext.FEATURE.so`, which Ruby loads from the path where a desktop's Ruby loads it, so `$LOADED_FEATURES` holds that path: for a Rakefile's, the path in the gem where the build left it, and for a Rust extension, its path under the gem's require path. Each had been linked into `libfledgeext.so`, and `$LOADED_FEATURES` held only its feature. A Rust extension for Android now builds as the gem's `Cargo.toml` says, as on a desktop, which for an extension is a `cdylib`.
+
+### Security
+
+- On x86_64 Linux, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.21.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
 
 ## [0.21.0] - 2026-12-12
 

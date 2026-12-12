@@ -6,6 +6,7 @@ require "yaml"
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "../tasks/license_audit"
+require_relative "../tasks/licensing_page"
 
 # The license audit of a runtime whose ruby is Outfit's
 # (LicenseAudit::OutfitRuby): a small tree shaped like an x86_64 Linux
@@ -99,6 +100,27 @@ class LicenseAuditOutfitTest < Minitest::Test
     assert_includes head, "https://example.invalid/ruby.notices.txt"
     assert_includes head, "notices/sbom.spdx.json, an SPDX 2.3 software bill of materials, lists every file Fledge added to the runtime"
     refute_includes text, "json (default gem)"
+  end
+
+  # The licensing page's section for a platform on Outfit's ruby, written
+  # from the audit of such a runtime: its table lists only what Fledge
+  # adds, and libxcrypt, which is Outfit's to list, is in neither the
+  # table nor what the section asks of a developer.
+  def test_the_licensing_page_lists_only_what_fledge_adds_to_outfits_ruby
+    run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
+    found = LicensingPage::Findings.of("x86_64-linux", run, run.call)
+    text = LicensingPage.new(LicensingPage.load.merge("x86_64-linux" => found), version: "9.8.7", sources: @sources).text
+    title = Regexp.escape(LicensingPage::TITLES.fetch("x86_64-linux"))
+    section = text[/^## #{title}\n.*?(?=^## )/m].to_s
+
+    rows = [
+      "Fledge launcher and RubyGems defaults",
+      "GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc)",
+      "Ruby's main.c, adapted in the launcher and bin/ruby",
+    ]
+    assert_equal rows, section.scan(/^\| ([^|]+?) \| \S/).flatten - ["Component"]
+    assert_includes section, "is [Outfit](https://github.com/outfit-rb)'s"
+    refute_includes section, "libxcrypt"
   end
 
   private def audit

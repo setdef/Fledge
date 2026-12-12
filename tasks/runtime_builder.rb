@@ -17,11 +17,13 @@ require_relative "../lib/fledge/version"
 # Builds a runtime (ADR 109).
 #
 # On macOS and Linux, a runtime is the launcher in runtime/launcher/,
-# compiled against the static libruby of the Ruby the runtime's build
-# compiles from source, beside Ruby's own program (bin/ruby, built
-# from the same libruby), that Ruby's standard library,
-# default gems, and bundled gems, its CA bundle, and the license notices
-# of everything it carries. Those launchers link Ruby itself, so each builds
+# beside Ruby's own program (bin/ruby, Ruby's main.c with Fledge's code),
+# that Ruby's standard library, default gems, and bundled gems, its CA
+# bundle, and the license notices of everything it carries. Where the
+# runtime's build compiles its Ruby from source, the launcher and
+# bin/ruby link that Ruby's static libruby whole; where the runtime takes
+# a ruby Outfit built (OutfitLinux), the launcher loads that ruby's shared
+# libruby when it starts, and bin/ruby links it. Either way, each builds
 # on its own platform's runner. On Windows, a runtime is the launcher,
 # compiled with llvm-mingw, beside Ruby in ruby\, which MSYS2 builds
 # from source on Windows, with the notices. Then fledge build, on any
@@ -35,20 +37,22 @@ require_relative "../lib/fledge/version"
 # NOTICES, and the source of the runtime's LGPL libraries.
 #
 # Every input comes from runtime/sources.yml and is checked against its
-# SHA-256. The steps that differ by operating system (building Ruby,
-# compiling, stripping, libxcrypt) live in a recipe per OS: Darwin and
-# Linux, which share LinkedRuby and Unix, and Windows. The layout is the
-# one the Unix and Windows launcher spikes settled.
+# SHA-256. The steps that differ by operating system and by where the
+# Ruby comes from (building Ruby, compiling, stripping, libxcrypt) live in
+# a recipe each: Darwin and Linux, which share LinkedRuby and Unix;
+# OutfitLinux, which shares Unix, and GlibcRuntime with Linux; and
+# Windows. The layout is the one the Unix and Windows launcher spikes
+# settled.
 #
-# What a runtime leaves out follows one rule: an app's Ruby
-# code must run as it does under a standard Ruby 4.1, so a runtime
-# keeps everything such a Ruby installs that running Ruby code can
+# What a runtime whose build compiles its Ruby leaves out follows one
+# rule: an app's Ruby code must run as it does under a standard Ruby 4.1,
+# so a runtime keeps everything such a Ruby installs that running Ruby code can
 # reach (every default and bundled gem, its executables, the gem cache,
 # the C extensions, RbConfig.ruby) and prunes only what no running Ruby
 # code reads: documentation, man pages, the headers of gems' extensions,
 # static and import libraries, and debug information. Ruby's own headers
 # stay, since require "mkmf" reads them. Size matters less than that
-# rule.
+# rule. A ruby Outfit built keeps every file its release has.
 #
 # A Linux or Windows platform also has a copyleft runtime (ADR 111),
 # which Fledge::Runtimes finds under a name of its own, and which a
@@ -102,6 +106,7 @@ class RuntimeBuilder
     @host = host
     @work = work
     @downloads = downloads
+    @sources_file = sources
     @sources = YAML.safe_load_file(sources)
     @rubies = rubies
   end
@@ -133,6 +138,17 @@ class RuntimeBuilder
   # Whether this builder builds its platform's copyleft runtime.
   def copyleft?
     @copyleft
+  end
+
+  # The pin of runtime/sources.yml's outfit for the ruby of Outfit's
+  # (ADR 110) this runtime takes, its platform's default ruby or for a
+  # copyleft runtime its opt-in ruby (ADR 111), or nil when the
+  # platform's Ruby pin names another build.
+  def outfit_pin
+    return nil unless sources.dig("ruby", "platforms", platform.name, "build") == "outfit"
+
+    sources.dig("outfit", "platforms", platform.name, @copyleft ? "optin" : "default") or
+      raise "runtime/sources.yml's outfit pin has no #{@copyleft ? 'optin' : 'default'} ruby for #{platform}"
   end
 
   # The Rubies this computer's builds of this platform's runtime compiled
@@ -293,7 +309,7 @@ class RuntimeBuilder
   # (RubyArchive), audited and described as that.
   def license(stage, readers: LicenseAudit.readers, archive: false)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft, sources: @sources_file)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, archive:)
     problems = LicenseAudit.problems(report, notices)
@@ -461,8 +477,10 @@ class RuntimeBuilder
       (platform.name == "ios") ? IOS : Android
     elsif platform.windows?
       Windows
+    elsif platform.name.end_with?("-darwin")
+      Darwin
     else
-      platform.name.end_with?("-darwin") ? Darwin : Linux
+      outfit_pin ? OutfitLinux : Linux
     end
   end
 
@@ -486,6 +504,7 @@ require_relative "runtime_builder/linked_ruby"
 require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/linux"
+require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
 require_relative "runtime_builder/msys2"

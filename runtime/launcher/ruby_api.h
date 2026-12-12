@@ -29,6 +29,16 @@
 #include <ruby.h>
 
 /*
+ * ruby/ruby.h also defines errno as a call of Ruby's rb_errno_ptr, so
+ * that an extension reads the errno of the thread Ruby runs it on. The
+ * launcher reads errno right after its own call of the C library, with
+ * no call of Ruby's between, and must link nothing of Ruby, so its errno
+ * is the C library's, which ruby.h keeps behind rb_orig_errno_ptr.
+ */
+#undef errno
+#define errno (*rb_orig_errno_ptr())
+
+/*
  * The functions Ruby's main.c calls, and the three the launcher calls
  * between ruby_options and ruby_run_node, or in their place, typed by
  * Ruby's own headers. main.c's ruby_start_main is none of them: off

@@ -168,27 +168,63 @@ module Fledge
       end
     RUBY
 
+    # What the runtime's Ruby loads after TOOLS, before mkmf, for an
+    # extension built as a file (+FLEDGE_SHARED+ set): mkmf made to link
+    # the shared object a desktop's makes, its Init function its own,
+    # against +FLEDGE_LIBRUBYARG+, which mkmf leaves out of the Makefile
+    # for a Ruby with no shared libruby (<tt>init_mkmf</tt>, line 2801
+    # at ruby/ruby's tag v4_1_0_preview2), with +FLEDGE_DLDFLAGS+ added
+    # to its link and
+    # +FLEDGE_LDSHAREDXX+, when set, linking C++: an extension with C++
+    # sources, and one whose <tt>extconf.rb</tt> names a desktop's C++
+    # runtime (<tt>-lc++</tt>, <tt>-lstdc++</tt>), whose name it takes
+    # out, since the phone's C++ link chooses the phone's C++ runtime
+    # itself (Linking.cxx_runtime?). Its run path holds only the folders
+    # in +FLEDGE_DLDFLAGS+: mkmf would add each folder it links from
+    # (<tt>RPATHFLAG</tt>, which mkmf reads as it loads, line 2992), and
+    # this computer's folders don't exist on the phone. mkmf
+    # reads <tt>$LIBRUBYARG</tt> and <tt>$DLDFLAGS</tt> only as
+    # <tt>create_makefile</tt> writes the Makefile, so they are set
+    # there, where an <tt>extconf.rb</tt> a Rakefile runs reaches them
+    # too.
+    SHARED_LINK = <<~'RUBY'
+      if ENV.key?("FLEDGE_SHARED")
+        [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each do |config|
+          config["RPATHFLAG"] = ""
+          config["LDSHAREDXX"] = ENV.fetch("FLEDGE_LDSHAREDXX").dup if ENV.key?("FLEDGE_LDSHAREDXX")
+        end
+        module FledgeSharedLink
+          CXX_RUNTIME = /(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/
+          def create_makefile(target, *rest, &block)
+            $LIBRUBYARG = ENV.fetch("FLEDGE_LIBRUBYARG").dup
+            $DLDFLAGS << " #{ENV.fetch('FLEDGE_DLDFLAGS', '')}"
+            if ENV.key?("FLEDGE_LDSHAREDXX") && $libs.match?(CXX_RUNTIME)
+              $libs = $libs.gsub(CXX_RUNTIME, "")
+              CONFIG["LDSHARED"] = CONFIG["LDSHAREDXX"]
+            end
+            super
+          end
+        end
+        module MakeMakefile
+          prepend FledgeSharedLink
+        end
+      end
+    RUBY
+
     # What the runtime's Ruby loads before an <tt>extconf.rb</tt>: the
     # phone's tools (TOOLS), and mkmf made to write a static archive
-    # and a report. mkmf's own <tt>$static</tt> is what Ruby's
-    # <tt>ext/extmk.rb</tt> sets for an extension it links in (line 651).
-    # The Init function's new name goes into <tt>$CPPFLAGS</tt>, which mkmf
-    # writes into the Makefile's +CPPFLAGS+ always, not <tt>$defs</tt>,
-    # which it leaves out once an <tt>extconf.rb</tt> has called
-    # <tt>create_header</tt> (<tt>mkmf.rb</tt>, lines 2133 and 2175).
-    #
-    # With +FLEDGE_SHARED+ set, mkmf makes the shared object a desktop's
-    # does instead (Library), its Init function its own, linked against
-    # +FLEDGE_LIBRUBYARG+, which mkmf leaves out for a Ruby with no shared
-    # libruby (<tt>init_mkmf</tt>, line 2804), with +FLEDGE_DLDFLAGS+
-    # added to its link and +FLEDGE_LDSHAREDXX+, when set, linking C++:
-    # an extension with C++ sources, and one whose <tt>extconf.rb</tt>
-    # names a desktop's C++ runtime (<tt>-lc++</tt>, <tt>-lstdc++</tt>),
-    # whose name it takes out, since the phone's C++ link chooses the
-    # phone's C++ runtime itself (Linking.cxx_runtime?). Its run path is only
-    # what +FLEDGE_DLDFLAGS+ names: mkmf would add each folder it links
-    # from (<tt>RPATHFLAG</tt>, which mkmf reads as it loads, line 2981),
-    # the folders of this computer, which name nothing on the phone.
+    # and a report, or, with +FLEDGE_SHARED+ set, the shared object a
+    # desktop's makes (SHARED_LINK, Library). mkmf's own
+    # <tt>$static</tt> is what Ruby's <tt>ext/extmk.rb</tt> sets for an
+    # extension it links in (line 651). The Init function's new name
+    # goes into <tt>$CPPFLAGS</tt>, which mkmf writes into the
+    # Makefile's +CPPFLAGS+ always, not <tt>$defs</tt>, which it leaves
+    # out once an <tt>extconf.rb</tt> has called <tt>create_header</tt>
+    # (<tt>mkmf.rb</tt>, lines 2133 and 2175). Its
+    # <tt>create_makefile</tt> is prepended in front of SHARED_LINK's, so
+    # that +super+ reaches it and then mkmf's: an alias of
+    # <tt>create_makefile</tt> in MakeMakefile would name SHARED_LINK's
+    # prepended method, whose +super+ then finds none.
     #
     # RubyGems is loaded, once the phone's <tt>rbconfig.rb</tt> is, as on
     # a desktop, where RubyGems runs an <tt>extconf.rb</tt> with
@@ -197,31 +233,16 @@ module Fledge
     # <tt>lib/rubygems/ext/ext_conf_builder.rb</tt>, line 26 at Ruby
     # 4.1.0-preview1): sassc 2.4.0's reads <tt>Gem::Platform.local</tt>,
     # which is then made from the phone's <tt>RbConfig::CONFIG["arch"]</tt>.
-    SHIM = TOOLS + <<~'RUBY'
+    SHIM = TOOLS + SHARED_LINK + <<~'RUBY'
       require "rubygems"
       require "json"
-      shared = ENV.key?("FLEDGE_SHARED")
-      if shared && ENV.key?("FLEDGE_LDSHAREDXX")
-        [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each { |config| config["LDSHAREDXX"] = ENV.fetch("FLEDGE_LDSHAREDXX").dup }
-      end
-      [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each { |config| config["RPATHFLAG"] = "" } if shared
       require "mkmf"
-      if shared
-        $LIBRUBYARG = ENV.fetch("FLEDGE_LIBRUBYARG").dup
-        $DLDFLAGS << " #{ENV.fetch('FLEDGE_DLDFLAGS', '')}"
-      else
-        $static = true
-      end
-      module MakeMakefile
-        alias_method :fledge_create_makefile, :create_makefile
+      $static = true unless ENV.key?("FLEDGE_SHARED")
+      module FledgeReport
         def create_makefile(target, *rest, &block)
           shared = ENV.key?("FLEDGE_SHARED")
           $CPPFLAGS << " -DInit_#{File.basename(target)}=#{ENV.fetch('FLEDGE_INIT')}" unless shared
-          if shared && ENV.key?("FLEDGE_LDSHAREDXX") && $libs.match?(/(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/)
-            $libs = $libs.gsub(/(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/, "")
-            CONFIG["LDSHARED"] = CONFIG["LDSHAREDXX"]
-          end
-          result = fledge_create_makefile(target, *rest, &block)
+          result = super
           reports = File.exist?(ENV.fetch("FLEDGE_REPORT")) ? JSON.parse(File.read(ENV.fetch("FLEDGE_REPORT"))) : []
           reports << {
             "feature" => target, "archive" => "#{File.basename(target)}.#{CONFIG[shared ? 'DLEXT' : 'LIBEXT']}",
@@ -230,6 +251,9 @@ module Fledge
           File.write(ENV.fetch("FLEDGE_REPORT"), JSON.generate(reports))
           result
         end
+      end
+      module MakeMakefile
+        prepend FledgeReport
       end
     RUBY
 

@@ -31,6 +31,31 @@ class MobileExtensionsTest < Minitest::Test
   def ios = Fledge::MobilePlatform.find("ios")
   def android = Fledge::MobilePlatform.find("android")
 
+  # SHIM wraps mkmf's create_makefile over SHARED_LINK's, so an
+  # extconf.rb's create_makefile runs both and mkmf's, whether the
+  # extension links in (its Init function renamed) or is built as a file
+  # (FLEDGE_SHARED), and reports where it ran. This computer's Ruby and
+  # rbconfig.rb stand in for a phone's: nothing here compiles.
+  def test_the_shim_runs_mkmfs_create_makefile_for_an_extension_linked_in_or_built_as_a_file
+    shim = File.join(@dir, "shim.rb")
+    File.write(shim, Fledge::MobileExtensions::SHIM)
+    { "linked" => {}, "file" => { "FLEDGE_SHARED" => "1", "FLEDGE_LIBRUBYARG" => "-lruby", "FLEDGE_DLDFLAGS" => "-Wl,-z,now" } }.each do |name, shared|
+      folder = File.join(@dir, name)
+      FileUtils.mkdir_p(folder)
+      File.write(File.join(folder, "probe.c"), "void Init_probe(void) {}\n")
+      File.write(File.join(folder, "extconf.rb"), "require \"mkmf\"\ncreate_makefile(\"probe/probe\")\n")
+      env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "FLEDGE_INIT" => "Init_fledge_0", "FLEDGE_REPORT" => File.join(folder, "report.json"), **shared }
+
+      output, status = Open3.capture2e(env, RbConfig.ruby, "--disable-gems", "-r", shim, "extconf.rb", chdir: folder)
+
+      assert status.success?, "#{name}: #{output}"
+      assert_equal ["probe/probe"], JSON.parse(File.read(File.join(folder, "report.json"))).map { |report| report.fetch("feature") }
+      makefile = File.read(File.join(folder, "Makefile"))
+      assert_equal shared.empty?, makefile.include?("-DInit_probe=Init_fledge_0"), "#{name}: the Init function's name"
+      assert_equal !shared.empty?, makefile.include?("-Wl,-z,now"), "#{name}: SHARED_LINK's flags"
+    end
+  end
+
   def test_an_extconf_extension_is_one_fledge_compiles
     gem, package = native_gem
 

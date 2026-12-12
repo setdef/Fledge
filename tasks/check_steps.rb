@@ -1,15 +1,17 @@
 # frozen_string_literal: true
 
+require_relative "integration_check"
 require_relative "lint_files"
 require_relative "parallel_runs"
 
 # The steps of the fast check before a push (bin/check, tasks/check.rake),
-# as commands that tasks/parallel_runs.rb runs in two lanes at once: the
-# unit tests in one, which take as long as everything else together, and
-# every lint, the type checks, and the package check, one after another,
-# in the other. A step is a command of its own, and not a rake task run in
-# this process, so that its output is whole and apart from the other
-# lane's, and so that stopping the check can end it.
+# as commands that tasks/parallel_runs.rb runs in lanes at once: the
+# unit tests in one, which take as long as the lints together; every
+# lint, the type checks, and the package check, one after another, in
+# the second; and the integration tests the commits change, when they
+# change any, in the third. A step is a command of its own, and not a
+# rake task run in this process, so that its output is whole and apart
+# from the other lanes', and so that stopping the check can end it.
 #
 # Which steps the check has depends on the files the commits change
 # (tasks/fast_check.rb), and a step that needs a tool this computer lacks
@@ -33,9 +35,15 @@ class CheckSteps
     @problems = []
   end
 
-  # The unit tests, the lane that takes longest.
+  # The unit tests, the first lane.
   def tests
     [job("rake test", *rake("test"))]
+  end
+
+  # The integration tests the commits change, or none.
+  def integration
+    files = @check.integration_tests
+    files.empty? ? [] : [IntegrationCheck.new(files:).job]
   end
 
   # Every other step, in the order they run.

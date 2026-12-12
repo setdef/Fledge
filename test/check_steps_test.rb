@@ -8,9 +8,9 @@ require_relative "../tasks/check_steps"
 # for what git says changed.
 class CheckStepsTest < Minitest::Test
   # What FastCheck answers, for +changed+ files: that they are among a
-  # lint's files, and whether they touch what Steep, RDoc, or RuboCop's
-  # configuration read.
-  Change = Struct.new(:changed, :typed, :documented, :restyled) do
+  # lint's files, whether they touch what Steep, RDoc, or RuboCop's
+  # configuration read, and which integration tests to run.
+  Change = Struct.new(:changed, :typed, :documented, :restyled, :integration_tests) do
     def among(targets) = changed & targets
     alias_method :typed?, :typed
     alias_method :documented?, :documented
@@ -29,14 +29,29 @@ class CheckStepsTest < Minitest::Test
 
   ROOT = File.expand_path("..", __dir__)
 
-  def steps(changed: [], typed: false, documented: false, restyled: false, shellcheck: "/bin/shellcheck", rubocop_inspects: nil)
-    CheckSteps.new(check: Change.new(changed, typed, documented, restyled), root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:)
+  def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil)
+    change = Change.new(changed, typed, documented, restyled, integration_tests)
+    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
 
   def test_the_unit_tests_are_a_lane_of_one_step_that_rake_runs
     assert_equal({ "rake test" => %w[bundle exec rake test] }, commands(steps.tests))
+  end
+
+  def test_a_change_to_no_integration_test_leaves_their_lane_empty
+    assert_empty steps.integration
+  end
+
+  # The integration tests run in a lane of their own, through rake, as
+  # the gate runs the tier, with each file's skips listed at the end.
+  def test_the_integration_tests_are_a_lane_of_one_step_that_rake_runs_with_the_files_named
+    files = %w[test/integration/a_test.rb test/integration/b_test.rb]
+    env = { "TEST" => files.join(","), "FLEDGE_SKIP_SUMMARY" => "1" }
+
+    assert_equal({ "rake test:integration on 2 file(s)" => [env, "bundle", "exec", "rake", "test:integration"] },
+      commands(steps(integration_tests: files).integration))
   end
 
   def test_a_change_to_nothing_runs_only_the_checks_that_read_the_whole_repository

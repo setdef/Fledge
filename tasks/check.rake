@@ -11,15 +11,16 @@
 # and the RBS checks when typed code changes, RDoc's coverage when
 # documented code changes, the unit tests, and the package check
 # (tasks/package.rake), which loads Fledge as an installed gem with only
-# its gemspec's gems, as nothing else here does; then
-# the integration tests the commits change (tasks/integration_check.rb),
-# which say which of them skip for what this computer lacks.
-# The unit tests run in one lane and every other step, one after another,
-# in a second, at the same time (tasks/check_steps.rb), so the check takes
-# about as long as the longer lane. Each step prints its output whole when
-# it ends, never among another's. Every step runs, whichever fail, and the
-# check names the failed steps last. Stopping the check stops everything
-# it started (tasks/process_tree.rb).
+# its gemspec's gems, as nothing else here does; and the integration
+# tests the commits change (tasks/integration_check.rb), which say which
+# of them skip for what this computer lacks.
+# The unit tests run in one lane, every other step one after another in
+# a second, and the integration tests in a third, at the same time
+# (tasks/check_steps.rb), so the check takes about as long as the longest
+# lane. Each step prints its output whole when it ends, never among
+# another's. Every step runs, whichever fail, and the check names the
+# failed steps last. Stopping the check stops everything it started
+# (tasks/process_tree.rb).
 # RubyCritic, which fails nothing, and the integration tests the commits
 # leave alone are the gate's (rake), on every system, which CI runs after
 # the push.
@@ -27,7 +28,6 @@ desc "The fast check before a push, of the commits since BASE (default: the upst
 task :check, [:base] do |_task, arguments|
   require_relative "check_steps"
   require_relative "fast_check"
-  require_relative "integration_check"
   require_relative "ruby_header"
 
   root = File.expand_path("..", __dir__)
@@ -44,12 +44,9 @@ task :check, [:base] do |_task, arguments|
 
   steps = CheckSteps.new(check:, root:)
   failures.concat(steps.problems)
-  runs = ParallelRuns.new(processes: 2, grouped: false)
-  results = runs.run_lanes([steps.tests, steps.lints])
+  lanes = [steps.tests, steps.lints, steps.integration].reject(&:empty?)
+  results = ParallelRuns.new(processes: lanes.size, grouped: false).run_lanes(lanes)
   failures.concat(results.reject(&:passed).map { |result| result.job.name })
-
-  integration = check.integration_tests
-  failures << "the integration tests #{integration.join(' ')}" unless integration.empty? || IntegrationCheck.new(root:, files: integration).call
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?
   puts "✅ bin/check passed"

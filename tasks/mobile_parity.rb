@@ -20,7 +20,8 @@ require_relative "parity"
 # and which stays open, as a real app does; test/fixtures/mobile_app, whose pure-Ruby
 # gems Bundler sets up; test/fixtures/native_phone, whose gem has a C and C++
 # extension compiled for the phone,
-# linked into the app on iOS and a file Ruby loads on Android;
+# a framework on iOS and a native library on Android, each a file Ruby
+# loads from where a desktop has it;
 # test/fixtures/cmake_phone, whose gem's
 # extconf.rb builds a C++ library with CMake for each of the phone's
 # targets, and which carries the app's Android host, which loads the

@@ -27,6 +27,19 @@ class CheckStepsTest < Minitest::Test
     def rubocop_inspects = %w[lib/a.rb lib/b.rb]
   end
 
+  # A ParallelRuns that records the lanes it is given, each call after the
+  # one before has returned, and answers each job as its result.
+  class Recorder
+    attr_reader :calls
+
+    def initialize = @calls = []
+
+    def run_lanes(lanes)
+      @calls << lanes.map { |lane| lane.map(&:name) }
+      lanes.flatten(1)
+    end
+  end
+
   ROOT = File.expand_path("..", __dir__)
 
   def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil)
@@ -52,6 +65,58 @@ class CheckStepsTest < Minitest::Test
 
     assert_equal({ "rake test:integration on 2 file(s)" => [env, "bundle", "exec", "rake", "test:integration"] },
       commands(steps(integration_tests: files).integration))
+  end
+
+  # carried_libraries_test.rb failed beside other processes on a Mac, so
+  # CI runs the files of ParallelRuns::ALONE one at a time after the rest,
+  # and so does the check.
+  def test_the_integration_tests_that_need_the_desktop_to_themselves_are_not_in_the_lane
+    files = ["test/integration/a_test.rb", *ParallelRuns::ALONE]
+    lane = commands(steps(integration_tests: files).integration)
+
+    assert_equal ["test/integration/a_test.rb"], lane.values.first.first.fetch("TEST").split(",")
+  end
+
+  def test_the_integration_tests_that_need_the_desktop_to_themselves_run_one_step_each_after_the_lanes
+    jobs = steps(integration_tests: ["test/integration/a_test.rb", *ParallelRuns::ALONE]).alone
+
+    assert_equal ParallelRuns::ALONE.map { |file| ["rake test:integration on #{file}", { "TEST" => file, "FLEDGE_SKIP_SUMMARY" => "1" }] },
+      jobs.map { |job| [job.name, job.command.first] }
+  end
+
+  def test_a_lane_of_only_the_tests_that_need_the_desktop_is_empty
+    plan = steps(integration_tests: ParallelRuns::ALONE)
+
+    assert_empty plan.integration
+    assert_equal 2, plan.alone.size
+  end
+
+  # Desktop work that shares the computer with the unit tests and the
+  # lints is what failed on a Mac.
+  def test_the_lanes_run_at_once_and_then_the_tests_that_need_the_desktop_one_after_another
+    runs = Recorder.new
+    plan = steps(integration_tests: ["test/integration/a_test.rb", *ParallelRuns::ALONE])
+
+    results = plan.run(runs)
+
+    lanes = [["rake test"], plan.lints.map(&:name), ["rake test:integration on test/integration/a_test.rb"]]
+    alone = [ParallelRuns::ALONE.map { |file| "rake test:integration on #{file}" }]
+
+    assert_equal [lanes, alone], runs.calls
+    assert_equal plan.tests + plan.lints + plan.integration + plan.alone, results
+  end
+
+  def test_a_change_to_no_integration_test_has_no_lane_for_them_and_no_pass_for_the_desktop
+    runs = Recorder.new
+    plan = steps
+
+    plan.run(runs)
+
+    assert_equal [[["rake test"], plan.lints.map(&:name)]], runs.calls
+  end
+
+  def test_a_change_to_no_integration_test_runs_none_alone
+    assert_empty steps.alone
   end
 
   def test_a_change_to_nothing_runs_only_the_checks_that_read_the_whole_repository

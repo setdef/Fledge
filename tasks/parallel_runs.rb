@@ -116,7 +116,8 @@ class ParallelRuns
     [RbConfig.ruby, "-w", "-I#{%w[lib test .].join(File::PATH_SEPARATOR)}", "-e", requires, "--", *options, *excluded]
   end
 
-  # How many processes run at once.
+  # How many processes #run starts at once. #run_lanes starts one for
+  # each lane, however many that is.
   attr_reader :processes
 
   # +out+ answers puts, for each process's output and the summary;

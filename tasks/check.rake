@@ -17,10 +17,11 @@
 # The unit tests run in one lane, every other step one after another in
 # a second, and the integration tests in a third, at the same time
 # (tasks/check_steps.rb), so the check takes about as long as the longest
-# lane. Each step prints its output whole when it ends, never among
-# another's. Every step runs, whichever fail, and the check names the
-# failed steps last. Stopping the check stops everything it started
-# (tasks/process_tree.rb).
+# lane. The integration tests that need the desktop to themselves run one
+# at a time after those lanes end, as CI runs them. Each step prints its
+# output whole when it ends, never among another's. Every step runs,
+# whichever fail, and the check names the failed steps last. Stopping the
+# check stops everything it started (tasks/process_tree.rb).
 # RubyCritic, which fails nothing, and the integration tests the commits
 # leave alone are the gate's (rake), on every system, which CI runs after
 # the push.
@@ -44,8 +45,7 @@ task :check, [:base] do |_task, arguments|
 
   steps = CheckSteps.new(check:, root:)
   failures.concat(steps.problems)
-  lanes = [steps.tests, steps.lints, steps.integration].reject(&:empty?)
-  results = ParallelRuns.new(processes: lanes.size, grouped: false).run_lanes(lanes)
+  results = steps.run(ParallelRuns.new(grouped: false))
   failures.concat(results.reject(&:passed).map { |result| result.job.name })
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?

@@ -9,9 +9,11 @@ require_relative "parallel_runs"
 # unit tests in one, which take as long as the lints together; every
 # lint, the type checks, and the package check, one after another, in
 # the second; and the integration tests the commits change, when they
-# change any, in the third. A step is a command of its own, and not a
-# rake task run in this process, so that its output is whole and apart
-# from the other lanes', and so that stopping the check can end it.
+# change any, in the third. The integration tests that need the desktop
+# to themselves run one at a time once the lanes have ended. A step is a
+# command of its own, and not a rake task run in this process, so that
+# its output is whole and apart from the other lanes', and so that
+# stopping the check can end it.
 #
 # Which steps the check has depends on the files the commits change
 # (tasks/fast_check.rb), and a step that needs a tool this computer lacks
@@ -35,15 +37,33 @@ class CheckSteps
     @problems = []
   end
 
+  # Runs the steps with +runs+ (a ParallelRuns): the lanes at once, then
+  # the steps that need the desktop to themselves one after another, when
+  # there are any. Answers each step's result, in that order.
+  def run(runs)
+    lanes = [tests, lints, integration].reject(&:empty?)
+    results = runs.run_lanes(lanes)
+    results += runs.run_lanes([alone]) unless alone.empty?
+    results
+  end
+
   # The unit tests, the first lane.
   def tests
     [job("rake test", *rake("test"))]
   end
 
-  # The integration tests the commits change, or none.
+  # The integration tests the commits change, but for those that need the
+  # desktop to themselves, or none.
   def integration
-    files = @check.integration_tests
+    files = @check.integration_tests - ParallelRuns::ALONE
     files.empty? ? [] : [IntegrationCheck.new(files:).job]
+  end
+
+  # The integration tests that need the desktop to themselves, a step
+  # for each, which run one at a time once every lane has ended, as CI
+  # runs them (ParallelRuns::ALONE).
+  def alone
+    (@check.integration_tests & ParallelRuns::ALONE).map { |file| IntegrationCheck.new(files: [file]).job }
   end
 
   # Every other step, in the order they run.

@@ -116,7 +116,7 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 
 ### Why copyleft-runtime is a node of each system
 
-`copyleft-runtime` ([Copyleft runtimes](../../reference/fledge-kdl.md#copyleft-runtimes)) is the only way to choose a platform's copyleft runtime (ADR 108). The options weighed in #270, and why each other one lost:
+`copyleft-runtime` ([Copyleft runtimes](../../reference/fledge-kdl.md#copyleft-runtimes)) is the only way to choose a platform's copyleft runtime (ADR 111). The options weighed in #270, and why each other one lost:
 
 - **A boolean node in `linux` and one in `windows`,** chosen.
 - **A flag of `fledge build`:** a flag is for one run, and a CI job that forgot it would build an app on another runtime. A node and a flag would be two spellings to maintain, and a flag can be added later without breaking a project.

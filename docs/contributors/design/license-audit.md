@@ -4,7 +4,7 @@ Every app carries a runtime, so a runtime's licenses are every app developer's. 
 
 ## Why copyleft code is a project's choice
 
-ADR 108 decides that a default runtime holds no copyleft code, and that a project opts in to a runtime that does. The LGPL doesn't ask for an app's source when the library is a shared one, and Fledge can publish the library's source for every developer, so source isn't the reason. The reasons are what Fledge can't do for them:
+ADR 111 decides that Outfit's licensing rulings decide what a default runtime and an opt-in runtime may hold, and that a project opts in to the second. The LGPL doesn't ask for an app's source when the library is a shared one, and Fledge can publish the library's source for every developer, so source isn't the reason. The reasons are what Fledge can't do for them:
 
 - **A duty only the app's developer can meet.** The LGPL-2.1, section 6, says: "If the work during execution displays copyright notices, you must include the copyright notice for the Library among them". Only the developer knows whether and where their app shows one. With such a library in every default runtime, each developer would have to learn of the duty, though none chose the library.
 - **Organizations that refuse copyleft code** would refuse Fledge with it.

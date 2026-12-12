@@ -47,7 +47,7 @@ module Fledge
   # version may have no release; the log says so.
   #
   # A finder made with +copyleft+ finds each platform's copyleft runtime
-  # (ADR 108), published beside the default one under a name of its own,
+  # (ADR 111), published beside the default one under a name of its own,
   # and never the default runtime in its place, whose Ruby may differ.
   #
   # Use it to get the archive Fledge::Assembly copies an app into.

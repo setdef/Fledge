@@ -11,7 +11,7 @@
 # runs the build in the image, on a computer of PLATFORM's architecture
 # (x86_64-linux or aarch64-linux), and leaves the runtime where rake
 # runtime leaves it, in tmp/runtime/: PLATFORM's default runtime, or with
-# copyleft its copyleft runtime (ADR 108), which unpacks the Ruby the
+# copyleft its copyleft runtime (ADR 111), which unpacks the Ruby the
 # default runtime's build kept (RuntimeBuilder::BuiltRuby). It runs the image with docker, as
 # CI's runners have it (podman's docker command serves too). On a
 # computer without docker, and with no root to install it, it unpacks

@@ -437,7 +437,7 @@ module Fledge
     end
 
     # Whether the project's builds for +os+ (Fledge::Platform#os) build on
-    # each platform's copyleft runtime (ADR 108): on +linux+ and
+    # each platform's copyleft runtime (ADR 111): on +linux+ and
     # +windows+, as that system's node says (Config::Linux,
     # Config::Windows), and never elsewhere, since no other system has
     # one.

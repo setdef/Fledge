@@ -59,7 +59,7 @@ class LicenseAudit
   # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
   # whatever the platform's Ruby pin names, and without the files only a
   # runtime holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
-  # platform's copyleft runtime (ADR 108), which its notices and SBOM name
+  # platform's copyleft runtime (ADR 111), which its notices and SBOM name
   # (LicenseAudit.runtime_name).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
@@ -201,7 +201,7 @@ class LicenseAudit
 
   # The name of +platform+'s runtime, which no version of Fledge's is
   # part of: its archive's top folder and its SBOM's name. With
-  # +copyleft+, the name of the platform's copyleft runtime (ADR 108),
+  # +copyleft+, the name of the platform's copyleft runtime (ADR 111),
   # which a release publishes beside the default one.
   def self.runtime_name(platform, copyleft: false)
     "fledge-runtime-#{platform}#{'-copyleft' if copyleft}"

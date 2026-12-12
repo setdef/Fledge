@@ -5,7 +5,7 @@
 # runner, and the Windows one on Linux (ci.yml), and
 # test/integration/built_app_test.rb runs what it builds. With a PLATFORM, it builds
 # that platform's runtime, which works for Windows from macOS or Linux,
-# and with copyleft after it, that platform's copyleft runtime (ADR 108).
+# and with copyleft after it, that platform's copyleft runtime (ADR 111).
 desc "Build this computer's runtime, or PLATFORM's (its copyleft runtime with copyleft), into tmp/runtime (runtime/sources.yml pins its inputs)"
 task :runtime, [:platform, :copyleft] do |_task, arguments|
   require_relative "runtime_builder"

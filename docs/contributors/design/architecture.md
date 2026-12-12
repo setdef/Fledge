@@ -12,7 +12,7 @@ When two parts of the design pull apart, these settle it:
 4. **Each platform's app is built on a computer of that platform, with that platform's tools.** No cross-building, and no emulated toolchains.
 5. **Every external input is pinned** by version, and by SHA-256 where it is downloaded: gems, Ruby's source, toolchains, container images.
 6. **Code is a liability.** Use a maintained tool or gem before writing one; what Fledge writes is the order of other tools' commands, and the checks between them.
-7. **A runtime carries no copyleft obligation beyond its notices** (see [License audit](license-audit.md)). The gems an app depends on are the app developer's, and Fledge judges none by its license.
+7. **Fledge ships in an app only what Outfit's licensing rulings allow, and never judges what a developer brings.** Without the developer's opt-in, an app contains only code that Fledge ships under licenses Outfit's [`licensing.md`](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) rules "both"; with it, also code ruled "opt-in only". Fledge works fully on both runtimes. The app's code, its gems, and the libraries and files they bring are the developer's, and Fledge judges none by its license (ADR 111; see [License audit](license-audit.md)).
 
 ## The parts
 
@@ -111,8 +111,8 @@ ADRs live in [`docs/contributors/adr`](../adr). Each records one decision that i
 - [ADR 001](../adr/001.md): ship an app as a C launcher that embeds CRuby, beside a relocatable Ruby.
 - [ADR 099](../adr/099.md): on a phone, build Ruby from source with Ruby's `configure` and `make`, as an XCFramework and an AAR.
 - [ADR 105](../adr/105.md): on a phone, the app's Ruby drives the platform's widgets from the main thread, with only what Ruby gives every program.
-- [ADR 108](../adr/108.md), proposed: the runtime a developer gets by default contains only permissively licensed code, and copyleft components come only in an opt-in variant.
 - [ADR 109](../adr/109.md), proposed: prebuild each platform's runtime in Fledge's CI, publish with each release the runtimes a passing run tested, and check each against that release's `SHA256SUMS`.
 - [ADR 110](../adr/110.md), proposed: a separate project builds CRuby for every platform from pinned source, and Fledge's launchers load the builds it publishes.
+- [ADR 111](../adr/111.md), proposed: Outfit's licensing rulings decide what Fledge ships in an app, and each platform has a default and an opt-in runtime, each tested whole.
 
 Software design that refactoring can change cheaply belongs in these design documents, not in an ADR. Write an ADR only for a decision whose reversal would mean rebuilding a part, such as the shape of a runtime or what an app may call.

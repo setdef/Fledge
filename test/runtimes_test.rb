@@ -15,7 +15,7 @@ class RuntimesTest < Minitest::Test
       Fledge::Runtimes.file_name(Fledge::Platform.find("arm64-darwin"), version: "1.2.3")
   end
 
-  # ADR 108: a platform's copyleft runtime is published beside its
+  # ADR 111: a platform's copyleft runtime is published beside its
   # default runtime, under a name of its own.
   def test_a_copyleft_runtime_is_named_for_its_platform_and_marked_copyleft
     assert_equal "fledge-runtime-#{Fledge::VERSION}-x86_64-linux-copyleft.tar.gz", Fledge::Runtimes.file_name(LINUX, copyleft: true)

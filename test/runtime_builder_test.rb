@@ -164,7 +164,7 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
 
-  # ADR 108: a Linux or Windows platform's copyleft runtime is built
+  # ADR 111: a Linux or Windows platform's copyleft runtime is built
   # whole, in a folder of its own, and published beside the default
   # runtime under names of its own, which Fledge::Runtimes downloads.
   def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
@@ -227,7 +227,7 @@ class RuntimeBuilderTest < Minitest::Test
     refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-copyleft.tar.gz"
   end
 
-  # ADR 108's copyleft runtime of each glibc Linux platform is published
+  # ADR 111's copyleft runtime of each glibc Linux platform is published
   # beside its default runtime. musl Linux's and Windows' are not: their
   # builds compile Ruby again, which CI may not do for a runtime whose
   # Ruby is the default's (#270).

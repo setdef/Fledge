@@ -98,7 +98,7 @@ module Fledge
     CONFIG = "fledge.cfg"
 
     # The comment in CONFIG of an app built on its platform's copyleft
-    # runtime (ADR 108), which <tt>fledge build --from</tt> reads
+    # runtime (ADR 111), which <tt>fledge build --from</tt> reads
     # (Fledge::BuiltApp), so that an app built from it keeps that runtime.
     COPYLEFT = "# Built on its platform's copyleft runtime."
 

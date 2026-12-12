@@ -49,7 +49,7 @@ class BuildCommandTest < Minitest::Test
     end
   end
 
-  # ADR 108: the choice is the project's, and every build for the system
+  # ADR 111: the choice is the project's, and every build for the system
   # takes the platform's copyleft runtime, says what it holds on standard
   # error, and prints what any build does on standard output.
   def test_a_project_that_chooses_the_copyleft_runtime_builds_on_it_and_is_told_what_it_holds

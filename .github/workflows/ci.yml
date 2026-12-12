@@ -488,7 +488,7 @@ jobs:
       # builder compiles needs no newer glibc than the image's 2.28; on
       # macOS with the pinned Xcode; on Windows in the MSYS2
       # runtime/sources.yml pins, which the builder unpacks. On glibc Linux,
-      # the platform's copyleft runtime (ADR 108) after it, which unpacks the
+      # the platform's copyleft runtime (ADR 111) after it, which unpacks the
       # Ruby the first build kept (RuntimeBuilder.released).
       - name: Build the ${{ matrix.platform }} runtime
         if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'

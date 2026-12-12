@@ -10,7 +10,7 @@ module Fledge
   # CI built the runtime.
   #
   # A developer whose project builds on a platform's copyleft runtime
-  # (ADR 108) takes on what its copyleft components' licenses ask, so
+  # (ADR 111) takes on what its copyleft components' licenses ask, so
   # <tt>fledge build</tt> names those components each time. The runtime
   # says which it holds, in this file, which every app built on it holds
   # too, so Fledge keeps no second list of them that could differ.

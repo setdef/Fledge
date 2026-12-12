@@ -33,7 +33,7 @@ class LicenseAudit
     # release whose runtime is built from the same files publishes it
     # unchanged: the bundle takes none until #write names its file. With
     # +copyleft+, the bundle is the platform's copyleft runtime's (ADR
-    # 108), and named for it.
+    # 111), and named for it.
     def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, copyleft: false)
       @platform = platform
       @archive = archive

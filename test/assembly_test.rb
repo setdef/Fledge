@@ -244,7 +244,7 @@ class AssemblyTest < Minitest::Test
     end
   end
 
-  # An app built on its platform's copyleft runtime (ADR 108) says so,
+  # An app built on its platform's copyleft runtime (ADR 111) says so,
   # for fledge build --from, in a comment the launcher skips.
   def test_fledge_cfg_says_when_the_app_runs_on_a_copyleft_runtime
     Dir.mktmpdir do |dir|

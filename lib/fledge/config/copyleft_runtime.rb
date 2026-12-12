@@ -5,7 +5,7 @@ require_relative "../error"
 module Fledge
   class Config
     # The choice of a system's copyleft runtimes in a project's
-    # <tt>fledge.kdl</tt> (ADR 108): the +copyleft-runtime+ node in the
+    # <tt>fledge.kdl</tt> (ADR 111): the +copyleft-runtime+ node in the
     # +linux+ and +windows+ nodes' braces, <tt>#true</tt> or
     # <tt>#false</tt>.
     #

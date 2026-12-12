@@ -727,7 +727,7 @@ class LicenseAuditTest < Minitest::Test
   # A sources.yml in +directory+ that pins libxcrypt, AppImage's runtime,
   # and libfuse to small files already in its download cache, and the
   # SourceBundle for x86_64-linux that reads it.
-  # A copyleft runtime's source bundle (ADR 108) is named for that
+  # A copyleft runtime's source bundle (ADR 111) is named for that
   # runtime, beside the default runtime's.
   def test_a_copyleft_runtimes_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|

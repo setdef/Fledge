@@ -436,7 +436,7 @@ class ConfigTest < Minitest::Test
     assert_equal [], Fledge::Config.none.system_libraries("linux")
   end
 
-  # ADR 108: a project chooses its copyleft runtimes once for Linux and
+  # ADR 111: a project chooses its copyleft runtimes once for Linux and
   # once for Windows, and every other system has none. #false means what
   # leaving the node out does.
   def test_a_project_chooses_the_copyleft_runtime_for_linux_and_windows_alone

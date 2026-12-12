@@ -50,7 +50,7 @@ require_relative "../lib/fledge/version"
 # stay, since require "mkmf" reads them. Size matters less than that
 # rule.
 #
-# A Linux or Windows platform also has a copyleft runtime (ADR 108),
+# A Linux or Windows platform also has a copyleft runtime (ADR 111),
 # which Fledge::Runtimes finds under a name of its own, and which a
 # builder made with +copyleft+ builds and audits whole, in a work folder
 # of its own.
@@ -81,7 +81,7 @@ class RuntimeBuilder
     -Wsign-conversion
   ].freeze
 
-  # The systems whose platforms have a copyleft runtime (ADR 108).
+  # The systems whose platforms have a copyleft runtime (ADR 111).
   COPYLEFT_SYSTEMS = %w[linux windows].freeze
 
   attr_reader :platform, :host, :sources, :downloads

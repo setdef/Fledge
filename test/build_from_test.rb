@@ -233,7 +233,7 @@ class BuildFromTest < Minitest::Test
     end
   end
 
-  # ADR 108: an app keeps the runtime it was built on, so --from refuses a
+  # ADR 111: an app keeps the runtime it was built on, so --from refuses a
   # project that chooses the other one for the app's system.
   def test_a_project_must_choose_the_runtime_the_old_app_was_built_on
     from = built_player

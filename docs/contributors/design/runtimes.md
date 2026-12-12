@@ -10,7 +10,7 @@ A runtime is the part of an app Fledge doesn't build per app: a relocatable CRub
 2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy's SHA-256 matches. One that doesn't is downloaded again.
 3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
 
-A platform's copyleft runtime (ADR 108) is `fledge-runtime-VERSION-PLATFORM-copyleft.tar.gz`, found the same way by a `Runtimes` made with `copyleft: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
+A platform's copyleft runtime (ADR 111) is `fledge-runtime-VERSION-PLATFORM-copyleft.tar.gz`, found the same way by a `Runtimes` made with `copyleft: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
 
 A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
 
@@ -38,7 +38,7 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 
-A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 108) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On glibc Linux it unpacks the Ruby that the default runtime's build kept (`RuntimeBuilder::BuiltRuby`), since the two Rubies have the same inputs; on musl Linux and Windows it compiles Ruby again, as every build there does.
+A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle. On glibc Linux it unpacks the Ruby that the default runtime's build kept (`RuntimeBuilder::BuiltRuby`), since the two Rubies have the same inputs; on musl Linux and Windows it compiles Ruby again, as every build there does.
 
 CI builds each glibc Linux platform's copyleft runtime right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since they have the same inputs and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). CI builds no musl Linux or Windows copyleft runtime, since its build would compile a second Ruby with the same inputs as the default's.
 

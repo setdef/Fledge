@@ -10,7 +10,7 @@ require_relative "runtime_builder"
 # Ruby's own layout: bin/, include/, lib/ with the static libruby and
 # lib/ruby, and libexec/cert.pem.
 #
-# The Ruby is built as the desktop runtimes' is (RuntimeBuilder::RubyBuild),
+# The Ruby is built as the musl runtimes' is (RuntimeBuilder::RubyBuild),
 # from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
 # links libxcrypt, built from its pin as a runtime builds it, from
@@ -145,7 +145,7 @@ class RubyArchive
   # read compressed debug sections, which pruning strips anyway), and the
   # manylinux image has one, so bin/ruby and the launcher would need
   # libz.so.1; the cached answer no keeps them to the C library, as the
-  # desktop runtimes' Ruby is.
+  # musl runtimes' Ruby is.
   def ruby_build(xcrypt)
     options = ["--enable-zjit", *("ac_cv_lib_z_uncompress=no" if linux?)]
     RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, edits: [],

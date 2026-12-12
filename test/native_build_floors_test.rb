@@ -155,6 +155,7 @@ class NativeBuildFloorsTest < Minitest::Test
     assert_equal "2.28", glibc.call(%w[lib/plain.so lib/other.so])
     assert_equal "2.41", glibc.call(%w[lib/other.so], "aarch64-linux")
     assert_equal "2.39", glibc.call(%w[lib/newer.so], floor: "2.39")
+    assert_nil glibc.call(files.keys, "x86_64-linux-musl")
     nothing = Fledge::Binary::Readers.new(commands: {}, install: "no tool")
     assert_equal "2.28", Fledge::NativeBuild::Floors.glibc([Fledge::Entry.file("main.rb", "puts 1\n")], Fledge::Platform.find("x86_64-linux"), readers: nothing)
   end
@@ -162,6 +163,7 @@ class NativeBuildFloorsTest < Minitest::Test
   def test_a_platform_without_that_floor_judges_no_file_by_it
     assert_empty problems("x86_64-linux", { "lib/redcarpet.bundle" => Binaries.macho(minos: "27.0") })
     assert_empty warnings("x64-mingw-ucrt", { "lib/redcarpet.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.99]) })
+    assert_empty warnings("x86_64-linux-musl", { "lib/redcarpet.so" => Binaries.elf(needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.30 GLIBC_2.41]) })
     assert_empty problems("arm64-darwin", {
       "lib/redcarpet.so" => Binaries.elf(needed: ["libc.so.6"], versions: %w[GLIBC_2.99]),
       "lib/redcarpet.dll" => Binaries.pe(needed: %w[KERNEL32.dll]),

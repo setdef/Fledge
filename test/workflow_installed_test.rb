@@ -19,8 +19,8 @@ class WorkflowInstalledTest < Minitest::Test
   # fails the way a missing ruby does.
   BROKEN_SCRIPT = "#!/usr/bin/env bash\necho 'phone-project-command.sh: ruby: command not found' >&2\nexit 127\n"
 
-  # The jobs that install Fledge from the tag: desktops and phones.
-  JOBS = %w[installed installed-mobile].freeze
+  # The jobs that install Fledge from the tag: desktops, musl, phones.
+  JOBS = %w[installed installed-musl installed-mobile].freeze
 
   def test_the_readmes_give_one_gemfile_line
     assert_equal readme_md_line, readme_rdoc_line
@@ -173,6 +173,7 @@ class WorkflowInstalledTest < Minitest::Test
   def test_each_job_asks_for_the_bundler_of_the_runtime_it_builds_with
     {
       "installed" => "${{ matrix.platform }}",
+      "installed-musl" => "${{ matrix.platform }}",
       "installed-mobile" => "${{ matrix.phone }}",
     }.each do |job, platform|
       step = workflow.dig("jobs", job, "steps").find { |candidate| candidate["run"].to_s.include?('gem "fledge"') }
@@ -180,6 +181,16 @@ class WorkflowInstalledTest < Minitest::Test
       assert_equal platform, step.dig("env", "PLATFORM"), job
       assert_equal "${{ github.token }}", step.dig("env", "GH_TOKEN"), job
     end
+  end
+
+  # The musl job installs in a container with no gh, so it reads the
+  # version outside and hands it in.
+  def test_the_musl_job_hands_its_container_the_version_it_read_outside
+    run = steps("installed-musl").find { |step| step.include?('gem "fledge"') }
+
+    assert_includes run, %(BUNDLER=$(checks/.github/scripts/runtime-bundler.sh "$TAG" "$PLATFORM")\n)
+    assert_includes run, "-e BUNDLER "
+    assert_includes run, "bundler=$BUNDLER\n"
   end
 
   # The step's script, as YAML parsed it, with stand-ins that log what
@@ -249,11 +260,13 @@ class WorkflowInstalledTest < Minitest::Test
   # The built gem depends on gems that only a repository holds, such as
   # kdl, so gem install --local refuses the file alone. Installed from its
   # path, fledge comes from the file and its dependencies from RubyGems.org.
-  def test_the_gem_job_installs_the_built_file_with_its_dependencies
-    step = steps("installed-gem").find { |run| run.match?(/gem install .*fledge\.gem/) }
+  def test_each_gem_job_installs_the_built_file_with_its_dependencies
+    %w[installed-gem installed-gem-musl].each do |job|
+      step = steps(job).find { |run| run.match?(/gem install .*fledge\.gem/) }
 
-    refute_nil step, "installed-gem installs no built gem"
-    refute_match(/gem install --local/, step, "installed-gem installs the built gem without its dependencies")
+      refute_nil step, "#{job} installs no built gem"
+      refute_match(/gem install --local/, step, "#{job} installs the built gem without its dependencies")
+    end
   end
 
   # The phone step's script, as YAML parsed it, run by bash with a stand-in

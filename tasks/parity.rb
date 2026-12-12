@@ -170,7 +170,7 @@ class Parity
     Justification.new(fact: "Gem.dir", reference: [%r{\A"<work>/person-gems"\z}], app: [%r{\A"<prefix>/lib/ruby/gems/#{ABI}"\z}o],
       reason: "As for Gem.path: RubyGems installs into the runtime's gem folder, never the person's GEM_HOME."),
     Justification.new(fact: "$LOADED_FEATURES", app: [%r{\A"<prefix>/lib/ruby/#{ABI}/rubygems/defaults/operating_system\.rb"\z}o],
-      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x64-mingw-ucrt", "aarch64-mingw-ucrt", *MOBILE],
+      platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", "aarch64-mingw-ucrt", *MOBILE],
       reason: "Fledge's RubyGems defaults keep RubyGems to the runtime's gems; " \
         "the Ruby a runtime is built from ships no such file."),
     Justification.new(fact: "Windows", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],

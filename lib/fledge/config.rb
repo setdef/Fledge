@@ -343,8 +343,8 @@ module Fledge
     end
 
     # The libraries the project's gems load from the system on +os+
-    # (Fledge::Platform#os): on +linux+, those its +linux+ node lists
-    # (Config::Linux), and none elsewhere.
+    # (Fledge::Platform#os): on +linux+, glibc's or musl's, those its
+    # +linux+ node lists (Config::Linux), and none elsewhere.
     #
     # === Example
     #

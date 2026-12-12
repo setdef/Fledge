@@ -88,7 +88,7 @@ module FakeProject
   # passes FakeProject.runtime_bundler, so that the runtime ships no
   # other.
   def self.write(directory, name: "my_app", dependencies: {}, locked: [], remote: "https://rubygems.org/",
-    platforms: %w[arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux aarch64-linux], gemfile: "", lock_dependencies: [],
+    platforms: %w[arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl], gemfile: "", lock_dependencies: [],
     locked_dependencies: {}, checksums: true, bundled_with: Bundler::VERSION, bundler: nil
   )
     root = File.join(directory, name)

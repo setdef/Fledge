@@ -11,7 +11,7 @@ A program for the command line is the easiest kind to hand to someone, and the o
 ## What it shows
 
 - **A tool for a terminal.** `kind: console` makes Lectern a program that runs in the terminal that starts it, with its standard input, output, and error, and the exit status of `ruby main.rb`.
-- **Pure-Ruby gems, on every platform.** kramdown, its GitHub-Flavored Markdown parser, and Rouge compile nothing, so one `Gemfile.lock`, with every gem's checksum, builds Lectern on macOS, on Linux, and on Windows on x64 or ARM64.
+- **Pure-Ruby gems, on every platform.** kramdown, its GitHub-Flavored Markdown parser, and Rouge compile nothing, so one `Gemfile.lock`, with every gem's checksum, builds Lectern on macOS, on Linux with glibc or musl, and on Windows on x64 or ARM64.
 - **Output that fits where it goes.** On a terminal Lectern wraps to its width (at most 100 columns) and draws in color. Off a terminal, into a file or a pipe, it writes plain text, 80 columns wide, with no escape sequence. `NO_COLOR` keeps the colors out and leaves bold, italic, and underline ([no-color.org](https://no-color.org/)), and `--color=always` or `--color=never` decides without asking.
 - **A pager of its own.** Output taller than the screen opens in a pager written in Ruby, which needs no `less` and works on a computer with nothing installed: space and `b` page, `j` and `k` scroll by a line, `g` and `G` go to the ends, and `q` quits.
 

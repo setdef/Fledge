@@ -174,11 +174,12 @@ on_host() {
 }
 
 # appimage_runtime ROOT CACHE RUBIES: AppImage's runtime links musl
-# statically, and this image has no musl, so it is built first in
-# Alpine (runtime/sources.yml's images.alpine-ruby), into the checkout,
-# and FLEDGE_APPIMAGE_RUNTIME names it for the build in this image,
-# which puts it in tools/. The file is removed first, so that a failed
-# build leaves none an earlier commit made.
+# statically, and this image has no musl, so it is built first in the
+# Alpine image the musl runtimes build in (runtime/sources.yml's
+# images.alpine-ruby), into the checkout, and FLEDGE_APPIMAGE_RUNTIME
+# names it for the build in this image, which puts it in tools/. The
+# file is removed first, so that a failed build leaves none an earlier
+# commit made.
 appimage_runtime() {
   local root=$1 cache=$2 rubies=$3 image built=tmp/appimage-runtime/runtime-$machine
   image=$(pin images alpine-ruby image)

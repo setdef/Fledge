@@ -239,11 +239,11 @@ class BuiltAppTest < Minitest::Test
   end
 
   # Whether the app's Ruby reads the bundle its runtime carries: on Windows
-  # always, and on macOS and glibc's Linux only where the computer has none
-  # of the certificate files that Ruby reads in its place
+  # and musl Linux always, and on macOS and glibc's Linux only where the
+  # computer has none of the certificate files that Ruby reads in its place
   # (RuntimeBuilder::SystemCertificates).
   def reads_carried_bundle?
-    @platform.windows? || RuntimeBuilder::SystemCertificates::FILES.none? { |file| File.exist?(file) }
+    @platform.windows? || @platform.musl? || RuntimeBuilder::SystemCertificates::FILES.none? { |file| File.exist?(file) }
   end
 
   # The probe's line and status, as it trusts the server or refuses it.
@@ -406,7 +406,7 @@ class BuiltAppTest < Minitest::Test
         "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = ['lib/greeter.rb'] }\n")
       File.write(File.join(player, "vendor", "greeter", "lib", "greeter.rb"), "module Greeter\n  def self.hi(name) = \"hello from greeter in \#{name}\"\nend\n")
       File.write(File.join(player, "Gemfile"), "source \"https://rubygems.org\"\n\ngem \"greeter\", path: \"vendor/greeter\"\n")
-      platforms = %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin x64-mingw-ucrt x86_64-linux]
+      platforms = %w[aarch64-linux aarch64-linux-musl aarch64-mingw-ucrt arm64-darwin x64-mingw-ucrt x86_64-linux x86_64-linux-musl]
       File.write(File.join(player, "Gemfile.lock"), "PATH\n  remote: vendor/greeter\n  specs:\n    greeter (1.0)\n\n" \
         "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n#{platforms.map { |name| "  #{name}\n" }.join}\n" \
         "DEPENDENCIES\n  greeter!\n\nCHECKSUMS\n  greeter (1.0)\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
@@ -727,7 +727,7 @@ class BuiltAppTest < Minitest::Test
       File.write(File.join(project, "fledge.kdl"), "name Greeter\n")
       File.write(File.join(project, "Gemfile"),
         "source \"https://rubygems.org\"\n\ngem \"fledge\", git: #{root.inspect}, ref: #{revision.inspect}\n")
-      platforms = %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin ruby x64-mingw-ucrt x86_64-linux]
+      platforms = %w[aarch64-linux aarch64-linux-musl aarch64-mingw-ucrt arm64-darwin ruby x64-mingw-ucrt x86_64-linux x86_64-linux-musl]
       specs, checksums = fledges_own_gems(root)
       File.write(File.join(project, "Gemfile.lock"), "GIT\n  remote: #{root}\n  revision: #{revision}\n  ref: #{revision}\n  specs:\n" \
         "    fledge (#{Fledge::VERSION})\n      kdl (~> 2.2.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}\n" \
@@ -762,7 +762,7 @@ class BuiltAppTest < Minitest::Test
     File.write(File.join(project, "main.rb"), program)
     return project unless gems
 
-    platforms = %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin ruby x64-mingw-ucrt x86_64-linux]
+    platforms = %w[aarch64-linux aarch64-linux-musl aarch64-mingw-ucrt arm64-darwin ruby x64-mingw-ucrt x86_64-linux x86_64-linux-musl]
     File.write(File.join(project, "Gemfile"), "source \"https://rubygems.org\"\n\n#{gems.keys.map { |gem| "gem \"#{gem}\"\n" }.join}")
     File.write(File.join(project, "Gemfile.lock"), "GEM\n  remote: https://rubygems.org/\n  specs:\n" \
       "#{gems.map { |gem, (version, _)| "    #{gem} (#{version})\n" }.join}\n" \
@@ -954,7 +954,7 @@ class BuiltAppTest < Minitest::Test
     skip "only a Linux app's gems load libraries from its distribution" unless @platform.os == "linux"
     config = File.join(File.realpath(File.dirname(app)), "fledge.cfg")
     original = File.read(config)
-    present = "libm.so.6"
+    present = @platform.musl? ? "libc.musl-#{@platform.name.split('-').first}.so.1" : "libm.so.6"
 
     File.write(config, "#{original}system_libraries = #{present}\n")
     assert_equal [expected, "", 0], run_app({}, app).then { |out, err, status| [out, err, status.exitstatus] }
@@ -998,9 +998,10 @@ class BuiltAppTest < Minitest::Test
   # libraylib, and loads because the gem loads libweft first
   # (test/fixtures/weave). fledge build ships both, and the app loads them
   # as bundle exec does. A Windows DLL has no name but its file's, so no
-  # DLL is needed by another.
+  # DLL is needed by another; on musl Linux, fledge build refuses such a
+  # gem (LinkageTest).
   def test_a_gem_whose_libraries_need_each_other_by_their_own_names_ships_and_loads
-    skip "only macOS and Linux load a library by a name of its own" if @platform.windows?
+    skip "only macOS and glibc's Linux load a library by a name of its own" if @platform.windows? || @platform.musl?
     dir = Dir.mktmpdir
     Minitest.after_run { FileUtils.rm_rf(dir) }
 

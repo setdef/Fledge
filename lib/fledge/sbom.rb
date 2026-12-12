@@ -82,23 +82,24 @@ module Fledge
     # one. Raises Fledge::Error when a bill is not JSON, or when +text+
     # refers to an external document and +referred+ is nil.
     def initialize(text, place, referred: nil)
-      document = Sbom.document(text, "#{place}'s #{PATH}", "Fledge")
-      @packages = document.fetch("packages")
-      return if document.fetch("externalDocumentRefs", []).empty?
+      bill = Sbom.document(text, "#{place}'s #{PATH}", "Fledge")
+      @packages = bill.fetch(:packages)
+      return unless bill.fetch(:refers)
 
       raise Error, "#{place} has no #{REFERRED}, the bill of materials of its ruby, which its #{PATH} refers to" unless referred
 
-      @packages += Sbom.document(referred, "#{place}'s #{REFERRED}", "Outfit").fetch("packages")
+      @packages += Sbom.document(referred, "#{place}'s #{REFERRED}", "Outfit").fetch(:packages)
     end
 
-    # The SPDX document +text+ holds, which lists packages. Raises
-    # Fledge::Error, naming +file+ and the +writer+ who wrote it, when it
-    # doesn't.
+    # What the SPDX document +text+ says: its +packages+, and whether it
+    # +refers+ to an external document. Raises Fledge::Error, naming +file+
+    # and the +writer+ who wrote it, when +text+ isn't a document that lists
+    # packages.
     def self.document(text, file, writer)
       document = JSON.parse(text)
       raise TypeError unless document.is_a?(Hash) && document.fetch("packages").is_a?(Array)
 
-      document
+      { packages: document.fetch("packages"), refers: !document.fetch("externalDocumentRefs", []).empty? }
     rescue JSON::ParserError, KeyError, TypeError
       raise Error, "#{file} is damaged: it is not the software bill of materials #{writer} wrote"
     end

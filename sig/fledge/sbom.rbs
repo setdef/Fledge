@@ -1,6 +1,7 @@
 module Fledge
   class Sbom
     type package = Hash[String, String]
+    type bill = { packages: Array[package], refers: bool }
 
     PATH: String
     REFERRED: String
@@ -20,7 +21,7 @@ module Fledge
 
     def initialize: (String text, String place, ?referred: String?) -> void
 
-    def self.document: (String text, String file, String writer) -> Hash[String, untyped]
+    def self.document: (String text, String file, String writer) -> bill
 
     def copyleft: () -> Array[Component]
   end

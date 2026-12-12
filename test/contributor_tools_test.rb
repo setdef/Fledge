@@ -85,6 +85,39 @@ class ContributorToolsTest < Minitest::Test
     assert_includes mise_toml, %([tools."http:libclang"]\nversion = "18.1.1"\nos = ["linux"]\n)
   end
 
+  # The licensing page's tests read compiled files with LLVM's tools, as
+  # CI's x86_64 Linux leg does with the llvm-mingw runtime/sources.yml
+  # pins. mise installs that release on each Mac and Linux computer, from
+  # the same URL and SHA-256 as the pin, and the pin watch moves both.
+  def test_mise_installs_the_llvm_mingw_runtime_sources_pins_on_macos_and_linux
+    pin = sources.fetch("llvm-mingw")
+    hosts = { "linux-x64" => "x86_64-linux", "linux-arm64" => "aarch64-linux", "macos-arm64" => "arm64-darwin", "macos-x64" => "arm64-darwin" }
+
+    assert_includes mise_toml, %([tools."http:llvm-mingw"]\nversion = "#{pin.fetch('version')}"\nos = ["linux", "macos"]\n)
+    hosts.each do |platform, host|
+      line = mise_toml[/^platforms\.#{platform} = \{ url = "[^"]*llvm-mingw[^"]*".*$/] or flunk "no llvm-mingw for #{platform}"
+
+      assert_includes line, %(url = "#{pin.dig('hosts', host, 'url')}", checksum = "sha256:#{pin.dig('hosts', host, 'sha256')}", bin_path = "include", strip_components = 1 })
+    end
+  end
+
+  def test_the_pin_watch_moves_mise_tomls_llvm_mingw_with_runtime_sources
+    patterns = YAML.safe_load_file(File.join(ROOT, "runtime", "upstreams.yml")).dig("watched", "llvm-mingw", "also", "mise.toml")
+
+    assert_equal [sources.dig("llvm-mingw", "version")], patterns.map { |pattern| mise_toml[Regexp.new(pattern), :version] }
+  end
+
+  # A FLEDGE_LLVM that a person or CI set wins over the llvm-mingw mise
+  # installed, and where none is installed the variable is empty, which
+  # TestReaders reads as unset.
+  def test_fledge_llvm_names_the_installed_llvm_mingw_unless_one_is_set
+    line = mise_toml[/^FLEDGE_LLVM = .*$/] or flunk "mise.toml sets no FLEDGE_LLVM"
+    expected = %q|{% if get_env(name="FLEDGE_LLVM", default="") != "" %}{{ get_env(name="FLEDGE_LLVM") }}| +
+      %q|{% elif tools["http:llvm-mingw"] is defined %}{{ tools["http:llvm-mingw"].path }}/bin{% endif %}|
+
+    assert_includes line, expected
+  end
+
   def rust_toml = File.read(File.join(ROOT, "mise.rust.toml"))
 
   # On x64 Windows, where neither the wheel nor the C compiler's headers

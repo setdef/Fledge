@@ -329,6 +329,8 @@ watched:
     github: mstorsjo/llvm-mingw
     tag: '\A(?<version>\d{8})\z'
     licenses: [compiler-rt]
+    also:
+      mise.toml: ['\[tools\."http:llvm-mingw"\]\nversion = "(?<version>[^"]+)"']
   libxcrypt:
     pins: [libxcrypt]
     github: besser82/libxcrypt

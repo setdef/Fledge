@@ -54,7 +54,10 @@ check() {
     echo "::error::the audit passed $name's runtime with a GPL library and a GPL gem in it"
     exit 1
   fi
-  grep -F "VIOLATION: unlisted-binary: $extension:" "$work/tampered.txt"
+  # A ruby of Outfit's has no component that owns the planted extension
+  # (Outfit's files are vouched for, and the planted one is not), so the
+  # audit refuses it as unaccounted instead of as an unlisted binary.
+  grep -F -e "VIOLATION: unlisted-binary: $extension:" -e "VIOLATION: unaccounted: $extension:" "$work/tampered.txt"
   grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$work/tampered.txt"
   pipx run --spec spdx-tools==0.8.3 pyspdxtools -i "$tree/notices/sbom.spdx.json"
 }

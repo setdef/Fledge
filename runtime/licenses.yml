@@ -864,9 +864,6 @@ components:
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["notices/sources/nsis/**"]
 
-  # The release of Ruby 4.1 that Fledge builds, everywhere
-  # (runtime/sources.yml, musl-ruby). Its evidence is the short revision
-  # of the release's commit, which Ruby compiles into its description.
   # Of a runtime whose ruby is Outfit's, Ruby's code that Fledge
   # compiles: the launcher's rb_main and the runtime's bin/ruby, both
   # adapted from Ruby's main.c (runtime/launcher/unix.c, ruby_main.c).
@@ -876,7 +873,7 @@ components:
     license: Ruby OR BSD-2-Clause
     kind: program
     supplier: "Organization: Ruby core team"
-    download: https://github.com/ruby/ruby/blob/v4_1_0_preview1/main.c
+    download: https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/main.c
     notice: ruby
     ships: bin/ruby, Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
     platforms: [x86_64-linux]
@@ -886,6 +883,9 @@ components:
     embedded:
       - files: [launcher]
 
+  # The release of Ruby 4.1 that Fledge builds, everywhere
+  # (runtime/sources.yml, musl-ruby). Its evidence is the short revision
+  # of the release's commit, which Ruby compiles into its description.
   - id: ruby
     name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
     version: 4.1.0-preview2

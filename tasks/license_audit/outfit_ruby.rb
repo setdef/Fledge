@@ -8,8 +8,8 @@ class LicenseAudit
   # Outfit's license audit holds to Outfit's rulings (ADR 111), so that
   # Fledge's audit judges only what Fledge adds to it. Outfit's notices
   # and SBOM, which its release publishes beside the ruby, and which its
-  # archive has in notices/, move to FOLDER in the runtime, where
-  # Fledge's notices point; everything else of Outfit's keeps its path.
+  # archive has in notices/, move to FOLDER in the runtime, which
+  # Fledge's notices name; everything else of Outfit's keeps its path.
   #
   # A file is Outfit's when Outfit's SBOM lists its path with its
   # SHA-256, and the SBOM is Outfit's when its SHA-256 is the one the

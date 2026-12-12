@@ -3,6 +3,7 @@ module Fledge
     FOREIGN: Array[String]
     INSTALL_XCODE: String
     TOOLS: String
+    SHARED_LINK: String
     SHIM: String
 
     class TargetBuild < Data

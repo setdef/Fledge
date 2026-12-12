@@ -35,6 +35,7 @@ on:
       - tasks/ruby_archive.rb
       - tasks/runtime_builder.rb
       - tasks/runtime_builder/gem_repack.rb
+      - tasks/runtime_builder/glibc_runtime.rb
       - tasks/runtime_builder/linux.rb
       - tasks/runtime_builder/pruning.rb
       - tasks/runtime_builder/ruby_build.rb

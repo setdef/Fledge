@@ -37,8 +37,8 @@ require_relative "../lib/fledge/version"
 # Every input comes from runtime/sources.yml and is checked against its
 # SHA-256. The steps that differ by operating system (building Ruby,
 # compiling, stripping, libxcrypt) live in a recipe per OS: Darwin and
-# Linux, which share Unix, and Windows. The layout is the one the Unix and Windows
-# launcher spikes settled.
+# Linux, which share LinkedRuby and Unix, and Windows. The layout is the
+# one the Unix and Windows launcher spikes settled.
 #
 # What a runtime leaves out follows one rule: an app's Ruby
 # code must run as it does under a standard Ruby 4.1, so a runtime
@@ -472,7 +472,9 @@ require_relative "runtime_builder/system_certificates"
 require_relative "runtime_builder/hardening"
 require_relative "runtime_builder/recipe"
 require_relative "runtime_builder/unix"
+require_relative "runtime_builder/linked_ruby"
 require_relative "runtime_builder/darwin"
+require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"

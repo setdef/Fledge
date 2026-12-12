@@ -7,14 +7,14 @@
 
 require "etc"
 require "fileutils"
-require_relative "../../lib/fledge/binary"
-require_relative "unix"
+require_relative "glibc_runtime"
+require_relative "linked_ruby"
 
 class RuntimeBuilder
   # Linux: link libruby whole and export its symbols (-rdynamic), take
   # libgcc's unwinder statically, and link libxcrypt dynamically from
   # the runtime's lib/ (see runtime/launcher/unix.c).
-  class Linux < Unix
+  class Linux < LinkedRuby
     # libxcrypt's configure options: those of rv-ruby's
     # rv-portable-libxcrypt formula, shared instead of static, and with
     # libxcrypt's own --disable-werror, which drops only the -Werror its
@@ -36,9 +36,13 @@ class RuntimeBuilder
       --disable-werror
     ].freeze
 
+    # The libxcrypt that the launcher and bin/ruby load from the
+    # runtime's lib/.
+    LIBCRYPT = /\Alibcrypt\.so\.\d+\z/
+
     # The shared libraries the launcher may need: glibc's, and the
-    # runtime's own libxcrypt.
-    ALLOWED = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d|libcrypt\.so\.\d+)\z/
+    # runtime's libxcrypt.
+    ALLOWED = Regexp.union(GlibcRuntime::SYSTEM, LIBCRYPT)
 
     # Compiles +sources+ with libruby into the program +output+, which
     # finds the runtime's libcrypt through the RPATH +rpath+: $ORIGIN/lib
@@ -55,7 +59,7 @@ class RuntimeBuilder
         "-Wl,--disable-new-dtags,-rpath,#{rpath}", "-lrt", "-ldl", "-lm", "-lpthread", "-o", output)
       @builder.run("strip", "--strip-unneeded", output)
       copy_libcrypt(xcrypt, File.join(@builder.stage, "lib"))
-      check_dynamic_section(output, rpath)
+      GlibcRuntime.new(@builder).check_links(output, rpath:, libraries: [LIBCRYPT])
     end
 
     # Strips debug sections from extensions, and removes the RUNPATH
@@ -63,44 +67,14 @@ class RuntimeBuilder
     # build's deps folder, which --with-openssl-dir, --with-zlib-dir, and
     # --with-libffi-dir name. No extension then looks for libraries
     # outside the runtime.
-    # Then puts AppImage's runtime into tools/.
+    # Then puts AppImage's runtime into tools/, and checks the glibc
+    # floor (GlibcRuntime#finish).
     def finish(stage)
       Pruning.strip_extensions(@builder, File.join(stage, "lib", "ruby"))
       Dir.glob(File.join(stage, "lib", "ruby", "**", "*.so")).each do |extension|
         @builder.run("patchelf", "--remove-rpath", extension) unless @builder.capture("patchelf", "--print-rpath", extension).strip.empty?
       end
-      copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime"))
-      floor = @builder.platform.glibc_minimum.to_s
-      late = Linux.above_glibc_floor(stage, floor, readers: Fledge::Binary::Readers.local("linux"))
-      raise "these need a glibc newer than #{floor}, the floor of #{@builder.platform} apps: #{late.join(', ')}" unless late.empty?
-    end
-
-    # Each ELF file in +stage+ that needs a newer glibc than +floor+, as
-    # "PATH (VERSION)", PATH relative to +stage+: the newest GLIBC_
-    # symbol version it references, as Fledge::NativeBuild::Floors reads
-    # a compiled gem's.
-    def self.above_glibc_floor(stage, floor, readers:)
-      files = Dir.glob("**/*", base: stage).sort.map { |path| File.join(stage, path) }
-      Fledge::Binary.read(files, readers:).filter_map do |path, binary|
-        found = binary.glibc_minimum
-        "#{path.delete_prefix("#{stage}/")} (#{found})" if found && Gem::Version.new(found) > Gem::Version.new(floor)
-      end
-    end
-
-    # AppImage's type 2 runtime, the program at the front of every
-    # AppImage, as AppImageRuntime builds it in Alpine, since it links
-    # musl statically: the glibc image has no musl, so
-    # .github/scripts/glibc-runtime.sh builds it in Alpine first and names
-    # the file in FLEDGE_APPIMAGE_RUNTIME.
-    private def copy_appimage_runtime(to, built = ENV.fetch("FLEDGE_APPIMAGE_RUNTIME", nil))
-      unless built && File.file?(built)
-        raise "a glibc Linux runtime takes AppImage's runtime that .github/scripts/glibc-runtime.sh builds in Alpine " \
-          "and names in FLEDGE_APPIMAGE_RUNTIME; build the runtime with that script"
-      end
-
-      FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(built, to)
-      FileUtils.chmod(0o755, to)
+      GlibcRuntime.new(@builder).finish(stage)
     end
 
     # Builds libxcrypt from its pin, shared, with LIBXCRYPT_CONFIGURE,
@@ -139,16 +113,6 @@ class RuntimeBuilder
 
     private def os_file
       "linux.c"
-    end
-
-    private def check_dynamic_section(output, rpath)
-      dynamic = @builder.capture("readelf", "-d", output)
-      raise "#{output} has a RUNPATH, which LD_LIBRARY_PATH overrides" if dynamic.include?("(RUNPATH)")
-      raise "#{output} has no RPATH of #{rpath}" unless dynamic.include?("Library rpath: [#{rpath}]")
-
-      needed = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten
-      foreign = needed.grep_v(ALLOWED)
-      raise "#{output} needs libraries a runtime does not ship: #{foreign.join(', ')}" unless foreign.empty?
     end
   end
 end

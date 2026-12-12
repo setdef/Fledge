@@ -47,7 +47,7 @@ class RubyArchive
 
   # Builds, prunes, and checks the Ruby, and returns its prefix, which a
   # macOS or glibc Linux runtime copies its Ruby from, as it would from
-  # an unpacked archive (RuntimeBuilder::Unix).
+  # an unpacked archive (RuntimeBuilder::LinkedRuby).
   def ruby
     FileUtils.rm_rf(build_dir)
     prefix = build(self.prefix)
@@ -76,7 +76,7 @@ class RubyArchive
   # The prefix the libraries Ruby's extensions link statically were
   # built into, with their headers, static libraries, and pkg-config
   # files, which a runtime keeps for gems to compile against
-  # (RuntimeBuilder::Unix::GEM_LIBRARIES) and the archive leaves out.
+  # (RuntimeBuilder::Recipe::GEM_LIBRARIES) and the archive leaves out.
   def deps
     File.join(build_dir, "deps")
   end

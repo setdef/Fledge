@@ -44,6 +44,7 @@ class RuntimeBuilder
         tasks/runtime_builder.rb
         tasks/runtime_builder/built_ruby.rb
         tasks/runtime_builder/certificates.rb
+        tasks/runtime_builder/glibc_runtime.rb
         tasks/runtime_builder/linux.rb
         tasks/runtime_builder/mobile.rb
         tasks/runtime_builder/pruning.rb

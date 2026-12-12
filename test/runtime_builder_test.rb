@@ -907,9 +907,9 @@ class RuntimeBuilderTest < Minitest::Test
       end
 
       assert_equal ["bin/ruby (2.34)", "launcher (2.34)", "lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
-        RuntimeBuilder::Linux.above_glibc_floor(stage, "2.17", readers: TestReaders.all)
+        RuntimeBuilder::GlibcRuntime.above_floor(stage, "2.17", readers: TestReaders.all)
       assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
-        RuntimeBuilder::Linux.above_glibc_floor(stage, "2.34", readers: TestReaders.all)
+        RuntimeBuilder::GlibcRuntime.above_floor(stage, "2.34", readers: TestReaders.all)
     end
   end
 

@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/runtime_builder"
+
+# RuntimeBuilder::GlibcRuntime's check of a program a glibc Linux
+# runtime's build compiles, from what readelf -d prints of it, which a
+# stand-in for the builder answers.
+class RuntimeBuilderGlibcRuntimeTest < Minitest::Test
+  # Answers readelf -d with the dynamic section it was made with.
+  class Readelf
+    def initialize(dynamic) = @dynamic = dynamic
+    def capture(*) = @dynamic
+  end
+
+  # readelf -d's lines for a program that needs +needed+, with an RPATH
+  # or a RUNPATH of +path+.
+  def dynamic(needed, rpath: nil, runpath: nil)
+    lines = needed.map { |name| " 0x0000000000000001 (NEEDED)             Shared library: [#{name}]" }
+    lines << " 0x000000000000000f (RPATH)              Library rpath: [#{rpath}]" if rpath
+    lines << " 0x000000000000001d (RUNPATH)            Library runpath: [#{runpath}]" if runpath
+    "Dynamic section at offset 0x2d80 contains #{lines.size} entries:\n#{lines.join("\n")}\n"
+  end
+
+  def check(text, rpath:, libraries: [])
+    RuntimeBuilder::GlibcRuntime.new(Readelf.new(text)).check_links("launcher", rpath:, libraries:)
+  end
+
+  def test_a_program_that_needs_glibc_and_the_libraries_it_may_from_its_rpath_passes
+    assert_nil check(dynamic(%w[libc.so.6 libm.so.6 ld-linux-x86-64.so.2 libcrypt.so.2], rpath: "$ORIGIN/lib"), rpath: "$ORIGIN/lib",
+      libraries: [/\Alibcrypt\.so\.\d+\z/])
+  end
+
+  def test_a_program_that_needs_another_library_is_refused_naming_it
+    error = assert_raises(RuntimeError) { check(dynamic(%w[libc.so.6 libz.so.1], rpath: "$ORIGIN/lib"), rpath: "$ORIGIN/lib") }
+
+    assert_equal "launcher needs libraries a runtime does not ship: libz.so.1", error.message
+  end
+
+  # LD_LIBRARY_PATH overrides a RUNPATH, so a person's settings could
+  # give the program another library than the runtime's.
+  def test_a_program_with_a_runpath_or_without_its_rpath_is_refused
+    runpath = assert_raises(RuntimeError) { check(dynamic(%w[libc.so.6], runpath: "$ORIGIN/lib"), rpath: "$ORIGIN/lib") }
+    other = assert_raises(RuntimeError) { check(dynamic(%w[libc.so.6], rpath: "/build/lib"), rpath: "$ORIGIN/lib") }
+
+    assert_equal "launcher has a RUNPATH, which LD_LIBRARY_PATH overrides", runpath.message
+    assert_equal "launcher has no RPATH of $ORIGIN/lib", other.message
+  end
+end

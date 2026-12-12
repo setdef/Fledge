@@ -6,13 +6,13 @@
 #++
 
 require "fileutils"
-require_relative "unix"
+require_relative "linked_ruby"
 
 class RuntimeBuilder
   # macOS: link libruby whole into the launcher, which exports its
   # symbols to extensions by default; ad hoc sign it, since Apple Silicon
   # runs only signed code.
-  class Darwin < Unix
+  class Darwin < LinkedRuby
     # Compiles +sources+ with libruby into the program +output+, which
     # needs no RPATH: it links only libraries macOS ships.
     def compile(output, sources, _rpath)

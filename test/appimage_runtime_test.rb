@@ -140,7 +140,7 @@ class AppImageRuntimeTest < Minitest::Test
     File.binwrite(file, "\x7FELF".b)
     to = File.join(@dir, "stage", "tools", "appimage-runtime")
 
-    asked = chmods_asked { RuntimeBuilder::Linux.new(builder: @commands, build_dir: @dir).__send__(:copy_appimage_runtime, to, file) }
+    asked = chmods_asked { RuntimeBuilder::GlibcRuntime.new(@commands).copy_appimage_runtime(to, file) }
 
     assert_equal "\x7FELF".b, File.binread(to)
     assert_equal [[0o755, to]], asked
@@ -148,7 +148,7 @@ class AppImageRuntimeTest < Minitest::Test
 
   def test_the_glibc_runtime_refuses_to_build_without_an_appimage_runtime
     error = assert_raises(RuntimeError) do
-      RuntimeBuilder::Linux.new(builder: @commands, build_dir: @dir).__send__(:copy_appimage_runtime, File.join(@dir, "tools"), nil)
+      RuntimeBuilder::GlibcRuntime.new(@commands).copy_appimage_runtime(File.join(@dir, "tools"), nil)
     end
 
     assert_includes error.message, ".github/scripts/glibc-runtime.sh"

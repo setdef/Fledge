@@ -33,7 +33,7 @@ class RuntimeBuilder
     #          extensions, and pkg-config files under lib/ruby, for
     #          compiling against Ruby; Ruby code never loads them, and mkmf
     #          reads none of them. (The static libruby beside lib/ruby,
-    #          which mkmf links against, stays: Unix#copy_ruby.) Ruby's own headers, in include/ beside lib/ruby, stay:
+    #          which mkmf links against, stays: LinkedRuby#copy_ruby.) Ruby's own headers, in include/ beside lib/ruby, stay:
     #          require "mkmf", which some gems do at run time for
     #          MakeMakefile#find_executable, aborts without ruby/ruby.h
     #          (mkmf.rb, "can't find header files for ruby").
@@ -110,7 +110,7 @@ class RuntimeBuilder
     # +builder+'s strip -S, which GNU's strip and Apple's both take for
     # debug information only, and leaves each object's code, data,
     # symbols, and relocations, everything a link reads, and the archive's
-    # index. mkmf links against it (Unix#copy_static_libruby).
+    # index. mkmf links against it (LinkedRuby#copy_static_libruby).
     def self.strip_libruby(builder, library)
       builder.run("strip", "-S", library)
     end

@@ -93,12 +93,13 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
 
   # What RubyBuild and RubyArchive read from other files than their own:
   # the option that keeps Ruby's configure from fetching, in mobile.rb,
-  # Linux.build_libxcrypt, the pruning and the certificates' edits, what a
+  # Linux.build_libxcrypt and the glibc libraries it allows, the pruning and the certificates' edits, what a
   # builder runs and fetches with, the macOS floor, and the readers of
   # binaries.
   READ_BY_THE_BUILD_OF_RUBY = %w[
     tasks/runtime_builder/mobile.rb
     tasks/runtime_builder/linux.rb
+    tasks/runtime_builder/glibc_runtime.rb
     tasks/runtime_builder/pruning.rb
     tasks/runtime_builder/certificates.rb
     tasks/runtime_builder/system_certificates.rb

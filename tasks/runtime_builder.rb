@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "open3"
 require "yaml"
+require_relative "decompressor"
 require_relative "download_cache"
 require_relative "license_audit"
 require_relative "release_archive"
@@ -392,8 +393,11 @@ class RuntimeBuilder
     else
       raise "unpacking #{archive} needs zstd or 7-Zip's 7zz on PATH"
     end
-    statuses = unbundled { Open3.pipeline(decompress, ["tar", "-xf", "-", "-C", into, *arguments]) }
-    raise "could not unpack #{arguments.join(' ')} from #{archive}" unless statuses.all?(&:success?)
+    unpacked = unbundled do
+      decompressed = IO.popen(["tar", "-xf", "-", "-C", into, *arguments], "wb") { |tar| Decompressor.copy(decompress, to: tar) }
+      decompressed && Process.last_status.success?
+    end
+    raise "could not unpack #{arguments.join(' ')} from #{archive}" unless unpacked
   end
 
   # The path the programs #run starts give +file+: the same path.

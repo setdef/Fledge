@@ -24,46 +24,28 @@ require_relative "mobile_extensions/targets"
 module Fledge
   # Compiles an app's gems' C, C++, and Rust extensions for a phone.
   #
-  # An app gem's extension cannot be a file on iOS, where only
-  # frameworks hold code, so each one is compiled to a static archive,
-  # linked into the app, and registered under the name <tt>require</tt>
-  # asks for, which Ruby's own
-  # <tt>extinit.c</tt> does for the extensions of its standard library.
-  # Ruby's own tool for compiling an extension is mkmf, which an
-  # <tt>extconf.rb</tt> requires, and it cross-compiles as it does inside
-  # Ruby's build: this class runs each gem's <tt>extconf.rb</tt> with the
-  # runtime's Ruby for this computer (the very Ruby Fledge's desktop
-  # runtime is), given the <tt>rbconfig.rb</tt> of the phone's runtime and
-  # the compiler of this computer's Xcode or Android NDK in place of the
-  # one that file records, and then <tt>make static</tt>, which mkmf writes
-  # a rule for, as Ruby's <tt>ext/extmk.rb</tt> does for the extensions it
-  # links in. mkmf renames each extension's <tt>Init_</tt> function so that
-  # two extensions cannot clash, as extmk does (<tt>-DInit_cparse=Init_racc_cparse</tt>),
-  # and the registration unit (.registration_source) names the new
-  # ones. Fledge::MobileProject::IOS and Fledge::MobileProject::Android
-  # link the archives into the app as each system needs. An
-  # <tt>extconf.rb</tt> that runs CMake first finds the target's CMake
-  # toolchain file in <tt>CMAKE_TOOLCHAIN_FILE</tt> (CMake). An
-  # <tt>extconf.rb</tt> that writes rb-sys's Makefile instead has Cargo
-  # build a static library for the target (Rust), which keeps the
-  # <tt>Init_</tt> function rb-sys names after the extension. Each
-  # <tt>extconf.rb</tt> finds the gems its gem depends on, such as
-  # rb_sys, on its load path. Where a desktop's RubyGems leaves the file
-  # of each extension an <tt>extconf.rb</tt> builds, in the gem's own
-  # require path, it writes a Ruby file that requires the linked one
-  # (Stub), so that a <tt>require_relative</tt> of the path finds it.
-  #
-  # Android lets an app load a library its installer extracted, and its
-  # Ruby has dln, so with +files+ an extension an <tt>extconf.rb</tt> or
-  # a Rakefile builds for Android, in C, C++, or Rust, is the shared
-  # object mkmf or Cargo makes on a desktop instead (Library), which the
-  # app's Ruby loads from the paths where a desktop has its file. iOS
-  # lets an app load a dynamic library from a framework it carries, so
-  # with +files+ an extension built for iOS is the dynamic library mkmf
-  # or Cargo makes, which the app carries as a framework
-  # (Fledge::MobileProject::IOSLibraries); a static library an
-  # <tt>extconf.rb</tt> links from outside its gem is a framework of its
-  # own, which the app and the extension link (ForeignLibrary).
+  # Each extension is the file a desktop's build makes, which the app's
+  # Ruby loads from the paths where a desktop has it (Library): Android
+  # lets an app load a library its installer extracted, and iOS lets an
+  # app load a dynamic library from a framework it carries
+  # (Fledge::MobileProject::IOSLibraries). Ruby's own tool for compiling
+  # an extension is mkmf, which an <tt>extconf.rb</tt> requires, and it
+  # cross-compiles as it does inside Ruby's build: this class runs each
+  # gem's <tt>extconf.rb</tt> with the runtime's Ruby for this computer
+  # (the very Ruby Fledge's desktop runtime is), given the
+  # <tt>rbconfig.rb</tt> of the phone's runtime and the compiler of this
+  # computer's Xcode or Android NDK in place of the one that file
+  # records, and then +make+, which links the shared object against the
+  # phone's Ruby (SHARED_LINK). An <tt>extconf.rb</tt> that runs CMake
+  # first finds the target's CMake toolchain file in
+  # <tt>CMAKE_TOOLCHAIN_FILE</tt> (CMake). An <tt>extconf.rb</tt> that
+  # writes rb-sys's Makefile instead has Cargo build the shared library
+  # rb-sys makes on a desktop (Rust). A Rakefile runs as RubyGems runs
+  # it (RakeBuild). Each <tt>extconf.rb</tt> finds the gems its gem
+  # depends on, such as rb_sys, on its load path. On iOS, a static
+  # library an <tt>extconf.rb</tt> links from outside its gem is a
+  # framework of its own, which the app and the extension link
+  # (ForeignLibrary).
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
@@ -515,12 +497,8 @@ module Fledge
     # [dependencies] The packages of the gems those gems depend on, by
     #                gem (default: none), whose code an extconf.rb may
     #                require, as rb-sys's is.
-    # [files] Whether to build each extension that can be one as a file
-    #         Ruby loads, a Library, as on a desktop, rather than to link
-    #         it in (default: +false+).
-    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, files: false)
+    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {})
       @platform = platform
-      @files = files
       @gem_dir = gem_dir
       @packages = packages
       @dependencies = dependencies
@@ -659,11 +637,11 @@ module Fledge
 
     # What the Rakefile at +extension+, a path in +package+'s gem
     # unpacked at +root+, built (RakeBuild), with the paths where a
-    # desktop has each library for Ruby's ffi, and, for an extension
-    # built as a file (+files+), each Library's: in the gem, where the
-    # build left it, since RubyGems copies only what a Rakefile installs.
+    # desktop has each library for Ruby's ffi, and each Library's: in
+    # the gem, where the build left it, since RubyGems copies only what a
+    # Rakefile installs.
     private def rake(target, gem, package, root, extension, args, number)
-      rake_build.call(target, gem, package.spec, root, extension, args, number, shared: @files).map do |built|
+      rake_build.call(target, gem, package.spec, root, extension, args, number, shared: true).map do |built|
         case built
         when FfiLibrary then built.with(links: FfiLibrary.links(package, built.file, gem_dir: @gem_dir))
         when Library then built.with(links: FfiLibrary.links(package, in_gem(root, built.path), gem_dir: @gem_dir))
@@ -688,13 +666,11 @@ module Fledge
 
     # Compiles the extension the <tt>extconf.rb</tt> at +extension+, a
     # path in +package+'s gem unpacked at +root+, builds (ExtconfBuild),
-    # with Cargo when the gem depends on rb_sys, and keeps the Stub that
-    # stands where a desktop has its file. Returns its Report; or, built
-    # as a file (+files+), its Library, with the paths where a desktop
-    # has its file, and no Stub. With +files+, every extension is built
-    # as a file, on iOS with each static library its link takes from
-    # outside its gem made dynamic (ExtconfBuild), since an app's host
-    # may call it too, as sdl_phone's calls SDL3. On iOS, a
+    # with Cargo when the gem depends on rb_sys, as a file, on iOS with
+    # each static library its link takes from outside its gem made
+    # dynamic (ExtconfBuild), since an app's host may call it too, as
+    # sdl_phone's calls SDL3. Returns its Library, with the paths where
+    # a desktop has its file. On iOS, a
     # library with no Init function is a library for Ruby's ffi, as
     # sassc's <tt>extconf.rb</tt> builds libsass, and its FfiLibrary is
     # returned instead (#ffi_library).
@@ -702,7 +678,7 @@ module Fledge
       rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
       apple = target.abi.nil?
       folder = File.dirname(File.join(root, extension))
-      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared: @files, within: (root if apple))
+      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared: true, within: (root if apple))
       return built_as_file(target, package, report) if report.is_a?(Library)
       return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(target, report)
 

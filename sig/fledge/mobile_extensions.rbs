@@ -44,7 +44,6 @@ module Fledge
     end
 
     @platform: MobilePlatform
-    @files: bool
     @packages: Hash[locked_gem, package]
     @build_args: Hash[String, Array[String]]
     @host: Platform
@@ -74,7 +73,7 @@ module Fledge
 
     private def self.c_string: (String text) -> String
 
-    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?files: bool) -> void
+    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package]) -> void
 
     def call: (String tree) -> Built
 

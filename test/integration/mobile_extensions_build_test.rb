@@ -48,14 +48,11 @@ class MobileExtensionsBuildTest < Minitest::Test
     spec_package = Fledge::PathPackage.new(path_gem(greeter))
     built = compile(runtimes, ios, { path_gem(greeter) => spec_package })
 
-    assert_equal [["adder/adder", "Init_fledge_0"]], built.registrations
-    assert_equal ["app/vendor/cache/adder/lib/adder/adder.rb"], built.stubs.map(&:path)
     assert_equal %w[ios-arm64 ios-arm64-simulator], built.targets.keys
     platforms = built.targets.transform_values do |target|
-      archive = target.archives.fetch(0)
-      assert_includes Open3.capture2("xcrun", "nm", archive).first, " T _Init_fledge_0"
-      object = Dir.glob(File.join(File.dirname(archive), "*.o")).first.to_s
-      Open3.capture2("xcrun", "vtool", "-show-build", object).first[/platform (\S+)/, 1]
+      library = target.libraries.fetch(0).path
+      assert_includes Open3.capture2("xcrun", "nm", library).first, " T _Init_adder"
+      Open3.capture2("xcrun", "vtool", "-show-build", library).first[/platform (\S+)/, 1]
     end
     assert_equal({ "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }, platforms)
   end
@@ -162,7 +159,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     ndk = android_ndk
     adder = File.expand_path("../../test/fixtures/native_phone/gems/adder", __dir__)
 
-    built = compile(runtimes, android, { path_gem(adder) => Fledge::PathPackage.new(path_gem(adder)) }, files: true)
+    built = compile(runtimes, android, { path_gem(adder) => Fledge::PathPackage.new(path_gem(adder)) })
 
     assert_equal [], built.registrations
     assert_equal [], built.stubs
@@ -199,7 +196,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     C
     gem = extconf_gem("stripped", extconf, { "stripped.c" => source })
 
-    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true)
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
 
     locals = built.targets.transform_values do |target|
       symbols = Open3.capture2(File.join(ndk.bin, "llvm-nm"), "--defined-only", target.libraries.fetch(0).path).first
@@ -216,7 +213,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     android_missing("test/fixtures/cmake_phone needs CMake on the PATH") unless cmake?
     ndk = android_ndk
 
-    built = compile(runtimes, android, { tally_gem => Fledge::PathPackage.new(tally_gem) }, files: true)
+    built = compile(runtimes, android, { tally_gem => Fledge::PathPackage.new(tally_gem) })
 
     readelf = File.join(ndk.bin, "llvm-readelf")
     built.targets.each do |name, target|
@@ -224,28 +221,6 @@ class MobileExtensionsBuildTest < Minitest::Test
       assert_includes dynamic, "Shared library: [libc++_shared.so]", "#{name}: the shared C++ runtime"
       assert_match(/UND\s+(?:_ZNSt|_Znwm|_ZdlPv|__gxx_personality)/, dynamic, "#{name}: the C++ runtime is not linked in")
       refute_match(/UND\s+tally_/, dynamic, "#{name}: the library's code is linked in")
-    end
-  end
-
-  # An extconf.rb that writes extconf.h, as many do, takes mkmf's $defs
-  # off the compile line (mkmf.rb's create_makefile), so the extension's
-  # Init function is still renamed only if the rename goes elsewhere.
-  def test_an_extconf_that_writes_its_header_has_its_init_function_renamed
-    runtimes = real_runtimes("ios")
-    gem = extconf_gem("headed", <<~RUBY, "headed.c" => "#include <ruby.h>\nvoid Init_headed(void) { rb_define_module(\"Headed\"); }\n")
-      require "mkmf"
-      have_header("stdint.h")
-      create_header
-      create_makefile("headed/headed")
-    RUBY
-
-    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
-
-    assert_equal [["headed/headed", "Init_fledge_0"]], built.registrations
-    built.targets.each_value do |target|
-      symbols = Open3.capture2("xcrun", "nm", "-g", "--defined-only", target.archives.fetch(0)).first
-      assert_match(/ T _Init_fledge_0$/, symbols)
-      refute_match(/ T _Init_headed$/, symbols)
     end
   end
 
@@ -276,99 +251,33 @@ class MobileExtensionsBuildTest < Minitest::Test
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
     platforms = built.targets.transform_values do |target|
-      library = target.archives.find { |path| File.basename(path) == "libtwice.a" } or flunk "#{target.archives} has no libtwice.a"
+      library = target.libraries.fetch(0).path
       assert_includes Open3.capture2("xcrun", "nm", library).first, " T _twice_lib"
-      Open3.capture2("xcrun", "vtool", "-show-build", File.join(File.dirname(library), "lib.o")).first[/platform (\S+)/, 1]
+      Open3.capture2("xcrun", "vtool", "-show-build", library).first[/platform (\S+)/, 1]
     end
     assert_equal({ "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }, platforms)
   end
 
   # test/fixtures/cmake_phone's extconf.rb runs CMake, which builds its C++
-  # library from CMAKE_TOOLCHAIN_FILE for each slice: the
-  # device's objects are for iOS and the Simulator's for the Simulator,
-  # as each slice's extension is.
+  # library from CMAKE_TOOLCHAIN_FILE for each slice, and the C
+  # extension that links it is for that slice's platform, linked with
+  # the C++ runtime its extconf.rb names.
   def test_a_cmake_library_an_extconf_builds_is_built_for_each_ios_slice
     runtimes = real_runtimes("ios")
     ios_missing("test/fixtures/cmake_phone needs CMake on the PATH") unless cmake?
     built = compile(runtimes, ios, { tally_gem => Fledge::PathPackage.new(tally_gem) })
 
-    assert_equal [["tally/tally", "Init_fledge_0"]], built.registrations
     platforms = built.targets.transform_values do |target|
-      library = target.archives.find { |archive| File.basename(archive) == "libtally.a" } or flunk "no libtally.a in #{target.archives}"
-      assert target.cxx, "the extension names the C++ runtime"
-      refute_includes target.flags, "-lc++"
-      object = Dir.glob(File.join(File.dirname(library), "**", "tally.cc.o")).first.to_s
-      Open3.capture2("xcrun", "vtool", "-show-build", object).first[/platform (\S+)/, 1]
+      library = target.libraries.fetch(0).path
+      assert_includes Open3.capture2("xcrun", "otool", "-L", library).first, "/usr/lib/libc++.1.dylib", "the extension names the C++ runtime"
+      Open3.capture2("xcrun", "vtool", "-show-build", library).first[/platform (\S+)/, 1]
     end
     assert_equal({ "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }, platforms)
   end
 
-  # The same for each Android ABI with the NDK, where this computer has
-  # one: libfledgeext.so holds the library's code, over the NDK's shared
-  # C++ runtime, which the app then carries, stripped, once for each
-  # ABI, with its notice, though no other library of the app needs it.
-  def test_a_cmake_library_an_extconf_builds_is_linked_for_each_android_abi
-    runtimes = real_runtimes("android")
-    android_missing("test/fixtures/cmake_phone needs CMake on the PATH") unless cmake?
-    ndk = android_ndk
-    built = compile(runtimes, android, { tally_gem => Fledge::PathPackage.new(tally_gem) })
-    registration = File.join(@dir, "registration.c")
-    File.write(registration, Fledge::MobileExtensions.registration_source(built.registrations, phone: android))
-    compiler = Fledge::MobileExtensions.new(platform: android, packages: {}, build_args: {}, host: Fledge::Platform.local,
-      runtimes: Fledge::Runtimes.new(env: ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes)), work: File.join(@dir, "work"), log: StringIO.new,
-      gem_dir: "lib/ruby/gems/4.1.0+5")
-    project = File.join(@dir, "project")
-    FileUtils.mkdir_p(ruby_root = File.join(project, "fledge"))
-    readelf = File.join(ndk.bin, "llvm-readelf")
-    machines = built.targets.to_h do |name, build|
-      into = File.join(project, "src", "main", "jniLibs", build.target.abi, "libfledgeext.so")
-      library = compiler.shared_library(built, build, registration:, into:)
-      dynamic = Open3.capture2(readelf, "-d", "--dyn-syms", library).first
-      refute_match(/UND\s+tally_/, dynamic, "#{name}: the library's code is linked in")
-      assert_includes dynamic, "Shared library: [libc++_shared.so]", "#{name}: the shared C++ runtime"
-      assert_match(/UND\s+(?:_ZNSt|_Znwm|_ZdlPv|__gxx_personality)/, dynamic, "#{name}: the C++ runtime is not linked in")
-      assert_match(/\(RUNPATH\)\s+Library runpath: \[\$ORIGIN\]/, dynamic, "#{name}: the ruby program finds what it needs beside it")
-      [name, Open3.capture2(readelf, "-h", library).first[/Machine:\s+(.+)$/, 1]]
-    end
-    assert_equal({ "aarch64-linux-android" => "AArch64", "x86_64-linux-android" => "Advanced Micro Devices X86-64" }, machines)
-    Fledge::MobileProject::AndroidLibraries.new(built).carry_cxx_runtime(project, ruby_root:)
-    built.targets.each_value do |build|
-      assert_equal ["libc++_shared.so", "libfledgeext.so"], Dir.children(File.join(project, "src", "main", "jniLibs", build.target.abi)).sort
-      assert_carries_stripped_cxx_runtime(ndk, project, build)
-    end
-    assert_path_exists File.join(ruby_root, "notices", "libc++_shared.txt")
-  end
-
   # A Rakefile shaped like digest-crc's runs an extconf.rb and make in
   # the folder of each extension, and leaves each where the gem's require
-  # path ext finds it. RubyGems' builder runs it with the phone's
-  # rbconfig.rb, the compiler wrapper turns each shared link into an
-  # archive for the slice, and each extension registers under the name
-  # its path gives it, its Init function renamed.
-  def test_the_extensions_a_rakefile_builds_are_archived_for_each_ios_slice
-    runtimes = real_runtimes("ios")
-    built = compile(runtimes, ios, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) })
-
-    assert_equal [%w[rakesum/adler/adler_ext Init_fledge_0_adler_ext], %w[rakesum/fletcher/fletcher_ext Init_fledge_0_fletcher_ext]],
-      built.registrations.sort
-    assert_empty built.stubs, "RubyGems copies no Rakefile's extension into the gem's require path"
-    platforms = built.targets.transform_values do |target|
-      assert_equal 2, target.archives.size
-      target.archives.map do |archive|
-        symbols = Open3.capture2("xcrun", "nm", "-g", "--defined-only", archive).first
-        assert_match(/ T _Init_fledge_0_(?:adler|fletcher)_ext$/, symbols)
-        refute_match(/ T _Init_(?:adler|fletcher)_ext$/, symbols, "the extension's own Init function is renamed")
-        members = File.join(@dir, "members", File.basename(archive))
-        FileUtils.mkdir_p(members)
-        system("ar", "-x", archive, chdir: members, exception: true)
-        object = Dir.children(members).find { |member| member.end_with?(".o") }.to_s
-        Open3.capture2("xcrun", "vtool", "-show-build", File.join(members, object)).first[/platform (\S+)/, 1]
-      end.uniq
-    end
-    assert_equal({ "ios-arm64" => ["IOS"], "ios-arm64-simulator" => ["IOSSIMULATOR"] }, platforms)
-  end
-
-  # For Android, the same Rakefile's extensions are the shared objects
+  # path ext finds it. For Android, its extensions are the shared objects
   # its own make links, as on a desktop: each exports its own Init
   # function, which Ruby's dln looks up, links the runtime's Ruby, and
   # aligns its LOAD segments for 16 KB pages. Nothing registers, and a
@@ -378,7 +287,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     runtimes = real_runtimes("android")
     ndk = android_ndk
 
-    built = compile(runtimes, android, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) }, files: true)
+    built = compile(runtimes, android, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) })
 
     assert_equal [], built.registrations
     readelf = File.join(ndk.bin, "llvm-readelf")
@@ -412,7 +321,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   def test_the_extensions_a_rakefile_builds_for_ios_are_dynamic_libraries_with_their_own_init_functions
     runtimes = real_runtimes("ios")
 
-    built = compile(runtimes, ios, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) }, files: true)
+    built = compile(runtimes, ios, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) })
 
     assert_equal [], built.registrations
     platforms = built.targets.to_h do |name, target|
@@ -542,7 +451,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     ndk = android_ndk
     gem = rake_gem("thing", THING_RAKEFILE, files: { "thing.c" => "int thing(void) { return 1; }\n" })
 
-    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true)
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
 
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = built.targets.to_h do |name, target|
@@ -570,7 +479,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       end
     RAKEFILE
 
-    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true)
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
     project = File.join(@dir, "project")
     FileUtils.mkdir_p(ruby_root = File.join(project, "fledge"))
     libraries = Fledge::MobileProject::AndroidLibraries.new(built)
@@ -612,7 +521,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       end
     RAKEFILE
 
-    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true)
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
     project = File.join(@dir, "project")
     FileUtils.mkdir_p(ruby_root = File.join(project, "fledge"))
     libraries = Fledge::MobileProject::AndroidLibraries.new(built)
@@ -653,7 +562,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       end
     RAKEFILE
 
-    error = assert_raises(Fledge::Error) { compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true) }
+    error = assert_raises(Fledge::Error) { compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }) }
 
     assert_match(%r{thing 1\.0\.0's Rakefile built ext/libthing\.so for (?:Linux \S+|no Android system), not Android arm64-v8a \(aarch64-linux-android\)\.},
       error.message)
@@ -670,7 +579,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     folder = File.join(@dir, "gems", "thing", "ext")
     system("cc", "-shared", "-fPIC", "-o", File.join(folder, "x86_64-linux", "libthing.so"), File.join(folder, "thing.c"), exception: true)
 
-    error = assert_raises(Fledge::Error) { compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true) }
+    error = assert_raises(Fledge::Error) { compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }) }
 
     assert_match(%r{thing 1\.0\.0's Rakefile left ext/x86_64-linux/libthing\.so built for Linux \S+, not Android arm64-v8a}, error.message)
   end
@@ -690,7 +599,7 @@ class MobileExtensionsBuildTest < Minitest::Test
         File.join(folder, "thing.c"), exception: true)
     end
 
-    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true)
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
 
     found = built.targets.transform_values { |target| target.ffi_libraries.map { |library| [library.file, library.links] } }
     assert_equal(%w[aarch64 x86_64].to_h do |arch|
@@ -713,7 +622,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       end
     RAKEFILE
 
-    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, files: true,
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) },
       dependencies: { path_gem(adder) => Fledge::PathPackage.new(path_gem(adder)) })
 
     assert_equal({ "aarch64-linux-android" => ["ext/lib5.so"], "x86_64-linux-android" => ["ext/lib5.so"] },
@@ -809,7 +718,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       void Init_outward(void) { rb_define_module_function(rb_define_module("Outward"), "answer", answer, 0); }
     C
 
-    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) }, files: true)
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
     assert_empty built.registrations
     built.targets.each do |name, target|
@@ -1195,10 +1104,10 @@ class MobileExtensionsBuildTest < Minitest::Test
         File.write(rbconfig, text.gsub(recorded, libffi))
       end
     end
-    built.targets.transform_values(&:flags)
+    built.targets.transform_values { |target| target.libraries.flat_map(&:flags) }
   end
 
-  def compile(runtimes_dir, phone, packages, build_args: {}, files: false, dependencies: {})
+  def compile(runtimes_dir, phone, packages, build_args: {}, dependencies: {})
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes_dir)
     runtimes = Fledge::Runtimes.new(env:)
     tree = File.join(@dir, "tree")
@@ -1207,7 +1116,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     yield root if block_given?
     log = StringIO.new
     Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host: Fledge::Platform.local, runtimes:,
-      work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, files:, dependencies:).call(root)
+      work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:).call(root)
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"
   end

@@ -400,7 +400,7 @@ class MobileExtensionSymbolsTest < Minitest::Test
     Fledge::Archive.unpack(runtimes.archive(phone), into: tree)
     log = StringIO.new
     Fledge::MobileExtensions.new(platform: phone, packages: gems.to_h { |gem| [gem, Fledge::PathPackage.new(gem)] }, build_args: {},
-      host: Fledge::Platform.local, runtimes:, work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, files: true)
+      host: Fledge::Platform.local, runtimes:, work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:)
       .call(File.join(tree, Dir.children(tree).first))
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"

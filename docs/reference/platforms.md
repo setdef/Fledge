@@ -9,14 +9,12 @@ Fledge 0.21.0 builds apps for these platforms. Each platform's app is built on a
 | `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later | `.tar.gz` | `dmg` |
 | `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `appimage`, `deb` |
 | `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `appimage`, `deb` |
-| `x86_64-linux-musl` | Linux on x86-64, with musl, such as Alpine | musl Linux | `.tar.gz` | `appimage` |
-| `aarch64-linux-musl` | Linux on ARM64, with musl | musl Linux | `.tar.gz` | `appimage` |
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
 | `aarch64-mingw-ucrt` | Windows on ARM64 | Windows 11 and later on ARM64 | `.zip` | `nsis`, `msix` |
 
 On Linux with glibc, the oldest systems an app runs on have glibc 2.28 and a libstdc++ with `GLIBCXX_3.4.24` and `CXXABI_1.3.11`, its newest symbol versions. `fledge build` warns when a gem's compiled file needs a newer glibc or libstdc++ than these: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-libstdc-an-app-needs).
 
-The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux.
+The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux, or Linux with musl, such as Alpine. On such a computer, `fledge build` stops and names its platform.
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.
 
@@ -56,7 +54,6 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 - `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage.
 - `dpkg-deb`, from dpkg, for a `.deb`, and `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries the package depends on.
 - To build an app that runs on old distributions, an old Linux, such as AlmaLinux 8, whose glibc is 2.28.
-- For a musl app, a musl Linux, such as an Alpine container.
 
 ### Windows
 

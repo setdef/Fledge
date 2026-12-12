@@ -120,12 +120,12 @@ class RuntimeBuilder
   # +name+: its default runtime, and on glibc Linux its copyleft runtime
   # too, which travels in the same artifact of a CI run, since the two
   # have the same inputs. Only a glibc Linux build unpacks the Ruby an
-  # earlier build kept (BuiltRuby); a musl Linux or Windows build compiles
-  # its Ruby each time, and CI compiles no platform's Ruby twice for two
-  # runtimes whose Rubies are the same (#270).
+  # earlier build kept (BuiltRuby); a Windows build compiles its Ruby
+  # each time, and CI compiles no platform's Ruby twice for two runtimes
+  # whose Rubies are the same (#270).
   def self.released(name)
     platform = platform(name)
-    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux" && !platform.musl?
+    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux"
     [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
   end
 
@@ -451,8 +451,6 @@ class RuntimeBuilder
       (platform.name == "ios") ? IOS : Android
     elsif platform.windows?
       Windows
-    elsif platform.musl?
-      Musl
     else
       platform.name.end_with?("-darwin") ? Darwin : Linux
     end
@@ -480,7 +478,6 @@ require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
-require_relative "runtime_builder/musl"
 require_relative "runtime_builder/msys2"
 require_relative "runtime_builder/windows_ruby"
 require_relative "runtime_builder/windows"

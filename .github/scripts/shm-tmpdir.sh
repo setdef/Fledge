@@ -8,8 +8,8 @@
 # mounted without noexec and has at least 5 GiB free. Otherwise prints
 # nothing on standard output, says on standard error why, and exits 1, so
 # that the step leaves TMPDIR on disk. The tests build apps and run them
-# from their temporary folder, which a noexec mount refuses, and on a
-# build machine's Linux node their temporary files peaked at 3.74 GB, so
+# from their temporary folder, which a noexec mount refuses, and on an
+# x86_64 Linux computer their temporary files peaked at 3.74 GB, so
 # a /dev/shm too small for that fails a test with "No space left on
 # device" where a disk would not. GitHub documents neither the size nor
 # the mount options of /dev/shm on its runners, so the step asks each

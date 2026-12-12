@@ -34,7 +34,7 @@ fetch_remote_versions_timeout = "5m"
 # The depends and install_env options give a stock Mac what compiling
 # takes. Linux has it:
 # GitHub's runner images list libyaml-dev and a Ruby 3.2 to bootstrap
-# with, and the build machines' Linux nodes built it. On macOS mise
+# with, and Linux computers with those packages built it. On macOS mise
 # installs them from conda, without root, before it builds Ruby, and
 # the depends option puts their folders on the build's PATH (mise 2026.4.4
 # added depends, and 2026.10.3 gave it to ruby-build):

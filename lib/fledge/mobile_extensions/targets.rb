@@ -80,6 +80,15 @@ module Fledge
       # other symbol is exported as a desktop's mkmf exports it.
       DLDFLAGS = "-Wl,-z,max-page-size=16384 -Wl,-rpath,'$$ORIGIN' -Wl,--exclude-libs,libc++_static.a:libc++abi.a:libunwind.a"
 
+      # What an iOS extension built as a file links with besides mkmf's or
+      # rustc's flags: room in its header for the install name its
+      # framework gives it (Fledge::MobileProject::IOSLibraries), which
+      # <tt>install_name_tool</tt> otherwise can refuse ("larger updated
+      # load commands do not fit"), as RakeBuild::DYLIB records. mkmf's
+      # link has it already, from the runtime's +LDSHARED+; rustc's has
+      # it only from here, through Rust::SHIM.
+      IOS_DLDFLAGS = "-Wl,-headerpad_max_install_names"
+
       # Creates the finder, which writes its toolchain files and unpacks
       # the AAR in +work+, a folder of the build's own.
       def initialize(work:)
@@ -112,6 +121,7 @@ module Fledge
           "FLEDGE_CC" => "#{cc} -target #{triple} -isysroot #{sysroot}",
           "FLEDGE_CXX" => "#{cxx} -target #{triple} -isysroot #{sysroot}",
           **ios_ruby(root),
+          "FLEDGE_DLDFLAGS" => IOS_DLDFLAGS,
           "CMAKE_TOOLCHAIN_FILE" => toolchain_file(slice, CMake.ios(triple:, sysroot:, cc:, cxx:)),
           **Rust.ios(slice, triple:, sysroot:),
         }

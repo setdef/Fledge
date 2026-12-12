@@ -8,9 +8,8 @@ edition = "2021"
 license = "MIT-0"
 publish = false
 
-# A Ruby extension is a cdylib, as bundle gem --ext=rust writes it; on a
-# phone fledge ios project and fledge android project ask Cargo for a
-# static library instead.
+# A Ruby extension is a cdylib, as bundle gem --ext=rust writes it, on a
+# phone as on a desktop.
 [lib]
 crate-type = ["cdylib"]
 

@@ -58,11 +58,10 @@ module Fledge
   # object mkmf or Cargo makes on a desktop instead (Library), which the
   # app's Ruby loads from the paths where a desktop has its file. iOS
   # lets an app load a dynamic library from a framework it carries, so
-  # with +files+ a C or C++ extension an <tt>extconf.rb</tt> or a
-  # Rakefile builds for iOS is the dynamic library mkmf makes, which the
-  # app carries as a framework (Fledge::MobileProject::IOSLibraries),
-  # unless an <tt>extconf.rb</tt>'s link takes a static library from
-  # outside its gem.
+  # with +files+ an extension built for iOS is the dynamic library mkmf
+  # or Cargo makes, which the app carries as a framework
+  # (Fledge::MobileProject::IOSLibraries), unless an <tt>extconf.rb</tt>'s
+  # link takes a static library from outside its gem.
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
@@ -678,18 +677,17 @@ module Fledge
     # stands where a desktop has its file. Returns its Report; or, built
     # as a file (+files+), its Library, with the paths where a desktop
     # has its file, and no Stub. With +files+, every extension is built
-    # as a file for Android, and for iOS every C or C++ one whose link
-    # takes no static library from outside its gem (ExtconfBuild), which
-    # an app's host may call too, as sdl_phone's calls SDL3. On iOS, a
+    # as a file, but on iOS a C or C++ one whose link takes a static
+    # library from outside its gem (ExtconfBuild), which an app's host
+    # may call too, as sdl_phone's calls SDL3. On iOS, a
     # library with no Init function is a library for Ruby's ffi, as
     # sassc's <tt>extconf.rb</tt> builds libsass, and its FfiLibrary is
     # returned instead (#ffi_library).
     private def extconf(target, gem, package, root, extension, args, number)
       rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
       apple = target.abi.nil?
-      shared = @files && !(apple && rust)
       folder = File.dirname(File.join(root, extension))
-      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared:, within: (root if apple))
+      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared: @files, within: (root if apple))
       return built_as_file(target, package, report) if report.is_a?(Library)
       return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(target, report)
 

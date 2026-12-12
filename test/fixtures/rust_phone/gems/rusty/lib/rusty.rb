@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: MIT-0
 #++
 
-# On a phone the extension is a static library
-# linked into the app and registered under the
-# name extconf.rb gave create_rust_makefile,
-# so this require finds it without a file.
+# On a phone, as on a desktop, the extension is a
+# file at the path create_rust_makefile gave it:
+# a framework on iOS and a native library on
+# Android, reached through a link there.
 require "rusty/rusty"

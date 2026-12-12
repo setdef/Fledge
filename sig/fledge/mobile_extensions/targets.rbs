@@ -16,6 +16,7 @@ module Fledge
       IOS_SLICES: Array[String]
       ANDROID_ABIS: Hash[String, String]
       DLDFLAGS: String
+      IOS_DLDFLAGS: String
 
       @work: String
 

@@ -15,16 +15,16 @@ module Fledge
     # exports, which come from the phone runtime's <tt>rbconfig.rb</tt>,
     # with the phone's headers (MobileExtensions::SHIM). bindgen reads those
     # headers for the target, given the target's SDK or sysroot here
-    # (BINDGEN_EXTRA_CLANG_ARGS_TARGET, which bindgen documents). For
-    # iOS, the shim (SHIM) asks Cargo for a static library, as Tauri
+    # (BINDGEN_EXTRA_CLANG_ARGS_TARGET, which bindgen documents). Built
+    # as a file, Cargo makes the shared library a desktop's makes, the
+    # crate type the gem's <tt>Cargo.toml</tt> names, which rustc links
+    # with the phone's compiler, Xcode's or the NDK's, since rb-sys names
+    # RbConfig's +CC+ as the linker (<tt>CargoBuilder#linker_args</tt>,
+    # <tt>lib/rb_sys/cargo_builder.rb</tt> at 0.9.130). Linked into the
+    # app, the shim (SHIM) asks Cargo for a static library, as Tauri
     # builds a Rust library into an iOS app, and asks rustc which native
     # libraries it needs (<tt>--print native-static-libs</tt>), which the
-    # app links with it. For Android, Cargo makes the shared library a
-    # desktop's makes, the crate type the gem's <tt>Cargo.toml</tt> names,
-    # which rustc links with the NDK's compiler, since rb-sys names
-    # RbConfig's +CC+ as the linker (<tt>CargoBuilder#linker_args</tt>,
-    # <tt>lib/rb_sys/cargo_builder.rb</tt> at 0.9.130). The extension
-    # keeps its own <tt>Init_</tt> function, which rb-sys's macro names
+    # app links with it. The extension keeps its own <tt>Init_</tt> function, which rb-sys's macro names
     # after the extension.
     #
     # Use Rust.environment for the target's variables, Rust.check for its
@@ -75,8 +75,8 @@ module Fledge
       # +FLEDGE_SHARED+ Cargo makes the shared library instead, linked
       # against +FLEDGE_LIBRUBYARG+, as SHARED_LINK links an extension mkmf
       # makes, where rb-sys links one against no Ruby off Windows, and with
-      # +FLEDGE_DLDFLAGS+, the flags of every Android extension built as a
-      # file (Targets::DLDFLAGS). The library's folder goes in rustc's
+      # +FLEDGE_DLDFLAGS+, the flags of every extension built as a file
+      # for the phone (Targets::DLDFLAGS, Targets::IOS_DLDFLAGS). The library's folder goes in rustc's
       # arguments, which rb-sys's Makefile hands to the shell as words, so
       # that a folder with a space in its name stays one; the flags go in
       # rb-sys's extra Rust flags, which its Makefile exports as

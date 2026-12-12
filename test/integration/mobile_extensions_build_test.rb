@@ -842,31 +842,41 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # test/fixtures/rust_phone's gem has a Rust extension, whose extconf.rb
   # calls create_rust_makefile from rb_sys, the fixtures' stand-in for
-  # rb-sys's: rb_sys is found among the app's gems, and Cargo builds a
-  # static library for each slice, whose objects are for iOS and the
-  # Simulator, that keeps the Init function named after the extension and
-  # is registered under the extension's name. The Makefile installs the
-  # extension where mkmf's does, so the app has a Ruby file at that path
-  # that requires it (Stub).
-  def test_fledge_ios_project_links_a_rust_extension_built_for_each_slice
+  # rb-sys's: rb_sys is found among the app's gems, and for iOS the
+  # extension is the shared library Cargo makes on a desktop, a framework
+  # the app embeds and doesn't link, as an extension mkmf makes is:
+  # rustc links each slice's binary with Xcode's clang, for that slice's
+  # platform, against the runtime's Ruby, with its install name in the
+  # framework, and it exports its own Init function, which Ruby's dln
+  # looks up, and looks up no symbol in whatever image defines it. A link
+  # at the path where a desktop has the file leads to it. Nothing is
+  # linked into the app or registered, and no Ruby file stands at the
+  # extension's path.
+  def test_fledge_ios_project_ships_a_rust_extension_as_a_framework_linked_from_its_path
     runtimes = real_runtimes("ios")
     rust_targets("ios", %w[aarch64-apple-ios aarch64-apple-ios-sim])
     project = build_example("ios", "rust_phone", runtimes, "RustPhone-ios")
 
-    stub = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty", "rusty.rb")
-    assert_equal Fledge::MobileExtensions::Stub.source("rusty/rusty", ios), File.read(stub), "a require_relative of the extension finds it"
-    unit = File.read(File.join(project, "Host", "fledge_extensions.c"))
-    assert_includes unit, 'fledge_ruby_add_extension("rusty/rusty", Init_rusty)'
+    name = "fledgeext.rusty.rusty.bundle"
+    refute_path_exists File.join(project, "FledgeExtensions.xcframework")
+    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
+    gem = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty")
+    refute_path_exists File.join(gem, "rusty.rb")
+    assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}", File.readlink(File.join(gem, "rusty.bundle"))
     yml = File.read(File.join(project, "fledge-spec.yml"))
-    refute_includes yml, "-lc++", "the extension has no C++"
-    refute_includes yml, "-lSystem", "every iOS program links libSystem already"
+    assert_includes yml, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false"
     platforms = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
-      library = File.join(project, "FledgeExtensions.xcframework", slice, "libFledgeExtensions.a")
-      assert_includes Open3.capture2("xcrun", "nm", "-g", library, err: File::NULL).first, " T _Init_rusty", slice
-      loads = Open3.capture2("xcrun", "otool", "-l", library, err: File::NULL).first
-      [slice, loads.scan(/^\s*platform (\d+)$/).flatten.uniq]
+      binary = File.join(project, "Frameworks", "#{name}.xcframework", slice, "#{name}.framework", name)
+      header = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split
+      linked = Open3.capture2("xcrun", "otool", "-L", binary).first
+      assert_includes linked, "@rpath/#{name}.framework/#{name}", "#{slice}: its install name"
+      assert_includes linked, "@rpath/FledgeRuby.framework/FledgeRuby", "#{slice}: Ruby is the runtime's"
+      assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, "_Init_rusty", "#{slice}: dln finds Init_rusty"
+      assert_empty Open3.capture2("xcrun", "nm", "-m", "-u", binary).first.lines.grep(/dynamically looked up/),
+        "#{slice}: no symbol is looked up in whatever image defines it"
+      [slice, [header[4], Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1]]]
     end
-    assert_equal({ "ios-arm64" => ["2"], "ios-arm64-simulator" => ["7"] }, platforms, "LC_BUILD_VERSION's platforms: 2 is iOS, 7 its Simulator")
+    assert_equal({ "ios-arm64" => %w[DYLIB IOS], "ios-arm64-simulator" => %w[DYLIB IOSSIMULATOR] }, platforms)
   end
 
   # For Android, the Rust extension is the shared library Cargo makes on

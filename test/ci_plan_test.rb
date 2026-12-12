@@ -47,6 +47,20 @@ class CIPlanTest < Minitest::Test
     assert plan.ruby_spec?
   end
 
+  # A platform whose Ruby pin says build: outfit takes its ruby from
+  # Outfit's release, so moving the outfit pin to another release moves
+  # the Ruby that platform's apps get.
+  def test_a_move_of_the_outfit_pin_moves_ruby_and_runs_ruby_spec
+    release = "https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_linux.tar.gz"
+    write("runtime/sources.yml", "#{SOURCES}outfit:\n  version: 0.1.0\n  platforms:\n    x86_64-linux:\n      default:\n        url: #{release}\n")
+    commit("outfit")
+    write("runtime/sources.yml", File.read(File.join(@dir, "runtime/sources.yml")).gsub("0.1.0", "0.2.0"))
+    commit("move outfit")
+
+    assert plan.ruby_moved?
+    assert plan.ruby_spec?
+  end
+
   def test_another_pin_moves_nothing
     write("runtime/sources.yml", SOURCES.sub("1.3.1", "1.3.2"))
     commit("zlib")

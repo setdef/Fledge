@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-12
+
 ### Added
 
 - `ship-ignored` in `fledge.kdl` lists the files and folders an app ships though git ignores them, such as `ship-ignored "public/assets"`. A build fails when the project lacks one. See [ship-ignored](docs/reference/fledge-kdl.md#ship-ignored).
@@ -702,7 +704,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/setdef/Fledge/releases/tag/v0.21.0
 [0.20.0]: https://github.com/setdef/Fledge/releases/tag/v0.20.0
 [0.19.2]: https://github.com/setdef/Fledge/releases/tag/v0.19.2
 [0.19.1]: https://github.com/setdef/Fledge/releases/tag/v0.19.1

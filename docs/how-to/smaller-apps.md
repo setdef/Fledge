@@ -145,7 +145,7 @@ To keep all of that out, give Fledge a separate bundle, in a folder inside the p
    ```ruby
    source "https://rubygems.org"
 
-   gem "fledge", github: "setdef/Fledge", tag: "v0.20.0"
+   gem "fledge", github: "setdef/Fledge", tag: "v0.21.0"
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -220,7 +220,7 @@ The `build` folder is part of the project, so its `Gemfile` and `Gemfile.lock` s
 > ```ruby
 > # Wrong: Bundler still locks bigdecimal 3.1 for the program, for kdl.
 > group :development do
->   gem "fledge", github: "setdef/Fledge", tag: "v0.20.0"
+>   gem "fledge", github: "setdef/Fledge", tag: "v0.21.0"
 > end
 > ```
 > <!-- SPDX-SnippetEnd -->

@@ -543,12 +543,12 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs[format('msix-install-{0}-marker', matrix.platform)] }}
 
-      # ruby/spec on stock Ruby and in a built app, on this runner, from
-      # this runtime (tasks/ruby_spec.rb): every example that fails on one
-      # side only fails the leg unless RubySpec::JUSTIFIED explains it.
-      # Early on macOS and Windows, which it fails more often per minute
-      # than their tests do, and on Linux last.
-      - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
+      # ruby/spec in a built app, on this runner, from this runtime, with
+      # the specs of the source of the Ruby the app's ruby is built from
+      # (tasks/ruby_spec.rb): any example that fails fails the leg. Early on
+      # macOS and Windows, which it fails more often per minute than their
+      # tests do, and on Linux last.
+      - name: Run ruby/spec in the built app (${{ matrix.platform }})
         if: matrix.system != 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -1204,7 +1204,7 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.android-tests-marker }}
 
-      - name: Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})
+      - name: Run ruby/spec in the built app (${{ matrix.platform }})
         if: matrix.system == 'Linux' && steps.plan.outputs.ruby-spec == 'true'
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}

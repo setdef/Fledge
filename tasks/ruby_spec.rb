@@ -5,28 +5,34 @@ require_relative "download_cache"
 require_relative "parity"
 require_relative "ruby_spec/results"
 require_relative "ruby_spec/listing"
+require_relative "ruby_spec/specs"
 
-# The ruby/spec comparison: ruby/spec, run by MSpec, on stock Ruby and in
-# a built app, with every example that fails on one side only either
-# justified in JUSTIFIED or failing the check.
+# ruby/spec, run by MSpec in a built app. Every example that runs must
+# pass: a failure or an error, in any directory, fails the check, whatever
+# the same example does in a plain ruby.
 #
-# It downloads ruby/spec and MSpec at their pinned commits (SOURCES),
-# each checked against its SHA-256, and writes a project of
-# tasks/ruby_spec/main.rb with the two beside it. Stock Ruby is the Ruby
-# this computer's runtime was made from, unpacked as it ships, as the
-# parity check runs it (Parity#unpack_reference), running ruby main.rb
-# in one copy of the project; the built app is another copy, built by
-# fledge build from the runtime. Each runs mspec-run over DIRECTORIES,
-# one process per directory, in the same clean environment: a PATH with
-# no Ruby on it, an empty home folder, and no locale, as a desktop starts
-# an app. A person's hostile Ruby settings are not part of it: they reach
-# the child Rubies the specs start through RbConfig.ruby, as they would
-# under ruby main.rb, and stock Ruby would read
-# them at its own boot, where the launcher hides them.
+# The specs are the ones in the source of the Ruby that the app's ruby is
+# built from (Specs), and the app's RUBY_DESCRIPTION must name that
+# revision, or the run stops (main.rb). The task downloads the source,
+# checked against its SHA-256, and writes a project of tasks/ruby_spec/
+# main.rb with spec/ruby and spec/mspec beside it, which fledge build
+# builds into an app. The app runs mspec-run over DIRECTORIES, one process
+# per directory, in a clean environment: a PATH with no Ruby on it, an
+# empty home folder, and no locale, as a desktop starts an app. A person's
+# hostile Ruby settings are not part of it: they reach the child Rubies the
+# specs start through RbConfig.ruby, as they would under ruby main.rb.
 #
-# Each run's output is kept in the output folder, with a summary that
-# also goes to the job summary in CI. The spec files are data downloaded
-# for the run: nothing of ruby/spec or MSpec is committed or shipped.
+# A run that ran fewer examples than it should must not pass, and nothing
+# says how many that is, since each system's guards leave out another
+# set. So a directory passes only when MSpec loaded every spec file the
+# directory holds, which is the one way a run can silently leave out
+# examples: a guard leaves one out for a reason that is its own, a failing
+# hook is an error, and a process that stops prints no totals. What a
+# guard leaves out is the specification's own say.
+#
+# Each run's output is kept in the output folder, with a summary that also
+# goes to the job summary in CI. The spec files are data downloaded for the
+# run: nothing of ruby/spec or MSpec is committed or shipped.
 #
 # Run it as rake ruby_spec, after rake runtime or with FLEDGE_RUNTIME_DIR
 # set; RUBY_SPEC_OUT names the output folder (default tmp/ruby-spec).
@@ -35,34 +41,9 @@ require_relative "ruby_spec/listing"
 class RubySpec
   ROOT = File.expand_path("..", __dir__)
 
-  # ruby/spec's directories that CRuby's own make test-spec runs.
-  DIRECTORIES = %w[language core library command_line security].freeze
-
-  # A repository of the ruby organization at a commit, as GitHub archives
-  # it, and the SHA-256 of that archive.
-  class Source < Data.define(:name, :commit, :sha256)
-    def url
-      "https://github.com/ruby/#{name}/archive/#{commit}.tar.gz"
-    end
-
-    # The host the archive URL redirects to, which serves the same bytes.
-    def mirror
-      "https://codeload.github.com/ruby/#{name}/tar.gz/#{commit}"
-    end
-  end
-
-  # ruby/spec and MSpec, both MIT-licensed, at the commits the
-  # experiment/ruby-spec spike ran (run 41776558621).
-  SOURCES = [
-    Source.new(name: "spec", commit: "47b10f1d7b1c29bda01d6903cceddd5b0b4c857d",
-      sha256: "7587318e196940fe39bcb4eff27c54fdf17410d64786e313db6a3a1fffb7ae8a"),
-    Source.new(name: "mspec", commit: "521207f313abfaffd56dca274475c56012f90221",
-      sha256: "71c4b12fdaf37b06834fb568dccb11f355942d48e0cd97c4f6120759f5bf64f9"),
-  ].freeze
-
-  # Examples left out of both runs, by platform, each because it stops
-  # the process for stock Ruby and the app alike (mspec-run -E). None.
-  EXCLUDED = {}.freeze
+  # Every directory of ruby/spec that holds specs. optional's specs of the
+  # C API compile extensions against the app's Ruby.
+  DIRECTORIES = %w[language core library command_line security optional].freeze
 
   # The platforms of the phones' runs, as the mobile parity check names
   # them (MobileParity::IOS::TARGET, MobileParity::Android#target).
@@ -93,28 +74,6 @@ class RubySpec
   end
 
   JUSTIFIED = [
-    # The locale the launcher chooses where none is set (runtime/launcher/
-    # locale.c), against stock Ruby's none.
-    Justification.new(
-      examples: [
-        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters when given a block",
-        "core: File.readlink accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: File.realpath accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-      ],
-      side: :stock, platforms: %w[arm64-darwin],
-      reason: "With no locale, Ruby's filesystem encoding is its default external encoding, US-ASCII " \
-        "(localeinit.c, line 134 at ruby/ruby 8e92f5f0cb), so Dir.pwd, File.readlink, and File.realpath answer a " \
-        "path with non-ASCII characters as bytes that don't equal the UTF-8 string each example compares it " \
-        "with (dir.c, lines 1778 to 1794; file.c, lines 4369 and 6548 to 6573). The launcher sets a UTF-8 " \
-        "locale where none is set, so the app's filesystem encoding is UTF-8 and the examples pass. " \
-        "Only a Mac runs them: each is in platform_is :darwin (core/dir/chdir_spec.rb, lines 68 and 147; " \
-        "core/file/readlink_spec.rb, line 86; core/file/realpath_spec.rb, line 81), which MSpec takes where " \
-        "RUBY_PLATFORM includes \"darwin\" (mspec/guards/platform.rb, line 35 at MSpec 521207f). On arm64 macOS, " \
-        "Outfit's v0.1.0 ruby run under env -i answered Dir.pwd after Dir.chdir to such a path in a string that " \
-        "did not equal the UTF-8 path, and under env -i LC_CTYPE=UTF-8 in one that did, as it did for " \
-        "File.readlink and File.realpath.",
-    ),
     # The phones (RubySpec::Phone), against stock Ruby on the computer
     # that runs the simulator.
     Justification.new(
@@ -282,44 +241,53 @@ class RubySpec
     @downloads = DownloadCache.new
   end
 
-  # Runs the comparison and returns true when every difference is
-  # justified.
+  # Runs ruby/spec in the built app and returns true when every directory
+  # passes (Results::Run#problems).
   def call
     FileUtils.rm_rf([@work, @out])
     FileUtils.mkdir_p([@work, @out])
-    sources = SOURCES.to_h { |source| [source.name, unpack(source)] }
+    specs = Specs.for(platform.name)
+    source = unpack(specs)
+    folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision_in(source))
     parity = Parity.new(platform:, work: File.join(@work, "parity"), runtimes: @runtimes, out: @log)
     FileUtils.mkdir_p(File.join(@work, "parity"))
-    ruby = parity.unpack_reference
-    app = parity.build_app(project(File.join(@work, "build", "ruby_spec"), sources), "RubySpec")
-    stock = run("stock", [ruby, "main.rb"], project(File.join(@work, "reference", "ruby_spec"), sources))
-    built = run("app", [app], @work)
-    differences = Results.compare(stock, built, platform: platform.name)
-    report(stock, built, differences)
-    differences.all?(&:justified?)
+    held = held(folder)
+    runs = run("app", [parity.build_app(folder, "RubySpec")], @work)
+    problems = runs.flat_map { |run| run.problems(held.fetch(run.directory)) }
+    report(runs, problems)
+    problems.empty?
   end
 
-  # Downloads +source+ into the download cache, checked against its
+  # Downloads +specs+' source into the download cache, checked against its
   # SHA-256, unpacks it into the work folder with the computer's own tar
   # (Fledge::Archive), and returns its folder.
-  private def unpack(source)
-    archive = @downloads.fetch(source.url, source.sha256, mirrors: [source.mirror])
+  private def unpack(specs)
+    archive = @downloads.fetch(specs.url, specs.sha256, mirrors: specs.mirrors)
     into = File.join(@work, "sources")
     FileUtils.mkdir_p(into)
     Fledge::Archive.unpack(archive, into:)
-    File.join(into, "#{source.name}-#{source.commit}")
+    specs.folder_in(into)
   end
 
-  # A project in the new folder +into+: main.rb, with ruby/spec and MSpec
-  # beside it as spec/ and mspec/, without their repositories' own files
-  # or MSpec's own specs, and a fledge.kdl naming the app.
-  private def project(into, sources)
+  # A project in the new folder +into+: main.rb, the revision of Ruby the
+  # specs are of, and ruby/spec and MSpec beside it as spec/ and mspec/,
+  # copied from the Ruby source in +source+ without MSpec's own specs, and
+  # a fledge.kdl naming the app.
+  private def project(into, source, revision)
     FileUtils.mkdir_p(into)
-    FileUtils.cp(%w[main.rb listing_config.rb].map { |file| File.join(__dir__, "ruby_spec", file) }, into)
-    sources.each { |name, folder| FileUtils.cp_r(folder, File.join(into, name)) }
-    FileUtils.rm_rf(Dir.glob(File.join(into, "{spec,mspec}", ".git*")) + [File.join(into, "mspec", "spec")])
+    FileUtils.cp(File.join(__dir__, "ruby_spec", "main.rb"), into)
+    File.write(File.join(into, "revision.txt"), "#{revision}\n")
+    FileUtils.cp_r(File.join(source, "spec", "ruby"), File.join(into, "spec"))
+    FileUtils.cp_r(File.join(source, "spec", "mspec"), File.join(into, "mspec"))
+    FileUtils.rm_rf(File.join(into, "mspec", "spec"))
     File.write(File.join(into, "fledge.kdl"), "name \"RubySpec\"\n")
     into
+  end
+
+  # How many spec files each of DIRECTORIES holds in the project at
+  # +path+.
+  private def held(path)
+    DIRECTORIES.to_h { |directory| [directory, Dir.glob(File.join(path, "spec", directory, "**", "*_spec.rb")).size] }
   end
 
   # Runs +command+ once per directory of DIRECTORIES from +chdir+, in the
@@ -329,7 +297,7 @@ class RubySpec
     env = environment(label)
     folder = File.join(@out, label)
     FileUtils.mkdir_p(folder)
-    options = ["-B", "../listing_config.rb", "--timeout", "300", *EXCLUDED.fetch(platform.name, []).flat_map { |example| ["-E", example] }]
+    options = ["--timeout", "300"]
     DIRECTORIES.map do |directory|
       file = File.join(folder, "#{directory}.out")
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -343,11 +311,18 @@ class RubySpec
     end
   end
 
-  # The environment both sides run in: a PATH with no Ruby, an empty home
+  # What a Windows desktop gives every program of the user's: where the
+  # user's folders are, which Windows' own calls read (Dir.home,
+  # Etc.systmpdir).
+  WINDOWS_USER = %w[USERPROFILE HOMEDRIVE HOMEPATH APPDATA LOCALAPPDATA ProgramData ALLUSERSPROFILE PUBLIC].freeze
+
+  # The environment the app runs in: a PATH with no Ruby, an empty home
   # folder of +label+'s own, a short folder for MSpec's temporary files
   # (a UNIX socket's path may hold no more than 104 bytes on macOS), and
   # no locale. On Windows, what a Windows program needs to start programs
-  # (ComSpec, PATHEXT) and to find its folders.
+  # (ComSpec, PATHEXT) and to find its folders, and MSYS2's compiler, which
+  # optional's specs of the C API run to build extensions as a developer's
+  # shell would.
   private def environment(label)
     home = File.join(@work, "home-#{label}")
     temporary = platform.windows? ? File.join(@work, "t-#{label}") : "/tmp/fledge-rs-#{label}"
@@ -359,18 +334,31 @@ class RubySpec
     temp = File.join(@work, "temp-#{label}").tr("/", "\\")
     FileUtils.mkdir_p(temp)
     path = ["\\System32", "", "\\System32\\Wbem", "\\System32\\WindowsPowerShell\\v1.0"].map { |dir| "#{system_root}#{dir}" }
+    msys2 = msys2_environment
     {
       "SystemRoot" => system_root,
       "SystemDrive" => ENV.fetch("SystemDrive"),
       "windir" => system_root,
       "ComSpec" => ENV.fetch("ComSpec"),
       "PATHEXT" => ENV.fetch("PATHEXT"),
-      "PATH" => path.join(";"),
-      "USERPROFILE" => home,
+      **WINDOWS_USER.filter_map { |name| [name, ENV[name]] if ENV[name] }.to_h,
+      **msys2,
+      "PATH" => [*path, *msys2["PATH"]].join(";"),
       "TEMP" => temp,
       "TMP" => temp,
       "SPEC_TEMP_DIR" => temporary,
     }
+  end
+
+  # The variables of MSYS2's environment for this platform, with its
+  # compiler's folders in PATH, as Fledge's own builds of a gem set them
+  # (Fledge::NativeBuild::Msys2), or raises when this computer has none.
+  private def msys2_environment
+    msys2 = Fledge::NativeBuild::Msys2
+    root = msys2.find(ENV.to_h, topdir: File.dirname(File.dirname(RbConfig.ruby))) or
+      raise "#{msys2::MISSING}\noptional's specs of the C API compile extensions with it."
+    folders = [File.join(root, msys2::ENVIRONMENTS.fetch(platform.name).fetch(:folder), "bin"), File.join(root, "usr", "bin")].map { |folder| msys2.windows(folder) }
+    msys2.variables(ENV.to_h, root:, platform: platform.name, ruby_bin: folders.last).except("TMP", "LANG", "PATH").merge("PATH" => folders.join(";"))
   end
 
   # A folder of links to the system's programs, less any Ruby and its
@@ -392,16 +380,20 @@ class RubySpec
     folder
   end
 
-  # Prints the totals of the +stock+ and +built+ runs and the
-  # +differences+ under +title+, and adds them to the summary in the
-  # output folder and, in CI, to the job summary.
-  private def report(stock, built, differences, title: "ruby/spec on #{platform}")
-    lines = [
-      "#{title}: #{differences.count(&:justified?)} justified, " \
-        "#{differences.count { |difference| !difference.justified? }} unjustified differences",
-      *stock.zip(built).map { |reference, app| "  #{reference.directory}: stock #{reference.totals || 'did not finish'}; app #{app.totals || 'did not finish'}" },
-      *differences.map(&:to_s),
-    ]
+  # Prints each of +runs+' totals and the +problems+ they have, and adds
+  # them to the summary in the output folder and, in CI, to the job
+  # summary.
+  private def report(runs, problems)
+    record([
+      "ruby/spec on #{platform}: #{problems.empty? ? 'passed' : "#{problems.size} problems"}",
+      *runs.map { |run| "  #{run.directory}: #{run.totals || 'did not finish'}" },
+      *problems,
+    ])
+  end
+
+  # Prints +lines+, and adds them to the summary in the output folder and,
+  # in CI, to the job summary.
+  private def record(lines)
     @log.puts lines
     File.write(File.join(@out, "summary.txt"), "#{lines.join("\n")}\n", mode: "a")
     summary = ENV.fetch("GITHUB_STEP_SUMMARY", nil)

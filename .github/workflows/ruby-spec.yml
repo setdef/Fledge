@@ -1,6 +1,8 @@
-# ruby/spec on stock Ruby and in a built app, on the same runner, from
-# the same runtime (tasks/ruby_spec.rb): every example that fails on one
-# side only fails the job unless RubySpec::JUSTIFIED explains it.
+# ruby/spec in a built app, on a runner of its platform, from that
+# platform's runtime (tasks/ruby_spec.rb): any example that fails fails the
+# job. The phones' runs also compare the app with stock Ruby, and fail an
+# example that fails on one side only unless RubySpec::JUSTIFIED explains
+# it.
 #
 # ci.yml's legs run the same comparisons themselves, each on the runtime
 # it built or took (tasks/ci_plan.rb says when). Run by hand, this runs
@@ -169,7 +171,7 @@ jobs:
           bundle config set --local without development
           bundle install
 
-      - name: Compare stock Ruby and the built app
+      - name: Run ruby/spec in the built app
         env:
           FLEDGE_RUNTIME_DIR: runtimes
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"

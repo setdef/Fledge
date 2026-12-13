@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "open3"
+require "tmpdir"
 require_relative "test_helper"
 require_relative "../tasks/ruby_spec"
 
@@ -7,6 +9,8 @@ require_relative "../tasks/ruby_spec"
 # built app's with stock Ruby's. CI's legs run the comparison
 # itself (tasks/ruby_spec.rb) on real runtimes.
 class RubySpecTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+
   # What mspec-run's default formatter prints, with an error whose
   # description follows "An exception occurred during:", a spec file
   # that failed to load, which MSpec names on that line itself, and
@@ -331,18 +335,12 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
     refute_predicate RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").first, :justified?
   end
 
-  # Stock Ruby is Outfit's, whose bin/ruby stays in the C locale where
-  # none is set, and the launcher takes a UTF-8 one (runtime/launcher/
-  # locale.c), so on a Mac, the only platform whose ruby/spec has these
-  # examples, they fail under stock Ruby alone.
-  def test_a_non_utf8_path_failing_under_stock_ruby_alone_is_justified_on_a_mac_only
-    name = "Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters"
-    runs = results(stock: [name], app: [])
-    compare = -> (from, to, platform) { RubySpec::Results.compare(runs.fetch(from), runs.fetch(to), platform:).first }
+  # Every example that runs on a desktop must pass, whatever it does in
+  # a plain ruby, so a justification is for a phone alone.
+  def test_no_justification_holds_on_a_desktop
+    desktops = RubySpec::JUSTIFIED.flat_map { |justification| justification.platforms || Fledge::Platform::NAMES } - RubySpec::PHONES
 
-    assert_predicate compare.(:stock, :app, "arm64-darwin"), :justified?
-    refute_predicate compare.(:stock, :app, "x86_64-linux"), :justified?
-    refute_predicate compare.(:app, :stock, "arm64-darwin"), :justified?, "the app failing alone is not justified"
+    assert_empty desktops
   end
 
   # A justification names the examples it explains, each of which must
@@ -474,7 +472,8 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
           descriptions.each { |description| assert_equal exclusion.applies?(phone), arguments.include?("--ruby-spec-keep=#{file}:#{description}") }
         end
       end
-      assert_equal RubySpec::DIRECTORIES, arguments & RubySpec::DIRECTORIES
+      assert_equal RubySpec::Phone::DIRECTORIES, arguments & RubySpec::DIRECTORIES
+      refute_includes arguments, "optional"
     end
     assert_includes RubySpec::Phone.arguments("ios"), "^command_line"
     refute_includes RubySpec::Phone.arguments("android"), "^command_line"
@@ -503,13 +502,115 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
     assert_empty files & RubySpec::Phone.arguments("android")
   end
 
-  # The pins are commits of ruby/spec and MSpec, each downloaded from
-  # GitHub's archive of that commit and checked against its SHA-256.
-  def test_each_source_is_pinned_by_commit_and_sha256
-    RubySpec::SOURCES.each do |source|
-      assert_match(/\A\h{40}\z/, source.commit)
-      assert_match(/\A\h{64}\z/, source.sha256)
-      assert_equal "https://github.com/ruby/#{source.name}/archive/#{source.commit}.tar.gz", source.url
+  # What mspec-run prints for a directory whose run found +failures+ and
+  # loaded +files+ spec files.
+  def finished(files:, failures: 0, directory: "core")
+    failed = Array.new(failures) { |index| "#{index + 1})\nArray#first fails FAILED\nExpected 1 == 2\n" }
+    RubySpec::Results.read(directory, "#{failed.join("\n")}\nFinished in 1 second\n\n#{files} files, 9 examples, 9 expectations, #{failures} failures, 0 errors, 0 tagged\n")
+  end
+
+  def test_a_run_that_finished_with_no_failure_and_every_spec_file_has_no_problem
+    assert_empty finished(files: 2159).problems(2159)
+  end
+
+  # Nothing says how many examples a ruby should run, since each system's
+  # guards leave out another set. A run that did not load a spec file its
+  # directory holds is the one way left to run fewer than it should.
+  def test_a_run_that_loaded_fewer_spec_files_than_its_directory_holds_has_a_problem
+    assert_equal ["core: ran 2158 of the 2159 spec files it holds"], finished(files: 2158).problems(2159)
+  end
+
+  def test_a_failure_is_a_problem_with_what_mspec_printed_about_it
+    problems = finished(files: 3, failures: 1).problems(3)
+
+    assert_equal 1, problems.size
+    assert_includes problems.first, "core: Array#first fails failed:\n    Expected 1 == 2"
+  end
+
+  def test_a_run_that_did_not_finish_is_a_problem_with_the_last_lines_it_printed
+    stopped = RubySpec::Results.read("core", "ruby/spec is of revision 8e92f5f0cb, but this Ruby is ruby 4.1.0preview2 (2026-12-08 master 30054fe83a)\n")
+
+    assert_equal ["core: the run did not finish, and printed last:\n    ruby/spec is of revision 8e92f5f0cb, but this Ruby is ruby 4.1.0preview2 (2026-12-08 master 30054fe83a)"],
+      stopped.problems(2159)
+  end
+
+  def test_a_report_that_names_fewer_failures_than_its_totals_count_is_a_problem
+    run = RubySpec::Results.read("core", "Finished in 1 second\n\n1 file, 9 examples, 9 expectations, 2 failures, 0 errors, 0 tagged\n")
+
+    assert_includes run.problems(1), "core: the totals count 2 failures and errors, but 0 are named"
+  end
+
+  SOURCES = {
+    "ruby" => { "platforms" => { "arm64-darwin" => { "build" => "outfit" } } },
+    "outfit-ruby-source" => { "revision" => "8e92f5f0cb", "url" => "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", "sha256" => "ab" * 32 },
+    "mobile" => { "ruby-ios" => { "url" => "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.9.tar.gz", "sha256" => "cd" * 32 } },
+  }.freeze
+
+  # The specs are those of the Ruby the app's ruby is built from, which its
+  # pin says: Outfit's source where the platform takes Outfit's ruby, and
+  # the release's tarball where Fledge builds it.
+  def test_a_platform_that_takes_outfits_ruby_takes_its_specs_from_the_source_of_outfits_revision
+    specs = RubySpec::Specs.for("arm64-darwin", sources: SOURCES)
+
+    assert_equal ["https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", "ab" * 32, "8e92f5f0cb"], [specs.url, specs.sha256, specs.revision]
+    assert_equal ["https://codeload.github.com/ruby/ruby/tar.gz/8e92f5f0cb"], specs.mirrors
+  end
+
+  def test_a_phone_takes_its_specs_from_the_tarball_of_the_release_its_ruby_is_built_from
+    specs = RubySpec::Specs.for("ios", sources: SOURCES)
+
+    assert_equal ["https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.9.tar.gz", "cd" * 32, nil], [specs.url, specs.sha256, specs.revision]
+    assert_empty specs.mirrors
+  end
+
+  def test_a_phone_whose_ruby_pin_says_outfit_takes_outfits_source
+    sources = SOURCES.merge("ruby" => { "platforms" => { "ios" => { "build" => "outfit" } } })
+
+    assert_equal "8e92f5f0cb", RubySpec::Specs.for("ios", sources:).revision
+  end
+
+  def test_the_pins_of_the_repository_give_every_desktop_platform_its_specs
+    (Fledge::Platform::NAMES + %w[ios android]).each { |name| assert_match(/\Ahttps:/, RubySpec::Specs.for(name).url) }
+    assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", RubySpec::Specs.for("x64-mingw-ucrt").url
+  end
+
+  def test_the_revision_of_a_releases_tarball_is_the_one_in_its_revision_h
+    Dir.mktmpdir do |folder|
+      File.write(File.join(folder, "revision.h"), %(#define RUBY_REVISION "30054fe83a"\n#define RUBY_FULL_REVISION "30054fe83a46d4a4"\n))
+
+      assert_equal "30054fe83a", RubySpec::Specs.for("ios", sources: SOURCES).revision_in(folder)
+      assert_equal "8e92f5f0cb", RubySpec::Specs.for("arm64-darwin", sources: SOURCES).revision_in(folder)
+      File.write(File.join(folder, "revision.h"), "")
+      assert_raises(RuntimeError) { RubySpec::Specs.for("ios", sources: SOURCES).revision_in(folder) }
+    end
+  end
+
+  def test_the_source_is_the_one_folder_its_archive_unpacks_to
+    Dir.mktmpdir do |folder|
+      Dir.mkdir(File.join(folder, "ruby-8e92f5f0cb11"))
+      File.write(File.join(folder, "pax_global_header"), "")
+      specs = RubySpec::Specs.for("arm64-darwin", sources: SOURCES)
+
+      assert_equal File.join(folder, "ruby-8e92f5f0cb11"), specs.folder_in(folder)
+      Dir.mkdir(File.join(folder, "other"))
+      assert_raises(RuntimeError) { specs.folder_in(folder) }
+    end
+  end
+
+  # An app whose Ruby is of another revision than its specs fails examples
+  # that its own Ruby passes, or passes ones it should fail.
+  def test_the_app_stops_before_any_spec_when_its_ruby_is_not_of_the_specs_revision
+    Dir.mktmpdir do |folder|
+      FileUtils.cp(File.join(ROOT, "tasks/ruby_spec/main.rb"), folder)
+      File.write(File.join(folder, "revision.txt"), "0123456789\n")
+      output, status = Open3.capture2e(RbConfig.ruby, File.join(folder, "main.rb"))
+
+      refute_predicate status, :success?
+      assert_includes output, "ruby/spec is of revision 0123456789, but this Ruby is #{RUBY_DESCRIPTION}"
+      File.write(File.join(folder, "revision.txt"), "#{RUBY_DESCRIPTION[/\h{10}/]}\n")
+      output, = Open3.capture2e(RbConfig.ruby, File.join(folder, "main.rb"))
+
+      refute_includes output, "ruby/spec is of revision"
     end
   end
 end

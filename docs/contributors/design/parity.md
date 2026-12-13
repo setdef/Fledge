@@ -11,7 +11,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 | `Parity::Justification`, and the lists of them for desktops and for phones (`Parity::MOBILE_JUSTIFIED`) | the differences that are right, each with its reason and the platforms it holds on |
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
 | `tasks/mobile_parity.rb` and `MobileParity::IOS`, `::Android` | builds the phone probes and apps, runs them on the Simulator and emulators, reads their reports from the log, and compares them with `ruby main.rb` (the time zone app's, with `bundle exec ruby main.rb`) |
-| `tasks/ruby_spec.rb`, `rake ruby_spec` | runs ruby/spec under stock Ruby and in a built app, and compares failures, with its own justifications |
+| `tasks/ruby_spec.rb`, `rake ruby_spec` | runs ruby/spec in a built app with the specs of its Ruby's source, and fails on any failure; a phone's run also compares the app with stock Ruby, with its own justifications |
 
 ## What a report holds
 
@@ -19,13 +19,21 @@ The probe reports facts a program could observe, such as its environment and wha
 
 An app built on a platform's copyleft runtime (ADR 111) is checked in the same way, with each project asking for that runtime in its `fledge.kdl` and the reference unpacked from the Ruby that runtime came from. That is Outfit's opt-in ruby where the platform takes Outfit's rubies, and the Ruby in the copyleft runtime's archive elsewhere. The default and copyleft runtimes of a platform can take different rubies, so a difference on one says nothing of the other, and each is checked against its own. CI runs the check on both runtimes of each glibc Linux and Windows platform, the platforms it builds a copyleft runtime for. The same justifications apply to both runtimes.
 
-A phone's reference is the Ruby its runtime is built from, which is ruby-build's Ruby pin. Where the desktop's runtime is built from that pin, the reference is as it is for a desktop app. Where the desktop takes Outfit's ruby, which is another revision of Ruby, the reference is the archive `RubyArchive` builds from the pin (`Parity.for_phone`; on Linux, `.github/scripts/ruby-archive.sh` builds it in an image, and on a Mac, `tasks/ruby_archive.rb` builds it on the Mac), so that the ruby/spec comparison, which fails when the two revisions differ, and the probe's `RUBY_DESCRIPTION` compare the same revision of Ruby on both sides.
+A phone's reference is the Ruby its runtime is built from, which is ruby-build's Ruby pin. Where the desktop's runtime is built from that pin, the reference is as it is for a desktop app. Where the desktop takes Outfit's ruby, which is another revision of Ruby, the reference is the archive `RubyArchive` builds from the pin (`Parity.for_phone`; on Linux, `.github/scripts/ruby-archive.sh` builds it in an image, and on a Mac, `tasks/ruby_archive.rb` builds it on the Mac), so that the phones' ruby/spec comparison, which fails when the two revisions differ, and the probe's `RUBY_DESCRIPTION` compare the same revision of Ruby on both sides.
 
 The time zone app (`test/fixtures/time_zones`) reports another kind of fact, with no path in it: what `Time` answers for fixed instants under `TZ` set to a named zone, and what a gem written for the tests answers from zone rules kept as data files in its gem folder, which RubyGems finds as it finds `tzinfo-data`'s. Its reference is `bundle exec ruby main.rb` after a `bundle install` of its lockfile into a person's `GEM_HOME`, on a desktop and, for a phone, on the computer that runs its Simulator or emulator; the comparison takes both reports as they stand. No justification covers it.
 
 ## Justifications
 
 A justification is for one fact: it lists the elements of the fact that may differ, the platforms it holds on, and why. Justifications combine element by element, never cover another element of their fact, and hold only where they're listed: a path spelled as Windows spells it is justified only in the run that spelled it, and a UTF-8 locale in place of C only when the environment named no locale. `test/parity_justified_test.rb` fails when an entry is added or widened, so that each new justification shows in a test's failure.
+
+## ruby/spec
+
+On a desktop, ruby/spec runs in a built app and nowhere else, over every directory of it, `optional` included, and any failure or error fails the check, as it would fail `make test-spec` for the Ruby. A comparison with a plain `ruby` would excuse an example that fails in both, and Outfit runs all of ruby/spec on each desktop ruby before it releases the ruby. No list of excused examples exists for a desktop: an example that fails in the app is a bug in Fledge or in the ruby.
+
+The specs are the ones in the source of the Ruby revision the app's ruby is built from, `spec/ruby` and `spec/mspec`. Specs of another revision fail examples that the revision's own Ruby passes. For Outfit's rubies the source is the `outfit-ruby-source` pin, which the pin watch moves with the `outfit` pin to the revision that Outfit's SBOMs name (`PinWatch::SourceRevision`); for a phone, whose Ruby Fledge builds, it is the tarball its ruby pin names. The app stops before it runs a spec when its `RUBY_DESCRIPTION` doesn't hold the revision of its specs (`revision.txt`, `main.rb`), so stale specs can't return unnoticed.
+
+Nothing says how many examples a ruby should run: each system's guards leave out another set, and a count recorded per platform would go stale with every move of the pin. What a run can leave out unseen is a spec file, so a directory passes only when MSpec loaded every `*_spec.rb` the directory holds. A guard that leaves out an example is the specification's own say, an error in a hook is an error, and a process that stops prints no totals.
 
 ## Traps
 

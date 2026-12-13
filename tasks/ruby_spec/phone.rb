@@ -42,6 +42,10 @@ class RubySpec
   #   ruby tasks/ruby_spec.rb android-build RUNTIMES_DIR
   #   ruby tasks/ruby_spec.rb android
   class Phone < RubySpec
+    # The directories a phone runs: all but optional's, whose specs of
+    # the C API compile extensions with a toolchain a phone has none of.
+    DIRECTORIES = (RubySpec::DIRECTORIES - ["optional"]).freeze
+
     # What a run that did not finish is called: the one run of all of
     # DIRECTORIES.
     LABEL = "ruby/spec"
@@ -349,9 +353,11 @@ class RubySpec
     private def prepare
       FileUtils.rm_rf([@work, @out])
       FileUtils.mkdir_p([@work, @out])
-      sources = SOURCES.to_h { |source| [source.name, unpack(source)] }
-      project(File.join(@work, "reference", "ruby_spec"), sources)
-      app(project(File.join(@work, "build", "ruby_spec"), sources))
+      specs = Specs.for(@phone)
+      source = unpack(specs)
+      revision = specs.revision_in(source)
+      project(File.join(@work, "reference", "ruby_spec"), source, revision)
+      app(project(File.join(@work, "build", "ruby_spec"), source, revision))
     end
 
     # The app, from the project in +path+.
@@ -361,8 +367,9 @@ class RubySpec
 
     # RubySpec#project, with the phone's identifier in fledge.kdl, and
     # the formatter and arguments.txt beside main.rb.
-    private def project(into, sources)
+    private def project(into, source, revision)
       super
+      FileUtils.cp(File.join(__dir__, "listing_config.rb"), into)
       File.write(File.join(into, "fledge.kdl"), "name #{NAME.inspect}\nidentifier #{IDENTIFIER.inspect}\n")
       FileUtils.cp(File.join(__dir__, "phone_config.rb"), into)
       File.write(File.join(into, "arguments.txt"), "#{Phone.arguments(@phone).join("\n")}\n")
@@ -407,7 +414,12 @@ class RubySpec
       stock = [read(stock_output)]
       built = [read(output)]
       differences = Results.compare(stock, built, platform: target, counted: true)
-      report(stock, built, differences, title: "ruby/spec on #{target} (#{device}), against stock Ruby #{Phone.ruby(output)} on #{platform}")
+      title = "ruby/spec on #{target} (#{device}), against stock Ruby #{Phone.ruby(output)} on #{platform}"
+      record([
+        "#{title}: #{differences.count(&:justified?)} justified, #{differences.count { |difference| !difference.justified? }} unjustified differences",
+        *stock.zip(built).map { |reference, app| "  #{reference.directory}: stock #{reference.totals || 'did not finish'}; app #{app.totals || 'did not finish'}" },
+        *differences.map(&:to_s),
+      ])
       differences.all?(&:justified?)
     end
 

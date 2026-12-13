@@ -153,7 +153,7 @@ class WorkflowLayoutTest < Minitest::Test
     ["Run the gate", "Build the ${{ matrix.platform }} runtime"],
     ["Give the run the ${{ matrix.platform }} runtime", "Check the license audit, release assets, and SBOM of x86_64-linux"],
     ["Check the license audit, release assets, and SBOM of x86_64-linux", "Run the tests"],
-    ["Compare stock Ruby and the built app with ruby/spec (${{ matrix.platform }})", "Run the tests"],
+    ["Run ruby/spec in the built app (${{ matrix.platform }})", "Run the tests"],
     ["Run the tests", "Build the ios runtime"],
     ["Run the iOS integration tests", "Build the apps whose files changed"],
     ["Build the apps whose files changed", "Replace libcrypt in hello"],

@@ -11,6 +11,11 @@
 # test is this process's own, so they name RbConfig.ruby, as MSpec's
 # ruby_exe helper does by default.
 #
+# revision.txt, when it is beside this file, holds the revision of Ruby
+# that ruby/spec is of (RubySpec::Specs). The program stops before it runs
+# a spec unless RUBY_DESCRIPTION names that revision, so that a Ruby and
+# specs of two revisions never go unnoticed together.
+#
 # A phone app takes no arguments. When there are none, and
 # arguments.txt is beside this file, as the phones' comparison writes it
 # (tasks/ruby_spec/phone.rb), its lines are the arguments, and MSpec's
@@ -26,6 +31,10 @@
 # (phone_config.rb), since a phone's log drops entries, and lines when
 # tens of thousands come at once.
 require "rbconfig"
+revision = File.join(__dir__, "revision.txt")
+if File.file?(revision) && !RUBY_DESCRIPTION.include?(wanted = File.read(revision).strip)
+  abort "ruby/spec is of revision #{wanted}, but this Ruby is #{RUBY_DESCRIPTION}"
+end
 arguments = File.join(__dir__, "arguments.txt")
 if ARGV.empty? && File.file?(arguments)
   require "tmpdir"

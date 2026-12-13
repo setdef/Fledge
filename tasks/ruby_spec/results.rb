@@ -10,17 +10,37 @@ class RubySpec
     # description mapped to what MSpec printed about it, +totals+,
     # MSpec's last line ("N files, N examples, ..."), or nil when the run
     # stopped before it printed one, +listing+, the examples it ran
-    # (RubySpec::Listing), or nil when it printed none, and +reported+,
+    # (RubySpec::Listing), or nil when it printed none, +reported+,
     # how many failures and errors it read, which is more than +failures+
-    # holds when two share a name, or nil when not counted.
-    class Run < Data.define(:directory, :failures, :totals, :listing, :reported)
-      def initialize(directory:, failures:, totals:, listing: nil, reported: nil)
+    # holds when two share a name, or nil when not counted, and +output+,
+    # the last lines it printed.
+    class Run < Data.define(:directory, :failures, :totals, :listing, :reported, :output)
+      def initialize(directory:, failures:, totals:, listing: nil, reported: nil, output: "")
         super
       end
 
       # How many examples the totals count, or nil.
       def examples
         totals.to_s[/(\d+) examples?,/, 1]&.to_i
+      end
+
+      # How many spec files the totals count, or nil.
+      def files
+        totals.to_s[/\A(\d+) files?,/, 1]&.to_i
+      end
+
+      # What is wrong with this run, as a line for a person each, given
+      # +held+, how many spec files its directory holds. The run passes
+      # when it has none: it finished, it has no failure and no error,
+      # and MSpec loaded every spec file the directory holds, as a run
+      # that skipped a file or a folder would not have.
+      def problems(held)
+        return ["#{directory}: the run did not finish, and printed last:\n#{output.lines.map { |line| "    #{line.chomp}" }.join("\n")}"] if totals.nil?
+
+        found = failures.map { |name, detail| "#{name} failed:\n#{detail.lines.first(6).map { |line| "    #{line.chomp}" }.join("\n")}" }
+        found << "#{directory}: the totals count #{counted.inspect} failures and errors, but #{reported} are named" unless counted == reported
+        found << "#{directory}: ran #{files.inspect} of the #{held} spec files it holds" unless files == held
+        found
       end
 
       # How many failures and errors the totals count, or nil.
@@ -110,7 +130,7 @@ class RubySpec
         failures[[directory, description.dup.force_encoding(Encoding::UTF_8).scrub].compact.join(": ")] = detail
       end
       totals = lines.grep(/\A\d+ files?, \d+ examples?, /).last&.chomp
-      Run.new(directory:, failures:, totals:, listing: Listing.read(directory, lines), reported:)
+      Run.new(directory:, failures:, totals:, listing: Listing.read(directory, lines), reported:, output: lines.last(6).join)
     end
 
     # The name of an error outside any example, in +during+ (WHERE, as

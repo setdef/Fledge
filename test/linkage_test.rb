@@ -479,7 +479,7 @@ class LinkageTest < Minitest::Test
   # On Windows a DLL of the runtime's counts only where the app's Ruby
   # searches for one an extension imports by name (RuntimeContents#libraries):
   # a gem's DLL that needs libgmp-10.dll loads with the runtime's copy in
-  # ruby_builtin_dlls, and is refused when the runtime holds it only
+  # its bin folder, and is refused when the runtime holds it only
   # beside another gem's extension, where Windows would not look.
   def test_on_windows_a_runtime_dll_counts_only_where_the_apps_ruby_searches
     TestReaders.need(self, :pe)
@@ -492,7 +492,7 @@ class LinkageTest < Minitest::Test
           .problems("linked 1.0.0", { "lib/linked.so" => dll })
       end
 
-      assert_empty judged.call("ruby/bin/ruby_builtin_dlls/libgmp-10.dll")
+      assert_empty judged.call("ruby/bin/libgmp-10.dll")
       refusal = "linked 1.0.0's lib/linked.so needs libgmp-10.dll, which neither windows, nor Fledge's runtime, nor the gem " \
         "itself provides, so the app could not load it on another computer. Build the gem so that it carries the library, or " \
         "links it statically."

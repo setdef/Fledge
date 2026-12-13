@@ -274,7 +274,7 @@ components:
     platforms: [x64-mingw-ucrt]
     # Not ruby.exe and rubyw.exe, which a runtime compiles with llvm-mingw.
     embedded:
-      - files: ["{prefix}bin/*.dll", "{prefix}bin/ruby_builtin_dlls/*.dll", "{prefix}lib/ruby/**/*.{dll,so}"]
+      - files: ["{prefix}bin/*.dll", "{prefix}lib/ruby/**/*.{dll,so}"]
         evidence: "Built by MSYS2 project"
 
   - id: mingw-w64-runtime
@@ -976,13 +976,13 @@ components:
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-3.src.tar.zst
     notice: [zlib, msys2]
-    ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib
+    ships: a shared library in ruby/bin/, for gems compiled against MSYS2's zlib
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
-    files: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
-    binaries: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
+    files: ["{prefix}bin/libz-1.dll"]
+    binaries: ["{prefix}bin/libz-1.dll"]
     embedded:
-      - files: ["{prefix}bin/ruby_builtin_dlls/libz-1.dll"]
+      - files: ["{prefix}bin/libz-1.dll"]
         evidence: "deflate 1.4 "
 
   - id: libffi-msys2-dll
@@ -992,13 +992,13 @@ components:
     kind: shared_library
     download: https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.3-1.src.tar.zst
     notice: [libffi, msys2]
-    ships: a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi
+    ships: a shared library in ruby/bin/, for gems compiled against MSYS2's libffi
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: fledge
-    files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
-    binaries: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
+    files: ["{prefix}bin/libffi-8.dll"]
+    binaries: ["{prefix}bin/libffi-8.dll"]
     embedded:
-      - files: ["{prefix}bin/ruby_builtin_dlls/libffi-8.dll"]
+      - files: ["{prefix}bin/libffi-8.dll"]
         evidence: "3.8.3\0"
 
 # Gems whose files hold more than their specification says: another

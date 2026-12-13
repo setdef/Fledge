@@ -32,8 +32,8 @@ class VisualCRuntimeTest < Minitest::Test
     File.binwrite(File.join(@system32, "vcruntime140_1.dll"), @vcruntime)
     carried = runtime(["MSVCP140.dll"])
     assert_empty carried.problems
-    entries = carried.entries("ruby/bin/ruby_builtin_dlls")
-    assert_equal %w[msvcp140.dll vcruntime140.dll vcruntime140_1.dll].map { |name| "ruby/bin/ruby_builtin_dlls/#{name}" }, entries.map(&:path)
+    entries = carried.entries("ruby/bin")
+    assert_equal %w[msvcp140.dll vcruntime140.dll vcruntime140_1.dll].map { |name| "ruby/bin/#{name}" }, entries.map(&:path)
     assert_equal [@msvcp, @vcruntime, @vcruntime], entries.map(&:content)
   end
 
@@ -48,6 +48,6 @@ class VisualCRuntimeTest < Minitest::Test
   end
 
   def test_carries_nothing_when_nothing_needs_it
-    assert_empty runtime([]).entries("ruby/bin/ruby_builtin_dlls")
+    assert_empty runtime([]).entries("ruby/bin")
   end
 end

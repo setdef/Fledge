@@ -145,18 +145,19 @@ class RuntimeBuilderWindowsRubyTest < Minitest::Test
   end
 
   # A gem compiled against MSYS2's zlib or libffi finds the DLL it imports
-  # in ruby_builtin_dlls, copied from the MSYS2 that built the Ruby.
+  # in its bin folder, copied from the MSYS2 that built the Ruby.
   def test_the_dlls_gems_compiled_against_msys2_import_come_from_its_msys2
     Dir.mktmpdir do |dir|
       bin = File.join(dir, "msys64", "ucrt64", "bin")
       FileUtils.mkdir_p(bin)
       RuntimeBuilder::WindowsRuby::GEM_DLLS.each { |name| File.write(File.join(bin, name), "MZ #{name}") }
       ruby = File.join(dir, "ruby")
+      FileUtils.mkdir_p(File.join(ruby, "bin"))
 
       windows_ruby(dir).add_dlls(ruby)
 
-      assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin", "ruby_builtin_dlls")).sort
-      assert_equal "MZ libz-1.dll", File.read(File.join(ruby, "bin", "ruby_builtin_dlls", "libz-1.dll"))
+      assert_equal %w[libffi-8.dll libz-1.dll], Dir.children(File.join(ruby, "bin")).sort
+      assert_equal "MZ libz-1.dll", File.read(File.join(ruby, "bin", "libz-1.dll"))
     end
   end
 

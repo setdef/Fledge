@@ -452,13 +452,11 @@ fledge_limit_dll_search(void)
         return;
     }
     *slash = L'\0';
-    wchar_t *builtin = join(program, L"\\ruby_builtin_dlls", L"");
-    if (builtin != NULL && AddDllDirectory(builtin) == NULL && GetLastError() == ERROR_FILENAME_EXCED_RANGE) {
-        wchar_t *long_path = long_form(builtin);
+    if (AddDllDirectory(program) == NULL && GetLastError() == ERROR_FILENAME_EXCED_RANGE) {
+        wchar_t *long_path = long_form(program);
         if (long_path != NULL) AddDllDirectory(long_path);
         free(long_path);
     }
-    free(builtin);
     free(program);
 }
 

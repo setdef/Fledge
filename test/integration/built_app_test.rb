@@ -465,11 +465,9 @@ class BuiltAppTest < Minitest::Test
   # A gem compiled from source on Windows links against MSYS2's
   # libraries, and under bundle exec a RubyInstaller Ruby finds their
   # DLLs in MSYS2's bin folder, which no computer the app goes to has.
-  # test/fixtures/msys2_linked's two extensions import libz-1.dll, which
-  # the runtime keeps in Ruby's architecture folder, and libffi-8.dll,
-  # which RubyInstaller keeps beside the fiddle gem's extension, as
-  # rugged's and ffi's do; the app finds both in the runtime, as every
-  # gem that goes through ffi needs.
+  # test/fixtures/msys2_linked's two extensions import libz-1.dll and
+  # libffi-8.dll, as rugged's and ffi's do; the app finds both in the
+  # runtime's ruby\bin, as every gem that goes through ffi needs.
   def test_a_windows_gem_compiled_against_msys2_finds_the_dlls_in_the_runtime
     skip "only a Windows gem compiled from source links MSYS2's DLLs" unless @platform.windows?
 
@@ -482,6 +480,33 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # Windows loads the runtime's copy of each DLL in its ruby\bin, for
+  # the app and for a Ruby the app starts, and never a file of the same
+  # name on PATH or in the current folder, where another program's DLLs
+  # may be. The planted files are not DLLs, so loading one would fail.
+  def test_a_windows_app_never_loads_a_dll_planted_on_path_or_in_the_current_folder
+    skip "only Windows looks for a program's libraries on PATH and in the current folder" unless @platform.windows?
+
+    Dir.mktmpdir do |dir|
+      launcher = build_and_unpack(dir, File.expand_path("../fixtures/msys2_linked", __dir__))
+      bin = File.join(File.dirname(launcher), "ruby", "bin")
+      planted = File.join(dir, "planted")
+      FileUtils.mkdir_p(planted)
+      names = Dir.glob("*.dll", base: bin)
+      assert_equal [], %w[libffi-8.dll libz-1.dll] - names
+      names.each { |name| File.write(File.join(planted, name), "not a DLL") }
+      env = { "HOME" => dir, "PATH" => [planted, File.join(ENV.fetch("SystemRoot", "C:\\Windows"), "System32")].join(File::PATH_SEPARATOR) }
+      calls = "LinkedZlib.crc32(\"abc\") = 352441c2\nLinkedFfi.add(2, 3) = 5\n"
+      extensions = Dir.glob(File.join(File.dirname(launcher), "**/linked_{zlib,ffi}.so")).uniq { |file| File.basename(file) }.sort
+
+      assert_equal 2, extensions.size, extensions.inspect
+      assert_equal [calls, "", 0], run_app(env, launcher, chdir: planted).then { |out, err, status| [out, err, status.exitstatus] }
+      assert_equal ["5 352441c2", "", 0], run_app(env, File.join(bin, "ruby.exe"), "-e",
+        "ARGV.each { |file| require file }; print LinkedFfi.add(2, 3), ' ', LinkedZlib.crc32('abc').to_s(16)", *extensions, chdir: planted)
+        .then { |out, err, status| [out, err, status.exitstatus] }
+    end
+  end
+
   # On Windows both launchers declare UTF-8 as the process's ANSI code
   # page, so a Windows function that takes a narrow string reads Ruby's
   # UTF-8 path as UTF-8. ffi opens a gem's DLL with LoadLibraryExA
@@ -490,8 +515,7 @@ class BuiltAppTest < Minitest::Test
   # as every app here is unpacked under "Ünïcödé 日本". The runtime's
   # ruby.exe, which RbConfig.ruby names, declares it too, so a Ruby the
   # app starts reads it the same way. The DLL loaded is the runtime's
-  # libz-1.dll, in ruby_builtin_dlls where Ruby is Fledge's build, and in
-  # Ruby's architecture folder where it is RubyInstaller's.
+  # libz-1.dll.
   def test_a_windows_app_reads_a_narrow_strings_path_as_utf8
     skip "the ANSI code page is Windows'" unless @platform.windows?
 
@@ -503,7 +527,7 @@ class BuiltAppTest < Minitest::Test
         kernel32 = Fiddle.dlopen("kernel32.dll")
         acp = Fiddle::Function.new(kernel32["GetACP"], [], Fiddle::TYPE_INT).call
         load = Fiddle::Function.new(kernel32["LoadLibraryExA"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT], Fiddle::TYPE_VOIDP)
-        dll = Dir.glob(["bin/ruby_builtin_dlls/libz-1.dll", "lib/ruby/*/*-mingw-ucrt/libz-1.dll"], base: RbConfig::TOPDIR).map { |found| File.join(RbConfig::TOPDIR, found) }.fetch(0)
+        dll = File.join(RbConfig::TOPDIR, "bin", "libz-1.dll")
         handle = load.call(dll, nil, 8) # LOAD_WITH_ALTERED_SEARCH_PATH, as ffi passes for a full path
         File.write(ARGV.fetch(0), "code page \#{acp}, \#{handle.null? ? "no DLL" : "loaded"} from \#{dll.encoding}\\n", mode: "a")
       RUBY
@@ -1118,7 +1142,7 @@ class BuiltAppTest < Minitest::Test
   # test/fixtures/visual_c_runtime's gem imports MSVCP140.dll, and its
   # fledge.kdl says windows { visual-c-runtime local }: fledge build copies
   # it, and each DLL of the runtime it imports in turn, from the building
-  # computer's System32 into the app's ruby_builtin_dlls, and Windows
+  # computer's System32 into the app's ruby\bin, and Windows
   # loads those copies and no other DLL of the runtime, as it would on a
   # computer without Microsoft's Redistributable. Which DLLs MSVCP140.dll
   # imports differs by system: x64's imports VCRUNTIME140.dll and
@@ -1129,7 +1153,7 @@ class BuiltAppTest < Minitest::Test
 
     Dir.mktmpdir do |dir|
       launcher = build_and_unpack(dir, File.expand_path("../fixtures/visual_c_runtime", __dir__))
-      carried = File.join(File.dirname(launcher), "ruby", "bin", "ruby_builtin_dlls")
+      carried = File.join(File.dirname(launcher), "ruby", "bin")
       copies = Dir.children(carried).grep(Fledge::Linkage::VISUAL_C_RUNTIME).map(&:downcase)
 
       out, err, status = run_app({ "HOME" => dir }, launcher, chdir: dir)

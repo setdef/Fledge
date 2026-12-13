@@ -210,8 +210,8 @@ void fledge_relaunch(int argc, char **argv);
 /*
  * In a Windows runtime's ruby.exe and rubyw.exe: keeps every DLL loaded
  * by name to System32, the folders a DLL names for itself, and
- * ruby_builtin_dlls beside the program, as the launcher does
- * (windows.c, add_builtin_dlls), so a Ruby the app starts loads what the
+ * the program's own folder, as the launcher does
+ * (windows.c, add_ruby_bin), so a Ruby the app starts loads what the
  * app's own Ruby loads (windows_relaunch.c).
  */
 void fledge_limit_dll_search(void);

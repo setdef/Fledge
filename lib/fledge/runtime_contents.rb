@@ -80,7 +80,7 @@ module Fledge
     # The file name of every shared library the runtime holds where a
     # compiled file that needs it by name finds it, sorted, such as
     # <tt>x64-ucrt-ruby410.dll</tt>: on Windows, Ruby's DLL and the DLLs
-    # in <tt>ruby_builtin_dlls</tt>, and elsewhere every one, since the
+    # beside it in the bin folder, and elsewhere every one, since the
     # runtime places its own.
 
     ##
@@ -219,16 +219,12 @@ module Fledge
 
     # Whether the app's Ruby on Windows finds the DLL at +path+ when an
     # extension imports it by name: Windows looks among the modules
-    # loaded, Ruby's DLL in +bin_dir+ first, which the launcher loads by
-    # its path, then in the folders the process's DLL search names, never
+    # loaded, then in the folders the process's DLL search names, never
     # beside the extension and never in Ruby's architecture folder. The
-    # folders it names are <tt>ruby_builtin_dlls</tt> in +bin_dir+, which
-    # the launcher and the runtime's ruby.exe add. (A RubyInstaller Ruby
-    # adds the architecture folder too, when its start-up runs; a Ruby
-    # Fledge builds has no such start-up and keeps no DLL there.)
+    # folder it names is +bin_dir+, where Ruby's own DLL is, which the
+    # launcher and the runtime's ruby.exe add.
     private_class_method def self.searched?(path, bin_dir)
-      folder = File.dirname(path)
-      folder == "#{bin_dir}/ruby_builtin_dlls" || (folder == bin_dir && File.basename(path).match?(Linkage::RUBY_DLL))
+      File.dirname(path) == bin_dir
     end
 
     # The tool +name+ the runtime keeps in its <tt>tools</tt> folder

@@ -28,9 +28,9 @@ class RuntimeBuilder
     # libffi's, which this Ruby holds none of, since its own extensions
     # link both statically. The runtime takes them from the pinned MSYS2
     # that built it, the same environment's builds a developer's gem
-    # compiled against, into ruby\bin\ruby_builtin_dlls, which the
+    # compiled against, into ruby\bin, which the
     # launcher and ruby.exe add to the folders Windows looks in for an
-    # extension's DLLs (windows.c, add_builtin_dlls).
+    # extension's DLLs (windows.c, add_ruby_bin).
     GEM_DLLS = %w[libz-1.dll libffi-8.dll].freeze
 
     # The edits of Ruby's source this Ruby takes (RubySource): a script's
@@ -120,12 +120,11 @@ class RuntimeBuilder
       File.foreach(File.join(ruby_build_dir, "sources", "ruby", "gems", "bundled_gems")).filter_map { |line| line[/\A[^#\s]+/] }
     end
 
-    # Copies GEM_DLLS from the MSYS2 into the Ruby tree +ruby+.
+    # Copies GEM_DLLS from the MSYS2 into the bin folder of the Ruby tree
+    # +ruby+, beside Ruby's DLL.
     def add_dlls(ruby)
-      builtin = File.join(ruby, "bin", "ruby_builtin_dlls")
-      FileUtils.mkdir_p(builtin)
-      bin = File.join(@msys2.root, @msys2.folder, "bin")
-      GEM_DLLS.each { |name| FileUtils.cp(File.join(bin, name), builtin) }
+      msys2 = File.join(@msys2.root, @msys2.folder, "bin")
+      GEM_DLLS.each { |name| FileUtils.cp(File.join(msys2, name), File.join(ruby, "bin")) }
     end
 
     # Copies Recipe::GEM_LIBRARIES from #deps into the Ruby tree +ruby+,

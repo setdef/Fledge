@@ -18,8 +18,8 @@
  *                                      app\main.rb, or
  *                                      app\exe\my_cool_app beside its
  *                                      Gemfile
- *   ruby\bin\x64-ucrt-ruby410.dll      Ruby
- *   ruby\bin\ruby_builtin_dlls\        the DLLs gems' extensions import
+ *   ruby\bin\                          Ruby, x64-ucrt-ruby410.dll, and
+ *                                      the DLLs gems' extensions import
  *   ruby\lib\ruby\4.1.0+5\             Ruby's standard library
  *   ruby\lib\ruby\gems\4.1.0+5\        Ruby's default and bundled gems,
  *                                      and the app's own
@@ -38,7 +38,7 @@
  * launcher sit at the top and Ruby keep its shape. The DLL and the
  * extensions Ruby ships import only Windows's own DLLs. A gem's
  * extension that imports another (rugged's libz-1.dll, ffi's
- * libffi-8.dll) finds it in ruby_builtin_dlls, which add_builtin_dlls
+ * libffi-8.dll) finds it in ruby\bin, which add_ruby_bin
  * adds to the folders Windows searches, so no folder is ever added to
  * PATH. The Windows launcher spike proved this layout, and found the
  * alternatives worse.
@@ -50,9 +50,9 @@
  * Before that it:
  *
  *   1. Keeps every DLL loaded by name to System32, the folders a DLL
- *      names for itself, and the runtime's ruby\bin\ruby_builtin_dlls,
+ *      names for itself, and the runtime's ruby\bin,
  *      never the current folder or PATH, where another Ruby's DLLs may
- *      be (SetDefaultDllDirectories, add_builtin_dlls).
+ *      be (SetDefaultDllDirectories, add_ruby_bin).
  *   2. Finds the folder it lives in (GetModuleFileNameW, and when it
  *      was started through a symbolic link, the link's target,
  *      resolve_link), and reads
@@ -478,21 +478,21 @@ function(HMODULE dll, const char *name, const wchar_t *wide_name)
 #define RUBY_FUNCTION(name) function(dll, #name, L"" #name)
 
 /*
- * Adds ruby\bin\ruby_builtin_dlls in the app's folder to the folders
+ * Adds ruby\bin in the app's folder to the folders
  * Windows searches for the DLLs a DLL loaded later imports, as
  * SetDefaultDllDirectories allows (AddDllDirectory). Under that setting
  * Windows finds a DLL an extension imports in no folder but System32,
  * the folders added this way, and the modules already loaded: not beside
  * the extension, and not in Ruby's architecture folder. So a gem's
- * extension finds the DLLs the runtime keeps here (GEM_DLLS in
- * tasks/runtime_builder/windows_ruby.rb). The folder is the app's own,
- * so nothing of another Ruby's can answer for it. Past MAX_PATH it tries the \\?\ form, as
- * load_ruby does.
+ * extension finds the DLLs the runtime keeps beside Ruby's, as it does
+ * under ruby.exe, whose own folder Windows searches. The folder is the
+ * app's own, so nothing of another Ruby's can answer for it. Past
+ * MAX_PATH it tries the \\?\ form, as load_ruby does.
  */
 static void
-add_builtin_dlls(const wchar_t *folder)
+add_ruby_bin(const wchar_t *folder)
 {
-    wchar_t *path = join(folder, L"\\ruby\\bin\\ruby_builtin_dlls");
+    wchar_t *path = join(folder, L"\\ruby\\bin");
     DLL_DIRECTORY_COOKIE cookie = AddDllDirectory(path);
 
     if (cookie == NULL && GetLastError() == ERROR_FILENAME_EXCED_RANGE) {
@@ -985,7 +985,7 @@ wmain(int argc, wchar_t **argv)
     set_app_user_model_id();
     find_visual_c_runtime();
     scrub_environment();
-    add_builtin_dlls(root);
+    add_ruby_bin(root);
     load_ruby(root);
 
     setlocale(LC_CTYPE, "");

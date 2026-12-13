@@ -33,8 +33,8 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   runtime = Fledge::VisualCRuntime.new(["MSVCP140.dll"], folder: 'C:\Windows\System32', readers:)
-  #   runtime.entries("ruby/bin/ruby_builtin_dlls").map(&:path)
-  #   # => ["ruby/bin/ruby_builtin_dlls/msvcp140.dll", "ruby/bin/ruby_builtin_dlls/vcruntime140.dll", ...]
+  #   runtime.entries("ruby/bin").map(&:path)
+  #   # => ["ruby/bin/msvcp140.dll", "ruby/bin/vcruntime140.dll", ...]
   #--
   # SPDX-SnippetEnd
   #++

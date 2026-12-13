@@ -24,7 +24,7 @@ class RuntimeContentsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       extra = [
         Fledge::Entry.file("ruby/bin/x64-ucrt-ruby400.dll", "MZ"),
-        Fledge::Entry.file("ruby/bin/ruby_builtin_dlls/libgmp-10.dll", "MZ"),
+        Fledge::Entry.file("ruby/bin/libgmp-10.dll", "MZ"),
         Fledge::Entry.file("ruby/bin/ruby.exe", "MZ"),
 ]
       windows = Fledge::RuntimeContents.read(FakeRuntime.write(dir, Fledge::Platform.find("x64-mingw-ucrt"), extra:))
@@ -56,19 +56,19 @@ class RuntimeContentsTest < Minitest::Test
   end
 
   # Windows finds a DLL an extension imports by name only in the folder
-  # the app's Ruby searches, ruby_builtin_dlls, or among what is loaded,
+  # the app's Ruby searches, its bin folder, or among what is loaded,
   # Ruby's DLL first; a DLL anywhere else in the runtime, such as the
   # libffi-8.dll beside fiddle.so or a libz-1.dll in Ruby's architecture
   # folder, is no other extension's (probed on Windows 11 with a Ruby
   # Fledge built: an extension whose DLL was in the architecture folder,
-  # or beside it, failed to load with error 126, and found it in
-  # ruby_builtin_dlls).
+  # or beside it, failed to load with error 126, and found it in a
+  # folder the launcher had added).
   def test_on_windows_only_the_dlls_where_the_apps_ruby_searches_are_counted
     Dir.mktmpdir do |dir|
       gems = "ruby/lib/ruby/gems/4.1.0+5"
       extra = [
         Fledge::Entry.file("ruby/bin/x64-ucrt-ruby410.dll", "MZ"),
-        Fledge::Entry.file("ruby/bin/ruby_builtin_dlls/libgmp-10.dll", "MZ"),
+        Fledge::Entry.file("ruby/bin/libgmp-10.dll", "MZ"),
         Fledge::Entry.file("ruby/lib/ruby/4.1.0+5/fake-arch/libz-1.dll", "MZ"),
         Fledge::Entry.file("#{gems}/extensions/x64-mingw-ucrt/4.1.0+5/fiddle-1.1.8/libffi-8.dll", "MZ"),
         Fledge::Entry.file("ruby/lib/ruby/4.1.0+5/lib/engines-3/capi.dll", "MZ"),

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- On Windows, the DLLs that gems' extensions import, such as `libz-1.dll` and those `visual-c-runtime local` copies, are in the app's `ruby\bin`, beside Ruby's DLL, in place of `ruby\bin\ruby_builtin_dlls`.
+
 ### Fixed
 
 - `fledge build` takes every run path (RUNPATH, RPATH, `LC_RPATH`) that isn't relative to the file out of the compiled files of a desktop app's gems, whoever compiled them, and out of the libraries a macOS app carries; `@executable_path` goes too. On macOS, a gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).

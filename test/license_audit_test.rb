@@ -172,17 +172,19 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["static-copyleft", "launcher"]
   end
 
-  # Fledge's build of Ruby has no GMP, so no entry owns a GNU MP DLL on
-  # either Windows.
-  def test_no_entry_owns_a_gnu_mp_dll_on_either_windows
+  # Fledge's build of Ruby has no GMP, so no entry lists a GNU MP DLL on
+  # either Windows, and the audit refuses one, even beside Ruby's DLL.
+  def test_the_audit_refuses_a_gnu_mp_dll_on_either_windows
     TestReaders.need(self, :pe)
-    dll = "ruby/bin/ruby_builtin_dlls/libgmp-10.dll"
+    dll = "ruby/bin/libgmp-10.dll"
     tree = Dir.mktmpdir("license-audit-windows")
     FileUtils.mkdir_p(File.join(tree, "ruby/lib/ruby/4.1.0+6"))
     FileUtils.mkdir_p(File.join(tree, File.dirname(dll)))
     File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: "GNU MP: Cannot allocate memory"))
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-      refute LicenseAudit.new(platform:, tree:, fledge: "0.0.0", readers: TestReaders.all).call.owners.key?(dll), platform
+      refused = LicenseAudit.new(platform:, tree:, fledge: "0.0.0", readers: TestReaders.all).call.violations.map(&:path)
+
+      assert_includes refused, dll, platform
     end
   ensure
     FileUtils.rm_rf(tree) if tree
@@ -195,9 +197,9 @@ class LicenseAuditTest < Minitest::Test
     TestReaders.need(self, :pe)
     tree = Dir.mktmpdir("license-audit-windows")
     FileUtils.mkdir_p(File.join(tree, "ruby/lib/ruby/4.1.0+6"))
-    FileUtils.mkdir_p(File.join(tree, "ruby/bin/ruby_builtin_dlls"))
-    File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
-    File.binwrite(File.join(tree, "ruby/bin/ruby_builtin_dlls/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
+    FileUtils.mkdir_p(File.join(tree, "ruby/bin"))
+    File.binwrite(File.join(tree, "ruby/bin/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
+    File.binwrite(File.join(tree, "ruby/bin/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
     audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge: "0.0.0", readers: TestReaders.all)
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map)
     text = notices.text

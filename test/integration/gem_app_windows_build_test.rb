@@ -35,14 +35,14 @@ class GemAppWindowsBuildTest < Minitest::Test
     out, err, status = build(File.join(root, "exe/my_app"), host: "x64-mingw-ucrt")
     assert_equal [0, "dist/MyApp-x64-mingw-ucrt.zip\n"], [status, out], err
     assert_includes File.read(File.join(folder, "fledge.cfg")), "\nvisual_c_runtime = msvcp140.dll vcruntime140.dll vcruntime140_1.dll\n"
-    assert_empty Dir.glob("ruby/bin/ruby_builtin_dlls/{msvcp,vcruntime}*", base: folder)
+    assert_empty Dir.glob("ruby/bin/{msvcp,vcruntime}*", base: folder)
   end
 
   # A gem's extension that imports a DLL of the runtime's by name, as
   # ffi's ffi_c.so compiled against MSYS2 imports libffi-8.dll, is refused
   # when the runtime holds that DLL only beside fiddle.so, where Windows
   # does not look for it, as Fledge 0.17.0's runtime held libffi-8.dll,
-  # and builds when the runtime holds it in ruby_builtin_dlls.
+  # and builds when the runtime holds it in its bin folder.
   def test_a_runtime_dll_where_windows_does_not_look_is_refused_in_plain_words
     skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless FakeRuntime.windows
     windows = Fledge::Platform.find("x64-mingw-ucrt")
@@ -59,6 +59,6 @@ class GemAppWindowsBuildTest < Minitest::Test
     assert_equal ["", 1], [beside_fiddle[0], beside_fiddle[2]], beside_fiddle[1]
     assert_includes beside_fiddle[1], "linked 1.0.0 (x64-mingw-ucrt)'s lib/linked.so needs libgmp-10.dll, which neither windows, nor Fledge's runtime, " \
       "nor the gem itself provides, so the app could not load it on another computer."
-    assert_equal ["dist/MyApp-x64-mingw-ucrt.zip\n", 0], built.call("ruby/bin/ruby_builtin_dlls/libgmp-10.dll").values_at(0, 2)
+    assert_equal ["dist/MyApp-x64-mingw-ucrt.zip\n", 0], built.call("ruby/bin/libgmp-10.dll").values_at(0, 2)
   end
 end

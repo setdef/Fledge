@@ -129,7 +129,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
 | BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/x64-mingw-ucrt/digest/blake3.so |
 | GCC's runtime library (libgcc), linked statically by MSYS2's GCC into Ruby's DLL and extensions | 13 to 16 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the DLLs and extensions in ruby/, which MSYS2's GCC built |
-| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi |
+| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/, for gems compiled against MSYS2's libffi |
 | libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
 | libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+8/x64-mingw-ucrt/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261202 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
@@ -142,7 +142,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0-preview2 | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
+| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/, for gems compiled against MSYS2's zlib |
 | zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+8/x64-mingw-ucrt/zlib.so |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |
@@ -166,7 +166,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
 | BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/aarch64-mingw-ucrt/digest/blake3.so |
-| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's libffi |
+| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/, for gems compiled against MSYS2's libffi |
 | libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
 | libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+8/aarch64-mingw-ucrt/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261202 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
@@ -179,7 +179,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0-preview2 | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
 | Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/ruby_builtin_dlls/, for gems compiled against MSYS2's zlib |
+| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/, for gems compiled against MSYS2's zlib |
 | zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+8/aarch64-mingw-ucrt/zlib.so |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |

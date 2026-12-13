@@ -426,7 +426,7 @@ module Fledge
           [*package.problems(ruby_version: runtime.ruby_version), *problems]
         end
         carried = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
-        @carried = carried.entries("#{runtime.bin_dir}/ruby_builtin_dlls")
+        @carried = carried.entries(runtime.bin_dir)
         @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
         [*found, *linkage.unused, *carried.problems]
       end

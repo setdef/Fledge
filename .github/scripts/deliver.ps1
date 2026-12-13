@@ -296,14 +296,15 @@ $hostile['RUBY_DLL_PATH'] = $evil
 $hostile['RI_FORCE_PATH_FOR_DLL'] = '1'
 Check 'hostile environment' 0 $app $hostile
 
-# DLLs that are not DLLs, named as Ruby's and its libraries' are, on
-# PATH and in the current folder: Windows would load them before the
-# runtime's own if the launcher let it search either.
+# DLLs that are not DLLs, named as Ruby's and its libraries' are, and as
+# each DLL the runtime keeps in ruby\bin, on PATH and in the current
+# folder: Windows would load them before the runtime's own if the launcher
+# let it search either.
 $arch = if ($Platform -eq 'aarch64-mingw-ucrt') { 'arm64' } else { 'x64' }
 $rubyDlls = @(Get-ChildItem -Path (Join-Path $root 'ruby\bin\*-ucrt-ruby*.dll'))
 if ($rubyDlls.Count -ne 1) { Fail "ruby\bin holds no one Ruby DLL: $($rubyDlls.Name -join ', ')" }
-$rubyDll = $rubyDlls[0].Name
-foreach ($dll in $rubyDll, 'libgmp-10.dll', 'libwinpthread-1.dll', 'zlib1.dll', 'libz-1.dll', 'libgcc_s_seh-1.dll', 'libyaml-0-2.dll',
+$kept = @(Get-ChildItem -Path (Join-Path $root 'ruby\bin\*.dll') | ForEach-Object Name)
+foreach ($dll in $kept + 'libgmp-10.dll', 'libwinpthread-1.dll', 'zlib1.dll', 'libz-1.dll', 'libgcc_s_seh-1.dll', 'libyaml-0-2.dll',
   "libssl-3-$arch.dll", "libcrypto-3-$arch.dll") {
   Set-Content -LiteralPath (Join-Path $evil $dll) -Value 'not a DLL'
 }

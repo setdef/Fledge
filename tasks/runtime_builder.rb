@@ -23,7 +23,7 @@ require_relative "../lib/fledge/version"
 # bundle, and the license notices of everything it carries. Where the
 # runtime's build compiles its Ruby from source, the launcher and
 # bin/ruby link that Ruby's static libruby whole; where the runtime takes
-# a ruby Outfit built (OutfitLinux), the launcher loads that ruby's shared
+# a ruby Outfit built (Outfit), the launcher loads that ruby's shared
 # libruby when it starts, and bin/ruby links it. Either way, each builds
 # on its own platform's runner. On Windows, a runtime is the launcher,
 # compiled with llvm-mingw, beside Ruby in ruby\, which MSYS2 builds
@@ -41,8 +41,8 @@ require_relative "../lib/fledge/version"
 # SHA-256. The steps that differ by operating system and by where the
 # Ruby comes from (building Ruby, compiling, stripping, libxcrypt) live in
 # a recipe each: Darwin and Linux, which share LinkedRuby and Unix;
-# OutfitLinux, which shares Unix, and GlibcRuntime with Linux; and
-# Windows. The layout is the one the Unix and Windows launcher spikes
+# OutfitLinux, which shares Outfit and Unix, and GlibcRuntime with
+# Linux; and Windows. The layout is the one the Unix and Windows launcher spikes
 # settled.
 #
 # What a runtime whose build compiles its Ruby leaves out follows one
@@ -508,6 +508,7 @@ require_relative "runtime_builder/linked_ruby"
 require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/linux"
+require_relative "runtime_builder/outfit"
 require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"

@@ -41,6 +41,10 @@ class PinMove
   # download, it would leave false.
   MOVED = %w[url sha256].freeze
 
+  # What CHANGELOG.md's entry for a breaking move starts with, as Cutter
+  # reads it.
+  BREAKING = "**Breaking:** "
+
   # A container image pinned by tag and digest.
   IMAGE = /\A(?<repository>[^\s:@]+):(?<tag>[^\s@]+)@sha256:(?<digest>\h{64})\z/
 
@@ -114,6 +118,7 @@ class PinMove
   # Moves the pins of +upstream+, named +name+ with +entry+, as the
   # release +to+ names them where +from+ named them.
   private def versions(name, entry, upstream, from, to, changed)
+    held = held_files(upstream)
     parts(entry, upstream, from, to).each do |part, named, old, new|
       swaps = move_sources(named, part, old, new, changed)
       fixtures(part, changed)
@@ -122,7 +127,17 @@ class PinMove
       from, to = old, new
     end
     write("runtime/licenses.yml", linked(read("runtime/licenses.yml"), entry["linked"], to), changed) if entry["linked"]
-    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
+    breaking = upstream.files&.breaking?(held, held_files(upstream))
+    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to, breaking && upstream.files.breaking.reason), changed) if entry.fetch("ships", true)
+  end
+
+  # The names of the files the pins of +upstream+ hold in the
+  # runtime/sources.yml this move has, when it names files by release
+  # (FileSet); none otherwise.
+  private def held_files(upstream)
+    return [] unless upstream.files
+
+    upstream.pins.flat_map { |pin| PinWatch::FileSet.names(YAML.safe_load(read("runtime/sources.yml")).dig(*pin.split("."))) }.uniq
   end
 
   # Moves MSYS2's set, +upstream+'s one pin, from the day +from+ to the
@@ -298,13 +313,22 @@ class PinMove
     upstream.pins.each do |pin|
       text = rename(text, pin.split("."), upstream, from, to)
       node = sources.dig(*pin.split("."))
-      urls(node).each { |mapping| swaps.merge!(swap(mapping, entry, upstream, from, to)) }
+      urls(node).each { |mapping| swaps.merge!(swap(mapping, entry, upstream, from, to)) { |old, one, other| agreed(old, one, other) } }
       images(node).each { |reference| swaps.merge!(retag(reference, from, to)) }
     end
     text = swaps.reduce(text) { |result, (old, new)| result.gsub(old, new) }
     check(text, upstream, to)
     write("runtime/sources.yml", text, changed)
     swaps
+  end
+
+  # The one replacement of +old+, which two files of the pins have: a
+  # replacement is written wherever the text names +old+, so two
+  # replacements would leave one of the files with the other's.
+  private def agreed(old, one, other)
+    raise Error, "#{old} is the SHA-256 of two files that the move gives different ones, #{one} and #{other}" unless one == other
+
+    one
   end
 
   # Replaces each file of the entry's fixtures with the file its pin now
@@ -384,12 +408,39 @@ class PinMove
     stray = mapping.keys - MOVED - [upstream.field, "version"] - entry.fetch("keep", []) - (member ? [member, "file_sha256"] : [])
     raise Error, "#{url} stands beside #{stray.join(', ')}, which a move cannot know" unless stray.empty?
 
-    new_url = url.gsub(from, to)
-    swaps = { url => new_url, mapping.fetch("sha256") => sha256(new_url, entry, upstream) }
+    new_url, new_sha256 = moved(url, entry, upstream, from, to)
+    swaps = { url => new_url, mapping.fetch("sha256") => new_sha256 }
     return swaps unless member
 
     path = mapping.fetch(member).gsub(from, to)
     swaps.merge(mapping.fetch(member) => path, mapping.fetch("file_sha256") => @fetch.member_sha256(new_url, path))
+  end
+
+  # The URL that replaces +url+ when the release +from+ moves to +to+, and
+  # its SHA-256. A release that names its files by what they hold
+  # (FileSet) gives each file's name, and its SHA-256, in its
+  # SHA256SUMS; any other keeps the name, with the version moved in it.
+  private def moved(url, entry, upstream, from, to)
+    unless upstream.files
+      new_url = url.gsub(from, to)
+      return [new_url, sha256(new_url, entry, upstream)]
+    end
+
+    folder = File.join(File.dirname(File.dirname(url)), File.basename(File.dirname(url)).gsub(from, to))
+    raise Error, "#{url} stands in no folder that names #{from}" if folder == File.dirname(url)
+
+    listed = sums(folder)
+    name = upstream.files.successor(File.basename(url), listed.keys)
+    ["#{folder}/#{name}", listed.fetch(name)]
+  rescue PinWatch::Error => e
+    raise Error, e.message
+  end
+
+  # The SHA-256 of each file the SHA256SUMS in the +folder+ of a release
+  # lists, read once.
+  private def sums(folder)
+    @sums ||= {}
+    @sums[folder] ||= PinWatch::FileSet.sums(@fetch.call("#{folder}/#{PinWatch::FileSet::SUMS}"), "#{folder}/#{PinWatch::FileSet::SUMS}")
   end
 
   # The SHA-256 of +url+, from upstream's record where it keeps one.
@@ -527,23 +578,29 @@ class PinMove
 
   # +text+, CHANGELOG.md, with the move under the unreleased changes:
   # a line already there for +title+ keeps the version it moved from,
-  # since the next release's readers never had the one between.
-  private def changelog(text, title, from, to)
+  # since the next release's readers never had the one between. A move
+  # that breaks Fledge's users (runtime/upstreams.yml's breaking) says so
+  # with +breaking+, its reason, and a line that said so stays breaking.
+  private def changelog(text, title, from, to, breaking = nil)
     head = text.index("## [Unreleased]\n") or raise Error, "CHANGELOG.md has no [Unreleased] section"
     stop = text.index(/^## \[/, head + 1) || text.size
     section = text[head...stop]
-    line = /^- #{Regexp.escape(title)} \S+, from (\S+)\.\n/
-    section = if (earlier = section[line, 1]) then section.sub(line, entry(title, earlier, to))
-    elsif section.include?("### Changed\n\n") then section.sub(/^### Changed\n\n(?:- .*\n)*/) { |list| list + entry(title, from, to) }
+    line = /^- (?:#{Regexp.escape(BREAKING)})?#{Regexp.escape(title)} \S+, from (\S+)\.(?: .*)?\n/
+    section = if (earlier = section[line, 1])
+      reason = breaking || section[line][/\A- #{Regexp.escape(BREAKING)}.*, from \S+\. (.*)\n/, 1]
+      section.sub(line) { entry(title, earlier, to, reason) }
+    elsif section.include?("### Changed\n\n") then section.sub(/^### Changed\n\n(?:- .*\n)*/) { |list| list + entry(title, from, to, breaking) }
     else
       at = section.index(/^### (?:Deprecated|Removed|Fixed|Security)\n/) || section.size
-      section.dup.insert(at, "### Changed\n\n#{entry(title, from, to)}\n")
+      section.dup.insert(at, "### Changed\n\n#{entry(title, from, to, breaking)}\n")
     end
     text[0...head] + section + text[stop..].to_s
   end
 
-  private def entry(title, from, to)
-    "- #{title} #{to}, from #{from}.\n"
+  # The entry for a move of +title+, marked as breaking, with +reason+,
+  # when one is given.
+  private def entry(title, from, to, reason = nil)
+    reason ? "- #{BREAKING}#{title} #{to}, from #{from}. #{reason}\n" : "- #{title} #{to}, from #{from}.\n"
   end
 end
 

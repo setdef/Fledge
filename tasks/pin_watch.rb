@@ -64,7 +64,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # move's hold (runtime/upstreams.yml's reverted); and, for a pin whose
   # only newer release is beyond its line, the day its line last
   # released, when the upstream dates it, and whether the line has ended;
-  # and, for each newer release the watch does not take, the reason.
+  # and, for each newer release the watch does not take, the reason, with
+  # the day the oldest came out when the watch takes none (since).
   class Finding < Data.define(:name, :pins, :ships, :current, :newer, :beyond, :error, :held, :since, :overdue, :reverted, :last, :ended, :withheld)
     # :error when the upstream could not be read; when it has a release
     # in the pin's line newer than the pin, :overdue when the pin is held
@@ -73,14 +74,15 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # it to, and :newer otherwise; when its only newer release is in
     # another line, :ended when the pin's line has ended and :beyond
     # otherwise; and, when it has taken none and a newer release is
-    # withheld, :withheld, and :current otherwise.
+    # withheld, :overdue when the oldest has been withheld for longer than
+    # HELD_DAYS and :withheld otherwise, and :current when none is.
     def status
       if error then :error
       elsif newer && held then overdue ? :overdue : :held
       elsif newer && reverted then :reverted
       elsif newer then :newer
       elsif beyond then ended ? :ended : :beyond
-      elsif withheld.any? then :withheld
+      elsif withheld.any? then overdue ? :overdue : :withheld
       else :current
       end
     end
@@ -241,7 +243,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as runtime/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :snapshot, :msys2, :debs, :reverted, :toolset)
+    :snapshot, :msys2, :debs, :reverted, :toolset, :files)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
@@ -276,7 +278,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         modified: entry.fetch("modified", false),
         snapshot: entry.key?("snapshot"), msys2: entry["databases"] && Msys2Set.from(entry),
         debs: entry["suites"] && DebSet.from(entry), reverted:,
-        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)))
+        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), files: FileSet.from(entry))
     end
 
     # The version runtime/licenses.yml names for the pin at +version+:
@@ -316,6 +318,11 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       return {} unless github?
 
       releases(body, current).to_h { |version, release| [version, release["published_at"]&.slice(0, 10)] }.compact
+    end
+
+    # The names of each release's files in the answer +body+, by version.
+    def assets(body, current = nil)
+      releases(body, current).to_h { |version, release| [version, release.fetch("assets", []).map { |asset| asset.fetch("name") }] }
     end
 
     private def tags(body, current)
@@ -593,7 +600,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
     body = asked.bodies[upstream.url]
     newer = upstream.versions(body, current).select { |version| newer?(version, current) }
-    withheld = toolset_withheld(upstream, newer, asked)
+    withheld = toolset_withheld(upstream, newer, asked).merge(lacking_withheld(upstream, newer, body, current))
     newer -= withheld.keys
     in_line, beyond = newer.partition { |version| same_line?(upstream, version, current) }
     dates = upstream.dates(body, current)
@@ -601,6 +608,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     # files: each newer release in the line by its tarball's Last-Modified.
     dates = upstream.tarballs(body).slice(*in_line).transform_values { |tarball| asked.days[tarball] } if upstream.modified
     since = dates.values_at(*in_line).compact.min
+    since ||= dates.values_at(*withheld.keys).compact.min if newer.empty?
     quiet = Quiet.from(dates) { |version| place(upstream, version, current) } if upstream.line && in_line.empty? && beyond.any?
     finding(upstream, current:, newer: newest(in_line), beyond: newest(beyond), since:, overdue: PinWatch.overdue?(since, today),
       last: quiet&.last&.iso8601, ended: quiet&.ended?(today) || false, withheld: above(withheld, newest(newer)))
@@ -612,6 +620,19 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # runtime, each with why, asking +asked+ for the toolset.
   private def toolset_withheld(upstream, newer, asked)
     upstream.toolset ? upstream.toolset.withheld(newer, asked.bodies[upstream.toolset.url]) : {}
+  end
+
+  # The versions of +newer+ whose release lacks a file the pin holds
+  # (FileSet), each with why, reading the files of the answer +body+.
+  private def lacking_withheld(upstream, newer, body, current)
+    return {} unless upstream.files
+
+    held = upstream.pins.flat_map { |pin| FileSet.names(sources.dig(*pin.split("."))) }.uniq
+    listed = upstream.assets(body, current)
+    newer.to_h do |version|
+      missing = upstream.files.lacking(held, listed.fetch(version))
+      [version, ("the release lacks #{missing.join(', ')}, which a move of the pin needs" unless missing.empty?)]
+    end.compact
   end
 
   # The withheld versions newer than +taken+, the version the watch takes;
@@ -690,6 +711,7 @@ end
 
 require_relative "pin_watch/msys2_set"
 require_relative "pin_watch/deb_set"
+require_relative "pin_watch/file_set"
 
 # ruby tasks/pin_watch.rb [REPORT]
 # asks every upstream, prints what it found, writes it to REPORT as
@@ -711,7 +733,8 @@ if $PROGRAM_NAME == __FILE__
       finding.last && "(its line last released on #{finding.last})",
       ("its line has ended, and a person moves the pin to a newer one" if finding.ended),
       finding.error,
-      finding.newer && finding.since && "(since #{finding.since})",
+      (finding.newer || finding.withheld.any?) && finding.since && "(since #{finding.since})",
+      ("withheld for longer than #{PinWatch::HELD_DAYS} days, so a person has to look into why" if finding.status == :overdue && finding.newer.nil?),
       finding.newer && finding.held && "held for a person, who has #{PinWatch::HELD_DAYS} days: #{finding.held}",
       finding.reverted && "held back: its move to that release was reverted (#{finding.reverted['run'] || finding.reverted['revert']})",
       *finding.withheld.map { |version, reason| "held back from #{version}: #{reason}" },

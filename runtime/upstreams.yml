@@ -56,6 +56,25 @@
 #   none, or does not list, and reports each it passed over newer than
 #   the one it takes, with why, as withheld; a hold is for a person,
 #   and a withheld release needs none.
+# files: for an upstream whose release holds a file for each platform, with
+#   the Ruby in each file's name: a pattern whose role capture is what the
+#   file is, apart from the part of its name that changes with the release.
+#   The release's SHA256SUMS lists each file's SHA-256, which the move takes
+#   in place of GitHub's digests (PinWatch::FileSet), and the move
+#   gives each file of the pin the file of the release it moves to that has
+#   its role. When a release lacks the role of a file the pin holds, or has
+#   no SHA256SUMS, a platform didn't build that day, and the watch takes no
+#   such release. It reports the release as withheld, and takes the newest
+#   release that has every role. When it has taken none for longer than
+#   PinWatch::HELD_DAYS, it fails, which calls a person.
+# breaking: for an upstream with files, when a move breaks Fledge's users
+#   under Semantic Versioning: its CHANGELOG.md entry starts with
+#   **Breaking:** and gives reason. capture is the capture of files'
+#   pattern that holds a version, and line is how many of its leading
+#   numbers make the line that apps run on. A move that changes the line of
+#   any file is breaking, and every other move is a plain entry, even when
+#   the upstream calls its release breaking: a breaking release of an input
+#   breaks Fledge's users only when it changes what their apps run on.
 # ships: false for an input no runtime or app carries and that compiles
 #   nothing they carry, which CI alone uses; true by default. A move of
 #   one that ships adds a line to CHANGELOG.md.
@@ -179,6 +198,23 @@ watched:
       git: https://github.com/ruby/ruby
       tag: v{version}
       none: The gems the release carries, whose versions are written only in its files; and Ruby's advisories that OSV holds no range of commits for.
+  # Outfit's rubies (ADR 110), from outfit-rb/builds-dev's releases. A
+  # release holds a ruby, its notices, and its SBOM for each platform and
+  # each kind of runtime (ADR 111) that built on the day Outfit made it, and
+  # a SHA256SUMS. A file's name holds its Ruby (ruby-4.1.0-dev.macos.tar.gz),
+  # so a release of another minor version of Ruby is a breaking move, which
+  # the watch makes with a breaking entry.
+  outfit:
+    pins: [outfit]
+    github: outfit-rb/builds-dev
+    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
+    files: '\Aruby-(?<ruby>\d+\.\d+\.\d+[^.]*)\.(?<role>.+)\z'
+    keep: [notices, sbom]
+    names: [Outfit's rubies]
+    breaking:
+      capture: ruby
+      line: 2
+      reason: A new minor version of Ruby can change what an app's code and gems do, and a gem may support no version of it yet.
   # PyPA's manylinux_2_28 image, which the glibc Linux runtimes build
   # in, from quay.io's listing of its tags, newest first (the first page
   # of 100 holds the newest). Each processor's image has its own
@@ -541,7 +577,6 @@ unwatched:
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
   msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
-  outfit: Outfit's rubies, from one release of outfit-rb/builds-dev, whose SHA-256s come from the release's SHA256SUMS; a person moves the pin to another release.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
   almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it.
   almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.

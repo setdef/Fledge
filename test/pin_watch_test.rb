@@ -488,6 +488,101 @@ class PinWatchTest < Minitest::Test
       "a pin nobody holds is the move's, however long it has been behind"
   end
 
+  OUTFIT = "https://github.com/outfit-rb/builds-dev/releases/download"
+
+  # The files Outfit's releases hold for each platform the pin names, as
+  # a pin holds them: the ruby, its notices, and its SBOM.
+  def outfit_pin(*platforms, version: "0.1.0")
+    files = -> (role) { { "url" => "#{OUTFIT}/v#{version}/ruby-4.1.0-dev.#{role}", "sha256" => "ab" * 32 } }
+    {
+"outfit" => {
+"version" => version,
+"platforms" => platforms.to_h do |platform|
+  [platform, { "default" => files.("#{platform}.tar.gz").merge("notices" => files.("#{platform}.notices.txt"), "sbom" => files.("#{platform}.spdx.json")) }]
+end,
+},
+}
+  end
+
+  # outfit-rb/builds-dev's listing, of the releases +tags+ give, each
+  # with the platforms it built.
+  def outfit_releases(**built)
+    JSON.generate(built.map do |tag, platforms|
+      files = platforms.flat_map { |platform| %W[#{platform}.tar.gz #{platform}.notices.txt #{platform}.spdx.json] }.map { |role| "ruby-4.1.0-dev.#{role}" }
+      {
+"tag_name" => tag.to_s.tr("_", "."),
+"draft" => false,
+"prerelease" => false,
+"published_at" => "2026-12-1#{tag.to_s[-1]}T10:00:00Z",
+"assets" => [*files, "SHA256SUMS"].map { |name| { "name" => name } },
+}
+    end)
+  end
+
+  def outfit(releases, pin = outfit_pin("x86_64_linux", "macos"), today: Date.new(2026, 12, 14))
+    url = PinWatch::Upstream.from("outfit", entry("outfit")).url
+    watch(pin, "outfit" => entry("outfit")).run(Answers.new(url => releases), today:).first
+  end
+
+  # Outfit publishes a release for the platforms that built on its day.
+  # A pin moved to a release that lacks one would have no runtime for it,
+  # so the watch takes the newest release that has every file the pin
+  # holds.
+  def test_the_watch_takes_the_newest_release_that_has_every_file_the_pin_holds
+    found = outfit(outfit_releases(v0_1_3: %w[x86_64_linux macos], v0_1_2: %w[x86_64_linux], v0_1_1: %w[x86_64_linux macos]))
+
+    assert_equal [:newer, "0.1.3", {}], [found.status, found.newer, found.withheld], "a release older than the one taken is no news"
+  end
+
+  def test_a_newer_release_that_lacks_a_file_the_pin_holds_is_reported_withheld_with_the_files_it_lacks
+    found = outfit(outfit_releases(v0_1_2: %w[x86_64_linux], v0_1_1: %w[x86_64_linux macos]))
+    reason = "the release lacks macos.tar.gz, macos.notices.txt, macos.spdx.json, which a move of the pin needs"
+
+    assert_equal [:newer, "0.1.1", { "0.1.2" => reason }], [found.status, found.newer, found.withheld]
+  end
+
+  def test_a_release_that_has_every_file_the_pin_holds_and_more_is_taken
+    found = outfit(outfit_releases(v0_1_2: %w[x86_64_linux macos ios]))
+
+    assert_equal [:newer, "0.1.2", {}], [found.status, found.newer, found.withheld]
+  end
+
+  def test_a_release_with_no_sha256sums_is_withheld
+    releases = JSON.parse(outfit_releases(v0_1_2: %w[x86_64_linux macos]))
+    releases.first["assets"].reject! { |asset| asset["name"] == "SHA256SUMS" }
+    found = outfit(JSON.generate(releases))
+
+    assert_equal [:withheld, nil, { "0.1.2" => "the release lacks SHA256SUMS, which a move of the pin needs" }], [found.status, found.newer, found.withheld]
+  end
+
+  def test_a_pin_with_no_complete_newer_release_waits_and_fails_the_watch_only_after_the_held_days
+    releases = outfit_releases(v0_1_2: %w[x86_64_linux])
+    day = Date.new(2026, 12, 12) + PinWatch::HELD_DAYS
+    waiting = outfit(releases, today: day)
+    overdue = outfit(releases, today: day + 1)
+
+    assert_equal [:withheld, "2026-12-12", 0], [waiting.status, waiting.since, PinWatch.exit_status([waiting])]
+    assert_equal [:overdue, 1], [overdue.status, PinWatch.exit_status([overdue])]
+  end
+
+  # test/fixtures/pin_watch/api.github.com_repos_outfit_rb_builds_dev_releases_per_page_100
+  # is builds-dev's listing of 2026-12-13, cut down to each release's tag,
+  # day, and the names of its files. Its v0.1.1 has no
+  # ruby-4.1.0-dev.macos_optin.spdx.json, which v0.1.0 and v0.1.2 have.
+  def test_the_pin_is_behind_the_newest_release_of_the_listing
+    found = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "outfit" }
+
+    assert_equal [:newer, "0.1.0", "0.2.1"], [found.status, found.current, found.newer]
+  end
+
+  def test_the_listings_release_that_lacks_a_file_is_withheld_for_the_pin_that_holds_it
+    listing = JSON.parse(File.read(File.join(ANSWERS, "api.github.com_repos_outfit_rb_builds_dev_releases_per_page_100")))
+    pin = { "outfit" => { "version" => "0.1.0", "platforms" => { "macos" => { "optin" => { "url" => "#{OUTFIT}/v0.1.0/ruby-4.1.0-dev.macos_optin.spdx.json", "sha256" => "ab" * 32 } } } } }
+    found = outfit(JSON.generate(listing.select { |release| release["tag_name"] == "v0.1.1" }), pin)
+
+    assert_equal [:withheld, ["0.1.1"]], [found.status, found.withheld.keys]
+  end
+
   RUBY_PREVIEW2 = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz"
 
   # Ruby's index dates nothing, so a release of Ruby is dated by the

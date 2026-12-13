@@ -88,12 +88,46 @@ Rejected: comparing with the last run that started, which loses what a red run n
 | File | Role |
 | - | - |
 | `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason; last, the holds of reverted moves |
-| `pin_watch.rb` | reads every upstream, Ruby's master among them, reports a newer release in the pinned line as the next version and a newer line as news, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
-| `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest or a download, and writes the commit message with its `Pin-moved` trailer |
+| `pin_watch.rb` | reads every upstream, Ruby's master among them, reports a newer release in the pinned line as the next version and a newer line as news, withholds a release that lacks files the pin needs, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
+| `pin_watch/file_set.rb` | the files of a release that a pin takes whole, as Outfit's releases hold them: what each file is apart from the Ruby in its name, which files a release lacks, the SHA-256s in its `SHA256SUMS`, and whether a move changes the line of Ruby |
+| `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest, its `SHA256SUMS`, or a download, and writes the commit message with its `Pin-moved` trailer |
 | `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
 | `ruby_snapshot.rb` | reads the day's snapshot of Ruby's master, and pins the copy a pre-release of Fledge's keeps |
+
+### A pin that takes a release's files whole
+
+`outfit` is one release of outfit-rb/builds-dev. Each release holds, for every platform that built on the day Outfit made it, a ruby, its notices, and its SBOM (`ruby-4.1.0-dev.macos.tar.gz`, `.notices.txt`, `.spdx.json`), and a `SHA256SUMS` that lists every file. The watch moves the pin to each newer release with no person in the path, a new `TEENY` of Ruby included, as it moves every other pin. Two things differ, and `files` and `breaking` in `runtime/upstreams.yml` carry them.
+
+- **A file's name holds its Ruby.** A release of another Ruby has other names, so a move can't write them by replacing the old release's version in the old name. It gives each file of the pin the file of the release it moves to that is the same thing (`macos.tar.gz`, the file's role), and the SHA-256 that `SHA256SUMS` lists for it. Every move of a pin of this kind passes `pin_check.rb`, which downloads each file and holds it to the SHA-256 the move took.
+- **A release can lack a platform.** builds-dev's v0.1.1 has 44 of the 45 files that v0.1.0 has, without `ruby-4.1.0-dev.macos_optin.spdx.json` (read from its releases' listing on 2026-12-13). A pin moved to such a release would have no file for the platform, and the runtimes built from `trunk` would lose it.
+
+**What the watch does with a release that lacks a file the pin holds, or that has no `SHA256SUMS`:** it takes none such. It reports the release as withheld, with the files it lacks, and takes the newest later release that has every file of the pin, so a release that lacks a platform is skipped when a newer one has it. When it has taken none, and the oldest release it withholds is more than `PinWatch::HELD_DAYS` old, the watch fails, which calls a person, as an overdue hold does. Only the files the pin holds count: a platform the pin has no file for can be missing, and a release with more platforms than the pin has is taken.
+
+Rejected, against "every commit on trunk still builds an app on the runtimes it has" and "no person in the path" (issue 377):
+
+- **Moving the pin and letting the platform go.** The runtime for it would stop building, and removing a platform is a decision with a breaking entry, as musl Linux's was, which a person makes.
+- **Moving each platform to the newest release that has it.** The pin holds one release, and the rubies of one release are built together. A pin of mixed releases would put one release's revision of Ruby on one platform and another's on the rest.
+- **Failing the watch for the missing file at once.** That puts a person in the path of every day Outfit's builds miss a platform, for a gap that a later release may fill. The watch calls a person only after `HELD_DAYS`, the time it gives any pin held for a person.
+- **Holding the pin until a person moves it,** which is the path the requirement removes.
+- **Comparing with every platform any earlier release had,** instead of the pin's files. A platform the pin has no file for would then withhold every release for as long as one earlier release had it.
+
+**Which moves are breaking:** the entry for the move in `CHANGELOG.md` starts with `**Breaking:**` when the line of Ruby that any of the pin's files holds changes, that is, the first two numbers of the Ruby in the names (4.1 to 4.2), since a new `MINOR` of Ruby is a breaking change to Fledge's apps under Semantic Versioning. The rule and its reason are `breaking` in `runtime/upstreams.yml`, and the entry gives the reason. A move to a new `TEENY`, to a release of the version a development build was of, or to a release that holds a new revision of Ruby's master of the same line, is a plain entry. A breaking release of Outfit that doesn't change the line is a plain entry too, since it isn't breaking for Fledge's users, as issue 377 says.
+
+Rejected:
+
+- **Marking every move breaking.** The release it joins would then be breaking for each revision of Ruby's master that Outfit builds.
+- **Reading the line from Outfit's SBOM or notices.** It needs a reading of their format for what each file's name already says.
+- **Marking none, and leaving a person to add the entry.** That puts a person in the path of each new line.
+
+What the rule can't see: a move that also raises the oldest system an app runs on, such as a newer glibc floor in Outfit's rubies, is a plain entry. Nothing in a release's listing or `SHA256SUMS` says so, and the watch reads nothing else of a release before it moves.
+
+#### Traps
+
+- **Two files can share a SHA-256.** builds-dev's v0.1.0 lists one SHA-256 for the notices of both of Android's rubies. A move writes a new SHA-256 wherever the text holds the old one, so the move stops when a release gives such files different ones, and a person decides.
+- **The listing says what a release holds, and `SHA256SUMS` what the move writes.** A release whose listing has a file that its `SHA256SUMS` lacks passes the watch and stops the move, which fails the watch for a person.
+- **A plain move after a breaking one leaves the entry breaking.** A second move before a release joins the entry for the pin, which keeps the version it moved from, and the entry keeps its reason.
 
 ### The watch job and the push job
 

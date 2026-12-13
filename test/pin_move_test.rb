@@ -824,6 +824,174 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  OUTFIT = "https://github.com/outfit-rb/builds-dev/releases/download"
+
+  # An outfit pin holding the files of two platforms, a ruby with its
+  # notices and SBOM each, as runtime/sources.yml pins Outfit's: the
+  # android notices of both kinds of runtime are one file.
+  def outfit_sources(release: "0.1.0", ruby: "4.1.0-dev")
+    file = lambda do |indent, name, sha256|
+      ["url: #{OUTFIT}/v#{release}/ruby-#{ruby}.#{name}", "sha256: #{sha256}"].map { |line| "#{' ' * indent}#{line}\n" }.join
+    end
+    <<~YAML + outfit_platforms(file)
+      # Outfit's rubies.
+      outfit:
+        version: #{release}
+        platforms:
+    YAML
+  end
+
+  def outfit_platforms(file)
+    "    x86_64-linux:\n      default:\n#{file.(8, 'x86_64_linux.tar.gz', 'aa' * 32)}" \
+      "        notices:\n#{file.(10, 'x86_64_linux.notices.txt', 'bb' * 32)}" \
+      "        sbom:\n#{file.(10, 'x86_64_linux.spdx.json', 'cc' * 32)}" \
+      "    android:\n      default:\n#{file.(8, 'android.tar.gz', 'dd' * 32)}" \
+      "        notices:\n#{file.(10, 'android.notices.txt', 'ee' * 32)}" \
+      "      optin:\n#{file.(8, 'android_optin.tar.gz', 'ff' * 32)}" \
+      "        notices:\n#{file.(10, 'android_optin.notices.txt', 'ee' * 32)}"
+  end
+
+  # The SHA256SUMS of Outfit's release +release+, as the new SHA-256s
+  # each file of the pin takes.
+  OUTFIT_NEW = {
+"x86_64_linux.tar.gz" => "1a",
+"x86_64_linux.notices.txt" => "2b",
+"x86_64_linux.spdx.json" => "3c",
+"android.tar.gz" => "4d",
+"android.notices.txt" => "5e",
+"android_optin.tar.gz" => "6f",
+"android_optin.notices.txt" => "5e",
+}.freeze
+
+  def outfit_sums(release, ruby: "4.1.0-dev", only: OUTFIT_NEW.keys, shas: OUTFIT_NEW)
+    listed = only.map { |role| "#{shas.fetch(role) * 32}  ruby-#{ruby}.#{role}\n" }
+    { "#{OUTFIT}/v#{release}/SHA256SUMS" => "#{listed.join}#{'9a' * 32}  ruby-#{ruby}.ios.tar.gz\n" }
+  end
+
+  # Moves outfit from 0.1.0 to +to+ in a checkout of outfit_sources, and
+  # yields the move and the checkout's root.
+  def move_outfit(to = "0.1.1", sums: outfit_sums(to), changelog: CHANGELOG)
+    checkout("runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => changelog) do |root|
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(sums))
+      move.call(finding("outfit", "0.1.0", to))
+      yield move, root
+    end
+  end
+
+  def test_outfit_moves_each_file_of_the_pin_to_the_file_of_the_new_release_that_is_the_same_thing_with_its_sha256_from_sha256sums
+    move_outfit do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit")
+      urls = moved.dig("platforms", "x86_64-linux", "default")
+
+      assert_equal "0.1.1", moved.fetch("version")
+      assert_equal ["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.tar.gz", "1a" * 32], urls.values_at("url", "sha256")
+      assert_equal ["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.notices.txt", "2b" * 32], urls.fetch("notices").values_at("url", "sha256")
+      assert_equal ["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.spdx.json", "3c" * 32], urls.fetch("sbom").values_at("url", "sha256")
+      assert_equal "6f" * 32, moved.dig("platforms", "android", "optin", "sha256")
+      assert_includes move.read("runtime/sources.yml"), "# Outfit's rubies.\noutfit:\n"
+    end
+  end
+
+  # Outfit's file names hold the Ruby a release was built from, so a
+  # release of a new Ruby has new names; a move cannot write them by
+  # replacing the old release's version in the old name.
+  def test_outfit_moves_to_the_names_of_the_ruby_the_new_release_holds
+    move_outfit("0.2.0", sums: outfit_sums("0.2.0", ruby: "4.1.0")) do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit")
+
+      assert_equal "#{OUTFIT}/v0.2.0/ruby-4.1.0.android.tar.gz", moved.dig("platforms", "android", "default", "url")
+      refute_includes move.read("runtime/sources.yml"), "4.1.0-dev"
+    end
+  end
+
+  def test_two_files_that_share_a_sha256_move_to_the_one_the_release_gives_both
+    move_outfit do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit").fetch("platforms").fetch("android")
+
+      assert_equal %w[5e 5e], [moved.dig("default", "notices", "sha256"), moved.dig("optin", "notices", "sha256")].map { |sha256| sha256[0, 2] }
+    end
+  end
+
+  def test_two_files_that_share_a_sha256_cannot_move_to_two_different_ones
+    shas = OUTFIT_NEW.merge("android_optin.notices.txt" => "7a")
+    error = assert_raises(PinMove::Error) { move_outfit(sums: outfit_sums("0.1.1", shas:)) { nil } }
+
+    assert_includes error.message, "#{'ee' * 32} is the SHA-256 of two files that the move gives different ones"
+  end
+
+  def test_a_release_that_has_no_file_with_a_role_the_pin_holds_moves_nothing
+    sums = outfit_sums("0.1.1", only: OUTFIT_NEW.keys - ["android.notices.txt"])
+    error = assert_raises(PinMove::Error) { move_outfit(sums:) { nil } }
+
+    assert_includes error.message, "0 files of the release have the role android.notices.txt"
+  end
+
+  def test_a_file_that_stands_in_no_folder_of_its_release_moves_nothing
+    sources = outfit_sources.gsub("/v0.1.0/", "/latest/").sub("ruby-4.1.0-dev.x86_64_linux.tar.gz", "ruby-0.1.0.x86_64_linux.tar.gz")
+    checkout("runtime/sources.yml" => sources) do |root|
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(outfit_sums("0.1.1")))
+      error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
+
+      assert_equal "#{OUTFIT}/latest/ruby-0.1.0.x86_64_linux.tar.gz stands in no folder that names 0.1.0", error.message
+    end
+  end
+
+  def test_a_release_whose_sha256sums_lists_nothing_moves_nothing
+    error = assert_raises(PinMove::Error) { move_outfit(sums: { "#{OUTFIT}/v0.1.1/SHA256SUMS" => "Not Found" }) { nil } }
+
+    assert_includes error.message, "lists no file with a SHA-256"
+  end
+
+  def test_each_sha256sums_is_read_once_for_the_files_of_its_release
+    checkout("runtime/sources.yml" => outfit_sources) do |root|
+      answers = Answers.new(outfit_sums("0.1.1"))
+      asked = []
+      answers.define_singleton_method(:call) { |url| super(url).tap { asked << url } }
+      PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1"))
+
+      assert_equal ["#{OUTFIT}/v0.1.1/SHA256SUMS"], asked
+    end
+  end
+
+  def test_a_move_of_outfit_to_a_release_of_the_same_ruby_is_a_plain_changelog_entry
+    move_outfit do |move|
+      assert_includes move.read("CHANGELOG.md"), "### Changed\n\n- Outfit's rubies 0.1.1, from 0.1.0.\n"
+      refute_includes move.read("CHANGELOG.md"), "Breaking"
+    end
+  end
+
+  # runtime/upstreams.yml's outfit says a move that changes the minor
+  # version of Ruby is breaking, and why.
+  def test_a_move_of_outfit_to_a_release_of_a_new_minor_of_ruby_is_a_breaking_changelog_entry
+    reason = entries.fetch("outfit").dig("breaking", "reason")
+    move_outfit("0.2.0", sums: outfit_sums("0.2.0", ruby: "4.2.0-dev")) do |move|
+      assert_includes move.read("CHANGELOG.md"), "### Changed\n\n- **Breaking:** Outfit's rubies 0.2.0, from 0.1.0. #{reason}\n"
+    end
+  end
+
+  def test_a_breaking_entry_stays_breaking_when_a_later_move_before_the_release_is_not
+    reason = entries.fetch("outfit").dig("breaking", "reason")
+    move_outfit("0.2.0", sums: outfit_sums("0.2.0", ruby: "4.2.0-dev")) do |move, root|
+      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(outfit_sums("0.2.1", ruby: "4.2.0-dev")))
+      move.save
+      later.call(finding("outfit", "0.2.0", "0.2.1"))
+
+      assert_includes later.read("CHANGELOG.md"), "- **Breaking:** Outfit's rubies 0.2.1, from 0.1.0. #{reason}\n"
+      assert_equal 1, later.read("CHANGELOG.md").scan("Outfit's rubies").size
+    end
+  end
+
+  def test_a_plain_entry_becomes_breaking_when_a_later_move_before_the_release_is
+    move_outfit do |move, root|
+      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(outfit_sums("0.2.0", ruby: "4.2.0-dev")))
+      move.save
+      later.call(finding("outfit", "0.1.1", "0.2.0"))
+
+      assert_includes later.read("CHANGELOG.md"), "- **Breaking:** Outfit's rubies 0.2.0, from 0.1.0. "
+      assert_equal 1, later.read("CHANGELOG.md").scan("Outfit's rubies").size
+    end
+  end
+
   def test_a_held_upstream_is_refused_with_its_reason
     checkout do |root|
       move = mover(root, Answers.new({}))

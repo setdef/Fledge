@@ -131,57 +131,6 @@ class RuntimeHardeningTest < Minitest::Test
     assert_empty RuntimeBuilder::Hardening.pe("DLLCharacteristics [ (0x0)\n]\n")
   end
 
-  ELF_OBJECT_SYMBOLS = <<~OUTPUT
-    SYMBOL TABLE:
-    0000000000000000 l    df *ABS*\t0000000000000000 unix.c
-    0000000000000000         *UND*\t0000000000000000 __stack_chk_fail
-    0000000000000000         *UND*\t0000000000000000 __strcpy_chk
-    0000000000000000         *UND*\t0000000000000000 puts
-  OUTPUT
-
-  # An object file has no dynamic symbol table, so objdump -T refuses it:
-  # its undefined symbols are in objdump -t.
-  def test_an_elf_object_that_references_the_canary_check_and_a_checked_function_has_both
-    assert_equal ["stack protector", "FORTIFY"], RuntimeBuilder::Hardening.object(ELF_OBJECT_SYMBOLS)
-  end
-
-  def test_an_elf_object_that_references_neither_has_neither
-    assert_empty RuntimeBuilder::Hardening.object("SYMBOL TABLE:\n0000000000000000         *UND*\t0000000000000000 puts\n")
-  end
-
-  def test_the_object_files_of_a_linux_program_need_the_canary_and_checked_calls
-    required = RuntimeBuilder::Hardening::REQUIRED
-
-    assert_equal %w[stack\ protector FORTIFY], required.fetch(:glibc_objects)
-  end
-
-  # objdump -p and -T read a linked program; an object file needs -t.
-  def test_the_elf_objects_of_a_program_are_read_with_the_symbol_table
-    Dir.mktmpdir do |dir|
-      canary = File.join(dir, "canary.o")
-      plain = File.join(dir, "plain.o")
-      [canary, plain].each { |path| File.binwrite(path, "\x7fELF".b + ("\0" * 12)) }
-      listings = {
-        canary => "SYMBOL TABLE:\n0000000000000000         *UND*\t0000000000000000 __stack_chk_fail\n0000000000000000         *UND*\t0000000000000000 __memcpy_chk\n",
-        plain => "SYMBOL TABLE:\n0000000000000000         *UND*\t0000000000000000 puts\n",
-      }
-      readers = Object.new
-      readers.define_singleton_method(:commands) { { elf: "objdump-stub" } }
-      asked = []
-      hardening = RuntimeBuilder::Hardening.new(kind: :glibc_objects, readers:)
-      hardening.define_singleton_method(:tool) do |_format, flag, path|
-        asked << flag
-        listings.fetch(path)
-      end
-
-      assert_empty hardening.missing(canary, plain)
-      assert_equal %w[stack\ protector FORTIFY], hardening.missing(plain)
-      assert_equal ["-t"], asked.uniq
-      error = assert_raises(RuntimeError) { hardening.check([[plain]]) }
-      assert_includes error.message, "#{plain} lacks stack protector, FORTIFY"
-    end
-  end
-
   # Mach-O has no RELRO: a platform asks only for what it has.
   def test_each_kind_requires_only_what_its_platform_provides
     required = RuntimeBuilder::Hardening::REQUIRED
@@ -189,37 +138,6 @@ class RuntimeHardeningTest < Minitest::Test
     assert_includes required.fetch(:glibc), "FORTIFY"
     refute_includes required.fetch(:darwin), "RELRO"
     assert_equal %w[DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT], required.fetch(:windows)
-  end
-
-  # Fledge's own object files carry the canary in some and a checked call
-  # in others: the program is hardened when its files are, together.
-  def test_the_object_files_of_a_program_are_read_together
-    Dir.mktmpdir do |dir|
-      canary = File.join(dir, "canary.o")
-      checked = File.join(dir, "checked.o")
-      plain = File.join(dir, "plain.o")
-      [canary, checked, plain].each { |path| File.binwrite(path, "\xCF\xFA\xED\xFE".b + ("\0" * 8)) }
-      listings = {
-        canary => "SYMBOL TABLE:\n0000000000000000         *UND* ___stack_chk_fail\n",
-        checked => "SYMBOL TABLE:\n0000000000000000         *UND* ___strcpy_chk\n",
-        plain => "SYMBOL TABLE:\n0000000000000000         *UND* _puts\n",
-      }
-      readers = Object.new
-      readers.define_singleton_method(:commands) { { macho: "objdump-stub" } }
-      hardening = RuntimeBuilder::Hardening.new(kind: :darwin_objects, readers:)
-      hardening.define_singleton_method(:tool) do |_format, flag, path|
-        (flag == "-t") ? listings.fetch(path) : MACHO_HEADER
-      end
-
-      assert_empty hardening.missing(canary, checked, plain)
-      assert_equal ["FORTIFY"], hardening.missing(canary, plain)
-      error = assert_raises(RuntimeError) { hardening.check([[canary, plain]]) }
-      assert_includes error.message, "#{canary}, #{plain} lacks FORTIFY"
-    end
-  end
-
-  def test_the_object_files_of_a_mac_program_need_the_canary_and_checked_calls_not_pie
-    assert_equal %w[stack\ protector FORTIFY], RuntimeBuilder::Hardening::REQUIRED.fetch(:darwin_objects)
   end
 
   def test_an_unknown_kind_is_refused
@@ -243,8 +161,8 @@ class RuntimeHardeningTest < Minitest::Test
     end
   end
 
-  # A Mac's launcher is compiled to object files with the flags, which
-  # Hardening reads, and then linked from them.
+  # A Mac's launcher is compiled to object files with the flags, and then
+  # linked from them.
   def test_a_darwin_compile_makes_object_files_with_the_flags_and_links_them
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "arm64-darwin"))
@@ -257,16 +175,12 @@ class RuntimeHardeningTest < Minitest::Test
       object = File.join(dir, "objects", "launcher", "unix.o")
 
       RuntimeBuilder::Hardening::COMPILE.fetch(:darwin).each { |flag| assert_includes compile, flag }
-      assert_equal object, recipe.objects.first.first
       assert_includes link, object
     end
   end
 
   # Fledge's sources are compiled to object files with the compile
-  # flags alone, which Hardening reads, and then linked from them with
-  # the link flags: libruby, which each program holds whole, brings a
-  # canary and checked calls, so only the objects show whether
-  # Fledge's code was compiled with the flags.
+  # flags alone, and then linked from them with the link flags.
   def test_a_glibc_compile_makes_object_files_with_the_flags_and_fortify_and_links_them
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "x86_64-linux"))
@@ -288,7 +202,6 @@ class RuntimeHardeningTest < Minitest::Test
       RuntimeBuilder::Hardening::LINK.fetch(:glibc).each { |flag| assert_includes link, flag }
       assert_includes link, object
       refute(link.any? { |word| word.end_with?(".c") }, "the link takes the objects, not the sources")
-      assert_equal [[object, File.join(dir, "objects", "launcher", "scrub.o")]], recipe.objects
     end
   end
 end

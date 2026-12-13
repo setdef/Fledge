@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
 ### Added
 
 - On Windows, the class `AbstractMethodError` ([225a6e747a](https://github.com/ruby/ruby/commit/225a6e747a)), which v0.23.0's ruby lacked, so a program that uses it doesn't raise a `NameError`.
@@ -767,7 +769,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/setdef/Fledge/releases/tag/v0.24.0
 [0.23.0]: https://github.com/setdef/Fledge/releases/tag/v0.23.0
 [0.22.0]: https://github.com/setdef/Fledge/releases/tag/v0.22.0
 [0.21.0]: https://github.com/setdef/Fledge/releases/tag/v0.21.0

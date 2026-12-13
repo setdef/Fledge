@@ -19,6 +19,10 @@ class AppImageRuntimeTest < Minitest::Test
       @ran = []
     end
 
+    def platform
+      Fledge::Platform.find("x86_64-linux")
+    end
+
     def fetch(url, _sha256)
       File.basename(url)
     end
@@ -38,14 +42,40 @@ class AppImageRuntimeTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
     @commands = Commands.new(SOURCES)
+    @root = make_root
   end
 
   def teardown
     FileUtils.remove_entry(@dir)
   end
 
-  def recipe(alpine: true)
-    RuntimeBuilder::AppImageRuntime.new(builder: @commands, build_dir: @dir, alpine:)
+  def recipe(alpine: true, root: @root)
+    RuntimeBuilder::AppImageRuntime.new(builder: @commands, build_dir: @dir, alpine:, root:)
+  end
+
+  # The files of the recipe's inputs, under a root of their own so that a
+  # test can change one.
+  RECIPE_FILES = %w[
+    tasks/runtime_builder/appimage_runtime.rb
+    .github/scripts/alpine-packages.sh
+    .github/scripts/glibc-runtime.sh
+  ].freeze
+
+  def make_root
+    root = File.join(@dir, "root")
+    RECIPE_FILES.each do |file|
+      FileUtils.mkdir_p(File.dirname(File.join(root, file)))
+      File.write(File.join(root, file), "# #{file}\n")
+    end
+    root
+  end
+
+  # Builds the runtime into a file of the temporary folder, as the build
+  # that a later one would reuse.
+  def built(**)
+    output = File.join(@dir, "out", "appimage-runtime")
+    recipe(**).call(output)
+    output
   end
 
   # The runtime links musl statically, which only a musl system's
@@ -170,5 +200,116 @@ class AppImageRuntimeTest < Minitest::Test
     end
 
     assert_includes error.message, ".github/scripts/glibc-runtime.sh"
+  end
+
+  # A program built from the inputs it would be built from now is the
+  # one the next build uses, so that the build starts no container.
+  def test_a_program_built_from_the_same_inputs_is_reused_and_says_so
+    output = built
+
+    out, = capture_io { assert recipe.reuse?(output) }
+
+    assert_includes out, "reusing #{output}"
+  end
+
+  def test_a_missing_program_is_built
+    out, = capture_io { refute recipe.reuse?(File.join(@dir, "none")) }
+
+    assert_includes out, "none is not there"
+  end
+
+  def test_a_program_with_no_record_is_built
+    output = built
+    File.delete("#{output}.key.json")
+
+    out, = capture_io { refute recipe.reuse?(output) }
+
+    assert_includes out, "building, because it records no key"
+  end
+
+  # Each pin the program is built from names itself when it moves.
+  {
+    "source pins" => -> (sources) { sources.fetch("libfuse")["sha256"] = "0" * 64 },
+    "Alpine image" => -> (sources) { sources.fetch("images").fetch("alpine-ruby")["image"] = "ruby:other@sha256:#{'0' * 64}" },
+    "Alpine packages" => -> (sources) { sources.fetch("alpine-packages")["gcc"] = "0-r0" },
+  }.each do |name, change|
+    define_method(:"test_a_moved_pin_of_the_#{name.tr(' ', '_').downcase}_names_it") do
+      output = built
+      @commands = Commands.new(Marshal.load(Marshal.dump(SOURCES)).tap(&change))
+
+      out, = capture_io { refute recipe.reuse?(output) }
+
+      assert_includes out, "building, because its #{name} changed since it was built"
+    end
+  end
+
+  # The pins of Ruby, of every other library, and of a release's
+  # runtimes change no byte of this program.
+  def test_a_pin_the_program_is_not_built_from_is_no_input
+    output = built
+    other = Marshal.load(Marshal.dump(SOURCES))
+    other.fetch("ruby")["moved"] = true
+    other.fetch("images").fetch("ubuntu-noble")["image"] = "ubuntu:other"
+    @commands = Commands.new(other)
+
+    capture_io { assert recipe.reuse?(output) }
+  end
+
+  RECIPE_FILES.each do |file|
+    define_method(:"test_a_changed_#{file.gsub(/\W/, '_')}_names_the_recipe") do
+      output = built
+      File.write(File.join(@root, file), "# changed\n")
+
+      out, = capture_io { refute recipe.reuse?(output) }
+
+      assert_includes out, "building, because its recipe changed since it was built"
+    end
+  end
+
+  def test_the_architecture_is_an_input
+    output = built
+    @commands.define_singleton_method(:platform) { Fledge::Platform.find("aarch64-linux") }
+
+    out, = capture_io { refute recipe.reuse?(output) }
+
+    assert_includes out, "building, because its build changed since it was built"
+  end
+
+  # A program a disk or a crash changed is not the one that was built.
+  def test_a_program_that_is_not_the_one_recorded_is_built
+    output = built
+    File.binwrite(output, "cut short")
+
+    out, = capture_io { refute recipe.reuse?(output) }
+
+    assert_includes out, "building, because it is not the program that was built"
+  end
+
+  # A build that fails or is stopped leaves neither a program nor a
+  # record, so that no later build takes what it left.
+  def test_a_failed_build_leaves_no_program_a_later_build_takes
+    output = built
+    run = @commands.method(:run)
+    @commands.define_singleton_method(:run) do |*command, **options|
+      raise "make failed" if command[0, 2] == %w[make runtime]
+
+      run.call(*command, **options)
+    end
+
+    assert_raises(RuntimeError) { recipe.call(output) }
+
+    refute_path_exists output
+    refute_path_exists "#{output}.key.json"
+    capture_io { refute recipe.reuse?(output) }
+  end
+
+  # The record is written once the program is whole, and the program's
+  # SHA-256 is in it.
+  def test_the_record_is_written_after_the_program
+    output = built
+    record = JSON.parse(File.read("#{output}.key.json"))
+
+    assert_equal Digest::SHA256.file(output).hexdigest, record.fetch("sha256")
+    assert_equal %w[Alpine\ image Alpine\ packages build recipe source\ pins toolchain], record.fetch("parts").keys.sort
   end
 end

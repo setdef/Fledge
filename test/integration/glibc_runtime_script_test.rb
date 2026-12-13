@@ -14,10 +14,11 @@ require "fileutils"
 require "open3"
 require "tmpdir"
 require "yaml"
+require_relative "../../tasks/runtime_builder"
 
 class GlibcRuntimeScriptTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
-  SCRIPT = File.join(ROOT, ".github", "scripts", "glibc-runtime.sh")
+  REAL_ENTRIES = Dir.children(ROOT) - %w[tmp]
   REAL_PROGRAMS = %w[bash sh env dirname uname mkdir rm sed git mktemp chmod id cat].freeze
 
   def setup
@@ -28,7 +29,19 @@ class GlibcRuntimeScriptTest < Minitest::Test
     @log = File.join(@dir, "arguments")
     REAL_PROGRAMS.each { |program| File.symlink(real(program), File.join(@bin, program)) }
     fake_downloads
+    make_checkout
   end
+
+  # A checkout of links to this one's files and a tmp folder of its own, so
+  # that a program the computer built in tmp/appimage-runtime is neither
+  # read nor removed.
+  def make_checkout
+    @checkout = File.join(@dir, "checkout")
+    FileUtils.mkdir_p(File.join(@checkout, "tmp"))
+    REAL_ENTRIES.each { |entry| File.symlink(File.join(ROOT, entry), File.join(@checkout, entry)) }
+  end
+
+  def script = File.join(@checkout, ".github", "scripts", "glibc-runtime.sh")
 
   def teardown
     FileUtils.rm_rf(@dir) if @dir
@@ -93,7 +106,7 @@ class GlibcRuntimeScriptTest < Minitest::Test
     env = { "PATH" => @bin, "FAKE_LOG" => @log, "XDG_CACHE_HOME" => File.join(@dir, "cache"), "TMPDIR" => @dir }
     # The script runs the runner's Ruby, which under this suite's
     # bundle exec would load json before Bundler's setup does.
-    Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), SCRIPT, platform) }
+    Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, platform) }
   end
 
   # Every command the script ran, as the fakes logged it. The Alpine
@@ -101,8 +114,52 @@ class GlibcRuntimeScriptTest < Minitest::Test
   # of its program.
   def build
     out, status = run_script
+    @output = out
     assert status.success?, out
     File.read(@log).split(/\n(?=(?:docker|podman|bwrap) )/).map(&:chomp)
+  end
+
+  # The program the Alpine image builds, which the script leaves where
+  # the build in the manylinux image finds it.
+  def appimage_runtime
+    File.join(@checkout, "tmp", "appimage-runtime", "runtime-#{platform.split('-').first}")
+  end
+
+  # Leaves a program in tmp/appimage-runtime as a build of this checkout
+  # does, with a record of the inputs it would be built from now.
+  def leave_appimage_runtime
+    FileUtils.mkdir_p(File.dirname(appimage_runtime))
+    File.binwrite(appimage_runtime, "built")
+    builder = RuntimeBuilder.appimage_runtime_builder(platform)
+    recipe = RuntimeBuilder::AppImageRuntime.new(builder:, build_dir: @dir)
+    record = JSON.parse(recipe.key.to_json).merge("sha256" => Digest::SHA256.file(appimage_runtime).hexdigest)
+    File.write(recipe.record_path(appimage_runtime), JSON.generate(record))
+    recipe
+  end
+
+  def test_a_program_built_from_what_it_would_be_built_from_now_starts_no_alpine_container
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    leave_appimage_runtime
+    manylinux = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml")).dig("manylinux", "images", platform)
+    ran = build
+
+    assert_equal 1, ran.size
+    assert_includes ran.first, " #{manylinux} "
+    assert_includes @output, "reusing #{appimage_runtime}"
+    assert_path_exists appimage_runtime
+  end
+
+  def test_a_program_built_from_other_inputs_is_removed_and_built_again
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    recipe = leave_appimage_runtime
+    record = JSON.parse(File.read(recipe.record_path(appimage_runtime))).tap { |parts| parts.fetch("parts")["Alpine packages"] = "0" }
+    File.write(recipe.record_path(appimage_runtime), JSON.generate(record))
+    ran = build
+
+    assert_equal 2, ran.size
+    assert_includes @output, "building, because its Alpine packages changed since it was built"
+    refute_path_exists appimage_runtime
+    refute_path_exists recipe.record_path(appimage_runtime)
   end
 
   def test_docker_runs_both_images_and_hands_back_what_they_wrote

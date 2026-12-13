@@ -179,12 +179,20 @@ on_host() {
 # statically, and this image has no musl, so it is built first in
 # Alpine (runtime/sources.yml's images.alpine-ruby), into the checkout,
 # and FLEDGE_APPIMAGE_RUNTIME names it for the build in this image,
-# which puts it in tools/. The file is removed first, so that a failed
-# build leaves none an earlier commit made.
+# which puts it in tools/. A program built from what it would be built
+# from now, which its record beside it says
+# (tasks/runtime_builder.rb appimage-runtime-check), is used again and
+# starts no container. The program and its record are removed before a
+# build, so that a failed or stopped build leaves neither.
 appimage_runtime() {
   local root=$1 cache=$2 image built=tmp/appimage-runtime/runtime-$machine
+  FLEDGE_APPIMAGE_RUNTIME=/fledge/$built
+  export FLEDGE_APPIMAGE_RUNTIME
+  if ruby tasks/runtime_builder.rb appimage-runtime-check "$platform" "$root/$built"; then
+    return 0
+  fi
   image=$(qualified "$(pin images alpine-ruby image)")
-  rm -f "$root/$built"
+  rm -f "$root/$built" "$root/$built.key.json"
   set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
     .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $platform $built"
   if [ -n "$runner" ]; then
@@ -193,8 +201,6 @@ appimage_runtime() {
   else
     unprivileged "$image" "$root" "$cache" "$@"
   fi
-  FLEDGE_APPIMAGE_RUNTIME=/fledge/$built
-  export FLEDGE_APPIMAGE_RUNTIME
 }
 
 # unprivileged IMAGE ROOT CACHE COMMAND...: runs COMMAND in IMAGE as

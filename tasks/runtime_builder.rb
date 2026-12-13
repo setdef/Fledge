@@ -65,7 +65,11 @@ require_relative "../lib/fledge/version"
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
 # (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime
 # PLATFORM FILE builds AppImage's runtime into FILE, in Alpine (AppImageRuntime),
-# for .github/scripts/glibc-runtime.sh to give PLATFORM's glibc Linux runtime.
+# for .github/scripts/glibc-runtime.sh to give PLATFORM's glibc Linux runtime,
+# and ruby tasks/runtime_builder.rb appimage-runtime-check PLATFORM FILE exits 0
+# when FILE is built from what it would be built from now, and 1 when it
+# must be built, either way saying why, so that the script starts Alpine
+# only for a build.
 # Alpine is not a platform of Fledge's, so PLATFORM is named, not read from the computer.
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
@@ -513,6 +517,12 @@ if $PROGRAM_NAME == __FILE__
     abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
     RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
     exit
+  end
+  if ARGV.first == "appimage-runtime-check"
+    _, name, file = ARGV
+    abort "usage: ruby tasks/runtime_builder.rb appimage-runtime-check PLATFORM FILE" unless file
+    builder = RuntimeBuilder.appimage_runtime_builder(name)
+    exit RuntimeBuilder::AppImageRuntime.new(builder:, build_dir: File.join(builder.build_dir, "appimage-runtime")).reuse?(File.expand_path(file)) ? 0 : 1
   end
   if ARGV.first == "appimage-runtime"
     _, name, file = ARGV

@@ -5,8 +5,12 @@
 # SPDX-License-Identifier: MIT
 #++
 
+require "digest"
 require "etc"
 require "fileutils"
+require "json"
+require "securerandom"
+require_relative "key"
 
 class RuntimeBuilder
   # AppImage's type 2 runtime, the program at the front of every
@@ -46,25 +50,95 @@ class RuntimeBuilder
     MAGIC = "AI\x02".b
     MAGIC_OFFSET = 8
 
+    # The files, as globs under the repository's root, whose changes
+    # change the program: this recipe, the script that names the Alpine
+    # packages, and the script that chooses the image, its environment,
+    # and its command. The last is more than the program needs, and a
+    # build the program did not need is the safe error.
+    INPUTS = {
+      "recipe" => %w[
+        tasks/runtime_builder/appimage_runtime.rb
+        .github/scripts/alpine-packages.sh
+        .github/scripts/glibc-runtime.sh
+      ],
+    }.freeze
+
     # +builder+ fetches the pins and runs each step, in +build_dir+;
-    # +alpine+ says whether this computer is Alpine Linux.
-    def initialize(builder:, build_dir:, alpine: File.exist?("/etc/alpine-release"))
+    # +alpine+ says whether this computer is Alpine Linux; +root+ is the
+    # repository the recipe's files (INPUTS) are in.
+    def initialize(builder:, build_dir:, alpine: File.exist?("/etc/alpine-release"), root: RuntimeBuilder::ROOT)
       @builder = builder
       @build_dir = build_dir
       @alpine = alpine
+      @root = root
+    end
+
+    # Whether the program at +output+ is the one this recipe would build
+    # now, so that a build starts no Alpine container for it: true, and
+    # the output says it is reused; or false, and the output says what
+    # changed. It reads a record beside the program of what it was built
+    # from (Key) and the program's SHA-256, never the container.
+    def reuse?(output)
+      reason = rebuild_reason(output)
+      puts(reason ? "#{label}: building, because #{reason}" : "#{label}: reusing #{output}, built from the inputs it would be built from now")
+      reason.nil?
     end
 
     # Builds the runtime for this computer's architecture into +output+,
-    # and returns it.
+    # and returns it. The program and its record are removed first and
+    # the record is written last, so that a build that fails or is
+    # stopped leaves nothing a later build takes.
     def call(output)
       raise "AppImage's runtime links musl statically, so it builds in Alpine Linux; this computer is not Alpine" unless @alpine
 
+      FileUtils.rm_f([output, record_path(output)])
       FileUtils.rm_rf(prefix)
       runtime = unpack(sources.fetch("appimage-runtime").fetch("source"), "type2-runtime")
       build_zlib
       build_libfuse
       build_squashfuse
       link(File.join(runtime, "src", "runtime"), output)
+      write_record(output)
+      output
+    end
+
+    # What the program is built from. The Alpine packages are in it as
+    # runtime/sources.yml pins them; the builds apk installs of them, and
+    # the packages they depend on, are known only inside the container.
+    def key
+      Key.new(root: @root, describing: label, toolchain: {}, inputs: INPUTS, left_out: {}, values: {
+        "source pins" => sources.values_at("appimage-runtime", "libfuse", "squashfuse").push(sources.fetch("musl-ruby").fetch("zlib")),
+        "Alpine image" => sources.dig("images", "alpine-ruby", "image"),
+        "Alpine packages" => sources.fetch("alpine-packages"),
+      })
+    end
+
+    # The file beside the program +output+ that records what it was
+    # built from, and its SHA-256.
+    def record_path(output) = "#{output}.key.json"
+
+    private def label = "AppImage's runtime for #{@builder.platform.name}"
+
+    private def rebuild_reason(output)
+      return "#{output} is not there" unless File.file?(output)
+
+      recorded = File.read(record_path(output)) if File.file?(record_path(output))
+      key.mismatch(recorded) || altered(output, recorded)
+    end
+
+    # Why the file at +output+ is not the program +recorded+ describes,
+    # or nil when its SHA-256 is the recorded one.
+    private def altered(output, recorded)
+      "it is not the program that was built" unless JSON.parse(recorded)["sha256"] == Digest::SHA256.file(output).hexdigest
+    end
+
+    # Writes the record to a name of its own and renames it into place,
+    # so that a reader finds a whole record or none.
+    private def write_record(output)
+      record = JSON.parse(key.to_json).merge("sha256" => Digest::SHA256.file(output).hexdigest)
+      partial = "#{record_path(output)}.#{SecureRandom.hex(8)}.part"
+      File.write(partial, JSON.pretty_generate(record))
+      File.rename(partial, record_path(output))
     end
 
     private def sources = @builder.sources

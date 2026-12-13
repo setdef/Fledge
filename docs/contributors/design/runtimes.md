@@ -52,6 +52,24 @@ Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, whi
 
 It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists. Alpine's platform, musl, is not one Fledge has a runtime for, so that build is told its platform by name (`RuntimeBuilder.appimage_runtime_builder`) and never asks the computer for it.
 
+### Reusing the program
+
+Installing Alpine's packages takes minutes and linking the program takes seconds, so the script decides on the computer, before it starts any container, whether the program has to be built. `ruby tasks/runtime_builder.rb appimage-runtime-check` reads the record beside the program (`tmp/appimage-runtime/runtime-ARCHITECTURE.key.json`) through `RuntimeBuilder::Key`, as a runtime's build reads its own, and exits 0, saying the program is reused, or exits 1, saying which inputs changed. The script starts Alpine only after an exit of 1, so the copyleft runtime's build, which follows the default one's, doesn't start an Alpine container.
+
+The record holds a digest for each input, and the program's SHA-256:
+
+| Input | What the record reads |
+| - | - |
+| source pins | the pins of AppImage's source, zlib (musl-ruby's), libfuse, and squashfuse |
+| Alpine image | the image's digest |
+| Alpine packages | the versions `alpine-packages` pins |
+| recipe | `appimage_runtime.rb`, `alpine-packages.sh`, and `glibc-runtime.sh`, which chooses the image, its environment, and its command (more than the program needs, and a needless build is the safe error) |
+| build | the architecture |
+
+No other pin is an input, so a move of Ruby's pin leaves the program as it is. A build removes the program and its record first and writes the record last, by renaming a file of its own into place, so a build that fails or is stopped has no record, and the SHA-256 shows a program cut short or changed afterwards to be another than the one built.
+
+The record can't see what Alpine installs beyond the pins, since that is known only after `apk add` runs in the container. `alpine-packages.sh` installs `NAME~UPSTREAM`, which any build (`-rN`) of the pinned upstream version satisfies, and the pin watch compares upstream versions, so a rebuild of a pinned package leaves every pin as it was. The 13 pinned packages also pull in others, which follow Alpine's branch: an install on x86_64 left 71 packages in the image, among them `fortify-headers` and `libgcc-static`. A computer that keeps its checkout therefore keeps a program built before such a rebuild until an input changes or `tmp/appimage-runtime` is deleted. It is accepted because no workflow saves or uploads `tmp/appimage-runtime`, so each CI build starts from no program and links what Alpine serves that day, and because an exact install (`NAME=VERSION`) would fail the build whenever Alpine rebuilds a package, while still leaving the dependencies open.
+
 ## Running the images
 
 `.github/scripts/glibc-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and manylinux_2_28's, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:

@@ -641,9 +641,6 @@ class PinMoveTest < Minitest::Test
       images:
         x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.11.21-1@sha256:#{'11' * 32}
         aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2026.11.21-1@sha256:#{'22' * 32}
-      perl-open:
-        url: https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/perl-open-1.11-423.el8_10.1.noarch.rpm
-        sha256: #{'33' * 32}
   YAML
 
   def quay_tag(arch, tag, digest)

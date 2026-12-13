@@ -78,7 +78,7 @@ class RuntimeBuilder
     # The pins of runtime/sources.yml a Ruby's build reads (RubyArchive):
     # ruby-build's Ruby and Rust, musl-ruby's libraries and CA bundle,
     # libxcrypt, and the image and tools glibc Linux builds in.
-    PINS = %w[ruby-build musl-ruby libxcrypt manylinux manylinux-ruby almalinux-perl].freeze
+    PINS = %w[ruby-build musl-ruby libxcrypt manylinux manylinux-ruby].freeze
 
     # The pins under mobile in runtime/sources.yml that iOS's Ruby is
     # built from, besides Ruby's own: the libraries it links.

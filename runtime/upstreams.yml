@@ -595,21 +595,6 @@ unwatched:
   msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
   msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
-  almalinux-perl.perl-open: AlmaLinux's repository keeps every build it has published, of this Perl's stream and of module streams for other Perls, so the pinned build keeps resolving and a newer one is a choice of stream, which the move cannot make; and its version-release (1.11-423.el8_10.1) is no version Ruby's Gem::Version can order. A person moves the AlmaLinux Perl packages together when the image's Perl needs it.
-  almalinux-perl.perl-encoding: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Filter: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-IPC-Cmd: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-ExtUtils-MM-Utils: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Locale-Maketext: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Locale-Maketext-Simple: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Module-CoreList: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Module-Load: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Module-Load-Conditional: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Module-Metadata: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Params-Check: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Time-HiRes: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-Time-Piece: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
-  almalinux-perl.perl-version: Its newest build cannot be read mechanically, as almalinux-perl.perl-open's cannot; it moves with that package.
 
 # The moves of pins that were reverted on trunk, which the pin watch writes
 # from trunk's history (tasks/pin_hold.rb) and nobody edits: each upstream,

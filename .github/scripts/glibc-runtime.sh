@@ -2,9 +2,8 @@
 
 # Builds a glibc Linux runtime (ruby tasks/runtime_builder.rb) in
 # manylinux_2_28, whose glibc 2.28 is the runtime's floor, so that
-# what the builder compiles there (the launcher, bin/ruby, libxcrypt,
-# and Ruby itself, where the platform's Ruby pin names no archive)
-# needs no newer glibc than that.
+# what the builder compiles there (the launcher and bin/ruby) needs no
+# newer glibc than that.
 #
 #   .github/scripts/glibc-runtime.sh PLATFORM [copyleft]
 #
@@ -23,29 +22,24 @@
 # bubblewrap's children (Ubuntu 26.04), stops Alpine's apk from
 # running the scripts of its packages (runtimes.md, "Running the images").
 # It first downloads the Ruby that runs the build in the image, which has
-# no Ruby of its own (runtime/sources.yml's manylinux-ruby), and the
-# AlmaLinux Perl packages into the folder Fledge's builds keep downloads in
-# ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, with
+# no Ruby of its own (runtime/sources.yml's manylinux-ruby), into the
+# folder Fledge's builds keep downloads in
+# ($XDG_CACHE_HOME/fledge/downloads), checked by its SHA-256, with
 # the computer's own Ruby. Before the image, it builds AppImage's
 # runtime, which links musl, in Alpine (appimage_runtime, below), the
 # same way.
 #
-#   .github/scripts/glibc-runtime.sh --in-image PLATFORM KIND ARCHIVE PACKAGE...
+#   .github/scripts/glibc-runtime.sh --in-image PLATFORM KIND ARCHIVE
 #
 # is what runs in the image: it checks ARCHIVE, that Ruby as the image
-# sees it, and each PACKAGE, runtime/sources.yml's almalinux-perl in its
-# order, by their SHA-256 again, installs the packages together, and
-# runs the builder with that Ruby, for the runtime KIND names, default
-# or copyleft. It is for this image only.
+# sees it, by its SHA-256 again, and runs the builder with that Ruby,
+# for the runtime KIND names, default or copyleft. It is for this image
+# only.
 #
 # The image is PyPA's, pinned by digest in runtime/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
-# gcc-toolset, binutils, make, Perl, xz, and patchelf, which is
-# everything the builder runs but two Perl modules AlmaLinux ships
-# apart: open (perl-open), which libxcrypt's configure loads, and
-# IPC::Cmd and Time::Piece, which OpenSSL's Configure loads; those
-# packages and the ones they need that the image lacks are pinned beside
-# the image (almalinux-perl). manylinux2014, whose
+# gcc-toolset, binutils, make, xz, and patchelf, which is everything
+# the builder runs. manylinux2014, whose
 # glibc is 2.17, would lower the floor further, but its GCC 10 analyzer
 # reports a double free in the launcher that is not there, and the
 # launcher's analysis stays a gate (runtimes.md, "Traps").
@@ -55,7 +49,7 @@ set -euo pipefail
 
 usage() {
   echo "usage: glibc-runtime.sh x86_64-linux|aarch64-linux [copyleft]" >&2
-  echo "       glibc-runtime.sh --in-image x86_64-linux|aarch64-linux default|copyleft ARCHIVE PACKAGE..." >&2
+  echo "       glibc-runtime.sh --in-image x86_64-linux|aarch64-linux default|copyleft ARCHIVE" >&2
   exit 2
 }
 
@@ -82,15 +76,6 @@ runtime_kind() {
 # Prints the value at the keys given in runtime/sources.yml.
 pin() {
   ruby -ryaml -e 'puts YAML.safe_load_file("runtime/sources.yml").dig(*ARGV)' "$@"
-}
-
-# Prints the keys of the pin of each of runtime/sources.yml's
-# almalinux-perl packages for the platform, a package a line.
-perl_packages() {
-  ruby -ryaml -e '
-    YAML.safe_load_file("runtime/sources.yml").fetch("almalinux-perl").each do |name, pin|
-      puts ["almalinux-perl", name, *(pin.key?("platforms") ? ["platforms", ARGV[0]] : [])].join(" ")
-    end' "$platform"
 }
 
 # Fledge builds each platform on a computer of that platform, so a
@@ -140,9 +125,7 @@ container_runner() {
 
 in_image() {
   same_machine
-  local archive=$1 sha256 driver=/tmp/driver keys index=0
-  shift
-  local packages=("$@")
+  local archive=$1 sha256 driver=/tmp/driver
   sha256=$(sed -n '/^manylinux-ruby:$/,/^[a-z]/p' runtime/sources.yml |
     sed -n "/^    $platform:\$/,/sha256:/{/sha256:/{s/^ *sha256: *//p;q;};}")
   echo "$sha256  $archive" | sha256sum --strict -c -
@@ -151,12 +134,6 @@ in_image() {
   PATH="$(dirname "$(find "$driver" -maxdepth 3 -path '*/bin/ruby' -print -quit)"):$PATH"
   export PATH CC=gcc
   ruby -v
-  while read -ra keys; do
-    echo "$(pin "${keys[@]}" sha256)  ${packages[index]:?one PACKAGE for each almalinux-perl package}" | sha256sum --strict -c -
-    index=$((index + 1))
-  done < <(perl_packages)
-  [ "$index" = "${#packages[@]}" ] || usage
-  rpm --install --nosignature "${packages[@]}"
   # sed, not head, reads each to its end, so that no program dies of
   # SIGPIPE under pipefail.
   gcc --version | sed -n 1p
@@ -173,7 +150,7 @@ in_image() {
 
 on_host() {
   same_machine
-  local root cache rubies archive keys file packages=()
+  local root cache rubies archive
   root=$(cd "$(dirname "$0")/../.." && pwd)
   cd "$root"
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
@@ -182,21 +159,15 @@ on_host() {
   rubies=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/rubies
   mkdir -p "$cache" "$rubies"
   archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
-  while read -ra keys; do
-    packages+=("$(ruby .github/scripts/fetch_pin.rb "${keys[@]}")")
-  done < <(perl_packages)
-  for file in "$archive" "${packages[@]}"; do
-    case $file in
-      "$cache"/*) ;;
-      *) echo "glibc-runtime.sh: $file is not in $cache" >&2; exit 1 ;;
-    esac
-  done
+  case $archive in
+    "$cache"/*) ;;
+    *) echo "glibc-runtime.sh: $archive is not in $cache" >&2; exit 1 ;;
+  esac
   local image
   image=$(pin manylinux images "$platform")
   container_runner
   appimage_runtime "$root" "$cache" "$rubies"
-  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}" \
-    "${packages[@]/#"$cache"//cache/fledge/downloads}"
+  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}"
   # The runtime's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
   FLEDGE_COMMIT=$(git rev-parse HEAD)
@@ -268,7 +239,7 @@ if [ "${1:-}" = --in-image ]; then
   platform=${2:-}
   architecture "$platform"
   runtime_kind "${3:-}"
-  [ -n "${5:-}" ] || usage
+  [ -n "${4:-}" ] || usage
   shift 3
   in_image "$@"
 else

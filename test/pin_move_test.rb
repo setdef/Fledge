@@ -976,10 +976,13 @@ class PinMoveTest < Minitest::Test
       move.save
 
       assert_equal OUTFIT_NEW_BUNDLER, YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit-ruby-source", "bundler")
-      assert_equal({ "README.md" => "Install it with Bundler 4.1.2 in Fledge 0.19.1:\n\n$ gem install bundler -v 4.1.2\n\nRuby 4.1.1\n",
-                     "README.rdoc" => "  $ bundle _4.1.2_ install\n",
-                     "docs/tutorial.md" => "It ends with `BUNDLED WITH 4.1.2`, so `bundle` runs Bundler 4.1.2.\n" },
-        OUTFIT_PAGES.keys.to_h { |path| [path, File.read(File.join(root, path))] })
+      moved = {
+        "README.md" => "Install it with Bundler 4.1.2 in Fledge 0.19.1:\n\n$ gem install bundler -v 4.1.2\n\nRuby 4.1.1\n",
+        "README.rdoc" => "  $ bundle _4.1.2_ install\n",
+        "docs/tutorial.md" => "It ends with `BUNDLED WITH 4.1.2`, so `bundle` runs Bundler 4.1.2.\n",
+      }
+
+      assert_equal moved, OUTFIT_PAGES.keys.to_h { |path| [path, File.read(File.join(root, path))] }
       assert_includes move.read("README.md"), "in Fledge 0.19.1:"
     end
   end

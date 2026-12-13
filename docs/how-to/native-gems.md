@@ -14,7 +14,6 @@ When `Gemfile.lock` locks a gem as source (its platform is `ruby`), fledge compi
 
 On Windows, fledge uses the MSYS2 that `bundle install` uses with your Ruby: the folder in the environment variable `MSYS2_PATH`, or else the MSYS2 in or beside your Ruby's folder, where RubyInstaller puts it, or else another on the computer, such as `C:\msys64`.
 
-
 When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops.
 
 > [!WARNING]

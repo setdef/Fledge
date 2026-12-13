@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- On Linux and macOS, an app no longer ships a folder of another computer in the run paths (RUNPATH, RPATH, `LC_RPATH`) of a gem's compiled file, however the file was compiled: a precompiled gem's (google-protobuf, grpc, sqlite3, re2, and nokogiri list their builder's Ruby), an extension that a Rakefile or cargo builds on macOS, and a library a macOS app carries. `fledge build` keeps each run path that is relative to the file (`$ORIGIN`, `${ORIGIN}`, `@loader_path`) and takes out every other, `@executable_path` included. A file with nothing to take out ships as its gem has it, and a macOS file `fledge build` edits is signed ad hoc again. A macOS gem whose library only a run path that went could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).
+- `fledge build` takes every run path (RUNPATH, RPATH, `LC_RPATH`) that isn't relative to the file out of the compiled files of a desktop app's gems, whoever compiled them, and out of the libraries a macOS app carries; `@executable_path` goes too. On macOS, a gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).
 
 ### Security
 

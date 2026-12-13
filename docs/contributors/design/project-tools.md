@@ -88,13 +88,12 @@ Rejected: comparing with the last run that started, which loses what a red run n
 | File | Role |
 | - | - |
 | `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason; last, the holds of reverted moves |
-| `pin_watch.rb` | reads every upstream, Ruby's master among them, reports a newer release in the pinned line as the next version and a newer line as news, withholds a release that lacks files the pin needs, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
+| `pin_watch.rb` | reads every upstream and reports a newer release in the pinned line as the next version and a newer line as news, withholds a release that lacks files the pin needs, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
 | `pin_watch/file_set.rb` | the files of a release that a pin takes whole, as Outfit's releases hold them: what each file is apart from the Ruby in its name, which files a release lacks, the SHA-256s in its `SHA256SUMS`, and whether a move changes the line of Ruby |
 | `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest, its `SHA256SUMS`, or a download, and writes the commit message with its `Pin-moved` trailer |
 | `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
-| `ruby_snapshot.rb` | reads the day's snapshot of Ruby's master, and pins the copy a pre-release of Fledge's keeps |
 
 ### A pin that takes a release's files whole
 
@@ -157,7 +156,6 @@ Most pins are C libraries and tools that no package manager installs, so the wat
 | Source | Pins | Asked by |
 | - | - | - |
 | OSV's records of a git repository | every upstream whose releases GitHub lists, and those whose `advisories` has a `git` repository (Rust, NSIS, Gradle) | the pinned release's tag, which OSV matches against the range of commits in each record |
-| OSV's records of a commit | Ruby's master | the commit whose snapshot the pre-release keeps, which GitHub's API gives in full |
 | OSV's records of an Alpine branch | each Alpine package that ships | its apk version |
 | OSV's records of a package | the Android Gradle plugin, as Maven's `com.android.tools.build:gradle` | its version |
 | the security advisories a project publishes on GitHub | every upstream whose repository is on GitHub | each advisory's range and patched version |
@@ -175,7 +173,7 @@ osv-scanner reads an SBOM, and each runtime's license audit writes one, but osv-
 
 #### What the watch doesn't cover
 
-- **The gems Ruby carries.** Their versions are written only in the snapshot's files, which the watch doesn't read.
+- **The gems Ruby carries.** Their versions are written only in the release's files, which the watch doesn't read.
 - **A record OSV can't match.** A record with no range of commits or versions reaches no query: OSV holds libyaml's CVE-2014-2525, fixed in 0.1.6, with none, so a query of 0.1.5's tag doesn't find it.
 - **Pins with no source:** the compilers in MSYS2's set, the manylinux image, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
 - **Pins that don't ship,** and the unwatched ones.

@@ -22,7 +22,7 @@ class CIPlanTest < Minitest::Test
     def run_for(marker) = @runs[marker]
   end
 
-  SOURCES = "ruby-build:\n  ruby:\n    url: https://example.com/snapshot-master-20261130.tar.gz\nzlib:\n  url: https://zlib.net/zlib-1.3.1.tar.gz\n"
+  SOURCES = "ruby-build:\n  ruby:\n    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview1.tar.gz\nzlib:\n  url: https://zlib.net/zlib-1.3.1.tar.gz\n"
   CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- One thing.\n\n## [0.1.0] - 2026-01-01\n\n- Old.\n"
 
   def setup
@@ -39,8 +39,8 @@ class CIPlanTest < Minitest::Test
 
   def teardown = FileUtils.rm_rf(@dir)
 
-  def test_a_new_snapshot_of_rubys_master_moves_ruby_and_runs_ruby_spec
-    write("runtime/sources.yml", SOURCES.sub("20261130", "20261207"))
+  def test_a_new_release_of_ruby_from_ruby_lang_org_moves_ruby_and_runs_ruby_spec
+    write("runtime/sources.yml", SOURCES.sub("preview1", "preview2"))
     commit("move")
 
     assert plan.ruby_moved?
@@ -169,7 +169,7 @@ class CIPlanTest < Minitest::Test
   # A move of the Ruby Fledge releases with runs every platform's suite,
   # as a scheduled full run would (issue 307, requirement 7).
   def test_a_move_of_ruby_runs_the_suites_a_releasing_run_runs
-    write("runtime/sources.yml", SOURCES.sub("20261130", "20261207"))
+    write("runtime/sources.yml", SOURCES.sub("preview1", "preview2"))
     commit("move")
 
     CIPlan::RELEASING_ONLY.each do |check|
@@ -268,7 +268,7 @@ class CIPlanTest < Minitest::Test
     commit("hello")
 
     assert_empty CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed)))
-    write("runtime/sources.yml", SOURCES.sub("20261130", "20261207"))
+    write("runtime/sources.yml", SOURCES.sub("preview1", "preview2"))
     commit("move")
 
     assert_empty CIPlan.idle(CIPlan.every_leg(**context(passed: every_check_passed)))

@@ -77,7 +77,7 @@ class MobileRuntimeTest < Minitest::Test
   # A phone's parity and ruby/spec checks compare its Ruby with a
   # desktop's, so each is built from the one revision of Ruby's source
   # that musl Linux, macOS, and glibc Linux are built from.
-  def test_each_phones_ruby_is_the_snapshot_the_other_runtimes_build
+  def test_each_phones_ruby_is_the_source_the_other_runtimes_build
     sources = RuntimeBuilder.new(platform: mobile("ios")).sources
 
     %w[ruby-ios ruby-android].each do |name|

@@ -45,11 +45,11 @@ class PinHoldTest < Minitest::Test
     assert_empty PinHold.holds({}, [revert("rv-ruby", "20261201")], "libffi" => "3.7.2")
   end
 
-  def test_a_snapshots_day_and_an_alpine_build_order_as_releases_do
-    holds = PinHold.holds({}, [revert("ruby-master", "20261207"), revert("alpine-packages.xz", "5.8.6-r0")],
-      "ruby-master" => "20261130", "alpine-packages.xz" => "5.8.0-r0")
+  def test_a_day_and_an_alpine_build_order_as_releases_do
+    holds = PinHold.holds({}, [revert("ubuntu-noble", "20261207"), revert("alpine-packages.xz", "5.8.6-r0")],
+      "ubuntu-noble" => "20261130", "alpine-packages.xz" => "5.8.0-r0")
 
-    assert_equal %w[alpine-packages.xz ruby-master], holds.keys.sort
+    assert_equal %w[alpine-packages.xz ubuntu-noble], holds.keys.sort
   end
 
   def test_the_list_is_written_whole_at_the_end_of_the_file_and_reads_back

@@ -156,7 +156,6 @@ aarch64-linux:
   test/ruby_archive_pruning_test.rb: 0.0
   test/ruby_archive_test.rb: 0.0
   test/ruby_header_test.rb: 0.0
-  test/ruby_snapshot_test.rb: 0.0
   test/ruby_source_test.rb: 0.0
   test/ruby_spec_test.rb: 0.0
   test/ruby_warnings_test.rb: 0.0
@@ -367,7 +366,6 @@ aarch64-mingw-ucrt:
   test/ruby_archive_pruning_test.rb: 0.1
   test/ruby_archive_test.rb: 0.0
   test/ruby_header_test.rb: 0.2
-  test/ruby_snapshot_test.rb: 0.0
   test/ruby_source_test.rb: 0.0
   test/ruby_spec_test.rb: 0.0
   test/ruby_warnings_test.rb: 0.1
@@ -578,7 +576,6 @@ arm64-darwin:
   test/ruby_archive_pruning_test.rb: 0.0
   test/ruby_archive_test.rb: 0.0
   test/ruby_header_test.rb: 0.0
-  test/ruby_snapshot_test.rb: 0.0
   test/ruby_source_test.rb: 0.0
   test/ruby_spec_test.rb: 0.0
   test/ruby_warnings_test.rb: 0.0
@@ -789,7 +786,6 @@ x64-mingw-ucrt:
   test/ruby_archive_pruning_test.rb: 0.1
   test/ruby_archive_test.rb: 0.0
   test/ruby_header_test.rb: 0.1
-  test/ruby_snapshot_test.rb: 0.0
   test/ruby_source_test.rb: 0.0
   test/ruby_spec_test.rb: 0.0
   test/ruby_warnings_test.rb: 0.0
@@ -1000,7 +996,6 @@ x86_64-linux:
   test/ruby_archive_pruning_test.rb: 0.0
   test/ruby_archive_test.rb: 0.0
   test/ruby_header_test.rb: 0.0
-  test/ruby_snapshot_test.rb: 0.0
   test/ruby_source_test.rb: 0.0
   test/ruby_spec_test.rb: 0.0
   test/ruby_warnings_test.rb: 0.0

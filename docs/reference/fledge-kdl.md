@@ -323,7 +323,7 @@ How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp1
 
 ### copyleft-runtime
 
-`#true` builds every app for Windows, on every platform of it, on that platform's copyleft runtime; `#false`, the default, on its default runtime. Fledge has no copyleft runtime for Windows on ARM64, so fledge refuses to build a project that sets `#true` there. See [Copyleft runtimes](#copyleft-runtimes).
+`#true` builds every app for Windows, on every platform of it, on that platform's copyleft runtime; `#false`, the default, on its default runtime. See [Copyleft runtimes](#copyleft-runtimes).
 
 ### msix
 
@@ -365,7 +365,7 @@ These platforms have one, which contains these copyleft components:
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
 | Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only | yes |
-| Windows on x64 | NSIS | builds and runs an app's setup program | Zlib, bzip2-1.0.6, and CPL-1.0 | yes |
+| Windows, on x64 and ARM64 | NSIS | builds and runs an app's setup program | Zlib, bzip2-1.0.6, and CPL-1.0 | yes |
 
 On Windows, the two runtimes contain the same components, so opting in changes neither what your app can do nor what its licenses ask of you.
 

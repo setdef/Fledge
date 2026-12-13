@@ -14,13 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- On x64 Windows, the class `AbstractMethodError` ([225a6e747a](https://github.com/ruby/ruby/commit/225a6e747a)), which v0.23.0's ruby lacked, so a program that uses it doesn't raise a `NameError`.
-- On x64 Windows, a [copyleft runtime](docs/reference/fledge-kdl.md#copyleft-runtimes), on Outfit's opt-in ruby, for a project that sets `copyleft-runtime #true` in `windows`. It contains the same components as the default runtime.
+- On Windows, the class `AbstractMethodError` ([225a6e747a](https://github.com/ruby/ruby/commit/225a6e747a)), which v0.23.0's ruby lacked, so a program that uses it doesn't raise a `NameError`.
+- On Windows, a [copyleft runtime](docs/reference/fledge-kdl.md#copyleft-runtimes), on Outfit's opt-in ruby, for a project that sets `copyleft-runtime #true` in `windows`. It contains the same components as the default runtime.
 
 ### Changed
 
 - On Windows, the DLLs that gems' extensions import, such as `libz-1.dll` and those `visual-c-runtime local` copies, are in the app's `ruby\bin`, beside Ruby's DLL, in place of `ruby\bin\ruby_builtin_dlls`.
-- **Breaking:** an app built for x64 Windows contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Its CA certificates are the Common CA Database's, under CDLA-Permissive-2.0, in place of curl's extract of Mozilla's, under MPL-2.0. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby.
+- **Breaking:** an app built for Windows contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Its CA certificates are the Common CA Database's, under CDLA-Permissive-2.0, in place of curl's extract of Mozilla's, under MPL-2.0. On ARM64, the ruby contains LLVM's C++ runtime, `libc++.dll` and `libunwind.dll`, in `ruby\bin`, so a precompiled gem that needs it runs on any computer. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby.
 
 ### Fixed
 
@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- On x64 Windows, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.23.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
+- On Windows, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.23.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
 
 ### Removed
 

@@ -10,7 +10,7 @@ require_relative "../tasks/runtime_builder"
 # (RuntimeBuilder::Outfit), which take Outfit's ruby whole.
 class RuntimeBuilderOutfitTest < Minitest::Test
   def test_each_platform_with_a_copyleft_runtime_takes_outfits_default_ruby_and_for_that_runtime_the_opt_in_one
-    { "x86_64-linux" => RuntimeBuilder::OutfitLinux, "aarch64-linux" => RuntimeBuilder::OutfitLinux, "x64-mingw-ucrt" => RuntimeBuilder::Windows }.each do |name, recipe|
+    { "x86_64-linux" => RuntimeBuilder::OutfitLinux, "aarch64-linux" => RuntimeBuilder::OutfitLinux, "x64-mingw-ucrt" => RuntimeBuilder::Windows, "aarch64-mingw-ucrt" => RuntimeBuilder::Windows }.each do |name, recipe|
       pins = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")).dig("outfit", "platforms", name)
       platform = Fledge::Platform.find(name)
 
@@ -18,10 +18,6 @@ class RuntimeBuilderOutfitTest < Minitest::Test
       assert_equal pins.fetch("optin"), RuntimeBuilder.new(platform:, copyleft: true).outfit_pin, name
       assert_equal recipe, RuntimeBuilder.new(platform:).__send__(:recipe_class), name
     end
-  end
-
-  def test_arm64_windows_builds_its_own_ruby
-    assert_nil RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt")).outfit_pin
   end
 
   # macOS takes Outfit's default ruby, with a launcher that loads its

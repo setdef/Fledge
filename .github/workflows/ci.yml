@@ -32,8 +32,7 @@
 # leg and the run, and GitHub cancels the other legs at once. A leg that
 # needs what another builds, such as a macOS or Windows leg the Android
 # runtime for its Android project, waits for the artifact
-# (.github/actions/from-leg); each leg builds its own runtime, and ARM64
-# Windows' Ruby compiles only on ARM64 Windows. Each leg runs its tests,
+# (.github/actions/from-leg); each leg builds its own runtime. Each leg runs its tests,
 # and builds its apps, in one process per CPU (tasks/parallel_runs.rb).
 #
 # The macOS leg names macos-26, never macos-latest, which moves: the
@@ -239,12 +238,12 @@ jobs:
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
-          # Windows 11 on ARM64, which builds its own runtime, Ruby compiled
-          # from source in MSYS2's CLANGARM64 environment, which
-          # runtime/sources.yml pins, on RubyInstaller's ARM64 Ruby. It lists no my_cool_app among its apps, which its tests
-          # and parity check build themselves; no
-          # rust_lengths, for want of Rust's aarch64-pc-windows-gnullvm
-          # target; no cpp_extension, which no test has built there (#377); and no macos_iconv, which is the Mac's.
+          # Windows 11 on ARM64, which builds its own runtimes as x64 Windows
+          # does, on RubyInstaller's ARM64 Ruby. It lists no my_cool_app
+          # among its apps, which its tests and parity check build
+          # themselves; no rust_lengths, for want of Rust's
+          # aarch64-pc-windows-gnullvm target; and no macos_iconv, which is
+          # the Mac's.
           - leg: windows-arm64
             name: ARM64 Windows
             os: windows-11-arm
@@ -483,9 +482,8 @@ jobs:
       # image, with its compiler, linker, and patchelf, so that what the
       # builder compiles needs no newer glibc than the image's 2.28; on
       # macOS with the pinned Xcode; on Windows with the llvm-mingw
-      # runtime/sources.yml pins, and on ARM64 the MSYS2 it pins too, which
-      # the builder unpacks. On glibc Linux and x64 Windows, the platform's
-      # copyleft runtime (ADR 111) after it (RuntimeBuilder.released).
+      # runtime/sources.yml pins, which the builder unpacks. On glibc Linux
+      # and Windows, the platform's copyleft runtime (ADR 111) after it (RuntimeBuilder.released).
       - name: Build the ${{ matrix.platform }} runtime
         if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
         run: |
@@ -496,7 +494,7 @@ jobs:
               .github/scripts/glibc-runtime.sh "$PLATFORM"
               .github/scripts/glibc-runtime.sh "$PLATFORM" copyleft
               ;;
-            x64-mingw-ucrt)
+            *-mingw-ucrt)
               ruby tasks/runtime_builder.rb "$PLATFORM"
               ruby tasks/runtime_builder.rb "$PLATFORM" copyleft
               ;;
@@ -668,11 +666,11 @@ jobs:
         run: bundle exec rake parity
 
       # The same check of apps built on this platform's copyleft runtime
-      # (ADR 111), which CI builds on each glibc Linux platform and on x64
+      # (ADR 111), which CI builds on each glibc Linux platform and on each
       # Windows, and gives the run beside its default runtime. Its reference
       # is Outfit's opt-in ruby, which that runtime came from. An unjustified difference fails the leg.
       - name: Check parity with ruby main.rb and bundle exec on the copyleft runtime (${{ matrix.platform }})
-        if: (matrix.system == 'Linux' || matrix.leg == 'windows-x64') && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
+        if: (matrix.system == 'Linux' || matrix.system == 'Windows') && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
         timeout-minutes: 10
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}

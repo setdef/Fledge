@@ -154,25 +154,18 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## Windows on ARM64 (aarch64-mingw-ucrt)
 
+The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
+
 | Component | Version | License | How it ships |
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and ruby/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/aarch64-mingw-ucrt/digest/blake3.so |
-| libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1 | 3.8.3 | `MIT` | a shared library in ruby/bin/, for gems compiled against MSYS2's libffi |
-| libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into ruby/lib/ruby/4.1.0+8/aarch64-mingw-ucrt/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against |
 | LLVM's compiler-rt builtins, linked into the launcher and the runtime's ruby.exe by llvm-mingw | 20261202 | `Apache-2.0 WITH LLVM-exception` | compiled into launcher.exe, launcherw.exe, and ruby/bin/ruby.exe and rubyw.exe |
 | llvm-readobj, which fledge build runs to read the DLLs an app's compiled gems import | 23.1.7 | `Apache-2.0 WITH LLVM-exception` | tools/llvm-readobj.exe, which fledge build runs on the app's gems, and never in its folder or archive |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | ruby/lib/ruby/4.1.0+8/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another |
 | NSIS's source code, as its authors released it | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | notices/sources/nsis/, in every app |
 | NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program | 3.13 | `Zlib AND bzip2-1.0.6 AND CPL-1.0` | tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools |
-| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into ruby/lib/ruby/4.1.0+8/aarch64-mingw-ucrt/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for fledge build to compile gems against |
 | rcedit, which fledge build runs to write an app's version information and icon into its program | 2.0.0 | `MIT` | tools/rcedit.exe, which fledge build runs on the app's program, and in its folder and archive only when fledge.kdl sets build-tools |
-| Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL) | 4.1.0-preview2 | `GPL-1.0-or-later OR Artistic-1.0-Perl` | compiled into Ruby's DLL in ruby/bin/ |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 | The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL | 14.0.0 | `LicenseRef-MinGW-w64-runtime` | compiled into launcher.exe, launcherw.exe, ruby/bin/ruby.exe and rubyw.exe, and every DLL and extension in ruby/ |
-| zlib (libz-1.dll), from MSYS2's zlib 1.4-3 | 1.4 | `Zlib` | a shared library in ruby/bin/, for gems compiled against MSYS2's zlib |
-| zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into ruby/lib/ruby/4.1.0+8/aarch64-mingw-ucrt/zlib.so |
 | zlib, linked into llvm-readobj | 1.3.2 | `Zlib` | linked into tools/llvm-readobj.exe |
 | Zstandard (libzstd), linked into llvm-readobj | 1.5.7 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/llvm-readobj.exe |
 

@@ -124,16 +124,13 @@ class RuntimeBuilder
   end
 
   # A builder of each runtime a release publishes for the platform named
-  # +name+: its default runtime, and on a platform of COPYLEFT_SYSTEMS that
-  # takes Outfit's rubies its copyleft runtime too, which travels in the
-  # same artifact of a CI run, since one file pins the inputs of both. A
-  # Windows platform whose Ruby Fledge builds has none, since its build
-  # would compile that Ruby twice (#270).
+  # +name+: its default runtime, and on a platform of COPYLEFT_SYSTEMS its
+  # copyleft runtime too, which travels in the same artifact of a CI run,
+  # since one file pins the inputs of both.
   def self.released(name)
     platform = platform(name)
-    default = new(platform:)
-    copyleft = platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os) && default.outfit_pin
-    [default, *(new(platform:, copyleft: true) if copyleft)]
+    copyleft = platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os)
+    [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
   end
 
   # Whether this builder builds its platform's copyleft runtime.

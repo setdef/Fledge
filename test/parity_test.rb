@@ -533,8 +533,8 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # Where the desktop's Ruby is the one the phone is built from, as on
-  # ARM64 Windows, the reference is the runtime's, as for a desktop app.
+  # Where the desktop's Ruby is the one the phone is built from, the
+  # reference is the runtime's, as for a desktop app.
   def test_the_reference_of_a_phone_on_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
     platform = Fledge::Platform.find("aarch64-mingw-ucrt")
     Dir.mktmpdir do |dir|
@@ -543,8 +543,7 @@ class ParityTest < Minitest::Test
       archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
       FileUtils.mkdir_p(File.dirname(archive))
       system("tar", "-czf", File.basename(archive), "-C", dir, "root", chdir: File.dirname(archive), exception: true)
-      parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new,
-        archive: File.join(dir, "no-such-archive.tar.gz"))
+      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new, builder: fledge_built(platform))
 
       assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby")))
     end
@@ -576,10 +575,16 @@ class ParityTest < Minitest::Test
         system("tar", "-czf", File.basename(archive), "-C", File.join(dir, kind), "root", chdir: File.dirname(archive), exception: true)
       end
       FileUtils.rm(File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform)))
-      parity = Parity.new(platform:, copyleft: true, work: File.join(dir, "work"), runtimes: File.join(dir, "runtimes"), out: StringIO.new)
+      parity = Parity.new(platform:, copyleft: true, work: File.join(dir, "work"), runtimes: File.join(dir, "runtimes"), out: StringIO.new,
+        builder: fledge_built(platform))
 
       assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby")))
     end
+  end
+
+  # A builder of +platform+'s runtime whose pins name no ruby of Outfit's.
+  private def fledge_built(platform)
+    RuntimeBuilder.new(platform:).tap { |builder| builder.define_singleton_method(:outfit_pin) { nil } }
   end
 
   # The fixtures ask for no copyleft runtime, so a check of apps built on

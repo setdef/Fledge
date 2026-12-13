@@ -54,7 +54,7 @@ class WorkflowParityTest < Minitest::Test
     chosen = copyleft_step.fetch("if")[/\A\((.+?)\) && /, 1].split(" || ").map { |term| term.match(/\Amatrix\.(\w+) == '([^']+)'\z/).captures }
     checked = legs.select { |leg| chosen.any? { |key, value| leg.fetch(key) == value } }
 
-    assert_equal %w[x86_64-linux aarch64-linux x64-mingw-ucrt], built.map { |leg| leg.fetch("platform") }
+    assert_equal %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt], built.map { |leg| leg.fetch("platform") }
     assert_equal built, checked
   end
 

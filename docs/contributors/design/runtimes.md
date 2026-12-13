@@ -36,7 +36,7 @@ A platform whose Ruby pin says `build: outfit` takes Outfit's ruby (ADR 110), fr
 
 An object the recipes share unpacks the ruby, since they share nothing else: a Unix recipe compiles with the system's compiler and asks the ruby it unpacked for its library's name, and the Windows one cross-compiles with llvm-mingw and runs no file of the ruby. A Windows recipe that inherited from `RuntimeBuilder::Outfit` would inherit methods it can't use.
 
-ARM64 Windows' runtime build compiles a Ruby from source in MSYS2 (`RuntimeBuilder::WindowsRuby`), with `ruby-build`'s pins in `sources.yml`. Each platform's `build:` in `sources.yml` tells the license audit which build's components to expect.
+Each platform's `build:` in `sources.yml` tells the license audit which build's components to expect.
 
 The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive. A build that compiles its Ruby also prunes what no Ruby code reads, and gems' build leftovers, while keeping every default and bundled gem (`::Pruning`).
 
@@ -44,7 +44,7 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle.
 
-CI builds the copyleft runtime of each glibc Linux platform and of x64 Windows right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). CI builds none for ARM64 Windows, since its build would compile a second Ruby with the same inputs as the default's. Each of those legs runs the parity check on both runtimes ([Parity](parity.md)).
+CI builds the copyleft runtime of each glibc Linux and Windows platform right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). Each of those legs runs the parity check on both runtimes ([Parity](parity.md)).
 
 ## Where AppImage's runtime comes from
 
@@ -76,13 +76,13 @@ A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's 
 
 | Task | What it does |
 | - | - |
-| `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `x64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
+| `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
 | `rake runtime[PLATFORM,copyleft]` | builds PLATFORM's copyleft runtime into `tmp/runtime`, for a Linux or Windows platform |
 | `rake runtime:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
 
 ## Traps
 
-- **A runtime builds only on the platform it is for,** except Android's, and a Windows runtime on Outfit's ruby, which builds on any computer llvm-mingw has a release for, since its build runs nothing of Windows'. CI builds each Windows runtime on its own Windows leg all the same, where the tests of its apps run.
+- **A runtime builds only on the platform it is for,** except Android's, and a Windows runtime, which builds on any computer llvm-mingw has a release for that also has zstd or 7-Zip's `7zz`, since its build runs nothing of Windows'. CI builds each Windows runtime on its own Windows leg all the same, where the tests of its apps run.
 - **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
 - **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `FLEDGE_COMMIT` (`LicenseAudit.commit`).
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.

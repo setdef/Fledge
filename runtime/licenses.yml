@@ -812,7 +812,7 @@ components:
     download: https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/main.c
     notice: ruby
     ships: bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
     ruby_build: outfit
     files: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
     binaries: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]

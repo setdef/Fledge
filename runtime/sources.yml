@@ -6,19 +6,12 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# Every target's Ruby but the desktop ones' on macOS, glibc Linux, and x64
-# Windows is Fledge's build of one release of Ruby 4.1: its newest preview or
+# The phones' Ruby is Fledge's build of one release of Ruby 4.1: its newest preview or
 # release candidate until Ruby 4.1.0, and then that release and each
 # patch of it. ruby, musl-ruby, mobile, and ruby-build pin it alike, and
 # the pin watch moves them together (runtime/upstreams.yml, ruby).
 #
-# ARM64 Windows: Fledge's own build of Ruby (build: fledge), from
-# ruby-build's Ruby pin and musl-ruby's libraries, which the runtime's
-# own build compiles from the msys2 pins below
-# (RuntimeBuilder::WindowsRuby), on an ARM64 Windows computer, in MSYS2's
-# CLANGARM64 environment.
-#
-# macOS, glibc Linux, and x64 Windows: Outfit's ruby (build: outfit; ADR
+# Every desktop platform's is Outfit's ruby (build: outfit; ADR
 # 110), from the release in the outfit pin below, which the runtime takes
 # whole, Outfit's default ruby in the default runtime and, on Linux and
 # Windows, its opt-in ruby in the copyleft runtime
@@ -46,7 +39,7 @@ ruby:
     x64-mingw-ucrt:
       build: outfit
     aarch64-mingw-ucrt:
-      build: fledge
+      build: outfit
 
 # Outfit's rubies (ADR 110), from one release of outfit-rb/builds-dev,
 # for each platform whose ruby pin says build: outfit: default, the ruby
@@ -126,6 +119,25 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows_optin.spdx.json
           sha256: 30407f0dbbead56f2d3dbe4111629e1c72b911ca0b1b1184ec804ed0d393a7fc
+    aarch64-mingw-ucrt:
+      default:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows.tar.gz
+        sha256: cc787f226ac59faa2e03a150c7b5d5ff3267d02d5786f9ca1d01a5789df67dba
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows.notices.txt
+          sha256: 9ac9ccc59078acbe7a858e1c0c577548767fd84a3ff7ae629b57694a46b0a46d
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows.spdx.json
+          sha256: a05b3606fead17aac368439425be46d4ef0c2e9682dabe311c8deb026e2c0ea0
+      optin:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows_optin.tar.gz
+        sha256: 09b1a634646e21242d3a87a13dfe512dcd7aaf2431770e916dfb855e0acae505
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows_optin.notices.txt
+          sha256: 9ac9ccc59078acbe7a858e1c0c577548767fd84a3ff7ae629b57694a46b0a46d
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows_optin.spdx.json
+          sha256: 681f93542dee73053290151337b98e819c9e5e77c63ead160b5d52219ff68186
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
@@ -139,8 +151,7 @@ outfit:
 # everything else here, which MSYS2's rolling gcc on a Windows runner
 # could not be. The SHA-256s are those GitHub records for each asset; the
 # Windows launcher spike verified the x86_64-linux one. A Windows runtime
-# on Outfit's ruby builds on each of these hosts, and one whose Ruby MSYS2
-# compiles (msys2, below) on Windows itself.
+# builds on each of these hosts.
 llvm-mingw:
   version: "20261202"
   hosts:

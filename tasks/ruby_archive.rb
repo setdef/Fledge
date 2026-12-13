@@ -193,7 +193,7 @@ class RubyArchive
   end
 
   private def build(prefix)
-    xcrypt = linux? ? RuntimeBuilder::Linux.build_libxcrypt(@builder, build_dir) : nil
+    xcrypt = linux? ? RuntimeBuilder::Libxcrypt.build(@builder, build_dir) : nil
     ruby_build(xcrypt).call(prefix)
     install_libcrypt(xcrypt, prefix) if xcrypt
     relocate(prefix, xcrypt)
@@ -280,7 +280,7 @@ class RubyArchive
     raise "#{ruby} has a RUNPATH, which LD_LIBRARY_PATH overrides" if dynamic.include?("(RUNPATH)")
     raise "#{ruby} has no RPATH of $ORIGIN/../lib" unless dynamic.include?("Library rpath: [$ORIGIN/../lib]")
 
-    foreign = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten.grep_v(RuntimeBuilder::Linux::ALLOWED)
+    foreign = dynamic.scan(/\(NEEDED\)\s+Shared library: \[([^\]]+)\]/).flatten.grep_v(RuntimeBuilder::Libxcrypt::ALLOWED)
     raise "#{ruby} needs libraries the archive does not hold: #{foreign.join(', ')}" unless foreign.empty?
   end
 

@@ -132,12 +132,12 @@ class LicenseAudit
         lib/libcrypt.so.2 in Fledge's #{@platform} runtime is libxcrypt
         #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
         from #{pin.fetch('url')}) by tasks/runtime_builder.rb
-        (RuntimeBuilder::Linux#build_libxcrypt) at Fledge commit #{commit}, on
+        (RuntimeBuilder::Libxcrypt.build) at Fledge commit #{commit}, on
         Ubuntu 24.04 with its gcc:
 
           tar -xJf #{tarball}
           cd #{File.basename(tarball, '.tar.xz')}
-          ./configure --prefix=PREFIX #{RuntimeBuilder::Linux::LIBXCRYPT_CONFIGURE.join(' ')}
+          ./configure --prefix=PREFIX #{RuntimeBuilder::Libxcrypt::CONFIGURE.join(' ')}
           make
           make install
           strip --strip-unneeded PREFIX/lib/libcrypt.so.2

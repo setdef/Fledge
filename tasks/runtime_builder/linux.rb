@@ -5,9 +5,9 @@
 # SPDX-License-Identifier: MIT
 #++
 
-require "etc"
 require "fileutils"
 require_relative "glibc_runtime"
+require_relative "libxcrypt"
 require_relative "linked_ruby"
 
 class RuntimeBuilder
@@ -15,40 +15,19 @@ class RuntimeBuilder
   # libgcc's unwinder statically, and link libxcrypt dynamically from
   # the runtime's lib/ (see runtime/launcher/unix.c).
   class Linux < LinkedRuby
-    # libxcrypt's configure options: those of rv-ruby's
-    # rv-portable-libxcrypt formula, shared instead of static, and with
-    # libxcrypt's own --disable-werror, which drops only the -Werror its
-    # configure adds and keeps every warning it enables. libxcrypt 4.5.2
-    # does not build otherwise where GCC defaults to C23 (GCC 15) and
-    # glibc's strchr keeps its argument's const (glibc 2.43): its
-    # crypt-sm3-yescrypt.c and crypt-gost-yescrypt.c assign that result
-    # to a char *, which libxcrypt fixed after 4.5.2, in commit
-    # 174c24d6e8. The LGPL source bundle
-    # (tasks/license_audit/source_bundle.rb) prints these options as the
-    # way the runtime's copy was built.
-    LIBXCRYPT_CONFIGURE = %w[
-      --enable-shared
-      --disable-static
-      --disable-obsolete-api
-      --disable-xcrypt-compat-files
-      --disable-failure-tokens
-      --disable-valgrind
-      --disable-werror
-    ].freeze
-
     # The libxcrypt that the launcher and bin/ruby load from the
     # runtime's lib/.
-    LIBCRYPT = /\Alibcrypt\.so\.\d+\z/
+    LIBCRYPT = Libxcrypt::LIBRARY
 
     # The shared libraries the launcher may need: glibc's, and the
     # runtime's libxcrypt.
-    ALLOWED = Regexp.union(GlibcRuntime::SYSTEM, LIBCRYPT)
+    ALLOWED = Libxcrypt::ALLOWED
 
     # Compiles +sources+ with libruby into the program +output+, which
     # finds the runtime's libcrypt through the RPATH +rpath+: $ORIGIN/lib
     # for the launcher at the runtime's top, $ORIGIN/../lib for bin/ruby.
     def compile(output, sources, rpath)
-      xcrypt = (@xcrypt ||= @built ? @built.xcrypt : Linux.build_libxcrypt(@builder, @build_dir))
+      xcrypt = (@xcrypt ||= @built ? @built.xcrypt : Libxcrypt.build(@builder, @build_dir))
       cc = ENV.fetch("CC", "cc")
       analyze_with_gcc(cc, sources)
       static = File.join(@prefix, "lib", "libruby-static.a")
@@ -75,25 +54,6 @@ class RuntimeBuilder
         @builder.run("patchelf", "--remove-rpath", extension) unless @builder.capture("patchelf", "--print-rpath", extension).strip.empty?
       end
       GlibcRuntime.new(@builder).finish(stage)
-    end
-
-    # Builds libxcrypt from its pin, shared, with LIBXCRYPT_CONFIGURE,
-    # into a prefix in +build_dir+, and returns the prefix. RubyArchive
-    # builds the same library for the Ruby it publishes.
-    def self.build_libxcrypt(builder, build_dir)
-      pin = builder.sources.fetch("libxcrypt")
-      tarball = builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
-      source = File.join(build_dir, "libxcrypt")
-      prefix = File.join(build_dir, "libxcrypt-prefix")
-      FileUtils.mkdir_p(source)
-      # The build owns what it unpacks, whoever owned it in the archive:
-      # as root in a container, tar otherwise keeps the archive's owners,
-      # which a user namespace cannot map.
-      builder.run("tar", "-xJf", tarball, "-C", source, "--strip-components=1", "--no-same-owner")
-      builder.run("./configure", "--prefix=#{prefix}", *LIBXCRYPT_CONFIGURE, chdir: source)
-      builder.run("make", "-j#{Etc.nprocessors}", chdir: source)
-      builder.run("make", "install", chdir: source)
-      prefix
     end
 
     private def copy_libcrypt(xcrypt, lib)

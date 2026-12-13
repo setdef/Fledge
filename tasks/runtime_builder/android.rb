@@ -382,9 +382,9 @@ class RuntimeBuilder
     # with the pinned
     # Gradle, its project files and caches kept out of the repository,
     # and tried a second time when a repository answered 404 for a file
-    # Maven Central holds (MobileParity::Android.gradle_with_a_second_try).
+    # Maven Central holds (GradleBuild.with_a_second_try).
     private def pack_aar(libraries, aar)
-      require_relative "../mobile_parity"
+      require_relative "../gradle_build"
       require_relative "../gradle_dependencies"
       jni = File.join(@build_dir, "jniLibs")
       libraries.each do |target, files|
@@ -395,7 +395,7 @@ class RuntimeBuilder
       log = File.join(out, "gradle.log")
       FileUtils.mkdir_p(out)
       File.write(log, "")
-      packed = MobileParity::Android.gradle_with_a_second_try(log, step: "Gradle assembleRelease of the AAR project") do
+      packed = GradleBuild.with_a_second_try(log, step: "Gradle assembleRelease of the AAR project") do
         @builder.run(gradle, "--no-daemon", "--info", *GradleDependencies.offline_arguments, "--project-dir", File.join(MOBILE, "android"), "--project-cache-dir",
           File.join(out, "cache"), "assembleRelease", "-Pfledge.jniLibs=#{jni}", "-Pfledge.buildDir=#{File.join(out, 'build')}",
           "-Pfledge.agp=#{pin('agp')}", out: [log, "a"], err: %i[child out])
@@ -403,7 +403,7 @@ class RuntimeBuilder
       rescue RuntimeError
         false
       end
-      raise "Gradle did not pack the AAR (#{log}):\n#{MobileParity::Android.gradle_failure(File.read(log))}" unless packed
+      raise "Gradle did not pack the AAR (#{log}):\n#{GradleBuild.failure(File.read(log))}" unless packed
 
       built = Dir.glob(File.join(out, "build", "outputs", "aar", "*-release.aar"))
       raise "Gradle built no single AAR: #{built}" unless built.size == 1

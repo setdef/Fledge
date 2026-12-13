@@ -2,7 +2,7 @@
 
 require "fileutils"
 require "open3"
-require_relative "../gradle_dependencies"
+require_relative "../gradle_build"
 
 class MobileParity
   # The check on an Android emulator: each app's Gradle project, as fledge
@@ -52,14 +52,14 @@ class MobileParity
     # each debug APK, and each release bundle's APK set, in APKS. Gradle
     # logs at --info into +work+, a log for each app that CI keeps when
     # the job fails, since only that level shows what each repository
-    # answered (#gradle_failure).
+    # answered (GradleBuild.failure).
     def self.build(runtimes:, work: File.join(ROOT, "tmp", "mobile-parity", "android"), out: $stdout)
       FileUtils.rm_rf(work)
       FileUtils.mkdir_p(APKS)
       MobileParity.projects("android", runtimes:, out: File.join(work, "projects")).each do |app, project|
         log = File.join(work, "gradle-#{app.identifier}.log")
-        succeeded = gradle(project, "assembleDebug", "assembleRelease", "bundleDebug", "bundleRelease", log:)
-        raise "Gradle did not build #{app.name} (#{log}):\n#{gradle_failure(File.read(log))}" unless succeeded
+        succeeded = GradleBuild.build(project, "assembleDebug", "assembleRelease", "bundleDebug", "bundleRelease", log:)
+        raise "Gradle did not build #{app.name} (#{log}):\n#{GradleBuild.failure(File.read(log))}" unless succeeded
 
         debug, release, bundle = built(app, project)
         [debug, release].each { |apk| check(apk, out) }
@@ -68,46 +68,6 @@ class MobileParity
         out.puts "Built #{app.name}: #{File.basename(debug)}, #{File.basename(release)}, and #{File.basename(bundle)}"
       end
       true
-    end
-
-    # Builds +tasks+ in +project+ with the project's own Gradle wrapper,
-    # logging at --info to +log+, as #gradle_with_a_second_try runs it,
-    # and answers whether it succeeded. A build that failed has what
-    # went wrong printed to +out+ (#gradle_failure). The workflows' own
-    # Gradle steps run it through .github/scripts/gradle.rb, so that the
-    # one rule for a second try is held here.
-    def self.gradle(project, *tasks, log:, out: $stdout)
-      FileUtils.mkdir_p(File.dirname(log))
-      gradlew = File.join(project, Gem.win_platform? ? "gradlew.bat" : "gradlew")
-      GradleDependencies.verify(project)
-      succeeded = gradle_with_a_second_try(log, step: "Gradle #{tasks.join(' ')} of #{File.basename(project)}", out:) do
-        system(gradlew, "--no-daemon", "--info", *GradleDependencies.offline_arguments, "--project-dir", project, *tasks, out: [log, "a"], err: %i[child out])
-      end
-      out.puts gradle_failure(File.read(log)) unless succeeded
-      succeeded
-    end
-
-    # Runs the Gradle build the block runs, which appends its --info
-    # output to +log+ and answers whether it succeeded, and runs it once
-    # more when it failed and its log shows a repository answered 404
-    # ("Resource missing", as #gradle_failure reads it). Some CI runners
-    # were answered 404 for modules Maven Central holds, which Gradle
-    # reports at once and does not cache, so the second build, in the
-    # same Gradle home with what the first fetched, asks again and passes. Any
-    # other failure is final, and so is a second 404.
-    #
-    # A second try that passes leaves nothing else in a job's log, since
-    # the --info output goes to +log+, so one line goes to +out+ before
-    # the second try runs: the +step+, the status the first try failed
-    # with, and the line of the answer.
-    def self.gradle_with_a_second_try(log, step:, out: $stdout)
-      return true if yield
-
-      answer = File.read(log).lines(chomp: true).find { |line| line.start_with?("Resource missing. ") }
-      return false unless answer
-
-      out.puts "#{step}: the first try failed with a 404 (#{answer}); running it once more"
-      yield
     end
 
     # What Gradle built of +app+ in +project+: its debug APK, its unsigned
@@ -119,21 +79,6 @@ class MobileParity
         Dir.glob(File.join(outputs, pattern)).first or raise "Gradle built no #{pattern} of #{app.name}"
       end
       found.first(3)
-    end
-
-    # What Gradle's --info +log+ says of a build that failed: each answer
-    # a repository gave that was not the file, as Gradle logs it
-    # (ApacheCommonsHttpClient#processResponse, "Resource missing" for a
-    # 404, which alone Gradle reports as "Could not find", and "Failed to
-    # get resource" with any other status), then Gradle's own account of
-    # the failure, from "FAILURE:" to "BUILD FAILED".
-    def self.gradle_failure(log)
-      lines = log.lines(chomp: true)
-      answers = lines.grep(/\A(?:Resource missing\.|Failed to get resource:) /)
-      from = lines.index { |line| line.start_with?("FAILURE: ") }
-      to = lines.rindex { |line| line.start_with?("BUILD FAILED") }
-      failure = (from && to) ? lines[from..to] : lines.last(40)
-      [*answers, *failure].join("\n")
     end
 
     # What bundletool dump config prints for a bundle whose APKs store

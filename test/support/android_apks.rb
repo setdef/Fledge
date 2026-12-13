@@ -25,7 +25,7 @@ module AndroidAPKs
       project = MobileParity.projects("android", runtimes:, out: File.join(out, "dist"), apps: [app]).fetch(app)
       log = File.join(out, "gradle.log")
       built = system(File.join(project, "gradlew"), "--no-daemon", "--project-dir", project, "assembleDebug", out: log, err: %i[child out])
-      assert built, "Gradle built #{app.name}:\n#{MobileParity::Android.gradle_failure(File.read(log))}"
+      assert built, "Gradle built #{app.name}:\n#{GradleBuild.failure(File.read(log))}"
       apk = Dir.glob(File.join(project, "build", "outputs", "apk", "debug", "*-debug.apk")).first or flunk "Gradle built no debug APK"
       [apk, project]
     end

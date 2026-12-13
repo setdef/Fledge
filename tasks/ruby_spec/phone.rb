@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../gradle_build"
 require_relative "../mobile_parity"
 
 class RubySpec
@@ -318,10 +319,10 @@ class RubySpec
       gradlew = File.join(project, Gem.win_platform? ? "gradlew.bat" : "gradlew")
       log = File.join(@work, "gradle.log")
       GradleDependencies.verify(project)
-      built = MobileParity::Android.gradle_with_a_second_try(log, step: "Gradle assembleDebug of the ruby/spec app") do
+      built = GradleBuild.with_a_second_try(log, step: "Gradle assembleDebug of the ruby/spec app") do
         system(gradlew, "--no-daemon", "--info", *GradleDependencies.offline_arguments, "--project-dir", project, "assembleDebug", out: [log, "a"], err: %i[child out])
       end
-      raise "Gradle did not build the debug APK (#{log}):\n#{MobileParity::Android.gradle_failure(File.read(log))}" unless built
+      raise "Gradle did not build the debug APK (#{log}):\n#{GradleBuild.failure(File.read(log))}" unless built
 
       apk = Dir.glob(File.join(project, "build", "outputs", "apk", "debug", "*-debug.apk")).first or raise "Gradle built no debug APK"
       FileUtils.cp(apk, apk_path)

@@ -62,10 +62,9 @@
  * started the      app's bundle with documents, their paths follow ARGS, since
  * they      came in an Apple event rather than in argv
  *      (find_launch_documents, documents.c).
- *   5. Once Ruby has booted and before ENTRY runs, it names Ruby's own
- *      $LOAD_PATH by real paths on macOS (name_load_path_by_real_paths),
- *      fixes RubyGems' paths, and for an app with a Gemfile has Bundler
- *      set up the app's gems, as bundle exec would (setup_bundler).
+ *   5. Once Ruby has booted and before ENTRY runs, it fixes RubyGems'
+ *      paths, and for an app with a Gemfile has Bundler set up the app's
+ *      gems, as bundle exec would (setup_bundler).
  *   6. Then it puts the variables of step 2 back, so ENV and the app's
  *      child processes see what they would see without Fledge: as they
  *      were (restore_environment), or for an app with a Gemfile beneath
@@ -278,43 +277,6 @@ pin_rubygems(void)
     if (state != 0) fail("could not start RubyGems");
 }
 
-#ifdef __APPLE__
-/*
- * Names each of Ruby's own entries of $LOAD_PATH by its real path. In a
- * macOS .app this program is Contents/MacOS/NAME, and lib beside it a
- * link to Contents/Resources/lib (Fledge::MacBundle). ruby_init_loadpath
- * takes the prefix from this program's real path (ruby.c lines 640 to
- * 767 at Ruby 4.1.0-preview1), so it names the standard library through
- * the link, while require loads each file by the real path of its
- * folder (load.c line 99), so __FILE__, $LOADED_FEATURES, and RbConfig
- * name Contents/Resources: under ruby main.rb they all name one folder.
- * Each entry keeps Ruby's mark, @gem_prelude_index, which RubyGems reads
- * to put a gem's paths before Ruby's own, as ruby.c keeps it when it
- * replaces an entry itself (lines 2553 to 2568). An entry that does not
- * exist, such as a site_ruby folder, takes the real path of the nearest
- * folder above it that does. Outside a bundle ROOT is real and lib a
- * real folder, so nothing changes.
- */
-static void
-name_load_path_by_real_paths(void)
-{
-    int state = 0;
-
-    ruby_api.eval_string_protect(
-        "$LOAD_PATH.map! do |path|\n"
-        "  next path unless path.instance_variable_defined?(:@gem_prelude_index)\n"
-        "  found = path\n"
-        "  found = File.dirname(found) until File.exist?(found) || File.dirname(found) == found\n"
-        "  real = (File.realpath(found) + path[found.size..]).force_encoding(path.encoding)\n"
-        "  next path if real == path\n"
-        "  real.instance_variable_set(:@gem_prelude_index, real)\n"
-        "  real.freeze\n"
-        "end",
-        &state);
-    if (state != 0) fail("could not start this app");
-}
-#endif
-
 /* The folder this program lives in, what its fledge.cfg says, and the
  * app folder beside it, ROOT/app, as it really is (find_app_folder). */
 static char root[PATH_MAX];
@@ -510,10 +472,9 @@ static int ruby_argc;
  * SPDX-SnippetComment: rb_main, adapted from Ruby's main.c (lines 37 to
  *   43) at Ruby v4.1.0-preview1 (2d08b5f42f), as Lota's launcher spike
  *   first did (setdef/lota, ADR 002), with RUBY_INIT_STACK spelled out
- *   through a function pointer, and name_load_path_by_real_paths on
- *   macOS, pin_rubygems, put_ruby_on_path, setup_bundler,
- *   bundle_environment, and restore_environment between ruby_options and
- *   ruby_run_node.
+ *   through a function pointer, and pin_rubygems, put_ruby_on_path,
+ *   setup_bundler, bundle_environment, and restore_environment between
+ *   ruby_options and ruby_run_node.
  */
 static int __attribute__((noinline))
 run_ruby(int argc, char **argv)
@@ -524,9 +485,6 @@ run_ruby(int argc, char **argv)
     ruby_api.init();
     void *node = ruby_api.options(argc, argv);
     if (ruby_api.executable_node(node, NULL)) {
-#ifdef __APPLE__
-        name_load_path_by_real_paths();
-#endif
         pin_rubygems();
         put_ruby_on_path();
         if (app_config.gemfile != NULL) {

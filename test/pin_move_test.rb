@@ -833,11 +833,27 @@ class PinMoveTest < Minitest::Test
     file = lambda do |indent, name, sha256|
       ["url: #{OUTFIT}/v#{release}/ruby-#{ruby}.#{name}", "sha256: #{sha256}"].map { |line| "#{' ' * indent}#{line}\n" }.join
     end
-    <<~YAML + outfit_platforms(file)
+    <<~YAML + outfit_platforms(file) + outfit_source
       # Outfit's rubies.
       outfit:
         version: #{release}
         platforms:
+    YAML
+  end
+
+  OUTFIT_OLD_REVISION = "aaaaaaaaaa"
+  OUTFIT_NEW_REVISION = "bbbbbbbbbb"
+  RUBY_ARCHIVES = "https://github.com/ruby/ruby/archive"
+
+  # The pin of the source of the Ruby the release holds, which a move of
+  # outfit moves with it.
+  def outfit_source(release: "0.1.0")
+    <<~YAML
+      outfit-ruby-source:
+        version: #{release}
+        revision: #{OUTFIT_OLD_REVISION}
+        url: #{RUBY_ARCHIVES}/#{OUTFIT_OLD_REVISION}.tar.gz
+        sha256: #{'d5' * 32}
     YAML
   end
 
@@ -868,11 +884,29 @@ class PinMoveTest < Minitest::Test
     { "#{OUTFIT}/v#{release}/SHA256SUMS" => "#{listed.join}#{'9a' * 32}  ruby-#{ruby}.ios.tar.gz\n" }
   end
 
+  # An SBOM of Outfit's release +release+, as the release's files list one,
+  # whose package for Ruby is of +revision+.
+  def outfit_sbom(revision, ruby: "4.1.0-dev")
+    JSON.generate("packages" => [
+      { "name" => "ruby-x86_64_linux", "versionInfo" => "c0ffee" },
+      { "name" => "Ruby, with the third-party code its LEGAL lists (Onigmo, and others)", "versionInfo" => "#{ruby} (#{revision})" },
+      { "name" => "OpenSSL, compiled into Ruby's openssl extension", "versionInfo" => "3.5.10" },
+    ])
+  end
+
+  # What upstream answers for a move of outfit to +release+, which was
+  # built from +revision+ of Ruby: its SHA256SUMS, its SBOM, and the
+  # SHA-256 of that revision's archive.
+  def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:))
+    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:))
+    Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32)
+  end
+
   # Moves outfit from 0.1.0 to +to+ in a checkout of outfit_sources, and
   # yields the move and the checkout's root.
-  def move_outfit(to = "0.1.1", sums: outfit_sums(to), changelog: CHANGELOG)
+  def move_outfit(to = "0.1.1", ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(to, ruby:), changelog: CHANGELOG)
     checkout("runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => changelog) do |root|
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(sums))
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers(to, ruby:, revision:, sums:))
       move.call(finding("outfit", "0.1.0", to))
       yield move, root
     end
@@ -896,7 +930,7 @@ class PinMoveTest < Minitest::Test
   # release of a new Ruby has new names; a move cannot write them by
   # replacing the old release's version in the old name.
   def test_outfit_moves_to_the_names_of_the_ruby_the_new_release_holds
-    move_outfit("0.2.0", sums: outfit_sums("0.2.0", ruby: "4.1.0")) do |move|
+    move_outfit("0.2.0", ruby: "4.1.0") do |move|
       moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit")
 
       assert_equal "#{OUTFIT}/v0.2.0/ruby-4.1.0.android.tar.gz", moved.dig("platforms", "android", "default", "url")
@@ -929,7 +963,7 @@ class PinMoveTest < Minitest::Test
   def test_a_file_that_stands_in_no_folder_of_its_release_moves_nothing
     sources = outfit_sources.gsub("/v0.1.0/", "/latest/").sub("ruby-4.1.0-dev.x86_64_linux.tar.gz", "ruby-0.1.0.x86_64_linux.tar.gz")
     checkout("runtime/sources.yml" => sources) do |root|
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(outfit_sums("0.1.1")))
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1"))
       error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_equal "#{OUTFIT}/latest/ruby-0.1.0.x86_64_linux.tar.gz stands in no folder that names 0.1.0", error.message
@@ -944,12 +978,12 @@ class PinMoveTest < Minitest::Test
 
   def test_each_sha256sums_is_read_once_for_the_files_of_its_release
     checkout("runtime/sources.yml" => outfit_sources) do |root|
-      answers = Answers.new(outfit_sums("0.1.1"))
+      answers = outfit_answers("0.1.1")
       asked = []
       answers.define_singleton_method(:call) { |url| super(url).tap { asked << url } }
       PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1"))
 
-      assert_equal ["#{OUTFIT}/v0.1.1/SHA256SUMS"], asked
+      assert_equal ["#{OUTFIT}/v0.1.1/SHA256SUMS"], asked.grep(/SHA256SUMS/)
     end
   end
 
@@ -964,15 +998,15 @@ class PinMoveTest < Minitest::Test
   # version of Ruby is breaking, and why.
   def test_a_move_of_outfit_to_a_release_of_a_new_minor_of_ruby_is_a_breaking_changelog_entry
     reason = entries.fetch("outfit").dig("breaking", "reason")
-    move_outfit("0.2.0", sums: outfit_sums("0.2.0", ruby: "4.2.0-dev")) do |move|
+    move_outfit("0.2.0", ruby: "4.2.0-dev") do |move|
       assert_includes move.read("CHANGELOG.md"), "### Changed\n\n- **Breaking:** Outfit's rubies 0.2.0, from 0.1.0. #{reason}\n"
     end
   end
 
   def test_a_breaking_entry_stays_breaking_when_a_later_move_before_the_release_is_not
     reason = entries.fetch("outfit").dig("breaking", "reason")
-    move_outfit("0.2.0", sums: outfit_sums("0.2.0", ruby: "4.2.0-dev")) do |move, root|
-      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(outfit_sums("0.2.1", ruby: "4.2.0-dev")))
+    move_outfit("0.2.0", ruby: "4.2.0-dev") do |move, root|
+      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.2.1", ruby: "4.2.0-dev"))
       move.save
       later.call(finding("outfit", "0.2.0", "0.2.1"))
 
@@ -983,13 +1017,63 @@ class PinMoveTest < Minitest::Test
 
   def test_a_plain_entry_becomes_breaking_when_a_later_move_before_the_release_is
     move_outfit do |move, root|
-      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, Answers.new(outfit_sums("0.2.0", ruby: "4.2.0-dev")))
+      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.2.0", ruby: "4.2.0-dev"))
       move.save
       later.call(finding("outfit", "0.1.1", "0.2.0"))
 
       assert_includes later.read("CHANGELOG.md"), "- **Breaking:** Outfit's rubies 0.2.0, from 0.1.0. "
       assert_equal 1, later.read("CHANGELOG.md").scan("Outfit's rubies").size
     end
+  end
+
+  # The ruby/spec check takes its specs from the source of the revision of
+  # Ruby that Outfit's release was built from, which the release's SBOMs
+  # name.
+  def test_outfit_moves_the_source_of_its_ruby_to_the_revision_the_release_names
+    move_outfit do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-ruby-source")
+
+      assert_equal ["0.1.1", OUTFIT_NEW_REVISION, "#{RUBY_ARCHIVES}/#{OUTFIT_NEW_REVISION}.tar.gz", "ee" * 32],
+        moved.values_at("version", "revision", "url", "sha256")
+      assert_includes move.read("runtime/sources.yml"), "# Outfit's rubies.\noutfit:\n"
+    end
+  end
+
+  def test_a_release_built_from_the_revision_the_pin_holds_leaves_its_archive_and_downloads_nothing
+    checkout("runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG) do |root|
+      answers = outfit_answers("0.1.1", revision: OUTFIT_OLD_REVISION)
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move.call(finding("outfit", "0.1.0", "0.1.1"))
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-ruby-source")
+
+      assert_equal ["0.1.1", OUTFIT_OLD_REVISION, "d5" * 32], moved.values_at("version", "revision", "sha256")
+      assert_empty answers.downloaded
+    end
+  end
+
+  def test_a_release_whose_sboms_name_two_revisions_moves_nothing
+    sources = outfit_sources.sub("    android:", "    arm64-darwin:\n      default:\n        sbom:\n          url: #{OUTFIT}/v0.1.0/ruby-4.1.0-dev.macos.spdx.json\n          sha256: #{'c1' * 32}\n    android:")
+    checkout("runtime/sources.yml" => sources, "CHANGELOG.md" => CHANGELOG) do |root|
+      answers = outfit_answers("0.1.1")
+      bodies = answers.instance_variable_get(:@bodies)
+      bodies["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.macos.spdx.json"] = outfit_sbom("cccccccccc")
+      bodies["#{OUTFIT}/v0.1.1/SHA256SUMS"] += "#{'1a' * 32}  ruby-4.1.0-dev.macos.spdx.json\n#{'1b' * 32}  ruby-4.1.0-dev.macos.tar.gz\n"
+      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1")) }
+
+      assert_includes error.message, "name more than one revision of Ruby: #{OUTFIT_NEW_REVISION}, cccccccccc"
+    end
+  end
+
+  def test_an_sbom_that_names_no_package_for_ruby_moves_nothing
+    answers = outfit_answers("0.1.1")
+    answers.instance_variable_get(:@bodies)["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.spdx.json"] = JSON.generate("packages" => [])
+    error = assert_raises(PinMove::Error) do
+      checkout("runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG) do |root|
+        PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1"))
+      end
+    end
+
+    assert_includes error.message, "names 0 revisions of Ruby, not one"
   end
 
   def test_a_held_upstream_is_refused_with_its_reason

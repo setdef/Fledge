@@ -501,6 +501,7 @@ class PinWatchTest < Minitest::Test
   [platform, { "default" => files.("#{platform}.tar.gz").merge("notices" => files.("#{platform}.notices.txt"), "sbom" => files.("#{platform}.spdx.json")) }]
 end,
 },
+"outfit-ruby-source" => { "version" => version, "revision" => "8e92f5f0cb", "url" => "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", "sha256" => "cd" * 32 },
 }
   end
 
@@ -577,7 +578,7 @@ end,
 
   def test_the_listings_release_that_lacks_a_file_is_withheld_for_the_pin_that_holds_it
     listing = JSON.parse(File.read(File.join(ANSWERS, "api.github.com_repos_outfit_rb_builds_dev_releases_per_page_100")))
-    pin = { "outfit" => { "version" => "0.1.0", "platforms" => { "macos" => { "optin" => { "url" => "#{OUTFIT}/v0.1.0/ruby-4.1.0-dev.macos_optin.spdx.json", "sha256" => "ab" * 32 } } } } }
+    pin = outfit_pin.merge("outfit" => { "version" => "0.1.0", "platforms" => { "macos" => { "optin" => { "url" => "#{OUTFIT}/v0.1.0/ruby-4.1.0-dev.macos_optin.spdx.json", "sha256" => "ab" * 32 } } } })
     found = outfit(JSON.generate(listing.select { |release| release["tag_name"] == "v0.1.1" }), pin)
 
     assert_equal [:withheld, ["0.1.1"]], [found.status, found.withheld.keys]

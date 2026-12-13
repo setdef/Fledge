@@ -127,8 +127,39 @@ class PinMove
       from, to = old, new
     end
     write("runtime/licenses.yml", linked(read("runtime/licenses.yml"), entry["linked"], to), changed) if entry["linked"]
+    source(upstream, changed)
     breaking = upstream.files&.breaking?(held, held_files(upstream))
     write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to, breaking && upstream.files.breaking.reason), changed) if entry.fetch("ships", true)
+  end
+
+  # Moves the pin of the source of the Ruby that the files of +upstream+'s
+  # release hold (PinWatch::SourceRevision), if it has one, to the
+  # revision their SBOMs name, as GitHub archives it, and to that archive's
+  # SHA-256. A release whose SBOMs name two revisions moves nothing.
+  private def source(upstream, changed)
+    rule = upstream.source or return
+    text = read("runtime/sources.yml")
+    sources = YAML.safe_load(text)
+    revision = revision(rule, sources)
+    return if revision == sources.dig(rule.pin, "revision")
+
+    url = rule.archive_url(revision)
+    values = { "revision" => revision, "url" => url, "sha256" => @fetch.sha256(url) }
+    lines = text.lines
+    block(lines, [rule.pin]).each do |index|
+      lines[index] = lines[index].sub(/\A(\s*(#{values.keys.join('|')}): )\S+/) { "#{Regexp.last_match(1)}#{values.fetch(Regexp.last_match(2))}" }
+    end
+    write("runtime/sources.yml", lines.join, changed)
+  end
+
+  # The one revision of Ruby that every SBOM of the release names (rule).
+  private def revision(rule, sources)
+    found = rule.sboms(sources).to_h { |url| [url, rule.revision(@fetch.call(url), url)] }
+    raise Error, "the release's SBOMs name more than one revision of Ruby: #{found.values.uniq.join(', ')}" unless found.values.uniq.one?
+
+    found.values.first
+  rescue PinWatch::Error => e
+    raise Error, e.message
   end
 
   # The names of the files the pins of +upstream+ hold in the
@@ -137,7 +168,7 @@ class PinMove
   private def held_files(upstream)
     return [] unless upstream.files
 
-    upstream.pins.flat_map { |pin| PinWatch::FileSet.names(YAML.safe_load(read("runtime/sources.yml")).dig(*pin.split("."))) }.uniq
+    upstream.files.held(YAML.safe_load(read("runtime/sources.yml")), upstream.pins)
   end
 
   # Moves MSYS2's set, +upstream+'s one pin, from the day +from+ to the

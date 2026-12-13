@@ -139,6 +139,19 @@ outfit:
           url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows_optin.spdx.json
           sha256: 681f93542dee73053290151337b98e819c9e5e77c63ead160b5d52219ff68186
 
+# The source of the Ruby that Outfit's release holds, which the ruby/spec
+# check takes its specs from (spec/ruby and spec/mspec in it; tasks/
+# ruby_spec.rb): the revision of Ruby's master that the release's SBOMs
+# name for it, as GitHub archives that commit, and the archive's SHA-256.
+# The pin watch moves it with outfit, to the revision of the release it
+# moves outfit to (runtime/upstreams.yml, outfit), and version is that
+# release's. Nothing of it ships.
+outfit-ruby-source:
+  version: 0.1.0
+  revision: 8e92f5f0cb
+  url: https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz
+  sha256: 08c64497393caa6c6c808f168a0b6f72fb4a57e5aadaade3873d81c92528d961
+
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
 # Windows runtime, or reads a runtime's compiled files with its tools

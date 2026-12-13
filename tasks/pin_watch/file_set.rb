@@ -56,6 +56,14 @@ class PinWatch
       listed.to_h { |match| [match[:name], match[:sha256]] }
     end
 
+    # The names of the files that the pins +pins+ (dotted paths) of
+    # +sources+, the mapping runtime/sources.yml holds, take from a
+    # release: those the pattern reads. A pin of what a release's Ruby was
+    # built from (SourceRevision) names a file of another upstream.
+    def held(sources, pins)
+      pins.flat_map { |pin| FileSet.names(sources.dig(*pin.split("."))) }.uniq.select { |name| pattern.match?(name) }
+    end
+
     # What the file +name+ is, as the pattern's role capture says.
     def role(name)
       pattern.match(name)&.[](:role) or raise Error, "#{name} is no name of a file that #{pattern.source} reads"

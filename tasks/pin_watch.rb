@@ -243,7 +243,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as runtime/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :snapshot, :msys2, :debs, :reverted, :toolset, :files)
+    :snapshot, :msys2, :debs, :reverted, :toolset, :files, :source)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
@@ -278,7 +278,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         modified: entry.fetch("modified", false),
         snapshot: entry.key?("snapshot"), msys2: entry["databases"] && Msys2Set.from(entry),
         debs: entry["suites"] && DebSet.from(entry), reverted:,
-        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), files: FileSet.from(entry))
+        toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), files: FileSet.from(entry),
+        source: SourceRevision.from(entry))
     end
 
     # The version runtime/licenses.yml names for the pin at +version+:
@@ -627,7 +628,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   private def lacking_withheld(upstream, newer, body, current)
     return {} unless upstream.files
 
-    held = upstream.pins.flat_map { |pin| FileSet.names(sources.dig(*pin.split("."))) }.uniq
+    held = upstream.files.held(sources, upstream.pins)
     listed = upstream.assets(body, current)
     newer.to_h do |version|
       missing = upstream.files.lacking(held, listed.fetch(version))
@@ -712,6 +713,7 @@ end
 require_relative "pin_watch/msys2_set"
 require_relative "pin_watch/deb_set"
 require_relative "pin_watch/file_set"
+require_relative "pin_watch/source_revision"
 
 # ruby tasks/pin_watch.rb [REPORT]
 # asks every upstream, prints what it found, writes it to REPORT as

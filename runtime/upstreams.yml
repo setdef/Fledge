@@ -75,6 +75,17 @@
 #   any file is breaking, and every other move is a plain entry, even when
 #   the upstream calls its release breaking: a breaking release of an input
 #   breaks Fledge's users only when it changes what their apps run on.
+# source: for an upstream with files whose release was built from a
+#   revision of Ruby, the pin that keeps that revision's source beside the
+#   files (PinWatch::SourceRevision), which the move takes to the
+#   revision the release's SBOMs name: pin, its key in runtime/sources.yml;
+#   from, the pin whose platforms' sbom files name the revision; package,
+#   a pattern for the name of the SBOM's package for Ruby; named, a pattern
+#   whose revision capture finds the revision in that package's version;
+#   and archive, the URL of that revision's source, with {revision}. The
+#   pin is a version, which the watch compares as it does the files', the
+#   revision, and the archive's url and sha256. The move fails when the
+#   SBOMs name more than one revision.
 # ships: false for an input no runtime or app carries and that compiles
 #   nothing they carry, which CI alone uses; true by default. A move of
 #   one that ships adds a line to CHANGELOG.md.
@@ -205,11 +216,17 @@ watched:
   # so a release of another minor version of Ruby is a breaking move, which
   # the watch makes with a breaking entry.
   outfit:
-    pins: [outfit]
+    pins: [outfit, outfit-ruby-source]
     github: outfit-rb/builds-dev
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
     files: '\Aruby-(?<ruby>\d+\.\d+\.\d+[^.]*)\.(?<role>.+)\z'
     keep: [notices, sbom]
+    source:
+      pin: outfit-ruby-source
+      from: outfit
+      archive: https://github.com/ruby/ruby/archive/{revision}.tar.gz
+      package: '\ARuby, with the third-party code'
+      named: '\((?<revision>\h{7,40})\)\z'
     names: [Outfit's rubies]
     breaking:
       capture: ruby

@@ -56,13 +56,13 @@ class RubySpec
     # status.
     TIMEOUT = 1800
 
-    # What a phone leaves out of both runs, on +phones+ ("ios",
-    # "android", or both when nil): +files+, spec files or folders
-    # relative to spec/, and +examples+, descriptions (mspec-run -E,
-    # which leaves out each example whose description holds one), each
-    # for the +reason+ given, but for +keep+, which maps some of +files+
-    # to the descriptions of their examples that run, since they start
-    # nothing the reason is about.
+    # What a phone leaves out, on +phones+ ("ios", "android", or both
+    # when nil): +files+, spec files or folders relative to spec/, and
+    # +examples+, descriptions (mspec-run -E, which leaves out each
+    # example whose description holds one), each for the +reason+ given,
+    # but for +keep+, which maps some of +files+ to the descriptions of
+    # their examples that run, since they start nothing the reason is
+    # about.
     class Exclusion < Data.define(:reason, :phones, :files, :examples, :keep)
       def initialize(reason:, phones:, files:, examples:, keep: {})
         super
@@ -165,8 +165,8 @@ class RubySpec
       Exclusion.new(
         reason: "Each example reads the Process::Status of a Ruby that its before :each hook starts with MSpec's " \
           "ruby_exe, which skips on iOS (tasks/ruby_spec/phone_config.rb), since iOS lets no app start a program; a " \
-          "skip in a hook leaves the example uncounted, so the app ran 13 fewer examples than stock Ruby in run " \
-          "43357360436, which the comparison of examples run found. Android runs them, as it runs command_line.",
+          "skip in a hook leaves the example uncounted, as it did 13 examples in run " \
+          "43357360436. Android runs them, as it runs command_line.",
         phones: %w[ios],
         files: %w[
           core/process/status/exited_spec.rb
@@ -232,11 +232,11 @@ class RubySpec
       ),
     ].freeze
 
-    # The arguments of mspec-run for both runs on +phone+, one to a line
+    # The arguments of mspec-run for the run on +phone+, one to a line
     # in arguments.txt: the formatter, the timeout the desktop's run
-    # has, the examples EXCLUDED leaves out there, then the desktop's
-    # DIRECTORIES less the files it leaves out (MSpecScript#files
-    # subtracts a pattern that begins with ^), and a line
+    # has, the examples EXCLUDED leaves out, then DIRECTORIES less the
+    # files EXCLUDED leaves out (MSpecScript#files subtracts a pattern
+    # that begins with ^), and a line
     # --ruby-spec-keep=FILE:DESCRIPTION for each example of a file that
     # runs alone of its file's, which main.rb takes out of mspec-run's
     # arguments for phone_config.rb.

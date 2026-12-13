@@ -1,10 +1,9 @@
 # frozen_string_literal: true
 
-# The program of the app the ruby/spec comparison builds
-# (tasks/ruby_spec.rb), and of the project stock Ruby runs as ruby
-# main.rb: it runs ruby/spec with MSpec in its own process, as mspec-run
-# does. ARGV is mspec-run's: options, then spec files or folders
-# relative to spec/, which ships beside this file with mspec/.
+# The program of the app that ruby/spec runs in (tasks/ruby_spec.rb): it
+# runs ruby/spec with MSpec in its own process, as mspec-run does. ARGV
+# is mspec-run's: options, then spec files or folders relative to spec/,
+# which ships beside this file with mspec/.
 #
 # MSpec's mspec front end exports the Ruby under test as RUBY_EXE and
 # its flags as RUBY_FLAGS, which some fixtures read. Here the Ruby under
@@ -17,7 +16,7 @@
 # specs of two revisions never go unnoticed together.
 #
 # A phone app takes no arguments. When there are none, and
-# arguments.txt is beside this file, as the phones' comparison writes it
+# arguments.txt is beside this file, as the phones' run writes it
 # (tasks/ruby_spec/phone.rb), its lines are the arguments, and MSpec's
 # temporary files go to a short folder of /tmp where the app may write
 # there, as in the iOS Simulator, or else under Dir.tmpdir, unless
@@ -25,7 +24,7 @@
 # working folder, which is in the app's bundle, read-only on a device,
 # and a UNIX socket's path, which MSpec makes there, holds at most 104
 # bytes on Apple's systems, fewer than an app container's tmp folder
-# leaves, as the desktop's comparison keeps them short too. The report,
+# leaves, as the desktop's run keeps them short too. The report,
 # MSpec's failures and totals and the list of the examples that ran,
 # goes to a file under Dir.tmpdir, unless RUBY_SPEC_REPORT is set
 # (phone_config.rb), since a phone's log drops entries, and lines when
@@ -50,8 +49,9 @@ if ARGV.empty? && File.file?(arguments)
   # MSpec's ruby_exe helper refuses to load unless the Ruby it would
   # start exists, as on a phone it does not (RbConfig.ruby names where
   # bin/ruby would be). RUBY_EXE, when defined, is the one it takes,
-  # and RbConfig.ruby is what it finds where it exists, so stock Ruby
-  # runs the same; on a phone, phone_config.rb skips what would start it.
+  # and RbConfig.ruby is what it finds where it exists, so defining it
+  # changes nothing on Android, whose ruby program is there; on iOS,
+  # phone_config.rb skips what would start it.
   RUBY_EXE = RbConfig.ruby
 end
 ENV["RUBY_EXE"] ||= RbConfig.ruby

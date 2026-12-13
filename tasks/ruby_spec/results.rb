@@ -60,7 +60,7 @@ class RubySpec
     # :all") for an error in one that runs before or after a describe's
     # examples, or the describe's own name for an error in its body. A
     # file that fails to load is named by PATH inside ruby/spec, since
-    # stock Ruby and the app load ruby/spec from different folders; the
+    # each app loads ruby/spec from the folder it is unpacked in; the
     # rest by the spec file being loaded when it happened, the backtrace's
     # frame of "<top (required)>", and the line of that file the error
     # came through (Results.outside).

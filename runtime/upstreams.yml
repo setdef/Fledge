@@ -74,10 +74,13 @@
 #   from, the pin whose platforms' sbom files name the revision; package,
 #   a pattern for the name of the SBOM's package for Ruby; named, a pattern
 #   whose revision capture finds the revision in that package's version;
-#   and archive, the URL of that revision's source, with {revision}. The
-#   pin is a version, which the watch compares as it does the files', the
-#   revision, and the archive's url and sha256. The move fails when the
-#   SBOMs name more than one revision.
+#   and archive, the URL of that revision's source, with {revision}; and
+#   bundler, the pages that tell a developer to install the Bundler of
+#   that Ruby (PinWatch::SourceRevision::Bundled), which give its version
+#   on each line that names Bundler, and whose version the pin keeps as
+#   bundler. The pin is a version, which the watch compares as it does the
+#   files', the revision, and the archive's url and sha256. The move fails
+#   when the SBOMs name more than one revision.
 # ships: false for an input no runtime or app carries and that compiles
 #   nothing they carry, which CI alone uses; true by default. A move of
 #   one that ships adds a line to CHANGELOG.md.
@@ -212,6 +215,8 @@ watched:
       archive: https://github.com/ruby/ruby/archive/{revision}.tar.gz
       package: '\ARuby, with the third-party code'
       named: '\((?<revision>\h{7,40})\)\z'
+      bundler:
+        pages: [README.md, README.rdoc, docs/tutorial.md]
     names: [Outfit's rubies]
     breaking:
       capture: ruby

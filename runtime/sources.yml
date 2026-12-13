@@ -145,10 +145,14 @@ outfit:
 # name for it, as GitHub archives that commit, and the archive's SHA-256.
 # The pin watch moves it with outfit, to the revision of the release it
 # moves outfit to (runtime/upstreams.yml, outfit), and version is that
-# release's. Nothing of it ships.
+# release's. bundler is the version in the source's lib/bundler/version.rb,
+# the Bundler that every desktop runtime holds, which the pages that tell
+# a developer to install it give (test/bundler_pages_test.rb). Nothing of
+# it ships.
 outfit-ruby-source:
   version: 0.1.0
   revision: 8e92f5f0cb
+  bundler: 4.1.2
   url: https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz
   sha256: 08c64497393caa6c6c808f168a0b6f72fb4a57e5aadaade3873d81c92528d961
 

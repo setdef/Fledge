@@ -111,7 +111,7 @@ gem "fledge", github: "setdef/Fledge", tag: "v0.24.0"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Then install it with Bundler 4.1.1, the Bundler in every Fledge 0.19.1 runtime, and check that it runs:
+Then install it with Bundler 4.1.2, the Bundler in every desktop runtime, and check that it runs:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -119,14 +119,14 @@ Then install it with Bundler 4.1.1, the Bundler in every Fledge 0.19.1 runtime, 
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ gem install bundler -v 4.1.1
-$ bundle _4.1.1_ install
+$ gem install bundler -v 4.1.2
+$ bundle _4.1.2_ install
 $ bundle exec fledge --version
 fledge 0.24.0
 ```
 <!-- SPDX-SnippetEnd -->
 
-`Gemfile.lock` then ends with `BUNDLED WITH 4.1.1`, and `bundle` in the project runs Bundler 4.1.1. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
+`Gemfile.lock` then ends with `BUNDLED WITH 4.1.2`, and `bundle` in the project runs Bundler 4.1.2. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
 
 A release's tag gives you the Fledge that downloads that release's runtimes. A gem in your `Gemfile` ships in the app, Fledge too. To keep Fledge and its gems out of the app, or to build a program that has no `Gemfile`, put the line in a separate `Gemfile`, in another folder, as [Make your app smaller](docs/how-to/smaller-apps.md) shows.
 

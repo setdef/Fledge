@@ -243,7 +243,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as runtime/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :msys2, :debs, :reverted, :toolset, :files, :source)
+    :debs, :reverted, :toolset, :files, :source)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
@@ -255,9 +255,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern = entry.fetch("tag")
       elsif (url = entry["apk"])
         pattern = "\\A\\z"
-      elsif entry["databases"]
-        url = entry.fetch("databases").values.first
-        pattern = "\A\z"
       elsif entry["suites"]
         url = ""
         pattern = "\A\z"
@@ -270,7 +267,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         pattern: Regexp.new(pattern, Regexp::MULTILINE), line: entry["line"], ships: entry.fetch("ships", true), hold: entry["hold"],
         package: entry["package"] && AlpinePackage.new(name: entry["package"], indexes: AlpinePackage.indexes(url, entry)),
         modified: entry.fetch("modified", false),
-        msys2: entry["databases"] && Msys2Set.from(entry),
         debs: entry["suites"] && DebSet.from(entry), reverted:,
         toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), files: FileSet.from(entry),
         source: SourceRevision.from(entry))
@@ -423,18 +419,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       end
     end
 
-    # The bytes the Zstandard-compressed file at +url+ holds, as MSYS2
-    # serves its package databases, unpacked by the zstd or 7-Zip that
-    # member_sha256 unpacks with.
-    def zstd(url)
-      Dir.mktmpdir("pin-watch") do |folder|
-        bytes, status = Open3.capture2(*decompress(download(url, folder)), binmode: true)
-        raise Error, "#{url} is no Zstandard file" unless status.success?
-
-        bytes
-      end
-    end
-
     private def download(url, folder)
       path = File.join(folder, "download")
       get(url) { |response| File.open(path, "wb") { |file| response.read_body { |chunk| file.write(chunk) } } }
@@ -500,9 +484,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # What the watch asked upstreams, each URL once: their answers' bodies,
-  # the days their files were last modified, and the bytes a
-  # Zstandard-compressed file unpacks to.
-  Asked = Data.define(:bodies, :days, :unpacked)
+  # and the days their files were last modified.
+  Asked = Data.define(:bodies, :days)
 
   # The watch of the checkout at +root+.
   def self.load(root)
@@ -571,8 +554,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   # it stands on +today+.
   def run(fetch, today: Date.today)
     asked = Asked.new(bodies: Hash.new { |cache, url| cache[url] = fetch.call(url) },
-      days: Hash.new { |cache, url| cache[url] = day(fetch.last_modified(url), url) },
-      unpacked: Hash.new { |cache, url| cache[url] = fetch.zstd(url) })
+      days: Hash.new { |cache, url| cache[url] = day(fetch.last_modified(url), url) })
     upstreams.map { |upstream| find(upstream, asked, today) }
   end
 
@@ -587,7 +569,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   private def find(upstream, asked, today)
     current = current(upstream)
     return finding(upstream, current:, newer: upstream.package.newer(current) { |url| asked.bodies[url] }) if upstream.package
-    return finding(upstream, current:, newer: upstream.msys2.newer(pinned(upstream), today) { |url| asked.unpacked[url] }) if upstream.msys2
     return finding(upstream, current:, newer: upstream.debs.newer(pinned(upstream), today) { |url| asked.bodies[url] }) if upstream.debs
 
     body = asked.bodies[upstream.url]
@@ -692,8 +673,8 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
     gem_version(version).segments.take_while { |segment| segment.is_a?(Integer) }
   end
 
-  # Dates (2026-03-19) and MSYS2's pkgrel (16.2.0-7) count as numbers,
-  # and RubyGems reads 4.1.0.preview1 as the prerelease it is.
+  # Dates (2026-03-19) count as numbers, and RubyGems reads 4.1.0.preview1
+  # as the prerelease it is.
   private def gem_version(version)
     Gem::Version.new(version.tr("-", "."))
   rescue ArgumentError
@@ -701,7 +682,6 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 end
 
-require_relative "pin_watch/msys2_set"
 require_relative "pin_watch/deb_set"
 require_relative "pin_watch/file_set"
 require_relative "pin_watch/source_revision"

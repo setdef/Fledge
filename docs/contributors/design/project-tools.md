@@ -159,7 +159,6 @@ Most pins are C libraries and tools that no package manager installs, so the wat
 | OSV's records of an Alpine branch | each Alpine package that ships | its apk version |
 | OSV's records of a package | the Android Gradle plugin, as Maven's `com.android.tools.build:gradle` | its version |
 | the security advisories a project publishes on GitHub | every upstream whose repository is on GitHub | each advisory's range and patched version |
-| MSYS2's set | its zlib and libffi packages, which hold the libz-1.dll and libffi-8.dll every Windows app ships | the release of zlib's and libffi's repositories that MSYS2 built |
 
 The advisories a project publishes on GitHub are a separate source because OSV holds none whose package is in no ecosystem it reads: OSV holds none of libffi's 103 advisories, nor squashfuse's GHSA-jg98-58rj-3mcc.
 
@@ -175,7 +174,7 @@ osv-scanner reads an SBOM, and each runtime's license audit writes one, but osv-
 
 - **The gems Ruby carries.** Their versions are written only in the release's files, which the watch doesn't read.
 - **A record OSV can't match.** A record with no range of commits or versions reaches no query: OSV holds libyaml's CVE-2014-2525, fixed in 0.1.6, with none, so a query of 0.1.5's tag doesn't find it.
-- **Pins with no source:** the compilers in MSYS2's set, the manylinux image, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
+- **Pins with no source:** the manylinux image, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
 - **Pins that don't ship,** and the unwatched ones.
 - **NVD's matches by CPE.** A CVE whose record OSV converts with no range of commits stays unseen, though NVD may match it to a CPE.
 

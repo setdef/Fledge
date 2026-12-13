@@ -3,7 +3,6 @@
 require "tmpdir"
 require_relative "test_helper"
 require_relative "support/loopback_server"
-require_relative "support/msys2_databases"
 require_relative "../tasks/pin_move"
 
 # The move of a pin the watch found behind, on small checkouts written
@@ -83,9 +82,6 @@ class PinMoveTest < Minitest::Test
     end
 
     def call(url) = @bodies.fetch(url)
-
-    # An MSYS2 database is given as the tar it unpacks to.
-    def zstd(url) = call(url)
 
     def sha256(url)
       @downloaded << url
@@ -480,78 +476,6 @@ class PinMoveTest < Minitest::Test
       RUST_FILES.each { |path, text| assert_equal text.gsub("1.99.1", "1.100.1"), move.read(path), path }
       assert_includes changed.fetch("CHANGELOG.md"), "- Rust 1.100.1, from 1.99.1.\n"
       assert_empty answers.downloaded, "each SHA-256 is the one Rust publishes beside its tarball"
-    end
-  end
-
-  MSYS2_SOURCES = <<~YAML
-    msys2:
-      packages:
-        # The day the package databases were read.
-        version: "2026-12-05"
-        x64-mingw-ucrt:
-          msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: #{'a1' * 32}, signature: #{'b1' * 32}}
-          mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a2' * 32}, signature: #{'b2' * 32}}
-        aarch64-mingw-ucrt:
-          msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst: {sha256: #{'a1' * 32}, signature: #{'b1' * 32}}
-          mingw/clangarm64/mingw-w64-clang-aarch64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a3' * 32}, signature: #{'b3' * 32}}
-  YAML
-
-  MSYS2_LICENSES = <<~YAML
-    components:
-      - id: zlib-msys2-dll
-        name: zlib (libz-1.dll), from MSYS2's zlib 1.4-2
-        version: "1.4"
-        download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst
-        evidence: "deflate 1.4 "
-  YAML
-
-  # The small checkout's license map describes MSYS2's zlib alone.
-  MSYS2_ZLIB = { "msys2" => { "licensed" => { "zlib-msys2-dll" => "mingw-w64-zlib" } } }.freeze
-
-  def msys2_answers(arm_zlib: "1.5-1")
-    zlib = -> (prefix, version) { { name: "mingw-w64-#{prefix}-zlib", base: "mingw-w64-zlib", version:, sha256: "c#{version[0]}" * 32 } }
-    bodies = {
-      "https://repo.msys2.org/mingw/ucrt64/ucrt64.db" => Msys2Databases.tar(zlib.call("ucrt-x86_64", "1.5-1")),
-      "https://repo.msys2.org/mingw/clangarm64/clangarm64.db" => Msys2Databases.tar(zlib.call("clang-aarch64", arm_zlib)),
-      "https://repo.msys2.org/msys/x86_64/msys.db" => Msys2Databases.tar({ name: "make", version: "4.4.1-3", arch: "x86_64" }),
-    }
-    sums = { "ucrt64/mingw-w64-ucrt-x86_64" => "d1", "clangarm64/mingw-w64-clang-aarch64" => "d2" }.to_h do |path, sum|
-      ["https://repo.msys2.org/mingw/#{path}-zlib-1.5-1-any.pkg.tar.zst.sig", sum * 32]
-    end
-    Answers.new(bodies, sums)
-  end
-
-  # MSYS2's packages move as one set, to the builds its databases name,
-  # each file by the SHA-256 its database records and its signature's,
-  # downloaded and hashed; a package's license entry moves with it, by
-  # its own version and its upstream's.
-  def test_msys2_s_set_moves_as_one_with_the_license_entries_of_its_packages
-    answers = msys2_answers
-    checkout("runtime/sources.yml" => MSYS2_SOURCES, "runtime/licenses.yml" => MSYS2_LICENSES) do |root|
-      move = mover(root, answers, MSYS2_ZLIB)
-      changed = move.call(finding("msys2", "2026-12-05", "2026-12-08"))
-
-      expected = MSYS2_SOURCES.sub("2026-12-05", "2026-12-08")
-        .sub("ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a2' * 32}, signature: #{'b2' * 32}}",
-          "ucrt64/mingw-w64-ucrt-x86_64-zlib-1.5-1-any.pkg.tar.zst: {sha256: #{'c1' * 32}, signature: #{'d1' * 32}}")
-        .sub("clangarm64/mingw-w64-clang-aarch64-zlib-1.4-2-any.pkg.tar.zst: {sha256: #{'a3' * 32}, signature: #{'b3' * 32}}",
-          "clangarm64/mingw-w64-clang-aarch64-zlib-1.5-1-any.pkg.tar.zst: {sha256: #{'c1' * 32}, signature: #{'d2' * 32}}")
-      assert_equal expected, move.read("runtime/sources.yml")
-      assert_equal MSYS2_LICENSES.gsub("1.4-2", "1.5-1").gsub("1.4", "1.5"), move.read("runtime/licenses.yml")
-      assert_includes changed.fetch("CHANGELOG.md"), "- MSYS2's packages 2026-12-08, from 2026-12-05.\n"
-      assert_equal 2, answers.downloaded.size, "only the new packages' signatures are downloaded"
-    end
-  end
-
-  # One license entry describes MSYS2's zlib on both platforms, so a set
-  # whose two zlibs would differ moves nothing.
-  def test_msys2_s_set_whose_platforms_would_differ_in_a_licensed_package_moves_nothing
-    checkout("runtime/sources.yml" => MSYS2_SOURCES, "runtime/licenses.yml" => MSYS2_LICENSES) do |root|
-      move = mover(root, msys2_answers(arm_zlib: "1.4-3"), MSYS2_ZLIB)
-
-      error = assert_raises(PinMove::Error) { move.call(finding("msys2", "2026-12-05", "2026-12-08")) }
-      assert_equal "MSYS2's mingw-w64-zlib would differ between platforms (1.5-1, 1.4-3), and zlib-msys2-dll describes it on all", error.message
-      assert_equal MSYS2_SOURCES, move.read("runtime/sources.yml")
     end
   end
 

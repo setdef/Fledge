@@ -2,7 +2,6 @@
 
 require_relative "test_helper"
 require_relative "support/loopback_server"
-require_relative "support/msys2_databases"
 require_relative "../tasks/pin_watch"
 require "stringio"
 
@@ -43,10 +42,6 @@ class PinWatchTest < Minitest::Test
 
       body
     end
-
-    # A Zstandard file's bytes, unpacked: the answers kept for MSYS2's
-    # databases are their tars.
-    def zstd(url) = call(url)
   end
 
   def watch(sources, upstreams)
@@ -168,52 +163,6 @@ class PinWatchTest < Minitest::Test
   def test_xcode_fails_when_the_toolset_is_no_json_or_has_no_xcodes
     assert_match(/toolset-26\.json answered with no JSON/, xcode("26.5", %w[26.6 26.5], "<html>").error)
     assert_equal "#{XCODE_TOOLSET} lists no arm64 Xcodes", xcode("26.5", %w[26.6 26.5], "{}").error
-  end
-
-  UCRT64_DB = "https://repo.msys2.org/mingw/ucrt64/ucrt64.db"
-  MSYS_DB = "https://repo.msys2.org/msys/x86_64/msys.db"
-
-  # MSYS2's set as runtime/sources.yml pins it, of GCC, its runtime
-  # library, and zlib, and MSYS2's make, whose desc names what MSYS2's
-  # base system supplies.
-  def msys2(gcc: "16.2.0-7", libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7" }, today: Date.new(2026, 12, 8))
-    pins = {
-"version" => "2026-12-05",
-"x64-mingw-ucrt" => %w[
-  mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-16.2.0-7-any.pkg.tar.zst
-  mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst
-  mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst
-  msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst
-].to_h { |path| [path, { "sha256" => "a" * 64, "signature" => "b" * 64 }] },
-}
-    ucrt64 = Msys2Databases.tar({ name: "mingw-w64-ucrt-x86_64-gcc", version: gcc, depends: %w[mingw-w64-ucrt-x86_64-cc-libs>=16 mingw-w64-ucrt-x86_64-zlib] },
-      libgcc, { name: "mingw-w64-ucrt-x86_64-zlib", version: "1.4-2" })
-    msys = Msys2Databases.tar({ name: "make", version: "4.4.1-3", arch: "x86_64", depends: %w[libintl sh] })
-    entry = entry("msys2").slice("pins", "databases", "mirror")
-    watch({ "msys2" => { "packages" => pins } }, "msys2" => entry).run(Answers.new(UCRT64_DB => ucrt64, MSYS_DB => msys,
-      "https://repo.msys2.org/mingw/clangarm64/clangarm64.db" => Msys2Databases.tar({ name: "x", version: "1-1" })), today:).first
-  end
-
-  # MSYS2 replaces a package with each new build, so the set is behind
-  # when its databases name another build of any of its packages, and
-  # its new version is the day they were read.
-  def test_an_msys2_set_is_behind_when_any_package_has_another_build
-    current = msys2(libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7", provides: ["mingw-w64-ucrt-x86_64-cc-libs=16.2.0"] })
-    rebuilt = msys2(gcc: "16.2.0-8", libgcc: { name: "mingw-w64-ucrt-x86_64-libgcc", version: "16.2.0-7", provides: ["mingw-w64-ucrt-x86_64-cc-libs"] })
-
-    assert_equal [:current, "2026-12-05", nil], [current.status, current.current, current.newer]
-    assert_equal [:newer, "2026-12-08"], [rebuilt.status, rebuilt.newer]
-  end
-
-  # A build that needs a package the set lacks would not link with the
-  # set, so the set does not move: a person chooses what joins it. MSYS2's
-  # own packages depend on its base system, which the set does not hold.
-  def test_an_msys2_set_whose_packages_would_lack_a_dependency_is_an_error
-    lacking = msys2(gcc: "16.2.0-8")
-    gone = msys2(libgcc: { name: "mingw-w64-ucrt-x86_64-libstdc++", version: "16.2.0-7" })
-
-    assert_equal "MSYS2's x64-mingw-ucrt set would lack what its packages depend on: mingw-w64-ucrt-x86_64-gcc needs mingw-w64-ucrt-x86_64-cc-libs>=16", lacking.error
-    assert_equal "MSYS2's mingw/ucrt64 database no longer has mingw-w64-ucrt-x86_64-libgcc", gone.error
   end
 
   JAMMY = "https://archive.ubuntu.com/ubuntu"

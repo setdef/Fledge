@@ -207,12 +207,6 @@ SPDX-FileCopyrightText = "2001-2023 Miklos Szeredi and the libfuse authors"
 SPDX-License-Identifier = "LGPL-2.1-only"
 
 [[annotations]]
-path = "runtime/notices/msys2/**"
-precedence = "override"
-SPDX-FileCopyrightText = "2013 Алексей"
-SPDX-License-Identifier = "BSD-3-Clause"
-
-[[annotations]]
 path = "runtime/notices/zstd/**"
 precedence = "override"
 SPDX-FileCopyrightText = "Meta Platforms, Inc. and affiliates"

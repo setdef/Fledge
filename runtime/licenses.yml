@@ -964,44 +964,6 @@ components:
     sha256:
       "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
-  # The DLLs of MSYS2's zlib and libffi, the environment's own that built
-  # the Ruby, for gems compiled against MSYS2's libraries
-  # (RuntimeBuilder::WindowsRuby::GEM_DLLS); runtime/sources.yml pins
-  # each package (msys2.packages). Each carries the notice of MSYS2's
-  # recipes (msys2/MINGW-packages' LICENSE, BSD-3-Clause) beside its own
-  # library's, though the DLLs hold the library's code, not the recipes'.
-  - id: zlib-msys2-dll
-    name: zlib (libz-1.dll), from MSYS2's zlib 1.4-3
-    version: "1.4"
-    license: Zlib
-    kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-3.src.tar.zst
-    notice: [zlib, msys2]
-    ships: a shared library in ruby/bin/, for gems compiled against MSYS2's zlib
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    files: ["{prefix}bin/libz-1.dll"]
-    binaries: ["{prefix}bin/libz-1.dll"]
-    embedded:
-      - files: ["{prefix}bin/libz-1.dll"]
-        evidence: "deflate 1.4 "
-
-  - id: libffi-msys2-dll
-    name: libffi (libffi-8.dll), from MSYS2's libffi 3.8.3-1
-    version: 3.8.3
-    license: MIT
-    kind: shared_library
-    download: https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.3-1.src.tar.zst
-    notice: [libffi, msys2]
-    ships: a shared library in ruby/bin/, for gems compiled against MSYS2's libffi
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    files: ["{prefix}bin/libffi-8.dll"]
-    binaries: ["{prefix}bin/libffi-8.dll"]
-    embedded:
-      - files: ["{prefix}bin/libffi-8.dll"]
-        evidence: "3.8.3\0"
-
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a
 # default gem's code is in lib/ruby/{abi}, and its license file is not).

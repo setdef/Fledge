@@ -91,8 +91,7 @@ class PinMove
 
     before = @texts.dup
     changed = {}
-    if upstream.msys2 then msys2(name, entry, upstream, from, to, changed)
-    elsif upstream.debs then debs(upstream, from, to, changed)
+    if upstream.debs then debs(upstream, from, to, changed)
     else versions(name, entry, upstream, from, to, changed)
     end
     write(UPSTREAMS, PinHold.render(read(UPSTREAMS), PinHold.listed(read(UPSTREAMS)).except(name)), changed) if entry["reverted"]
@@ -158,28 +157,6 @@ class PinMove
     upstream.files.held(YAML.safe_load(read("runtime/sources.yml")), upstream.pins)
   end
 
-  # Moves MSYS2's set, +upstream+'s one pin, from the day +from+ to the
-  # day +to+, as one: every package file to the build MSYS2's databases
-  # name now (PinWatch::Msys2Set), with the SHA-256 its database records
-  # and its signature's, downloaded and hashed; and each entry of the
-  # license map that +entry+ says describes one package (licensed) to
-  # that package's new version.
-  private def msys2(name, entry, upstream, from, to, changed)
-    pins = YAML.safe_load(read("runtime/sources.yml")).dig(*upstream.pins.first.split("."))
-    newest = upstream.msys2.newest(pins) { |url| @fetch.zstd(url) }.values.reduce(:merge)
-    entry.fetch("licensed", {}).each { |id, base| licensed(id, base, newest, changed) }
-    moved = newest.reject { |path, package| path == package.path }
-    text = rename(read("runtime/sources.yml"), upstream.pins.first.split("."), upstream, from, to)
-    text = moved.reduce(text) do |result, (path, package)|
-      signature = @fetch.sha256("#{upstream.msys2.mirror}/#{package.path}.sig")
-      result.gsub(/^(\s+)#{Regexp.escape(path)}: \{sha256: \h{64}, signature: \h{64}\}$/) do
-        "#{Regexp.last_match(1)}#{package.path}: {sha256: #{package.sha256}, signature: #{signature}}"
-      end
-    end
-    write("runtime/sources.yml", text, changed)
-    write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to), changed) if entry.fetch("ships", true)
-  end
-
   # Moves a set of Debian packages, +upstream+'s one pin, from the day
   # +from+ to the day +to+, as one: every package file to the build the
   # archive's indexes name now (PinWatch::DebSet), with the SHA-256 the
@@ -205,26 +182,6 @@ class PinMove
     text.sub(%r{(^#{Regexp.escape(name)}:\n(?:[ \t]+.*\n)*?[ \t]+kept-pool: \S+/archive/debian/)\d{8}T\d{6}Z}) do
       "#{Regexp.last_match(1)}#{to.delete('-')}T235959Z"
     end
-  end
-
-  # Moves the entry +id+ of the license map, which describes the MSYS2
-  # package whose base is +base+, from the build the pins hold to the one
-  # +newest+ takes it to, by the path each pin holds; each the same on
-  # every platform, or else the move stops: one entry describes it on all.
-  private def licensed(id, base, newest, changed)
-    builds = newest.select { |_, package| package.base == base }
-    raise Error, "MSYS2's set holds no package of #{base}, which #{id} describes" if builds.empty?
-
-    old = builds.keys.map { |path| PinWatch::Msys2Set.file(path)[:version] }.uniq
-    new = builds.values.map(&:version).uniq
-    raise Error, "MSYS2's #{base} would differ between platforms (#{new.join(', ')}), and #{id} describes it on all" unless old.one? && new.one?
-
-    return if old == new
-
-    text = license(read("runtime/licenses.yml"), id, old.first, new.first)
-    released = [old.first, new.first].map { |version| PinWatch::Msys2Set.released(version) }
-    text = license(text, id, *released) unless released.uniq.one?
-    write("runtime/licenses.yml", text, changed)
   end
 
   # The text of +path+ as this move has it.

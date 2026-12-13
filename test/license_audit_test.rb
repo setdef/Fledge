@@ -190,28 +190,6 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf(tree) if tree
   end
 
-  # MSYS2's recipes build the two DLLs a Windows runtime copies from its
-  # environment, and the recipes' repository is under its own BSD-3-Clause
-  # notice, which the DLLs' notices carry beside zlib's and libffi's.
-  def test_the_notices_of_the_dlls_copied_from_msys2_carry_msys2s_notice
-    TestReaders.need(self, :pe)
-    tree = Dir.mktmpdir("license-audit-windows")
-    FileUtils.mkdir_p(File.join(tree, "ruby/lib/ruby/4.1.0+6"))
-    FileUtils.mkdir_p(File.join(tree, "ruby/bin"))
-    File.binwrite(File.join(tree, "ruby/bin/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
-    File.binwrite(File.join(tree, "ruby/bin/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
-    audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: FLEDGE_BUILT, tree:, fledge: "0.0.0", readers: TestReaders.all)
-    notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map)
-    text = notices.text
-
-    assert_empty notices.missing
-    assert_includes text, "License text: zlib/, msys2/, below"
-    assert_includes text, "License text: libffi/, msys2/, below"
-    assert_equal 1, text.scan("=== msys2/LICENSE\n\nCopyright (c) 2013, Алексей").size
-  ensure
-    FileUtils.rm_rf(tree) if tree
-  end
-
   # An LGPL library linked into a component whose source Fledge does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails

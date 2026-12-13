@@ -30,11 +30,6 @@
 #   when its indexes serve another build than the pin. packages gives
 #   what differs for one package of the mapping, such as its ships and
 #   licenses, by its name.
-# databases: or the URL of each MSYS2 repository's package database, by
-#   the repository's path; its pin is msys2.packages' mapping of each
-#   platform's package files, which moves as one set to the builds the
-#   databases name (PinWatch::Msys2Set), and whose version is the day it
-#   was read. mirror is where each file is, below the same path.
 # suites: or the suites of a Debian or Ubuntu release whose Packages
 #   indexes, for each of components, name the builds of its pin, a set
 #   of package files by platform as the build installs them
@@ -98,10 +93,8 @@
 #   git, the URL of the repository OSV knows the input by, with tag, the
 #   pinned release's tag, {version} for the version (the default) or
 #   {digits} for its digits alone; or ecosystem and package, the package
-#   OSV knows it by; or packages, for MSYS2's set, each package's base
-#   with the upstream whose release of the package's version the watch
-#   asks about; and none, why no source covers the input, or the rest of
-#   it.
+#   OSV knows it by; and none, why no source covers the input, or the rest
+#   of it.
 #
 # What tasks/pin_move.rb needs to move the pin when the watch finds it
 # behind:
@@ -151,10 +144,6 @@
 #   it was built from, the url of a record of each release, with
 #   {version}, and a pattern whose evidence capture finds it there; the
 #   move replaces the old release's with the new one's.
-# licensed: for an MSYS2 set, the ids of runtime/licenses.yml's entries
-#   that describe one package, each with the package's base (%BASE% in
-#   its database), whose version the move rewrites in the entry: the
-#   package's own (1.4-2), and the version its upstream released (1.4).
 # also: other files that name the pin, each with patterns whose version
 #   capture the move rewrites; each URL and SHA-256 the move replaces is
 #   replaced in them too.
@@ -352,27 +341,6 @@ watched:
       musl-dev: {ships: true, licenses: [musl]}
       zstd-static: {ships: true, licenses: [zstd]}
       mimalloc2-dev: {ships: true, licenses: [mimalloc]}
-  # MSYS2's packages, which compile a Windows runtime's Ruby and give it
-  # the two DLLs every Windows app ships, libz-1.dll and libffi-8.dll,
-  # read from the database of each repository they come from. Each
-  # file's SHA-256 is the one its database records; the move downloads
-  # and hashes each new signature.
-  msys2:
-    pins: [msys2.packages]
-    databases:
-      mingw/ucrt64: https://repo.msys2.org/mingw/ucrt64/ucrt64.db
-      mingw/clangarm64: https://repo.msys2.org/mingw/clangarm64/clangarm64.db
-      msys/x86_64: https://repo.msys2.org/msys/x86_64/msys.db
-    mirror: https://repo.msys2.org
-    names: [MSYS2's packages]
-    licensed:
-      zlib-msys2-dll: mingw-w64-zlib
-      libffi-msys2-dll: mingw-w64-libffi
-    advisories:
-      packages:
-        mingw-w64-zlib: zlib
-        mingw-w64-libffi: libffi
-      none: "The compilers and tools that build the Windows runtime's Ruby: OSV has no ecosystem for MSYS2's packages."
   llvm-mingw:
     pins: [llvm-mingw]
     github: mstorsjo/llvm-mingw
@@ -589,8 +557,6 @@ watched:
 # Components that are not watched on their own, each with the reason.
 unwatched:
   replaceability.musl: CI's stand-in for libxcrypt in the replaceability proof, which no runtime carries.
-  msys2.base: Runs the build's shell and make, and ships nothing; the move cannot rewrite the mirrors and signature beside its URL, so a person moves it when the MSYS programs of msys2.packages (make, Perl) need a newer MSYS2 runtime than it holds.
-  msys2.keyring: Checks the packages' signatures, and ships nothing; it moves when MSYS2 signs a package with a key it lacks.
   manylinux-ruby: Runs the glibc runtimes' builder and fledge build in the manylinux image, and ships nothing; a person moves it with the ruby pin.
 
 # The moves of pins that were reverted on trunk, which the pin watch writes

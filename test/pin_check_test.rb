@@ -63,21 +63,6 @@ class PinCheckTest < Minitest::Test
     assert_empty PinCheck.new(before:, after:, entry:, cache: Cache.new(NEW)).problems("3.8.1-r2")
   end
 
-  # MSYS2's set names each package file by its path below the mirror, and
-  # each new file and its signature are downloaded and checked.
-  def test_each_new_file_of_an_msys2_set_and_its_signature_are_checked
-    msys2 = -> (file, sha256) { "msys2:\n  packages:\n    version: \"2026-12-05\"\n    x64-mingw-ucrt:\n      mingw/ucrt64/#{file}: {sha256: #{sha256}, signature: #{sha256.tr('a', 'b')}}\n" }
-    before = { "runtime/sources.yml" => msys2.call("foo-2.0-1-any.pkg.tar.zst", "a" * 64), "runtime/licenses.yml" => licenses("2.0") }
-    after = { "runtime/sources.yml" => msys2.call("foo-2.1-1-any.pkg.tar.zst", "ac" * 32), "runtime/licenses.yml" => licenses("2.1") }
-    entry = { "pins" => ["msys2.packages"], "mirror" => "https://repo.msys2.org" }
-    url = "https://repo.msys2.org/mingw/ucrt64/foo-2.1-1-any.pkg.tar.zst"
-    cache = Cache.new(url)
-
-    assert_equal ["#{url}.sig is not the file whose SHA-256 the pin records as #{'bc' * 32}: the SHA-256 of #{url}.sig is not #{'bc' * 32}"],
-      PinCheck.new(before:, after:, entry:, cache:).problems("2026-12-08")
-    assert_equal [url, "#{url}.sig"], cache.asked
-  end
-
   # A set of Debian packages names each file by its path below its
   # platform's archive, and each new file is downloaded and checked.
   def test_each_new_file_of_a_set_of_debian_packages_is_checked_below_its_platforms_archive

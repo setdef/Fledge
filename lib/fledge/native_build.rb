@@ -9,7 +9,7 @@ require_relative "archive"
 require_relative "native_build/msys2"
 require_relative "native_build/built_files"
 require_relative "native_build/floors"
-require_relative "native_build/run_paths"
+require_relative "run_paths"
 require_relative "native_build/runtime_ruby"
 require_relative "native_build/skipped"
 

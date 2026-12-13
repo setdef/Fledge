@@ -9,8 +9,8 @@ require_relative "support/gems"
 # to each extension, a folder of the computer that built it, which the
 # app must not ship. The files are real ELF files (test/support/
 # binaries.rb) and this test reads them back as the app's tools do.
-class NativeBuildRunPathsTest < Minitest::Test
-  RunPaths = Fledge::NativeBuild::RunPaths
+class RunPathsTest < Minitest::Test
+  RunPaths = Fledge::RunPaths
   LINUX = Fledge::Platform.find("x86_64-linux")
 
   def setup

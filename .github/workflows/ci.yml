@@ -1124,6 +1124,15 @@ jobs:
         name: Check that every Gradle wrapper is one Gradle released (android)
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      # An Android app's Ruby is built from ruby-build's Ruby pin, and the
+      # desktop runtime of this leg is Outfit's, another revision of Ruby,
+      # so the stock Ruby that ruby/spec and the parity probe compare the
+      # app with is built from that pin, as the desktop runtime was
+      # (Parity.for_phone).
+      - name: Build the stock Ruby the phone runtimes are built from (android)
+        if: steps.android.outputs.ready == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        run: .github/scripts/ruby-archive.sh "$PLATFORM"
+
       - name: Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)
         if: steps.android.outputs.ready == 'true'
         env:

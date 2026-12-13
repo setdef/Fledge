@@ -494,6 +494,50 @@ class ParityTest < Minitest::Test
     end
   end
 
+  # A phone's runtime is built from ruby-build's Ruby, which is not
+  # Outfit's revision, so a phone's stock Ruby is the archive built from
+  # that pin, never Outfit's.
+  def test_the_reference_of_a_phone_on_a_platform_with_outfits_ruby_is_the_ruby_a_phone_is_built_from
+    platform = Fledge::Platform.find("x86_64-linux")
+    Dir.mktmpdir do |dir|
+      archive = fake_ruby_archive(dir, platform, "ruby/3.4.0")
+      parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new, archive:)
+      parity.instance_variable_get(:@builder).define_singleton_method(:fetch_pin) { |_pin| flunk "took Outfit's ruby" }
+
+      assert parity.reference_ruby.end_with?(File.join("reference", "ruby", "3.4.0", "bin", "ruby")), parity.reference_ruby
+    end
+  end
+
+  def test_a_phones_stock_ruby_that_was_not_built_is_reported_with_the_script_that_builds_it
+    platform = Fledge::Platform.find("x86_64-linux")
+    Dir.mktmpdir do |dir|
+      archive = File.join(dir, "ruby-3.4.0-x86_64-linux.tar.gz")
+      parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: dir, out: StringIO.new, archive:)
+
+      error = assert_raises(RuntimeError) { parity.unpack_reference }
+
+      assert_includes error.message, archive
+      assert_includes error.message, ".github/scripts/ruby-archive.sh x86_64-linux"
+    end
+  end
+
+  # Where the desktop's Ruby is the one the phone is built from, as on
+  # macOS and Windows, the reference is the runtime's, as for a desktop app.
+  def test_the_reference_of_a_phone_on_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
+    platform = Fledge::Platform.find("aarch64-linux")
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "root", "bin"))
+      File.write(File.join(dir, "root", "bin", "ruby"), "")
+      archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
+      FileUtils.mkdir_p(File.dirname(archive))
+      system("tar", "-czf", File.basename(archive), "-C", dir, "root", chdir: File.dirname(archive), exception: true)
+      parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new,
+        archive: File.join(dir, "no-such-archive.tar.gz"))
+
+      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", "ruby"))
+    end
+  end
+
   # A platform that takes Outfit's rubies takes the opt-in one for its
   # copyleft runtime, and the check compares the app with that ruby.
   def test_the_reference_of_a_copyleft_runtime_on_outfits_ruby_is_outfits_opt_in_ruby
@@ -576,5 +620,13 @@ class ParityTest < Minitest::Test
 
     refute_predicate status, :success?
     assert_includes out, "optin is not a kind of runtime"
+  end
+
+  private def fake_ruby_archive(dir, platform, prefix)
+    FileUtils.mkdir_p(File.join(dir, "built", prefix, "bin"))
+    File.write(File.join(dir, "built", prefix, "bin", platform.executable("ruby")), "")
+    archive = File.join(dir, "ruby-3.4.0-#{platform.name}.tar.gz")
+    system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "built"), "ruby", chdir: dir, exception: true)
+    archive
   end
 end

@@ -377,7 +377,7 @@ class RubySpec
     private def run_stock
       parity = File.join(@work, "parity")
       FileUtils.mkdir_p(parity)
-      ruby = Parity.new(platform:, work: parity, runtimes: @runtimes, out: @log).unpack_reference
+      ruby = Parity.for_phone(platform:, work: parity, runtimes: @runtimes, out: @log).unpack_reference
       project = File.join(@work, "reference", "ruby_spec")
       env = environment("stock").merge("LANG" => MobileParity.reference_locale(ruby), "RUBY_SPEC_REPORT" => File.join(@out, "stock-report.txt"))
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

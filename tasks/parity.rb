@@ -7,6 +7,7 @@ require "rbconfig"
 require "stringio"
 require "yaml"
 require_relative "runtime_builder"
+require_relative "ruby_archive"
 require_relative "../lib/fledge/cli"
 require_relative "parity/difference"
 require_relative "parity/justification"
@@ -227,11 +228,28 @@ class Parity
 
   attr_reader :platform
 
+  # A Parity whose reference is the Ruby a phone's runtime is made from,
+  # which a phone's checks compare the app's Ruby with. A phone's runtime
+  # is built from ruby-build's Ruby pin, as a desktop runtime is where its
+  # Ruby pin names a build of Fledge's own. Where the desktop platform
+  # takes Outfit's ruby (RuntimeBuilder#outfit_pin), that is another
+  # revision of Ruby, so the reference is the archive RubyArchive builds
+  # from the pin, at +archive+, which .github/scripts/ruby-archive.sh
+  # leaves; elsewhere the runtime's own archive is the reference, as for
+  # a desktop app.
+  def self.for_phone(platform:, work:, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout,
+    archive: RubyArchive.new(platform:).archive_path
+  )
+    builder = RuntimeBuilder.new(platform:)
+    new(platform:, work:, runtimes:, out:, builder:, reference: (archive if builder.outfit_pin))
+  end
+
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "parity"),
     runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, copyleft: false,
-    builder: RuntimeBuilder.new(platform:, copyleft:)
+    builder: RuntimeBuilder.new(platform:, copyleft:), reference: nil
   )
     @platform = platform
+    @reference = reference
     @copyleft = copyleft
     @work = File.expand_path(work)
     @runtimes = runtimes
@@ -526,9 +544,11 @@ class Parity
   # its release publishes it, whose bin/ruby is Outfit's, not the
   # runtime's, so that the check sees what a plain ruby does where
   # Fledge's bin/ruby differs, as with no locale set.
+  #
+  # A Parity made for a phone (Parity.for_phone) unpacks the +reference+
+  # archive it was given instead.
   def unpack_reference
-    pin = @builder.outfit_pin
-    archive = pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
+    archive = reference_archive
     into = File.join(@work, "reference")
     FileUtils.mkdir_p(into)
     # tar reads the archive from its own folder, since the GNU tar that
@@ -545,6 +565,15 @@ class Parity
   # The reference Ruby's program: the one #unpack_reference found, or
   # that, unpacked now, for a Parity that no check has run.
   def reference_ruby = @ruby ||= unpack_reference
+
+  # The archive #unpack_reference unpacks.
+  private def reference_archive
+    return @reference if @reference && File.file?(@reference)
+    raise "#{@reference} is missing: build the stock Ruby of the phone runtimes with .github/scripts/ruby-archive.sh #{platform}" if @reference
+
+    pin = @builder.outfit_pin
+    pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
+  end
 end
 
 if $PROGRAM_NAME == __FILE__

@@ -42,7 +42,13 @@ class RubyArchive
   def call
     prefix = ruby
     license(prefix)
-    ReleaseArchive.pack(File.dirname(prefix), File.join(@work, "ruby-#{version}-#{@platform.name}.tar.gz"), top: "ruby")
+    ReleaseArchive.pack(File.dirname(prefix), archive_path, top: "ruby")
+  end
+
+  # Where #call leaves the archive: ruby-VERSION-PLATFORM.tar.gz in the
+  # work folder, which .github/scripts/ruby-archive.sh names.
+  def archive_path
+    File.join(@work, "ruby-#{version}-#{@platform.name}.tar.gz")
   end
 
   # Builds, prunes, and checks the Ruby, and returns its prefix, which a

@@ -1146,7 +1146,7 @@ jobs:
           if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
           if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
           if [ "$TESTS_DUE" = true ]; then
-            bundle exec rake test:integration TEST=test/integration/mobile_extensions_build_test.rb,test/integration/mobile_default_gems_test.rb,test/integration/mobile_separation_names_test.rb
+            bundle exec rake test:integration TEST=test/integration/mobile_extensions_build_test.rb,test/integration/mobile_default_gems_test.rb
           fi
 
       # 4 GB of RAM, as the phones that ship 16 KB pages have at least

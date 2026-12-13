@@ -88,7 +88,6 @@ aarch64-linux:
   test/integration/mobile_parity_https_test.rb: 0.6
   test/integration/mobile_parity_projects_test.rb: 0.0
   test/integration/mobile_ruby_program_test.rb: 7.7
-  test/integration/mobile_separation_names_test.rb: 0.0
   test/integration/native_build_test.rb: 84.3
   test/integration/native_gems_test.rb: 0.0
   test/integration/notary_test.rb: 0.0
@@ -302,7 +301,6 @@ aarch64-mingw-ucrt:
   test/integration/mobile_parity_https_test.rb: 1.0
   test/integration/mobile_parity_projects_test.rb: 0.0
   test/integration/mobile_ruby_program_test.rb: 0.0
-  test/integration/mobile_separation_names_test.rb: 0.0
   test/integration/native_build_test.rb: 435.8
   test/integration/native_gems_test.rb: 0.0
   test/integration/notary_test.rb: 0.0
@@ -516,7 +514,6 @@ arm64-darwin:
   test/integration/mobile_parity_https_test.rb: 0.5
   test/integration/mobile_parity_projects_test.rb: 0.4
   test/integration/mobile_ruby_program_test.rb: 3.1
-  test/integration/mobile_separation_names_test.rb: 3.5
   test/integration/native_build_test.rb: 81.3
   test/integration/native_gems_test.rb: 0.0
   test/integration/notary_test.rb: 0.2
@@ -730,7 +727,6 @@ x64-mingw-ucrt:
   test/integration/mobile_parity_https_test.rb: 0.8
   test/integration/mobile_parity_projects_test.rb: 0.9
   test/integration/mobile_ruby_program_test.rb: 0.0
-  test/integration/mobile_separation_names_test.rb: 0.0
   test/integration/native_build_test.rb: 119.9
   test/integration/native_gems_test.rb: 0.0
   test/integration/notary_test.rb: 0.0
@@ -944,7 +940,6 @@ x86_64-linux:
   test/integration/mobile_parity_https_test.rb: 0.6
   test/integration/mobile_parity_projects_test.rb: 0.3
   test/integration/mobile_ruby_program_test.rb: 5.9
-  test/integration/mobile_separation_names_test.rb: 5.7
   test/integration/native_build_test.rb: 78.8
   test/integration/native_gems_test.rb: 0.0
   test/integration/notary_test.rb: 0.0

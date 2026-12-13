@@ -20,10 +20,14 @@
 # without it, the app still runs with a PATH that holds no Ruby, whatever
 # the runner has installed.
 #
+# On Linux, deliver-notices.sh, beside this script, also holds the app to
+# what its runtime's own bill of materials lists.
+#
 # This is POSIX sh on purpose: nothing here may need Ruby.
 
 set -eu
 
+checks=$(cd "$(dirname "$0")" && pwd)
 archive=$1
 probe_archive=$2
 expected=$3
@@ -72,40 +76,15 @@ set -- "$root"/lib/ruby/[0-9]*.*
 abi=$(basename "$1")
 
 # The app carries the notices the license audit wrote: every
-# component and license text, and the SBOM; on Linux with glibc,
-# libxcrypt's replaceability and where its source is.
+# component and license text, and the SBOM.
 [ -s "$root/notices/sbom.spdx.json" ] || fail "the app has no notices/sbom.spdx.json"
 grep -q "^This app was built with Fledge" "$root/notices/NOTICES.txt" || fail "the app has no notices/NOTICES.txt from the license audit"
 
-# The source of each component whose license asks for it travels in the
-# app, in notices/sources/ID/: the archive whose SHA-256 its BUILD.txt names,
-# and NOTICES.txt names the folder.
-sources_hold() {
-  for id in "$@"; do
-    source_dir="$root/notices/sources/$id"
-    [ -s "$source_dir/BUILD.txt" ] || fail "the app has no notices/sources/$id/BUILD.txt"
-    grep -qx "  notices/sources/$id/" "$root/notices/NOTICES.txt" || fail "NOTICES.txt does not say the app holds $id's source"
-    found=
-    for file in "$source_dir"/*; do
-      [ "$(basename "$file")" = BUILD.txt ] && continue
-      sum=$(sha256sum "$file" | cut -d ' ' -f 1)
-      if grep -q "$sum" "$source_dir/BUILD.txt"; then found=$file; fi
-    done
-    [ -n "$found" ] || fail "notices/sources/$id/ holds no archive whose SHA-256 its BUILD.txt names"
-    echo "ok: the app holds $id's source, $(basename "$found")"
-  done
-}
+# What the app's own runtime says it contains, from its bill of materials
+# and its notices, is held to: on Linux, the LGPL libraries and the source of
+# what the runtime ships source for (deliver-notices.sh).
 case "$(uname -s)" in
-  Linux)
-    if [ -e "$root/lib/libcrypt.so.2" ]; then
-      grep -qx "  lib/libcrypt.so.2" "$root/notices/NOTICES.txt" || fail "NOTICES.txt does not say lib/libcrypt.so.2 is replaceable"
-      grep -q -- "-lgpl-sources.tar.gz$" "$root/notices/NOTICES.txt" || fail "NOTICES.txt does not say where Fledge publishes libxcrypt's source"
-      sources_hold libxcrypt
-    else
-      fail "the app has no lib/libcrypt.so.2, which every app for Linux with glibc ships"
-    fi
-    sources_hold appimage-runtime libfuse
-    ;;
+  Linux) "$checks/deliver-notices.sh" "$root" "$app" ;;
   *)
     [ ! -e "$root/notices/sources" ] || fail "the app holds notices/sources/, but nothing on $(uname -s) asks for its source"
     ;;
@@ -358,21 +337,6 @@ fi
 echo "ok: an app without app/$entry says so and exits 66"
 
 case "$(uname -s)" in
-  Linux)
-    # The launcher and Ruby's own bin/ruby both load the runtime's
-    # libcrypt, the LGPL library a person may replace, and neither has
-    # one of its own. bin/ruby finds it through $ORIGIN/../lib, so the
-    # loader's path is compared by the folder it really is.
-    lib=$(cd "$root/lib" && pwd -P)
-    for program in "$app" "$root/bin/ruby"; do
-      crypt=$(ldd "$program" | sed -n 's/^[[:space:]]*libcrypt\.so\.[0-9]* => \(.*\) (0x[0-9a-f]*)$/\1/p')
-      folder=$( (cd "$(dirname "$crypt")" 2>/dev/null && pwd -P) || echo none)
-      case "$folder/$(basename "$crypt")" in
-        "$lib/libcrypt.so."*) echo "ok: $(basename "$program") loads libcrypt from the runtime ($crypt)" ;;
-        *) ldd "$program"; fail "$program resolves libcrypt to '$crypt', not the runtime's lib/" ;;
-      esac
-    done
-    ;;
   Darwin)
     otool -L "$app" | tail -n +2 | while read -r library _; do
       case "$library" in

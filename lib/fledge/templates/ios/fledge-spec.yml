@@ -13,12 +13,11 @@
 # "Copy Ruby and the app" copies into the bundle's fledge/ folder for the
 # SDK it builds for, as CPython's iOS apps copy their slice's standard
 # library, and then the folder fledge/: the app's program, its gems, and
-# fledge.cfg. When the app's gems have extensions, they are compiled for
-# both slices into FledgeExtensions.xcframework, linked the same way, and
-# Host/fledge_extensions.c registers them. Each library a gem's build
-# made for Ruby's ffi is Frameworks/NAME.xcframework, embedded and not
-# linked, which a link at the gem's path in fledge/ leads to in the
-# app. Host/main.m runs the app's Ruby on the main thread, which the
+# fledge.cfg. Each extension of the app's gems, and each library a gem's
+# build made for Ruby's ffi, is Frameworks/NAME.xcframework, embedded and
+# not linked, which a link at the gem's path in fledge/ leads to in the
+# app; a static library an extension links from outside its gem is
+# Frameworks/NAME.xcframework too, embedded and linked. Host/main.m runs the app's Ruby on the main thread, which the
 # linker gives a 64 MB stack (-stack_size); the linker takes that only
 # for an executable, so the app's code is never the debug dylib Xcode
 # would otherwise make of it (ENABLE_DEBUG_DYLIB). OTHER_LDFLAGS is a

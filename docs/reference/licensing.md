@@ -186,7 +186,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar; and on iOS compiled into lib/ruby/4.1.0+8/arm64-darwin/openssl.so |
+| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
 | Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
 | BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/arm64-darwin/digest/blake3.bundle |
 | libffi, compiled into the mobile runtimes' fiddle extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
@@ -214,7 +214,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar; and on iOS compiled into lib/ruby/4.1.0+8/{aarch64,x86_64}-linux-android/openssl.so |
+| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
 | Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
 | LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so and the ruby program libfledgerubyexe.so |
 

@@ -210,9 +210,7 @@ components:
   # and the Android runtime's ruby program, libfledgerubyexe.so, which
   # links libfledgeruby.so; the iOS runtime's fledge.links in each slice,
   # with its index of each extension's XCFramework, which Xcode's build
-  # tool wrote (same document, "Ruby's extensions on iOS"), and the iOS
-  # runtime's openssl_certificates.c, compiled into Ruby's openssl
-  # extension (same document, "Certificates").
+  # tool wrote (same document, "Ruby's extensions on iOS").
   - id: fledge-embedding
     name: Fledge's embedding API, and the library and packages it is built into
     version: "{fledge}"
@@ -222,10 +220,8 @@ components:
     supplier: "Organization: setdef"
     download: https://github.com/setdef/Fledge
     notice: fledge
-    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar; and on iOS compiled into lib/ruby/{abi}/{arch}/openssl.so
+    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar
     platforms: [ios, android]
-    embedded:
-      - files: ["lib/ruby/{abi}/{arch}/openssl.{so}"]
     files:
       - FledgeRuby.xcframework/Info.plist
       - FledgeRuby.xcframework/*/fledge.links

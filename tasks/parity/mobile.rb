@@ -96,13 +96,15 @@ class Parity
       reason: "As for RubyVM::YJIT.enabled?: iOS's Ruby is built without either JIT, and RbConfig says so."),
     Justification.new(fact: "ENV from require 'openssl'", app: [%r{\A"PORTABLE_RUBY_SSL_CERT_FILE"="<prefix>/libexec/cert\.pem"\z}],
       platforms: MOBILE,
-      reason: "Not a difference between Fledge and Ruby, but between two builds of Ruby. The phones' Rubies carry " \
-        "rv-ruby's certificate edit, so require \"openssl\" points PORTABLE_RUBY_SSL_CERT_FILE, rv-ruby's name " \
-        "for OpenSSL's SSL_CERT_FILE, at the certificates beside the Ruby (RuntimeBuilder::Certificates). " \
-        "The desktop's Ruby, the reference, carries jdx/ruby's edit instead (RuntimeBuilder::SystemCertificates), " \
-        "which sets no variable and trusts the computer's own " \
-        "certificates first, which a phone app cannot read as OpenSSL would, so the phone keeps rv-ruby's way. " \
-        "Every other variable is still compared."),
+      reason: "Not a difference between Fledge and Ruby, but between two builds of Ruby. Each phone's openssl.rb " \
+        "has rv-ruby's certificate edit, which points PORTABLE_RUBY_SSL_CERT_FILE, rv-ruby's name for OpenSSL's " \
+        "SSL_CERT_FILE, at the certificates beside the Ruby, unless SSL_CERT_FILE names others: Android's Ruby is " \
+        "Outfit's, whose openssl.rb has the edit (read in v0.1.0's), and iOS's is Fledge's build, which applies it " \
+        "(RuntimeBuilder::Certificates). The reference has another edit: Outfit's desktop Ruby sets SSL_CERT_FILE " \
+        "only when the computer has no certificates of its own (read in v0.1.0's macOS and x86_64 Linux rubies), and " \
+        "the Ruby archive's, which iOS is compared with, carries jdx/ruby's edit (RuntimeBuilder::SystemCertificates), " \
+        "which sets no variable and trusts the computer's own certificates first, which a phone app cannot read as " \
+        "OpenSSL would. Every other variable is still compared."),
     Justification.new(fact: "$stdout writes through", reference: [/\Afalse\z/], app: [/\Atrue\z/], platforms: MOBILE,
       reason: "A phone has no terminal: an app's standard output is the pipe the embedding API reads into the " \
         "system log, where a developer watches the app run. Ruby writes through to a terminal but buffers a pipe " \

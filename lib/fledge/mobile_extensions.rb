@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "archive"
+require_relative "command"
 require_relative "entry"
 require_relative "error"
 require_relative "mobile_extensions/android_library"
@@ -16,7 +17,6 @@ require_relative "mobile_extensions/linking"
 require_relative "mobile_extensions/ndk"
 require_relative "mobile_extensions/rake_build"
 require_relative "mobile_extensions/runner"
-require_relative "mobile_extensions/separation"
 require_relative "mobile_extensions/sources"
 require_relative "mobile_extensions/targets"
 
@@ -506,9 +506,7 @@ module Fledge
       @rake_build = nil # : RakeBuild?
       @extconf_build = nil # : ExtconfBuild?
       @load_path = nil # : Array[String]?
-      @gems = {} # : Hash[String, String]
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
-      @separation = nil # : Separation?
     end
 
     # Compiles each gem with an extension, for every target of the phone,
@@ -531,16 +529,14 @@ module Fledge
     def call(tree)
       ndk = @ndk = (@platform.name == "android") ? NDK.find(@env, host: @host) : nil
       registrations = [] # : Array[[String, String]]
-      @gems = {} # : Hash[String, String]
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
       builds = Targets.new(work: @work).call(tree, ndk).to_h do |target|
         built = compile_target(target)
         libraries = built.grep(Library) # : Array[Library]
         linked = built.grep(Report) # : Array[Report]
-        reports = separation.call(target, linked, gems: @gems)
         ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
-        registrations = same_registrations(registrations, reports)
-        build = Linking.target_build(target, reports, libraries:, ffi_libraries:)
+        registrations = same_registrations(registrations, linked)
+        build = Linking.target_build(target, linked, libraries:, ffi_libraries:)
         [target.name, build.with(foreign_libraries: extconf_build.foreign_libraries(target))]
       end
       same_files(builds.values)
@@ -573,10 +569,7 @@ module Fledge
       @packages.each do |gem, package|
         next unless package.extensions?
 
-        built = compile(target, gem, package, @build_args.fetch(gem.name, []), reports.grep_v(FfiLibrary).size)
-        linked = built.grep(Report) # : Array[Report]
-        linked.each { |report| @gems[report.feature] = gem.name }
-        reports.concat(built)
+        reports.concat(compile(target, gem, package, @build_args.fetch(gem.name, []), reports.grep_v(FfiLibrary).size))
       end
       reports
     end
@@ -670,7 +663,7 @@ module Fledge
       folder = File.dirname(File.join(root, extension))
       report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared: true, within: (root if apple))
       return built_as_file(target, package, report) if report.is_a?(Library)
-      return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(target, report)
+      return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(report)
 
       report
     end
@@ -681,7 +674,7 @@ module Fledge
     # (#ffi_library).
     private def built_as_file(target, package, library)
       apple = target.abi.nil?
-      if apple && !Separation::Tools.for(target, @runner).names(library.path).include?("Init_#{File.basename(library.feature)}")
+      if apple && !defines?(library.path, "Init_#{File.basename(library.feature)}")
         return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, links: []))
       end
 
@@ -689,11 +682,22 @@ module Fledge
         gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(".")))
     end
 
-    # Whether the archive of +report+, an extension compiled for
-    # +target+, defines its renamed Init function, which Ruby calls to
-    # load it: one with none is no extension of Ruby's.
-    private def init?(target, report)
-      Separation::Tools.for(target, @runner).names(report.archive).include?(report.init)
+    # Whether the archive of +report+, an extension compiled for an iOS
+    # slice, defines its renamed Init function, which Ruby calls to load
+    # it: one with none is no extension of Ruby's.
+    private def init?(report)
+      defines?(report.archive, report.init)
+    end
+
+    # Whether +path+, a Mach-O file or archive built for an iOS slice,
+    # defines the global function +name+, as Xcode's nm reads its symbol
+    # table. Xcode's nm is LLVM's, which reads an object's names from the
+    # LLVM bitcode it carries, where it has some, and stops at bitcode
+    # from a newer LLVM than its own, as Rust's standard library can
+    # carry; <tt>--no-llvm-bc</tt> reads no bitcode.
+    private def defines?(path, name)
+      names = Command.read("xcrun", "nm", "--defined-only", "--extern-only", "-j", "--no-llvm-bc", path, install: INSTALL_XCODE)
+      names.lines.include?("_#{name}\n")
     end
 
     # +library+, a library for Ruby's ffi an <tt>extconf.rb</tt> built
@@ -707,11 +711,6 @@ module Fledge
       links = Library.links(package, library.file.delete_suffix(".#{ext}"), platform: @platform.gem_platforms.first, gem_dir: @gem_dir,
         api: extension_api(target), ext:)
       library.with(file: folder ? "#{folder}/#{library.file}" : library.file, links:)
-    end
-
-    # What keeps each linked extension's names its own (Separation).
-    private def separation
-      @separation ||= Separation.new(runner: @runner, work: @work)
     end
 
     # The builder of extensions an <tt>extconf.rb</tt> builds

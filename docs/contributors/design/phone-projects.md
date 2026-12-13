@@ -15,7 +15,6 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 | `MobileExtensions` | compiles every gem's extensions for every target of the phone, and returns what to link and register |
 | `MobileExtensions::Targets` | each target's toolchain: the two iOS slices with Xcode's compilers, the two Android ABIs with the NDK's, with CMake toolchain files and Rust's variables |
 | `ExtconfBuild`, `RakeBuild`, `Rust`, `CMake` | each way an extension builds, run with the phone's `rbconfig` through a shim |
-| `Separation` | keeps names two extensions both define apart, so one app can link them all |
 | `Linking`, `Library`, `FfiLibrary`, `ForeignLibrary`, `LeftFiles`, `BuiltFor`, `HostGems`, `NDK`, `Sources`, `Runner` | link flags and carried shared libraries; what was built, a static library from outside a gem made dynamic among it; files builds left; what a library was built for; gems a Rakefile needs on the host; finding the NDK; unpacking a package's source; running commands with a clean environment |
 | `PhoneRun`, `PhoneRun::IOS`, `PhoneRun::Android` | build the debug app, install it, launch it, and print its log until the host logs the program's exit status |
 | `lib/fledge/templates/ios`, `templates/android` | the template projects, with `@@NAME@@` marks |
@@ -93,7 +92,7 @@ For a Rust extension, each phone takes the shared library rb-sys's own Makefile 
 - **The flags in `CARGO_ENCODED_RUSTFLAGS`:** Cargo would take it in place of the `RUSTFLAGS` rb-sys's Makefile exports, losing rb-sys's own flags.
 - **The flags in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`:** Cargo ignores it whenever `RUSTFLAGS` is set, even blank, and rb-sys's Makefile always sets it.
 
-Both build the same extensions for every target, and `MobileExtensions` refuses targets that built different ones. Where two extensions linked into one library define the same name, `Separation` makes each one's own names local before linking, and refuses a clash it can't resolve, naming both gems. Files a build left that are the same for every target ship once; those that differ ship per ABI on Android, and the runtime places the right ones when the app starts.
+Both build the same extensions for every target, and `MobileExtensions` refuses targets that built different ones. Files a build left that are the same for every target ship once; those that differ ship per ABI on Android, and the runtime places the right ones when the app starts.
 
 ## Running a program
 

@@ -29,7 +29,6 @@ class RuntimeBuilder
       ruby_c_script_name: "ruby.c",
       ruby_c_load_path: "ruby.c",
       prism_compile_c: "prism_compile.c",
-      load_c: "load.c",
       file_c: "file.c",
       process_c_umask: "process.c",
       process_c_ids: "process.c",
@@ -45,11 +44,11 @@ class RuntimeBuilder
       edits.each { |edit| edit(source, edit) }
     end
 
-    # Applies the one edit +edit+ (a key of FILES), given the arguments
-    # after the file's text, to the source tree +source+.
-    def self.edit(source, edit, *)
+    # Applies the one edit +edit+ (a key of FILES) to the source tree
+    # +source+.
+    def self.edit(source, edit)
       path = File.join(source, FILES.fetch(edit))
-      File.write(path, public_send(edit, File.read(path), *))
+      File.write(path, public_send(edit, File.read(path)))
     end
 
     # psych's extconf.rb prefers pkg-config's yaml-0.1, which is the
@@ -189,48 +188,6 @@ class RuntimeBuilder
         "\\1#ifdef __ANDROID__\n        char embed_source[4096];\n        extern int (*ruby_embed_source_path)(const char *, char *, size_t);\n" \
           "        if (ruby_embed_source_path && ruby_embed_source_path(fname, embed_source, sizeof embed_source)) fname = embed_source;\n#endif\n",
         "open_load_file opens the file it is given")
-    end
-
-    # The gate before load.c's lookup of statically linked extensions
-    # (search_required, lines 1199 to 1218 at 4.1.0-preview1), which a
-    # require that finds no file reaches. +extensions+ is the full name of
-    # the bundled gem each linked extension belongs to, by the feature
-    # its gem requires it as (bigdecimal.so). A desktop Ruby finds a
-    # gem's shared object only in the gem's own folders, which RubyGems
-    # adds to $LOAD_PATH as it activates the gem (Gem::BasicSpecification#full_require_paths,
-    # lib/rubygems/basic_specification.rb, lines 184 to 195): the gem's
-    # extension folder, named for the gem's full name, among them. So
-    # the gate lets the lookup find a gem's linked extension only while
-    # a folder of that name is on $LOAD_PATH. Without it, a plain
-    # require "bigdecimal" finds the linked bigdecimal.so before RubyGems
-    # activates the gem, whose lib/bigdecimal.rb then never loads
-    # (lib/rubygems/core_ext/kernel_require.rb, lines 79 to 81 and 138 to
-    # 148: RubyGems tries Ruby's own require first, and activates a gem
-    # only when that fails).
-    #
-    # And where a require finds no file, the lookup then tries the
-    # feature a linked extension is registered as for a name that asks
-    # for the extension's file by its path or by DLEXT (LINKED_FEATURES),
-    # and finds it loaded, or registered and through the gate
-    # (LINKED_LOOKUP). A desktop finds the extension's file by such a
-    # name (<tt>require_relative "adder/adder.so"</tt>, <tt>require
-    # File.join(dir, "syslog_ext.bundle")</tt>, or <tt>require
-    # "adder/adder.bundle"</tt> on a Mac), where a phone's Ruby registers
-    # the extension only by its feature with ".so" (extinit.c, and
-    # fledge_ruby_add_extension in <tt>runtime/mobile/fledge_ruby.c</tt>).
-    #
-    # A phone's Ruby links no bundled gem's extension in, so Mobile
-    # gives none, and its gate lets every linked extension through:
-    # the app's own gems', in libfledgeext.so on Android and in
-    # FledgeExtensions.xcframework on iOS.
-    def self.load_c(text, extensions)
-      table = extensions.sort.map { |feature, full| "    {#{feature.dump}, #{full.dump}},\n" }.join
-      gated = replace(text, /^(            if \(st_lookup\(&vm->static_ext_inits, \(st_data_t\)ftptr, NULL\))\) \{\n/,
-        "\\1 && fledge_gem_extension_reachable_p(box, ftptr)) {\n", "search_required looks up a linked extension")
-      linked = replace(gated, /^(        }\n)(    }\n\n    switch \(type\) \{\n)/, "\\1#{LINKED_LOOKUP}\\2",
-        "search_required ends its lookup of linked extensions before it switches on the type of file it found")
-      replace(linked, /^static int\nsearch_required\(/, "#{format(GATE, table:)}\n#{LINKED_FEATURES}\nstatic int\nsearch_required(",
-        "load.c defines search_required")
     end
 
     # rb_group_member, which File::Stat#readable?, #writable?,
@@ -605,111 +562,6 @@ class RuntimeBuilder
           if (env_start == end && env_end > env_start) argv_env_len = env_end - start;
       }
       #endif
-    C
-
-    # The gate's C, before search_required; %<table>s is each gem's
-    # extension feature with its gem's full name.
-    GATE = <<~C
-      /* Fledge: each bundled gem's extension this Ruby links in, by the
-         feature it is registered as, with the full name of its gem, and
-         then NULL. */
-      static const char *const fledge_gem_extensions[][2] = {
-      %<table>s    {NULL, NULL},
-      };
-
-      /* Whether the linked extension +feature+ may be found: always, but for
-         a gem's, which only while a folder named for its gem is on
-         $LOAD_PATH, as RubyGems puts the gem's extension folder there when
-         it activates the gem. */
-      static int
-      fledge_gem_extension_reachable_p(const rb_box_t *box, const char *feature)
-      {
-          for (size_t i = 0; fledge_gem_extensions[i][0] != NULL; i++) {
-              if (strcmp(feature, fledge_gem_extensions[i][0]) != 0) continue;
-              const char *gem = fledge_gem_extensions[i][1];
-              long length = (long)strlen(gem);
-              VALUE load_path = get_expanded_load_path((rb_box_t *)box);
-              for (long j = 0; j < RARRAY_LEN(load_path); j++) {
-                  VALUE folder = RARRAY_AREF(load_path, j);
-                  const char *name = RSTRING_PTR(folder);
-                  long size = RSTRING_LEN(folder);
-                  if (size > length && name[size - length - 1] == '/' && memcmp(name + size - length, gem, length) == 0) return 1;
-              }
-              return 0;
-          }
-          return 1;
-      }
-    C
-
-    # The C before search_required that turns the name of an extension's
-    # file that a require found no file for into the features a linked
-    # extension may be registered as: with DLEXT (".bundle" on iOS) made
-    # ".so", as Ruby registers each one (extinit.c), and, for an absolute
-    # path, made relative to each folder on $LOAD_PATH that holds it,
-    # where a desktop's RubyGems leaves an extension's file: a gem's
-    # require path for an extconf.rb's, its extension folder for a
-    # bundled gem's. An absolute path with no extension gets ".so", as
-    # Ruby's own lookup gives a feature. A relative name with ".so", or
-    # none, was looked up already.
-    LINKED_FEATURES = <<~C
-      /* Fledge: the features a linked extension may be registered as, for
-         +name+, the name of an extension's file that a require found no
-         file for; none for any other name. */
-      static VALUE
-      fledge_linked_features(const rb_box_t *box, VALUE name)
-      {
-          VALUE features = rb_ary_new();
-          const char *text = RSTRING_PTR(name);
-          long length = RSTRING_LEN(name), stem = length, dlext = (long)strlen(DLEXT);
-          const char *slash = memrchr(text, '/', length);
-          const char *dot = memrchr(text, '.', length);
-          int dlext_p = 0;
-          if (dot && (!slash || dot > slash)) {
-              long suffix = length - (dot - text);
-              if (suffix == dlext && memcmp(dot, DLEXT, dlext) == 0 && strcmp(DLEXT, ".so") != 0) dlext_p = 1;
-              else if (suffix != 3 || memcmp(dot, ".so", 3) != 0) return features;
-              stem = dot - text;
-          }
-          if (!rb_is_absolute_path(text)) {
-              if (dlext_p) rb_ary_push(features, rb_str_cat_cstr(rb_str_new(text, stem), ".so"));
-              return features;
-          }
-          VALUE load_path = get_expanded_load_path((rb_box_t *)box);
-          for (long j = 0; j < RARRAY_LEN(load_path); j++) {
-              VALUE folder = RARRAY_AREF(load_path, j);
-              long size = RSTRING_LEN(folder);
-              if (size + 1 < stem && text[size] == '/' && memcmp(text, RSTRING_PTR(folder), size) == 0) {
-                  rb_ary_push(features, rb_str_cat_cstr(rb_str_new(text + size + 1, stem - size - 1), ".so"));
-              }
-          }
-          return features;
-      }
-    C
-
-    # The C at the end of search_required's lookup of linked extensions,
-    # for a require that found no file (+type+ 0): for each feature
-    # fledge_linked_features gives, the feature already loaded, which a
-    # second require of the path then finds, though Ruby deletes a
-    # registration once it has run it (run_static_ext_init), or else the
-    # registered one, through the gate, which the require then runs and
-    # records in $LOADED_FEATURES by its feature, as it does a linked
-    # extension it finds by its feature.
-    LINKED_LOOKUP = <<~C.gsub(/^(?=.)/, " " * 8)
-      if (type == 0) {
-          VALUE fledge_features = fledge_linked_features(box, tmp);
-          for (long i = 0; i < RARRAY_LEN(fledge_features); i++) {
-              VALUE feature = RARRAY_AREF(fledge_features, i);
-              const char *name = RSTRING_PTR(feature);
-              if (rb_feature_p(box, name, name + RSTRING_LEN(feature) - 3, FALSE, FALSE, &loading)) {
-                  if (loading) *path = rb_filesystem_str_new_cstr(loading);
-                  return 's';
-              }
-              if (st_lookup(&vm->static_ext_inits, (st_data_t)name, NULL) && fledge_gem_extension_reachable_p(box, name)) {
-                  *path = rb_filesystem_str_new_cstr(name);
-                  return 's';
-              }
-          }
-      }
     C
 
     # Writes sys/vnode.h into the folder +stub+, which a build puts first

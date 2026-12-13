@@ -8,7 +8,7 @@ Ship a Ruby app to people who don't use Ruby.
 
 Fledge builds the Ruby program you run with `ruby main.rb` or `bundle exec` into an app for macOS, Windows, or Linux, and writes the Xcode and Gradle projects of its iPhone and Android apps. The app holds a Ruby, your project, and the gems locked in your `Gemfile.lock`, so the person who runs it needs no Ruby, and a Ruby they do have changes nothing in it. It is for Ruby developers who want to hand a command-line tool, a desktop app, a game, or a phone app to anyone, as people hand out programs written in Go, C#, Lua, or Dart.
 
-Your program runs in the app as it runs under `bundle exec`: the app's Ruby is CRuby, with its standard library, its default and bundled gems, C extensions, and YJIT. Fledge adds no module, method, or helper for your program to call, so the program you test with `ruby main.rb` is the program you ship. [Differences from `ruby main.rb`](docs/reference/differences.md) lists every difference your code can observe, on each platform.
+Your program runs in the app as it runs under `bundle exec`: the app's Ruby is CRuby, with its standard library, its default and bundled gems, C extensions, and, on macOS and Linux, YJIT. Fledge adds no module, method, or helper for your program to call, so the program you test with `ruby main.rb` is the program you ship. [Differences from `ruby main.rb`](docs/reference/differences.md) lists every difference your code can observe, on each platform.
 
 ## How Fledge compares
 

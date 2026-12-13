@@ -15,7 +15,7 @@ Nothing unpacks when the app starts, and nothing is installed: the app starts as
 
 ## The program runs as it does under `ruby`
 
-Fledge's promise is that your program behaves as it does under `ruby main.rb`, or `bundle exec`. The runtime is CRuby, with its whole standard library and every default and bundled gem; C extensions, YJIT, and Ruby's behavior are CRuby's. The launcher passes Ruby the same kind of command line `ruby` gets, sets up Bundler as `bundle exec` does, and puts the runtime's `bin` folder first on `PATH`, so a `ruby` your program starts is the runtime's.
+Fledge's promise is that your program behaves as it does under `ruby main.rb`, or `bundle exec`. The runtime is CRuby, with its whole standard library and every default and bundled gem; C extensions, YJIT on macOS and Linux, and Ruby's behavior are CRuby's. The launcher passes Ruby the same kind of command line `ruby` gets, sets up Bundler as `bundle exec` does, and puts the runtime's `bin` folder first on `PATH`, so a `ruby` your program starts is the runtime's.
 
 That promise also covers the computer of the person who runs the app. A Ruby they have installed, a `RUBYOPT`, or a `GEM_HOME` in their environment, could otherwise change what your program loads. The launcher sets those variables aside before Ruby starts, and gives them back to your program's `ENV` afterwards, as `bundle exec` leaves them, so that a program your app starts sees the person's settings, and your app's gems never did.
 

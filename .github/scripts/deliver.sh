@@ -224,28 +224,16 @@ changed=$(find "$root" -newer "$untouched" | head -n 5)
 [ -z "$changed" ] || fail "running the app changed files in its folder: $changed"
 echo "ok: the app wrote nothing into its own folder"
 
-# A package recipe that unpacks the whole app into a folder named bin,
-# as a manager's bin folder on PATH, gets a launcher that refuses to run
-# there and says why, with EX_SOFTWARE (70): Ruby would take that
-# folder's parent as its prefix and look for its standard library there
-# (linked_ruby.c, fledge_find_ruby). A package that puts the launcher in
-# a folder named bin must keep the app in a folder of its own and link
-# the launcher.
+# A package recipe that unpacks the whole app into a folder named bin, as a
+# manager's bin folder on PATH, gets an app that runs there as anywhere: the
+# launcher loads its runtime's libruby from lib/ beside it, and Ruby takes
+# that file's folder's parent as its prefix, whatever the folder is named
+# (loaded_ruby.c).
 flat="$work/flat/bin"
 mkdir -p "$work/flat"
 cp -R "$root" "$flat"
-set +e
-(cd / && env -i PATH="$empty" HOME="$home" "$flat/$name") >"$work/out" 2>"$work/err"
-actual=$?
-set -e
-if [ "$actual" -ne 70 ] || [ -s "$work/out" ] ||
-  [ "$(cat "$work/err")" != "$name: this app cannot run from a folder named \"bin\"; rename the folder or move the app out of it" ]; then
-  echo "--- stdout"; cat "$work/out"
-  echo "--- stderr"; cat "$work/err"
-  fail "the app unpacked into a folder named bin: exit status $actual (expected 70), output above"
-fi
+check "the app unpacked into a folder named bin" 0 env -i PATH="$empty" HOME="$home" "$flat/$name"
 rm -rf "$work/flat"
-echo "ok: the app unpacked into a folder named bin refuses to run there, and says why"
 
 # The person's own Ruby settings are hidden from the app's boot only:
 # the app's gems stay the runtime's, and what the app starts

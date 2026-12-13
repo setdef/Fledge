@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-require "fileutils"
-require "tmpdir"
 require_relative "binary"
-require_relative "command"
 require_relative "error"
+require_relative "install_name_tool"
 require_relative "linkage"
 
 module Fledge
@@ -59,9 +57,6 @@ module Fledge
     # windowed app's <tt>Contents/Resources</tt> both hold, and which a
     # bundle's <tt>Contents/MacOS/lib</tt> links to.
     FOLDER = "lib/carried"
-
-    # What to install when a tool this class runs is missing.
-    INSTALL = "Install Xcode's command line tools (xcode-select --install), which have install_name_tool and codesign."
 
     # Plans what the app carries.
     #
@@ -122,12 +117,10 @@ module Fledge
     # tool fails, as when a file has no room for a longer name.
     def files
       copies = @sources.to_h { |name, source| ["#{FOLDER}/#{name}", File.binread(host(source))] }
-      planned = changes
-      Dir.mktmpdir("fledge-carried") do |work|
-        planned.each_with_index.to_h do |(path, list), index|
-          [path, rewritten(copies[path] || @files.fetch(path), list, File.join(work, index.to_s, File.basename(path)))]
-        end
-      end.then { |changed| copies.merge(changed) }
+      changed = changes.to_h do |path, list|
+        [path, InstallNameTool.edit(copies[path] || @files.fetch(path), *list.flat_map { |from, to| ["-change", from, to] }, name: File.basename(path))]
+      end
+      copies.merge(changed)
     end
 
     # Why dyld would not load a carried library's copy for a file of
@@ -282,16 +275,6 @@ module Fledge
         wanted = (relative == ".") ? "@loader_path/#{name}" : "@loader_path/#{relative}/#{name}"
         [need, wanted] unless need == wanted # : [String, String]?
       end.uniq
-    end
-
-    # +content+ with the needs +list+ changes changed, written at +file+
-    # to change and sign.
-    private def rewritten(content, list, file)
-      FileUtils.mkdir_p(File.dirname(file))
-      File.binwrite(file, content)
-      Command.run("install_name_tool", *list.flat_map { |from, to| ["-change", from, to] }, file, install: INSTALL)
-      Command.run("codesign", "--force", "--sign", "-", file, install: INSTALL)
-      File.binread(file)
     end
 
     # +path+, a path on this computer, where it is in #root.

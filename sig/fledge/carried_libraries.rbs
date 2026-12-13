@@ -1,7 +1,6 @@
 module Fledge
   class CarriedLibraries
     FOLDER: String
-    INSTALL: String
 
     type run_paths = Array[[String?, String]]
 
@@ -54,7 +53,6 @@ module Fledge
 
     private def changes_of: (String path, Binary binary) -> Array[[String, String]]
 
-    private def rewritten: (String content, Array[[String, String]] list, String file) -> String
 
     private def host: (String path) -> String
 

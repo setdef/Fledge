@@ -1,0 +1,7 @@
+module Fledge
+  module InstallNameTool
+    INSTALL: String
+
+    def self.edit: (String content, *String arguments, name: String) -> String
+  end
+end

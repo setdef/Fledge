@@ -524,7 +524,7 @@ end,
   # day, and the names of its files. Its v0.1.1 has no
   # ruby-4.1.0-dev.macos_optin.spdx.json, which v0.1.0 and v0.1.2 have.
   def test_the_pin_is_behind_the_newest_release_of_the_listing
-    found = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "outfit" }
+    found = finding(outfit_pin("x86_64_linux", "macos"), "outfit")
 
     assert_equal [:newer, "0.1.0", "0.2.1"], [found.status, found.current, found.newer]
   end

@@ -342,7 +342,7 @@ class RubySpecTest < Minitest::Test
   end
 
   def test_the_pins_of_the_repository_give_the_specs
-    assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", RubySpec::Specs.for.url
+    assert_equal YAML.safe_load_file(File.join(__dir__, "../runtime/sources.yml")).dig("outfit-ruby-source", "url"), RubySpec::Specs.for.url
   end
 
   def test_the_source_is_the_one_folder_its_archive_unpacks_to

@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge build` takes every run path (RUNPATH, RPATH, `LC_RPATH`) that isn't relative to the file out of the compiled files of a desktop app's gems, whoever compiled them, and out of the libraries a macOS app carries; `@executable_path` goes too. On macOS, a gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).
+
+### Removed
+
+- **Breaking:** the mobile runtimes' embedding API no longer has `fledge_ruby_add_extension`, and a host can no longer register an extension it links into the app. No project that Fledge writes calls it: each gem's extension is a file of its own (a framework on iOS, a native library on Android) that Ruby loads from the path where a desktop has it. Build an extension a host links as a gem's extension, so that `require` finds its file.
+
+## [0.23.0] - 2026-12-13
+
 ### Added
 
 - On aarch64 Linux, the class `AbstractMethodError` ([225a6e747a](https://github.com/ruby/ruby/commit/225a6e747a)), which v0.22.0's ruby lacked, so a program that uses it doesn't raise a `NameError`.
@@ -20,17 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** an app built for aarch64 Linux contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2: Outfit's default ruby, or on the [copyleft runtime](docs/reference/fledge-kdl.md#copyleft-runtimes) its opt-in ruby. The default runtime doesn't contain libxcrypt, so there `String#crypt` computes only the traditional DES hash, and for a `$6$` (SHA-512) or `$y$` (yescrypt) salt returns another result than v0.22.0 did, without an error; opt in for `linux` if your app hashes passwords that way. Ruby is a shared library in the app, `lib/libruby.so.4.1`, which the app's program loads when it starts. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby. `fledge build` on the copyleft runtime names libxcrypt among its copyleft components.
 
-### Fixed
-
-- `fledge build` takes every run path (RUNPATH, RPATH, `LC_RPATH`) that isn't relative to the file out of the compiled files of a desktop app's gems, whoever compiled them, and out of the libraries a macOS app carries; `@executable_path` goes too. On macOS, a gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).
-
 ### Security
 
 - On aarch64 Linux, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.22.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
-
-### Removed
-
-- **Breaking:** the mobile runtimes' embedding API no longer has `fledge_ruby_add_extension`, and a host can no longer register an extension it links into the app. No project that Fledge writes calls it: each gem's extension is a file of its own (a framework on iOS, a native library on Android) that Ruby loads from the path where a desktop has it. Build an extension a host links as a gem's extension, so that `require` finds its file.
 
 ## [0.22.0] - 2026-12-13
 
@@ -749,7 +751,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/setdef/Fledge/releases/tag/v0.23.0
 [0.22.0]: https://github.com/setdef/Fledge/releases/tag/v0.22.0
 [0.21.0]: https://github.com/setdef/Fledge/releases/tag/v0.21.0
 [0.20.0]: https://github.com/setdef/Fledge/releases/tag/v0.20.0

@@ -11,8 +11,8 @@ require "yaml"
 # installed.yml builds the
 # template of a tag, whose dependencies those are not, so its jobs fetch
 # their own, and make Gradle patient first, with
-# .github/scripts/gradle-patience.sh; they are the jobs that restore
-# Gradle's dependency cache.
+# .github/scripts/gradle-patience.sh. No job saves Gradle's own cache,
+# so none restores it.
 class WorkflowGradleTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   WORKFLOWS = %w[installed.yml].freeze
@@ -20,16 +20,26 @@ class WorkflowGradleTest < Minitest::Test
   CHECKS = %w[ci.yml ruby-spec.yml].freeze
   SCRIPT = File.join(ROOT, ".github", "scripts", "gradle-patience.sh")
   CACHE = "~/.gradle/caches/modules-2"
+  GRADLE_SCRIPT = %r{\bruby (?:checks/)?\.github/scripts/gradle\.rb }
 
-  def test_every_job_that_restores_gradles_cache_makes_gradle_patient_first
-    refute_empty gradle_jobs, "no job restores #{CACHE}"
+  def test_every_job_that_runs_gradle_makes_gradle_patient_first
+    refute_empty gradle_jobs, "no job runs Gradle"
     gradle_jobs.each do |name, steps|
-      restore = steps.index { |step| step.dig("with", "path").to_s.include?(CACHE) }
+      build = steps.index { |step| step["run"].to_s.match?(GRADLE_SCRIPT) }
       patience = steps.index { |step| step["run"].to_s.strip.end_with?(".github/scripts/gradle-patience.sh") }
 
       refute_nil patience, "#{name} runs Gradle and never runs gradle-patience.sh"
-      assert_operator patience, :<, restore, "#{name} makes Gradle patient only after it restores Gradle's cache"
-      assert steps[restore]["if"] == steps[patience]["if"], "#{name} makes Gradle patient under another condition than it runs Gradle"
+      assert_operator patience, :<, build, "#{name} makes Gradle patient only after it runs Gradle"
+      assert steps[build]["if"] == steps[patience]["if"], "#{name} makes Gradle patient under another condition than it runs Gradle"
+    end
+  end
+
+  # Nothing saves Gradle's own cache (ci.yml and ruby-spec.yml build against
+  # the set gradle-dependencies.yml fetches), so a job that restored it would
+  # download every module of every run, and look as though it did not.
+  def test_no_job_restores_or_saves_gradles_own_cache
+    jobs.each do |name, job|
+      assert job.fetch("steps", []).none? { |step| step.dig("with", "path").to_s.include?(CACHE) }, "#{name} restores or saves #{CACHE}"
     end
   end
 
@@ -191,7 +201,7 @@ class WorkflowGradleTest < Minitest::Test
   private def gradle_jobs
     jobs.filter_map do |name, job|
       steps = job["steps"] or next
-      [name, steps] if steps.any? { |step| step.dig("with", "path").to_s.include?(CACHE) }
+      [name, steps] if steps.any? { |step| step["run"].to_s.match?(GRADLE_SCRIPT) }
     end.to_h
   end
 

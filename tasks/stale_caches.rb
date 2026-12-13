@@ -53,8 +53,6 @@ class StaleCaches
     # The Android projects' Gradle dependencies, by system, for one
     # release of the Android Gradle plugin and of Gradle.
     "gradle-dependencies-" => /\A(?<slot>Linux|macOS|Windows)-agp-[\w.]+-gradle-[\w.]+-\h{64}\z/,
-    # installed.yml's Gradle modules, by system.
-    "gradle-modules-" => /\A(?<slot>Linux|macOS|Windows)-agp-[\w.]+-\h{64}\z/,
     # SDL3 for iOS, which test/fixtures/sdl_phone links, built with the
     # pinned Xcode.
     "sdl3-ios-" => /\A(?<slot>)xcode-[\d.]+-\h{64}\z/,

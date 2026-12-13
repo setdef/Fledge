@@ -46,7 +46,6 @@ class RuntimeBuilder
         tasks/runtime_builder/certificates.rb
         tasks/runtime_builder/glibc_runtime.rb
         tasks/runtime_builder/libxcrypt.rb
-        tasks/runtime_builder/linux.rb
         tasks/runtime_builder/mobile.rb
         tasks/runtime_builder/pruning.rb
         tasks/runtime_builder/ruby_build.rb

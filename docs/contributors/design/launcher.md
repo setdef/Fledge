@@ -9,7 +9,7 @@ The launcher is the C program a person runs: every desktop app's program is a co
 | `unix.c` | the launcher for macOS and Linux: `main`, the start sequence, and Ruby's embedding |
 | `windows.c` | the launcher for Windows: the same sequence in wide characters, with Ruby's DLL loaded at run time |
 | `ruby_api.h` | the eight functions of Ruby's that a launcher calls, each through a pointer |
-| `linked_ruby.c` | points them at the static `libruby` linked into a macOS or Linux launcher |
+| `linked_ruby.c` | points them at the static `libruby` linked into a launcher, which only the launcher's tests build, with the Ruby that runs them |
 | `loaded_ruby.c` | points them at the runtime's shared `libruby`, which a macOS or Linux launcher loads from `lib/` when it starts, by the name the runtime's build compiles in |
 | `config.c` | parses `fledge.cfg`, shared by every launcher and by the runtime's `ruby` |
 | `bundler.c` | the Ruby snippets the launcher evaluates: requiring Bundler, `bundler/setup`, putting the runtime's `bin` on `PATH`, and restoring the environment |

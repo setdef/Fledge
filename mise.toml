@@ -114,9 +114,7 @@ linux-arm64 = { asset_pattern = "alibi-aarch64-linux.tar.gz" }
 windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 
-# patchelf removes the RUNPATH of the build's deps folder from openssl.so,
-# zlib.so, and fiddle.so when rake runtime builds a Linux runtime
-# (tasks/runtime_builder/linux.rb), and sets bin/ruby's RUNPATH
+# patchelf sets bin/ruby's RPATH when the Ruby archive is built
 # (tasks/ruby_archive.rb). The same release as CI's Ubuntu package, 0.18.0, from
 # NixOS/patchelf's own static builds, by the SHA-256 of each asset as
 # downloaded when it was pinned; the release publishes no checksums. It

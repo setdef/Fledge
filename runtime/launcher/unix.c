@@ -18,7 +18,6 @@
  *   lib/ruby/gems/4.1.0+5/     Ruby's default and bundled gems, and the
  *                              app's own
  *   lib/libruby.so.N           Ruby's shared library, which loaded_ruby.c loads
- *   lib/libcrypt.so.N          libxcrypt, on glibc Linux only (linked_ruby.c)
  *   libexec/cert.pem           certificate authorities for HTTPS
  *   notices/                   the licenses of everything above
  *   app/                       the app's project, such as app/main.rb, or

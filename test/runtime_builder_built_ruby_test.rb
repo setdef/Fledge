@@ -99,7 +99,6 @@ class RuntimeBuilderBuiltRubyTest < Minitest::Test
   READ_BY_THE_BUILD_OF_RUBY = %w[
     tasks/runtime_builder/mobile.rb
     tasks/runtime_builder/libxcrypt.rb
-    tasks/runtime_builder/linux.rb
     tasks/runtime_builder/glibc_runtime.rb
     tasks/runtime_builder/pruning.rb
     tasks/runtime_builder/certificates.rb

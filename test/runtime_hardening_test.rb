@@ -243,30 +243,6 @@ class RuntimeHardeningTest < Minitest::Test
     end
   end
 
-  # The commands that compile and link the program, and the recipe, from
-  # a recipe whose compile runs against a stand-in builder; a Linux recipe
-  # then fails to find the libxcrypt it never built, after the link.
-  def compile_commands(recipe_class, include_dir)
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", include_dir))
-      FileUtils.mkdir_p(File.join(dir, "xcrypt", "lib"))
-      commands = Commands.new
-      def commands.stage = "/nowhere"
-      recipe = recipe_class.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
-      recipe.instance_variable_set(:@xcrypt, File.join(dir, "xcrypt"))
-      sources = [File.join(RuntimeBuilder::Recipe::LAUNCHER, "unix.c"), File.join(RuntimeBuilder::Recipe::LAUNCHER, "scrub.c")]
-      begin
-        recipe.compile(File.join(dir, "launcher"), sources, "$ORIGIN/lib")
-      rescue RuntimeError => e
-        raise unless e.message == "libxcrypt built no libcrypt.so.N"
-      end
-      compile = commands.ran.select { |command| command.include?("-O2") && command.include?("-c") }
-      link = commands.ran.find { |command| command.include?("-rdynamic") }
-      [compile, link, recipe, dir]
-    end
-  end
-
   # A Mac's launcher is compiled to object files with the flags, which
   # Hardening reads, and then linked from them.
   def test_a_darwin_compile_makes_object_files_with_the_flags_and_links_them
@@ -292,18 +268,27 @@ class RuntimeHardeningTest < Minitest::Test
   # canary and checked calls, so only the objects show whether
   # Fledge's code was compiled with the flags.
   def test_a_glibc_compile_makes_object_files_with_the_flags_and_fortify_and_links_them
-    compile, link, recipe, dir = compile_commands(RuntimeBuilder::Linux, "x86_64-linux")
-    object = File.join(dir, "objects", "launcher", "unix.o")
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "x86_64-linux"))
+      commands = Commands.new
+      recipe = RuntimeBuilder::OutfitLinux.new(builder: commands, build_dir: dir)
+      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
+      sources = %w[unix.c scrub.c].map { |file| File.join(RuntimeBuilder::Recipe::LAUNCHER, file) }
+      recipe.__send__(:link, File.join(dir, "launcher"), sources, [], ["-ldl"])
+      compile = commands.ran.select { |command| command.include?("-O2") && command.include?("-c") }
+      link = commands.ran.find { |command| command.include?("-static-libgcc") }
+      object = File.join(dir, "objects", "launcher", "unix.o")
 
-    assert_equal 2, compile.size
-    compile.each do |command|
-      RuntimeBuilder::Hardening::COMPILE.fetch(:glibc).each { |flag| assert_includes command, flag }
-      assert_includes command, "-D_FORTIFY_SOURCE=3"
-      refute_includes command, "-pie"
+      assert_equal 2, compile.size
+      compile.each do |command|
+        RuntimeBuilder::Hardening::COMPILE.fetch(:glibc).each { |flag| assert_includes command, flag }
+        assert_includes command, "-D_FORTIFY_SOURCE=3"
+        refute_includes command, "-pie"
+      end
+      RuntimeBuilder::Hardening::LINK.fetch(:glibc).each { |flag| assert_includes link, flag }
+      assert_includes link, object
+      refute(link.any? { |word| word.end_with?(".c") }, "the link takes the objects, not the sources")
+      assert_equal [[object, File.join(dir, "objects", "launcher", "scrub.o")]], recipe.objects
     end
-    RuntimeBuilder::Hardening::LINK.fetch(:glibc).each { |flag| assert_includes link, flag }
-    assert_includes link, object
-    refute(link.any? { |word| word.end_with?(".c") }, "the link takes the objects, not the sources")
-    assert_equal [[object, File.join(dir, "objects", "launcher", "scrub.o")]], recipe.objects
   end
 end

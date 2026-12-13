@@ -5,15 +5,15 @@ require "open3"
 require_relative "runtime_builder"
 
 # Builds the relocatable CRuby Fledge publishes for glibc Linux and
-# macOS, which a runtime's build runs and the Unix recipe copies a
-# runtime from, and which a developer can install as their Ruby. The archive holds one folder, ruby/VERSION/, a prefix of
-# Ruby's own layout: bin/, include/, lib/ with the static libruby and
-# lib/ruby, and libexec/cert.pem.
+# macOS, which a developer can install as their Ruby, and which the
+# checks of the phones compare an app's Ruby with. The archive holds one
+# folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
+# lib/ with the static libruby and lib/ruby, and libexec/cert.pem.
 #
-# The Ruby is built as the desktop runtimes' is (RuntimeBuilder::RubyBuild),
+# The Ruby is built as the Windows runtimes' is (RuntimeBuilder::RubyBuild),
 # from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
 # ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
-# links libxcrypt, built from its pin as a runtime builds it, from
+# links libxcrypt, built from its pin (RuntimeBuilder::Libxcrypt), from
 # lib/libcrypt.so.2 beside it, and every compiled file must run on
 # GLIBC_FLOOR; on macOS, on the macOS floor (Fledge::Platform).
 class RubyArchive
@@ -51,9 +51,8 @@ class RubyArchive
     File.join(@work, "ruby-#{version}-#{@platform.name}.tar.gz")
   end
 
-  # Builds, prunes, and checks the Ruby, and returns its prefix, which a
-  # macOS or glibc Linux runtime copies its Ruby from, as it would from
-  # an unpacked archive (RuntimeBuilder::LinkedRuby).
+  # Builds, prunes, and checks the Ruby, and returns its prefix, which
+  # #call packs.
   def ruby
     FileUtils.rm_rf(build_dir)
     prefix = build(self.prefix)

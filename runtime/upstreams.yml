@@ -373,7 +373,7 @@ watched:
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
     line: 1
     licenses: [libxcrypt, libxcrypt-static, libxcrypt-source]
-    named: [tasks/runtime_builder/linux.rb, test/runtime_builder_test.rb,
+    named: [tasks/runtime_builder/libxcrypt.rb, test/runtime_builder_test.rb,
       test/license_audit_test.rb, test/integration/licensing_page_test.rb]
   rcedit:
     pins: [rcedit]

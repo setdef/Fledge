@@ -634,6 +634,7 @@ class NativeBuildTest < Minitest::Test
       "ext/#{name}/#{name}.c" => "#include <ruby.h>\n\nvoid Init_#{name}(void) {}\n",
       "lib/#{name}.rb" => "require \"#{name}/#{name}\"\n",
       "LICENSE" => "#{name} is MIT\n",
+      "test/Foo.class" => "#{[0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52].pack('C*').b}a Java class file, which begins as a universal Mach-O file does",
     }
   end
 
@@ -658,7 +659,8 @@ class NativeBuildTest < Minitest::Test
 
   # A gem in a folder of the project, one outside it, and one from git,
   # all built alike, ship with the run paths relative to their files and
-  # no other, as the how-to says of every compiled file of every gem.
+  # no other, as the how-to says of every compiled file of every gem, and
+  # a Java class file in each ships as it is.
   def test_a_gem_ships_without_the_run_paths_of_this_computer_wherever_it_is
     skip "a Windows app's compiled files have no run paths" if @platform.windows?
     alike_path_gem("inside", "my_app/gems/inside")
@@ -681,6 +683,7 @@ class NativeBuildTest < Minitest::Test
     %w[inside outside gitted].each do |name|
       compiled = Dir.glob(File.join(folder, "**", "#{name}.#{RbConfig::CONFIG['DLEXT']}"))
       refute_empty compiled, "#{name}'s compiled files"
+      assert_equal alike_files(name).fetch("test/Foo.class"), File.binread(Dir.glob(File.join(folder, "**", "#{name}*", "test", "Foo.class")).first.to_s)
       Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).each do |path, binary|
         assert_includes binary.rpaths, relative, path
         assert_empty binary.rpaths.grep_v(%r{\A(?:\$ORIGIN|\$\{ORIGIN\}|@loader_path)(?:/|\z)}), "#{path} has a folder outside the app in its run paths"

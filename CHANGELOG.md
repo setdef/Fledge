@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `fledge build` takes every run path that isn't relative to the file out of the compiled files of a gem in a folder of the project, and out of the libraries they load, as it does for every other gem. v0.24.0 shipped them with the run paths of the computer that built them. See [Run paths](docs/how-to/native-gems.md#run-paths).
+- `fledge build` on macOS no longer stops on a file that begins like a Mach-O file but is another, such as a Java class file in a gem's `test` folder, which it had reported as a Mach-O file it could not read. Such a file ships as it is. A Mach-O file that `fledge build` can't read still stops the build, and the message names it.
 
 ## [0.24.0] - 2026-12-13
 

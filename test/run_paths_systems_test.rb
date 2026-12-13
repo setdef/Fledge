@@ -38,6 +38,14 @@ class RunPathsSystemsTest < Minitest::Test
     assert_equal given, cleaner("windows-arm64").relative(given)
   end
 
+  # A class file begins with the four bytes that begin a universal Mach-O
+  # file, but is no Mach-O file, and a Mac app ships it as it came.
+  def test_a_mac_app_ships_a_java_class_file_as_it_came
+    given = entries("test/Foo.class" => "#{[0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 65].pack('C*')}class file bytes")
+
+    assert_equal given, cleaner("darwin").relative(given)
+  end
+
   def test_nothing_is_taken_out_of_a_file_of_another_system
     content = Binaries.elf(needed: ["libc.so.6"], runpath: "/opt/xml/lib:${ORIGIN}/../lib")
     tool = cleaner("darwin")

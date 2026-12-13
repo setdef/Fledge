@@ -1,6 +1,8 @@
 module Fledge
   class Binary < Data
     MAGICS: Hash[Symbol, Array[String]]
+    UNIVERSAL: String
+    UNIVERSAL_PARTS: Range[Integer]
     LOADED_BY: Hash[String, Symbol]
     ASSEMBLY: Regexp
 
@@ -31,6 +33,7 @@ module Fledge
     def for?: (String cpu) -> bool
 
     private def self.archive: () -> Binary
+    private def self.universal?: (String bytes) -> bool
 
     private def self.with_assemblies: (String path, Binary binary) -> Binary
 

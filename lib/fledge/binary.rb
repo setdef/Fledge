@@ -121,15 +121,25 @@ module Fledge
     ELF_MACHINES = { 3 => "i386", 40 => "arm", 62 => "x86_64", 183 => "aarch64" }.freeze
 
     # The bytes each format's files begin with: ELF's, a static
-    # archive's, a 64-bit and a 32-bit little-endian Mach-O file's and a
-    # universal one's (which a Java class file shares, and which the tool
-    # then refuses), and DOS's MZ, which begins every PE file.
+    # archive's, a 64-bit and a 32-bit little-endian Mach-O file's, and
+    # DOS's MZ, which begins every PE file. A universal Mach-O file's
+    # begin with UNIVERSAL, which #format_of weighs against a class file's.
     MAGICS = {
       elf: ["\x7FELF".b],
       archive: ["!<arch>\n".b],
-      macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE], [0xCA, 0xFE, 0xBA, 0xBE]].map { |bytes| bytes.pack("C*") },
+      macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack("C*") },
       pe: ["MZ".b],
     }.freeze
+
+    # The first four bytes of a universal Mach-O file, and of a Java class
+    # file.
+    UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack("C*").freeze
+
+    # How many parts a universal Mach-O file has, by the big-endian word
+    # after UNIVERSAL. A class file has its version there, minor then
+    # major, and the oldest version of the format (Java 1.0.2's, 45.3)
+    # makes the word 45 or more.
+    UNIVERSAL_PARTS = (1..44)
 
     # The format each operating system's loader loads (by
     # Fledge::Platform#os or Fledge::Platform#libraries), so that a file
@@ -142,7 +152,9 @@ module Fledge
     # loader must find beside the file.
     ASSEMBLY = /<dependentAssembly>\s*<assemblyIdentity[^>]*name="([^"]+)"/m
 
-    # The format +bytes+ (a file's first bytes will do) begin as, or nil.
+    # The format +bytes+ (a file's first eight bytes will do) begin as, or
+    # nil. A file that begins as a universal Mach-O file does but has a
+    # class file's version after its first four bytes is no Mach-O file.
     #
     # === Example
     #
@@ -157,7 +169,13 @@ module Fledge
     #++
     def self.format_of(bytes)
       bytes = bytes.b
+      return :macho if universal?(bytes)
+
       MAGICS.find { |_, magics| magics.any? { |magic| bytes.start_with?(magic) } }&.first
+    end
+
+    private_class_method def self.universal?(bytes) # :nodoc:
+      bytes.start_with?(UNIVERSAL) && UNIVERSAL_PARTS.cover?(bytes.byteslice(4, 4).to_s.unpack1("N"))
     end
 
     # The Binary of each file among +paths+ that holds compiled code, by

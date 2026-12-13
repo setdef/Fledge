@@ -54,11 +54,13 @@ class SigningTest < Minitest::Test
       FileUtils.mkdir_p(File.join(dir, "lib/ruby"))
       File.binwrite(File.join(dir, "lib/ruby/ext.bundle"), Binaries.macho(minos: "15.0"))
       File.binwrite(File.join(dir, "Program"), Binaries.macho(minos: "15.0"))
+      File.binwrite(File.join(dir, "lib/universal"), "#{[0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 2].pack('C*')}parts")
+      File.binwrite(File.join(dir, "lib/Foo.class"), "#{[0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52].pack('C*')}class")
       File.binwrite(File.join(dir, "lib/ruby/ext.so"), Binaries.pe(needed: %w[x64-ucrt-ruby340.dll libother.dll]))
       File.write(File.join(dir, "main.rb"), "puts 1\n")
       File.symlink("Program", File.join(dir, "link"))
 
-      assert_equal %w[Program lib/ruby/ext.bundle], Fledge::Signing.code_files(dir, :macho).map { |path| path.delete_prefix("#{dir}/") }
+      assert_equal %w[Program lib/ruby/ext.bundle lib/universal], Fledge::Signing.code_files(dir, :macho).map { |path| path.delete_prefix("#{dir}/") }
       assert_equal %w[lib/ruby/ext.so], Fledge::Signing.code_files(dir, :pe).map { |path| path.delete_prefix("#{dir}/") }
     end
   end

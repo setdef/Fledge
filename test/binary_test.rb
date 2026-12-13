@@ -136,6 +136,21 @@ class BinaryTest < Minitest::Test
     assert_equal %w[libm.so.6], found.fetch("b.so").needed
   end
 
+  # A class file begins with the bytes of a universal Mach-O file, and
+  # tells them apart after those, where a universal file counts its parts
+  # and a class file gives its version.
+  def test_a_java_class_file_is_not_a_universal_mach_o_file
+    class_file = [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52].pack("C*")
+    universal = [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 2].pack("C*")
+
+    assert_nil Fledge::Binary.format_of(class_file)
+    assert_nil Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE, 0, 3, 0, 45].pack("C*"))
+    assert_equal :macho, Fledge::Binary.format_of(universal)
+    assert_equal :macho, Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 44].pack("C*"))
+    assert_nil Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 0].pack("C*"))
+    assert_nil Fledge::Binary.format_of([0xCA, 0xFE, 0xBA, 0xBE].pack("C*")), "a file this short says nothing of its parts"
+  end
+
   # The license audit reads with LLVM's tools (Fledge::Binary::Readers.llvm)
   # what fledge build reads with this computer's: both must say the same.
   def test_llvms_tools_read_every_file_as_this_computers_own_do

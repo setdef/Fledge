@@ -125,7 +125,7 @@ module Fledge
         full = File.join(folder, path)
         next if File.symlink?(full) || !File.file?(full)
 
-        full if Binary.format_of(File.binread(full, 4).to_s) == format
+        full if Binary.format_of(File.binread(full, 8).to_s) == format
       end
     end
   end

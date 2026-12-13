@@ -112,7 +112,7 @@ Every compiled file the app's gems carry passes `Linkage` for the platform, judg
 
 ## Reading compiled files
 
-`Binary` reads files' formats by their first bytes, then hands batches to the platform's reader: `objdump -p` for ELF and Mach-O on macOS and Linux, and on Windows the `llvm-readobj` that Windows runtimes carry in their tools folder. Each dialect module turns a tool's text into `Binary` values. Reading needs a tool, so a build whose gems hold compiled files needs `objdump` on macOS and Linux; one without needs nothing.
+`Binary` reads files' formats by their first bytes, then hands batches to the platform's reader: `objdump -p` for ELF and Mach-O on macOS and Linux, and on Windows the `llvm-readobj` that Windows runtimes carry in their tools folder. A universal Mach-O file and a Java class file begin with the same four bytes, so `Binary.format_of` reads the word after them too: a universal file counts its parts there (at most 44), and a class file gives its version, which is 45 or more. A class file is no Mach-O file, so `RunPaths` and signing leave it as it is, while a file that is a Mach-O file but that its reader refuses stops the build. Each dialect module turns a tool's text into `Binary` values. Reading needs a tool, so a build whose gems hold compiled files needs `objdump` on macOS and Linux; one without needs nothing.
 
 ## Traps
 

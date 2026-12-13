@@ -44,10 +44,8 @@ class MobileParity
     MACH_O = [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe].freeze
 
     # Ruby's framework, which an app embeds when its runtime's Ruby is
-    # dynamic, and the install name its extensions' frameworks and the
-    # executable load it by.
+    # dynamic.
     RUBY = "FledgeRuby"
-    RUBY_INSTALL_NAME = "@rpath/#{RUBY}.framework/#{RUBY}".freeze
 
     # A symbol only OpenSSL defines, by which a framework's binary is
     # known to hold it: Apple lists OpenSSL among the SDKs that need a
@@ -284,19 +282,20 @@ class MobileParity
     # platform and iOS 15 as its minimum in vtool's report, no bitcode (which Xcode 14
     # and later neither makes nor App Store Connect takes), and only
     # Apple's own libraries and frameworks, which are on every device,
-    # and Ruby's framework, where the runtime's Ruby is dynamic, in
+    # and the frameworks the app embeds (#embedded_install_names), in
     # otool's list, so nothing is missing or loaded from a folder of the
-    # app but Ruby's framework, which the app embeds.
+    # app but those frameworks.
     # A framework's binary is checked the same way, +own+ its install
     # name, which otool lists first.
     private def executable_problems(executable, own: nil)
-      IOSArchive.checked[[Digest::SHA256.file(executable).hexdigest, own, ruby_dynamic?]] ||= binary_problems(executable, own)
+      IOSArchive.checked[[Digest::SHA256.file(executable).hexdigest, own, embedded_install_names]] ||= binary_problems(executable, own)
     end
 
     # What #executable_problems finds, by each binary's SHA-256, the
-    # install name allowed, and whether Ruby is dynamic: the examples
-    # embed the same frameworks' binaries byte for byte, so a run checks
-    # each distinct binary once.
+    # install name allowed, and the install names of the app's frameworks:
+    # the examples embed the same frameworks' binaries byte for byte, so
+    # a run checks each distinct binary once, but one app's answer holds
+    # only for apps that embed the same frameworks.
     def self.checked = (@checked ||= {})
 
     private def binary_problems(executable, own)
@@ -309,7 +308,7 @@ class MobileParity
       problems << "the executable holds bitcode (an __LLVM segment)" if capture("xcrun", "otool", "-l", executable).include?("segname __LLVM")
       libraries = capture("xcrun", "otool", "-L", executable).lines.drop(1).map { |line| line.split.first }
       others = libraries.reject do |library|
-        library.start_with?("/usr/lib/", "/System/Library/") || library == own || (ruby_dynamic? && library == RUBY_INSTALL_NAME)
+        library.start_with?("/usr/lib/", "/System/Library/") || library == own || embedded_install_names.include?(library)
       end
       problems << "the executable loads #{others.join(', ')}, which no device has" unless others.empty?
       problems
@@ -334,10 +333,7 @@ class MobileParity
       problems = %w[PlugIns Watch SC_Info embedded.mobileprovision _CodeSignature].filter_map do |name|
         "the app has #{name}, which Fledge's project does not embed or sign" if File.exist?(File.join(bundle, name))
       end
-      names = [
-        *Dir.glob("*.xcframework", base: File.join(@project, "Frameworks")).map { |name| File.basename(name, ".xcframework") },
-        *(ruby_dynamic? ? [RUBY] : []),
-].sort
+      names = framework_names
       embedded = Dir.exist?(File.join(bundle, "Frameworks")) ? Dir.children(File.join(bundle, "Frameworks")).sort : []
       problems << "the app's Frameworks holds #{embedded}, not the project's #{names.map { |name| "#{name}.framework" }}" unless
         embedded == names.map { |name| "#{name}.framework" }
@@ -357,7 +353,7 @@ class MobileParity
     # and PEP 730 says one "must be compiled as dynamic libraries, not
     # shared objects or binary bundles") for iOS devices, as the
     # executable is, unsigned, which loads nothing but Apple's own
-    # libraries and Ruby's; and, if it holds OpenSSL (OPENSSL), with
+    # libraries and the app's other frameworks; and, if it holds OpenSSL (OPENSSL), with
     # a privacy manifest (#openssl_problems).
     private def framework_problems(bundle, binary)
       folder = File.join(bundle, File.dirname(binary))
@@ -383,6 +379,21 @@ class MobileParity
 
       _, err, status = Open3.capture3("plutil", "-lint", manifest)
       status.success? ? [] : ["#{name}'s PrivacyInfo.xcprivacy is not a valid property list: #{err}"]
+    end
+
+    # The names of the frameworks the app embeds: the project's
+    # <tt>Frameworks/</tt> XCFrameworks, and Ruby's where the runtime's
+    # Ruby is dynamic.
+    private def framework_names
+      [
+        *Dir.glob("*.xcframework", base: File.join(@project, "Frameworks")).map { |name| File.basename(name, ".xcframework") },
+        *(ruby_dynamic? ? [RUBY] : []),
+      ].sort
+    end
+
+    # The install names those frameworks' binaries are loaded by.
+    private def embedded_install_names
+      framework_names.map { |name| "@rpath/#{name}.framework/#{name}" }
     end
 
     # Whether the runtime in the project holds Ruby as a dynamic

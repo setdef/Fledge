@@ -194,11 +194,51 @@ class MobileIOSArchiveTest < Minitest::Test
     end
   end
 
+  # A binary may load a framework the app embeds, from the executable or
+  # from another framework's binary, and no other library of the app's
+  # own: here SDL3, which an app links, and a library no device has.
+  def test_a_binary_may_load_a_framework_the_app_embeds_and_no_other_library
+    Dir.mktmpdir do |dir|
+      binary = File.join(dir, "binary").tap { |path| File.binwrite(path, "loads #{dir}") }
+      sdl = "@rpath/fledgelib.SDL3.framework/fledgelib.SDL3"
+      app = embedding(dir, "app", %w[fledgelib.SDL3], [sdl, "@rpath/Gone.framework/Gone", "/usr/lib/libSystem.B.dylib"])
+
+      assert_equal ["the executable loads @rpath/Gone.framework/Gone, which no device has"], app.__send__(:executable_problems, binary)
+    end
+  end
+
+  # The answer for a binary is the app's: the same bytes in an app that
+  # embeds other frameworks load a library that app does not have.
+  def test_one_apps_answer_is_not_given_for_an_app_that_embeds_other_frameworks
+    Dir.mktmpdir do |dir|
+      binary = File.join(dir, "binary").tap { |path| File.binwrite(path, "shared #{dir}") }
+      loads = ["@rpath/fledgelib.SDL3.framework/fledgelib.SDL3"]
+
+      assert_empty embedding(dir, "with", %w[fledgelib.SDL3], loads).__send__(:executable_problems, binary)
+      refute_empty embedding(dir, "without", [], loads).__send__(:executable_problems, binary)
+    end
+  end
+
+  # An app of +name+'s in +dir+ whose project holds an XCFramework for each
+  # of +frameworks+, and whose binaries load +libraries+.
+  private def embedding(dir, name, frameworks, libraries)
+    frameworks.each { |framework| FileUtils.mkdir_p(File.join(dir, name, "Frameworks", "#{framework}.xcframework")) }
+    app = tool_counting(MobileParity::IOSArchive.allocate)
+    app.instance_variable_set(:@project, File.join(dir, name))
+    app.singleton_class.remove_method(:embedded_install_names)
+    app.define_singleton_method(:ruby_dynamic?) { false }
+    answer = app.method(:capture)
+    app.define_singleton_method(:capture) do |*command|
+      (command[1] == "otool" && command[2] == "-L") ? "binary:\n#{libraries.map { |library| "\t#{library} (compatibility version 1.0.0)\n" }.join}" : answer.call(*command)
+    end
+    app
+  end
+
   # +object+, whose tools answer with nothing wrong and count their runs.
   private def tool_counting(object)
     object.instance_variable_set(:@runs, 0)
     object.define_singleton_method(:runs) { @runs }
-    object.define_singleton_method(:ruby_dynamic?) { false }
+    object.define_singleton_method(:embedded_install_names) { [] }
     object.define_singleton_method(:capture) do |*command|
       @runs += 1
       { "lipo" => "arm64\n", "vtool" => "platform IOS\nminos 15.0\n", "nm" => "_stat\n" }.fetch(command[1], "header\n")

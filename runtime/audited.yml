@@ -288,8 +288,7 @@ aarch64-linux:
 x64-mingw-ucrt:
   prefix: ruby/
   abi: 4.1.0+8
-  absent:
-  - blake3
+  absent: []
   files: {}
   embedded: {}
   gems:
@@ -378,8 +377,7 @@ x64-mingw-ucrt:
 aarch64-mingw-ucrt:
   prefix: ruby/
   abi: 4.1.0+8
-  absent:
-  - blake3
+  absent: []
   files: {}
   embedded: {}
   gems:

@@ -177,8 +177,6 @@ greet-copy: this app is incomplete: /tmp/fledge.cfg is missing
 ```
 <!-- SPDX-SnippetEnd -->
 
-On Linux on ARM64, the copy stops before that, since the system can't load a library the app keeps in its `lib` folder: `error while loading shared libraries: libcrypt.so.2: cannot open shared object file: No such file or directory`.
-
 ## Update the app
 
 An archive's folder has the same name in every version, so remove the old folder before you unpack the next archive. Files the older version had and the next one lacks would otherwise stay. The link keeps working, since its target does not change:

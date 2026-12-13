@@ -363,13 +363,11 @@ These platforms have one, which contains these copyleft components:
 
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
-| Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | on ARM64 only |
+| Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
 | Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only | yes |
 
-On ARM64, the default runtime contains the same two components, so opting in changes neither what your app can do nor what its licenses ask of you.
-
 > [!WARNING]
-> On x86-64, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in for `linux` if your app uses those methods through `String#crypt`.
+> On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in for `linux` if your app uses those methods through `String#crypt`.
 
 fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, for each component your app's runtime contains:
 

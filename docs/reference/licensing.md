@@ -91,6 +91,8 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## Linux on ARM64 (aarch64-linux)
 
+The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
+
 | Component | Version | License | How it ships |
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
@@ -99,21 +101,12 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 | BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/aarch64-linux/digest/blake3.so |
 | GCC's runtime library (libgcc), linked statically by Alpine's compiler into the AppImage runtime | 15.2.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | linked into tools/appimage-runtime |
 | GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 14.2.1 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
-| jdx/ruby's lookup of CA certificates, in Ruby's openssl.rb and its openssl extension | 4.1.0-preview1-1 | `BSD-2-Clause` | lines of lib/ruby/4.1.0+8/openssl.rb, and compiled into lib/ruby/4.1.0+8/aarch64-linux/openssl.so |
-| libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
 | libfuse's source code, as its authors released it | 3.18.3 | `LGPL-2.1-only` | notices/sources/libfuse/, in every app |
 | libfuse, which mounts the AppImage's file system, linked into the AppImage runtime | 3.18.3 | `LGPL-2.1-only` | linked into tools/appimage-runtime, whose own source Fledge publishes with libfuse's, so it can be rebuilt with another libfuse |
-| libxcrypt's source code, as its authors released it, and how the runtime's copy was built | 4.5.2 | `LGPL-2.1-or-later` | notices/sources/libxcrypt/, in every app |
-| libxcrypt, which backs String#crypt | 4.5.2 | `LGPL-2.1-or-later` | lib/libcrypt.so.2, a shared library the launcher and bin/ruby load when they start |
-| libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+8/aarch64-linux/psych.so, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against |
 | mimalloc, the memory allocator linked into the AppImage runtime | 2.2.7 | `MIT` | linked into tools/appimage-runtime |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | musl, the C library the AppImage runtime is linked with | 1.2.6 | `MIT` | linked into tools/appimage-runtime |
-| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+8/aarch64-linux/openssl.so, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby's main.c, adapted in the launcher and bin/ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby, Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 | squashfuse, which reads the AppImage's file system, linked into the AppImage runtime | 0.6.5 | `BSD-2-Clause` | linked into tools/appimage-runtime |
-| The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.100.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
-| zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into lib/ruby/4.1.0+8/aarch64-linux/zlib.so |
 | zlib, linked into the AppImage runtime | 1.4 | `Zlib` | linked into tools/appimage-runtime |
 | Zstandard (libzstd), which decompresses the AppImage's file system, linked into the AppImage runtime | 1.6.0 | `BSD-3-Clause OR GPL-2.0-only` | linked into tools/appimage-runtime |
 
@@ -128,7 +121,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. Both of its runtimes contain libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, and Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-lgpl-sources.tar.gz` for the default runtime and `fledge-runtime-VERSION-aarch64-linux-copyleft-lgpl-sources.tar.gz` for the copyleft runtime.
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains libfuse (linked into AppImage's runtime); the copyleft runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, and Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-lgpl-sources.tar.gz` for the default runtime and `fledge-runtime-VERSION-aarch64-linux-copyleft-lgpl-sources.tar.gz` for the copyleft runtime.
 
 ## Windows on x64 (x64-mingw-ucrt)
 
@@ -269,9 +262,8 @@ Two libraries are under the GNU Lesser General Public License: libxcrypt, as `li
 | Linux on x86-64 (x86_64-linux) | copyleft | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
 | Linux on x86-64 (x86_64-linux) | copyleft | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
 | Linux on ARM64 (aarch64-linux) | default | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
-| Linux on ARM64 (aarch64-linux) | default | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/sources/libxcrypt/` |
 | Linux on ARM64 (aarch64-linux) | copyleft | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
-| Linux on ARM64 (aarch64-linux) | copyleft | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/sources/libxcrypt/` |
+| Linux on ARM64 (aarch64-linux) | copyleft | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
 
 The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
@@ -280,7 +272,7 @@ The LGPL asks nothing of your app's own source or object files used either way. 
 - A prominent notice that the library is used in the app and that it and its use are covered by the LGPL, and a copy of the license (LGPL-2.1, section 6). Fledge's `notices/NOTICES.txt` does this.
 - If your app displays copyright notices while it runs, include the library's among them, with a reference to the license (section 6).
 - Use a suitable shared library mechanism, so that a modified, interface-compatible version the user installs works (section 6(b)). Fledge's layout does this: leave `lib/libcrypt.so.2` a separate file.
-- Make the library's source available, in one of the ways section 6 lists: accompany the app with it (6(a)), offer access to it from the same place you offer the app (6(d)), or include a written offer, valid for at least three years, to give it (6(c)). Fledge puts the exact source, and how its copy was built, into every app whose runtime contains the library, in the folder the table above gives for the runtime, so an app that keeps its `notices/` folder is accompanied by the source wherever it goes, as section 6(a) describes, whatever becomes of any server. On x86-64 Linux the library is in Outfit's ruby, so its source is in the folder where the runtime keeps Outfit's notices, which the table gives, and Outfit's release publishes it as well. In a runtime whose ruby Fledge built, Fledge also publishes the folders of `notices/sources/` as the release asset `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` (`fledge-runtime-VERSION-PLATFORM-copyleft-lgpl-sources.tar.gz` for a copyleft runtime), and keeps every release published. Because the license is "or later", you may instead take LGPL-3.0's terms, which convey source by GNU GPL version 3, section 6; its section 6(d) allows the source to be "on a different server (operated by you or a third party)" with "clear directions next to the object code", while you "remain obligated to ensure that it is available for as long as needed".
+- Make the library's source available, in one of the ways section 6 lists: accompany the app with it (6(a)), offer access to it from the same place you offer the app (6(d)), or include a written offer, valid for at least three years, to give it (6(c)). Fledge puts the exact source, and how its copy was built, into every app whose runtime contains the library, in the folder the table above gives for the runtime, so an app that keeps its `notices/` folder is accompanied by the source wherever it goes, as section 6(a) describes, whatever becomes of any server. On Linux the library is in Outfit's ruby, so its source is in the folder where the runtime keeps Outfit's notices, which the table gives, and Outfit's release publishes it as well. In a runtime whose ruby Fledge built, Fledge also publishes the folders of `notices/sources/` as the release asset `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` (`fledge-runtime-VERSION-PLATFORM-copyleft-lgpl-sources.tar.gz` for a copyleft runtime), and keeps every release published. Because the license is "or later", you may instead take LGPL-3.0's terms, which convey source by GNU GPL version 3, section 6; its section 6(d) allows the source to be "on a different server (operated by you or a third party)" with "clear directions next to the object code", while you "remain obligated to ensure that it is available for as long as needed".
 - Your app's terms must permit modification of the work for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph). This falls on your license agreement, if your app has one.
 
 ### libfuse (LGPL-2.1-only), in a Linux app's AppImage

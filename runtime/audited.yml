@@ -197,12 +197,9 @@ x86_64-linux:
 aarch64-linux:
   prefix: ''
   abi: 4.1.0+8
-  absent:
-  - libxcrypt-static
+  absent: []
   files:
     libfuse: []
-    libxcrypt:
-    - lib/libcrypt.so.2
   embedded: {}
   gems:
     abbrev: Ruby OR BSD-2-Clause

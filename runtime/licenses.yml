@@ -112,6 +112,13 @@ outfit_lgpl:
         license: LGPL-2.1-or-later
         file: lib/libcrypt.so.2
         source: notices/sources/libxcrypt/
+  aarch64-linux:
+    default: []
+    optin:
+      - name: libxcrypt
+        license: LGPL-2.1-or-later
+        file: lib/libcrypt.so.2
+        source: notices/sources/libxcrypt/
 
 # Components, in the order that decides which owns a file two of them
 # match. Gems come from the tree's own specifications and are placed
@@ -804,7 +811,7 @@ components:
     download: https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/main.c
     notice: ruby
     ships: bin/ruby, Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
-    platforms: [arm64-darwin, x86_64-linux]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
     ruby_build: outfit
     files: [bin/ruby]
     binaries: [bin/ruby]

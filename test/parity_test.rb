@@ -534,19 +534,19 @@ class ParityTest < Minitest::Test
   end
 
   # Where the desktop's Ruby is the one the phone is built from, as on
-  # macOS and Windows, the reference is the runtime's, as for a desktop app.
+  # Windows, the reference is the runtime's, as for a desktop app.
   def test_the_reference_of_a_phone_on_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
-    platform = Fledge::Platform.find("aarch64-linux")
+    platform = Fledge::Platform.find("x64-mingw-ucrt")
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "root", "bin"))
-      File.write(File.join(dir, "root", "bin", "ruby"), "")
+      File.write(File.join(dir, "root", "bin", platform.executable("ruby")), "")
       archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
       FileUtils.mkdir_p(File.dirname(archive))
       system("tar", "-czf", File.basename(archive), "-C", dir, "root", chdir: File.dirname(archive), exception: true)
       parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new,
         archive: File.join(dir, "no-such-archive.tar.gz"))
 
-      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", "ruby"))
+      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby")))
     end
   end
 
@@ -566,11 +566,11 @@ class ParityTest < Minitest::Test
   # Where the runtime's Ruby is not Outfit's, the reference is in the
   # copyleft runtime's archive, never the default runtime's.
   def test_the_reference_of_a_copyleft_runtime_is_in_its_archive
-    platform = Fledge::Platform.find("aarch64-linux")
+    platform = Fledge::Platform.find("x64-mingw-ucrt")
     Dir.mktmpdir do |dir|
       %w[default copyleft].each do |kind|
         FileUtils.mkdir_p(File.join(dir, kind, "root", "bin"))
-        File.write(File.join(dir, kind, "root", "bin", "ruby"), "")
+        File.write(File.join(dir, kind, "root", "bin", platform.executable("ruby")), "")
         archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform, copyleft: kind == "copyleft"))
         FileUtils.mkdir_p(File.dirname(archive))
         system("tar", "-czf", File.basename(archive), "-C", File.join(dir, kind), "root", chdir: File.dirname(archive), exception: true)
@@ -578,7 +578,7 @@ class ParityTest < Minitest::Test
       FileUtils.rm(File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform)))
       parity = Parity.new(platform:, copyleft: true, work: File.join(dir, "work"), runtimes: File.join(dir, "runtimes"), out: StringIO.new)
 
-      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", "ruby"))
+      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby")))
     end
   end
 

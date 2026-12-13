@@ -27,6 +27,10 @@ class LicensingPageTest < Minitest::Test
     section(text, LicensingPage::TITLES.fetch("aarch64-linux"))
   end
 
+  def windows(text)
+    section(text, LicensingPage::TITLES.fetch("x64-mingw-ucrt"))
+  end
+
   # The page from the map as the block changes it, in a file of its own.
   def with_map
     map = YAML.safe_load_file(LicenseAudit::MAP)
@@ -65,17 +69,17 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_the_maps_words_for_a_component_reach_every_platform_that_holds_it
-    text = with_map { |map| map.fetch("components").find { |entry| entry.fetch("id") == "libxcrypt" }["ships"] = "a library of its own, renamed" }
+    text = with_map { |map| map.fetch("components").find { |entry| entry.fetch("id") == "gcc-runtime" }["ships"] = "a library of its own, renamed" }
 
-    assert_includes linux(text), "| `LGPL-2.1-or-later` | a library of its own, renamed |"
+    assert_includes linux(text), "| `GPL-3.0-or-later WITH GCC-exception-3.1` | a library of its own, renamed |"
     refute_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "renamed"
   end
 
   def test_a_component_the_runtime_lacks_has_no_row_and_one_newly_mapped_has_one
-    lacking = linux(page(change("aarch64-linux", absent: [*findings.fetch("aarch64-linux").absent, "zlib-fledge"])).text)
-    mapped = linux(with_map do |map|
+    lacking = windows(page(change("x64-mingw-ucrt", absent: [*findings.fetch("x64-mingw-ucrt").absent, "zlib-windows"])).text)
+    mapped = windows(with_map do |map|
       sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-      zlib = LicenseAudit.entries(map, sources, "aarch64-linux").find { |entry| entry.fetch("id") == "zlib-fledge" }
+      zlib = LicenseAudit.entries(map, sources, "x64-mingw-ucrt").find { |entry| entry.fetch("id") == "zlib-windows" }
       map.fetch("components") << Marshal.load(Marshal.dump(zlib)).merge("id" => "zlib-new", "name" => "zlib, newly mapped")
     end)
 
@@ -98,13 +102,13 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_findings_that_lack_what_only_a_runtime_can_say_name_what_to_do
-    found = findings.fetch("aarch64-linux")
-    missing = [findings.except("android"), change("aarch64-linux", files: found.files.except("libxcrypt"))]
+    found = findings.fetch("x86_64-linux")
+    missing = [findings.except("android"), change("x86_64-linux", files: found.files.except("fledge"))]
 
     messages = missing.map { |each| assert_raises(RuntimeError) { page(each).text }.message }
 
     assert_includes messages[0], "runtime/audited.yml records no runtime for android"
-    assert_includes messages[1], "runtime/audited.yml names no files of libxcrypt on aarch64-linux"
+    assert_includes messages[1], "runtime/audited.yml names no files of fledge on x86_64-linux"
     messages.each { |message| assert_includes message, "bundle exec rake \"licensing[DIR]\"" }
   end
 
@@ -114,21 +118,19 @@ class LicensingPageTest < Minitest::Test
 
   # For each platform and each of its runtimes, the page says which
   # runtime contains each LGPL library and the folder of the app that holds
-  # its source. On x86_64 Linux, whose rubies are Outfit's, only the
-  # copyleft runtime contains libxcrypt, and Outfit's source for it is
-  # where the runtime keeps Outfit's notices.
+  # its source. On Linux, whose rubies are Outfit's, only the copyleft
+  # runtime contains libxcrypt, and Outfit's source for it is where the
+  # runtime keeps Outfit's notices.
   def test_the_lgpl_table_gives_each_runtimes_libraries_and_the_app_folder_of_their_source
     rows = lgpl_table(page.text)
-    x86 = LicensingPage::TITLES.fetch("x86_64-linux")
-    arm = LicensingPage::TITLES.fetch("aarch64-linux")
 
     assert_equal %w[Platform Runtime Library License Where\ the\ app\ holds\ it Source\ in\ the\ app], rows.first
-    assert_includes rows, [x86, "copyleft", "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/outfit/sources/libxcrypt/`"]
-    assert_includes rows, [x86, "copyleft", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
-    assert_includes rows, [x86, "default", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
-    refute rows.any? { |row| row.first(3) == [x86, "default", "libxcrypt"] }, "x86_64 Linux's default runtime contains no libxcrypt"
-    %w[default copyleft].each do |runtime|
-      assert_includes rows, [arm, runtime, "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/sources/libxcrypt/`"]
+    %w[x86_64-linux aarch64-linux].each do |name|
+      title = LicensingPage::TITLES.fetch(name)
+      assert_includes rows, [title, "copyleft", "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/outfit/sources/libxcrypt/`"]
+      assert_includes rows, [title, "copyleft", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
+      assert_includes rows, [title, "default", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
+      refute rows.any? { |row| row.first(3) == [title, "default", "libxcrypt"] }, "#{name}'s default runtime contains no libxcrypt"
     end
     assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)"], rows.drop(1).map(&:first).uniq
   end
@@ -142,12 +144,13 @@ class LicensingPageTest < Minitest::Test
 
   def test_a_platforms_section_says_which_runtime_contains_which_library
     text = page.text
-    x86 = section(text, LicensingPage::TITLES.fetch("x86_64-linux"))
+    %w[x86_64-linux aarch64-linux].each do |name|
+      section = section(text, LicensingPage::TITLES.fetch(name))
 
-    assert_includes x86, "The default runtime contains libfuse (linked into AppImage's runtime); " \
-      "the copyleft runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
-    assert_includes x86, "`fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz`"
-    assert_includes linux(text), "Both of its runtimes contain libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+      assert_includes section, "The default runtime contains libfuse (linked into AppImage's runtime); " \
+        "the copyleft runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+      assert_includes section, "`fledge-runtime-VERSION-#{name}-copyleft-lgpl-sources.tar.gz`"
+    end
     assert_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "no LGPL library ships on this platform"
   end
 
@@ -172,7 +175,9 @@ class LicensingPageTest < Minitest::Test
   def test_a_platform_on_outfits_ruby_says_its_ruby_is_outfits
     text = page.text
 
-    assert_includes section(text, LicensingPage::TITLES.fetch("x86_64-linux")), "The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s"
-    refute_includes linux(text), "Outfit"
+    %w[x86_64-linux aarch64-linux].each do |name|
+      assert_includes section(text, LicensingPage::TITLES.fetch(name)), "The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s"
+    end
+    refute_includes windows(text), "Outfit"
   end
 end

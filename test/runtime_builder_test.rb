@@ -17,10 +17,10 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # runtime/sources.yml, but for the Ruby pins of the platforms that take
-  # Outfit's ruby (arm64-darwin, x86_64-linux), which name Fledge's build, as the stages these tests audit are shaped.
+  # Outfit's ruby (every desktop platform but Windows), which name Fledge's build, as the stages these tests audit are shaped.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("runtime-builder-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
-    %w[arm64-darwin x86_64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
+    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 
@@ -55,14 +55,14 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop but macOS and x86_64 Linux, which take Outfit's ruby,
-  # builds its Ruby from source, and its pin says so by its build key, so that the
+  # Every desktop but Windows takes Outfit's ruby, and Windows builds its
+  # Ruby from source; each pin says so by its build key, so that the
   # license audit asks for what that build holds.
   def test_every_platform_names_the_build_of_its_ruby
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
     assert_equal Fledge::Platform.names.sort, pins.keys.sort
-    pins.each { |name, pin| assert_equal({ "build" => %w[arm64-darwin x86_64-linux].include?(name) ? "outfit" : "fledge" }, pin, name) }
+    pins.each { |name, pin| assert_equal({ "build" => name.end_with?("-mingw-ucrt") ? "fledge" : "outfit" }, pin, name) }
   end
 
   # The libraries the Rubies link statically, and Ruby's source, are

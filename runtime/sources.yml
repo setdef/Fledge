@@ -6,18 +6,11 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# Every target's Ruby but macOS's and x86_64 glibc Linux's is Fledge's
-# build of one release of Ruby 4.1: its newest preview or release
-# candidate until Ruby 4.1.0, and then that release and each patch of
-# it. ruby, musl-ruby, mobile, and ruby-build pin it alike, and the pin
-# watch moves them together (runtime/upstreams.yml, ruby).
-#
-# aarch64 glibc Linux: Fledge's own build of Ruby, from ruby-build's
-# Ruby pin and musl-ruby's libraries, below, which the runtime's own
-# build compiles (build: fledge; runtimes.md, "Where each platform's
-# Ruby comes from") in the manylinux_2_28 image (manylinux, below), whose
-# glibc 2.28 every ELF file of the runtime keeps to. The license audit asks
-# for what that build holds (runtime/licenses.yml, ruby_build).
+# Every target's Ruby but the desktop ones' on macOS and glibc Linux is
+# Fledge's build of one release of Ruby 4.1: its newest preview or
+# release candidate until Ruby 4.1.0, and then that release and each
+# patch of it. ruby, musl-ruby, mobile, and ruby-build pin it alike, and
+# the pin watch moves them together (runtime/upstreams.yml, ruby).
 #
 # Windows: Fledge's own build of Ruby (build: fledge), from
 # ruby-build's Ruby pin and musl-ruby's libraries, which the runtime's
@@ -26,10 +19,10 @@
 # architecture: in MSYS2's UCRT64 environment on x64, and its CLANGARM64
 # environment on ARM64.
 #
-# macOS and x86_64 glibc Linux: Outfit's ruby (build: outfit; ADR 110),
-# from the release in the outfit pin below, which the runtime takes
-# whole, Outfit's default ruby in the default runtime and, on x86_64
-# Linux, its opt-in ruby in the copyleft runtime (RuntimeBuilder::Outfit).
+# macOS and glibc Linux: Outfit's ruby (build: outfit; ADR 110), from
+# the release in the outfit pin below, which the runtime takes whole,
+# Outfit's default ruby in the default runtime and, on Linux, its opt-in
+# ruby in the copyleft runtime (RuntimeBuilder::Outfit).
 # Outfit's macOS ruby declares macOS 26.0 in its files,
 # Fledge::Platform::MACOS_MINIMUM, which the build sets for the launcher
 # and bin/ruby. Its Ruby is the revision of
@@ -49,7 +42,7 @@ ruby:
     x86_64-linux:
       build: outfit
     aarch64-linux:
-      build: fledge
+      build: outfit
     x64-mingw-ucrt:
       build: fledge
     aarch64-mingw-ucrt:
@@ -95,6 +88,25 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_linux_optin.spdx.json
           sha256: 1e31a539e2a217d0e5bbe02396a80402b5db8cc62d1bcf0dcf9eef36621941ff
+    aarch64-linux:
+      default:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux.tar.gz
+        sha256: a8428b2462784ff81d7f9433a6196a14f10e0054594cea967732dfd244ff04e8
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux.notices.txt
+          sha256: 10985de6e59bc286aa3635a8fbc4cd185da2398e4cf074a2cf9332f42ac8f5ca
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux.spdx.json
+          sha256: b210697ed35f6255e3478f6740d8642848c76733349ea117cec8d01a2308017b
+      optin:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux_optin.tar.gz
+        sha256: dfb897dfee29bc6eeaab44256dbb75e3bcc7284a90530a98aa20a908cc91c40f
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux_optin.notices.txt
+          sha256: b9ffb77f022f0a3500903bfe4e6ae4152e81022399c34ba5780ef14f682748db
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux_optin.spdx.json
+          sha256: 964660caf09daee2589619c12900eff38accef407df691939d1141063ae510bb
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a

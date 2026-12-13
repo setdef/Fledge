@@ -17,11 +17,11 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
 
   # runtime/sources.yml, but for the Ruby pins of the platforms that take
-  # Outfit's ruby (arm64-darwin, x86_64-linux), which name Fledge's build, as the runtimes here are shaped: no test can hold the
+  # Outfit's ruby (every desktop platform but Windows), which name Fledge's build, as the runtimes here are shaped: no test can hold the
   # notices and SBOM of Outfit's release that its pin lists.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("licensing-page-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__))
-    %w[arm64-darwin x86_64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
+    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 

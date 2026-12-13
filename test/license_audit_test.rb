@@ -25,11 +25,11 @@ class LicenseAuditTest < Minitest::Test
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
   # runtime/sources.yml, but for the Ruby pins of the platforms that take
-  # Outfit's ruby (arm64-darwin, x86_64-linux), which name Fledge's build, as the trees here are shaped: those of a ruby Outfit
+  # Outfit's ruby (every desktop platform but Windows), which name Fledge's build, as the trees here are shaped: those of a ruby Outfit
   # built are test/license_audit_outfit_test.rb's.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("license-audit-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-    %w[arm64-darwin x86_64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
+    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 
@@ -889,8 +889,8 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # The tree, made aarch64 Linux's, whose Ruby pin names Fledge's build,
-  # as the tree is shaped: x86_64 Linux's names Outfit's.
+  # The tree, made aarch64 Linux's, audited with pins whose Ruby pin names
+  # Fledge's build, as the tree is shaped: the pins' own names Outfit's.
   def test_the_command_fails_on_a_violation_unless_it_was_expected
     File.rename(File.join(@tree, ARCH), File.join(@tree, ARCH.sub("x86_64", "aarch64")))
     write("stray.txt", "hello\n")
@@ -899,9 +899,9 @@ class LicenseAuditTest < Minitest::Test
     platform = ["--platform", "aarch64-linux", "--tree", @tree, "--version", "0.0.0"]
     File.write(expect, ["unaccounted: stray.txt"].to_yaml)
 
-    assert_equal 1, LicenseAudit::CLI.new(platform, out:).call
+    assert_equal 1, LicenseAudit::CLI.new(platform, out:, pins: FLEDGE_BUILT).call
     assert_includes out.string, "VIOLATION: unaccounted: stray.txt"
-    assert_equal 0, LicenseAudit::CLI.new([*platform, "--expect", expect], out: StringIO.new).call
+    assert_equal 0, LicenseAudit::CLI.new([*platform, "--expect", expect], out: StringIO.new, pins: FLEDGE_BUILT).call
   ensure
     FileUtils.rm_f(expect)
   end

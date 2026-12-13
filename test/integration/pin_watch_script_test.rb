@@ -35,11 +35,10 @@ class PinWatchScriptTest < Minitest::Test
       exit Integer(File.exist?("DIR/watch.status") ? File.read("DIR/watch.status") : "3")
     RUBY
     "pin_move.rb" => <<~RUBY,
-      report, name, _, message, _, keep = ARGV
+      report, name, _, message = ARGV
       abort "failed   \#{name}: no such release" if File.exist?("DIR/fail.move.\#{name}")
       File.write("runtime/pins.txt", "\#{name}\\n", mode: "a")
       File.write(message, "chore: move \#{name} to 2\\n\\nPin-moved: \#{name} 2\\n")
-      File.write(keep, "[]")
       puts "moved    \#{name}"
     RUBY
     "pin_check.rb" => <<~RUBY,
@@ -71,7 +70,6 @@ class PinWatchScriptTest < Minitest::Test
     echo "$@" >>"DIR/gh.log"
     case "$*" in
     *"issue list"*) cat "DIR/issues.json" 2>/dev/null || echo "[]" ;;
-    *"release view"*) exit 1 ;;
     *"run view"*) echo "the failed step's log" ;;
     esac
     exit 0

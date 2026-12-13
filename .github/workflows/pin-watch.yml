@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       push:
-        description: Keep snapshots and push the moves to trunk (false moves and checks them only)
+        description: Push the moves to trunk (false moves and checks them only)
         type: boolean
         default: true
 
@@ -59,9 +59,8 @@ jobs:
     outputs:
       moved: ${{ steps.moves.outputs.moved }}
     permissions:
-      # Keeping a snapshot of Ruby's master as a pre-release. The push job
-      # pushes the moves.
-      contents: write
+      # The checkout, which the push job's token alone may push to.
+      contents: read
       # One issue for each pin held back.
       issues: write
       # Reading the failed log of the run that a revert names.

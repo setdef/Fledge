@@ -23,6 +23,12 @@ class WorkflowPinWatchTest < Minitest::Test
     refute_environment_and_secret job("watch")
   end
 
+  # The watch writes only the issues for held pins: the push job's token
+  # alone pushes, and no release is made.
+  def test_the_watch_job_writes_issues_and_reads_everything_else_it_needs
+    assert_equal({ "contents" => "read", "issues" => "write", "actions" => "read" }, job("watch").fetch("permissions"))
+  end
+
   def test_the_push_job_runs_after_the_watch_on_a_runner_of_its_own_in_the_environment_that_holds_the_apps_key
     push = job("push")
 

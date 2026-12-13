@@ -146,7 +146,7 @@ The token may write contents and nothing else, so it can't push a change to a wo
 
 #### What the push job doesn't check
 
-The push job doesn't judge what the moves change outside `.github`. The watch job's own token may write contents, which keeping a snapshot of Ruby's master as a pre-release needs, so the push job pushes nothing that the watch job couldn't push itself; what it adds is the run of CI that its push starts.
+The push job doesn't judge what the moves change outside `.github`. The watch job's own token reads contents and writes issues, so the push job's token is the only one that can push, and its push starts the run of CI that proves the moves.
 
 ### Known vulnerabilities
 

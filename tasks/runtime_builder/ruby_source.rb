@@ -8,12 +8,11 @@
 require "fileutils"
 
 class RuntimeBuilder
-  # The edits a runtime makes to Ruby's own source before it builds it:
-  # the phones', and Windows' one (ruby_c_script_name).
-  # Each replaces lines of Ruby's files that it names, and raises when
-  # they are not there, so that a new Ruby whose files moved on fails the
-  # build at the edit to look at again, rather than building a Ruby that
-  # is quietly different.
+  # The edits the phones' runtimes make to Ruby's own source before they
+  # build it. Each replaces lines of Ruby's files that it names, and raises
+  # when they are not there, so that a new Ruby whose files moved on fails
+  # the build at the edit to look at again, rather than building a Ruby
+  # that is quietly different.
   module RubySource
     # The file each edit changes, relative to Ruby's source.
     FILES = {
@@ -23,11 +22,8 @@ class RuntimeBuilder
       configure_macos_minimum: "configure",
       configure_soname: "configure",
       openssl_extconf: "ext/openssl/extconf.rb",
-      openssl_extconf_winsock: "ext/openssl/extconf.rb",
       ruby_c: "ruby.c",
       ruby_c_source: "ruby.c",
-      ruby_c_script_name: "ruby.c",
-      ruby_c_load_path: "ruby.c",
       prism_compile_c: "prism_compile.c",
       file_c: "file.c",
       process_c_umask: "process.c",
@@ -104,25 +100,6 @@ class RuntimeBuilder
     def self.openssl_extconf(text)
       replace(text, /^create_makefile\("openssl"\)$/,
         "$DLDFLAGS << \" -Wl,--wrap=X509_get_default_cert_file\"\ncreate_makefile(\"openssl\")", "openssl's extconf.rb makes its Makefile")
-    end
-
-    # Ruby's DLL exports recv, send, connect, and Winsock's other socket
-    # functions under their own names, as its rb_w32_ functions, which
-    # take a file descriptor (win32/mkexports.rb, read_substitution), and
-    # an extension's call of one gets Ruby's. OpenSSL, linked statically
-    # into openssl.so, calls them with a socket, and needs Winsock's. mkmf
-    # names Ruby's import library before ws2_32 (lib/mkmf.rb, line 2505
-    # at 9edafa91ca), and LLD, CLANGARM64's linker, binds each name to the
-    # first library on the command line that defines it, so openssl.so
-    # imported them all from Ruby's DLL, and every TLS connection failed
-    # with ENOTSOCK. This names ws2_32 among the extension's local
-    # libraries, which mkmf puts before Ruby's; openssl's own C calls none
-    # of those functions. GNU ld, UCRT64's, binds a name to the first
-    # library after the file that needs it, so x64's openssl.so imports
-    # the same with or without it.
-    def self.openssl_extconf_winsock(text)
-      replace(text, /^create_makefile\("openssl"\)$/,
-        "$LOCAL_LIBS = \"-lws2_32 \#{$LOCAL_LIBS}\"\ncreate_makefile(\"openssl\")", "openssl's extconf.rb makes its Makefile")
     end
 
     # configure refuses a darwin target whose MAC_OS_X_VERSION_MIN_REQUIRED
@@ -381,58 +358,6 @@ class RuntimeBuilder
 
     def self.file_c_umask(text)
       replace(text, /^(        omask = umask\(NUM2MODET\(argv\[0\]\))\);/, "\\1 & 0777);", "rb_file_s_umask calls umask with its argument")
-    end
-
-    # On Windows, Ruby reads its command line as UTF-8 (win32/win32.c,
-    # rb_w32_sysinit) and then converts the script's name, and the real
-    # path it runs the script by, to the locale's encoding, which is the
-    # console's code page when there is a console, replacing every
-    # character that code page lacks with "?" (ruby.c, process_options,
-    # the two calls of str_conv_enc with uenc and lenc, at Ruby
-    # 4.1.0-preview1 and at master 9edafa91ca). A script in a folder named
-    # outside that code page, as an app unpacked under "My Apps\日本" is
-    # under code page 437, then fails to load ("Invalid argument"), where
-    # the same script in a folder the code page can name loads. This makes
-    # both conversions the one Ruby already makes for $LOAD_PATH a few
-    # lines on: rb_str_conv_enc, which converts a name the locale's
-    # encoding can hold, as before, and leaves any other as UTF-8, so that
-    # it still names the file.
-    def self.ruby_c_script_name(text)
-      text = replace(text, /^(        opt->script_name = )str_conv_enc(\(opt->script_name, uenc, lenc\);)$/, "\\1rb_str_conv_enc\\2",
-        "ruby.c converts the script's name to the locale's encoding")
-      replace(text, /^(                path = )str_conv_enc(\(path, uenc, lenc\);)$/, "\\1rb_str_conv_enc\\2",
-        "ruby.c converts the script's real path to the locale's encoding")
-    end
-
-    # Ruby makes its own $LOAD_PATH entries, from the folder its DLL is in,
-    # as strings with no encoding (ASCII-8BIT; ruby.c, ruby_init_loadpath,
-    # RUBY_RELATIVE), and on Windows then converts each from UTF-8 to the
-    # locale's encoding (process_options, rb_str_conv_enc with uenc and
-    # lenc). Where the locale's encoding cannot hold a folder's name, as
-    # code page 437 cannot hold "日本", that conversion leaves the entry
-    # as it was, with no encoding, so rbconfig.rb's folder, Gem.dir, and
-    # every path made from them cannot be joined with a UTF-8 path outside
-    # ASCII ("incompatible character encodings: UTF-8 and BINARY"), which
-    # Bundler's setup of an app in such a folder does. This gives such an
-    # entry UTF-8, its encoding, as the same loop gives an entry it
-    # converts the locale's, with copy_str, the function the loop uses
-    # where Ruby reads paths in the locale's encoding.
-    #
-    # The loop runs only where the locale's encoding differs from UTF-8
-    # (the condition uenc != lenc). Ruby's locale on Windows is the
-    # console's code page, or, where the process has no console, its ANSI
-    # code page (localeinit.c, locale_charmap, which asks GetConsoleCP
-    # before GetACP), and the launcher's manifest declares UTF-8 as the
-    # ANSI code page. Under code page 65001, or with no console, the loop
-    # is skipped and every entry stays ASCII-8BIT, so Bundler stops as
-    # above. This runs the loop whatever the locale, so that each entry
-    # ends as UTF-8 there too.
-    def self.ruby_c_load_path(text)
-      text = replace(text, /^(    if \()IF_UTF8_PATH\(uenc != lenc, 1\)(\) \{\n        rb_len_t i;\n        VALUE load_path = box->load_path;)$/,
-        "\\1IF_UTF8_PATH(true, 1)\\2", "ruby.c converts $LOAD_PATH entries to the locale's encoding only where it differs from UTF-8")
-      replace(text, /^(            VALUE newpath = rb_str_conv_enc\(path, uenc, lenc\);\n            if \(newpath == path)\) continue;$/,
-        "\\1 && !(newpath = copy_str(path, uenc, !mark))) continue;",
-        "ruby.c leaves a $LOAD_PATH entry the locale's encoding cannot hold as it was")
     end
 
     # dir.c reads each entry's type from readdir's d_type only where the

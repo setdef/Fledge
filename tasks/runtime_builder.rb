@@ -26,7 +26,7 @@ require_relative "../lib/fledge/version"
 # its own platform's runner. On Windows, a runtime is the launcher,
 # compiled with llvm-mingw, beside Ruby in ruby\, with the notices: a
 # ruby Outfit built, which any computer llvm-mingw runs on can make a
-# runtime of, or one MSYS2 builds from source on Windows.
+# runtime of.
 #
 # Before it archives a runtime, the builder audits it (LicenseAudit,
 # against runtime/licenses.yml) and refuses to archive one that breaks
@@ -411,12 +411,6 @@ class RuntimeBuilder
     raise "could not unpack #{arguments.join(' ')} from #{archive}" unless unpacked
   end
 
-  # The path the programs #run starts give +file+: the same path.
-  # (RuntimeBuilder::Msys2 gives MSYS2's form.)
-  def path(file)
-    file
-  end
-
   # Runs a command, echoing it, and raises when it fails. A Hash before
   # the command sets (or, with nil, unsets) variables of its environment,
   # as for Kernel#system. The command runs outside Bundler: under
@@ -490,7 +484,6 @@ end
 
 require_relative "runtime_builder/key"
 require_relative "runtime_builder/built_ruby"
-require_relative "runtime_builder/armor"
 require_relative "runtime_builder/gem_repack"
 require_relative "runtime_builder/pruning"
 require_relative "runtime_builder/ruby_description"
@@ -508,8 +501,6 @@ require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/outfit_darwin"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
-require_relative "runtime_builder/msys2"
-require_relative "runtime_builder/windows_ruby"
 require_relative "runtime_builder/windows"
 require_relative "runtime_builder/ruby_source"
 require_relative "runtime_builder/mobile"

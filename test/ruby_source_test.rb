@@ -168,43 +168,6 @@ class RubySourceTest < Minitest::Test
     end
   end
 
-  # Windows' Ruby keeps a script's name, and its real path, in UTF-8 when
-  # the locale's encoding cannot hold it, rather than replacing what it
-  # lacks with "?", in the lines Ruby 4.1.0-preview1 and Ruby's master
-  # both have.
-  def test_windows_ruby_keeps_a_scripts_name_the_locale_cannot_hold
-    text = "#if UTF8_PATH\n    if (uenc != lenc) {\n        opt->script_name = str_conv_enc(opt->script_name, uenc, lenc);\n" \
-      "        opt->script = RSTRING_PTR(opt->script_name);\n    }\n#endif\n" \
-      "#if UTF8_PATH\n            if (uenc != lenc) {\n                path = str_conv_enc(path, uenc, lenc);\n            }\n#endif\n"
-
-    edited = Edits.ruby_c_script_name(text)
-    assert_includes edited, "        opt->script_name = rb_str_conv_enc(opt->script_name, uenc, lenc);\n"
-    assert_includes edited, "                path = rb_str_conv_enc(path, uenc, lenc);\n"
-    refute_includes edited, " str_conv_enc("
-    assert_raises(RuntimeError) { Edits.ruby_c_script_name(text.sub("                path = str_conv_enc", "                path = other_conv")) }
-    assert_raises(RuntimeError) { Edits.ruby_c_script_name("opt->script_name = rb_str_conv_enc(opt->script_name, uenc, lenc);\n") }
-  end
-
-  LOAD_PATH_LOOP = "    if (IF_UTF8_PATH(uenc != lenc, 1)) {\n        rb_len_t i;\n        VALUE load_path = box->load_path;\n" \
-    "        for (i = 0; i < RARRAY_LEN(load_path); ++i) {\n" \
-    "#if UTF8_PATH\n            VALUE newpath = rb_str_conv_enc(path, uenc, lenc);\n" \
-    "            if (newpath == path) continue;\n            path = newpath;\n#else\n"
-
-  # Windows' Ruby gives a $LOAD_PATH entry that it makes UTF-8 whenever the
-  # locale's encoding cannot hold it, and whenever the locale's encoding is
-  # UTF-8, where Ruby skips the loop, rather than leaving the entry as
-  # ASCII-8BIT, in the lines of Ruby 4.1.0-preview1.
-  def test_windows_ruby_keeps_a_load_path_entry_the_locale_cannot_hold_in_utf8
-    edited = Edits.ruby_c_load_path(LOAD_PATH_LOOP)
-
-    assert_includes edited, "            if (newpath == path && !(newpath = copy_str(path, uenc, !mark))) continue;\n" \
-      "            path = newpath;\n"
-    assert_includes edited, "    if (IF_UTF8_PATH(true, 1)) {\n        rb_len_t i;\n"
-    refute_includes edited, "uenc != lenc, 1"
-    assert_raises(RuntimeError) { Edits.ruby_c_load_path(edited) }
-    assert_raises(RuntimeError) { Edits.ruby_c_load_path(LOAD_PATH_LOOP.sub("if (IF_UTF8_PATH(uenc != lenc, 1))", "if (other)")) }
-  end
-
   # Android's package installer extracts only lib*.so, so a shared Ruby
   # for Android is named, and needed by its extensions, without Linux's
   # version (the lines configure generates from configure.ac, lines 3618
@@ -249,18 +212,6 @@ class RubySourceTest < Minitest::Test
     assert_equal "create_header\n$DLDFLAGS << \" -Wl,--wrap=X509_get_default_cert_file\"\ncreate_makefile(\"openssl\")\n" \
       "Logging::message \"Done.\\n\"\n", Edits.openssl_extconf(text)
     assert_raises(RuntimeError) { Edits.openssl_extconf("create_makefile('openssl')\n") }
-  end
-
-  # On Windows, the openssl extension names Winsock's library among its
-  # own, which its link puts before Ruby's, so that the OpenSSL linked
-  # into it calls Winsock's socket functions and not Ruby's, which Ruby's
-  # DLL exports by the same names and which take a file descriptor.
-  def test_the_openssl_extension_links_winsock_before_rubys_library
-    text = "create_header\ncreate_makefile(\"openssl\")\nLogging::message \"Done.\\n\"\n"
-
-    assert_equal "create_header\n$LOCAL_LIBS = \"-lws2_32 \#{$LOCAL_LIBS}\"\ncreate_makefile(\"openssl\")\n" \
-      "Logging::message \"Done.\\n\"\n", Edits.openssl_extconf_winsock(text)
-    assert_raises(RuntimeError) { Edits.openssl_extconf_winsock("create_makefile('openssl')\n") }
   end
 
   # The iOS SDK lacks sys/vnode.h, which dir.c includes on Apple systems

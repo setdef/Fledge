@@ -10,12 +10,12 @@ require_relative "runtime_builder"
 # folder, ruby/VERSION/, a prefix of Ruby's own layout: bin/, include/,
 # lib/ with the static libruby and lib/ruby, and libexec/cert.pem.
 #
-# The Ruby is built as the Windows runtimes' is (RuntimeBuilder::RubyBuild),
-# from ruby-build's ruby pin and musl-ruby's library pins, with YJIT and
-# ZJIT, by the Rust compiler ruby-build pins. On glibc Linux, bin/ruby
-# links libxcrypt, built from its pin (RuntimeBuilder::Libxcrypt), from
-# lib/libcrypt.so.2 beside it, and every compiled file must run on
-# GLIBC_FLOOR; on macOS, on the macOS floor (Fledge::Platform).
+# The Ruby is built by RuntimeBuilder::RubyBuild, from ruby-build's ruby
+# pin and musl-ruby's library pins, with YJIT and ZJIT, by the Rust
+# compiler ruby-build pins. On glibc Linux, bin/ruby links libxcrypt,
+# built from its pin (RuntimeBuilder::Libxcrypt), from lib/libcrypt.so.2
+# beside it, and every compiled file must run on GLIBC_FLOOR; on macOS,
+# on the macOS floor (Fledge::Platform).
 class RubyArchive
   # The oldest glibc the archive runs on: Ubuntu 22.04's, where Lota's CI
   # installs its development Ruby. Apps' floor stays
@@ -80,8 +80,7 @@ class RubyArchive
 
   # The prefix the libraries Ruby's extensions link statically were
   # built into, with their headers, static libraries, and pkg-config
-  # files, which a runtime keeps for gems to compile against
-  # (RuntimeBuilder::Recipe::GEM_LIBRARIES) and the archive leaves out.
+  # files, which the archive leaves out.
   def deps
     File.join(build_dir, "deps")
   end
@@ -153,10 +152,9 @@ class RubyArchive
   # desktop runtimes' Ruby is.
   def ruby_build(xcrypt)
     options = ["--enable-zjit", *("ac_cv_lib_z_uncompress=no" if linux?)]
-    RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:, edits: [],
+    RuntimeBuilder::RubyBuild.new(builder: @builder, build_dir:, pins:,
       openssl_target: OPENSSL_TARGETS.fetch(@platform.name), options:, library_path: xcrypt,
-      ldflags: linux? ? "-static-libgcc" : nil, certificates: RuntimeBuilder::SystemCertificates,
-      env: environment(xcrypt))
+      ldflags: linux? ? "-static-libgcc" : nil, env: environment(xcrypt))
   end
 
   # Rewrites what Ruby's install recorded of the build folder, in

@@ -12,19 +12,14 @@ require_relative "recipe"
 require_relative "../../lib/fledge/binary"
 
 class RuntimeBuilder
-  # Windows: the ruby Outfit built (OutfitArchive), or where the
-  # platform's Ruby pin says build: fledge, Fledge's own build of Ruby
-  # (WindowsRuby), in ruby\, with Fledge's RubyGems defaults added, and
-  # the launcher compiled beside it with llvm-mingw. A runtime on Outfit's
-  # ruby builds on any computer llvm-mingw has a release for, since
-  # nothing of its build runs on Windows alone; Fledge's build of Ruby
-  # runs MSYS2's compilers, so it needs Windows of the runtime's own
-  # architecture. The
-  # launcher loads Ruby's DLL when it runs (runtime/launcher/windows.c),
-  # so it needs Ruby's headers to build, and nothing to link. Ruby's own
-  # ruby.exe and rubyw.exe are Fledge's, compiled with the same llvm-mingw
-  # against the tree's DLL (#compile_ruby), as bin/ruby is on macOS and
-  # Linux.
+  # Windows: the ruby Outfit built (OutfitArchive), in ruby\, with Fledge's
+  # RubyGems defaults added, and the launcher compiled beside it with
+  # llvm-mingw. A runtime builds on any computer llvm-mingw has a release
+  # for, since nothing of its build runs on Windows alone. The launcher
+  # loads Ruby's DLL when it runs (runtime/launcher/windows.c), so it needs
+  # Ruby's headers to build, and nothing to link. Ruby's own ruby.exe and
+  # rubyw.exe are Fledge's, compiled with the same llvm-mingw against the
+  # tree's DLL (#compile_ruby), as bin/ruby is on macOS and Linux.
   class Windows < Recipe
     # The triple llvm-mingw compiles each Windows target's launcher for.
     TARGETS = { "x64-mingw-ucrt" => "x86_64-w64-mingw32", "aarch64-mingw-ucrt" => "aarch64-w64-mingw32" }.freeze
@@ -44,30 +39,18 @@ class RuntimeBuilder
     RUBY = "ruby/"
 
     def hosts
-      @builder.outfit_pin ? @builder.sources.fetch("llvm-mingw").fetch("hosts").keys : super
+      @builder.sources.fetch("llvm-mingw").fetch("hosts").keys
     end
 
     def build(stage)
       @toolchain = unpack_toolchain
       ruby = File.join(stage, RUBY)
-      @builder.outfit_pin ? OutfitArchive.new(@builder).unpack(stage, folder: RUBY) : build_ruby(ruby)
+      OutfitArchive.new(@builder).unpack(stage, folder: RUBY)
       compile(ruby, File.join(stage, "launcher.exe"))
       compile_ruby(ruby, File.join(ruby, "bin"))
       copy_nsis(File.join(stage, "tools", "nsis"))
       copy_rcedit(File.join(stage, "tools", "rcedit.exe"))
       copy_readobj(File.join(stage, "tools", "llvm-readobj.exe"))
-    end
-
-    # Builds Ruby from its source (WindowsRuby) into +ruby+.
-    private def build_ruby(ruby)
-      built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
-      FileUtils.mkdir_p(File.dirname(ruby))
-      FileUtils.cp_r(built.tree, ruby)
-      FileUtils.chmod_R("u+w", ruby)
-      Pruning.prune_windows(ruby, built.bundled_gems)
-      built.add_dlls(ruby)
-      built.add_gem_libraries(ruby)
-      @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
     end
 
     def hardening_kind

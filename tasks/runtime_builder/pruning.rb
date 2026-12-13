@@ -120,27 +120,5 @@ class RuntimeBuilder
     def self.prune_bin(bin, executables)
       executables.each { |name| FileUtils.rm_f(File.join(bin, name)) }
     end
-
-    # Removes, from a copy of a Windows Ruby's tree at +tree+, what no
-    # running Ruby code reads, as prune does for lib\ruby:
-    #
-    # [share\] Ruby's HTML documentation and ri data, for the rdoc and ri
-    #          tools.
-    # [lib\*.a but Ruby's DLL's, lib\pkgconfig] Static libraries and
-    #          pkg-config files, for compiling against Ruby. Ruby's headers
-    #          (include\) stay, as prune says, and so does the import
-    #          library of Ruby's DLL (lib\*.dll.a), which mkmf links the
-    #          test program of every have_func, have_library, and try_link
-    #          against ($(LIBRUBYARG), mkmf.rb, link_config), so that an
-    #          app's own running mkmf works.
-    #
-    # Every program and DLL stays (ruby.exe and rubyw.exe for RbConfig.ruby
-    # and Gem.ruby, and the DLLs some extension's manifest names), and so
-    # do the gems' command-line wrappers (gem.cmd, bundle.bat, ...).
-    def self.prune_windows(tree, bundled)
-      FileUtils.rm_rf(%w[share lib/pkgconfig].map { |path| File.join(tree, path) })
-      FileUtils.rm_f(Dir.glob(File.join(tree, "lib", "*.a")) - Dir.glob(File.join(tree, "lib", "*.dll.a")))
-      prune_bin(File.join(tree, "bin"), prune(File.join(tree, "lib", "ruby"), bundled))
-    end
   end
 end

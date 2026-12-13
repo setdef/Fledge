@@ -433,43 +433,6 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # Fledge's own build of OpenSSL and libyaml writes its folder into
-  # their pkg-config files, which must name the runtime's own folder
-  # wherever the runtime is unpacked, as jdx/ruby's do.
-  def test_a_gem_librarys_pkg_config_file_names_the_folder_it_is_in
-    Dir.mktmpdir do |dir|
-      deps = File.join(dir, "deps")
-      make_files(deps, %w[include/yaml.h lib/libyaml.a])
-      FileUtils.mkdir_p(File.join(deps, "lib/pkgconfig"))
-      File.write(File.join(deps, "lib/pkgconfig/yaml-0.1.pc"), "prefix=#{deps}\nlibdir=#{deps}/lib\nincludedir=${prefix}/include\n")
-      stage = File.join(dir, "stage")
-
-      RuntimeBuilder::Unix.copy_gem_libraries(deps, stage)
-
-      assert_equal "prefix=${pcfiledir}/../..\nlibdir=${pcfiledir}/../../lib\nincludedir=${prefix}/include\n",
-        File.read(File.join(stage, "lib/pkgconfig/yaml-0.1.pc"))
-    end
-  end
-
-  # A build whose programs spell a path another way than Ruby does (MSYS2
-  # writes C:/work/deps as /c/work/deps) leaves that spelling in the files,
-  # and the runtime's copy names the folder it is in all the same.
-  def test_a_gem_librarys_pkg_config_file_names_the_folder_it_is_in_whatever_the_builds_spelling
-    Dir.mktmpdir do |dir|
-      deps = File.join(dir, "deps")
-      make_files(deps, %w[include/openssl/ssl.h lib/libssl.a])
-      FileUtils.mkdir_p(File.join(deps, "lib/pkgconfig"))
-      File.write(File.join(deps, "lib/pkgconfig/libssl.pc"), "prefix=/c/work/deps\nlibdir=/c/work/deps/lib\nincludedir=${prefix}/include\n")
-      stage = File.join(dir, "stage")
-
-      RuntimeBuilder::Recipe.copy_gem_libraries(deps, stage, named: "/c/work/deps")
-
-      assert_equal "prefix=${pcfiledir}/../..\nlibdir=${pcfiledir}/../../lib\nincludedir=${prefix}/include\n",
-        File.read(File.join(stage, "lib/pkgconfig/libssl.pc"))
-      assert_path_exists File.join(stage, "include/openssl/ssl.h")
-    end
-  end
-
   def test_prune_bin_drops_the_executables_of_removed_gems_only
     Dir.mktmpdir do |bin|
       make_files(bin, %w[ruby gem bundle rake bootsnap])
@@ -477,62 +440,6 @@ class RuntimeBuilderTest < Minitest::Test
       RuntimeBuilder::Pruning.prune_bin(bin, %w[bootsnap])
 
       assert_equal %w[bundle gem rake ruby], kept(bin)
-    end
-  end
-
-  # A Windows Ruby's tree keeps its shape; what goes is documentation,
-  # static libraries and pkg-config files. The gems' wrappers stay, and
-  # so does the import library of Ruby's DLL, which mkmf links against.
-  def test_prune_windows_keeps_rubys_programs_dlls_wrappers_and_gems
-    Dir.mktmpdir do |tree|
-      make_files(tree, %w[
-        LICENSE.txt
-        bin/ruby.exe
-        bin/rubyw.exe
-        bin/x64-ucrt-ruby400.dll
-        bin/libz-1.dll
-        bin/bundle
-        bin/bundle.bat
-        bin/gem.cmd
-        include/ruby-4.0.0/ruby.h
-        lib/libx64-ucrt-ruby400.dll.a
-        lib/libother-static.a
-        lib/pkgconfig/ruby-4.0.pc
-        lib/ruby/4.0.0/json.rb
-        lib/ruby/4.0.0/x64-mingw-ucrt/zlib.so
-        lib/ruby/4.0.0/etc/ssl/cert.pem
-        lib/ruby/gems/4.0.0/gems/csv-3.3.5/lib/csv.rb
-        lib/ruby/gems/4.0.0/extensions/x64-mingw-ucrt/4.0.0/fiddle-1.1.8/libffi-8.dll
-        share/doc/ruby/README.md
-        share/ri/4.0.0/system/String/cdesc-String.ri
-      ])
-      gems = File.join(tree, "lib/ruby/gems/4.0.0")
-      write_spec(gems, "json", "2.18.0", default: true)
-      write_spec(gems, "csv", "3.3.5")
-      write_spec(gems, "fiddle", "1.1.8")
-
-      RuntimeBuilder::Pruning.prune_windows(tree, %w[csv fiddle])
-
-      assert_equal %w[
-        LICENSE.txt
-        bin/bundle
-        bin/bundle.bat
-        bin/gem.cmd
-        bin/libz-1.dll
-        bin/ruby.exe
-        bin/rubyw.exe
-        bin/x64-ucrt-ruby400.dll
-        include/ruby-4.0.0/ruby.h
-        lib/libx64-ucrt-ruby400.dll.a
-        lib/ruby/4.0.0/etc/ssl/cert.pem
-        lib/ruby/4.0.0/json.rb
-        lib/ruby/4.0.0/x64-mingw-ucrt/zlib.so
-        lib/ruby/gems/4.0.0/extensions/x64-mingw-ucrt/4.0.0/fiddle-1.1.8/libffi-8.dll
-        lib/ruby/gems/4.0.0/gems/csv-3.3.5/lib/csv.rb
-        lib/ruby/gems/4.0.0/specifications/csv-3.3.5.gemspec
-        lib/ruby/gems/4.0.0/specifications/default/json-2.18.0.gemspec
-        lib/ruby/gems/4.0.0/specifications/fiddle-1.1.8.gemspec
-      ], kept(tree)
     end
   end
 
@@ -582,17 +489,6 @@ class RuntimeBuilderTest < Minitest::Test
       File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["ENABLE_SHARED"] = "yes"\n  CONFIG["ruby_version"] = "4.1.0+5"\n))
       assert_equal "4.1.0+5", RuntimeBuilder::Mobile.extension_api(build)
     end
-  end
-
-  def test_dearmor_decodes_ascii_armor_and_checks_its_crc
-    armored = "-----BEGIN PGP ARMORED FILE-----\nComment: Use \"gpg --dearmor\" for unpacking\n\n" \
-      "RmxlZGdl\n=jMjj\n-----END PGP ARMORED FILE-----\n"
-
-    assert_equal "Fledge", RuntimeBuilder::Armor.dearmor(armored)
-    assert_equal "Fledge", RuntimeBuilder::Armor.dearmor(armored.gsub("\n", "\r\n"))
-    error = assert_raises(RuntimeError) { RuntimeBuilder::Armor.dearmor(armored.sub("RmxlZGdl", "RmxlZGdm")) }
-    assert_equal "the armor's CRC-24 does not match its data", error.message
-    assert_raises(RuntimeError) { RuntimeBuilder::Armor.dearmor("not armor") }
   end
 
   # The archive's file name carries the version of the release that
@@ -659,10 +555,6 @@ class RuntimeBuilderTest < Minitest::Test
     def capture(*)
       ""
     end
-
-    def path(file)
-      file
-    end
   end
 
   # Commands that also reads runtime/sources.yml and answers a download
@@ -680,8 +572,9 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # Pinned commands whose tar writes the lines of Ruby's and OpenSSL's
-  # sources RubyBuild edits, and that stop at Ruby's configure.
+  # Pinned commands whose tar writes the lines of OpenSSL's source that
+  # RubyBuild edits and a line of Ruby's, and that stop at Ruby's
+  # configure.
   class UnpackedRuby < Pinned
     Configured = Class.new(StandardError)
 
@@ -695,8 +588,8 @@ class RuntimeBuilderTest < Minitest::Test
 
     private def write(folder)
       if folder.end_with?("openssl")
-        FileUtils.mkdir_p(File.join(folder, "include", "internal"))
-        File.write(File.join(folder, "include", "internal", "common.h"), "getenv(\"SSL_CERT_FILE\")\n")
+        FileUtils.mkdir_p(File.join(folder, "crypto", "x509"))
+        File.write(File.join(folder, "crypto", "x509", "x509_def.c"), RuntimeBuilder::SystemCertificates::EDITS.keys.join)
       elsif folder.end_with?("ruby")
         File.write(File.join(folder, "thread.c"),
           "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n")
@@ -743,7 +636,7 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   private def ruby_build(commands, dir)
-    RuntimeBuilder::RubyBuild.new(builder: commands, build_dir: dir, pins: commands.sources.fetch("musl-ruby"), edits: [], openssl_target: "linux-x86_64")
+    RuntimeBuilder::RubyBuild.new(builder: commands, build_dir: dir, pins: commands.sources.fetch("musl-ruby"), openssl_target: "linux-x86_64")
   end
 
   # A glibc runtime's every ELF file is held to the platform's glibc

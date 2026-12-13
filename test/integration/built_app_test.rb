@@ -431,9 +431,7 @@ class BuiltAppTest < Minitest::Test
   end
 
   # Ruby 4.1's new digests and zlib load in a built app, each finding
-  # what it imports in the runtime: on Windows, the runtime's own build of
-  # Ruby links zlib and GCC's helpers into its extensions
-  # (RuntimeBuilder::WindowsRuby). A Ruby the app starts through
+  # what it imports in the runtime. A Ruby the app starts through
   # RbConfig.ruby loads them too: on Windows the runtime's ruby.exe looks
   # for DLLs where the launcher does (windows_relaunch.c,
   # fledge_limit_dll_search). BLAKE3 of nothing, and CRC-32 of "abc", are

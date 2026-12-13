@@ -5,50 +5,11 @@
 # SPDX-License-Identifier: MIT
 #++
 
-require "fileutils"
-
 class RuntimeBuilder
   # What every recipe shares: the builder, the folder it works in, and
   # where the launcher's sources are.
   class Recipe
     LAUNCHER = File.join(ROOT, "runtime", "launcher")
-
-    # What a gem fledge build compiles finds of OpenSSL and libyaml, the
-    # libraries the runtime's Ruby linked into its openssl and psych
-    # extensions, which no computer an app goes to can be counted on to
-    # have: their headers, static libraries, and pkg-config files. No app
-    # holds them (Fledge::Assembly::RuntimeFolder).
-    GEM_LIBRARIES = %w[
-      include/openssl
-      include/yaml.h
-      lib/libssl.a
-      lib/libcrypto.a
-      lib/libyaml.a
-      lib/pkgconfig/openssl.pc
-      lib/pkgconfig/libssl.pc
-      lib/pkgconfig/libcrypto.pc
-      lib/pkgconfig/yaml-0.1.pc
-    ].freeze
-
-    # Copies GEM_LIBRARIES from the prefix +from+ into +stage+, each that
-    # +from+ holds, with each pkg-config file naming the folder it is in
-    # (<tt>${pcfiledir}/../..</tt>) wherever it named +named+, so that it
-    # holds wherever the runtime is unpacked. +named+ is the spelling of
-    # +from+ that the libraries' build wrote into those files, which is
-    # +from+ itself unless the build's programs spell paths another way
-    # (MSYS2's /c/work for C:/work).
-    def self.copy_gem_libraries(from, stage, named: from)
-      GEM_LIBRARIES.each do |path|
-        source = File.join(from, path)
-        next unless File.exist?(source)
-
-        target = File.join(stage, path)
-        FileUtils.mkdir_p(File.dirname(target))
-        FileUtils.cp_r(source, target)
-        FileUtils.chmod_R("u+w", target)
-        File.binwrite(target, File.binread(target).gsub(named, "${pcfiledir}/../..")) if path.end_with?(".pc")
-      end
-    end
 
     def initialize(builder:, build_dir:)
       @builder = builder

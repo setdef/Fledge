@@ -20,10 +20,9 @@ class RuntimeBuilder
   # finds no certificates. rv-ruby renames the variable OpenSSL reads
   # them from, so that no other program's OpenSSL takes it, and has
   # Ruby's openssl.rb point it at libexec/cert.pem beside the Ruby,
-  # unless SSL_CERT_FILE names others. The Windows runtimes and the phones'
-  # carry the same two edits, so a program's ENV gains the same variable
-  # at require "openssl" as under rv-ruby's ruby main.rb, and holds none
-  # before.
+  # unless SSL_CERT_FILE names others. The phones' runtimes carry the same
+  # two edits, so a program's ENV gains the same variable at require
+  # "openssl" as under rv-ruby's ruby main.rb, and holds none before.
   module Certificates
     VARIABLE = "PORTABLE_RUBY_SSL_CERT_FILE"
 
@@ -48,13 +47,6 @@ class RuntimeBuilder
         require 'openssl.so'
       RUBY
     end
-
-    # The edits RubyBuild makes, by the names SystemCertificates gives
-    # its own: the variable's in OpenSSL's +source+, and openssl.rb's in
-    # +ruby+.
-    def self.edit_openssl(source) = rename_variable(source)
-
-    def self.edit_ruby(ruby) = point_openssl_rb(ruby)
   end
   #--
   # SPDX-SnippetEnd

@@ -698,6 +698,8 @@ class NativeBuildTest < Minitest::Test
   # app has the files of the first, whichever folder the builds go to.
   def test_a_second_build_of_a_gem_shaped_project_ships_the_files_of_the_first
     root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], remote: @server.url("/"))
+    FileUtils.rm_rf(File.join(@dir, ".git"))
+    FakeRepo.git(root, "init", "--quiet", "--initial-branch=trunk")
     ["dist", "built apps"].each do |out|
       folder = File.join(root, out, "MyApp-#{@platform}")
       lists = Array.new(2) do

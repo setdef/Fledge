@@ -264,7 +264,7 @@ class LicensingPage
 
       It states facts and cites the sections of each license they come from. It is not legal advice, and it makes no claim about what any license requires of you in your situation: ask your own lawyer.
 
-      Each app carries the same facts in `notices/NOTICES.txt` (every component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). Each [release](#{RELEASES}) publishes both for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
+      Each app carries the same facts in `notices/NOTICES.txt` (each component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links).#{when_outfit(" On a desktop, the ruby is Outfit's, and Outfit's own `notices/outfit/NOTICES.txt` and `notices/outfit/sbom.spdx.json` say the same of it, so Fledge's two list what Fledge adds to it.")} Each [release](#{RELEASES}) publishes Fledge's two for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
 
       Each platform's section lists its default runtime's components. A project chooses a platform's [copyleft runtime](fledge-kdl.md#copyleft-runtimes) with `copyleft-runtime #true`; that page's table lists the copyleft components each copyleft runtime contains, and a copyleft runtime's files in the release have `-copyleft` after the platform's name.
     HEADER
@@ -277,7 +277,7 @@ class LicensingPage
 
       **Your own code stays yours.** Nothing in a runtime asks for your app's source code or object files. The GPL appears in a runtime only with an exception that lifts its terms from programs compiled with the code (GCC's runtime library exception, LLVM's exception, Bison's exception) or beside a permissive license you may take instead (Perl's Artistic License, for Ruby's `win32/win32.c`); the LGPL appears only as a separate shared library, or linked into a program that is not Fledge's own and whose source Fledge publishes with the library's (AppImage's runtime, in a Linux app's AppImage). Fledge's license policy (`runtime/licenses.yml`) fails the build of any runtime that holds anything else, including an LGPL library linked into Fledge's launcher, the program your app's users run.
 
-      **Keep the notices.** The permissive licenses below ask that copies of the software keep their copyright notices and license texts: MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software"; BSD-2-Clause and BSD-3-Clause ask that a redistribution in binary form "reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution"; Apache-2.0, section 4, asks for a copy of the license and the attribution notices; Ruby is under Ruby's license or, at your choice, BSD-2-Clause. Fledge puts all of them in the app's `notices/NOTICES.txt`; ship the app's folder with its `notices/` folder in it.
+      **Keep the notices.** The permissive licenses below ask that copies of the software keep their copyright notices and license texts: MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software"; BSD-2-Clause and BSD-3-Clause ask that a redistribution in binary form "reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution"; Apache-2.0, section 4, asks for a copy of the license and the attribution notices; Ruby is under Ruby's license or, at your choice, BSD-2-Clause. The app's `notices/NOTICES.txt` holds them#{when_outfit(", and on a desktop `notices/outfit/NOTICES.txt` holds those of Outfit's ruby")}; ship the app's folder with its `notices/` folder in it.
 
       #{certificates}
 
@@ -354,9 +354,15 @@ class LicensingPage
     @sources.dig("ruby", "platforms", platform, "build") == "outfit"
   end
 
-  # Whether a desktop's ruby is Outfit's.
+  # Whether a desktop's ruby is Outfit's, so that the page says where
+  # Outfit's notices are.
   private def outfit_rubies?
     Fledge::Platform.names.any? { |platform| outfit?(platform) }
+  end
+
+  # +text+ when a desktop's ruby is Outfit's, and nothing otherwise.
+  private def when_outfit(text)
+    outfit_rubies? ? text : ""
   end
 
   # The paragraph about the CA certificates. A ruby of Outfit's comes
@@ -482,7 +488,7 @@ class LicensingPage
     <<~FOOTER
       ## Where this comes from
 
-      `runtime/licenses.yml` holds the policy and the map of what is compiled into what; `tasks/license_audit.rb` checks each runtime against it as the runtime is built; this page and each runtime's `notices/` come from that audit. Questions about Fledge's own licensing go to the maintainer, through [the repository](https://github.com/setdef/Fledge).
+      `runtime/licenses.yml` holds the policy and the map of what is compiled into what; `tasks/license_audit.rb` checks each runtime against it as the runtime is built; this page and each runtime's `notices/` come from that audit#{when_outfit(", except a desktop runtime's `notices/outfit/`, which Outfit writes")}. Questions about Fledge's own licensing go to the maintainer, through [the repository](https://github.com/setdef/Fledge).
     FOOTER
   end
 

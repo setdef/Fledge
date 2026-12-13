@@ -12,17 +12,19 @@
 # (x86_64-linux or aarch64-linux), and leaves the runtime where rake
 # runtime leaves it, in tmp/runtime/: PLATFORM's default runtime, or with
 # copyleft its copyleft runtime (ADR 111), which unpacks the Ruby the
-# default runtime's build kept (RuntimeBuilder::BuiltRuby). It runs the image with docker, as
-# CI's runners have it (podman's docker command serves too). On a
-# computer without docker, and with no root to install it, it unpacks
-# the image with crane (go-containerregistry's, which mise.toml pins on
-# Linux) and enters it with bubblewrap, which needs no root where the
-# kernel lets users make user namespaces, as root of a namespace of its
-# own, with the checkout, the downloads, and the built Rubies bound in
-# as docker binds them. It first downloads the
-# Ruby that runs the build in the image, which has no Ruby of its own
-# (runtime/sources.yml's manylinux-ruby), and the AlmaLinux Perl
-# packages into the folder Fledge's builds keep downloads in
+# default runtime's build kept (RuntimeBuilder::BuiltRuby). It runs the
+# image with docker, as CI's runners have it, or else with rootless podman,
+# which runs without root. On a computer with neither, it unpacks the image
+# with crane (go-containerregistry's, which mise.toml pins on Linux) and
+# enters it with bubblewrap, which needs no root where the kernel lets
+# users make user namespaces, as root of a namespace of its own, with the
+# checkout, the downloads, and the built Rubies bound in as docker binds
+# them. Podman comes before bubblewrap because AppArmor, where it confines
+# bubblewrap's children (Ubuntu 26.04), stops Alpine's apk from
+# running the scripts of its packages (runtimes.md, "Running the images").
+# It first downloads the Ruby that runs the build in the image, which has
+# no Ruby of its own (runtime/sources.yml's manylinux-ruby), and the
+# AlmaLinux Perl packages into the folder Fledge's builds keep downloads in
 # ($XDG_CACHE_HOME/fledge/downloads), each checked by its SHA-256, with
 # the computer's own Ruby. Before the image, it builds AppImage's
 # runtime, which links musl, in Alpine (appimage_runtime, below), the
@@ -103,6 +105,39 @@ same_machine() {
   fi
 }
 
+# Prints IMAGE with its registry, so that podman can pull it on a computer
+# without a list of registries.
+qualified() {
+  case $1 in
+    */*) echo "$1" ;;
+    *) echo "docker.io/library/$1" ;;
+  esac
+}
+
+# Sets runner, the program that runs the images (docker, or else podman, or
+# nothing where neither is a command), and owner, the option that has a
+# container hand back what it wrote to this account. Docker's root is the
+# computer's root, so it needs the owner. Rootless podman's root is this
+# account, so what the container wrote there is the account's already, and
+# an owner, whose ID is another user's inside the namespace, would take it
+# away. A docker command may be podman's (podman-docker), which says so.
+container_runner() {
+  runner=
+  owner=()
+  if command -v docker >/dev/null; then
+    runner=docker
+  elif command -v podman >/dev/null; then
+    runner=podman
+  else
+    return 0
+  fi
+  if [[ $("$runner" --version) == *podman* ]] &&
+    [ "$("$runner" info --format '{{.Host.Security.Rootless}}')" = true ]; then
+    return 0
+  fi
+  owner=(-e FLEDGE_OWNER="$(id -u):$(id -g)")
+}
+
 in_image() {
   same_machine
   local archive=$1 sha256 driver=/tmp/driver keys index=0
@@ -158,6 +193,7 @@ on_host() {
   done
   local image
   image=$(pin manylinux images "$platform")
+  container_runner
   appimage_runtime "$root" "$cache" "$rubies"
   set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}" \
     "${packages[@]/#"$cache"//cache/fledge/downloads}"
@@ -165,10 +201,10 @@ on_host() {
   # image may not read from a checkout another user owns.
   FLEDGE_COMMIT=$(git rev-parse HEAD)
   export FLEDGE_COMMIT
-  if command -v docker >/dev/null; then
-    exec docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$rubies:/cache/fledge/rubies" \
+  if [ -n "$runner" ]; then
+    exec "$runner" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$rubies:/cache/fledge/rubies" \
       -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_COMMIT -e FLEDGE_APPIMAGE_RUNTIME \
-      -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
+      ${owner[@]+"${owner[@]}"} "$image" "$@"
   fi
   unprivileged "$image" "$root" "$cache" "$rubies" "$@"
 }
@@ -181,13 +217,13 @@ on_host() {
 # build leaves none an earlier commit made.
 appimage_runtime() {
   local root=$1 cache=$2 rubies=$3 image built=tmp/appimage-runtime/runtime-$machine
-  image=$(pin images alpine-ruby image)
+  image=$(qualified "$(pin images alpine-ruby image)")
   rm -f "$root/$built"
   set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
     .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $platform $built"
-  if command -v docker >/dev/null; then
-    docker run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge -e XDG_CACHE_HOME=/cache \
-      -e FLEDGE_OWNER="$(id -u):$(id -g)" "$image" "$@"
+  if [ -n "$runner" ]; then
+    "$runner" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge -e XDG_CACHE_HOME=/cache \
+      ${owner[@]+"${owner[@]}"} "$image" "$@"
   else
     unprivileged "$image" "$root" "$cache" "$rubies" "$@"
   fi
@@ -205,7 +241,7 @@ unprivileged() {
   shift 4
   for variable in crane bwrap; do
     command -v "$variable" >/dev/null || {
-      echo "glibc-runtime.sh: no docker, and no $variable to run $image without them" >&2
+      echo "glibc-runtime.sh: no docker or podman, and no $variable to run $image without them" >&2
       exit 1
     }
   done

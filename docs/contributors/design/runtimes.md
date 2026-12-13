@@ -50,6 +50,26 @@ Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, whi
 
 It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists. Alpine's platform, musl, is not one Fledge has a runtime for, so that build is told its platform by name (`RuntimeBuilder.appimage_runtime_builder`) and never asks the computer for it.
 
+## Running the images
+
+`.github/scripts/glibc-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and manylinux_2_28's, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
+
+1. **`docker`,** as CI's runners have it. Docker's root is the computer's root, so each container ends by giving what it wrote in the checkout and the download cache to the account that ran the script (`FLEDGE_OWNER`, `.github/scripts/hand-back.sh`).
+2. **Rootless `podman`.** Its root is that account, so what a container's root wrote is the account's already, and `FLEDGE_OWNER` would give it away to another user's ID. A file that another user of the container wrote, such as apt's `_apt`, is a subordinate ID's on the computer, which the account can neither write nor remove, so `hand-back.sh` gives it to the container's root. A `docker` command that is rootless Podman's (podman-docker) is run the same way. Podman stops on an image named without a registry unless the computer lists registries, so the script gives Alpine's image its registry.
+3. **crane and bubblewrap,** for a computer with neither: crane unpacks the image, and bubblewrap enters it as root of a user namespace, which maps the account to root and no other user.
+
+Podman comes before bubblewrap because bubblewrap can't run Alpine's package scripts where AppArmor confines its children. On Ubuntu 26.04.1 (kernel 7.0, bubblewrap 0.11.1, `kernel.apparmor_restrict_unprivileged_userns` set to 1), `apk add` stops at the busybox trigger with `execve: Permission denied`. A trace of the run shows apk-tools 3.0.9, which Alpine 3.24 ships, writing the trigger to a memory file (`memfd_create` with `MFD_EXEC`) and running it by `execve("/proc/self/fd/7")`, which fails with `EACCES`. Inside bubblewrap, `/proc/self/attr/current` reads `bwrap//&unpriv_bwrap`, the profile that Ubuntu's `bwrap-userns-restrict` gives bubblewrap's children, and that profile's rule for executing a file matches a path (`allow pix /**`), which a memory file lacks. A trial without Alpine shows the confinement and not apk is the cause: a script in a memory file runs outside bubblewrap on that computer and fails inside it with `EACCES`, while a script file runs inside it. No kernel log was readable, so the profile is the cause by that evidence and not by a denial message. The same `apk add` succeeds in bubblewrap on Ubuntu 24.04 under WSL2, and in rootless Podman 5.7.0 on the Ubuntu 26.04 computer.
+
+Options weighed, against CONTRIBUTING's rules (no root, pinned inputs, images by digest) and the aim that a contributor's build proves what CI's build makes:
+
+- **Podman where `docker` is absent** was chosen. It runs the pinned image as Docker does, scripts included, through an OCI runtime instead of a hand-made unpacking, without root.
+- **Bubblewrap with `apk add --no-scripts`** lost. It installs the same paths, types, links, and modes as the default install (compared on Ubuntu 24.04 under WSL2, with the files' contents not compared), and its `apk add` succeeds on the Ubuntu 26.04 computer. It loses because a contributor's build would skip scripts that CI's build runs, those of packages added by a later pin move included, and nothing would show the difference. Podman runs every script.
+- **Changing AppArmor's policy** lost: it needs root on the contributor's computer.
+
+The runner doesn't change what a runtime holds: one commit's default x86_64 glibc runtime, built through Podman on Ubuntu 26.04 and through bubblewrap on Ubuntu 24.04 under WSL2, has the same contents in 3143 of its 3144 files, and the one that differs is `notices/sbom.spdx.json`.
+
+A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's children as above, still stops at apk's trigger.
+
 ## The tasks
 
 | Task | What it does |

@@ -442,8 +442,8 @@ class RuntimeBuilder
   # keeps its standard library in, and its gems in gems/ under the same
   # name: RbConfig's ruby_version, such as 4.1.0+5, the one folder there
   # named for a version. A release is named MAJOR.MINOR.0, and a preview
-  # or a snapshot of Ruby's master adds its ABI version
-  # (include/ruby/internal/abi.h), which two snapshots of one minor need
+  # or a revision of Ruby's master adds its ABI version
+  # (include/ruby/internal/abi.h), which two revisions of one minor need
   # not share. The Ruby's own tree says which it is, so nothing here keeps
   # it a second time.
   def self.ruby_abi(ruby)

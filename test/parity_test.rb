@@ -257,7 +257,7 @@ class ParityTest < Minitest::Test
   end
 
   # A Ruby's folders are named for its ruby_version, which a preview or a
-  # snapshot of master gives its ABI version too, so a justification
+  # revision of master gives its ABI version too, so a justification
   # holds for whichever the runtime's Ruby is, and only for a version.
   def test_a_justification_holds_for_the_folders_of_any_ruby_version
     none = { "$LOADED_FEATURES" => [] }

@@ -227,9 +227,9 @@ Check 'run through a junction to its folder' 3 (Join-Path $junction.FullName "$a
 # %USERPROFILE%\.local\share\gem\ruby\ABI, or %USERPROFILE%\.gem\ruby\ABI
 # once %USERPROFILE%\.gem exists) shadows the runtime's json if RubyGems
 # searches it, and raises if it ever loads. ABI names the folders the
-# app's Ruby keeps its library and gems in, its ruby_version (4.1.0+6 for
-# a snapshot of Ruby's master): the one folder of ruby\lib\ruby named for
-# a version.
+# app's Ruby keeps its library and gems in, its ruby_version (4.1.0+8 for
+# the revision of Ruby's master that Outfit builds): the one folder of
+# ruby\lib\ruby named for a version.
 $abiFolders = @(Get-ChildItem -LiteralPath (Join-Path $root 'ruby\lib\ruby') -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.' })
 if ($abiFolders.Count -ne 1) { Fail "ruby\lib\ruby holds no one folder named for a Ruby version: $($abiFolders.Name -join ', ')" }
 $abi = $abiFolders[0].Name

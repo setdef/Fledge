@@ -457,7 +457,7 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # Ruby's own tree names the folder of its library: MAJOR.MINOR.0 for a
-  # release, with its ABI version for a preview or a snapshot of master.
+  # release, with its ABI version for a preview or a revision of master.
   def test_ruby_abi_is_the_folder_that_holds_rubygems
     Dir.mktmpdir do |ruby|
       FileUtils.mkdir_p(File.join(ruby, "gems/4.1.0+5"))

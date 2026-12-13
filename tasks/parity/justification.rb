@@ -3,8 +3,8 @@
 class Parity
   # The name of the folders a Ruby keeps its library and gems in, as a
   # pattern for a justification: its ruby_version, MAJOR.MINOR.0 for a
-  # release, with its ABI version for a preview or a snapshot of master
-  # (4.1.0+5), as the runtime's own tree names them
+  # release, with its ABI version for a preview or a revision of master
+  # (4.1.0+8), as the runtime's own tree names them
   # (RuntimeBuilder.ruby_abi).
   ABI = '\d+\.\d+\.0(?:\+\d+)?'
 

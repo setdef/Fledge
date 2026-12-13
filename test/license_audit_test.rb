@@ -107,7 +107,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "libxcrypt", owners.fetch("lib/libcrypt.so.2")
   end
 
-  # A preview's folders are named for its ABI (4.1.0+5), and a snapshot
+  # A preview's folders are named for its ABI (4.1.0+5), and a revision
   # of Ruby's master may name another (4.1.0+6): the tree says which.
   def test_the_folders_of_rubys_library_are_named_as_the_tree_names_them
     FileUtils.mv(File.join(@tree, "lib/ruby/4.1.0+5"), File.join(@tree, "lib/ruby/4.1.0+6"))

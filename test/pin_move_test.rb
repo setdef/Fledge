@@ -433,11 +433,6 @@ class PinMoveTest < Minitest::Test
         version: 1.99.1
         download: https://github.com/rust-lang/rust/tree/1.99.1
         evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
-
-      - id: rust-std-android
-        version: 1.99.1
-        download: https://github.com/rust-lang/rust/tree/1.99.1
-        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs
   YAML
 
   RUST_FILES = {

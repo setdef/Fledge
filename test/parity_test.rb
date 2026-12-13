@@ -506,17 +506,31 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # A phone's runtime is built from ruby-build's Ruby, which is not
-  # Outfit's revision, so a phone's stock Ruby is the archive built from
-  # that pin, never Outfit's.
-  def test_the_reference_of_a_phone_on_a_platform_with_outfits_ruby_is_the_ruby_a_phone_is_built_from
+  # A phone whose Ruby Fledge builds, which is not Outfit's revision, is
+  # compared with the archive built from that pin, never Outfit's.
+  def test_the_reference_of_a_phone_whose_ruby_fledge_builds_is_the_ruby_it_is_built_from
     platform = Fledge::Platform.find("x86_64-linux")
     Dir.mktmpdir do |dir|
       archive = fake_ruby_archive(dir, platform, "ruby/3.4.0")
-      parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new, archive:)
+      parity = Parity.for_phone(platform:, phone: "ios", work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new, archive:)
       parity.instance_variable_get(:@builder).define_singleton_method(:fetch_pin) { |_pin| flunk "took Outfit's ruby" }
 
       assert parity.reference_ruby.end_with?(File.join("reference", "ruby", "3.4.0", "bin", "ruby")), parity.reference_ruby
+    end
+  end
+
+  # A phone that takes Outfit's ruby is compared with Outfit's ruby for the
+  # desktop, of the same release, as a desktop app is, and the archive of
+  # Fledge's own Ruby is never built.
+  def test_the_reference_of_a_phone_that_takes_outfits_ruby_is_outfits_ruby_for_the_desktop
+    platform = Fledge::Platform.find("x86_64-linux")
+    Dir.mktmpdir do |dir|
+      outfit = fake_ruby_archive(dir, platform, "ruby-x86_64_linux")
+      parity = Parity.for_phone(platform:, phone: "android", work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new,
+        archive: File.join(dir, "never-built.tar.gz"))
+      parity.instance_variable_get(:@builder).define_singleton_method(:fetch_pin) { |_pin| outfit }
+
+      assert parity.reference_ruby.end_with?(File.join("reference", "ruby-x86_64_linux", "bin", "ruby")), parity.reference_ruby
     end
   end
 
@@ -524,7 +538,7 @@ class ParityTest < Minitest::Test
     platform = Fledge::Platform.find("x86_64-linux")
     Dir.mktmpdir do |dir|
       archive = File.join(dir, "ruby-3.4.0-x86_64-linux.tar.gz")
-      parity = Parity.for_phone(platform:, work: File.join(dir, "work"), runtimes: dir, out: StringIO.new, archive:)
+      parity = Parity.for_phone(platform:, phone: "ios", work: File.join(dir, "work"), runtimes: dir, out: StringIO.new, archive:)
 
       error = assert_raises(RuntimeError) { parity.unpack_reference }
 
@@ -643,7 +657,7 @@ class ParityTest < Minitest::Test
     FileUtils.mkdir_p(File.join(dir, "built", prefix, "bin"))
     File.write(File.join(dir, "built", prefix, "bin", platform.executable("ruby")), "")
     archive = File.join(dir, "ruby-3.4.0-#{platform.name}.tar.gz")
-    system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "built"), "ruby", chdir: dir, exception: true)
+    system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "built"), prefix.split("/").first, chdir: dir, exception: true)
     archive
   end
 end

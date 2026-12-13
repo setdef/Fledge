@@ -24,7 +24,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 `MobileProject#call` works in a temporary folder inside the output folder and moves the finished project into place, so a failure leaves nothing. The steps, in order:
 
 1. Copy the template, and compile the gems' extensions for every target (`MobileExtensions#call`).
-2. Place the runtime: on iOS, `FledgeRuby.xcframework`; on Android, `FledgeRuby.aar` in `libs` and Ruby's tree under `fledge`.
+2. Place the runtime: on iOS, `FledgeRuby.xcframework`; on Android, `FledgeRuby.aar` and Outfit's `OutfittedRuby.aar` in `libs`, Ruby's tree under `fledge`, and the runtime's `outfit.links` there as `fledge.links`.
 3. Place the extensions and the libraries for FFI, each a file of its own that a link at the path a desktop has it leads to.
 4. Write `fledge.cfg` and copy the notices into `fledge`, then the app's entries, the gems, and the files the builds left, as on a desktop.
 5. Lay the host folder over the project, fill the marks in the template files, and place the icons.

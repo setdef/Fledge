@@ -7,10 +7,8 @@
  * What the mobile runtimes' C files share: output.c, which forwards
  * standard output and standard error to the system's log, with the file
  * that writes to that log on each system, apple.c (os_log) and android.c
- * (logcat); fledge_ruby.c, which knows where the runtime's CA
- * certificates are, with android.c, which tells OpenSSL; and the
- * runtime's ruby program on Android, which fledge_ruby.c runs and
- * android.c finds and links.
+ * (logcat); and the runtime's ruby program on Android, which
+ * fledge_ruby.c runs and android.c finds and links.
  */
 
 #ifndef FLEDGE_MOBILE_H
@@ -61,12 +59,6 @@ void fledge_log_write(int error, const char *text, size_t length);
  * atexit(3). Does nothing when the output is not forwarded.
  */
 void fledge_output_drain(void);
-
-/*
- * The runtime's CA certificates, ROOT/libexec/cert.pem, once
- * fledge_ruby_run has found them, or NULL.
- */
-const char *fledge_ruby_certificates(void);
 
 /*
  * Makes root/bin/ruby, where RbConfig.ruby looks, a link to the

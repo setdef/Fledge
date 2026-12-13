@@ -55,14 +55,13 @@ class RuntimeBuilder
     # The commands whose first line of output names the toolchain's
     # versions, for the runtime of +platform+ built by +cc+ (the C
     # compiler's name). Windows' toolchain is pinned in sources.yml, and
-    # Android's NDK too. iOS's is Xcode's: its compiler, the build of each
+    # Android's NDK too, which compiles no Rust. iOS's is Xcode's: its compiler, the build of each
     # SDK it links against, and the Ruby that runs the build, which makes
     # Ruby's generated files. Its Ruby has no JIT, so no Rust compiler is
     # among them.
     def self.probes(platform, cc:)
-      return [] if platform.respond_to?(:windows?) && platform.windows?
+      return [] if (platform.respond_to?(:windows?) && platform.windows?) || platform.name == "android"
       return ios_probes if platform.name == "ios"
-      return [["rustc", "--version"]] if platform.name == "android"
 
       [[cc, "--version"], ["rustc", "--version"]]
     end

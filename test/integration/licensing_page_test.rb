@@ -21,7 +21,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   # notices and SBOM of Outfit's release that its pin lists.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("licensing-page-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__))
-    Fledge::Platform.names.each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
+    [*Fledge::Platform.names, "android"].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 
@@ -85,8 +85,8 @@ class LicensingPageFromRuntimesTest < Minitest::Test
 ]
       end.to_h
       runtime(directory, "ios", slices.merge("FledgeRuby.xcframework/Info.plist" => "<plist/>\n"))
-      runtime(directory, "android", "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n", "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-        "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults, "libexec/cert.pem" => CaBundles.curl)
+      runtime(directory, "android", "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n",
+        "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults)
       findings = LicensingPage.audit(directory, version: "9.8.7", sources: FLEDGE_BUILT)
       text = LicensingPage.new(findings, version: "9.8.7", sources: FLEDGE_BUILT).text
       recorded = LicensingPage.parse(LicensingPage.new(findings, sources: FLEDGE_BUILT).audited)

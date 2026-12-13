@@ -63,8 +63,10 @@ class LicenseAudit
     # Each of +files+ (paths in the tree) that is Outfit's, with its SPDX
     # id in Outfit's SBOM, or for a link the id of the file it leads to;
     # nil for Outfit's notices and SBOM themselves. Empty when the tree
-    # has no SBOM that is Outfit's (#problems).
-    def vouched(files)
+    # has no SBOM that is Outfit's (#problems). A file inside an archive
+    # (an Android runtime's AAR) is named as the audit names it, and its
+    # bytes are in +archived+, by that name.
+    def vouched(files, archived: {})
       return {} unless (listed = listing)
 
       files.each_with_object({}) do |path, found|
@@ -72,7 +74,7 @@ class LicenseAudit
 
         file = File.symlink?(File.join(@tree, path)) ? link_target(path) : path
         entry = file && listed[file]
-        found[path] = entry.fetch(:id) if entry && sha256(file) == entry.fetch(:sha256)
+        found[path] = entry.fetch(:id) if entry && sha256(file, archived) == entry.fetch(:sha256)
       end
     end
 
@@ -156,8 +158,9 @@ class LicenseAudit
       target.delete_prefix("#{@tree}/") if target.start_with?("#{@tree}/") && File.file?(target) && !File.symlink?(target)
     end
 
-    private def sha256(path)
-      Digest::SHA256.file(File.join(@tree, path)).hexdigest
+    private def sha256(path, archived = {})
+      bytes = archived[path]
+      bytes ? Digest::SHA256.hexdigest(bytes) : Digest::SHA256.file(File.join(@tree, path)).hexdigest
     end
   end
 end

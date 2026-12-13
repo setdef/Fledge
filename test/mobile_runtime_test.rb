@@ -67,22 +67,20 @@ class MobileRuntimeTest < Minitest::Test
   def test_every_mobile_input_is_pinned_by_sha256
     pins = RuntimeBuilder.new(platform: mobile("ios")).sources.fetch("mobile")
 
-    %w[ruby-ios ruby-android openssl libyaml libffi ca-certificates gradle xcodegen bundletool].each do |name|
+    %w[ruby-ios openssl libyaml libffi ca-certificates gradle xcodegen bundletool].each do |name|
       assert_match(%r{\Ahttps://}, pins.fetch(name).fetch("url"), name)
       assert_match(/\A\h{64}\z/, pins.fetch(name).fetch("sha256"), name)
     end
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
   end
 
-  # A phone's parity and ruby/spec checks compare its Ruby with a
-  # desktop's, so each is built from the one revision of Ruby's source
-  # that musl Linux, macOS, and glibc Linux are built from.
-  def test_each_phones_ruby_is_the_source_the_other_runtimes_build
+  # iOS's parity and ruby/spec checks compare its Ruby with a desktop's,
+  # so it is built from the one revision of Ruby's source that musl Linux,
+  # macOS, and glibc Linux are built from.
+  def test_ioss_ruby_is_the_source_the_other_runtimes_build
     sources = RuntimeBuilder.new(platform: mobile("ios")).sources
 
-    %w[ruby-ios ruby-android].each do |name|
-      assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("mobile", name), name
-    end
+    assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("mobile", "ruby-ios")
   end
 
   # A mobile runtime ships no LGPL library, so its release carries the
@@ -100,74 +98,25 @@ class MobileRuntimeTest < Minitest::Test
     assert_equal ios, RuntimeBuilder.new(platform: mobile("ios")).assets(version: "1.2.3")
   end
 
-  # Android's seccomp filter for apps stops a process that calls setgid,
-  # setuid, setregid, setreuid, setresgid, or setgroups, and lets it call
-  # setresuid (bionic, libc/SECCOMP_BLOCKLIST_APP.TXT, at 731631f);
-  # bionic's setegid calls setresgid, and its initgroups setgroups.
-  # configure finds each, as on Linux, and process.c calls its own in
-  # their place, which answer as Linux answers a process without
-  # CAP_SETGID or CAP_SETUID: Process.egid= with the current group ID
-  # succeeds and with another raises EPERM, where the app would end or
-  # NotImplementedError rise.
-  # The Android runtime keeps the wrappers RubyGems wrote for its gems'
-  # commands in bin/, as a desktop runtime does, where fledge build finds
-  # them (RuntimeContents#binaries), and leaves out the ruby program
-  # make install put beside them: the runtime's is libfledgerubyexe.so,
-  # and an app links bin/ruby to it as it starts.
-  def test_android_keeps_its_gems_commands_but_not_make_installs_ruby
-    Dir.mktmpdir do |dir|
-      roots = %w[aarch64 x86_64].to_h do |arch|
-        root = File.join(dir, arch)
-        FileUtils.mkdir_p([File.join(root, "bin"), File.join(root, "lib", "ruby", "4.1.0+5", "#{arch}-linux-android"), File.join(root, "include")])
-        File.write(File.join(root, "bin", "ruby"), "ELF #{arch}")
-        File.write(File.join(root, "bin", "rake"), "#!/bin/sh\n# rake's wrapper\n")
-        File.write(File.join(root, "lib", "ruby", "4.1.0+5", "#{arch}-linux-android", "rbconfig.rb"), arch)
-        [arch, root]
-      end
-      builder = RuntimeBuilder::Android.allocate
-      builder.instance_variable_set(:@roots, roots)
-      stage = File.join(dir, "stage")
+  # libfledgeruby.so, which links Outfit's libruby.so, exports only what a
+  # host calls: the embedding API's functions, the JNI functions Java finds
+  # by name, and the ruby program's main function, so that none of
+  # Fledge's other names can clash with an app's or its libraries'.
+  def test_libfledgeruby_exports_only_the_embedding_api_and_what_java_and_the_ruby_program_call
+    exports = File.read(RuntimeBuilder::Android::EXPORTS)[/global:(.*?)local:/m, 1].scan(/[\w*]+(?=;)/)
+    api = File.read(File.join(RuntimeBuilder::Mobile::MOBILE, "fledge_ruby.h")).scan(/^int (fledge_ruby_\w+)\(/).flatten
+    native = File.read(File.join(RuntimeBuilder::Mobile::MOBILE, "android.c")).scan(/^JNIEXPORT jint JNICALL (Java_\w+)\(/).flatten.uniq
 
-      builder.__send__(:merge_trees, stage)
-
-      assert_equal ["rake"], Dir.children(File.join(stage, "bin"))
-      assert_equal "#!/bin/sh\n# rake's wrapper\n", File.read(File.join(stage, "bin", "rake"))
-      assert_path_exists File.join(stage, "lib", "ruby", "4.1.0+5", "x86_64-linux-android", "rbconfig.rb")
-    end
+    assert_equal %w[fledge_ruby_forward_output fledge_ruby_run fledge_ruby_run_app], api.sort
+    assert_equal [*api, "fledge_ruby_program_main", "Java_org_setdef_fledge_FledgeRuby_*"].sort, exports.sort
+    assert_equal [], native.grep_v(/\AJava_org_setdef_fledge_FledgeRuby_/), "each JNI function is one of FledgeRuby's"
+    assert_equal "int fledge_ruby_program_main(int argc, char **argv);", File.read(File.join(RuntimeBuilder::Mobile::MOBILE, "mobile.h"))[/^int fledge_ruby_program_main\(.*$/]
   end
 
-  def test_android_ruby_answers_each_id_call_the_seccomp_filter_stops
-    assert_empty RuntimeBuilder::Android::CONFIGURE.grep(/\Aac_cv_func_/)
-    assert_includes RuntimeBuilder::Android.allocate.__send__(:edits), :process_c_ids
-    edited = RuntimeBuilder::RubySource.process_c_ids("#include \"hrtime.h\"\n#include \"internal.h\"\n#ifndef WTERMSIG\n")
-
-    %w[setgid setegid setregid setresgid setgroups initgroups setuid setreuid].each do |call|
-      assert_includes edited, "#define #{call} fledge_#{call}\n"
-    end
-    assert_match(/fledge_setgid\(gid_t gid\)\n\{.*?if \(gid != r && gid != s\) return fledge_refuse\(\);/m, edited)
-    assert_match(/fledge_setgroups\(size_t size, const gid_t \*list\)\n\{.*?return fledge_refuse\(\);/m, edited)
-    assert_match(/fledge_setuid\(uid_t uid\)\n\{.*?return setresuid\(\(uid_t\)-1, uid, \(uid_t\)-1\);/m, edited)
-    assert edited.end_with?("#define setuid fledge_setuid\n#endif\n#ifndef WTERMSIG\n")
-    assert_raises(RuntimeError) { RuntimeBuilder::RubySource.process_c_ids("#include \"internal.h\"\n") }
-  end
-
-  # Android lets an app write code and run it, so its Ruby has YJIT and
-  # ZJIT, as a desktop's does, compiled by rustc for each target and
-  # taken into libruby by the NDK's linker and objcopy, not the build
-  # machine's. iOS gives an app no such memory, so its Ruby has no JIT.
-  def test_android_ruby_has_yjit_and_zjit_as_a_desktops_does_and_ios_ruby_none
-    arm, intel = mobile("android").targets
-
-    assert_equal [
-      "--enable-yjit",
-      "--enable-zjit",
-      "rustc_flags=--target=aarch64-linux-android",
-      "LD=/ndk/bin/ld.lld",
-      "OBJCOPY=/ndk/bin/llvm-objcopy",
-], RuntimeBuilder::Android.jit_options(arm, "/ndk/bin")
-    assert_includes RuntimeBuilder::Android.jit_options(intel, "/ndk/bin"), "rustc_flags=--target=x86_64-linux-android"
+  # iOS gives an app no memory it may write and run, so its Ruby has no
+  # JIT.
+  def test_ios_ruby_has_no_jit
     assert_equal %w[--disable-yjit --disable-zjit], RuntimeBuilder::Mobile::NO_JIT
-    refute RuntimeBuilder::IOS.method_defined?(:jit_options, false) || RuntimeBuilder::IOS.private_method_defined?(:jit_options, false)
   end
 
   # The builtin binary the build machine's miniruby writes holds the
@@ -176,9 +125,6 @@ class MobileRuntimeTest < Minitest::Test
   # builtin_lookup: can not find yjit"), so that miniruby is built with
   # the target's JITs, and the build stops where configure chose others.
   def test_the_build_machines_miniruby_has_the_targets_jits
-    assert_equal RuntimeBuilder::Android::JITS, RuntimeBuilder::Android.allocate.__send__(:jits)
-    assert_equal RuntimeBuilder::Android::JITS, RuntimeBuilder::Android.jit_options(mobile("android").targets.first, "/ndk/bin").first(2)
-    assert_equal RuntimeBuilder::Mobile::NO_JIT, RuntimeBuilder::IOS.allocate.__send__(:jits)
     Dir.mktmpdir do |dir|
       makefile = File.join(dir, "Makefile")
       File.write(makefile, "RUSTC = rustc\nYJIT_SUPPORT=yes\nYJIT_LIBS=target/release/libyjit.a\nZJIT_SUPPORT=no\n")

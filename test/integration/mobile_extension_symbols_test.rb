@@ -350,7 +350,7 @@ class MobileExtensionSymbolsTest < Minitest::Test
 
   # What HOST prints on the attached device for +arguments+, pairs of an
   # extension's feature and a function: the extensions built for the
-  # device's ABI, with every library beside them and libfledgeruby.so,
+  # device's ABI, with every library beside them and libruby.so,
   # pushed to a folder of the device's own, where LD_LIBRARY_PATH names
   # the folder, as an app's namespace names its native library folder.
   # Or +nil+ with no device attached.
@@ -368,7 +368,7 @@ class MobileExtensionSymbolsTest < Minitest::Test
       Dir.glob(File.join(File.dirname(library.path), "**", "*.so")).each { |file| FileUtils.cp(file, local) }
       [library.feature, File.basename(library.path)]
     end
-    FileUtils.cp(File.join(target.target.libdir, "libfledgeruby.so"), local)
+    FileUtils.cp(File.join(target.target.libdir, "libruby.so"), local)
     FileUtils.cp(File.join(ndk_lib(target), "libc++_shared.so"), local)
     remote = "/data/local/tmp/fledge-symbols-#{Process.pid}"
     adb("shell", "rm -rf #{remote} && mkdir -p #{remote}")

@@ -58,17 +58,22 @@ module Fledge
       # The largest <tt>versionCode</tt> Google Play takes.
       VERSION_CODE_MAX = 2_100_000_000
 
-      # The runtime's files the project takes: the library, in +libs+, and
-      # Ruby, in ROOT.
-      AAR = "FledgeRuby.aar"
+      # The runtime's files the project takes: Fledge's library and
+      # Outfit's, in +libs+, and Ruby, in ROOT.
+      AARS = %w[FledgeRuby.aar OutfittedRuby.aar].freeze
+
+      # The file of the runtime that lists where Ruby's own native
+      # libraries answer to, as Outfit's release has it, which the
+      # project keeps in ROOT as AndroidLibraries::LINKS.
+      OUTFIT_LINKS = "outfit.links"
 
       # Fledge's part of the app module's build, which the template's
       # <tt>build.gradle</tt> applies, as a host's does.
       SCRIPT = AndroidPackaging::SCRIPT
 
-      # What begins the name of each of the runtime's own extensions among
-      # the native libraries of its AAR: <tt>libfledgerubyext.PATH.so</tt>.
-      RUNTIME_EXTENSION = "libfledgerubyext"
+      # What begins the name of each of Ruby's own extensions among the
+      # native libraries of Outfit's AAR: <tt>liboutfittedrubyext.PATH.so</tt>.
+      RUNTIME_EXTENSION = "liboutfittedrubyext"
 
       # The <tt>versionCode</tt> for +version+: each of its first three
       # numbers in three digits, as Briefcase pads a version's parts into
@@ -178,19 +183,20 @@ module Fledge
         escaped.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
       end
 
-      # Moves the runtime's library into +libs+ and its Ruby into ROOT,
-      # with the runtime's AndroidLibraries::LINKS, which lists, for each
-      # ABI, each of Ruby's own extensions in the library and its path in
-      # ROOT, and which the app's own lines join (#runtime_extensions?).
+      # Moves the runtime's AARs into +libs+ and its Ruby into ROOT, with
+      # the runtime's OUTFIT_LINKS as AndroidLibraries::LINKS, which lists,
+      # for each ABI, each of Ruby's own extensions in Outfit's AAR and its
+      # path in ROOT, and which the app's own lines join
+      # (#runtime_extensions?).
       private def place_runtime(tree, project)
         root = File.join(project, ROOT)
         FileUtils.mkdir_p([root, File.join(project, "libs")])
         %w[lib libexec bin].each { |folder| FileUtils.mv(File.join(tree, folder), root) if File.directory?(File.join(tree, folder)) }
-        links = File.join(tree, AndroidLibraries::LINKS)
-        FileUtils.mv(links, root) if File.file?(links)
+        links = File.join(tree, OUTFIT_LINKS)
+        FileUtils.mv(links, File.join(root, AndroidLibraries::LINKS)) if File.file?(links)
         FileUtils.mkdir_p(File.join(root, "include"))
         Dir.glob(File.join(tree, "include", "ruby-*")).each { |headers| FileUtils.mv(headers, File.join(root, "include")) }
-        FileUtils.mv(File.join(tree, AAR), File.join(project, "libs"))
+        AARS.each { |aar| FileUtils.mv(File.join(tree, aar), File.join(project, "libs")) }
       end
 
       # Where ROOT keeps RubyGems' wrapper of each gem's command, which
@@ -314,8 +320,8 @@ module Fledge
 
       # Whether the runtime's own extensions are among the app's native
       # libraries: the runtime's AndroidLibraries::LINKS names one of them
-      # (RuntimeBuilder::Android::EXTENSION, in tasks/), where 0.17.0's
-      # runtime, which links them into its library, names none.
+      # (RUNTIME_EXTENSION), where 0.17.0's runtime, which links them into
+      # its library, names none.
       private def runtime_extensions?(project)
         links = File.join(ruby_root(project), AndroidLibraries::LINKS)
         File.file?(links) && File.foreach(links).any? { |line| line.split("\t")[1].to_s.start_with?("#{RUNTIME_EXTENSION}.") }

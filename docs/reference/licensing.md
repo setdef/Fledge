@@ -186,14 +186,14 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar, with fledge.links beside it; and on Android compiled into lib/ruby/4.1.0+8/arm64-darwin/openssl.so |
+| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar; and on iOS compiled into lib/ruby/4.1.0+8/arm64-darwin/openssl.so |
 | Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
 | BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/arm64-darwin/digest/blake3.bundle |
 | libffi, compiled into the mobile runtimes' fiddle extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
 | libyaml, compiled into the mobile runtimes' psych extension | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+8/arm64-darwin/psych.bundle |
 | Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | libexec/cert.pem, unmodified |
 | OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+8/arm64-darwin/openssl.bundle, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
+| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/ |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 
@@ -210,18 +210,13 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## Android (aarch64-linux-android, x86_64-linux-android)
 
+The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
+
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar, with fledge.links beside it; and on Android compiled into lib/ruby/4.1.0+8/{aarch64,x86_64}-linux-android/openssl.so |
+| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar; and on iOS compiled into lib/ruby/4.1.0+8/{aarch64,x86_64}-linux-android/openssl.so |
 | Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/{aarch64,x86_64}-linux-android/digest/blake3.so |
-| libffi, compiled into the mobile runtimes' fiddle extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into the mobile runtimes' psych extension | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+8/{aarch64,x86_64}-linux-android/psych.so |
-| LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so, the ruby program libfledgerubyexe.so, and each of Ruby's extensions |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | libexec/cert.pem, unmodified |
-| OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+8/{aarch64,x86_64}-linux-android/openssl.so, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
-| The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.100.1 | `MIT OR Apache-2.0` | compiled into libfledgeruby.so |
+| LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so and the ruby program libfledgerubyexe.so |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 

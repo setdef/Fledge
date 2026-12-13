@@ -175,9 +175,9 @@ class LicensingPageTest < Minitest::Test
   def test_a_platform_on_outfits_ruby_says_its_ruby_is_outfits
     text = page.text
 
-    Fledge::Platform.names.each do |name|
+    [*Fledge::Platform.names, "android"].each do |name|
       assert_includes section(text, LicensingPage::TITLES.fetch(name)), "The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s"
     end
-    %w[ios android].each { |name| refute_includes section(text, LicensingPage::TITLES.fetch(name)), "Outfit" }
+    refute_includes section(text, LicensingPage::TITLES.fetch("ios")), "Outfit"
   end
 end

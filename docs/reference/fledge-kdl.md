@@ -505,7 +505,7 @@ android {
 
 fledge accepts a gem's library that needs a listed host library, and refuses a listed one that none of the app's libraries needs. A library in the host's `src/main/jniLibs` needs no listing.
 
-fledge writes its part of the app module's build into every project as `fledge.gradle`: the app's identity, the runtime's AAR, the task that stores your program and its gems as the asset `fledge.zip`, and the packaging Ruby's native libraries need. fledge's own `build.gradle` applies the Android Gradle plugin and then `fledge.gradle`. A host's `build.gradle` does the same, and holds only what the host adds to fledge's part after the `apply from:` line, so that it keeps working when a later fledge changes that part:
+fledge writes its part of the app module's build into every project as `fledge.gradle`: the app's identity, the runtime's AARs (Fledge's `FledgeRuby.aar`, and `OutfittedRuby.aar`, which holds Ruby as Outfit builds it), the task that stores your program and its gems as the asset `fledge.zip`, and the packaging Ruby's native libraries need. fledge's own `build.gradle` applies the Android Gradle plugin and then `fledge.gradle`. A host's `build.gradle` does the same, and holds only what the host adds to fledge's part after the `apply from:` line, so that it keeps working when a later fledge changes that part:
 
 <!-- SPDX-SnippetBegin -->
 <!--

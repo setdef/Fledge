@@ -11,22 +11,20 @@ require "rbconfig"
 require_relative "recipe"
 
 class RuntimeBuilder
-  # iOS and iPadOS, and Android: CRuby built from its own source for a
-  # phone, shared, with each of its extensions a file, and with YJIT and
-  # ZJIT where the phone lets an app run code it writes (Android;
-  # jit_options).
+  # iOS and iPadOS: CRuby built from its own source for a phone, shared,
+  # with each of its extensions a file, and no JIT.
   #
-  # No prebuilt Ruby exists for a phone, so a mobile runtime is built as
-  # xord/cruby (the runtime behind RubySketch on the App Store) and
-  # Termux build theirs, after the mobile spike (branch spike/mobile,
+  # No prebuilt Ruby exists for iOS, so its runtime is built as
+  # xord/cruby (the runtime behind RubySketch on the App Store) builds
+  # theirs, after the mobile spike (branch spike/mobile,
   # spike/mobile/FINDINGS.txt): Ruby's own configure and make, cross-
-  # compiling for each target with Xcode's or the NDK's compiler, against
-  # OpenSSL and libyaml built the same way, as a shared library with each
-  # extension a file, and no JIT on iOS. A miniruby built for
-  # the build machine from the same source writes the builtin binary a
-  # cross build cannot. Each subclass names its targets' toolchains and
-  # packs what they built: an XCFramework for iOS (IOS), an AAR for
-  # Android (Android).
+  # compiling for each target with Xcode's compiler, against OpenSSL and
+  # libyaml built the same way, as a shared library with each extension a
+  # file. A miniruby built for the build machine from the same source
+  # writes the builtin binary a cross build cannot. The subclass names
+  # its targets' toolchains and packs what they built: an XCFramework
+  # for iOS (IOS). Android takes Outfit's ruby, and the platforms and
+  # targets it has here are Android's recipe's (Android).
   class Mobile < Recipe
     # One slice of a mobile runtime: the target name Fledge gives it, what Ruby
     # calls its platform there, its
@@ -194,7 +192,7 @@ class RuntimeBuilder
     private def build_host_miniruby
       host = File.join(@build_dir, "host")
       FileUtils.mkdir_p(host)
-      logged("host-configure", File.join(@source, "configure"), "--disable-shared", *jits, "--disable-install-doc",
+      logged("host-configure", File.join(@source, "configure"), "--disable-shared", *NO_JIT, "--disable-install-doc",
         "--with-baseruby=#{RbConfig.ruby}", chdir: host, env: host_environment)
       logged("host-make", "make", "-j#{Etc.nprocessors}", "miniruby", "dump_ast", chdir: host, env: host_environment)
       host
@@ -307,7 +305,7 @@ class RuntimeBuilder
         "--enable-load-relative",
         "--enable-shared",
         "--with-soname=#{SONAME}",
-        *jit_options(target),
+        *NO_JIT,
         "--disable-install-doc",
         "--disable-install-rdoc",
         NO_GIT,
@@ -322,23 +320,11 @@ class RuntimeBuilder
       ]
     end
 
-    # What configure is told of Ruby's JITs where a phone gives an app no
-    # memory it may write code into and run: neither is built.
+    # What configure is told of Ruby's JITs, for each target and for the
+    # build machine's miniruby alike, whose builtin binary must hold the
+    # builtins of the same JITs (build_host_miniruby): neither is built,
+    # since an iOS app may not write memory and run it.
     NO_JIT = %w[--disable-yjit --disable-zjit].freeze
-
-    # Which of Ruby's JITs are built, as configure is told it for each
-    # target and for the build machine's miniruby alike, whose builtin
-    # binary must hold the builtins of the same JITs
-    # (build_host_miniruby): none, unless a subclass builds one.
-    private def jits
-      NO_JIT
-    end
-
-    # What configure is told of Ruby's JITs for +target+: which are built
-    # (jits), and nothing more, unless a subclass needs tools for them.
-    private def jit_options(_target)
-      jits
-    end
 
     # The JITs configure chose for the Ruby whose Makefile is +makefile+:
     # YJIT_SUPPORT and ZJIT_SUPPORT (template/Makefile.in, lines 110 and

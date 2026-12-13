@@ -37,7 +37,6 @@ class MobileOutputTest < Minitest::Test
 
     static FILE *log_file;
 
-    const char *fledge_ruby_certificates(void) { return NULL; }
     int fledge_log_echoes(void) { return 0; }
     int fledge_log_open(const char *tag) { return strcmp(tag, "org.example.App") == 0 ? 0 : -1; }
     void fledge_log_write(int error, const char *text, size_t length) {
@@ -133,7 +132,6 @@ class MobileOutputTest < Minitest::Test
     #include <time.h>
     #include <unistd.h>
 
-    const char *fledge_ruby_certificates(void) { return NULL; }
     int fledge_log_echoes(void) { return 0; }
     int fledge_log_open(const char *tag) { (void)tag; return 0; }
     void fledge_log_write(int error, const char *text, size_t length) { (void)error; (void)text; (void)length; }
@@ -191,7 +189,6 @@ class MobileOutputTest < Minitest::Test
     #include <stdio.h>
     #include <unistd.h>
 
-    const char *fledge_ruby_certificates(void) { return NULL; }
 
     int main(void) {
         if (fledge_ruby_forward_output("org.setdef.fledge.OutputTest") != 0) return 1;

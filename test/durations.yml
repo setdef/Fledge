@@ -96,7 +96,6 @@ aarch64-linux:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_archive_publish_test.rb: 0.1
   test/integration/ruby_archive_script_test.rb: 0.0
-  test/integration/ruby_description_aar_test.rb: 0.0
   test/integration/ruby_pin_test.rb: 0.0
   test/integration/ruby_source_fixes_test.rb: 2.3
   test/integration/ruby_source_gate_test.rb: 0.8
@@ -305,7 +304,6 @@ aarch64-mingw-ucrt:
   test/integration/pin_member_test.rb: 0.3
   test/integration/ruby_archive_publish_test.rb: 0.0
   test/integration/ruby_archive_script_test.rb: 0.0
-  test/integration/ruby_description_aar_test.rb: 0.0
   test/integration/ruby_pin_test.rb: 0.2
   test/integration/ruby_source_fixes_test.rb: 0.0
   test/integration/ruby_source_gate_test.rb: 0.0
@@ -514,7 +512,6 @@ arm64-darwin:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_archive_publish_test.rb: 0.2
   test/integration/ruby_archive_script_test.rb: 0.1
-  test/integration/ruby_description_aar_test.rb: 0.0
   test/integration/ruby_pin_test.rb: 0.0
   test/integration/ruby_source_fixes_test.rb: 2.5
   test/integration/ruby_source_gate_test.rb: 0.9
@@ -723,7 +720,6 @@ x64-mingw-ucrt:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_archive_publish_test.rb: 0.0
   test/integration/ruby_archive_script_test.rb: 0.0
-  test/integration/ruby_description_aar_test.rb: 0.0
   test/integration/ruby_pin_test.rb: 0.1
   test/integration/ruby_source_fixes_test.rb: 0.0
   test/integration/ruby_source_gate_test.rb: 0.0
@@ -932,7 +928,6 @@ x86_64-linux:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_archive_publish_test.rb: 0.1
   test/integration/ruby_archive_script_test.rb: 0.0
-  test/integration/ruby_description_aar_test.rb: 0.0
   test/integration/ruby_pin_test.rb: 0.0
   test/integration/ruby_source_fixes_test.rb: 1.7
   test/integration/ruby_source_gate_test.rb: 0.6

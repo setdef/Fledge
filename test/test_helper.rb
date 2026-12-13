@@ -136,16 +136,17 @@ module FakeRuntime
     end
   end
 
-  # The fake Android runtime's fledge.links: json's parser, for each ABI.
+  # The fake Android runtime's outfit.links: json's parser, for each ABI.
   ANDROID_LINKS = { "arm64-v8a" => "aarch64-linux-android", "x86_64" => "x86_64-linux-android" }.map do |abi, arch|
-    "#{abi}\tlibfledgerubyext.4.1.0+5.#{arch}.json.ext.parser.so\tlib/ruby/4.1.0+5/#{arch}/json/ext/parser.so\n"
+    "#{abi}\tliboutfittedrubyext.4.1.0+5.#{arch}.json.ext.parser.so\tlib/ruby/4.1.0+5/#{arch}/json/ext/parser.so\n"
   end.join.freeze
 
   # Writes the runtime for the phone +phone+ (a Fledge::MobilePlatform)
   # into +directory+, shaped as a phone's runtime is, and returns its path: for
   # iOS, an XCFramework whose two slices each hold a Ruby; for Android, an
-  # AAR beside one Ruby, with fledge.links naming the one extension of
-  # Ruby's own its AAR holds for each ABI (ANDROID_LINKS), unless
+  # AARs, Fledge's and Outfit's, beside one Ruby, with outfit.links naming
+  # the one extension of Ruby's own Outfit's AAR holds for each ABI
+  # (ANDROID_LINKS), unless
   # +links+ is false, as 0.17.0's runtime, which linked them in, has
   # none, and with +more_links+ after them; each with its CA certificates
   # and notices. An iOS runtime
@@ -156,9 +157,13 @@ module FakeRuntime
     top = File.basename(name, Fledge::Runtimes::EXTENSION)
     path = File.join(directory, name)
     rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "FledgeRuby.xcframework/#{slice}/" } : [""]
-    library = (phone.name == "ios") ? Fledge::Entry.file("FledgeRuby.xcframework/Info.plist", "<plist/>\n") : Fledge::Entry.file("FledgeRuby.aar", "PK aar")
+    libraries = if phone.name == "ios"
+      [Fledge::Entry.file("FledgeRuby.xcframework/Info.plist", "<plist/>\n")]
+    else
+      %w[FledgeRuby.aar OutfittedRuby.aar].map { |aar| Fledge::Entry.file(aar, "PK aar") }
+    end
     pack(path, top, [
-      library,
+      *libraries,
       *rubies.flat_map do |prefix|
         [
           *ruby("#{prefix}lib/ruby", phone),
@@ -169,7 +174,7 @@ module FakeRuntime
       end,
       *((phone.name == "ios") ? [] : [Fledge::Entry.file("include/fledge_ruby.h", "/* fledge_ruby.h */\n")]),
       *((phone.name == "ios") ? [] : [Fledge::Entry.file("bin/rake", "#!/bin/sh\n# rake's wrapper\n", mode: 0o755)]),
-      *((phone.name == "ios" || !links) ? [] : [Fledge::Entry.file("fledge.links", ANDROID_LINKS + more_links)]),
+      *((phone.name == "ios" || !links) ? [] : [Fledge::Entry.file("outfit.links", ANDROID_LINKS + more_links)]),
       Fledge::Entry.file("notices/NOTICES.txt", "Fledge's runtime for #{phone}\n"),
     ])
   end

@@ -4,7 +4,8 @@
 //! The extension of test/fixtures/rust_phone, which declares the few
 //! functions of Ruby's C API it calls: a sum in Rust, and the system and
 //! processor Rust compiled it for, so that the line the app prints shows
-//! Cargo built it for the phone.
+//! Cargo built it for the phone. It defines ruby_abi_version, as every
+//! extension for a development build of Ruby must (build.rs).
 
 #![allow(non_snake_case)]
 
@@ -37,6 +38,14 @@ unsafe extern "C" fn sum(_module: VALUE, numbers: VALUE) -> VALUE {
 unsafe extern "C" fn built_for(_module: VALUE) -> VALUE {
     let text = format!("{} on {}", std::env::consts::OS, std::env::consts::ARCH);
     rb_utf8_str_new(text.as_ptr().cast(), text.len() as c_long)
+}
+
+/// The ABI version of the development build of Ruby this was built for,
+/// which that Ruby checks before it loads the extension.
+#[cfg(ruby_abi_version)]
+#[no_mangle]
+pub extern "C" fn ruby_abi_version() -> u64 {
+    include!(concat!(env!("OUT_DIR"), "/abi.rs"))
 }
 
 #[no_mangle]

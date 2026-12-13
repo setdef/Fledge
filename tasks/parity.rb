@@ -228,20 +228,21 @@ class Parity
 
   attr_reader :platform
 
-  # A Parity whose reference is the Ruby a phone's runtime is made from,
-  # which a phone's checks compare the app's Ruby with. A phone's runtime
-  # is built from ruby-build's Ruby pin, as a desktop runtime is where its
-  # Ruby pin names a build of Fledge's own. Where the desktop platform
-  # takes Outfit's ruby (RuntimeBuilder#outfit_pin), that is another
-  # revision of Ruby, so the reference is the archive RubyArchive builds
-  # from the pin, at +archive+, which .github/scripts/ruby-archive.sh
-  # leaves; elsewhere the runtime's own archive is the reference, as for
-  # a desktop app.
-  def self.for_phone(platform:, work:, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout,
+  # A Parity whose reference is the Ruby the phone named +phone+
+  # ("ios" or "android") is made from, which the phone's checks compare
+  # the app's Ruby with, run on the desktop +platform+. Where the phone
+  # takes Outfit's ruby (RuntimeBuilder#outfit_pin), so does the desktop,
+  # of the same release, which has the same revision of Ruby, and the
+  # reference is the desktop runtime's own, as for a desktop app. Where
+  # Fledge builds the phone's Ruby, it is another revision than Outfit's,
+  # so the reference is the archive RubyArchive builds from the pin, at
+  # +archive+, which .github/scripts/ruby-archive.sh leaves.
+  def self.for_phone(platform:, phone:, work:, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout,
     archive: RubyArchive.new(platform:).archive_path
   )
     builder = RuntimeBuilder.new(platform:)
-    new(platform:, work:, runtimes:, out:, builder:, reference: (archive if builder.outfit_pin))
+    takes_outfits = RuntimeBuilder.new(platform: RuntimeBuilder.platform(phone), host: platform).outfit_pin
+    new(platform:, work:, runtimes:, out:, builder:, reference: (archive if builder.outfit_pin && !takes_outfits))
   end
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "parity"),

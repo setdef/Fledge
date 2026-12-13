@@ -26,13 +26,6 @@ class RubySourceTest < Minitest::Test
     assert_raises(RuntimeError) { Edits.vm_dump("int status = system(buf);\n") }
   end
 
-  def test_configure_names_android_once
-    text = "\ttarget_os=${target_os}-android\n"
-
-    assert_equal "\tcase $target_os in *android*) ;; *) target_os=${target_os}-android ;; esac\n", Edits.configure(text)
-    assert_raises(RuntimeError) { Edits.configure("target_os=${target_os}\n") }
-  end
-
   # The check configure makes for a macOS deployment target of 10.6 or
   # later (generated from configure.ac, lines 439 to 451, at 4.1.0-preview1,
   # tab-indented as autoconf writes it). The iOS SDK's AvailabilityMacros.h
@@ -61,48 +54,6 @@ class RubySourceTest < Minitest::Test
       "    extern const char *ruby_embed_libruby_path;\n    if (ruby_embed_libruby_path) return rb_str_new_cstr(ruby_embed_libruby_path);\n"
     assert_match(/\nconst char \*ruby_embed_libruby_path;\n\z/, edited)
     assert_raises(RuntimeError) { Edits.ruby_c("#elif defined(HAVE_DLADDR)\n    Dl_info info;\n") }
-  end
-
-  # On Android a gem's command in the app's bin folder is a link to the
-  # ruby program, since Android runs no script from an app's files, and
-  # RubyGems' wrapper is kept beside it. Prism reads every Ruby file,
-  # the main script, load, and require, through pm_load_file, so the
-  # edit lets the embedder name the file to read in place of the one
-  # asked for, which every message and __FILE__ still name.
-  def test_prism_lets_its_embedder_read_a_command_in_place_of_its_link
-    text = "VALUE\npm_load_file(pm_parse_result_t *result, VALUE filepath, bool load_error)\n{\n    pm_source_init_result_t init_result;\n" \
-      "    result->source = pm_source_mapped_new(RSTRING_PTR(filepath), O_RDONLY | O_NONBLOCK, &init_result);\n\n    int err;\n" \
-      "            .fd = rb_cloexec_open(RSTRING_PTR(filepath), args.open_mode, 0),\n"
-
-    edited = Edits.prism_compile_c(text)
-    assert_includes edited, "    pm_source_init_result_t init_result;\n    const char *source_path = RSTRING_PTR(filepath);\n#ifdef __ANDROID__\n" \
-      "    char embed_source[4096];\n" \
-      "    if (ruby_embed_source_path && ruby_embed_source_path(source_path, embed_source, sizeof embed_source)) source_path = embed_source;\n" \
-      "#endif\n    result->source = pm_source_mapped_new(source_path, O_RDONLY | O_NONBLOCK, &init_result);\n"
-    assert_includes edited, "            .fd = rb_cloexec_open(source_path, args.open_mode, 0),\n"
-    assert_match(/\A#ifdef __ANDROID__\n#include <stddef.h>\nint \(\*ruby_embed_source_path\)\(const char \*, char \*, size_t\);\n#endif\n/, edited)
-    # Elsewhere than Android it reads the path it is given, as before.
-    assert_equal text.gsub("RSTRING_PTR(filepath), ", "source_path, ").sub("init_result;\n", "init_result;\n    const char *source_path = RSTRING_PTR(filepath);\n"),
-      without_android(edited)
-    assert_raises(RuntimeError) { Edits.prism_compile_c("VALUE\npm_load_file(pm_parse_result_t *result, VALUE filepath)\n{\n") }
-  end
-
-  # And parse.y's reader, which --parser=parse.y and a script's DATA use.
-  def test_ruby_lets_its_embedder_read_a_command_in_place_of_its_link
-    text = "        int mode = MODE_TO_LOAD;\n#if defined DOSISH || defined __CYGWIN__\n"
-
-    edited = Edits.ruby_c_source(text)
-    assert_includes edited, "        int mode = MODE_TO_LOAD;\n#ifdef __ANDROID__\n        char embed_source[4096];\n" \
-      "        extern int (*ruby_embed_source_path)(const char *, char *, size_t);\n" \
-      "        if (ruby_embed_source_path && ruby_embed_source_path(fname, embed_source, sizeof embed_source)) fname = embed_source;\n#endif\n"
-    assert_equal text, without_android(edited), "elsewhere than Android ruby.c is as it was"
-    assert_raises(RuntimeError) { Edits.ruby_c_source("        int mode = O_RDONLY;\n") }
-  end
-
-  # +text+ as a compiler for a system other than Android reads it: without
-  # each <tt>#ifdef __ANDROID__</tt> block.
-  private def without_android(text)
-    text.gsub(/^#ifdef __ANDROID__\n.*?^#endif\n/m, "")
   end
 
   # An Android app's Ruby is given an argv its host allocates, so the
@@ -139,14 +90,6 @@ class RubySourceTest < Minitest::Test
     assert_raises(RuntimeError) { Edits.setproctitle_c(SETPROCTITLE_LINES.sub("char *argv[])\n{", "char *argv[]) {")) }
   end
 
-  # The edits each mobile runtime makes to Ruby's source: the title's on
-  # both phones.
-  def test_both_phones_title_their_process
-    [RuntimeBuilder::IOS, RuntimeBuilder::Android].each do |builder|
-      assert_includes builder.allocate.__send__(:edits), :setproctitle_c, builder.name
-    end
-  end
-
   # compat_init_setproctitle's first and last lines in
   # missing/setproctitle.c, lines 116 to 118 and 166 to 172 at
   # 4.1.0-preview1.
@@ -166,52 +109,6 @@ class RubySourceTest < Minitest::Test
       assert_equal "elsif false\n", File.read(File.join(source, "ext", "psych", "extconf.rb"))
       assert_includes File.read(File.join(source, "vm_dump.c")), "#if defined(HAVE_SYSTEM)"
     end
-  end
-
-  # Android's package installer extracts only lib*.so, so a shared Ruby
-  # for Android is named, and needed by its extensions, without Linux's
-  # version (the lines configure generates from configure.ac, lines 3618
-  # to 3626 at 4.1.0-preview1, tab-indented as autoconf writes them).
-  def test_configure_names_androids_shared_ruby_without_a_version
-    linux = "  linux* | gnu* | haiku*) :\n\n\t# RUBY_APPEND_OPTIONS(LIBRUBY_DLDFLAGS)\n\tdone\n" \
-      "\tLIBRUBY_ALIASES='$(LIBRUBY_SONAME) lib$(RUBY_SO_NAME).$(SOEXT)'\n\tif test \"$load_relative\" = yes\n"
-    freebsd = "  freebsd*) :\n\tLIBRUBY_ALIASES='$(LIBRUBY_SONAME) lib$(RUBY_SO_NAME).$(SOEXT)'\n"
-
-    edited = Edits.configure_soname(linux + freebsd)
-    assert_includes edited, "\tLIBRUBY_ALIASES='$(LIBRUBY_SONAME) lib$(RUBY_SO_NAME).$(SOEXT)'\n\tLIBRUBY_SO='lib$(RUBY_SO_NAME).$(SOEXT)'\n" \
-      "\tLIBRUBY_SONAME='$(LIBRUBY_SO)'\n\tLIBRUBY_ALIASES=''\n\tif test"
-    assert edited.end_with?(freebsd)
-    assert_raises(RuntimeError) { Edits.configure_soname(freebsd) }
-  end
-
-  # The macro that gives a thread-local variable a second name, in
-  # internal/compilers.h, as Ruby's master has had it since 6e9bc8ee97.
-  # Android's Ruby gives no thread-local variable a second name, as every
-  # Ruby that is not on Linux gives none, and a Ruby without the macro
-  # is left as it is.
-  def test_androids_ruby_gives_no_thread_local_variable_a_second_name
-    tls = "#define RUBY_DEBUG_EXPORT_TLS(name, target) \\\n" \
-      "    RUBY_DEBUG_EXPORT_DECL(RB_THREAD_LOCAL_SPECIFIER __typeof__(target) name, target)\n"
-    text = "#define RUBY_DEBUG_EXPORT(name, target) \\\n    RUBY_DEBUG_EXPORT_DECL(__typeof__(target) name, target)\n#{tls}\n" \
-      "#endif /* INTERNAL_COMPILERS_H */\n"
-
-    edited = Edits.compilers_h(text)
-    assert_equal text.sub(tls, "#define RUBY_DEBUG_EXPORT_TLS(name, target) /* not supported */\n"), edited
-    assert_equal "#endif /* INTERNAL_COMPILERS_H */\n", Edits.compilers_h("#endif /* INTERNAL_COMPILERS_H */\n")
-    assert_raises(RuntimeError) { Edits.compilers_h("#define RUBY_DEBUG_EXPORT_TLS(name, target) RUBY_DEBUG_EXPORT_DECL(name, target)\n") }
-    assert_includes RuntimeBuilder::Android.allocate.__send__(:edits), :compilers_h
-    refute_includes RuntimeBuilder::IOS.allocate.__send__(:edits), :compilers_h
-  end
-
-  # The openssl extension, which links OpenSSL in on Android, sends
-  # OpenSSL's every call of X509_get_default_cert_file to Fledge's, with
-  # the flag added to its link after its checks.
-  def test_the_openssl_extension_links_with_fledges_default_certificates
-    text = "create_header\ncreate_makefile(\"openssl\")\nLogging::message \"Done.\\n\"\n"
-
-    assert_equal "create_header\n$DLDFLAGS << \" -Wl,--wrap=X509_get_default_cert_file\"\ncreate_makefile(\"openssl\")\n" \
-      "Logging::message \"Done.\\n\"\n", Edits.openssl_extconf(text)
-    assert_raises(RuntimeError) { Edits.openssl_extconf("create_makefile('openssl')\n") }
   end
 
   # The iOS SDK lacks sys/vnode.h, which dir.c includes on Apple systems

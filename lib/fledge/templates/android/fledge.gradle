@@ -7,7 +7,8 @@
 // Android runtime does. Its Ruby, its program, and its gems
 // are the folder fledge/, which the task fledgeAsset stores, uncompressed,
 // as the asset fledge.zip, which org.setdef.fledge.FledgeRuby, in
-// libs/FledgeRuby.aar, unpacks on the app's first launch. Native
+// libs/FledgeRuby.aar, unpacks on the app's first launch; Ruby is
+// libs/OutfittedRuby.aar, as Outfit's release has it. Native
 // libraries are compressed, for the installer to extract (below), and
 // aligned for 16 KB pages. No
 // signing is configured: assembleDebug and bundleDebug sign with the
@@ -84,5 +85,5 @@ androidComponents {
 }
 
 dependencies {
-    implementation files('libs/FledgeRuby.aar')
+    implementation files('libs/FledgeRuby.aar', 'libs/OutfittedRuby.aar')
 }

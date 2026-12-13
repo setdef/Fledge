@@ -55,12 +55,12 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop platform takes Outfit's ruby, and each pin says so by its build key, so that the
-  # license audit asks for what that build holds.
+  # Every desktop platform, and Android, takes Outfit's ruby, and each pin says so by its build key, so
+  # that the license audit asks for what that build holds.
   def test_every_platform_names_the_build_of_its_ruby
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
-    assert_equal Fledge::Platform.names.sort, pins.keys.sort
+    assert_equal [*Fledge::Platform.names, "android"].sort, pins.keys.sort
     pins.each { |name, pin| assert_equal({ "build" => "outfit" }, pin, name) }
   end
 

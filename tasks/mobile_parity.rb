@@ -498,6 +498,12 @@ class MobileParity
     Fledge::Platform.local
   end
 
+  # The phone the target is one of, "ios" or "android", whose own Ruby
+  # decides which Ruby is the reference (Parity.for_phone).
+  private def phone
+    @target.end_with?("-android") ? "android" : "ios"
+  end
+
   # +app+'s report under the desktop Ruby of this computer, run as a
   # developer runs a project with gems (Parity#bundle_exec_report), from
   # a copy of its folder, with the reference's environment and a
@@ -509,7 +515,7 @@ class MobileParity
       FileUtils.mkdir_p([File.join(@work, "reference"), File.join(@work, "home"), File.join(@work, "person-gems")])
       FileUtils.cp_r(File.join(ROOT, app.path), folder)
       FileUtils.rm_rf(File.join(folder, ".bundle"))
-      parity = Parity.for_phone(platform: desktop, work: @work, **{ runtimes: @runtimes }.compact)
+      parity = Parity.for_phone(platform: desktop, phone:, work: @work, **{ runtimes: @runtimes }.compact)
       ruby = parity.reference_ruby
       env = MobileParity.reference_environment(@work, MobileParity.reference_locale(ruby), ruby)
       parity.bundle_exec_report(folder, env.merge("GEM_HOME" => File.join(@work, "person-gems")))
@@ -524,7 +530,7 @@ class MobileParity
     @reference_report ||= begin
       FileUtils.rm_rf(File.join(@work, "reference"))
       FileUtils.mkdir_p([File.join(@work, "reference"), File.join(@work, "home")])
-      ruby = Parity.for_phone(platform: desktop, work: @work, **{ runtimes: @runtimes }.compact).unpack_reference
+      ruby = Parity.for_phone(platform: desktop, phone:, work: @work, **{ runtimes: @runtimes }.compact).unpack_reference
       app = File.join(@work, "reference-app")
       FileUtils.rm_rf(app)
       FileUtils.cp_r(Parity::PROBE, app)

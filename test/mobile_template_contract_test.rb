@@ -105,14 +105,18 @@ class MobileTemplateContractTest < Minitest::Test
     end
   end
 
-  # libfledgeruby.so comes in the runtime's AAR, which the project's
-  # fledge.gradle names; the runtime's build checks the AAR holds it.
-  def test_an_android_project_carries_libfledgeruby_from_the_runtimes_aar
+  # libfledgeruby.so comes in Fledge's AAR, and the libruby.so it links in
+  # Outfit's, which the project's fledge.gradle names; the runtime's build
+  # checks the first AAR holds it.
+  def test_an_android_project_carries_libfledgeruby_and_outfits_libruby_from_the_runtimes_aars
     project = android_project(nil)
 
     assert_includes ANDROID_LIBRARIES, "fledgeruby"
     assert_path_exists File.join(project, "libs", "FledgeRuby.aar")
-    assert_includes File.read(File.join(project, "fledge.gradle")), "implementation files('libs/FledgeRuby.aar')"
+    assert_path_exists File.join(project, "libs", "OutfittedRuby.aar")
+    assert_includes File.read(File.join(project, "fledge.gradle")), "implementation files('libs/FledgeRuby.aar', 'libs/OutfittedRuby.aar')"
+    assert_equal FakeRuntime::ANDROID_LINKS, File.read(File.join(project, "fledge", "fledge.links")).lines.first(2).join,
+      "the project's fledge.links begins with the runtime's outfit.links"
   end
 
   # No library named libfledgeext.so is in an app, whatever its extensions

@@ -16,9 +16,6 @@
  * be the bytes Ruby expects. The Java class sends each string as its
  * UTF-8 bytes instead, all of them in one array, each followed by a NUL.
  *
- * OpenSSL's CA certificates are openssl_certificates.c's, in Ruby's
- * openssl extension, where OpenSSL is linked in.
- *
  * And the runtime's ruby program, which RbConfig.ruby names:
  * fledge_ruby_link_program makes ROOT/bin/ruby a link to it before an
  * app's Ruby boots, and fledge_ruby_program_main is its main function.

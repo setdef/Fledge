@@ -6,12 +6,12 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# The phones' Ruby is Fledge's build of one release of Ruby 4.1: its newest preview or
-# release candidate until Ruby 4.1.0, and then that release and each
-# patch of it. ruby, musl-ruby, mobile, and ruby-build pin it alike, and
-# the pin watch moves them together (runtime/upstreams.yml, ruby).
+# iOS's Ruby is Fledge's build of one release of Ruby 4.1: its newest
+# preview or release candidate until Ruby 4.1.0, and then that release and
+# each patch of it. ruby, musl-ruby, mobile, and ruby-build pin it alike,
+# and the pin watch moves them together (runtime/upstreams.yml, ruby).
 #
-# Every desktop platform's is Outfit's ruby (build: outfit; ADR
+# Every desktop platform's, and Android's, is Outfit's ruby (build: outfit; ADR
 # 110), from the release in the outfit pin below, which the runtime takes
 # whole, Outfit's default ruby in the default runtime and, on Linux and
 # Windows, its opt-in ruby in the copyleft runtime
@@ -39,6 +39,8 @@ ruby:
     x64-mingw-ucrt:
       build: outfit
     aarch64-mingw-ucrt:
+      build: outfit
+    android:
       build: outfit
 
 # Outfit's rubies (ADR 110), from one release of outfit-rb/builds-dev,
@@ -138,6 +140,16 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_windows_optin.spdx.json
           sha256: 681f93542dee73053290151337b98e819c9e5e77c63ead160b5d52219ff68186
+    android:
+      default:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.android.tar.gz
+        sha256: 624a59f96dfe6e2f92f5b916065a9ff701051ec5b624c1865ad3feaef55ea578
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.android.notices.txt
+          sha256: 0e586024fd366e0f226e0d82d340dd33d70848d6184d4d82764301bd70945562
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.android.spdx.json
+          sha256: 55dce0521dcad8091180b6f8002dd32949fa30c3fcbcff739c5c02ced54e4f60
 
 # The source of the Ruby that Outfit's release holds, which the ruby/spec
 # check takes its specs from (spec/ruby and spec/mspec in it; tasks/
@@ -666,15 +678,13 @@ nsis:
     url: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
     sha256: a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac
 
-# The mobile runtimes (ADR 099): CRuby built from its own source for
-# iOS and iPadOS and for Android, interpreter only, as a shared library
-# with its extensions as files, which no prebuilt Ruby offers. Each builds on its
-# own system: iOS on a Mac with the Xcode below, Android on
-# Linux with the NDK below. Their Ruby's source is the release of Ruby
-# that the macOS and Linux runtimes build (musl-ruby, below), one
-# pin for each phone (ruby-ios, ruby-android), since each phone's checks
-# compare it with a desktop's Ruby (iOS's with the Mac's, Android's
-# with glibc Linux's) and it moves with that desktop; OpenSSL 3.5, the long-term
+# The mobile runtimes (ADR 099, for iOS): CRuby built from its own source
+# for iOS and iPadOS, interpreter only, as a shared library with its
+# extensions as files, on a Mac with the Xcode below. Android takes
+# Outfit's ruby (the outfit pin above), and builds only its own library
+# with the NDK below, on Linux or a Mac. iOS's Ruby's source is the release of Ruby
+# that the macOS and Linux runtimes build (musl-ruby, below), since iOS's
+# checks compare it with the Mac's Ruby and it moves with that desktop; OpenSSL 3.5, the long-term
 # support line, which OpenSSL supports until 2030-04-08; libyaml 0.2.5, as every desktop
 # runtime has; libffi 3.5.2, for fiddle; and Mozilla's CA
 # certificates as curl publishes them, the very file the desktop
@@ -689,10 +699,6 @@ nsis:
 # and install, as Google publishes it on GitHub.
 mobile:
   ruby-ios:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
-  ruby-android:
     version: 4.1.0-preview2
     url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
     sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c

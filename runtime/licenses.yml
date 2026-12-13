@@ -205,13 +205,12 @@ components:
   # (runtime/mobile/), compiled with Ruby into the binary of
   # FledgeRuby.framework in each slice of the iOS XCFramework, beside
   # the framework's Info.plist and module map, and into
-  # libfledgeruby.so for each ABI in the Android AAR, beside the AAR's
-  # Java class and its packaging, and the Android runtime's ruby program,
-  # libfledgerubyexe.so, which links libfledgeruby.so; each runtime's
-  # fledge.links, the Android runtime's at its root and the iOS runtime's in
-  # each slice, with the iOS runtime's index of each extension's XCFramework,
-  # which Xcode's build tool wrote (same document, "Ruby's extensions on
-  # iOS"), and the Android
+  # libfledgeruby.so for each ABI in FledgeRuby.aar, Android's, beside the
+  # AAR's Java class and its packaging, which links Outfit's libruby.so,
+  # and the Android runtime's ruby program, libfledgerubyexe.so, which
+  # links libfledgeruby.so; the iOS runtime's fledge.links in each slice,
+  # with its index of each extension's XCFramework, which Xcode's build
+  # tool wrote (same document, "Ruby's extensions on iOS"), and the iOS
   # runtime's openssl_certificates.c, compiled into Ruby's openssl
   # extension (same document, "Certificates").
   - id: fledge-embedding
@@ -223,12 +222,11 @@ components:
     supplier: "Organization: setdef"
     download: https://github.com/setdef/Fledge
     notice: fledge
-    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar, with fledge.links beside it; and on Android compiled into lib/ruby/{abi}/{arch}/openssl.so
+    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar; and on iOS compiled into lib/ruby/{abi}/{arch}/openssl.so
     platforms: [ios, android]
     embedded:
       - files: ["lib/ruby/{abi}/{arch}/openssl.{so}"]
     files:
-      - fledge.links
       - FledgeRuby.xcframework/Info.plist
       - FledgeRuby.xcframework/*/fledge.links
       - FledgeRuby.xcframework/fledge.xcframeworks/*.plist
@@ -319,7 +317,7 @@ components:
     download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
     notice: openssl
     ships: compiled into lib/ruby/{abi}/{arch}/openssl.{so}, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder
-    platforms: [ios, android]
+    platforms: [ios]
     files: ["{prefix}privacy/fledgerubyext.openssl.bundle.xcprivacy"]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
@@ -353,7 +351,7 @@ components:
     download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
     notice: libyaml
     ships: compiled into lib/ruby/{abi}/{arch}/psych.{so}
-    platforms: [ios, android]
+    platforms: [ios]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
         evidence: "0.2.7\0"
@@ -389,7 +387,7 @@ components:
     download: https://github.com/BLAKE3-team/BLAKE3/tree/1.8.5
     notice: blake3
     ships: compiled into lib/ruby/{abi}/{arch}/digest/blake3.{so}
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt, ios]
     embedded:
       - files: ["{prefix}lib/ruby/{abi}/{arch}/digest/blake3.{so}"]
         evidence: "1.8.5\0"
@@ -630,40 +628,25 @@ components:
     download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
     notice: libffi
     ships: compiled into the fiddle gem's extension
-    platforms: [ios, android]
+    platforms: [ios]
     embedded:
       - files: ["{prefix}lib/ruby/gems/{abi}/{extensions/{gem_arch}/*/fiddle-*,gems/fiddle-*/lib}/fiddle.{so}"]
         evidence: "3.8.3\0"
 
   # The NDK's clang links its own runtime into every library it links:
   # compiler-rt's builtins and LLVM's libunwind, under LLVM's exception,
-  # which asks nothing of a binary that holds them.
+  # which asks nothing of a binary that holds them. Outfit's libraries
+  # have it too, which Outfit's SBOM records.
   - id: compiler-rt-ndk
     name: LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK
     version: r30
     license: Apache-2.0 WITH LLVM-exception
     kind: program
     download: https://developer.android.com/ndk/downloads
-    ships: compiled into libfledgeruby.so, the ruby program libfledgerubyexe.so, and each of Ruby's extensions
+    ships: compiled into libfledgeruby.so and the ruby program libfledgerubyexe.so
     platforms: [android]
     embedded:
-      - files: [FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so, "lib/ruby/**/*.so"]
-
-  # The Android runtime's YJIT and ZJIT are compiled with mise.toml's
-  # Rust, whose rustup adds each Android target's standard library, and
-  # its commit names the release.
-  - id: rust-std-android
-    name: The Rust standard library, compiled into Ruby's YJIT and ZJIT
-    version: 1.100.1
-    license: MIT OR Apache-2.0
-    kind: program
-    download: https://github.com/rust-lang/rust/tree/1.100.1
-    notice: rust
-    ships: compiled into libfledgeruby.so
-    platforms: [android]
-    embedded:
-      - files: [FledgeRuby.aar!jni/*/libfledgeruby.so]
-        evidence: /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/
+      - files: [FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so]
 
   - id: libxcrypt
     name: libxcrypt, which backs String#crypt
@@ -705,7 +688,7 @@ components:
     download: https://curl.se/ca/cacert-2026-12-03.pem
     notice: ca-certificates
     ships: libexec/cert.pem, unmodified
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios]
     ruby_build: [upstream, fledge]
     files: ["{prefix}libexec/cert.pem"]
     # The pin's own SHA-256 in runtime/sources.yml (musl-ruby and mobile
@@ -818,12 +801,12 @@ components:
     supplier: "Organization: Ruby core team"
     download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
     notice: ruby
-    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
+    ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/"
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios]
     ruby_build: [upstream, fledge]
     fallback: true
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby]
         evidence: "30054fe83a"
     files:
       - "{prefix}lib/ruby/{abi}/**"

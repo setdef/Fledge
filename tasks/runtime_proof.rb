@@ -19,8 +19,9 @@ require_relative "parity"
 # (tasks/parity.rb), and the licensing page's integration test with
 # LLVM's readers, as the gate runs it. For +android+, on an x86-64 Linux
 # computer with KVM, under MISE_ENV=android: the glibc Linux runtime that
-# is the reference, the Android runtime, and the mobile parity check and
-# ruby/spec in an emulator, as CI's x86_64 Linux leg runs them.
+# fledge android project needs beside it, the Android runtime, and the
+# mobile parity check and ruby/spec in an emulator, as CI's x86_64 Linux
+# leg runs them.
 class RuntimeProof
   ROOT = File.expand_path("..", __dir__)
 
@@ -189,9 +190,9 @@ class RuntimeProof
 
   # The Android SDK, which the Android runtime's Gradle build of its AAR
   # needs (RuntimeBuilder::Android#pack_aar), then the glibc Linux
-  # runtime the Android checks compare with, then the Android runtime,
-  # each into tmp/runtime unless FLEDGE_RUNTIME_DIR names a folder that
-  # holds both.
+  # runtime that fledge android project needs beside it, then the Android
+  # runtime, each into tmp/runtime unless FLEDGE_RUNTIME_DIR names a
+  # folder that holds both.
   private def android
     raise Failed, "the Android proof needs MISE_ENV=android" unless ENV["MISE_ENV"] == "android"
 

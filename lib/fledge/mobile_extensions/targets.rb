@@ -99,7 +99,7 @@ module Fledge
       # compiled with +ndk+, or, when +ndk+ is +nil+, the iOS slices.
       def call(tree, ndk)
         if ndk
-          aar = unpack_aar(File.join(tree, "FledgeRuby.aar"))
+          aar = unpack_aar(File.join(tree, "OutfittedRuby.aar"))
           ANDROID_ABIS.map { |arch, abi| android_target(arch, abi, tree, aar, ndk) }
         else
           IOS_SLICES.map { |slice| ios_target(slice, File.join(tree, "FledgeRuby.xcframework", slice)) }
@@ -152,7 +152,7 @@ module Fledge
           "FLEDGE_CXX" => "#{cc}++",
           "FLEDGE_AR" => File.join(ndk.bin, "llvm-ar"),
           "FLEDGE_RANLIB" => File.join(ndk.bin, "llvm-ranlib"),
-          "FLEDGE_LIBRUBYARG" => "-L#{libdir} -lfledgeruby",
+          "FLEDGE_LIBRUBYARG" => "-L#{libdir} -lruby",
           "FLEDGE_DLDFLAGS" => DLDFLAGS,
           "FLEDGE_LDSHAREDXX" => "$(CXX) -shared",
           "CMAKE_TOOLCHAIN_FILE" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),

@@ -147,7 +147,7 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # Built as files, an Android extension is what a desktop's mkmf makes:
   # a shared object that keeps its own Init function, which Ruby's dln
-  # looks up, and needs the runtime's libfledgeruby.so, which the app
+  # looks up, and needs the runtime's libruby.so, which the app
   # has already loaded, for Ruby's C API. Having C++, it needs the
   # NDK's shared C++ runtime, which the app carries, as every C++
   # library of the app does; finds a library it links beside itself;
@@ -167,7 +167,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       assert_equal ["adder/adder", ["app/vendor/cache/adder/lib/adder/adder.so"]], [library.feature, library.links]
       dynamic = Open3.capture2(readelf, "-d", "--dyn-syms", "-lW", library.path).first
       assert_match(/\d+ FUNC\s+GLOBAL\s+DEFAULT\s+\d+ Init_adder$/, dynamic, "#{name}: dln finds the extension's own Init function")
-      assert_includes dynamic, "Shared library: [libfledgeruby.so]", "#{name}: Ruby is the runtime's"
+      assert_includes dynamic, "Shared library: [libruby.so]", "#{name}: Ruby is the runtime's"
       assert_includes dynamic, "Shared library: [libc++_shared.so]", "#{name}: the shared C++ runtime"
       assert_match(/\(RUNPATH\)\s+Library runpath: \[\$ORIGIN\]/, dynamic, "#{name}: what it links is found beside it")
       alignments = dynamic.lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
@@ -298,7 +298,7 @@ class MobileExtensionsBuildTest < Minitest::Test
         dynamic = Open3.capture2(readelf, "-d", "--dyn-syms", "-lW", library.path).first
         own = "Init_#{File.basename(library.feature)}"
         assert_match(/\d+ FUNC\s+GLOBAL\s+DEFAULT\s+\d+ #{own}$/, dynamic, "#{name}: dln finds #{own}")
-        assert_includes dynamic, "Shared library: [libfledgeruby.so]", "#{name}: Ruby is the runtime's"
+        assert_includes dynamic, "Shared library: [libruby.so]", "#{name}: Ruby is the runtime's"
         alignments = dynamic.lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
         assert_operator alignments.min, :>=, 16_384, "#{name}: aligned for 16 KB pages"
       end
@@ -812,7 +812,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       refute_path_exists File.join(folder, "libfledgeext.so")
       dynamic = Open3.capture2(readelf, "-h", "-d", "--dyn-syms", "-lW", File.join(folder, "libfledgeext.rusty.rusty.so")).first
       assert_match(/\d+ FUNC\s+GLOBAL\s+DEFAULT\s+\d+ Init_rusty$/, dynamic, "#{abi}: dln finds Init_rusty")
-      assert_includes dynamic, "Shared library: [libfledgeruby.so]", "#{abi}: Ruby is the runtime's"
+      assert_includes dynamic, "Shared library: [libruby.so]", "#{abi}: Ruby is the runtime's"
       alignments = dynamic.lines.grep(/\A\s*LOAD\s/).map { |line| Integer(line.split.last) }
       assert_operator alignments.min, :>=, 16_384, "#{abi}: aligned for 16 KB pages"
       [abi, dynamic[/Machine:\s+(.+)$/, 1] == machine]

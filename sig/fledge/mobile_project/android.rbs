@@ -4,7 +4,8 @@ module Fledge
       AGP: String
       APPLICATION_ID: Regexp
       VERSION_CODE_MAX: Integer
-      AAR: String
+      AARS: Array[String]
+      OUTFIT_LINKS: String
       SCRIPT: String
       RUNTIME_EXTENSION: String
       COMMANDS: String

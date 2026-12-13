@@ -45,9 +45,11 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class AndroidLinkage
-      # The libraries <tt>FledgeRuby.aar</tt> puts beside the app's own
-      # in <tt>lib/ABI/</tt> that a library may link: Ruby's.
-      RUNTIME = %w[libfledgeruby.so].freeze
+      # The libraries the runtime's AARs put beside the app's own in
+      # <tt>lib/ABI/</tt> that a library may link: Ruby's, which
+      # <tt>OutfittedRuby.aar</tt> holds, and <tt>FledgeRuby.aar</tt>'s
+      # embedding API.
+      RUNTIME = %w[libruby.so libfledgeruby.so].freeze
 
       # [readers] The tools that read the libraries
       #           (Fledge::Binary::Readers): the NDK's.

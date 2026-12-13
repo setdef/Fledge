@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** an app built for Android contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Its CA certificates are the Common CA Database's, under CDLA-Permissive-2.0, in place of curl's extract of Mozilla's, under MPL-2.0. Ruby's library is Outfit's `libruby.so`, in `libs/OutfittedRuby.aar`, and `libfledgeruby.so` in `libs/FledgeRuby.aar` is Fledge's own, linked against it, which holds the embedding API and exports only that, so a host that calls `org.setdef.fledge.FledgeRuby` or `fledge_ruby_run_app` keeps working, and a native library of a host's that calls Ruby's C API must link `libruby.so` in place of `libfledgeruby.so`. Ruby asks each extension for its `ruby_abi_version`, as a development build of Ruby does on a desktop, so an extension that defines none, such as a Rust extension written without it, no longer loads: define it as `test/fixtures/rust_lengths` does. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby.
+
 ### Removed
 
 - **Breaking:** an Android app no longer contains `libfledgeext.so`, and its runtime no longer opens it. A host that loads it by name, with `System.loadLibrary("fledgeext")` or in a list of libraries such as SDL's `getLibraries()`, fails to load it: take `fledgeext` out of the host's list. The library held nothing, since each gem's extension is a file of its own, `libfledgeext.FEATURE.so`, which Ruby loads when a program requires it.

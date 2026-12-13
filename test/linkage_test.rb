@@ -380,8 +380,8 @@ class LinkageTest < Minitest::Test
   end
 
   # An Android app's native library may need the NDK's public libraries
-  # for the API level the runtime is built for, Fledge's
-  # libfledgeruby.so, and the libraries the app carries beside it; a
+  # for the API level the runtime is built for, Ruby's libruby.so,
+  # Fledge's libfledgeruby.so, and the libraries the app carries beside it; a
   # library of a desktop's Linux, such as glibc's libc.so.6, or one
   # nothing carries, keeps it from shipping, and Android has no
   # distribution to list one from.
@@ -392,7 +392,7 @@ class LinkageTest < Minitest::Test
     })
     android = problems("android", {
       "ext/x86_64-linux/libheld.so" => Binaries.elf(needed: %w[libc.so.6 libcrypt.so.2 libxml2.so.2 libown.so]),
-    }, provided: %w[libfledgeruby.so libcrypt.so.2 libown.so])
+    }, provided: %w[libruby.so libfledgeruby.so libcrypt.so.2 libown.so])
     assert_equal [
       "linked 1.0.0's ext/x86_64-linux/libheld.so needs libc.so.6 and libxml2.so.2, which neither Android, nor Fledge's runtime, " \
         "nor the app's own native libraries provide, so the app could not load them on a phone. Build the gem so that it carries " \

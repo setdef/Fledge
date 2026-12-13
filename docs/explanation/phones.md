@@ -4,7 +4,7 @@ On a desktop, an app is a folder with Ruby beside the program a person runs. A p
 
 ## The runtime is a library, and a host starts it
 
-Fledge's phone runtimes are Ruby built from its source with Ruby's `configure` and `make`, cross-compiled with Xcode's compilers and the Android NDK's, and packed as an XCFramework for iOS and an AAR for Android. Each holds the whole standard library and every default and bundled gem, as a desktop runtime does.
+Fledge's phone runtimes are Ruby as a library: for iOS, Ruby built from its source with Ruby's `configure` and `make`, cross-compiled with Xcode's compilers and packed as an XCFramework; and for Android, the ruby that [Outfit](https://github.com/outfit-rb) builds, in an AAR, with Fledge's own library beside it in another. Each holds the whole standard library and every default and bundled gem, as a desktop runtime does.
 
 The project fledge writes adds a host: the few lines of native code a phone needs to start a program, `Host/main.m` on iOS and `MainActivity.java` on Android. The host sends what the program prints to the system's log, starts Ruby on your program, and logs the exit status when the program ends. That is all it does, and you can replace it with a host you write, or one that a gem ships (see [Change the host](../how-to/phones.md#change-the-host)).
 

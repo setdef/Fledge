@@ -47,15 +47,15 @@ class MobileDefaultGemsTest < Minitest::Test
   # A shared Ruby's library is at libdir/LIBRUBY_SO under ruby main.rb,
   # where ruby/spec's rbconfig spec and a program that links Ruby look
   # for it. In an Android app it is in the native library folder the
-  # package installer extracted, so the runtime's fledge.links names, for
+  # package installer extracted, so the runtime's outfit.links names, for
   # each ABI, a link there from the path the ABI's rbconfig.rb gives, and
-  # Ruby's install, which gives that library no other name
-  # (RubySource.configure_soname), had nothing else beside it.
+  # Ruby's install, which gives that library no other name, has nothing
+  # else beside it.
   def test_an_android_runtime_links_its_ruby_library_from_where_rbconfig_says_it_is
     archive = runtime_archive("android")
     names = Fledge::Archive.names(archive)
     configs = names.grep(%r{/lib/ruby/[^/]+/[^/]+-linux-android/rbconfig\.rb\z})
-    links = names.grep(%r{\A[^/]+/fledge\.links\z})
+    links = names.grep(%r{\A[^/]+/outfit\.links\z})
     assert_equal 1, links.size, links.inspect
     Dir.mktmpdir do |work|
       Fledge::Archive.unpack(archive, into: work, only: configs + links)
@@ -68,11 +68,11 @@ class MobileDefaultGemsTest < Minitest::Test
         assert_equal "", rbconfig(text, "LIBRUBY_ALIASES"), target.name
         library = rbconfig(text, "LIBRUBY_SO")
         libdir = rbconfig(text, rbconfig(text, "libdirname"))
-        assert_equal "libfledgeruby.so", library, target.name
+        assert_equal "libruby.so", library, target.name
         assert_equal "ROOT/lib", libdir, target.name
         [target.abi, lines.include?("#{target.abi}\t#{library}\t#{libdir.delete_prefix('ROOT/')}/#{library}")]
       end
-      assert_equal({ "arm64-v8a" => true, "x86_64" => true }, abis, lines.grep(/libfledgeruby\./).inspect)
+      assert_equal({ "arm64-v8a" => true, "x86_64" => true }, abis, lines.grep(/libruby\./).inspect)
     end
   end
 

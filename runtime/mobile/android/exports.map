@@ -1,0 +1,23 @@
+/*
+ * SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
+ * What libfledgeruby.so exports: the embedding API (fledge_ruby.h), the
+ * JNI functions org.setdef.fledge.FledgeRuby declares native, which Java
+ * finds by name, and the ruby program's main function
+ * (fledge_ruby_program_main, mobile.h), which libfledgerubyexe.so calls.
+ * Nothing else is visible to another library, so none of Fledge's other
+ * names can clash with an app's or its libraries'.
+ */
+{
+  global:
+    fledge_ruby_run;
+    fledge_ruby_run_app;
+    fledge_ruby_forward_output;
+    fledge_ruby_program_main;
+    Java_org_setdef_fledge_FledgeRuby_*;
+  local:
+    *;
+};

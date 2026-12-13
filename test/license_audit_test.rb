@@ -771,11 +771,12 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # Every platform's runtime holds the file, and on each it is Ruby's. A
-  # Windows runtime's ruby is Outfit's, which the audit leaves to Outfit's.
+  # Windows runtime's ruby and Android's are Outfit's, which the audit
+  # leaves to Outfit's.
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
-      [*Fledge::Platform.names.grep_v(/-mingw-/), *Fledge::MobilePlatform.names].each do |platform|
+      [*Fledge::Platform.names.grep_v(/-mingw-/), *(Fledge::MobilePlatform.names - ["android"])].each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0", sources: FLEDGE_BUILT).call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
@@ -869,10 +870,6 @@ class LicenseAuditTest < Minitest::Test
       .find { |component| component["id"] == id }.fetch("embedded").first.fetch("evidence")
   end
 
-  # A path of Rust's standard library, as YJIT's panic messages carry it
-  # into Android's libfledgeruby.so.
-  ANDROID_RUST = "#{LicenseEvidence.of('rust-std-android')}library/core/src/panicking.rs\0".freeze
-
   # An iOS runtime: an XCFramework whose two slices each carry Ruby's
   # framework and the Ruby it runs, its extensions files there, as
   # CPython's iOS XCFramework does, audited as one runtime with a Ruby tree
@@ -919,57 +916,6 @@ class LicenseAuditTest < Minitest::Test
       assert_equal "openssl-mobile", owners.fetch("FledgeRuby.xcframework/ios-arm64/privacy/fledgerubyext.openssl.bundle.xcprivacy")
       assert_includes report.embeds.fetch("FledgeRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "openssl-mobile"
       %w[ruby openssl-mobile libyaml-mobile ca-certificates].each { |id| assert_includes report.present.map(&:id), id }
-    end
-  end
-
-  # An Android runtime's AAR is a zip; the app ships what it holds, so
-  # the audit reads each entry as AAR!ENTRY, and finds a copyleft
-  # library's code in one as it would in a file. One of Ruby's own
-  # extensions there, which the runtime's fledge.links names, is read as
-  # the file the app's Ruby has it as, and belongs to Ruby; Ruby's own
-  # library, which it links from libdir, is read in the AAR, where the
-  # embedding API is.
-  def test_an_aar_is_audited_by_what_it_holds
-    Dir.mktmpdir do |tree|
-      aar = File.join(tree, "aar")
-      library = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{ANDROID_RUST}")
-      extension = -> (payload) { Binaries.elf(needed: %w[libc.so], payload:) }
-      openssl = "libfledgerubyext.4.1.0+5.x86_64-linux-android.openssl.so"
-      psych = "libfledgerubyext.4.1.0+5.x86_64-linux-android.psych.so"
-      {
-        "AndroidManifest.xml" => "<manifest/>\n",
-        "classes.jar" => "PK\x03\x04",
-        "jni/x86_64/libfledgeruby.so" => library,
-        "jni/x86_64/#{openssl}" => extension.call(mobile_evidence("openssl-mobile")),
-        "jni/x86_64/#{psych}" => extension.call(mobile_evidence("libyaml-mobile")),
-      }.each do |path, bytes|
-        FileUtils.mkdir_p(File.dirname(File.join(aar, path)))
-        File.binwrite(File.join(aar, path), bytes)
-      end
-      system("zip", "-q", "-r", File.join(tree, "FledgeRuby.aar"), ".", chdir: aar, exception: true)
-      FileUtils.rm_rf(aar)
-      FileUtils.mkdir_p(File.join(tree, "include"))
-      File.write(File.join(tree, "include", "fledge_ruby.h"), "/* fledge */\n")
-      File.write(File.join(tree, "fledge.links"), "x86_64\tlibfledgeruby.so\tlib/libfledgeruby.so\n" \
-        "x86_64\t#{openssl}\tlib/ruby/4.1.0+5/x86_64-linux-android/openssl.so\n" \
-        "x86_64\t#{psych}\tlib/ruby/4.1.0+5/x86_64-linux-android/psych.so\n")
-
-      report = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0").call
-
-      assert_empty report.violations.map(&:to_s)
-      assert_equal "fledge-embedding", report.owners.fetch("FledgeRuby.aar!jni/x86_64/libfledgeruby.so").id
-      assert_equal "ruby", report.owners.fetch("lib/ruby/4.1.0+5/x86_64-linux-android/openssl.so").id
-      assert_equal :system, report.links.fetch("FledgeRuby.aar!jni/x86_64/libfledgeruby.so").fetch("liblog.so")
-      %w[ruby openssl-mobile libyaml-mobile rust-std-android].each { |id| assert_includes report.present.map(&:id), id }
-      sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 10, 28)).to_h
-      assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./FledgeRuby.aar!jni/x86_64/libfledgeruby.so"
-
-      FileUtils.mkdir_p(File.join(aar, "jni", "x86_64"))
-      File.binwrite(File.join(aar, "jni", "x86_64", "libfledgeruby.so"), Binaries.elf(needed: %w[libc.so], payload: "#{MOBILE_LIBRARY} yescrypt-ROMhash"))
-      system("zip", "-q", "-r", File.join(tree, "FledgeRuby.aar"), "jni", chdir: aar, exception: true)
-      FileUtils.rm_rf(aar)
-      tampered = LicenseAudit.new(platform: "android", tree:, fledge: "0.0.0").call
-      assert_includes rules(tampered), ["static-copyleft", "FledgeRuby.aar!jni/x86_64/libfledgeruby.so"]
     end
   end
 end

@@ -109,7 +109,7 @@ class LicenseAudit
     outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: prefix) unless archive
     outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
     outfit&.library_problems(outfit_libraries)&.each { |rule, path, message| violate(rule, path, message) }
-    vouched = outfit ? outfit.vouched(files) : {}
+    vouched = outfit ? outfit.vouched(files, archived: @archived) : {}
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
     components = inventory.map_components
@@ -321,7 +321,7 @@ class LicenseAudit
     end
   end
 
-  # Each native library the Android runtime's fledge.links lists, by its
+  # Each native library the Android runtime's outfit.links lists, by its
   # entry in the AAR, jni/ABI/NAME, with the first path in the app's Ruby
   # it is linked from as the app starts, lib/ruby/...: Ruby's own
   # extensions, its encodings, and its bundled gems' extensions, which
@@ -331,7 +331,7 @@ class LicenseAudit
   # it is. Empty for every other runtime.
   private def linked
     @linked ||= begin
-      links = File.join(tree, "fledge.links")
+      links = File.join(tree, "outfit.links")
       lines = File.file?(links) ? File.readlines(links, chomp: true) : []
       lines.each_with_object({}) do |line, found|
         abi, name, path = line.split("\t")

@@ -122,7 +122,7 @@ Then install it with Bundler 4.1.1, the Bundler in every Fledge 0.19.1 runtime, 
 $ gem install bundler -v 4.1.1
 $ bundle _4.1.1_ install
 $ bundle exec fledge --version
-fledge 0.19.1
+fledge 0.24.0
 ```
 <!-- SPDX-SnippetEnd -->
 

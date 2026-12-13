@@ -35,6 +35,10 @@ version-files:
   - path: README.md
     before: 'tag: "v'
     after: '"'
+  - path: README.md
+    below: "$ bundle exec fledge --version"
+    before: "fledge "
+    after: ""
   - path: README.rdoc
     before: 'tag: "v'
     after: '"'

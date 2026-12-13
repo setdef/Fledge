@@ -108,6 +108,7 @@ class LicenseAudit
     files = walk
     outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:) unless archive
     outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
+    outfit&.library_problems(outfit_libraries)&.each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit ? outfit.vouched(files) : {}
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
@@ -130,6 +131,12 @@ class LicenseAudit
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
     report
+  end
+
+  # The LGPL libraries the map lists in the Outfit ruby this tree holds
+  # (runtime/licenses.yml's outfit_lgpl).
+  private def outfit_libraries
+    @map.fetch("outfit_lgpl", {}).fetch(platform, {}).fetch(copyleft ? "optin" : "default", [])
   end
 
   # Everything that keeps the audited tree from shipping, as lines: each

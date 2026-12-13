@@ -108,6 +108,64 @@ class LicensingPageTest < Minitest::Test
     messages.each { |message| assert_includes message, "bundle exec rake \"licensing[DIR]\"" }
   end
 
+  def lgpl_table(text)
+    section(text, "Libraries under the LGPL").lines.grep(/^\| /).map { |line| line.strip.delete_prefix("|").delete_suffix("|").split("|").map(&:strip) }
+  end
+
+  # For each platform and each of its runtimes, the page says which
+  # runtime contains each LGPL library and the folder of the app that holds
+  # its source. On x86_64 Linux, whose rubies are Outfit's, only the
+  # copyleft runtime contains libxcrypt, and Outfit's source for it is
+  # where the runtime keeps Outfit's notices.
+  def test_the_lgpl_table_gives_each_runtimes_libraries_and_the_app_folder_of_their_source
+    rows = lgpl_table(page.text)
+    x86 = LicensingPage::TITLES.fetch("x86_64-linux")
+    arm = LicensingPage::TITLES.fetch("aarch64-linux")
+
+    assert_equal %w[Platform Runtime Library License Where\ the\ app\ holds\ it Source\ in\ the\ app], rows.first
+    assert_includes rows, [x86, "copyleft", "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/outfit/sources/libxcrypt/`"]
+    assert_includes rows, [x86, "copyleft", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
+    assert_includes rows, [x86, "default", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
+    refute rows.any? { |row| row.first(3) == [x86, "default", "libxcrypt"] }, "x86_64 Linux's default runtime contains no libxcrypt"
+    %w[default copyleft].each do |runtime|
+      assert_includes rows, [arm, runtime, "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/sources/libxcrypt/`"]
+    end
+    assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)"], rows.drop(1).map(&:first).uniq
+  end
+
+  def test_the_lgpl_section_no_longer_puts_every_libraries_source_in_one_folder
+    lgpl = section(page.text, "Libraries under the LGPL")
+
+    refute_includes lgpl, "into every app, in `notices/sources/libxcrypt/`"
+    assert_includes lgpl, "the folder the table above gives for the runtime"
+  end
+
+  def test_a_platforms_section_says_which_runtime_contains_which_library
+    text = page.text
+    x86 = section(text, LicensingPage::TITLES.fetch("x86_64-linux"))
+
+    assert_includes x86, "The default runtime contains libfuse (linked into AppImage's runtime); " \
+      "the copyleft runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes x86, "`fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz`"
+    assert_includes linux(text), "Both of its runtimes contain libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "no LGPL library ships on this platform"
+  end
+
+  # The folder comes from the map, so a map that moves Outfit's source
+  # moves the page's answer with it, and the page names no folder of its own.
+  def test_the_page_takes_the_folder_of_outfits_source_from_the_map
+    text = with_map { |map| map.fetch("outfit_lgpl").fetch("x86_64-linux").fetch("optin").first["source"] = "notices/elsewhere/libxcrypt/" }
+
+    assert_includes lgpl_table(text), [
+      LicensingPage::TITLES.fetch("x86_64-linux"),
+      "copyleft",
+      "libxcrypt",
+      "`LGPL-2.1-or-later`",
+      "`lib/libcrypt.so.2`",
+      "`notices/outfit/elsewhere/libxcrypt/`",
+]
+  end
+
   # Outfit's notices list the components of Outfit's ruby, so a
   # platform whose ruby is Outfit's says the table lists Fledge's
   # additions alone.

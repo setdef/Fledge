@@ -25,6 +25,10 @@ class LicenseAuditOutfitTest < Minitest::Test
     "RUBY_DESCRIPTION" => "ruby 4.1.0dev (2026-12-12 master 8e92f5f0cb)\n",
   }.freeze
 
+  # A file of the source of libxcrypt, which Outfit's ruby carries in
+  # notices/sources/ and a runtime keeps in notices/outfit/sources/.
+  LIBRARY_SOURCE = "notices/sources/libxcrypt/BUILD.txt"
+
   NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-x86_64_linux-test"
 
   def setup
@@ -32,6 +36,7 @@ class LicenseAuditOutfitTest < Minitest::Test
     @tree = Dir.mktmpdir("license-audit-outfit")
     OUTFIT.each { |path, bytes| write(path, bytes) }
     FileUtils.ln_s("libruby.so.4.1.0", File.join(@tree, "lib/libruby.so.4.1"))
+    write(LicenseAudit::OutfitRuby.app_path(LIBRARY_SOURCE), "how it was built\n")
     write("notices/outfit/NOTICES.txt", "The ruby in this folder\n")
     write("notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom))
     write("launcher", Binaries.elf(needed: %w[libc.so.6], payload: "GCC: (GNU) 14.2.1"))
@@ -51,7 +56,8 @@ class LicenseAuditOutfitTest < Minitest::Test
 
     assert_empty report.violations.map(&:to_s)
     assert_equal %w[bin/ruby launcher lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb], report.owners.keys.sort
-    assert_equal [*OUTFIT.keys, "lib/libruby.so.4.1", "notices/outfit/NOTICES.txt", "notices/outfit/sbom.spdx.json"].sort, report.vouched.keys.sort
+    assert_equal [*OUTFIT.keys, "lib/libruby.so.4.1", "notices/outfit/NOTICES.txt", "notices/outfit/sbom.spdx.json", "notices/outfit/sources/libxcrypt/BUILD.txt"].sort,
+      report.vouched.keys.sort
     assert_equal %w[fledge gcc-runtime ruby-main], report.present.map(&:id).sort
   end
 
@@ -104,8 +110,9 @@ class LicenseAuditOutfitTest < Minitest::Test
 
   # The licensing page's section for a platform on Outfit's ruby, written
   # from the audit of such a runtime: its table lists only what Fledge
-  # adds, and libxcrypt, which is Outfit's to list, is in neither the
-  # table nor what the section asks of a developer.
+  # adds, and libxcrypt, which is Outfit's to list, is in the table of
+  # neither runtime, and the section says only the copyleft runtime
+  # contains it.
   def test_the_licensing_page_lists_only_what_fledge_adds_to_outfits_ruby
     run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
     found = LicensingPage::Findings.of("x86_64-linux", run, run.call)
@@ -120,7 +127,7 @@ class LicenseAuditOutfitTest < Minitest::Test
     ]
     assert_equal rows, section.scan(/^\| ([^|]+?) \| \S/).flatten - ["Component"]
     assert_includes section, "is [Outfit](https://github.com/outfit-rb)'s"
-    refute_includes section, "libxcrypt"
+    assert_includes section, "The default runtime contains none; the copyleft runtime contains libxcrypt (`lib/libcrypt.so.2`)."
   end
 
   # The copyleft runtime holds Outfit's opt-in ruby, whose notices and SBOM
@@ -134,6 +141,33 @@ class LicenseAuditOutfitTest < Minitest::Test
     arguments = %w[--platform x86_64-linux --version 0.0.0 --copyleft --tree] << @tree
 
     assert_equal 0, LicenseAudit::CLI.new(arguments, out:, pins: @sources).call, out.string
+  end
+
+  # The folder the licensing page gives for the source of one of Outfit's
+  # libraries is where the runtime keeps a file Outfit's SBOM lists there:
+  # the audit takes the file at that path as Outfit's.
+  def test_outfits_files_are_in_the_runtime_where_the_page_says_their_source_is
+    kept = LicenseAudit::OutfitRuby.app_path(LIBRARY_SOURCE)
+
+    assert_equal "notices/outfit/sources/libxcrypt/BUILD.txt", kept
+    refute_nil LicenseAudit::OutfitRuby.new(@tree, outfit_pin).vouched([kept]).fetch(kept)
+  end
+
+  # The licensing page tells a developer which libraries a copyleft
+  # runtime contains and where its app holds their source, from
+  # runtime/licenses.yml's outfit_lgpl, so the audit of that runtime fails
+  # when its ruby doesn't hold them there.
+  def test_the_audit_of_a_copyleft_runtime_fails_when_it_lacks_a_library_or_the_folder_of_its_source_that_the_map_lists
+    pins = sources
+    pins["outfit"]["platforms"]["x86_64-linux"]["optin"] = outfit_pin
+    File.write(@sources, YAML.dump(pins))
+    FileUtils.rm(File.join(@tree, "lib/libcrypt.so.2"))
+    FileUtils.rm_rf(File.join(@tree, "notices/outfit/sources"))
+    lacking = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources, copyleft: true).call
+    problems = lacking.violations.select { |violation| violation.rule == "outfit-library" }.map(&:path)
+
+    assert_equal %w[lib/libcrypt.so.2 notices/outfit/sources/libxcrypt], problems.map { |path| path.delete_suffix("/") }
+    assert_empty audit.violations.select { |violation| violation.rule == "outfit-library" }, "the default ruby's list is empty"
   end
 
   private def audit
@@ -156,6 +190,11 @@ class LicenseAuditOutfitTest < Minitest::Test
       ]
       { "SPDXID" => "SPDXRef-File-#{path.tr('/+', '--')}", "fileName" => "./#{path}", "checksums" => checksums }
     end
+    files << {
+"SPDXID" => "SPDXRef-File-library-source",
+"fileName" => "./#{LIBRARY_SOURCE}",
+"checksums" => [{ "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest("how it was built\n") }],
+}
     described = { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Outfit-ruby" }
     { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "files" => files, "relationships" => [described] }
   end

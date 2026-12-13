@@ -28,6 +28,8 @@ A runtime whose platform's Ruby pin in `runtime/sources.yml` says `build: outfit
 
 The audit takes a file as Outfit's only when Outfit's SBOM lists its path with its SHA-256, and only when that SBOM has the SHA-256 that Outfit's release lists in its `SHA256SUMS`, which the pin lists too. So nothing in the tree alone makes the audit take a file as Outfit's, and a file Fledge replaced, such as `bin/ruby`, is Fledge's to account for.
 
+The map's components list none of Outfit's LGPL libraries, since the audit judges none of Outfit's files, and the licensing page can't read Outfit's notices from `runtime/audited.yml`. So `outfit_lgpl` in `runtime/licenses.yml` lists them for the page, by platform and by Outfit's ruby, and the page gives the folder of a library's source where the runtime keeps it, under `notices/outfit/` (`LicenseAudit::OutfitRuby.app_path`). The audit fails a runtime whose ruby lacks a library's file or its source's folder as listed. It doesn't find a library Outfit's ruby holds that the list lacks, so a move of Outfit's pin needs a read of its notices for each ruby.
+
 Two other ways were weighed. Merging Outfit's notices and SBOM into Fledge's would give one file of each, but would rewrite Outfit's documents, so nobody could check them against Outfit's release, and Fledge would carry code to merge SPDX documents. Auditing Outfit's files with Fledge's map again would need an entry for every component Outfit compiles in, a copy of what Outfit's audit already keeps.
 
 ## The categories

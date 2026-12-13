@@ -35,6 +35,13 @@ class LicenseAudit
         raise(ArgumentError, "runtime/sources.yml's outfit pin has no #{copyleft ? 'optin' : 'default'} ruby for #{platform}"))
     end
 
+    # The path in a runtime of the file at +path+ in Outfit's ruby: what
+    # Outfit keeps in notices/, such as the source of its LGPL libraries,
+    # a runtime keeps in FOLDER, and every other file keeps its path.
+    def self.app_path(path)
+      path.start_with?("notices/") ? path.sub("notices/", "#{FOLDER}/") : path
+    end
+
     # Outfit's ruby in +tree+, from the release whose files +pin+ lists:
     # the ruby's url and sha256, and those of its notices and sbom.
     def initialize(tree, pin)
@@ -67,6 +74,22 @@ class LicenseAudit
 
         found = sha256(path)
         ["outfit", path, "has SHA-256 #{found}, not the #{file.fetch('sha256')} of Outfit's release"] unless found == file.fetch("sha256")
+      end
+    end
+
+    # What keeps the runtime from holding each of +libraries+, the LGPL
+    # libraries runtime/licenses.yml's outfit_lgpl lists for this ruby,
+    # where the licensing page says: the library's file, and the folder
+    # of its source, as [rule, path, message].
+    def library_problems(libraries)
+      libraries.flat_map do |library|
+        folder = OutfitRuby.app_path(library.fetch("source"))
+        [
+          ([library.fetch("file"), "a file"] unless File.file?(File.join(@tree, library.fetch("file")))),
+          ([folder, "a folder"] unless File.directory?(File.join(@tree, folder))),
+        ].compact.map do |path, kind|
+          ["outfit-library", path, "is missing, though runtime/licenses.yml says this ruby holds #{library.fetch('name')} there (#{kind})"]
+        end
       end
     end
 

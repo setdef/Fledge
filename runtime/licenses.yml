@@ -27,7 +27,8 @@
 # into the app, Fledge's own MIT files among them, except for LGPL libraries,
 # which may ship only as separate shared libraries the app's recipient can
 # replace, with their source (never the app's) in each runtime's
-# notices/sources/, so in every app, and published beside each runtime.
+# notices/sources/ (an Outfit ruby's, in notices/outfit/sources/), so in
+# every app, and published beside each runtime.
 # RuntimeBuilder runs the audit on every runtime it builds and
 # refuses to archive one that fails.
 #
@@ -94,6 +95,23 @@ signatures:
   # runtime's own source and libfuse's beside each Linux runtime.
   - component: libfuse
     bytes: ["fuse: unsupported protocol version: ", "fuse: failed to allocate fuse object"]
+
+# The LGPL libraries in Outfit's rubies (ADR 110, 111), by platform and by
+# ruby: default, the one a default runtime takes, and optin, the one a
+# copyleft runtime takes. Fledge's audit leaves Outfit's files to Outfit's
+# audit, so no component below lists these, and docs/reference/licensing.md
+# reads them here. Outfit's notices (notices/outfit/NOTICES.txt in the
+# runtime) say what each ruby contains. source is the folder of Outfit's
+# ruby that holds the library's source; the runtime keeps it in
+# notices/outfit/ (LicenseAudit::OutfitRuby.app_path).
+outfit_lgpl:
+  x86_64-linux:
+    default: []
+    optin:
+      - name: libxcrypt
+        license: LGPL-2.1-or-later
+        file: lib/libcrypt.so.2
+        source: notices/sources/libxcrypt/
 
 # Components, in the order that decides which owns a file two of them
 # match. Gems come from the tree's own specifications and are placed

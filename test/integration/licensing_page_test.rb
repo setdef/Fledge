@@ -109,10 +109,15 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     assert_includes darwin, "no LGPL library ships on this platform"
     refute_includes darwin, "libxcrypt"
     assert_includes linux, "| libxcrypt, which backs String#crypt | 4.5.2 | `LGPL-2.1-or-later` |"
-    assert_includes linux, "meet the LGPL for libxcrypt (`lib/libcrypt.so.2`), as"
+    assert_includes linux, "meet the LGPL for the libraries of the runtime your app is built on, as"
     assert_includes linux, "| libxcrypt's source code, as its authors released it, and how the runtime's copy was built | 4.5.2 | `LGPL-2.1-or-later` |"
-    assert_includes linux, "The source is in every app, in `notices/sources/`, and in Fledge's release as " \
-      "`fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz`."
+    assert_includes linux, "Both of its runtimes contain libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes linux, "`fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz` for the default runtime and " \
+      "`fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz` for the copyleft runtime."
+    %w[default copyleft].each do |runtime|
+      assert_includes text, "| #{LicensingPage::TITLES.fetch('x86_64-linux')} | #{runtime} | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/sources/libxcrypt/` |"
+    end
+    refute_includes text, "notices/outfit/", "no runtime here is on Outfit's ruby"
     refute_includes linux, "LGPL for libxcrypt's source"
     assert_includes linux, "- `MIT`: rake"
     assert_includes linux, "- `Ruby OR BSD-2-Clause`: csv"

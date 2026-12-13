@@ -174,7 +174,7 @@ class NativeBuildTest < Minitest::Test
     left = Dir.children(File.join(gems, "gems/greeter-1.0.0/ext/greeter"))
     assert_includes left, "Makefile", "the gem's folder ships as RubyGems leaves it"
     refute(left.any? { |name| name.end_with?(".#{RbConfig::CONFIG['OBJEXT']}", ".log") }, "make clean removes the objects and RubyGems the logs")
-    assert_equal 1, Dir.glob(File.join(folder, @platform.windows? ? "ruby/lib/*.dll.a" : "lib/{libruby*-static.a,libruby.so}")).size,
+    assert_equal 1, Dir.glob(File.join(folder, @platform.windows? ? "ruby/lib/*.dll.a" : "lib/{libruby*-static.a,libruby.so,libruby.*.dylib}")).size,
       "the runtime's own library to link against, which mkmf's checks read, ships as the runtime holds it"
     assert_path_exists File.join(folder, @platform.windows? ? "ruby/include" : "include"), "Ruby's headers ship, for require \"mkmf\""
     compiled = Dir.glob(File.join(gems, "gems/greeter-1.0.0/lib/greeter/greeter.*")).first.to_s

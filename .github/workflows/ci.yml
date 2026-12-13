@@ -1065,6 +1065,15 @@ jobs:
             tmp/sdl3/ios/build.sh.sha256
           key: sdl3-ios-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('test/fixtures/sdl_phone/sdl3/build.sh') }}
 
+      # An iOS app's Ruby is built from ruby-build's Ruby pin, and this
+      # Mac's runtime is Outfit's, another revision of Ruby, so the stock
+      # Ruby that ruby/spec and the parity probe compare the app with is
+      # built from that pin on this Mac (Parity.for_phone), as the Mac's
+      # runtime was.
+      - name: Build the stock Ruby the phone runtimes are built from (ios)
+        if: matrix.leg == 'macos' && (steps.phone.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        run: ruby tasks/ruby_archive.rb "$PLATFORM"
+
       - name: Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)
         if: matrix.leg == 'macos' && steps.phone.outputs.apps != ''
         timeout-minutes: 65

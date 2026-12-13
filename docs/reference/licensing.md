@@ -36,18 +36,12 @@ Each gem ships as RubyGems or Bundler installs it, with all of its own files, it
 
 ## macOS on Apple Silicon (arm64-darwin)
 
+The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
+
 | Component | Version | License | How it ships |
 |---|---|---|---|
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/arm64-darwin25/digest/blake3.bundle |
-| jdx/ruby's lookup of CA certificates, in Ruby's openssl.rb and its openssl extension | 4.1.0-preview1-1 | `BSD-2-Clause` | lines of lib/ruby/4.1.0+8/openssl.rb, and compiled into lib/ruby/4.1.0+8/arm64-darwin25/openssl.bundle |
-| libffi, compiled into the fiddle gem's extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+8/arm64-darwin25/psych.bundle, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | libexec/cert.pem, unmodified |
-| OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+8/arm64-darwin25/openssl.bundle, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries |
-| The Rust standard library, compiled into Ruby's YJIT and ZJIT | 1.100.1 | `MIT OR Apache-2.0` | compiled into the launcher, bin/ruby, and the static libruby in lib/, which mkmf links against |
-| zlib, compiled into Ruby's zlib extension | 1.4 | `Zlib` | compiled into lib/ruby/4.1.0+8/arm64-darwin25/zlib.bundle |
+| Ruby's main.c, adapted in the launcher and bin/ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby, Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 

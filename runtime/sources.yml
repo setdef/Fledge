@@ -6,19 +6,17 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# Every target's Ruby but x86_64 glibc Linux's is Fledge's build of one
-# release of Ruby 4.1: its newest preview or release candidate until
-# Ruby 4.1.0, and then that release and each patch of it. ruby,
-# musl-ruby, mobile, and ruby-build pin it alike, and the pin watch moves
-# them together (runtime/upstreams.yml, ruby).
+# Every target's Ruby but macOS's and x86_64 glibc Linux's is Fledge's
+# build of one release of Ruby 4.1: its newest preview or release
+# candidate until Ruby 4.1.0, and then that release and each patch of
+# it. ruby, musl-ruby, mobile, and ruby-build pin it alike, and the pin
+# watch moves them together (runtime/upstreams.yml, ruby).
 #
-# macOS and aarch64 glibc Linux: Fledge's own build of Ruby, from ruby-build's
+# aarch64 glibc Linux: Fledge's own build of Ruby, from ruby-build's
 # Ruby pin and musl-ruby's libraries, below, which the runtime's own
 # build compiles (build: fledge; runtimes.md, "Where each platform's
-# Ruby comes from"): on a Mac, where its files declare macOS 26.0,
-# Fledge::Platform::MACOS_MINIMUM, which the build sets, and on glibc
-# Linux in the manylinux_2_28 image (manylinux, below), whose glibc
-# 2.28 every ELF file of the runtime keeps to. The license audit asks
+# Ruby comes from") in the manylinux_2_28 image (manylinux, below), whose
+# glibc 2.28 every ELF file of the runtime keeps to. The license audit asks
 # for what that build holds (runtime/licenses.yml, ruby_build).
 #
 # Windows: Fledge's own build of Ruby (build: fledge), from
@@ -28,10 +26,13 @@
 # architecture: in MSYS2's UCRT64 environment on x64, and its CLANGARM64
 # environment on ARM64.
 #
-# x86_64 glibc Linux: Outfit's ruby (build: outfit; ADR 110), from the
-# release in the outfit pin below, which the runtime takes whole, Outfit's
-# default ruby in the default runtime and its opt-in ruby in the copyleft
-# runtime (RuntimeBuilder::OutfitLinux). Its Ruby is the revision of
+# macOS and x86_64 glibc Linux: Outfit's ruby (build: outfit; ADR 110),
+# from the release in the outfit pin below, which the runtime takes
+# whole, Outfit's default ruby in the default runtime and, on x86_64
+# Linux, its opt-in ruby in the copyleft runtime (RuntimeBuilder::Outfit).
+# Outfit's macOS ruby declares macOS 26.0 in its files,
+# Fledge::Platform::MACOS_MINIMUM, which the build sets for the launcher
+# and bin/ruby. Its Ruby is the revision of
 # Ruby's master that Outfit's release built, whatever version the ruby
 # pin lists.
 #
@@ -44,7 +45,7 @@ ruby:
   version: 4.1.0-preview2
   platforms:
     arm64-darwin:
-      build: fledge
+      build: outfit
     x86_64-linux:
       build: outfit
     aarch64-linux:
@@ -65,6 +66,16 @@ ruby:
 outfit:
   version: 0.1.0
   platforms:
+    arm64-darwin:
+      default:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.macos.tar.gz
+        sha256: 3843ebd9bd21f9edcafe40baf5b8df208045f0643de1ceb5ed2e4fbe5f68f5dc
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.macos.notices.txt
+          sha256: b231ae234a493754ef98b3460bb8d18a5927d877632a28773e4b7e380ff9a0f4
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.macos.spdx.json
+          sha256: 391b127a67cb3fbc36ee488de0c6168c2990b8027a02fac208e1db63564d47d4
     x86_64-linux:
       default:
         url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_linux.tar.gz

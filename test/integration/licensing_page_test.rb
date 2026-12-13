@@ -16,12 +16,12 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   # library's code holds.
   FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
 
-  # runtime/sources.yml, but for x86_64-linux's Ruby pin, which names
-  # Fledge's build, as the runtimes here are shaped: no test can hold the
+  # runtime/sources.yml, but for the Ruby pins of the platforms that take
+  # Outfit's ruby (arm64-darwin, x86_64-linux), which name Fledge's build, as the runtimes here are shaped: no test can hold the
   # notices and SBOM of Outfit's release that its pin lists.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("licensing-page-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__))
-    sources.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "fledge" }
+    %w[arm64-darwin x86_64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 
@@ -201,7 +201,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
         "stray.txt" => "hello\n"
       ))
 
-      error = assert_raises(RuntimeError) { LicensingPage.audit(directory, platforms: ["arm64-darwin"]) }
+      error = assert_raises(RuntimeError) { LicensingPage.audit(directory, platforms: ["arm64-darwin"], sources: FLEDGE_BUILT) }
       assert_includes error.message, "unaccounted: stray.txt"
     end
   end

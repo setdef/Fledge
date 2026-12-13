@@ -27,7 +27,7 @@ class RuntimeBuilder
     # Where a runtime keeps the Ruby it carries: Ruby's program on macOS
     # and Linux, or its shared library where the program links one, its
     # DLL on Windows, and each iOS slice's framework.
-    FILES = %w[bin/ruby lib/libruby.so.* ruby/bin/*-ruby*.dll FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby].freeze
+    FILES = %w[bin/ruby lib/libruby.so.* lib/libruby.*.dylib ruby/bin/*-ruby*.dll FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby].freeze
     # Android's library for each ABI, in the runtime's AAR, a zip.
     AAR = "FledgeRuby.aar"
     AAR_FILES = "jni/*/libfledgeruby.so"

@@ -24,12 +24,12 @@ class LicenseAuditTest < Minitest::Test
   ZLIB = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
-  # runtime/sources.yml, but for x86_64-linux's Ruby pin, which names
-  # Fledge's build, as the trees here are shaped: those of a ruby Outfit
+  # runtime/sources.yml, but for the Ruby pins of the platforms that take
+  # Outfit's ruby (arm64-darwin, x86_64-linux), which name Fledge's build, as the trees here are shaped: those of a ruby Outfit
   # built are test/license_audit_outfit_test.rb's.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("license-audit-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-    sources.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "fledge" }
+    %w[arm64-darwin x86_64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 

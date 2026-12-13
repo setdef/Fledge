@@ -39,6 +39,27 @@ Each step either succeeds or ends the process; when the launcher ends it, it doe
 9. **Before the program runs,** with Ruby initialized: on macOS, name the load path's folders by their real paths; pin RubyGems' paths, put the runtime's `bin` first on `PATH`, and, when `fledge.cfg` has a `gemfile`, require the app's Bundler and run `bundler/setup` with the app's Gemfile and `.bundle/config`, frozen. Then hand the set-aside variables back, as described next.
 10. **Run the program,** and return its status.
 
+## A loaded libruby on macOS
+
+On a runtime whose ruby is Outfit's, the macOS launcher opens `ROOT/lib/libruby.4.1.dylib`, where ROOT is the folder of the launcher's real path, as on Linux. Three things about that library are particular to macOS: where it is in a bundle, how a gem's extension finds it, and the signature it carries.
+
+**In a bundle,** the launcher is `Contents/MacOS/NAME`, and `MacBundle` links `Contents/MacOS/lib` to `Contents/Resources/lib`, as it links the runtime's other folders, so the launcher opens the library by the same relative path in a folder and in a bundle. dyld records the library by its real path, and Ruby takes its prefix from there, so an app's `RbConfig::CONFIG["prefix"]` in a bundle is `Contents/Resources` (macOS 27.2.1). Options that lost:
+
+- **libruby linked at load time, found through the launcher's run path.** dyld would end a process whose libruby is missing before the launcher could say which file is missing.
+- **libruby in `Contents/Frameworks`,** where Apple's guide puts a bundle's libraries. Ruby takes its prefix from libruby's folder, so the runtime's `lib/ruby` would have to move with it, and a bundle would no longer hold the runtime as a folder app does.
+
+**A gem's extension** that mkmf links lists libruby as `@rpath/libruby.4.1.dylib`, as the extensions in Outfit's ruby do, and has no `LC_RPATH`: Outfit's `rbconfig.rb` has `RPATHFLAG = ""`. dyld takes the libruby already loaded under that install name, so `require "openssl"` works in a launcher without a run path (macOS 27.2.1), and the extension doesn't depend on the launcher's. An extension linked with `-undefined dynamic_lookup` that doesn't list libruby finds Ruby's functions because the launcher opens libruby with `RTLD_GLOBAL`. The option that lost was rewriting each extension's install name to a path, which would change Outfit's files, so the license audit would no longer take them as Outfit's, and gems' files, which ship as their build left them. ADR 110 records that `@executable_path/../lib/libruby.4.1.dylib` failed at the first extension.
+
+**The launcher's run path** is `@executable_path/lib`, as Outfit's `bin/ruby` has `@executable_path/../lib`, because dyld searches the program's run paths for a library that Ruby opens by its bare name, such as `Fiddle.dlopen("kernel32.dll")` in the `win32-registry` gem. Without it, the parity check found that search, and the error that lists it, differ from `ruby main.rb`'s. In a bundle the run path leads through the `lib` link, so dyld spells the folder `Contents/MacOS/lib`, and the parity check reads a path through a bundle's links as the same path in the prefix (`Parity::Reports.bundle_links`).
+
+**The signature.** Outfit signs its libruby ad hoc, with no Team ID. Under the hardened runtime, dyld refuses a library unless it carries the process's Team ID or Apple's, and an ad hoc signature carries none, so a launcher signed ad hoc with the hardened runtime fails to open libruby ("mapping process and mapped file (non-platform) ...") whether or not libruby is signed ad hoc again; with `com.apple.security.cs.disable-library-validation`, which `templates/macos/entitlements.plist` holds so that Ruby can load a library a gem brought, it opens it (macOS 27.2.1). So:
+
+- **Without `--sign`,** the launcher keeps the runtime's ad hoc signature, which has no hardened runtime, and dyld doesn't check libruby's.
+- **With `--sign -`, or any identity without a Team ID,** `MacSigning` signs libruby with the rest of the app's Mach-O files, and the entitlement lets the launcher open it.
+- **With a Developer ID,** `MacSigning` signs libruby with the developer's identity, the launcher's, so the two carry one Team ID, which library validation accepts by Apple's rule; the entitlement is there besides. No Developer ID signature was tried.
+
+Options that lost: leaving libruby with Outfit's signature in a signed app, which Apple's notary service doesn't take, since it needs every Mach-O file signed with a Developer ID and a timestamp; and taking the entitlement out once libruby carries the app's Team ID, which would stop an app signed ad hoc and a gem's library signed by someone else.
+
 ## The program runs as ruby runs it
 
 The launcher's job is that the program can't tell it from `ruby main.rb` under `bundle exec`. Three choices carry that:

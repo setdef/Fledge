@@ -20,7 +20,7 @@ class LoadedRuntimeTest < Minitest::Test
     Fledge::Archive.unpack(archive, into: @dir)
     @root = File.join(@dir, "bin")
     File.rename(Dir.glob(File.join(@dir, "*")).first.to_s, @root)
-    skip "this runtime's launcher holds libruby" if Dir.glob(File.join(@root, "lib", "libruby.so.*")).empty?
+    skip "this runtime's launcher holds libruby" if Dir.glob(File.join(@root, "lib", "libruby.{so.*,*.dylib}")).empty?
 
     File.write(File.join(@root, "fledge.cfg"), "entry = main.rb\n")
     FileUtils.mkdir_p(File.join(@root, "app"))

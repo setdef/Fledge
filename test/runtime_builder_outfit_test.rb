@@ -7,7 +7,7 @@ require_relative "test_helper"
 require_relative "../tasks/runtime_builder"
 
 # The runtimes of a platform whose Ruby pin says build: outfit
-# (RuntimeBuilder::OutfitLinux), which take Outfit's ruby whole.
+# (RuntimeBuilder::Outfit), which take Outfit's ruby whole.
 class RuntimeBuilderOutfitTest < Minitest::Test
   def test_x86_64_linux_takes_outfits_default_ruby_and_its_copyleft_runtime_the_opt_in_one
     pins = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")).dig("outfit", "platforms", "x86_64-linux")
@@ -17,6 +17,16 @@ class RuntimeBuilderOutfitTest < Minitest::Test
     assert_equal pins.fetch("optin"), RuntimeBuilder.new(platform:, copyleft: true).outfit_pin
     assert_kind_of RuntimeBuilder::OutfitLinux, RuntimeBuilder.new(platform:).__send__(:recipe_class).allocate
     assert_nil RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-linux")).outfit_pin
+  end
+
+  # macOS takes Outfit's default ruby, with a launcher that loads its
+  # libruby (RuntimeBuilder::OutfitDarwin).
+  def test_arm64_darwin_takes_outfits_default_ruby
+    pins = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")).dig("outfit", "platforms", "arm64-darwin")
+    builder = RuntimeBuilder.new(platform: Fledge::Platform.find("arm64-darwin"))
+
+    assert_equal pins.fetch("default"), builder.outfit_pin
+    assert_kind_of RuntimeBuilder::OutfitDarwin, builder.__send__(:recipe_class).allocate
   end
 
   # The runtime keeps every file of Outfit's as the release has it, and

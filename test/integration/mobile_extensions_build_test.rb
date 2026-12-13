@@ -162,7 +162,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     built = compile(runtimes, android, { path_gem(adder) => Fledge::PathPackage.new(path_gem(adder)) })
 
     assert_equal [], built.registrations
-    assert_equal [], built.stubs
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = built.targets.to_h do |name, target|
       assert_equal [], target.archives
@@ -411,7 +410,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
     assert_empty built.registrations
-    assert_empty built.stubs
     kinds = built.targets.transform_values do |target|
       library = target.ffi_libraries.fetch(0)
       header = Open3.capture2("xcrun", "otool", "-hv", library.path).first.lines.last.split

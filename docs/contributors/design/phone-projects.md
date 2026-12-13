@@ -16,7 +16,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 | `MobileExtensions::Targets` | each target's toolchain: the two iOS slices with Xcode's compilers, the two Android ABIs with the NDK's, with CMake toolchain files and Rust's variables |
 | `ExtconfBuild`, `RakeBuild`, `Rust`, `CMake` | each way an extension builds, run with the phone's `rbconfig` through a shim |
 | `Separation` | keeps names two extensions both define apart, so one app can link them all |
-| `Linking`, `Library`, `FfiLibrary`, `ForeignLibrary`, `Stub`, `LeftFiles`, `BuiltFor`, `HostGems`, `NDK`, `Sources`, `Runner` | link flags and carried shared libraries; what was built, a static library from outside a gem made dynamic among it; the Ruby stub that loads a linked extension by its path; files builds left; what a library was built for; gems a Rakefile needs on the host; finding the NDK; unpacking a package's source; running commands with a clean environment |
+| `Linking`, `Library`, `FfiLibrary`, `ForeignLibrary`, `LeftFiles`, `BuiltFor`, `HostGems`, `NDK`, `Sources`, `Runner` | link flags and carried shared libraries; what was built, a static library from outside a gem made dynamic among it; files builds left; what a library was built for; gems a Rakefile needs on the host; finding the NDK; unpacking a package's source; running commands with a clean environment |
 | `PhoneRun`, `PhoneRun::IOS`, `PhoneRun::Android` | build the debug app, install it, launch it, and print its log until the host logs the program's exit status |
 | `lib/fledge/templates/ios`, `templates/android` | the template projects, with `@@NAME@@` marks |
 
@@ -27,7 +27,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 1. Copy the template, and compile the gems' extensions for every target (`MobileExtensions#call`).
 2. Place the runtime: on iOS, `FledgeRuby.xcframework`; on Android, `FledgeRuby.aar` in `libs` and Ruby's tree under `fledge`.
 3. Place the linked extensions and the libraries for FFI, and the registration source that adds each linked extension to Ruby before the program runs.
-4. Write `fledge.cfg` and copy the notices into `fledge`, then the app's entries, the gems, the stubs, and the files the builds left, as on a desktop.
+4. Write `fledge.cfg` and copy the notices into `fledge`, then the app's entries, the gems, and the files the builds left, as on a desktop.
 5. Lay the host folder over the project, fill the marks in the template files, and place the icons.
 6. Finish: on iOS, check that a host's `project.yml` keeps Fledge's lists and mappings and that a dynamic Ruby is embedded, and run XcodeGen; on Android, judge every native library's needs and the packaging setting, and refuse the project with every problem at once.
 

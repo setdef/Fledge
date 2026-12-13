@@ -31,8 +31,6 @@ A desktop's gems load their C extensions as files, found by path. fledge compile
 - **iOS** loads code only from the app's program and the frameworks the app carries. A gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, becomes a framework of the app, as each of Ruby's extensions is, and Ruby loads it through a link at the path where a desktop keeps its file. A static library that an extension's `extconf.rb` links from outside its gem, such as SDL3's, becomes a framework of its own, which the app links too, so the app and the extension share one copy of it.
 - **Android** installs an app's native libraries as files. Each gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, becomes a separate native library, which Android installs with the app, and Ruby loads it through a link at the path where a desktop keeps its file.
 
-Where an extension is linked in, and a gem's Ruby code requires it by a path, fledge leaves a Ruby file at that path that loads the linked extension, so that the gem's code needs no change.
-
 ## Output goes to the log
 
 A phone app has no terminal. The host sends each line your program prints to the system's log: to the unified log on iOS, under the app's identifier, and to logcat on Android, tagged with the identifier. `fledge ios run` and `fledge android run` read it back from there and print it, and so can Console on a Mac, or `adb logcat`.

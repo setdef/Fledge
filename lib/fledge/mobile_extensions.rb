@@ -18,7 +18,6 @@ require_relative "mobile_extensions/rake_build"
 require_relative "mobile_extensions/runner"
 require_relative "mobile_extensions/separation"
 require_relative "mobile_extensions/sources"
-require_relative "mobile_extensions/stub"
 require_relative "mobile_extensions/targets"
 
 module Fledge
@@ -68,7 +67,6 @@ module Fledge
   #   built = compiler.call(runtime_tree)
   #   built.registrations # => [["adder/adder", "Init_fledge_0"]]
   #   built.targets.keys  # => ["ios-arm64", "ios-arm64-simulator"]
-  #   built.stubs.map(&:path) # => ["app/gems/adder/lib/adder/adder.rb"]
   #--
   # SPDX-SnippetEnd
   #++
@@ -318,11 +316,10 @@ module Fledge
 
     # What #call returns: the extensions to register, as pairs of the name
     # <tt>require</tt> asks for and the function that initializes it (the
-    # same for every target), what each target compiled to, the files
-    # that stand where a desktop has an extension's file (Stub), and the
+    # same for every target), what each target compiled to, and the
     # files the gems' builds left alike for every target and those each
     # target's left for itself (LeftFiles).
-    class Built < Data.define(:registrations, :targets, :ndk, :stubs, :left, :apart)
+    class Built < Data.define(:registrations, :targets, :ndk, :left, :apart)
       ##
       # :attr_reader: registrations
       # Pairs of the feature (<tt>"adder/adder"</tt>) and its renamed Init function.
@@ -334,11 +331,6 @@ module Fledge
       ##
       # :attr_reader: ndk
       # The NDK::NDK that compiled them, for Android; +nil+ for iOS.
-
-      ##
-      # :attr_reader: stubs
-      # The Entry of each file Stub writes, with paths relative to the
-      # app's Ruby root, as the gems' entries are.
 
       ##
       # :attr_reader: left
@@ -492,7 +484,7 @@ module Fledge
     # [work] A folder of the build's own, which the caller removes.
     # [log] Where the compilers' output goes, such as <tt>$stderr</tt>.
     # [gem_dir] The runtime's gem folder, relative to the app's Ruby root,
-    #           where the gems' entries install them (Built#stubs).
+    #           where the gems' entries install them (Library.links).
     # [env] The environment to start from (default: +ENV+).
     # [dependencies] The packages of the gems those gems depend on, by
     #                gem (default: none), whose code an extconf.rb may
@@ -514,7 +506,6 @@ module Fledge
       @rake_build = nil # : RakeBuild?
       @extconf_build = nil # : ExtconfBuild?
       @load_path = nil # : Array[String]?
-      @stubs = {} # : Hash[String, Entry]
       @gems = {} # : Hash[String, String]
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
       @separation = nil # : Separation?
@@ -540,7 +531,6 @@ module Fledge
     def call(tree)
       ndk = @ndk = (@platform.name == "android") ? NDK.find(@env, host: @host) : nil
       registrations = [] # : Array[[String, String]]
-      @stubs = {} # : Hash[String, Entry]
       @gems = {} # : Hash[String, String]
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
       builds = Targets.new(work: @work).call(tree, ndk).to_h do |target|
@@ -556,7 +546,7 @@ module Fledge
       same_files(builds.values)
       refuse_clash(registrations)
       left = @left.values.flat_map { |each| LeftFiles.common(each.values) }
-      Built.new(registrations:, targets: builds, ndk:, stubs: @stubs.values, left:, apart:)
+      Built.new(registrations:, targets: builds, ndk:, left:, apart:)
     end
 
     # What each target's build of every gem left for itself
@@ -682,8 +672,6 @@ module Fledge
       return built_as_file(target, package, report) if report.is_a?(Library)
       return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(target, report)
 
-      stub = Stub.for(package, report.feature, root:, gem_dir: @gem_dir, phone: @platform)
-      @stubs[stub.path] = stub if stub
       report
     end
 

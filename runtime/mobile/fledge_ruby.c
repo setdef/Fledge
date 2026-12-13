@@ -72,7 +72,6 @@
 #include <ruby.h>
 #include <ruby/io.h>
 
-#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,22 +87,6 @@
 /* The runtimes' edit to ruby.c (RubySource.ruby_c). */
 extern const char *ruby_embed_libruby_path;
 
-/*
- * Ruby's registry of statically linked extensions, load.c at
- * 4.1.0-preview1 (line 1553): the one extinit.c fills for Ruby's own, by
- * the feature with its ".so", which require looks a name up in when it
- * finds no file (search_required, lines 1199 to 1218).
- */
-void ruby_init_ext(const char *name, void (*init)(void));
-
-/* An extension fledge_ruby_add_extension was told of. */
-struct extension {
-    char *feature;
-    void (*init)(void);
-};
-
-static struct extension *extensions;
-static size_t extension_count;
 static int started;
 static const char *found_certificates;
 
@@ -172,47 +155,6 @@ put_ruby_on_path(void)
 #endif
 }
 
-int
-fledge_ruby_add_extension(const char *feature, void (*init)(void))
-{
-    if (feature == NULL || feature[0] == '\0' || init == NULL) {
-        errno = EINVAL;
-        return -1;
-    }
-    if (started) {
-        errno = EALREADY;
-        return -1;
-    }
-    struct extension *grown = realloc(extensions, (extension_count + 1) * sizeof *extensions);
-    if (grown == NULL) return -1;
-    extensions = grown;
-    /* Ruby keeps the name it is given, so it is never freed; ".so" as extinit.c writes it. */
-    size_t length = strlen(feature);
-    char *name = malloc(length + sizeof ".so");
-    if (name == NULL) return -1;
-    memcpy(name, feature, length);
-    memcpy(name + length, ".so", sizeof ".so");
-    extensions[extension_count].feature = name;
-    extensions[extension_count].init = init;
-    extension_count++;
-    return 0;
-}
-
-/*
- * Hands Ruby every extension fledge_ruby_add_extension was told of, as
- * Init_ext hands it Ruby's own (Ruby's ruby_opt_init calls Init_ext once
- * the VM is up, ruby.c line 1824 at 4.1.0-preview1): after ruby_options,
- * so that the main namespace they register in exists, and before the
- * program or Bundler's setup requires any of them.
- */
-static void
-register_extensions(void)
-{
-    for (size_t index = 0; index < extension_count; index++) {
-        ruby_init_ext(extensions[index].feature, extensions[index].init);
-    }
-}
-
 /*
  * Has Ruby write each line to standard output as it is printed, as it
  * does on a terminal, when standard output is not one: on a phone it is
@@ -269,7 +211,6 @@ run_ruby(int argc, char **argv)
     ruby_init();
     void *node = ruby_options(argc, argv);
     write_lines_as_printed();
-    register_extensions();
     int state = 0;
     if (ruby_executable_node(node, NULL)) {
         if (put_ruby_on_path() != 0) {
@@ -332,7 +273,7 @@ soften_fdsan(void)
 
 /*
  * Readies this process for Ruby with its prefix at root: the library of
- * the app's linked extensions, where the system keeps one apart
+ * the app's extensions, where the system keeps one apart
  * (fledge_ruby_load_extensions), where the
  * runtime's CA certificates are, for android.c, the locale, and the path
  * Ruby derives its prefix from. Returns 0, or prints why it could not,
@@ -348,7 +289,6 @@ prepare(const char *root, const char *caller)
         fprintf(stderr, "%s: Ruby has already run in this process, and runs only once\n", caller);
         return FLEDGE_RUBY_SOFTWARE;
     }
-    /* Before started, so that the library's constructor may still add the extensions linked into it. */
     if (fledge_ruby_load_extensions(caller) != 0) return FLEDGE_RUBY_SOFTWARE;
     started = 1;
     if (join(libruby, root, "/lib/libruby") != 0 || join(certificates, root, "/libexec/cert.pem") != 0) {
@@ -471,8 +411,7 @@ fledge_ruby_run_app(const char *root, int argc, char *const *argv)
  * SPDX-License-Identifier: Ruby OR BSD-2-Clause
  * SPDX-SnippetCopyrightText: 1993-2007 Yukihiro Matsumoto
  * SPDX-SnippetComment: rb_main, from Ruby's main.c (lines 37 to 43) at
- *   Ruby v4.1.0-preview1 (2d08b5f42f), with the extensions an app links
- *   registered between ruby_options and ruby_run_node.
+ *   Ruby v4.1.0-preview1 (2d08b5f42f).
  */
 static int
 run_program(int argc, char **argv)
@@ -480,7 +419,6 @@ run_program(int argc, char **argv)
     RUBY_INIT_STACK;
     ruby_init();
     void *node = ruby_options(argc, argv);
-    register_extensions();
     return ruby_run_node(node);
 }
 /* SPDX-SnippetEnd */

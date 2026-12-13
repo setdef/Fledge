@@ -28,8 +28,7 @@
  * them, which the program runs as its name says (commands.c), and each
  * file a gem's build left for this ABI alone, which ROOT/fledge.files
  * lists, moved to its path (fledge_place_abi_files). And before
- * Ruby boots, the library of the app's linked extensions, libfledgeext.so
- * (fledge_ruby_load_extensions).
+ * Ruby boots, libfledgeext.so (fledge_ruby_load_extensions).
  */
 
 #include "fledge_ruby.h"
@@ -274,9 +273,8 @@ program_root(char *root)
 /*
  * Opens libfledgeext.so from beside libfledgeruby.so, or by its name
  * where the native libraries stay inside the APK, before Ruby boots in
- * the app or in the runtime's ruby program, so that its constructor
- * registers the extensions linked into it whether or not the app's host
- * loads it.
+ * the app or in the runtime's ruby program, whether or not the app's
+ * host loads it.
  */
 int
 fledge_ruby_load_extensions(const char *caller)

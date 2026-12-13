@@ -242,10 +242,8 @@ class MobileOutputTest < Minitest::Test
   # linked with the Ruby running these tests, beside the log of PROGRAM:
   # it forwards its output and runs the Ruby program it is given. This
   # computer's Ruby reads no ruby_embed_libruby_path, which only the
-  # mobile runtimes' Ruby has, and may keep ruby_init_ext to itself, so
-  # the host defines both, the second weakly, for the linker to prefer
-  # Ruby's own where Ruby exports it; it registers no extension, and, as
-  # on iOS, links no ruby program.
+  # mobile runtimes' Ruby has, so the host defines it; as on iOS, it links
+  # no ruby program.
   RUBY_HOST = <<~C
     #include "fledge_ruby.h"
     #include "mobile.h"
@@ -253,7 +251,6 @@ class MobileOutputTest < Minitest::Test
     #include <unistd.h>
 
     const char *ruby_embed_libruby_path;
-    __attribute__((weak)) void ruby_init_ext(const char *name, void (*init)(void)) { (void)name; (void)init; }
 
     static FILE *log_file;
 

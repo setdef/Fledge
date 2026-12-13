@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On aarch64 Linux, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.22.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
 
+### Removed
+
+- **Breaking:** the mobile runtimes' embedding API no longer has `fledge_ruby_add_extension`, and a host can no longer register an extension it links into the app. No project that Fledge writes calls it: each gem's extension is a file of its own (a framework on iOS, a native library on Android) that Ruby loads from the path where a desktop has it. Build an extension a host links as a gem's extension, so that `require` finds its file.
+
 ## [0.22.0] - 2026-12-13
 
 ### Added

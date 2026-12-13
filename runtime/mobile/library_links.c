@@ -23,11 +23,10 @@
  * path once, at the first start after the app unpacked its Ruby, so a
  * regular file stands there, as on a desktop.
  *
- * And the library of the extensions linked into the app,
- * libfledgeext.so, which the runtime opens itself before Ruby boots
- * (fledge_load_extensions), so that its constructor registers them
- * whether or not the app's host loads it by name: a host that does
- * loads the same file, which the linker opens once.
+ * And libfledgeext.so, which the runtime opens itself before Ruby boots
+ * (fledge_load_extensions), whether or not the app's host loads it by
+ * name: a host that does loads the same file, which the linker opens
+ * once.
  */
 
 #include "mobile.h"

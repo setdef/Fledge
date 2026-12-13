@@ -81,6 +81,13 @@ if [ "$target" = phone ]; then
   mkdir -p "$project/vendor/cache"
   gem unpack "$work/rice-$rice_version.gem" --target "$project/vendor/cache" > /dev/null
   rm -rf "$work"
+  # Lota 0.8.0's Android host lists fledgeext among the libraries SDL
+  # loads by name (MainActivity.getLibraries), and Fledge's Android
+  # runtime has no libfledgeext.so any more (CHANGELOG.md), so the list
+  # loses it, as a release of Lota that drops it will.
+  host="$clone/ext/lota/phone/host/android/src/main/java/org/setdef/fledge/host/MainActivity.java"
+  sed -i.orig 's/, "fledgeext"}/}/' "$host"
+  rm -f "$host.orig"
   exit 0
 fi
 

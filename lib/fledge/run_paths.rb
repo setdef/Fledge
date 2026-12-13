@@ -113,7 +113,7 @@ module Fledge
     private def settle(path, content)
       case loaded?(content) && @format
       when :elf then @done[Digest::SHA256.digest(content)] ||= elf(path, content)
-      when :macho then @done[Digest::SHA256.digest(content)] ||= macho(path, content)
+      when :macho then @done[Digest::SHA256.digest(content)] ||= universal?(content) ? universal(path, content) : macho(path, content)
       else [content, []]
       end
     end
@@ -138,8 +138,6 @@ module Fledge
     # +content+, a Mach-O file, with each run path that is not
     # relative to the file deleted, and the paths it deleted.
     private def macho(path, content)
-      return universal(path, content) if universal?(content)
-
       gone = @rpaths.fetch(Digest::SHA256.digest(content)).grep_v(LOADER_RELATIVE)
       return [content, []] if gone.empty?
 

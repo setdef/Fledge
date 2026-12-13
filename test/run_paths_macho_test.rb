@@ -141,4 +141,17 @@ class RunPathsMachOTest < Minitest::Test
 
     assert_equal [given], cleaner.relative([given])
   end
+
+  # A reader that recognizes no file, as one does for a part it cannot
+  # read.
+  NoPartRead = Object.new
+  def NoPartRead.read(*) = {}
+
+  def test_a_part_of_a_universal_file_that_cannot_be_read_is_an_error_that_says_it_could_not_read_it
+    given = universal("arm64" => ["/abs/one"], "x86_64" => ["/abs/one"])
+
+    error = assert_raises(Fledge::Error) { Fledge::RunPaths.new(readers: NoPartRead, os: "darwin").clean("lib/u.bundle" => given) }
+
+    assert_equal "lib/u.bundle is a Mach-O file that Fledge could not read to take other computers' folders out of its run paths.", error.message
+  end
 end

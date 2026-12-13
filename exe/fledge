@@ -410,10 +410,11 @@
 #                          it is missing, and an MSIX package depends
 #                          on Microsoft's runtime package instead
 #                          (default: neither, and such a gem is
-#                          refused). And copyleft-runtime, as in linux;
-#                          no Windows platform has a copyleft runtime,
-#                          so with #true the build fails. Other builds
-#                          ignore it.
+#                          refused). And copyleft-runtime, as in linux:
+#                          #true to build on each Windows platform's
+#                          copyleft runtime, which holds the same
+#                          components as its default runtime (default:
+#                          #false). Other builds ignore it.
 #                        file-association: one kind of document a
 #                          windowed app opens: what a person calls the
 #                          documents, such as "Cool note", with role=

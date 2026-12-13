@@ -24,10 +24,9 @@
  *                              app/exe/my_cool_app beside its Gemfile
  *
  * Ruby runs in this program's process. The program calls Ruby through
- * the pointers of ruby_api.h, which linked_ruby.c, compiled into it,
- * points at the static libruby linked into it, or which loaded_ruby.c
- * points at the runtime's shared libruby, lib/libruby.so.N or
- * lib/libruby.N.dylib, which it loads. It starts Ruby the way
+ * the pointers of ruby_api.h, which loaded_ruby.c points at the
+ * runtime's shared libruby, lib/libruby.so.N or lib/libruby.N.dylib,
+ * which it loads. It starts Ruby the way
  * Ruby's own main.c does (main.c lines 37 to 63 at Ruby
  * 4.1.0-preview1): setlocale, ruby_sysinit, then, since ruby_start_main
  * is a plain call off WebAssembly (ruby/ruby.h), RUBY_INIT_STACK,
@@ -565,12 +564,6 @@ find_launch_documents(void)
 
 /*
  * Builds the arguments Ruby sees: the given ones, then the documents.
- * argv[0] stays the very pointer
- * ruby_sysinit recorded: on Linux, ruby.c recognizes the program that
- * holds libruby by comparing dladdr's file name with that pointer
- * (ruby.c line 649 at Ruby 4.1.0-preview1), and only then reads
- * /proc/self/exe, so a launcher found on PATH by its bare name still
- * finds its root.
  */
 static void
 build_ruby_arguments(int argc, char **argv)

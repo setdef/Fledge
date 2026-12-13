@@ -9,7 +9,6 @@ The launcher is the C program a person runs: every desktop app's program is a co
 | `unix.c` | the launcher for macOS and Linux: `main`, the start sequence, and Ruby's embedding |
 | `windows.c` | the launcher for Windows: the same sequence in wide characters, with Ruby's DLL loaded at run time |
 | `ruby_api.h` | the eight functions of Ruby's that a launcher calls, each through a pointer |
-| `linked_ruby.c` | points them at the static `libruby` linked into a launcher, which only the launcher's tests build, with the Ruby that runs them |
 | `loaded_ruby.c` | points them at the runtime's shared `libruby`, which a macOS or Linux launcher loads from `lib/` when it starts, by the name the runtime's build compiles in |
 | `config.c` | parses `fledge.cfg`, shared by every launcher and by the runtime's `ruby` |
 | `bundler.c` | the Ruby snippets the launcher evaluates: requiring Bundler, `bundler/setup`, putting the runtime's `bin` on `PATH`, and restoring the environment |
@@ -34,14 +33,14 @@ Each step either succeeds or ends the process; when the launcher ends it, it doe
 4. **On Windows,** limit DLL search to the defaults and the runtime's `ruby\bin`, set the process's AppUserModelID to the program's identifier, and load Ruby's DLL from `ruby\bin`.
 5. **On macOS,** for a bundle that declares document types, wait up to 15 seconds for Launch Services' first Apple event, and collect the paths it lists.
 6. **Set aside the environment** that would change Ruby, RubyGems, or Bundler (`scrub.c`), and, on macOS and Linux, choose a UTF-8 locale in place of C (`locale.c`). Windows' launchers declare UTF-8 as their active code page in their manifest instead.
-7. **Find Ruby's functions.** A launcher that libruby is linked into refuses a root folder named `bin` or `lib`, since Ruby would take its parent as the prefix. A launcher that loads libruby from `lib/` runs from any folder, since Ruby takes its prefix from the folder `lib/` is in.
+7. **Find Ruby's functions.** A macOS or Linux launcher loads libruby from `lib/` and runs from any folder, since Ruby takes its prefix from the folder `lib/` is in.
 8. **Start Ruby** on `app/ENTRY`, with `--disable=rubyopt` and `--` before it, the person's arguments after it, and then the Apple event's paths.
 9. **Before the program runs,** with Ruby initialized: on macOS, name the load path's folders by their real paths; pin RubyGems' paths, put the runtime's `bin` first on `PATH`, and, when `fledge.cfg` has a `gemfile`, require the app's Bundler and run `bundler/setup` with the app's Gemfile and `.bundle/config`, frozen. Then hand the set-aside variables back, as described next.
 10. **Run the program,** and return its status.
 
 ## A loaded libruby on macOS
 
-On a runtime whose ruby is Outfit's, the macOS launcher opens `ROOT/lib/libruby.4.1.dylib`, where ROOT is the folder of the launcher's real path, as on Linux. Three things about that library are particular to macOS: where it is in a bundle, how a gem's extension finds it, and the signature it carries.
+The macOS launcher opens `ROOT/lib/libruby.4.1.dylib`, where ROOT is the folder of the launcher's real path, as on Linux. Three things about that library are particular to macOS: where it is in a bundle, how a gem's extension finds it, and the signature it carries.
 
 **In a bundle,** the launcher is `Contents/MacOS/NAME`, and `MacBundle` links `Contents/MacOS/lib` to `Contents/Resources/lib`, as it links the runtime's other folders, so the launcher opens the library by the same relative path in a folder and in a bundle. dyld records the library by its real path, and Ruby takes its prefix from there, so an app's `RbConfig::CONFIG["prefix"]` in a bundle is `Contents/Resources` (macOS 27.2.1). Options that lost:
 

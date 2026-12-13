@@ -5,12 +5,10 @@ require "open3"
 require "rbconfig"
 require "tmpdir"
 
-# The macOS and Linux launcher (runtime/launcher/unix.c), compiled with
-# the Ruby running a test, around an app the test writes, for tests that
-# run the launcher itself. That Ruby is built load-relative, as a
-# runtime's is, so the launcher finds its standard library through a lib
-# beside it that links to that Ruby's own. A test class that includes
-# this has a C compiler and a launcher to compile.
+# The macOS and Linux launcher (runtime/launcher/unix.c) in tests that
+# compile it or run it. A test class that includes this has a C compiler,
+# and can unpack this computer's runtime, whose launcher loads the
+# runtime's shared libruby, around an app the test writes.
 module LauncherApp
   LAUNCHER = File.expand_path("../../runtime/launcher", __dir__)
 
@@ -18,6 +16,11 @@ module LauncherApp
     skip "the Windows launcher reads its environment from Windows, not environ" if Gem.win_platform?
     @compiler = RbConfig::CONFIG.fetch("CC").split.first
     skip "no C compiler (#{@compiler}) on this computer" unless system(@compiler, "--version", out: File::NULL, err: File::NULL)
+  end
+
+  def teardown
+    FileUtils.rm_rf(@runtime_dir) if @runtime_dir
+    super
   end
 
   # +source+ compiled as a program called +name+ in +dir+, with +sources+
@@ -31,35 +34,28 @@ module LauncherApp
     program
   end
 
-  # A built app's folder in +dir+, named +folder+, whose program runs
-  # +main+: the launcher, its fledge.cfg (plus +config+), its app/main.rb
-  # and the other +files+ of its app folder, and its Ruby's lib. The
-  # program links as Ruby's own ruby does (template/Makefile.in, the
-  # $(PROGRAM) rule, at 4.1.0-preview1): Ruby's LDFLAGS first, which name
-  # the folders of the libraries its MAINLIBS link, then libruby and those
-  # libraries.
-  def compile_app(dir, main, config: "", files: {}, folder: "App")
-    ruby = RbConfig::CONFIG
-    root = File.join(dir, folder)
-    FileUtils.mkdir_p(File.join(root, "app"))
-    File.symlink(ruby.fetch("libdir"), File.join(root, "lib"))
-    File.write(File.join(root, "fledge.cfg"), "entry = main.rb\n#{config}")
-    File.write(File.join(root, "app", "main.rb"), main)
-    files.each do |path, content|
-      FileUtils.mkdir_p(File.dirname(File.join(root, "app", path)))
-      File.write(File.join(root, "app", path), content)
+  # The folder of this computer's runtime, from FLEDGE_RUNTIME_DIR or
+  # tmp/runtime, unpacked as +folder+ in a folder of its own, with a
+  # fledge.cfg for app/main.rb (plus +config+), and that file's +main+.
+  # Skips the test when the computer has no runtime, unless
+  # FLEDGE_REQUIRE_RUNTIME is set, as CI sets it on every platform with
+  # one, which fails it.
+  def unpack_runtime(main = "", config: "", folder: "App")
+    runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
+    archive = File.join(runtimes, Fledge::Runtimes.file_name(Fledge::Platform.local))
+    unless File.file?(archive)
+      message = "no runtime for #{Fledge::Platform.local} in #{runtimes}"
+      ENV["FLEDGE_REQUIRE_RUNTIME"] ? flunk(message) : skip(message)
     end
-    darwin = RUBY_PLATFORM.include?("darwin")
-    os_files = darwin ? %w[documents.c darwin.c] : %w[linux.c]
-    sources = (%w[unix.c linked_ruby.c scrub.c config.c bundler.c locale.c] + os_files).map { |file| File.join(LAUNCHER, file) }
-    program = File.join(root, "Probe")
-    libraries = "#{ruby.fetch('LIBRUBYARG')} #{ruby.fetch('LIBS')} #{ruby.fetch('MAINLIBS', '')}".split
-    libraries += %w[-framework CoreServices -framework Carbon] if darwin
-    _, err, status = Open3.capture3(@compiler, "-std=gnu11", "-I", LAUNCHER, "-isystem", ruby.fetch("rubyhdrdir"),
-      "-isystem", ruby.fetch("rubyarchhdrdir"), *ruby.fetch("LDFLAGS").split, *sources, "-L", ruby.fetch("libdir"), *libraries,
-      "-Wl,-rpath,#{ruby.fetch('libdir')}", "-rdynamic", "-lpthread", "-o", program)
-    assert status.success?, err
-    program
+
+    @runtime_dir = File.realpath(Dir.mktmpdir("launcher-runtime"))
+    Fledge::Archive.unpack(archive, into: @runtime_dir)
+    root = File.join(@runtime_dir, folder)
+    File.rename(Dir.glob(File.join(@runtime_dir, "*")).first.to_s, root)
+    File.write(File.join(root, "fledge.cfg"), "entry = main.rb\n#{config}")
+    FileUtils.mkdir_p(File.join(root, "app"))
+    File.write(File.join(root, "app", "main.rb"), main)
+    root
   end
 
   # Runs +program+ with +arguments+ and +options+ for Process.spawn, and

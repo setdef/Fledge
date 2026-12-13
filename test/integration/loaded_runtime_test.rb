@@ -1,33 +1,20 @@
 # frozen_string_literal: true
 
-require "fileutils"
 require "open3"
 require "rbconfig"
-require "tmpdir"
 require_relative "../test_helper"
+require_relative "../support/launcher_app"
 
 # The launcher of this computer's runtime, in FLEDGE_RUNTIME_DIR or
 # tmp/runtime, where it loads the runtime's shared libruby when it starts
 # (runtime/launcher/loaded_ruby.c), run on an app laid out beside it.
 class LoadedRuntimeTest < Minitest::Test
+  include LauncherApp
+
   def setup
-    skip "the Windows launcher loads Ruby's DLL, as windows.c does" if Gem.win_platform?
-    runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
-    archive = File.join(runtimes, Fledge::Runtimes.file_name(Fledge::Platform.local))
-    skip "no runtime for #{Fledge::Platform.local} in #{runtimes}" unless File.file?(archive)
-
-    @dir = File.realpath(Dir.mktmpdir("loaded-runtime"))
-    Fledge::Archive.unpack(archive, into: @dir)
-    @root = File.join(@dir, "bin")
-    File.rename(Dir.glob(File.join(@dir, "*")).first.to_s, @root)
-    skip "this runtime's launcher holds libruby" if Dir.glob(File.join(@root, "lib", "libruby.{so.*,*.dylib}")).empty?
-
-    File.write(File.join(@root, "fledge.cfg"), "entry = main.rb\n")
-    FileUtils.mkdir_p(File.join(@root, "app"))
-  end
-
-  def teardown
-    FileUtils.rm_rf(@dir) if @dir
+    super
+    @root = unpack_runtime(folder: "bin")
+    @dir = File.dirname(@root)
   end
 
   # Ruby takes its prefix from the folder of the file that holds libruby,

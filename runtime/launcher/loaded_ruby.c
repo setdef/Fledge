@@ -13,9 +13,8 @@
  *
  * Ruby is built with --enable-load-relative, so ruby_init_loadpath
  * derives its prefix from the file that holds libruby, ROOT/lib, whose
- * parent is ROOT whatever ROOT is named: unlike a launcher that libruby
- * is linked into (linked_ruby.c), this one runs from a folder named bin
- * or lib.
+ * parent is ROOT whatever ROOT is named, so the launcher runs from a
+ * folder named bin or lib.
  *
  * RTLD_NOW finds a missing function of the library here, where the
  * launcher can still say so, rather than when Ruby first calls it.

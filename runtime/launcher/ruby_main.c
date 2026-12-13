@@ -18,10 +18,10 @@
  *
  * An app that starts Ruby again, to run a script in a child process or
  * to restart itself, finds it the way any Ruby program does: through
- * RbConfig.ruby or Gem.ruby, which name PREFIX/bin/ruby. rv-ruby ships
- * that program, but the runtime builds its own from the same static
- * libruby the launcher links, with the same link line, so the two
- * programs carry exactly the same Ruby and the same libraries. This is
+ * RbConfig.ruby or Gem.ruby, which name PREFIX/bin/ruby. Outfit's ruby
+ * ships that program, but the runtime builds its own against the same
+ * shared libruby the launcher loads, so the two programs carry exactly
+ * the same Ruby and the same libraries. This is
  * Ruby's main.c, and it is the ruby a person runs, not an app's
  * launcher: it neither scrubs the environment nor runs app/main.rb on
  * its own.

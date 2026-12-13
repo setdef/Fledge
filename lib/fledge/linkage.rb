@@ -114,11 +114,6 @@ module Fledge
     # A Windows Ruby's DLL, such as x64-ucrt-ruby410.dll.
     RUBY_DLL = /\A[\w-]*-ruby\d+\.dll\z/i
 
-    # The format each operating system's loader loads.
-    FORMATS = {
-      "linux" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
-    }.freeze
-
     # A library a file names that the gem carries, for a refusal: the
     # name, where the gem carries it, the run paths the file has, and the
     # folder one would have to lead to (empty for a name relative to the
@@ -267,7 +262,7 @@ module Fledge
     # Of +files+ (paths and bytes), those in the format of the system's
     # loader and for the app's processor, read.
     private def loadable(files)
-      found = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == FORMATS.fetch(@os) }
+      found = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == Binary::LOADED_BY.fetch(@os) }
       Binary.parse(found, readers: @readers).select { |_, binary| native?(binary) }
     end
 
@@ -423,7 +418,7 @@ module Fledge
       problem = "#{label}'s #{path} needs #{list(libraries)}, which neither #{@os}, nor Fledge's runtime, nor the gem itself provides, so " \
         "the app could not load #{them} on another computer. Build the gem so that it carries " \
         "#{libraries.one? ? 'the library' : 'the libraries'}, or links #{them} statically"
-      case FORMATS.fetch(@os)
+      case Binary::LOADED_BY.fetch(@os)
       when :elf
         "#{problem}, or, when every computer the app goes to has #{them} from its Linux distribution, list " \
           "#{them} in fledge.kdl as linux { system-libraries #{libraries.map(&:inspect).join(' ')} }."

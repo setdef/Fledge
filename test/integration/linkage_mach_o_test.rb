@@ -10,7 +10,7 @@ require "open3"
 # the rest with files LLVM's linker made.
 class LinkageMachOTest < Minitest::Test
   def problems(os, files, provided: [], removed: {})
-    TestReaders.need(self, Fledge::Linkage::FORMATS.fetch(os))
+    TestReaders.need(self, Fledge::Binary::LOADED_BY.fetch(os))
     Fledge::Linkage.new(os:, provided:, readers: TestReaders.all).problems("linked 1.0.0", files, removed:)
   end
 

@@ -65,7 +65,7 @@ class CarriedLibrariesRunPathsTest < Minitest::Test
   def test_the_search_follows_the_run_paths_the_gem_came_with_and_the_app_ships_the_file_without_them
     install_library
     came = gem_file(PREFIX, "@executable_path/../lib")
-    cleaner = Fledge::RunPaths.new(readers:)
+    cleaner = Fledge::RunPaths.new(readers:, os: "darwin")
     shipped = cleaner.clean("lib/xml/xml.bundle" => came)
     assert_empty run_paths(shipped.fetch("lib/xml/xml.bundle")), "the premise: nothing of the gem's run paths ships"
 
@@ -82,7 +82,7 @@ class CarriedLibrariesRunPathsTest < Minitest::Test
 
   def test_a_library_only_a_removed_run_path_reaches_is_not_found_when_the_gem_came_without_it
     install_library
-    plan = Fledge::CarriedLibraries.new([NAME], files: { "lib/xml/xml.bundle" => gem_file }, run_paths: Fledge::RunPaths.new(readers:),
+    plan = Fledge::CarriedLibraries.new([NAME], files: { "lib/xml/xml.bundle" => gem_file }, run_paths: Fledge::RunPaths.new(readers:, os: "darwin"),
       platform: Fledge::Platform.find("arm64-darwin"), readers:, root: @root)
 
     assert_equal 1, plan.problems.size

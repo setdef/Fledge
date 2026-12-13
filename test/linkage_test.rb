@@ -10,7 +10,7 @@ require_relative "support/binaries"
 # Mach-O files dyld's run paths are judged by.
 class LinkageTest < Minitest::Test
   def problems(os, files, provided: [])
-    TestReaders.need(self, Fledge::Linkage::FORMATS.fetch(os))
+    TestReaders.need(self, Fledge::Binary::LOADED_BY.fetch(os))
     Fledge::Linkage.new(os:, provided:, readers: TestReaders.all).problems("linked 1.0.0", files)
   end
 

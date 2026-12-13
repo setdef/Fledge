@@ -27,7 +27,7 @@ module Fledge
     #++
     #   readers = Fledge::Binary::Readers.local("darwin")
     #   files = Fledge::CarriedLibraries::AppFiles.new(["libSDL3.0.dylib"], entries:, originals: entries, path_files: {},
-    #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], readers:, run_paths: Fledge::RunPaths.new(readers:))
+    #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], readers:, run_paths: Fledge::RunPaths.new(readers:, os: "darwin"))
     #   files.problems                  # => []
     #   files.entries("Game").last.path # => "lib/carried/libSDL3.0.dylib"
     #--

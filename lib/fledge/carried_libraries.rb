@@ -80,7 +80,7 @@ module Fledge
     # [provided] The file names of the libraries the runtime ships.
     # [root] The folder that stands for this computer's root, where
     #        absolute paths are looked up: <tt>/</tt> but in a test.
-    def initialize(names, files:, platform:, readers:, originals: files, run_paths: RunPaths.new(readers:), provided: [], root: "/")
+    def initialize(names, files:, platform:, readers:, originals: files, run_paths: RunPaths.new(readers:, os: platform.os), provided: [], root: "/")
       @names = names
       @platform = platform
       @readers = readers

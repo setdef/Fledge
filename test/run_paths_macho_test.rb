@@ -37,7 +37,7 @@ class RunPathsMachOTest < Minitest::Test
   end
 
   def cleaner
-    Fledge::RunPaths.new(readers: TestReaders.all)
+    Fledge::RunPaths.new(readers: TestReaders.all, os: "darwin")
   end
 
   def run_paths(content)

@@ -23,7 +23,7 @@ class RunPathsTest < Minitest::Test
   end
 
   def cleaner
-    RunPaths.new(readers: TestReaders.all)
+    RunPaths.new(readers: TestReaders.all, os: "linux")
   end
 
   def entries(files)

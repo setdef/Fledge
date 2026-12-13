@@ -1,6 +1,7 @@
 module Fledge
   class Binary < Data
     MAGICS: Hash[Symbol, Array[String]]
+    LOADED_BY: Hash[String, Symbol]
     ASSEMBLY: Regexp
 
     attr_reader format: Symbol

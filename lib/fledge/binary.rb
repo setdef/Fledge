@@ -131,6 +131,13 @@ module Fledge
       pe: ["MZ".b],
     }.freeze
 
+    # The format each operating system's loader loads (by
+    # Fledge::Platform#os or Fledge::Platform#libraries), so that a file
+    # in another format never loads there and needs no tool.
+    LOADED_BY = {
+      "linux" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
+    }.freeze
+
     # A PE's embedded manifest naming a dependent assembly, which the
     # loader must find beside the file.
     ASSEMBLY = /<dependentAssembly>\s*<assemblyIdentity[^>]*name="([^"]+)"/m

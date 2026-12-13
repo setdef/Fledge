@@ -42,7 +42,7 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   run_paths = Fledge::RunPaths.new(readers: Fledge::Binary::Readers.local("linux"))
+  #   run_paths = Fledge::RunPaths.new(readers: Fledge::Binary::Readers.local("linux"), os: "linux")
   #   run_paths.clean({ "lib/xml.so" => File.binread("xml.so") }) # RUNPATH "/usr/local/lib:$ORIGIN/../ports" becomes "$ORIGIN/../ports"
   #--
   # SPDX-SnippetEnd
@@ -63,10 +63,12 @@ module Fledge
     # alone or followed by a path.
     LOADER_RELATIVE = %r{\A@loader_path(?:/|\z)}
 
-    # Creates the cleaner. +readers+ are the tools that read a Mach-O
-    # file's run paths (Fledge::Binary::Readers).
-    def initialize(readers:)
+    # Creates the cleaner for an app for +os+ (Fledge::Platform#os).
+    # +readers+ are the tools that read a Mach-O file's run paths
+    # (Fledge::Binary::Readers).
+    def initialize(readers:, os:)
       @readers = readers
+      @format = Binary::LOADED_BY.fetch(os)
       @done = {} # : Hash[String, [String, Array[String]]]
       @rpaths = {} # : Hash[String, Array[String]]
     end
@@ -94,23 +96,32 @@ module Fledge
     # +content+, in the order it listed them: none for a file #clean has
     # not seen, or one with nothing to take out.
     def removed(content)
-      return [] unless Binary.format_of(content.byteslice(0, 8).to_s)
+      return [] unless loaded?(content)
 
       @done[Digest::SHA256.digest(content)]&.last || []
     end
 
     private def settle(path, content)
-      case Binary.format_of(content.byteslice(0, 8).to_s)
+      case loaded?(content) && @format
       when :elf then @done[Digest::SHA256.digest(content)] ||= elf(path, content)
       when :macho then @done[Digest::SHA256.digest(content)] ||= macho(path, content)
       else [content, []]
       end
     end
 
+    # Whether +content+ is in the format the app's system loads. A file
+    # in another system's format never loads there, so it ships as it came
+    # and no tool need read it.
+    private def loaded?(content)
+      Binary.format_of(content.byteslice(0, 8).to_s) == @format
+    end
+
     # Reads the run paths of every Mach-O file of +files+ not yet seen,
-    # in one run of the tool.
+    # in one run of the tool, when the app's system loads Mach-O files.
     private def read_rpaths(files)
-      fresh = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
+      return unless @format == :macho
+
+      fresh = files.select { |_, content| loaded?(content) }
         .to_h { |path, content| [Digest::SHA256.digest(content), [path, content]] }
         .reject { |digest, _| @rpaths.key?(digest) }
       return if fresh.empty?

@@ -39,14 +39,14 @@ Run it on any computer, commit the lockfile, and build again. fledge picks the b
 
 A compiled file's run paths (RUNPATH or RPATH in a Linux file, `LC_RPATH` in a macOS file) list the folders where the loader looks first for the libraries the file needs. A build puts folders of the computer that builds there: Ruby's build tools list the runtime's library folder, and a precompiled gem can list its author's Ruby. Those folders differ on every computer the app goes to.
 
-In a desktop app, for every compiled file of every gem, whoever compiled it, and for every library the app carries, fledge keeps each run path that is relative to the file, in order, and takes out every other:
+In a desktop app, for every compiled file of every gem that is in the format its system loads (ELF on Linux, Mach-O on macOS), whoever compiled it, and for every library the app carries, fledge keeps each run path that is relative to the file, in order, and takes out every other:
 
 | Platform | Run paths that stay | Run paths that go |
 | - | - | - |
 | Linux | `$ORIGIN` and `${ORIGIN}`, alone or followed by a path | absolute paths, and paths relative to the working directory |
 | macOS | `@loader_path`, alone or followed by a path | absolute paths, paths relative to the working directory, and `@executable_path`, which leads from whichever program loads the file |
 
-On Linux, a file left with none lists `$ORIGIN`, its own folder. On macOS, fledge deletes the entries with `install_name_tool` and signs the file ad hoc again, as Apple Silicon runs only signed code. A file with nothing to take out ships byte for byte as its gem has it. The compiled files of your project ship as you have them, and so does the `.gem` file in the app's `cache` folder.
+On Linux, a file left with none lists `$ORIGIN`, its own folder. On macOS, fledge deletes the entries with `install_name_tool` and signs the file ad hoc again, as Apple Silicon runs only signed code. A file with nothing to take out ships byte for byte as its gem has it, and so does a file for another system, such as a macOS file in a gem that a Linux app carries. A Windows app's files have no run paths to take out. The compiled files of your project ship as you have them, and so does the `.gem` file in the app's `cache` folder.
 
 On macOS, fledge looks for the libraries you list in `carried-libraries` on your computer with the run paths the gems' files came with, so a library in a folder that only an absolute run path leads to is found. Every step after that search uses the files as they ship: the check that each library a file needs is where the app loads it, and the files written into the app. A gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. Build the gem so that its files reach the library through a run path relative to the file, such as `@loader_path/../vendor`.
 

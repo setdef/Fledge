@@ -100,7 +100,7 @@ module Fledge
       @gem_folders = {} # : Hash[String, String]
       @libraries = {} # : Hash[locked_gem, Array[String]]
       @packages = {} # : Hash[locked_gem, uncompiled]
-      @run_paths = RunPaths.new(readers: Binary::Readers.local(Platform.local.os))
+      @run_paths = RunPaths.new(readers: Binary::Readers.local(Platform.local.os), os: Platform.local.os)
     end
 
     # What the app's +app+ folder holds in place of the project's own
@@ -158,7 +158,7 @@ module Fledge
         stubs = phone_executables(packages, runtime, platform)
         mobile_problems(packages, platform, runtime)
       else
-        @run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os))
+        @run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os), os: platform.os)
         packages = compile(packages)
         @warnings = packages.flat_map { |gem, package| warnings_for(gem, package, platform) }
         stubs = executables(packages, runtime)

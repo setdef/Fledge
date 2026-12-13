@@ -16,7 +16,6 @@ module Fledge
     VISUAL_C_RUNTIME: Regexp
     GLIBC: Regexp
     RUBY_DLL: Regexp
-    FORMATS: Hash[String, Symbol]
 
     @system: Array[Regexp]
     @dlls: Set[String]

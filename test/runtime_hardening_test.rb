@@ -272,18 +272,17 @@ class RuntimeHardeningTest < Minitest::Test
   def test_a_darwin_compile_makes_object_files_with_the_flags_and_links_them
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "arm64-darwin"))
-      FileUtils.mkdir_p(File.join(dir, "prefix", "lib"))
-      FileUtils.touch(File.join(dir, "prefix", "lib", "libruby.4.0-static.a"))
       commands = Commands.new
-      recipe = RuntimeBuilder::Darwin.new(builder: commands, build_dir: dir)
+      recipe = RuntimeBuilder::OutfitDarwin.new(builder: commands, build_dir: dir)
       recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
-      recipe.compile(File.join(dir, "launcher"), [File.join(RuntimeBuilder::Recipe::LAUNCHER, "unix.c")], "")
+      recipe.__send__(:link_programs, File.join(dir, "stage"), "libruby.4.1.dylib")
       compile = commands.ran.find { |command| command.include?("-c") && command.include?("-O2") }
       link = commands.ran.find { |command| command.include?("-Wl,-pie") }
+      object = File.join(dir, "objects", "launcher", "unix.o")
 
       RuntimeBuilder::Hardening::COMPILE.fetch(:darwin).each { |flag| assert_includes compile, flag }
-      assert_equal [[File.join(dir, "objects", "launcher", "unix.o")]], recipe.objects
-      assert_includes link, File.join(dir, "objects", "launcher", "unix.o")
+      assert_equal object, recipe.objects.first.first
+      assert_includes link, object
     end
   end
 

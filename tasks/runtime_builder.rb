@@ -40,7 +40,7 @@ require_relative "../lib/fledge/version"
 # Every input comes from runtime/sources.yml and is checked against its
 # SHA-256. The steps that differ by operating system and by where the
 # Ruby comes from (building Ruby, compiling, stripping, libxcrypt) live in
-# a recipe each: Darwin and Linux, which share LinkedRuby and Unix;
+# a recipe each: Linux, on LinkedRuby and Unix;
 # OutfitLinux and OutfitDarwin, which share Outfit and Unix, and each
 # what its system's other recipe uses (GlibcRuntime, DarwinPrograms);
 # and Windows. The layout is the one the Unix and Windows launcher spikes
@@ -483,7 +483,7 @@ class RuntimeBuilder
     elsif platform.windows?
       Windows
     elsif platform.name.end_with?("-darwin")
-      outfit_pin ? OutfitDarwin : Darwin
+      OutfitDarwin
     else
       outfit_pin ? OutfitLinux : Linux
     end
@@ -507,7 +507,6 @@ require_relative "runtime_builder/recipe"
 require_relative "runtime_builder/unix"
 require_relative "runtime_builder/linked_ruby"
 require_relative "runtime_builder/darwin_programs"
-require_relative "runtime_builder/darwin"
 require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/linux"
 require_relative "runtime_builder/outfit"

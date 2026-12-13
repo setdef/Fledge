@@ -929,22 +929,19 @@ class RuntimeBuilderTest < Minitest::Test
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "prefix")
       FileUtils.mkdir_p(File.join(prefix, "include", "ruby-4.1.0", "arm64-darwin23"))
-      FileUtils.mkdir_p(File.join(prefix, "lib"))
-      FileUtils.touch(File.join(prefix, "lib", "libruby.4.1-static.a"))
       commands = Commands.new
-      recipe = RuntimeBuilder::Darwin.new(builder: commands, build_dir: dir)
+      recipe = RuntimeBuilder::OutfitDarwin.new(builder: commands, build_dir: dir)
       recipe.instance_variable_set(:@prefix, prefix)
       documents = File.join(RuntimeBuilder::Recipe::LAUNCHER, "documents.c")
+      stage = File.join(dir, "stage")
 
-      recipe.compile(File.join(dir, "launcher"), recipe.__send__(:launcher_sources), "$ORIGIN/lib")
-      launcher = commands.ran.dup
-      commands.ran.clear
-      recipe.compile(File.join(dir, "bin", "ruby"), recipe.__send__(:ruby_sources), "$ORIGIN/../lib")
+      recipe.__send__(:link_programs, stage, "libruby.4.1.dylib")
+      launcher, ruby = commands.ran.slice_after { |command| command.first == "codesign" }.to_a
 
       assert_includes launcher.select { |command| command.include?("--analyze") }.map { |command| command[-3] }, documents
       assert_equal %w[CoreFoundation CoreServices Carbon], frameworks_linked(launcher)
-      assert_equal %w[CoreFoundation], frameworks_linked(commands.ran)
-      refute_includes commands.ran.flatten, documents
+      assert_equal %w[CoreFoundation], frameworks_linked(ruby)
+      refute_includes ruby.flatten, documents
     end
   end
 

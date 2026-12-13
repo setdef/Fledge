@@ -98,7 +98,6 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 | Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
 | AppImage's type 2 runtime's source code, at the commit AppImage built it from, and how it was built | 20251108 | `MIT` | notices/sources/appimage-runtime/, in every app |
 | AppImage's type 2 runtime, the program at the front of an app's AppImage | 20251108 | `MIT` | tools/appimage-runtime, which fledge build puts at the front of the app's AppImage, and in its folder and archive only when fledge.kdl sets build-tools |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/aarch64-linux/digest/blake3.so |
 | GCC's runtime library (libgcc), linked statically by Alpine's compiler into the AppImage runtime | 15.2.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | linked into tools/appimage-runtime |
 | GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 14.2.1 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
 | libfuse's source code, as its authors released it | 3.18.3 | `LGPL-2.1-only` | notices/sources/libfuse/, in every app |

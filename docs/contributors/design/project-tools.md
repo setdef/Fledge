@@ -90,7 +90,7 @@ Rejected: comparing with the last run that started, which loses what a red run n
 | `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason; last, the holds of reverted moves |
 | `pin_watch.rb` | reads every upstream and reports a newer release in the pinned line as the next version and a newer line as news, withholds a release that lacks files the pin needs, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
 | `pin_watch/file_set.rb` | the files of a release that a pin takes whole, as Outfit's releases hold them: what each file is apart from the Ruby in its name, which files a release lacks, the SHA-256s in its `SHA256SUMS`, and whether a move changes the line of Ruby |
-| `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, and the changelog, from the upstream's digest, its `SHA256SUMS`, or a download, and writes the commit message with its `Pin-moved` trailer |
+| `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, the pages that give Outfit's Bundler, and the changelog, from the upstream's digest, its `SHA256SUMS`, or a download, and writes the commit message with its `Pin-moved` trailer |
 | `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
@@ -121,6 +121,15 @@ Rejected:
 - **Marking none, and leaving a person to add the entry.** That puts a person in the path of each new line.
 
 What the rule can't see: a move that also raises the oldest system an app runs on, such as a newer glibc floor in Outfit's rubies, is a plain entry. Nothing in a release's listing or `SHA256SUMS` says so, and the watch reads nothing else of a release before it moves.
+
+**The Bundler of Outfit's rubies.** README.md, README.rdoc, and `docs/tutorial.md` have a developer install the Bundler that every desktop runtime holds, which is the one in Outfit's rubies. The `outfit-ruby-source` pin records it as `bundler`, and a move of `outfit` writes the version that the release's SBOMs list for the package `bundler (default gem)` into the pin and into every page that `source.bundler.pages` in `runtime/upstreams.yml` lists. It reads them with the SBOMs it already reads for the revision of Ruby, and stops, as it does for a revision, when an SBOM lacks Bundler or two of them list different versions. `test/bundler_pages_test.rb` fails when a page gives another version, so a page edited by hand can't drift from the record.
+
+A page gives the version on every line that names Bundler (`Bundler`, `bundle _4.1.2_`, `BUNDLED WITH`). The move rewrites the old version where a version on such a line equals it, and the test requires every version on such a line to be the recorded one, so a line that names Bundler beside a version of something else fails the test until it is reworded. Fledge's own build of Ruby for the phones carries another Bundler, so the pages say "desktop".
+
+Rejected:
+
+- **Reading `lib/bundler/version.rb` from the source archive of the revision.** The move downloads that archive for its SHA-256, but reading a member of it needs gzip and tar code that the SBOM, which says what the built ruby holds, makes unnecessary.
+- **A pattern for each phrase a page gives the version in.** A reworded step would escape it, and the move would leave that page behind.
 
 #### Traps
 

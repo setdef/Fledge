@@ -1,0 +1,9 @@
+module Fledge
+  class NativeBuild
+    module GccRuntime
+      LIBRARIES: Hash[String, Array[String]]
+
+      def self.copy: (String msys2, platform: String, lib: String) -> void
+    end
+  end
+end

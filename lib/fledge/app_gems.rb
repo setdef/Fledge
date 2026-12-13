@@ -421,7 +421,8 @@ module Fledge
           visual_c_runtime: way, carried: @app.config.carried_libraries(platform.os))
         found = packages.flat_map do |gem, package|
           files = package.gem_files
-          problems = linkage.problems(gem.to_s, @run_paths.clean(files), beside: beside(package), removed: removed_from(files))
+          problems = linkage.problems(gem.to_s, @run_paths.clean(files), beside: beside(package), removed: removed_from(files),
+            compiled: package.is_a?(CompiledGem))
           @libraries[gem] = linkage.libraries(gem.to_s)
           [*package.problems(ruby_version: runtime.ruby_version), *problems]
         end

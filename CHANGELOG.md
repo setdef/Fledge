@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `fledge build` takes every run path (RUNPATH, RPATH, `LC_RPATH`) that isn't relative to the file out of the compiled files of a desktop app's gems, whoever compiled them, and out of the libraries a macOS app carries; `@executable_path` goes too. On macOS, a gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).
+- On Windows, an app with a gem whose C++ extension `fledge build` compiles builds, and runs on a computer with no MSYS2. On x64, the extension has GCC's C++ runtime linked into it; on ARM64, the app contains LLVM's, `libc++.dll` and `libunwind.dll`. The build had failed at the extension's link on x64.
+- On x64 Windows, `fledge build` refuses a gem whose compiled file needs GCC's C++ runtime DLLs with the way that ships the gem: compiling it from its source.
 
 ### Security
 

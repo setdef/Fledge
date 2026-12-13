@@ -157,6 +157,26 @@ fledge copies each listed library into the app's `lib/carried`, and points every
 > [!WARNING]
 > You distribute each carried library with your app, so you need the right to distribute it. Read its license first.
 
+## Windows: the C++ runtime of a precompiled gem
+
+A C++ extension that fledge compiles on Windows runs on a computer without MSYS2: on x64, fledge links GCC's C++ runtime into it, and on ARM64, the app contains LLVM's.
+
+A gem that arrives compiled for x64 Windows may need GCC's runtime as DLLs (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`), which only MSYS2 has. Such a gem works under `bundle exec` on your computer, and fledge refuses it, naming the DLLs. Have fledge compile the gem from its source instead, with `force_ruby_platform: true` on its line in the `Gemfile`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+gem "census", force_ruby_platform: true
+```
+<!-- SPDX-SnippetEnd -->
+
+Run `bundle install`, so that `Gemfile.lock` locks the gem's source, and build the app again.
+
+fledge refuses a gem that it compiled when the gem's build links those DLLs anyway, as one that runs CMake can. fledge puts GCC's static libraries in the folder `RbConfig::CONFIG["libdir"]`, where a build that `create_makefile` writes looks first. Have the gem's build search that folder, or link GCC's runtime statically.
+
 ## Windows: Microsoft's Visual C++ runtime
 
 A gem's DLL built with Microsoft's compiler may need the Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`), which Windows does not include. fledge refuses such a gem until `fledge.kdl` says how the app comes by the runtime:

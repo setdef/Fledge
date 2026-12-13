@@ -78,6 +78,7 @@ needed: [
     { format: "pe", needed: %w[KERNEL32.dll] },
     { format: "pe", needed: %w[x64-ucrt-ruby400.dll KERNEL32.dll api-ms-win-crt-heap-l1-1-0.dll libxml2-16.dll] },
     { format: "pe", needed: %w[x64-ucrt-ruby340.dll libother.dll] },
+    { format: "pe", needed: %w[libstdc++-6.dll libwinpthread-1.dll KERNEL32.dll] },
     {
       format: "pe",
       needed: %w[

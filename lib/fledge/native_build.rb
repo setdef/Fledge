@@ -7,6 +7,7 @@ require_relative "git_package"
 require_relative "path_package"
 require_relative "archive"
 require_relative "native_build/msys2"
+require_relative "native_build/gcc_runtime"
 require_relative "native_build/built_files"
 require_relative "native_build/floors"
 require_relative "native_build/runtime_ruby"
@@ -66,6 +67,9 @@ module Fledge
     # The file of NativeBuild::Msys2, which SCRIPT begins with.
     MSYS2 = File.join(File.dirname(__FILE__), "native_build", "msys2.rb")
 
+    # The file of NativeBuild::GccRuntime, which SCRIPT has next.
+    GCC_RUNTIME = File.join(File.dirname(__FILE__), "native_build", "gcc_runtime.rb")
+
     # What the runtime's Ruby runs, given the path of a plan: install each
     # gem as Gem::Installer#install does, or for a git gem build its
     # extensions where Bundler keeps them (Bundler::Source::Git, whose
@@ -76,9 +80,11 @@ module Fledge
     # backtrace, and its name goes in the result, for the error Fledge
     # raises. On Windows, it first puts MSYS2's tools on PATH as RubyInstaller's own
     # operating_system.rb does before it installs a gem with extensions
-    # (NativeBuild::Msys2, which needs no RubyInstaller in the runtime).
-    # It begins with that module's source, which MSYS2 names.
-    SCRIPT = File.read(MSYS2) + <<~RUBY
+    # (NativeBuild::Msys2, which needs no RubyInstaller in the runtime), and
+    # GCC's static C++ runtime where the gems' links find it
+    # (NativeBuild::GccRuntime). It begins with those modules' source,
+    # which MSYS2 and GCC_RUNTIME name.
+    SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + <<~RUBY
       require "json"
       require "rubygems/installer"
       require "rubygems/ext"
@@ -88,6 +94,7 @@ module Fledge
         begin
           ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin"),
             topdir: plan.fetch("developers_ruby")))
+          Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: RUBY_PLATFORM, lib: RbConfig::CONFIG.fetch("libdir"))
         rescue RuntimeError => e
           warn e.message
           exit 1

@@ -225,8 +225,6 @@ jobs:
               test/fixtures/macos_iconv
           # x64 Windows, which builds its own runtimes on Outfit's rubies,
           # on the RubyInstaller Ruby mise.toml installs for Fledge itself.
-          # It builds no cpp_extension: a gem's C++ extension that fledge
-          # build compiles there needs GCC's C++ runtime (#377).
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
@@ -237,7 +235,7 @@ jobs:
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
-              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths
+              test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
           # Windows 11 on ARM64, which builds its own runtimes as x64 Windows
           # does, on RubyInstaller's ARM64 Ruby. It lists no my_cool_app
           # among its apps, which its tests and parity check build
@@ -253,7 +251,7 @@ jobs:
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https
-              test/fixtures/windowed_app test/fixtures/programs
+              test/fixtures/windowed_app test/fixtures/programs test/fixtures/cpp_extension
     env:
       PLATFORM: ${{ matrix.platform }}
       MISE_DISABLE_TOOLS: ruby

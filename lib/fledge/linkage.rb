@@ -111,6 +111,13 @@ module Fledge
     # 165).
     VISUAL_C_RUNTIME = /\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\.dll\z/i
 
+    # The DLLs of GCC's C++ runtime, which a file that MSYS2's GCC linked
+    # for x64 Windows needs unless the runtime is linked into it, and which
+    # nothing on a computer without MSYS2 provides: the C++ standard
+    # library, GCC's own helpers, and the threads library both need. A gem
+    # that Fledge compiles has them linked in (NativeBuild::GccRuntime).
+    GCC_RUNTIME = /\A(?:libstdc\+\+-6|libgcc_s_seh-1|libwinpthread-1)\.dll\z/i
+
     # A Windows Ruby's DLL, such as x64-ucrt-ruby410.dll.
     RUBY_DLL = /\A[\w-]*-ruby\d+\.dll\z/i
 
@@ -205,6 +212,9 @@ module Fledge
     # (Fledge::RunPaths#removed), which +files+ no longer has, so that
     # the refusal of a library that only one of them reached says so.
     #
+    # +compiled+ says that Fledge compiled the gem, which changes what its
+    # developer can do about a need of GCC's C++ runtime (GCC_RUNTIME).
+    #
     # === Example
     #
     #--
@@ -218,7 +228,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(label, files, beside: {}, removed: {})
+    def problems(label, files, beside: {}, removed: {}, compiled: false)
       binaries, found = with_beside(loadable(files), beside)
       @libraries[label] = found
       shipped = (binaries.keys.map { |path| File.basename(path) } + @provided).map(&:downcase)
@@ -229,7 +239,7 @@ module Fledge
 
         refusals = binary.needed.reject { |library| system?(library) }.filter_map do |library|
           if !shipped.include?(File.basename(library).downcase)
-            unprovided(library) unless loaded_by_name?(library, loaded)
+            unprovided(library, compiled) unless loaded_by_name?(library, loaded)
           elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
             unreached(path, library, dyld, binaries.keys, removed.fetch(path, []))
           end
@@ -386,7 +396,7 @@ module Fledge
     # (Config::Linux), as one the macOS app carries (Config::Macos), or
     # as a library of the Visual C++ runtime whose way into the app the
     # project chose, which #visual_c_libraries then names.
-    private def unprovided(library)
+    private def unprovided(library, compiled)
       if @declared.include?(library)
         @needed |= [library]
         return
@@ -399,6 +409,8 @@ module Fledge
         @visual_c << library if @visual_c_runtime
         return @visual_c_runtime ? nil : [:refuse_visual_c, library]
       end
+
+      return [compiled ? :refuse_gcc_compiled : :refuse_gcc, library] if @os == "windows" && library.match?(GCC_RUNTIME)
 
       [:refuse_unprovided, library]
     end
@@ -458,6 +470,26 @@ module Fledge
         "{ visual-c-runtime local } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
         "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
         "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
+    end
+
+    # Why the file at +path+, which came compiled, would not load
+    # +libraries+, DLLs of GCC's C++ runtime.
+    private def refuse_gcc(label, path, libraries)
+      "#{gcc_need(label, path, libraries)} The gem arrived compiled: have fledge build compile it from its source, which links " \
+        "GCC's runtime into it, with force_ruby_platform: true on its line in the Gemfile."
+    end
+
+    # The same for a file that Fledge compiled, whose link did not search
+    # the folder that holds GCC's static libraries (NativeBuild::GccRuntime).
+    private def refuse_gcc_compiled(label, path, libraries)
+      "#{gcc_need(label, path, libraries)} fledge build puts GCC's static libraries in the folder where a build that mkmf writes " \
+        "looks first, RbConfig::CONFIG[\"libdir\"], and this gem's build doesn't look there: have its link search that folder, or " \
+        "link GCC's runtime statically."
+    end
+
+    private def gcc_need(label, path, libraries)
+      "#{label}'s #{path} needs #{list(libraries)}, of GCC's C++ runtime, which MSYS2 has and neither Windows nor Fledge's runtime " \
+        "does, so the app could not load #{libraries.one? ? 'it' : 'them'} on another computer."
     end
 
     # How dyld would not find +library+, which the file at +path+ names

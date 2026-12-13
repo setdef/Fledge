@@ -353,6 +353,32 @@ class LinkageTest < Minitest::Test
     end
   end
 
+  # GCC's C++ runtime is nowhere on a computer without MSYS2, so a file
+  # that imports its DLLs is refused, with the DLLs and what its gem's
+  # developer can do: a gem that arrived compiled can be compiled from its
+  # source, and one that Fledge compiled, whose link found the DLLs before
+  # the static libraries, can be linked otherwise. A DLL of the same name
+  # that the gem carries is its own.
+  def test_gccs_cxx_runtime_is_refused_with_the_way_that_ships_the_gem
+    TestReaders.need(self, :pe)
+    needs = { "lib/native.so" => Binaries.pe(needed: %w[libstdc++-6.dll libwinpthread-1.dll KERNEL32.dll]) }
+    linkage = Fledge::Linkage.new(os: "windows", readers: TestReaders.all)
+    need = "census 1.0.0's lib/native.so needs libstdc++-6.dll and libwinpthread-1.dll, of GCC's C++ runtime, which MSYS2 has and neither " \
+      "Windows nor Fledge's runtime does, so the app could not load them on another computer. "
+
+    assert_equal [
+"#{need}The gem arrived compiled: have fledge build compile it from its source, which links GCC's runtime into it, with " \
+  "force_ruby_platform: true on its line in the Gemfile.",
+], linkage.problems("census 1.0.0", needs)
+    assert_equal [
+"#{need}fledge build puts GCC's static libraries in the folder where a build that mkmf writes looks first, " \
+  "RbConfig::CONFIG[\"libdir\"], and this gem's build doesn't look there: have its link search that folder, or link GCC's runtime " \
+  "statically.",
+], linkage.problems("census 1.0.0", needs, compiled: true)
+    carried = %w[libstdc++-6.dll libwinpthread-1.dll].to_h { |name| ["lib/#{name}", Binaries.pe(needed: %w[KERNEL32.dll])] }
+    assert_empty linkage.problems("census 1.0.0", needs.merge(carried))
+  end
+
   # An Android app's native library may need the NDK's public libraries
   # for the API level the runtime is built for, Fledge's
   # libfledgeruby.so, and the libraries the app carries beside it; a

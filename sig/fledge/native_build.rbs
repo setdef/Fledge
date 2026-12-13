@@ -2,6 +2,7 @@ module Fledge
   class NativeBuild
     SCRUBBED: Regexp
     MSYS2: String
+    GCC_RUNTIME: String
     SCRIPT: String
     STUBS: String
     LOGS: Array[String]

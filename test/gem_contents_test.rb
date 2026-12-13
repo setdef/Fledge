@@ -18,6 +18,7 @@ class GemContentsTest < Minitest::Test
     Fledge::MacSigning::ENTITLEMENTS,
     Fledge::MobileProject::TEMPLATES,
     Fledge::NativeBuild::MSYS2,
+    Fledge::NativeBuild::GCC_RUNTIME,
   ].freeze
 
   def tracked(*paths)
@@ -65,6 +66,7 @@ class GemContentsTest < Minitest::Test
       %(lib/fledge/linkage.rb: WINDOWS_DLLS = File.join(File.dirname(__FILE__), "linkage", "windows.yml")),
       %(lib/fledge/mac_signing.rb: ENTITLEMENTS = File.join(File.dirname(__FILE__), "templates", "macos", "entitlements.plist")),
       %(lib/fledge/mobile_project.rb: TEMPLATES = File.join(File.dirname(__FILE__), "templates")),
+      %(lib/fledge/native_build.rb: GCC_RUNTIME = File.join(File.dirname(__FILE__), "native_build", "gcc_runtime.rb")),
       %(lib/fledge/native_build.rb: MSYS2 = File.join(File.dirname(__FILE__), "native_build", "msys2.rb")),
     ], readers.sort
   end

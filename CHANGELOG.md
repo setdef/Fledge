@@ -12,13 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- On x64 Windows, the class `AbstractMethodError` ([225a6e747a](https://github.com/ruby/ruby/commit/225a6e747a)), which v0.23.0's ruby lacked, so a program that uses it doesn't raise a `NameError`.
+- On x64 Windows, a [copyleft runtime](docs/reference/fledge-kdl.md#copyleft-runtimes), on Outfit's opt-in ruby, for a project that sets `copyleft-runtime #true` in `windows`. It contains the same components as the default runtime.
+
 ### Changed
 
 - On Windows, the DLLs that gems' extensions import, such as `libz-1.dll` and those `visual-c-runtime local` copies, are in the app's `ruby\bin`, beside Ruby's DLL, in place of `ruby\bin\ruby_builtin_dlls`.
+- **Breaking:** an app built for x64 Windows contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Its CA certificates are the Common CA Database's, under CDLA-Permissive-2.0, in place of curl's extract of Mozilla's, under MPL-2.0. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby.
 
 ### Fixed
 
 - `fledge build` takes every run path (RUNPATH, RPATH, `LC_RPATH`) that isn't relative to the file out of the compiled files of a desktop app's gems, whoever compiled them, and out of the libraries a macOS app carries; `@executable_path` goes too. On macOS, a gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. See [Run paths](docs/how-to/native-gems.md#run-paths).
+
+### Security
+
+- On x64 Windows, verifying a server's hostname fails, as it should, when the certificate's `subjectAltName` is malformed, where v0.23.0's ruby raised an OpenSSL error or a `NoMethodError` ([4c71d35b13](https://github.com/ruby/ruby/commit/4c71d35b13)).
 
 ### Removed
 

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "fileutils"
+require_relative "outfit_archive"
 require_relative "unix"
 
 class RuntimeBuilder
@@ -10,37 +10,14 @@ class RuntimeBuilder
   # loads the ruby's shared libruby when it starts
   # (runtime/launcher/loaded_ruby.c); Fledge's bin/ruby in place of
   # Outfit's, linked against that libruby; and Fledge's RubyGems
-  # defaults. Outfit's notices and SBOM move to
-  # LicenseAudit::OutfitRuby::FOLDER, and no other file of Outfit's
-  # changes: the license audit leaves those files to Outfit's
-  # (LicenseAudit::OutfitRuby), so the build strips, prunes, and
-  # relocates none of them. A subclass links the two programs for its
-  # system, in #link_programs.
+  # defaults. No other file of Outfit's changes (OutfitArchive), so the
+  # build strips, prunes, and relocates none of them. A subclass links
+  # the two programs for its system, in #link_programs.
   class Outfit < Unix
     def build(stage)
-      unpack(stage)
+      OutfitArchive.new(@builder).unpack(stage)
       @prefix = stage
       link_programs(stage, libruby_name(stage))
-    end
-
-    # Unpacks the ruby of Outfit's that this runtime takes into +stage+,
-    # moves its notices and SBOM to where Fledge's notices name them, and
-    # adds Fledge's RubyGems defaults.
-    private def unpack(stage)
-      archive = @builder.fetch_pin(@builder.outfit_pin)
-      FileUtils.mkdir_p(stage)
-      # tar reads the archive from its own folder, as Parity#unpack_reference
-      # does, since the GNU tar on Windows' PATH reads C: in an archive's
-      # path as the name of a remote host.
-      @builder.run("tar", "-xzf", File.basename(archive), "-C", File.expand_path(stage), "--strip-components=1", "--no-same-owner",
-        chdir: File.dirname(archive))
-      moved = File.join(@build_dir, "outfit-notices")
-      FileUtils.rm_rf(moved)
-      FileUtils.mkdir_p(@build_dir)
-      FileUtils.mv(File.join(stage, "notices"), moved)
-      FileUtils.mkdir_p(File.join(stage, File.dirname(LicenseAudit::OutfitRuby::FOLDER)))
-      FileUtils.mv(moved, File.join(stage, LicenseAudit::OutfitRuby::FOLDER))
-      @builder.install_rubygems_defaults(File.join(stage, "lib", "ruby"))
     end
 
     # The name libruby gives itself, which programs that link it need and

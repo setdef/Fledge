@@ -534,9 +534,9 @@ class ParityTest < Minitest::Test
   end
 
   # Where the desktop's Ruby is the one the phone is built from, as on
-  # Windows, the reference is the runtime's, as for a desktop app.
+  # ARM64 Windows, the reference is the runtime's, as for a desktop app.
   def test_the_reference_of_a_phone_on_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
-    platform = Fledge::Platform.find("x64-mingw-ucrt")
+    platform = Fledge::Platform.find("aarch64-mingw-ucrt")
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "root", "bin"))
       File.write(File.join(dir, "root", "bin", platform.executable("ruby")), "")
@@ -566,7 +566,7 @@ class ParityTest < Minitest::Test
   # Where the runtime's Ruby is not Outfit's, the reference is in the
   # copyleft runtime's archive, never the default runtime's.
   def test_the_reference_of_a_copyleft_runtime_is_in_its_archive
-    platform = Fledge::Platform.find("x64-mingw-ucrt")
+    platform = Fledge::Platform.find("aarch64-mingw-ucrt")
     Dir.mktmpdir do |dir|
       %w[default copyleft].each do |kind|
         FileUtils.mkdir_p(File.join(dir, kind, "root", "bin"))

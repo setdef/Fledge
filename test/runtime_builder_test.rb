@@ -55,14 +55,14 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop but Windows takes Outfit's ruby, and Windows builds its
-  # Ruby from source; each pin says so by its build key, so that the
+  # Every desktop but ARM64 Windows takes Outfit's ruby, and ARM64 Windows
+  # builds its Ruby from source; each pin says so by its build key, so that the
   # license audit asks for what that build holds.
   def test_every_platform_names_the_build_of_its_ruby
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
     assert_equal Fledge::Platform.names.sort, pins.keys.sort
-    pins.each { |name, pin| assert_equal({ "build" => name.end_with?("-mingw-ucrt") ? "fledge" : "outfit" }, pin, name) }
+    pins.each { |name, pin| assert_equal({ "build" => (name == "aarch64-mingw-ucrt") ? "fledge" : "outfit" }, pin, name) }
   end
 
   # The libraries the Rubies link statically, and Ruby's source, are
@@ -218,7 +218,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 33, assets.size
+    assert_equal 37, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
@@ -226,22 +226,22 @@ class RuntimeBuilderTest < Minitest::Test
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-linux-lgpl-sources.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
-    %w[x86_64-linux aarch64-linux].each do |name|
+    %w[x86_64-linux aarch64-linux x64-mingw-ucrt].each do |name|
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft.tar.gz"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft-lgpl-sources.tar.gz"
     end
-    refute_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-copyleft.tar.gz"
+    refute_includes assets, "fledge-runtime-1.2.3-aarch64-mingw-ucrt-copyleft.tar.gz"
   end
 
-  # ADR 111's copyleft runtime of each glibc Linux platform is published
-  # beside its default runtime. Windows' is not: its build compiles Ruby
-  # again, which CI may not do for a runtime whose Ruby is the default's
-  # (#270).
-  def test_a_release_publishes_a_glibc_linux_platforms_copyleft_runtime_beside_its_default
-    linux = RuntimeBuilder.released("aarch64-linux")
-
-    assert_equal [["aarch64-linux", false], ["aarch64-linux", true]], linux.map { |each| [each.platform.name, each.copyleft?] }
-    %w[x64-mingw-ucrt arm64-darwin ios].each do |name|
+  # ADR 111's copyleft runtime of each Linux and Windows platform that
+  # takes Outfit's rubies is published beside its default runtime. ARM64
+  # Windows' is not: its build compiles Ruby again, which CI may not do for
+  # a runtime whose Ruby is the default's (#270).
+  def test_a_release_publishes_the_copyleft_runtime_of_a_platform_on_outfits_rubies_beside_its_default
+    %w[x86_64-linux aarch64-linux x64-mingw-ucrt].each do |name|
+      assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
+    end
+    %w[aarch64-mingw-ucrt arm64-darwin ios].each do |name|
       assert_equal [[name, false]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
     end
   end
@@ -804,14 +804,28 @@ class RuntimeBuilderTest < Minitest::Test
     commands.find { |command| command.include?("-Wl,-pie") }.each_cons(2).select { |flag, _| flag == "-framework" }.map(&:last)
   end
 
-  # A Windows runtime builds only on Windows of its own architecture,
-  # where MSYS2's compilers run.
+  # A Windows runtime whose Ruby MSYS2's compilers build from source builds
+  # only on Windows of its own architecture, where they run, and one on
+  # Outfit's ruby on any computer that llvm-mingw has a release for.
   def test_a_windows_runtime_builds_where_its_ruby_can_be_made
     linux = Fledge::Platform.find("x86_64-linux")
+    arm = Fledge::Platform.find("aarch64-mingw-ucrt")
 
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: Fledge::Platform.find(name), host: linux).call }
-      assert_equal "#{name} runtimes build on #{name} only; this is x86_64-linux", error.message
+    error = assert_raises(RuntimeError) { RuntimeBuilder.new(platform: arm, host: linux).call }
+    assert_equal "aarch64-mingw-ucrt runtimes build on aarch64-mingw-ucrt only; this is x86_64-linux", error.message
+    assert_equal Fledge::Platform.names.sort, builder("x64-mingw-ucrt").hosts.sort
+  end
+
+  # A ruby of Outfit's comes with its description, which stays as Outfit's
+  # SBOM lists it: Outfit's Windows rubies write it with CRLF.
+  def test_a_description_the_ruby_came_with_is_kept
+    Dir.mktmpdir do |stage|
+      file = File.join(stage, Fledge::RuntimeContents::DESCRIPTION)
+      File.binwrite(file, "ruby 4.1.0dev (2026-12-12 master 8e92f5f0cb)\r\n")
+
+      RuntimeBuilder::RubyDescription.write(stage)
+
+      assert_equal "ruby 4.1.0dev (2026-12-12 master 8e92f5f0cb)\r\n", File.binread(file)
     end
   end
 

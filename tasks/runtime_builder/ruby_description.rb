@@ -35,9 +35,11 @@ class RuntimeBuilder
     LITERAL = /(ruby \d+\.\d+\.\d+\S* \(\d{4}-\d\d-\d\d[^)\0]*\)) \[[^\]\0]+\]/n
 
     # Writes the description of the Ruby in the runtime folder +stage+
-    # into its Fledge::RuntimeContents::DESCRIPTION.
+    # into its Fledge::RuntimeContents::DESCRIPTION, unless the ruby came
+    # with one, as Outfit's does, which stays as Outfit's SBOM lists it.
     def self.write(stage)
-      File.write(File.join(stage, Fledge::RuntimeContents::DESCRIPTION), "#{read(stage)}\n")
+      file = File.join(stage, Fledge::RuntimeContents::DESCRIPTION)
+      File.write(file, "#{read(stage)}\n") unless File.file?(file)
     end
 
     # The description of the Ruby in the runtime folder +stage+, such as

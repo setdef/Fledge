@@ -23,25 +23,15 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "android"], build_command("android")
   end
 
-  # Windows runtimes are built on Windows, so the proof on a Mac takes a
-  # runtime already built.
-  def test_a_runtime_built_elsewhere_is_named_by_its_folder
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      error = assert_raises(RuntimeProof::Failed) { build_command(name) }
-
-      assert_includes error.message, "FLEDGE_RUNTIME_DIR", name
-    end
-  end
-
-  # A Windows runtime builds on a Windows computer of its own platform,
-  # where the proof runs its apps, and nowhere else.
-  def test_a_windows_runtime_builds_on_its_own_windows
+  # The proof of a Windows runtime runs its apps, so it runs on a Windows
+  # computer of the runtime's own platform, and nowhere else.
+  def test_a_windows_runtime_is_proven_on_its_own_windows
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
       windows = Fledge::Platform.find(name)
 
       assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", name], RuntimeProof.build_command(windows, host: windows)
       error = assert_raises(RuntimeProof::Failed) { RuntimeProof.build_command(windows, host: MAC) }
-      assert_includes error.message, "builds on #{name}"
+      assert_includes error.message, "it builds one on #{name} only, and this is arm64-darwin"
     end
   end
 

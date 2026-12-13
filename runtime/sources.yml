@@ -6,23 +6,23 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# Every target's Ruby but the desktop ones' on macOS and glibc Linux is
-# Fledge's build of one release of Ruby 4.1: its newest preview or
+# Every target's Ruby but the desktop ones' on macOS, glibc Linux, and x64
+# Windows is Fledge's build of one release of Ruby 4.1: its newest preview or
 # release candidate until Ruby 4.1.0, and then that release and each
 # patch of it. ruby, musl-ruby, mobile, and ruby-build pin it alike, and
 # the pin watch moves them together (runtime/upstreams.yml, ruby).
 #
-# Windows: Fledge's own build of Ruby (build: fledge), from
+# ARM64 Windows: Fledge's own build of Ruby (build: fledge), from
 # ruby-build's Ruby pin and musl-ruby's libraries, which the runtime's
 # own build compiles from the msys2 pins below
-# (RuntimeBuilder::WindowsRuby), on a Windows computer of the runtime's
-# architecture: in MSYS2's UCRT64 environment on x64, and its CLANGARM64
-# environment on ARM64.
+# (RuntimeBuilder::WindowsRuby), on an ARM64 Windows computer, in MSYS2's
+# CLANGARM64 environment.
 #
-# macOS and glibc Linux: Outfit's ruby (build: outfit; ADR 110), from
-# the release in the outfit pin below, which the runtime takes whole,
-# Outfit's default ruby in the default runtime and, on Linux, its opt-in
-# ruby in the copyleft runtime (RuntimeBuilder::Outfit).
+# macOS, glibc Linux, and x64 Windows: Outfit's ruby (build: outfit; ADR
+# 110), from the release in the outfit pin below, which the runtime takes
+# whole, Outfit's default ruby in the default runtime and, on Linux and
+# Windows, its opt-in ruby in the copyleft runtime
+# (RuntimeBuilder::OutfitArchive).
 # Outfit's macOS ruby declares macOS 26.0 in its files,
 # Fledge::Platform::MACOS_MINIMUM, which the build sets for the launcher
 # and bin/ruby. Its Ruby is the revision of
@@ -44,7 +44,7 @@ ruby:
     aarch64-linux:
       build: outfit
     x64-mingw-ucrt:
-      build: fledge
+      build: outfit
     aarch64-mingw-ucrt:
       build: fledge
 
@@ -107,6 +107,25 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.arm64_linux_optin.spdx.json
           sha256: 964660caf09daee2589619c12900eff38accef407df691939d1141063ae510bb
+    x64-mingw-ucrt:
+      default:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows.tar.gz
+        sha256: 86436e28c9946be150a01e6c19e868edd1ca61b5c7730ddf355d607a6831d308
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows.notices.txt
+          sha256: 62503a04effca13c2e38df180eba9d0670edc570f7a10ac48fab8962cf32ecb0
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows.spdx.json
+          sha256: abfe3172866701632c6dd4135db50156de2f3ac2e1e0421a261b9fdc77f8b55c
+      optin:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows_optin.tar.gz
+        sha256: 3a4781125c6f733558cae2cfa272171c2032aa4a001601fc457a9e963a1fb2aa
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows_optin.notices.txt
+          sha256: 62503a04effca13c2e38df180eba9d0670edc570f7a10ac48fab8962cf32ecb0
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.x86_64_windows_optin.spdx.json
+          sha256: 30407f0dbbead56f2d3dbe4111629e1c72b911ca0b1b1184ec804ed0d393a7fc
 
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
@@ -120,9 +139,8 @@ outfit:
 # everything else here, which MSYS2's rolling gcc on a Windows runner
 # could not be. The SHA-256s are those GitHub records for each asset; the
 # Windows launcher spike verified the x86_64-linux one. A Windows runtime
-# builds on Windows itself, where MSYS2 compiles Ruby (msys2, below), and
-# compiles its launchers with llvm-mingw's build for Windows of the same
-# release, x64 or ARM64.
+# on Outfit's ruby builds on each of these hosts, and one whose Ruby MSYS2
+# compiles (msys2, below) on Windows itself.
 llvm-mingw:
   version: "20261202"
   hosts:

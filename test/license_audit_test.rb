@@ -24,12 +24,12 @@ class LicenseAuditTest < Minitest::Test
   ZLIB = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("musl-ruby", "zlib", "version")
   ARCH = "lib/ruby/4.1.0+5/x86_64-linux"
 
-  # runtime/sources.yml, but for the Ruby pins of the platforms that take
-  # Outfit's ruby (every desktop platform but Windows), which name Fledge's build, as the trees here are shaped: those of a ruby Outfit
+  # runtime/sources.yml, but for the Ruby pins of the desktop platforms, which
+  # name Fledge's build, as the trees here are shaped: those of a ruby Outfit
   # built are test/license_audit_outfit_test.rb's.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("license-audit-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
+    Fledge::Platform.names.each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 
@@ -182,7 +182,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, File.dirname(dll)))
     File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: "GNU MP: Cannot allocate memory"))
     %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-      refused = LicenseAudit.new(platform:, tree:, fledge: "0.0.0", readers: TestReaders.all).call.violations.map(&:path)
+      refused = LicenseAudit.new(platform:, sources: FLEDGE_BUILT, tree:, fledge: "0.0.0", readers: TestReaders.all).call.violations.map(&:path)
 
       assert_includes refused, dll, platform
     end
@@ -200,7 +200,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, "ruby/bin"))
     File.binwrite(File.join(tree, "ruby/bin/libz-1.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("zlib-msys2-dll")))
     File.binwrite(File.join(tree, "ruby/bin/libffi-8.dll"), Binaries.pe(needed: %w[KERNEL32.dll], payload: LicenseEvidence.of("libffi-msys2-dll")))
-    audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge: "0.0.0", readers: TestReaders.all)
+    audit_run = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: FLEDGE_BUILT, tree:, fledge: "0.0.0", readers: TestReaders.all)
     notices = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map)
     text = notices.text
 
@@ -270,7 +270,7 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.mkdir_p(File.join(tree, File.dirname(cert)))
     File.write(File.join(tree, cert), "## Bundle of CA Root Certificates\n")
 
-    report = LicenseAudit.new(platform: "x64-mingw-ucrt", tree:, fledge: "0.0.0", readers: TestReaders.all).call
+    report = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: FLEDGE_BUILT, tree:, fledge: "0.0.0", readers: TestReaders.all).call
 
     assert_includes rules(report), ["stale", cert]
   ensure

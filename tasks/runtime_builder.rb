@@ -26,9 +26,9 @@ require_relative "../lib/fledge/version"
 # a ruby Outfit built (Outfit), the launcher loads that ruby's shared
 # libruby when it starts, and bin/ruby links it. Either way, each builds
 # on its own platform's runner. On Windows, a runtime is the launcher,
-# compiled with llvm-mingw, beside Ruby in ruby\, which MSYS2 builds
-# from source on Windows, with the notices. Then fledge build, on any
-# computer, copies apps into the results.
+# compiled with llvm-mingw, beside Ruby in ruby\, with the notices: a
+# ruby Outfit built, which any computer llvm-mingw runs on can make a
+# runtime of, or one MSYS2 builds from source on Windows.
 #
 # Before it archives a runtime, the builder audits it (LicenseAudit,
 # against runtime/licenses.yml) and refuses to archive one that breaks
@@ -124,16 +124,16 @@ class RuntimeBuilder
   end
 
   # A builder of each runtime a release publishes for the platform named
-  # +name+: its default runtime, and on glibc Linux its copyleft runtime
-  # too, which travels in the same artifact of a CI run, since the two
-  # have the same inputs. Only a glibc Linux build unpacks the Ruby an
-  # earlier build kept (BuiltRuby); a Windows build compiles its Ruby
-  # each time, and CI compiles no platform's Ruby twice for two runtimes
-  # whose Rubies are the same (#270).
+  # +name+: its default runtime, and on a platform of COPYLEFT_SYSTEMS that
+  # takes Outfit's rubies its copyleft runtime too, which travels in the
+  # same artifact of a CI run, since one file pins the inputs of both. A
+  # Windows platform whose Ruby Fledge builds has none, since its build
+  # would compile that Ruby twice (#270).
   def self.released(name)
     platform = platform(name)
-    copyleft = platform.is_a?(Fledge::Platform) && platform.os == "linux"
-    [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
+    default = new(platform:)
+    copyleft = platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os) && default.outfit_pin
+    [default, *(new(platform:, copyleft: true) if copyleft)]
   end
 
   # Whether this builder builds its platform's copyleft runtime.
@@ -507,6 +507,7 @@ require_relative "runtime_builder/unix"
 require_relative "runtime_builder/darwin_programs"
 require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/libxcrypt"
+require_relative "runtime_builder/outfit_archive"
 require_relative "runtime_builder/outfit"
 require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/outfit_darwin"

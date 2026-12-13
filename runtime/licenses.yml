@@ -272,6 +272,7 @@ components:
     download: https://github.com/msys2/MINGW-packages/tree/master/mingw-w64-gcc
     ships: compiled into the DLLs and extensions in ruby/, which MSYS2's GCC built
     platforms: [x64-mingw-ucrt]
+    ruby_build: fledge
     # Not ruby.exe and rubyw.exe, which a runtime compiles with llvm-mingw.
     embedded:
       - files: ["{prefix}bin/*.dll", "{prefix}lib/ruby/**/*.{dll,so}"]
@@ -803,20 +804,20 @@ components:
   # compiles: the launcher's rb_main and the runtime's bin/ruby, both
   # adapted from Ruby's main.c (runtime/launcher/unix.c, ruby_main.c).
   - id: ruby-main
-    name: Ruby's main.c, adapted in the launcher and bin/ruby
+    name: Ruby's main.c, adapted in the launcher and the runtime's ruby
     version: 4.1.0-preview1
     license: Ruby OR BSD-2-Clause
     kind: program
     supplier: "Organization: Ruby core team"
     download: https://github.com/ruby/ruby/blob/2d08b5f42f2cbed4a4e6ecf8d62987a4f21f98c1/main.c
     notice: ruby
-    ships: bin/ruby, Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
+    ships: bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt]
     ruby_build: outfit
-    files: [bin/ruby]
-    binaries: [bin/ruby]
+    files: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
+    binaries: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
     embedded:
-      - files: [launcher]
+      - files: [launcher, launcher.exe, launcherw.exe]
 
   # The release of Ruby 4.1 that Fledge builds, everywhere
   # (runtime/sources.yml, musl-ruby). Its evidence is the short revision

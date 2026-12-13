@@ -156,11 +156,10 @@ class RuntimeProof
     name = platform.name
     if name == "android" then [RbConfig.ruby, "tasks/runtime_builder.rb", name]
     elsif platform.is_a?(Fledge::Platform) && platform.windows?
-      hosts = RuntimeBuilder.new(platform:, host:).hosts
-      return [RbConfig.ruby, "tasks/runtime_builder.rb", name] if host.name == name && hosts.include?(name)
+      return [RbConfig.ruby, "tasks/runtime_builder.rb", name] if host.name == name
 
-      raise Failed, "the runtime proof needs a runtime for #{name}, which does not build here: " \
-        "it builds on #{hosts.join(', ')} (ruby tasks/runtime_builder.rb #{name}); build it there and name its folder in FLEDGE_RUNTIME_DIR"
+      raise Failed, "the runtime proof needs a runtime for #{name}, and runs apps built on it, so it builds one on #{name} only, " \
+        "and this is #{host}; run it there, or name the folder of a runtime in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.os == "linux"
       ["bash", ".github/scripts/glibc-runtime.sh", name]
     elsif platform.is_a?(Fledge::Platform)

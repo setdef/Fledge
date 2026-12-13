@@ -123,7 +123,7 @@ class LicenseAuditOutfitTest < Minitest::Test
     rows = [
       "Fledge launcher and RubyGems defaults",
       "GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc)",
-      "Ruby's main.c, adapted in the launcher and bin/ruby",
+      "Ruby's main.c, adapted in the launcher and the runtime's ruby",
     ]
     assert_equal rows, section.scan(/^\| ([^|]+?) \| \S/).flatten - ["Component"]
     assert_includes section, "is [Outfit](https://github.com/outfit-rb)'s"

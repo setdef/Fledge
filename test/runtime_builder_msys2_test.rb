@@ -148,16 +148,6 @@ class RuntimeBuilderMsys2Test < Minitest::Test
     end
   end
 
-  # A Windows runtime builds on Windows of its own architecture, where
-  # MSYS2's compilers run.
-  def test_a_windows_runtime_builds_on_windows_itself
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      builder = RuntimeBuilder.new(platform: Fledge::Platform.find(name))
-
-      assert_equal [name], RuntimeBuilder::Windows.new(builder:, build_dir: "/work").hosts
-    end
-  end
-
   # Windows' Ruby is a DLL, which builds a Ruby of its own to run the
   # build, and keeps Windows' own extensions.
   def test_a_windows_ruby_is_configured_as_ruby_configures_mingw

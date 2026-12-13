@@ -7,15 +7,19 @@
 
 require "digest"
 require "fileutils"
+require_relative "outfit_archive"
 require_relative "recipe"
 require_relative "../../lib/fledge/binary"
 
 class RuntimeBuilder
-  # Windows: Fledge's own build of Ruby (WindowsRuby), which builds on
-  # Windows of the runtime's own architecture, where MSYS2's compilers
-  # run, and whose tree goes into ruby\ with its shape unchanged and
-  # Fledge's RubyGems defaults added, and the launcher compiled beside it
-  # with llvm-mingw. The
+  # Windows: the ruby Outfit built (OutfitArchive), or where the
+  # platform's Ruby pin says build: fledge, Fledge's own build of Ruby
+  # (WindowsRuby), in ruby\, with Fledge's RubyGems defaults added, and
+  # the launcher compiled beside it with llvm-mingw. A runtime on Outfit's
+  # ruby builds on any computer llvm-mingw has a release for, since
+  # nothing of its build runs on Windows alone; Fledge's build of Ruby
+  # runs MSYS2's compilers, so it needs Windows of the runtime's own
+  # architecture. The
   # launcher loads Ruby's DLL when it runs (runtime/launcher/windows.c),
   # so it needs Ruby's headers to build, and nothing to link. Ruby's own
   # ruby.exe and rubyw.exe are Fledge's, compiled with the same llvm-mingw
@@ -36,22 +40,34 @@ class RuntimeBuilder
     IMPORTS = /\A(?:KERNEL32\.dll|api-ms-win-crt-[a-z0-9-]+\.dll)\z/i
     WINDOWED_IMPORTS = /\AUSER32\.dll\z/i
 
+    # The folder of the runtime that holds its ruby.
+    RUBY = "ruby/"
+
+    def hosts
+      @builder.outfit_pin ? @builder.sources.fetch("llvm-mingw").fetch("hosts").keys : super
+    end
+
     def build(stage)
       @toolchain = unpack_toolchain
-      @built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
-      tree = @built.tree
-      compile(tree, File.join(stage, "launcher.exe"))
-      ruby = File.join(stage, "ruby")
-      FileUtils.cp_r(tree, ruby)
-      FileUtils.chmod_R("u+w", ruby)
-      Pruning.prune_windows(ruby, @built.bundled_gems)
-      @built.add_dlls(ruby)
-      @built.add_gem_libraries(ruby)
-      compile_ruby(tree, File.join(ruby, "bin"))
-      @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
+      ruby = File.join(stage, RUBY)
+      @builder.outfit_pin ? OutfitArchive.new(@builder).unpack(stage, folder: RUBY) : build_ruby(ruby)
+      compile(ruby, File.join(stage, "launcher.exe"))
+      compile_ruby(ruby, File.join(ruby, "bin"))
       copy_nsis(File.join(stage, "tools", "nsis"))
       copy_rcedit(File.join(stage, "tools", "rcedit.exe"))
       copy_readobj(File.join(stage, "tools", "llvm-readobj.exe"))
+    end
+
+    # Builds Ruby from its source (WindowsRuby) into +ruby+.
+    private def build_ruby(ruby)
+      built = WindowsRuby.new(builder: @builder, build_dir: @build_dir, readers:)
+      FileUtils.mkdir_p(File.dirname(ruby))
+      FileUtils.cp_r(built.tree, ruby)
+      FileUtils.chmod_R("u+w", ruby)
+      Pruning.prune_windows(ruby, built.bundled_gems)
+      built.add_dlls(ruby)
+      built.add_gem_libraries(ruby)
+      @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
     end
 
     def hardening_kind

@@ -28,7 +28,7 @@ class LicensingPageTest < Minitest::Test
   end
 
   def windows(text)
-    section(text, LicensingPage::TITLES.fetch("x64-mingw-ucrt"))
+    section(text, LicensingPage::TITLES.fetch("aarch64-mingw-ucrt"))
   end
 
   # The page from the map as the block changes it, in a file of its own.
@@ -76,10 +76,10 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_a_component_the_runtime_lacks_has_no_row_and_one_newly_mapped_has_one
-    lacking = windows(page(change("x64-mingw-ucrt", absent: [*findings.fetch("x64-mingw-ucrt").absent, "zlib-windows"])).text)
+    lacking = windows(page(change("aarch64-mingw-ucrt", absent: [*findings.fetch("aarch64-mingw-ucrt").absent, "zlib-windows"])).text)
     mapped = windows(with_map do |map|
       sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-      zlib = LicenseAudit.entries(map, sources, "x64-mingw-ucrt").find { |entry| entry.fetch("id") == "zlib-windows" }
+      zlib = LicenseAudit.entries(map, sources, "aarch64-mingw-ucrt").find { |entry| entry.fetch("id") == "zlib-windows" }
       map.fetch("components") << Marshal.load(Marshal.dump(zlib)).merge("id" => "zlib-new", "name" => "zlib, newly mapped")
     end)
 

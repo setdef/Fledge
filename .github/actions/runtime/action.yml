@@ -3,8 +3,8 @@
 # have not changed since (tasks/ci_plan.rb), the one the run that built
 # them uploaded, which is downloaded into tmp/runtime first. Either way
 # the run's other legs, its tests, and the release's files take it from
-# this run. A runtime built here is recorded as passed. A glibc
-# Linux platform's copyleft runtime (ADR 111) travels in the same artifact,
+# this run. A runtime built here is recorded as passed. A
+# platform's copyleft runtime (ADR 111) travels in the same artifact,
 # built and taken with its default runtime (RuntimeBuilder.released).
 
 name: Give the run a runtime

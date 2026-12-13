@@ -51,15 +51,16 @@ class WorkflowParityTest < Minitest::Test
     script = steps.find { |step| step["name"].to_s.start_with?("Build the ${{ matrix.platform }} runtime") }.fetch("run")
     patterns = script.scan(/^\s*(\S+)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).filter_map { |pattern, body| pattern if body.include?("copyleft") }
     built = legs.select { |leg| patterns.any? { |pattern| File.fnmatch(pattern, leg.fetch("platform")) } }
-    linux = legs.select { |leg| copyleft_step.fetch("if").start_with?("matrix.system == 'Linux' &&") && leg.fetch("system") == "Linux" }
+    chosen = copyleft_step.fetch("if")[/\A\((.+?)\) && /, 1].split(" || ").map { |term| term.match(/\Amatrix\.(\w+) == '([^']+)'\z/).captures }
+    checked = legs.select { |leg| chosen.any? { |key, value| leg.fetch(key) == value } }
 
-    assert_equal %w[x86_64-linux aarch64-linux], built.map { |leg| leg.fetch("platform") }
-    assert_equal built, linux
+    assert_equal %w[x86_64-linux aarch64-linux x64-mingw-ucrt], built.map { |leg| leg.fetch("platform") }
+    assert_equal built, checked
   end
 
-  # Whenever the default runtime's run happens on a Linux leg, so does the
-  # copyleft runtime's, with the same runtimes to run on.
-  def test_the_copyleft_runtimes_run_happens_whenever_the_default_runtimes_does_on_linux
+  # Whenever the default runtime's run happens on one of those legs, so
+  # does the copyleft runtime's, with the same runtimes to run on.
+  def test_the_copyleft_runtimes_run_happens_whenever_the_default_runtimes_does
     outputs = default_step.fetch("if").scan(/steps\.plan\.outputs\[format\('[a-z]+-\{0\}', matrix\.platform\)\] == 'true'/)
 
     assert_equal 2, outputs.size

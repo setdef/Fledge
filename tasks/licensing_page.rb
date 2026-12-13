@@ -279,7 +279,7 @@ class LicensingPage
 
       **Keep the notices.** The permissive licenses below ask that copies of the software keep their copyright notices and license texts: MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software"; BSD-2-Clause and BSD-3-Clause ask that a redistribution in binary form "reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution"; Apache-2.0, section 4, asks for a copy of the license and the attribution notices; Ruby is under Ruby's license or, at your choice, BSD-2-Clause. Fledge puts all of them in the app's `notices/NOTICES.txt`; ship the app's folder with its `notices/` folder in it.
 
-      **The CA certificates** (`cert.pem`) are under the Mozilla Public License 2.0, whose obligations attach to the file itself. It ships unmodified, in its source form, which MPL-2.0, section 3.1, asks be distributed under the MPL with word of how to get a copy of it; `notices/NOTICES.txt` holds that copy, and the file's own notices stay intact (section 3.4).
+      #{certificates}
 
       **A windowed app's installers** hold the app, its `notices/` with them, and on Windows and Linux more of the runtime's components, which its section lists as shipping in `tools/`: a Windows app's setup program is made of NSIS's stub and plug-ins (the zlib license, which asks nothing of a binary) and compressed with NSIS's LZMA module, which is under the Common Public License 1.0: its section 3 asks that a program distributed in object code say that its source is available and how to get it, and Fledge does both, putting NSIS's source in the app's `notices/sources/nsis/`, which the setup program installs with the app, publishing it in `fledge-runtime-VERSION-x64-mingw-ucrt-lgpl-sources.tar.gz` beside each Windows runtime, and saying so in the app's `notices/NOTICES.txt`; and a Linux app's AppImage begins with AppImage's runtime (MIT), which Fledge builds from AppImage's source, with libfuse (LGPL-2.1, as [below](#libraries-under-the-lgpl) says), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause), zlib, mimalloc, and musl (MIT) linked in. A macOS app's disk image holds nothing but the app. Each installer's notices are the app's `notices/`, which it holds: `NOTICES.txt`, and on Linux and Windows the sources in `notices/sources/`.
 
@@ -349,11 +349,43 @@ class LicensingPage
     SECTION
   end
 
+  # Whether +platform+'s ruby is Outfit's (ADR 110).
+  private def outfit?(platform)
+    @sources.dig("ruby", "platforms", platform, "build") == "outfit"
+  end
+
+  # Whether a desktop's ruby is Outfit's.
+  private def outfit_rubies?
+    Fledge::Platform.names.any? { |platform| outfit?(platform) }
+  end
+
+  # The paragraph about the CA certificates. A ruby of Outfit's comes
+  # with the Common CA Database's roots under CDLA-Permissive-2.0, as
+  # Outfit's SBOM lists them, and a runtime of Fledge's own build carries
+  # Mozilla's bundle as curl publishes it, under the MPL-2.0.
+  private def certificates
+    mpl = "the Mozilla Public License 2.0, whose obligations attach to the file itself."
+    return "**The CA certificates** (`cert.pem`) are under #{mpl} #{mpl_obligations('It')}" unless outfit_rubies?
+
+    "**The CA certificates** (`cert.pem`) ship as files, and a desktop's and a phone's are under different licenses. A desktop runtime's " \
+      "come inside Outfit's ruby, as the Common CA Database's root certificates that Mozilla trusts for TLS, under CDLA-Permissive-2.0, " \
+      "whose section 2.1 asks that whoever shares the certificates make the text of the agreement available with them; " \
+      "`notices/outfit/NOTICES.txt` holds that text. A phone runtime's are Mozilla's, as curl publishes them, under #{mpl} " \
+      "#{mpl_obligations('That file')}"
+  end
+
+  # What the MPL-2.0 asks of the CA bundle, in a sentence that starts
+  # with +subject+.
+  private def mpl_obligations(subject)
+    "#{subject} ships unmodified, in its source form, which MPL-2.0, section 3.1, asks be distributed under the MPL with word of how to " \
+      "get a copy of it; `notices/NOTICES.txt` holds that copy, and the file's own notices stay intact (section 3.4)."
+  end
+
   # Where the platform's ruby is Outfit's (ADR 110), what of the section
   # is Outfit's to say: Outfit's license audit lists that ruby's
   # components, and the table lists what Fledge adds to it.
   private def outfit(platform)
-    return "" unless @sources.dig("ruby", "platforms", platform, "build") == "outfit"
+    return "" unless outfit?(platform)
 
     "The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains " \
       "in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.\n\n"
@@ -394,7 +426,7 @@ class LicensingPage
   # the runtime holds them.
   private def outfit_libraries(platform)
     none = { "default" => [], "optin" => [] }
-    return none unless @sources.dig("ruby", "platforms", platform, "build") == "outfit"
+    return none unless outfit?(platform)
 
     @map.fetch("outfit_lgpl", {}).fetch(platform, none).transform_values do |entries|
       entries.map do |entry|

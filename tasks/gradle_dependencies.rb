@@ -61,6 +61,13 @@ class GradleDependencies
     systemProp.org.gradle.internal.repository.initial.backoff=10000
   PROPERTIES
 
+  # The template's build script that lists the libraries the app takes
+  # from its +libs+ folder, in <tt>implementation files(...)</tt>.
+  LIBRARY_SCRIPT = "fledge.gradle"
+
+  # The Android manifest that an AAR holds at its top.
+  MANIFEST = "AndroidManifest.xml"
+
   # The values for the template's marks: any, since resolving the
   # dependencies reads none of them.
   MARKS = {
@@ -127,6 +134,7 @@ class GradleDependencies
       wrapper = File.join(app, Gem.win_platform? ? "gradlew.bat" : "gradlew")
       write ? start_metadata(app) : GradleDependencies.verify(app, sources: @sources, metadata: @metadata)
       attempts(tries) { build_aar(env, wrapper, work, app, flags) }
+      place_stand_ins(env, work, app)
       attempts(tries) { gradle(env, wrapper, "--project-dir", app, *flags, *APP_TASKS) }
       FileUtils.cp(File.join(app, VERIFICATION), @metadata) if write
       keep(home, store)
@@ -142,7 +150,37 @@ class GradleDependencies
     FileUtils.cp(@metadata, File.join(app, VERIFICATION))
   end
 
-  # The template with fixed marks, with an empty AAR as the runtime.
+  # An AAR for each library in +libs+ that the template lists and the build
+  # of the AAR project didn't make, such as Outfit's Ruby, which a runtime
+  # brings: Gradle fails the app's build at once on a listed file it
+  # lacks, whatever the file holds. The dependencies are the same whichever
+  # native libraries the AAR holds, so a stand-in holds only a manifest, as
+  # Outfit's AAR does besides its native libraries, packed by the JDK's
+  # +jar+, which Gradle needs to run.
+  private def place_stand_ins(env, work, app)
+    libs = File.join(app, "libs")
+    listed_libraries(app).reject { |name| File.exist?(File.join(libs, name)) }.each do |name|
+      folder = File.join(work, "stand-in-#{name}")
+      FileUtils.mkdir_p(folder)
+      package = "org.example.seed.#{name.delete_suffix('.aar').downcase.delete('^a-z0-9')}"
+      File.write(File.join(folder, MANIFEST), %(<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="#{package}" />\n))
+      raise "jar failed to pack #{name}" unless @runner.call(env, GradleDependencies.jar, "--create", "--no-manifest", "--file", File.join(libs, name), "-C", folder, MANIFEST)
+    end
+  end
+
+  # The JDK's +jar+, where Gradle finds its +java+: in the folder +env+'s
+  # JAVA_HOME names, or else on the PATH.
+  def self.jar(env = ENV)
+    home = env.fetch("JAVA_HOME", nil)
+    home ? File.join(home, "bin", "jar") : "jar"
+  end
+
+  # The names of the AARs that the template's script takes from +libs+.
+  private def listed_libraries(app)
+    File.read(File.join(app, LIBRARY_SCRIPT)).scan(/implementation files\(([^)]*)\)/).flatten.flat_map { |files| files.scan(%r{'libs/([^']+\.aar)'}) }.flatten
+  end
+
+  # The template with fixed marks.
   private def render_template(into)
     FileUtils.cp_r(@template, into)
     marks = MARKS.merge("AGP" => YAML.safe_load_file(@sources).dig("mobile", "agp"))

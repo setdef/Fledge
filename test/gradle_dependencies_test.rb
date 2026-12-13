@@ -17,6 +17,11 @@ class GradleDependenciesTest < Minitest::Test
     assert_empty GradleDependencies.offline_arguments({})
   end
 
+  def test_jar_is_the_one_in_the_jdk_that_java_home_names_or_else_on_the_path
+    assert_equal File.join("/jdk", "bin", "jar"), GradleDependencies.jar({ "JAVA_HOME" => "/jdk" })
+    assert_equal "jar", GradleDependencies.jar({})
+  end
+
   def test_the_metadata_goes_into_a_project_whose_plugin_is_the_pinned_one
     in_tmp do |dir|
       project = write_project(dir, "app", AGP)
@@ -73,6 +78,48 @@ class GradleDependenciesTest < Minitest::Test
       assert_includes app[:settings], "version '#{AGP}'"
       assert_equal "<metadata/>", app[:started_with]
       assert app[:aar], "the AAR project's AAR is the app's runtime"
+    end
+  end
+
+  def test_the_seeder_gives_the_app_every_library_its_template_lists
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls).seed(File.join(dir, "store"))
+
+      assert_equal %w[FledgeRuby.aar OutfittedRuby.aar], calls.last[:libs]
+    end
+  end
+
+  def test_the_seeder_gives_the_app_every_library_the_real_template_lists
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls, template: GradleDependencies::APP_TEMPLATE).seed(File.join(dir, "store"))
+
+      listed = File.read(File.join(GradleDependencies::APP_TEMPLATE, "fledge.gradle")).scan(%r{'libs/([^']+\.aar)'}).flatten.uniq.sort
+      refute_empty listed
+      assert_equal listed, calls.last[:libs]
+    end
+  end
+
+  def test_a_library_the_aar_project_builds_is_not_replaced_by_a_stand_in
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls).seed(File.join(dir, "store"))
+
+      assert_equal "aar", calls.last[:library_bytes]
+    end
+  end
+
+  def test_a_stand_in_is_packed_by_the_jdks_jar_from_a_manifest_that_names_a_package_of_its_own
+    in_tmp do |dir|
+      jars = []
+      seeder(dir, [], jars:).seed(File.join(dir, "store"))
+
+      assert_equal 1, jars.size
+      command, manifest = jars.first
+      assert_equal %w[--create --no-manifest --file], command.first(3)
+      assert_equal "AndroidManifest.xml", command.last
+      assert_includes manifest, 'package="org.example.seed.outfittedruby"'
     end
   end
 
@@ -165,17 +212,14 @@ class GradleDependenciesTest < Minitest::Test
   # records each build, makes what Gradle would (the AAR, a dependency
   # cache, a distribution, and, when asked to write, the metadata), and
   # fails when +fail_when+ says so.
-  private def seeder(dir, calls, out: StringIO.new, fail_when: -> (_) { false }, on_run: -> (_) {}, write: false)
-    template = File.join(dir, "template")
-    FileUtils.mkdir_p(template)
-    File.write(File.join(template, "settings.gradle"), "plugins { id 'com.android.application' version '@@AGP@@' }\nrootProject.name = '@@PROJECT_NAME@@'\n")
-    File.write(File.join(template, "gradlew"), "")
-    File.binwrite(File.join(template, "wrapper.jar"), "@@AGP@@")
+  private def seeder(dir, calls, out: StringIO.new, fail_when: -> (_) { false }, on_run: -> (_) {}, write: false, template: fake_template(dir), jars: [])
     runner = lambda do |env, wrapper, *command|
+      next pack(command, jars) if File.basename(wrapper) == "jar"
+
       call = record(env, wrapper, command, metadata(dir))
       calls << call
       on_run.call(env)
-      next false if fail_when.call(call)
+      next false if fail_when.call(call) || lacks_a_listed_library?(call)
 
       produce(env, command, call, dir, write)
       true
@@ -183,12 +227,46 @@ class GradleDependenciesTest < Minitest::Test
     GradleDependencies.new(runner:, out:, sources: sources(dir), metadata: metadata(dir), aar_project: File.join(dir, "aar"), template:)
   end
 
+  # What the JDK's jar does with the arguments the seeder gives it: makes
+  # the file, and keeps the command and the manifest it was given.
+  private def pack(command, jars)
+    folder = command[command.index("-C") + 1]
+    FileUtils.touch(command[command.index("--file") + 1])
+    jars << [command, File.read(File.join(folder, command.last))]
+    true
+  end
+
+  # A template whose build script lists two libraries, as the real one does.
+  private def fake_template(dir)
+    File.join(dir, "template").tap do |template|
+      FileUtils.mkdir_p(template)
+      File.write(File.join(template, "settings.gradle"), "plugins { id 'com.android.application' version '@@AGP@@' }\nrootProject.name = '@@PROJECT_NAME@@'\n")
+      File.write(File.join(template, "fledge.gradle"), "dependencies {\n    implementation files('libs/FledgeRuby.aar', 'libs/OutfittedRuby.aar')\n}\n")
+      File.write(File.join(template, "gradlew"), "")
+      File.binwrite(File.join(template, "wrapper.jar"), "@@AGP@@")
+    end
+  end
+
+  # What Gradle does with the app's build: it stops at once on a library
+  # that the build script lists and the project lacks. The AAR project's
+  # build lists none.
+  private def lacks_a_listed_library?(call)
+    script = File.join(call[:project], "fledge.gradle")
+    return false unless File.exist?(script)
+
+    File.read(script).scan(%r{'libs/([^']+\.aar)'}).flatten.any? { |name| !File.exist?(File.join(call[:project], "libs", name)) }
+  end
+
   private def record(env, wrapper, command, metadata)
     project = command[command.index("--project-dir") + 1]
     tasks = command.grep(/\Aassemble|\Abundle/)
     started = File.read(File.join(project, "gradle", "verification-metadata.xml")) if File.exist?(File.join(project, "gradle", "verification-metadata.xml"))
     settings = File.read(File.join(project, "settings.gradle")) if File.exist?(File.join(project, "settings.gradle"))
-    { env:, wrapper:, command:, project:, tasks:, started_with: started, metadata:, settings:, aar: File.exist?(File.join(project, "libs", "FledgeRuby.aar")) }
+    libs = File.join(project, "libs")
+    library = File.join(libs, "FledgeRuby.aar")
+    call = { env:, wrapper:, command:, project:, tasks:, metadata:, settings: }
+    call.merge(started_with: started, aar: File.exist?(library), libs: (Dir.children(libs).sort if File.directory?(libs)),
+      library_bytes: (File.read(library) if File.exist?(library)))
   end
 
   private def produce(env, command, call, dir, write)

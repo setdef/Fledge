@@ -2,14 +2,7 @@ module Fledge
   class MobileExtensions
     module Rust
       TRIPLES: Hash[String, String]
-      NATIVE_LIBS: String
-      LIBRARY: String
-      MAKEFILE: String
       SHIM: String
-
-      LIBSYSTEM: Array[String]
-
-      def self.link_flags: (String text, dir: String, apple: bool) -> Array[String]
 
       def self.triple: (String name) -> String
 

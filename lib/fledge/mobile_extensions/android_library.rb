@@ -7,8 +7,8 @@ require_relative "../error"
 module Fledge
   class MobileExtensions
     # Links <tt>libfledgeext.so</tt>, the shared library an Android app's
-    # host may load by name, with the NDK's clang, for one ABI. It holds
-    # no code: each extension is a file of its own.
+    # host may load by name, with the NDK's clang, for one ABI. It is
+    # empty, since each extension is a file.
     #
     # Use it through Fledge::MobileExtensions#shared_library.
     #
@@ -26,7 +26,7 @@ module Fledge
     #++
     class AndroidLibrary
       # The one C file the library links, which declares nothing.
-      SOURCE = "/* Written by Fledge: the library a host loads by name, which holds no code. */\n"
+      SOURCE = "/* Written by Fledge: an empty library, which a host may load by name. */\n"
 
       # Creates the linker, which runs its tools with +runner+ (Runner).
       def initialize(runner:)

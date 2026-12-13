@@ -8,27 +8,13 @@ module Fledge
 
     class TargetBuild < Data
       attr_reader target: Target
-      attr_reader archives: Array[String]
-      attr_reader flags: Array[String]
-      attr_reader cxx: bool
       attr_reader libraries: Array[Library]
       attr_reader ffi_libraries: Array[FfiLibrary]
       attr_reader foreign_libraries: Array[ForeignLibrary]
 
-      def self.new: (target: Target, archives: Array[String], flags: Array[String], cxx: bool, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> instance
+      def self.new: (target: Target, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> instance
 
-      def initialize: (target: Target, archives: Array[String], flags: Array[String], cxx: bool, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> void
-    end
-
-    class Report < Data
-      attr_reader feature: String
-      attr_reader init: String
-      attr_reader archive: String
-      attr_reader flags: Array[String]
-      attr_reader cxx: bool
-
-      def self.new: (feature: String, init: String, archive: String, flags: Array[String], cxx: bool) -> instance
-                  | (String feature, String init, String archive, Array[String] flags, bool cxx) -> instance
+      def initialize: (target: Target, libraries: Array[Library], ffi_libraries: Array[FfiLibrary], ?foreign_libraries: Array[ForeignLibrary]) -> void
     end
 
     class Built < Data
@@ -70,23 +56,21 @@ module Fledge
 
     def shared_library: (Built built, TargetBuild build, into: String) -> String
 
-    private def compile_target: (Target target) -> Array[Report | Library | FfiLibrary]
+    private def compile_target: (Target target) -> Array[Library | FfiLibrary]
 
     private def apart: () -> Hash[String, Array[Entry]]
 
     private def same_files: (Array[TargetBuild] builds) -> void
 
-    private def compile: (Target target, locked_gem gem, package package, Array[String] args, Integer first) -> Array[Report | Library | FfiLibrary]
+    private def compile: (Target target, locked_gem gem, package package, Array[String] args) -> Array[Library | FfiLibrary]
 
-    private def rake: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args, Integer number) -> Array[Report | Library | FfiLibrary]
+    private def rake: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args) -> Array[Library | FfiLibrary]
 
     private def in_gem: (String root, String path) -> String
 
     private def extension_api: (Target target) -> String
 
-    private def extconf: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args, Integer number) -> (Report | Library | FfiLibrary)
-
-    private def init?: (Report report) -> bool
+    private def extconf: (Target target, locked_gem gem, package package, String root, String extension, Array[String] args) -> (Library | FfiLibrary)
 
     private def defines?: (String path, String name) -> bool
 

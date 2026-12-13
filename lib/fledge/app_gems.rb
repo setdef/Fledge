@@ -484,8 +484,8 @@ module Fledge
     # marked built, as RubyGems and Bundler mark one they compiled
     # (<tt>gem.build_complete</tt> in its extension folder, for each
     # platform of the phone's Ruby), so that neither ignores the gem for
-    # its extensions not being built: the extension itself is linked into
-    # the app (Fledge::MobileExtensions), not in a file. A path gem is
+    # its extensions not being built: the extension itself is a file of
+    # the app (Fledge::MobileExtensions), not in that folder. A path gem is
     # not marked, as a desktop's is not (#entries_for).
     private def mark_extensions(packages, platform, runtime)
       @extension_packages = packages.select { |_, package| package.extensions? }

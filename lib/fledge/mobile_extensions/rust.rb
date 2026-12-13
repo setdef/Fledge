@@ -15,16 +15,13 @@ module Fledge
     # exports, which come from the phone runtime's <tt>rbconfig.rb</tt>,
     # with the phone's headers (MobileExtensions::SHIM). bindgen reads those
     # headers for the target, given the target's SDK or sysroot here
-    # (BINDGEN_EXTRA_CLANG_ARGS_TARGET, which bindgen documents). Built
-    # as a file, Cargo makes the shared library a desktop's makes, the
-    # crate type the gem's <tt>Cargo.toml</tt> names, which rustc links
-    # with the phone's compiler, Xcode's or the NDK's, since rb-sys names
-    # RbConfig's +CC+ as the linker (<tt>CargoBuilder#linker_args</tt>,
-    # <tt>lib/rb_sys/cargo_builder.rb</tt> at 0.9.130). Linked into the
-    # app, the shim (SHIM) asks Cargo for a static library, as Tauri
-    # builds a Rust library into an iOS app, and asks rustc which native
-    # libraries it needs (<tt>--print native-static-libs</tt>), which the
-    # app links with it. The extension keeps its own <tt>Init_</tt> function, which rb-sys's macro names
+    # (BINDGEN_EXTRA_CLANG_ARGS_TARGET, which bindgen documents). Cargo
+    # makes the shared library a desktop's makes, the crate type the
+    # gem's <tt>Cargo.toml</tt> names, which rustc links with the phone's
+    # compiler, Xcode's or the NDK's, since rb-sys names RbConfig's +CC+
+    # as the linker (<tt>CargoBuilder#linker_args</tt>,
+    # <tt>lib/rb_sys/cargo_builder.rb</tt> at 0.9.130). The extension
+    # keeps its own <tt>Init_</tt> function, which rb-sys's macro names
     # after the extension.
     #
     # Use Rust.environment for the target's variables, Rust.check for its
@@ -52,31 +49,16 @@ module Fledge
         "x86_64-linux-android" => "x86_64-linux-android",
       }.freeze
 
-      # The file the shim has rustc write the native libraries the static
-      # library needs into, in the extension's folder.
-      NATIVE_LIBS = "fledge-native-static-libs.txt"
-
-      # The file make writes the static library's path into, in the
-      # extension's folder (MAKEFILE).
-      LIBRARY = "fledge-rustlib.txt"
-
-      # The Makefile that builds only the static library: rb-sys's own,
-      # with one goal that names its <tt>$(RUSTLIB)</tt>.
-      MAKEFILE = "fledge-rust.mk"
-
       # What the runtime's Ruby loads after MobileExtensions::SHIM for an
       # extension that needs rb_sys: rb-sys's <tt>create_rust_makefile</tt>,
       # which needs RubyGems' builder (so RubyGems, which the shim's Ruby
       # runs without, as an extconf.rb under RubyGems has it), wrapped so
-      # that Cargo makes a static library with the gem's own
-      # Cargo arguments (or the developer's, in RB_SYS_EXTRA_CARGO_ARGS,
-      # which rb-sys's Makefile takes first), rustc writes the native
-      # libraries it needs, and the report names it as Rust. With
-      # +FLEDGE_SHARED+ Cargo makes the shared library instead, linked
-      # against +FLEDGE_LIBRUBYARG+, as SHARED_LINK links an extension mkmf
-      # makes, where rb-sys links one against no Ruby off Windows, and with
-      # +FLEDGE_DLDFLAGS+, the flags of every extension built as a file
-      # for the phone (Targets::DLDFLAGS, Targets::IOS_DLDFLAGS). The library's folder goes in rustc's
+      # that Cargo makes the shared library, linked against
+      # +FLEDGE_LIBRUBYARG+, as SHARED_LINK links an extension mkmf makes,
+      # where rb-sys links one against no Ruby off Windows, and with
+      # +FLEDGE_DLDFLAGS+, the flags of every extension built for the
+      # phone (Targets::DLDFLAGS, Targets::IOS_DLDFLAGS), and the report
+      # names it as Rust. The library's folder goes in rustc's
       # arguments, which rb-sys's Makefile hands to the shell as words, so
       # that a folder with a space in its name stays one; the flags go in
       # rb-sys's extra Rust flags, which its Makefile exports as
@@ -103,17 +85,10 @@ module Fledge
               raise "Fledge compiles a Rust extension for a phone with cargo rustc, and #{target} asks for cargo build" if config.use_cargo_build
 
               link = ->(flags) { flags.shellsplit.flat_map { |flag| ["-C", "link-arg=#{flag}"] } }
-              if ENV.key?("FLEDGE_SHARED")
-                config.extra_rustc_args += link[ENV.fetch("FLEDGE_LIBRUBYARG")]
-                config.extra_rustflags += link[ENV.fetch("FLEDGE_DLDFLAGS", "")]
-              else
-                args = ENV.key?("RB_SYS_EXTRA_CARGO_ARGS") ? ENV.fetch("RB_SYS_EXTRA_CARGO_ARGS").shellsplit : config.extra_cargo_args
-                config.extra_cargo_args = [*args, "--crate-type", "staticlib"]
-                config.extra_rustc_args += ["--print=native-static-libs=#{File.join(Dir.pwd, ENV.fetch('FLEDGE_RUST_NATIVE_LIBS'))}"]
-              end
+              config.extra_rustc_args += link[ENV.fetch("FLEDGE_LIBRUBYARG")]
+              config.extra_rustflags += link[ENV.fetch("FLEDGE_DLDFLAGS", "")]
               config.env = config.env.merge("RBCONFIG_target_os" => ENV.fetch("FLEDGE_RUST_TARGET_OS")) if ENV.key?("FLEDGE_RUST_TARGET_OS")
             end
-            File.write(ENV.fetch("FLEDGE_RUST_MAKEFILE"), "include Makefile\nfledge-rust: $(RUSTLIB)\n\t@echo \"$(RUSTLIB)\" > #{ENV.fetch('FLEDGE_RUST_LIBRARY')}\n")
             reports = File.exist?(ENV.fetch("FLEDGE_REPORT")) ? JSON.parse(File.read(ENV.fetch("FLEDGE_REPORT"))) : []
             reports << { "feature" => target, "rust" => "yes", "dir" => Dir.pwd, "library" => "#{File.basename(target)}.#{RbConfig::CONFIG['DLEXT']}" }
             File.write(ENV.fetch("FLEDGE_REPORT"), JSON.generate(reports))
@@ -121,33 +96,6 @@ module Fledge
           end
         end
       RUBY
-
-      # The libraries rustc names for an Apple target that are libSystem:
-      # Apple's SDKs give libc, libm, and libpthread as libSystem itself,
-      # and clang links libSystem into every iOS program, so naming one
-      # again makes the linker warn of a duplicate library.
-      LIBSYSTEM = %w[-lSystem -lc -lm -lpthread].freeze
-
-      # The linker flags of +text+, the native libraries rustc printed
-      # for a static library (<tt>--print native-static-libs</tt>), as
-      # Linking.link_flags reads them from the folder +dir+, without
-      # LIBSYSTEM's when the target is Apple's (+apple+).
-      #
-      # === Example
-      #
-      #--
-      # SPDX-SnippetBegin
-      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-License-Identifier: MIT-0
-      #++
-      #   Fledge::MobileExtensions::Rust.link_flags("-liconv -lSystem -lc -lm", dir: "/work", apple: true) # => ["-liconv"]
-      #--
-      # SPDX-SnippetEnd
-      #++
-      def self.link_flags(text, dir:, apple:)
-        flags = Linking.link_flags(text, dir:)
-        apple ? flags - LIBSYSTEM : flags
-      end
 
       # Rust's target for the phone's target +name+.
       def self.triple(name)

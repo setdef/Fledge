@@ -155,8 +155,7 @@ module Fledge
     RUBY
 
     # What the runtime's Ruby loads after TOOLS, before mkmf, for an
-    # extension built as a file (+FLEDGE_SHARED+ set): mkmf made to link
-    # the shared object a desktop's makes, its Init function its own,
+    # extension: mkmf made to link the shared object a desktop's makes, its Init function its own,
     # against +FLEDGE_LIBRUBYARG+, which mkmf leaves out of the Makefile
     # for a Ruby with no shared libruby (<tt>init_mkmf</tt>, line 2801
     # at ruby/ruby's tag v4_1_0_preview2), with +FLEDGE_DLDFLAGS+ added
@@ -174,42 +173,33 @@ module Fledge
     # there, where an <tt>extconf.rb</tt> a Rakefile runs reaches them
     # too.
     SHARED_LINK = <<~'RUBY'
-      if ENV.key?("FLEDGE_SHARED")
-        [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each do |config|
-          config["RPATHFLAG"] = ""
-          config["LDSHAREDXX"] = ENV.fetch("FLEDGE_LDSHAREDXX").dup if ENV.key?("FLEDGE_LDSHAREDXX")
-        end
-        module FledgeSharedLink
-          CXX_RUNTIME = /(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/
-          def create_makefile(target, *rest, &block)
-            $LIBRUBYARG = ENV.fetch("FLEDGE_LIBRUBYARG").dup
-            $DLDFLAGS << " #{ENV.fetch('FLEDGE_DLDFLAGS', '')}"
-            if ENV.key?("FLEDGE_LDSHAREDXX") && $libs.match?(CXX_RUNTIME)
-              $libs = $libs.gsub(CXX_RUNTIME, "")
-              CONFIG["LDSHARED"] = CONFIG["LDSHAREDXX"]
-            end
-            super
+      [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each do |config|
+        config["RPATHFLAG"] = ""
+        config["LDSHAREDXX"] = ENV.fetch("FLEDGE_LDSHAREDXX").dup if ENV.key?("FLEDGE_LDSHAREDXX")
+      end
+      module FledgeSharedLink
+        CXX_RUNTIME = /(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/
+        def create_makefile(target, *rest, &block)
+          $LIBRUBYARG = ENV.fetch("FLEDGE_LIBRUBYARG").dup
+          $DLDFLAGS << " #{ENV.fetch('FLEDGE_DLDFLAGS', '')}"
+          if ENV.key?("FLEDGE_LDSHAREDXX") && $libs.match?(CXX_RUNTIME)
+            $libs = $libs.gsub(CXX_RUNTIME, "")
+            CONFIG["LDSHARED"] = CONFIG["LDSHAREDXX"]
           end
+          super
         end
-        module MakeMakefile
-          prepend FledgeSharedLink
-        end
+      end
+      module MakeMakefile
+        prepend FledgeSharedLink
       end
     RUBY
 
     # What the runtime's Ruby loads before an <tt>extconf.rb</tt>: the
-    # phone's tools (TOOLS), and mkmf made to write a static archive
-    # and a report, or, with +FLEDGE_SHARED+ set, the shared object a
-    # desktop's makes (SHARED_LINK, Library). mkmf's own
-    # <tt>$static</tt> is what Ruby's <tt>ext/extmk.rb</tt> sets for an
-    # extension it links in (line 651). The Init function's new name
-    # goes into <tt>$CPPFLAGS</tt>, which mkmf writes into the
-    # Makefile's +CPPFLAGS+ always, not <tt>$defs</tt>, which it leaves
-    # out once an <tt>extconf.rb</tt> has called <tt>create_header</tt>
-    # (<tt>mkmf.rb</tt>, lines 2133 and 2175). Its
-    # <tt>create_makefile</tt> is prepended in front of SHARED_LINK's, so
-    # that +super+ reaches it and then mkmf's: an alias of
-    # <tt>create_makefile</tt> in MakeMakefile would name SHARED_LINK's
+    # phone's tools (TOOLS), mkmf made to link the shared object a
+    # desktop's makes (SHARED_LINK, Library), and a report of where it
+    # ran. Its <tt>create_makefile</tt> is prepended in front of
+    # SHARED_LINK's, so that +super+ reaches it and then mkmf's: an alias
+    # of <tt>create_makefile</tt> in MakeMakefile would name SHARED_LINK's
     # prepended method, whose +super+ then finds none.
     #
     # RubyGems is loaded, once the phone's <tt>rbconfig.rb</tt> is, as on
@@ -223,17 +213,11 @@ module Fledge
       require "rubygems"
       require "json"
       require "mkmf"
-      $static = true unless ENV.key?("FLEDGE_SHARED")
       module FledgeReport
         def create_makefile(target, *rest, &block)
-          shared = ENV.key?("FLEDGE_SHARED")
-          $CPPFLAGS << " -DInit_#{File.basename(target)}=#{ENV.fetch('FLEDGE_INIT')}" unless shared
           result = super
           reports = File.exist?(ENV.fetch("FLEDGE_REPORT")) ? JSON.parse(File.read(ENV.fetch("FLEDGE_REPORT"))) : []
-          reports << {
-            "feature" => target, "archive" => "#{File.basename(target)}.#{CONFIG[shared ? 'DLEXT' : 'LIBEXT']}",
-            "library" => "#{File.basename(target)}.#{CONFIG['DLEXT']}", "libs" => $libs, "dir" => Dir.pwd
-          }
+          reports << { "feature" => target, "library" => "#{File.basename(target)}.#{CONFIG['DLEXT']}", "libs" => $libs, "dir" => Dir.pwd }
           File.write(ENV.fetch("FLEDGE_REPORT"), JSON.generate(reports))
           result
         end
@@ -243,33 +227,18 @@ module Fledge
       end
     RUBY
 
-    # What the extensions of one target came to: the archives mkmf made,
-    # the flags that link them (libraries, frameworks, and paths their
-    # extconf.rb added), whether any is C++, whose runtime the link
-    # must bring, the extensions built as files, the libraries for
-    # Ruby's ffi that Rakefiles built, and the static libraries from
-    # outside the gems that extensions built as files link, made dynamic.
-    class TargetBuild < Data.define(:target, :archives, :flags, :cxx, :libraries, :ffi_libraries, :foreign_libraries)
+    # What the extensions of one target came to: the extensions built as
+    # files, the libraries for Ruby's ffi that Rakefiles built, and the
+    # static libraries from outside the gems that the extensions link,
+    # made dynamic.
+    class TargetBuild < Data.define(:target, :libraries, :ffi_libraries, :foreign_libraries)
       ##
       # :attr_reader: target
       # The Target compiled for.
 
       ##
       # :attr_reader: libraries
-      # The Library of each extension built as a file, which Ruby loads
-      # from it rather than from the app's linked code.
-
-      ##
-      # :attr_reader: archives
-      # The static archive of each extension, in the order of Built#registrations.
-
-      ##
-      # :attr_reader: flags
-      # The linker flags the extensions' extconf.rb files asked for.
-
-      ##
-      # :attr_reader: cxx
-      # Whether any extension has C++ sources.
+      # The Library of each extension, which Ruby loads from its file.
 
       ##
       # :attr_reader: ffi_libraries
@@ -279,38 +248,13 @@ module Fledge
       ##
       # :attr_reader: foreign_libraries
       # The ForeignLibrary of each static library from outside its gem
-      # that an extension built as a file links, which the app links too.
+      # that an extension links, which the app links too.
 
       # Creates it, with no ForeignLibrary unless +foreign_libraries+
       # names some.
       def initialize(foreign_libraries: [], **)
         super
       end
-    end
-
-    # What one extension's build came to: the feature it registers under,
-    # its renamed Init function, its archive, the flags its extconf.rb asked
-    # for, and whether it has C++.
-    class Report < Data.define(:feature, :init, :archive, :flags, :cxx)
-      ##
-      # :attr_reader: feature
-      # The name <tt>require</tt> asks for, such as <tt>"adder/adder"</tt>.
-
-      ##
-      # :attr_reader: init
-      # The extension's Init function as mkmf renamed it.
-
-      ##
-      # :attr_reader: archive
-      # The static archive's path.
-
-      ##
-      # :attr_reader: flags
-      # The linker flags (MobileExtensions.link_flags).
-
-      ##
-      # :attr_reader: cxx
-      # Whether any source is C++.
     end
 
     # What #call returns: what each target compiled to, and the
@@ -477,10 +421,8 @@ module Fledge
       builds = Targets.new(work: @work).call(tree, ndk).to_h do |target|
         built = compile_target(target)
         libraries = built.grep(Library) # : Array[Library]
-        linked = built.grep(Report) # : Array[Report]
         ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
-        build = Linking.target_build(target, linked, libraries:, ffi_libraries:)
-        [target.name, build.with(foreign_libraries: extconf_build.foreign_libraries(target))]
+        [target.name, TargetBuild.new(target:, libraries:, ffi_libraries:, foreign_libraries: extconf_build.foreign_libraries(target))]
       end
       same_files(builds.values)
       left = @left.values.flat_map { |each| LeftFiles.common(each.values) }
@@ -501,18 +443,13 @@ module Fledge
       AndroidLibrary.new(runner: @runner).call(built, build, into:)
     end
 
-    # Compiles every gem's extensions for +target+, and returns a Report
-    # for each, their Init functions numbered from 0, or a Library for
-    # each built as a file, and an FfiLibrary for each library for
-    # Ruby's ffi a Rakefile built.
+    # Compiles every gem's extensions for +target+, and returns a Library
+    # for each, and an FfiLibrary for each library for Ruby's ffi a
+    # Rakefile built.
     private def compile_target(target)
-      reports = [] # : Array[Report | Library | FfiLibrary]
-      @packages.each do |gem, package|
-        next unless package.extensions?
-
-        reports.concat(compile(target, gem, package, @build_args.fetch(gem.name, []), reports.grep_v(FfiLibrary).size))
+      @packages.flat_map do |gem, package|
+        package.extensions? ? compile(target, gem, package, @build_args.fetch(gem.name, [])) : []
       end
-      reports
     end
 
     # Refuses +builds+ whose targets built different extensions as files.
@@ -524,18 +461,16 @@ module Fledge
     end
 
     # Compiles +package+'s extensions for +target+, in a folder of their
-    # own, and returns a report for each: the archive, its flags, the
-    # feature, and its Init function, numbered from +first+; and each
-    # library for Ruby's ffi a Rakefile built, with the paths where a
-    # desktop has it.
-    private def compile(target, gem, package, args, first)
+    # own, and returns a Library for each, with the paths where a desktop
+    # has its file; and each library for Ruby's ffi a Rakefile built, with
+    # the paths where a desktop has it.
+    private def compile(target, gem, package, args)
       root = Sources.unpack(package, File.join(@work, target.name, package.spec.full_name))
-      reports = [] # : Array[Report | Library | FfiLibrary]
+      reports = [] # : Array[Library | FfiLibrary]
       package.spec.extensions.each do |extension|
-        number = first + reports.grep_v(FfiLibrary).size
-        next reports.concat(rake(target, gem, package, root, extension, args, number)) if self.class.rake?(extension)
+        next reports.concat(rake(target, gem, package, root, extension, args)) if self.class.rake?(extension)
 
-        reports << extconf(target, gem, package, root, extension, args, number)
+        reports << extconf(target, gem, package, root, extension, args)
       end
       where = package.installed_path(@gem_dir)
       (@left[gem.name] ||= {})[target.name] = LeftFiles.of(package, root).map { |entry| entry.with(path: "#{where}/#{entry.path}") }
@@ -547,8 +482,8 @@ module Fledge
     # desktop has each library for Ruby's ffi, and each Library's: in
     # the gem, where the build left it, since RubyGems copies only what a
     # Rakefile installs.
-    private def rake(target, gem, package, root, extension, args, number)
-      rake_build.call(target, gem, package.spec, root, extension, args, number, shared: true).map do |built|
+    private def rake(target, gem, package, root, extension, args)
+      rake_build.call(target, gem, package.spec, root, extension, args).map do |built|
         case built
         when FfiLibrary then built.with(links: FfiLibrary.links(package, built.file, gem_dir: @gem_dir))
         when Library then built.with(links: FfiLibrary.links(package, in_gem(root, built.path), gem_dir: @gem_dir))
@@ -573,23 +508,18 @@ module Fledge
 
     # Compiles the extension the <tt>extconf.rb</tt> at +extension+, a
     # path in +package+'s gem unpacked at +root+, builds (ExtconfBuild),
-    # with Cargo when the gem depends on rb_sys, as a file, on iOS with
-    # each static library its link takes from outside its gem made
-    # dynamic (ExtconfBuild), since an app's host may call it too, as
-    # sdl_phone's calls SDL3. Returns its Library, with the paths where
-    # a desktop has its file. On iOS, a
-    # library with no Init function is a library for Ruby's ffi, as
-    # sassc's <tt>extconf.rb</tt> builds libsass, and its FfiLibrary is
-    # returned instead (#ffi_library).
-    private def extconf(target, gem, package, root, extension, args, number)
+    # with Cargo when the gem depends on rb_sys, on iOS with each static
+    # library its link takes from outside its gem made dynamic
+    # (ExtconfBuild), since an app's host may call it too, as sdl_phone's
+    # calls SDL3. Returns its Library, with the paths where a desktop has
+    # its file; or, on iOS, a library with no Init function is a library
+    # for Ruby's ffi, as sassc's <tt>extconf.rb</tt> builds libsass, and
+    # its FfiLibrary is returned instead (#built_as_file).
+    private def extconf(target, gem, package, root, extension, args)
       rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
-      apple = target.abi.nil?
       folder = File.dirname(File.join(root, extension))
-      report = extconf_build.call(target, gem, folder, File.basename(extension), args, number, rust:, shared: true, within: (root if apple))
-      return built_as_file(target, package, report) if report.is_a?(Library)
-      return ffi_library(target, package, extconf_build.ffi_library(target, gem, folder)) if !rust && apple && !init?(report)
-
-      report
+      library = extconf_build.call(target, gem, folder, File.basename(extension), args, rust:, within: (root if target.abi.nil?))
+      built_as_file(target, package, library)
     end
 
     # +library+, an extension built as a file for +target+, with the
@@ -606,15 +536,8 @@ module Fledge
         gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(".")))
     end
 
-    # Whether the archive of +report+, an extension compiled for an iOS
-    # slice, defines its renamed Init function, which Ruby calls to load
-    # it: one with none is no extension of Ruby's.
-    private def init?(report)
-      defines?(report.archive, report.init)
-    end
-
-    # Whether +path+, a Mach-O file or archive built for an iOS slice,
-    # defines the global function +name+, as Xcode's nm reads its symbol
+    # Whether +path+, a Mach-O file built for an iOS slice, defines the
+    # global function +name+, as Xcode's nm reads its symbol
     # table. Xcode's nm is LLVM's, which reads an object's names from the
     # LLVM bitcode it carries, where it has some, and stops at bitcode
     # from a newer LLVM than its own, as Rust's standard library can

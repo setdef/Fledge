@@ -31,28 +31,24 @@ class MobileExtensionsTest < Minitest::Test
   def android = Fledge::MobilePlatform.find("android")
 
   # SHIM wraps mkmf's create_makefile over SHARED_LINK's, so an
-  # extconf.rb's create_makefile runs both and mkmf's, whether the
-  # extension links in (its Init function renamed) or is built as a file
-  # (FLEDGE_SHARED), and reports where it ran. This computer's Ruby and
+  # extconf.rb's create_makefile runs both and mkmf's: the extension is
+  # the shared object a desktop's makes, with its Init function's own
+  # name, and the report says where it ran. This computer's Ruby and
   # rbconfig.rb stand in for a phone's: nothing here compiles.
-  def test_the_shim_runs_mkmfs_create_makefile_for_an_extension_linked_in_or_built_as_a_file
+  def test_the_shim_runs_mkmfs_create_makefile_for_a_shared_object_and_reports_where_it_ran
     shim = File.join(@dir, "shim.rb")
     File.write(shim, Fledge::MobileExtensions::SHIM)
-    { "linked" => {}, "file" => { "FLEDGE_SHARED" => "1", "FLEDGE_LIBRUBYARG" => "-lruby", "FLEDGE_DLDFLAGS" => "-Wl,-z,now" } }.each do |name, shared|
-      folder = File.join(@dir, name)
-      FileUtils.mkdir_p(folder)
-      File.write(File.join(folder, "probe.c"), "void Init_probe(void) {}\n")
-      File.write(File.join(folder, "extconf.rb"), "require \"mkmf\"\ncreate_makefile(\"probe/probe\")\n")
-      env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "FLEDGE_INIT" => "Init_fledge_0", "FLEDGE_REPORT" => File.join(folder, "report.json"), **shared }
+    File.write(File.join(@dir, "probe.c"), "void Init_probe(void) {}\n")
+    File.write(File.join(@dir, "extconf.rb"), "require \"mkmf\"\ncreate_makefile(\"probe/probe\")\n")
+    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "FLEDGE_REPORT" => File.join(@dir, "report.json"), "FLEDGE_LIBRUBYARG" => "-lruby", "FLEDGE_DLDFLAGS" => "-Wl,-z,now" }
 
-      output, status = Open3.capture2e(env, RbConfig.ruby, "--disable-gems", "-r", shim, "extconf.rb", chdir: folder)
+    output, status = Open3.capture2e(env, RbConfig.ruby, "--disable-gems", "-r", shim, "extconf.rb", chdir: @dir)
 
-      assert status.success?, "#{name}: #{output}"
-      assert_equal ["probe/probe"], JSON.parse(File.read(File.join(folder, "report.json"))).map { |report| report.fetch("feature") }
-      makefile = File.read(File.join(folder, "Makefile"))
-      assert_equal shared.empty?, makefile.include?("-DInit_probe=Init_fledge_0"), "#{name}: the Init function's name"
-      assert_equal !shared.empty?, makefile.include?("-Wl,-z,now"), "#{name}: SHARED_LINK's flags"
-    end
+    assert status.success?, output
+    assert_equal ["probe/probe"], JSON.parse(File.read(File.join(@dir, "report.json"))).map { |report| report.fetch("feature") }
+    makefile = File.read(File.join(@dir, "Makefile"))
+    refute_includes makefile, "-DInit_probe="
+    assert_includes makefile, "-Wl,-z,now"
   end
 
   def test_an_extconf_extension_is_one_fledge_compiles
@@ -98,7 +94,7 @@ class MobileExtensionsTest < Minitest::Test
   end
 
   # An extconf.rb that writes rb-sys's Makefile is compiled for a phone as
-  # any other: Cargo builds a static library (MobileExtensions::Rust).
+  # any other: Cargo builds a shared library (MobileExtensions::Rust).
   def test_a_rust_extension_through_rb_sys_is_one_fledge_compiles
     gem, package = native_gem(name: "oxide", dependencies: { "rb_sys" => ">= 0" })
 
@@ -149,17 +145,6 @@ class MobileExtensionsTest < Minitest::Test
     }, environment)
   end
 
-  # The native libraries rustc names for a static library link with it,
-  # but on iOS those that are libSystem are left out: every iOS program
-  # links libSystem already, and xcodebuild warns of a duplicate library
-  # otherwise, which App Store archiving must not.
-  def test_rusts_native_libraries_link_without_libsystem_on_ios
-    printed = "-liconv -lSystem -lc -lm -lpthread"
-
-    assert_equal ["-liconv"], Fledge::MobileExtensions::Rust.link_flags(printed, dir: @dir, apple: true)
-    assert_equal %w[-ldl -llog -lunwind -lm -lc], Fledge::MobileExtensions::Rust.link_flags("-ldl -llog -lunwind -lm -lc", dir: @dir, apple: false)
-  end
-
   # Without Rust, or without its standard library for the target, the
   # build says which target to add, naming the gem.
   def test_a_missing_rust_says_which_target_to_add
@@ -207,25 +192,6 @@ class MobileExtensionsTest < Minitest::Test
     flags = Fledge::MobileExtensions::Linking.link_flags("-framework UIKit -Wl,-framework,Metal -weak_framework CoreHaptics -framework UIKit", dir: "/work")
 
     assert_equal ["-Wl,-framework,UIKit", "-Wl,-framework,Metal", "-Wl,-weak_framework,CoreHaptics"], flags
-  end
-
-  def report(archive, flags, cxx: false)
-    Fledge::MobileExtensions::Report.new(feature: "x/x", init: "Init_fledge_0", archive:, flags:, cxx:)
-  end
-
-  # A static library an extconf.rb links, such as SDL3's libSDL3.a for one
-  # iOS slice, is linked with that target's archives, never with the
-  # flags every target of the project shares.
-  def test_a_target_links_its_own_static_libraries_with_its_archives
-    target = Fledge::MobileExtensions::Target.new(name: "ios-arm64", root: "/r", arch_dir: "/r/a", libdir: "/r", environment: {}, abi: nil)
-    build = Fledge::MobileExtensions::Linking.target_build(target, [
-      report("/w/x.a", ["/sdl/ios-arm64/lib/libSDL3.a", "-Wl,-framework,UIKit", "-lm"]),
-      report("/w/y.a", ["-Wl,-framework,UIKit", "-lm"], cxx: true),
-    ], libraries: [])
-
-    assert_equal ["/w/x.a", "/sdl/ios-arm64/lib/libSDL3.a", "/w/y.a"], build.archives
-    assert_equal ["-Wl,-framework,UIKit", "-lm"], build.flags
-    assert build.cxx
   end
 
   # A static library an iOS extension's link takes from outside the gem
@@ -560,7 +526,7 @@ class MobileExtensionsTest < Minitest::Test
     build = Fledge::MobileExtensions::ExtconfBuild.new(ruby: "ruby", work: File.join(@dir, "work"), load_path: ["/gems/lib"],
       environment: {}, run: -> (_env, *command, **) { ran = command and raise StopIteration })
     FileUtils.mkdir_p([folder = File.join(@dir, "ext"), File.join(@dir, "work")])
-    assert_raises(StopIteration) { build.call(target, "native 1.0.0", folder, "extconf.rb", [], 0, rust: false) }
+    assert_raises(StopIteration) { build.call(target, "native 1.0.0", folder, "extconf.rb", [], rust: false) }
 
     includes = ran.each_cons(2).select { |flag, _| flag == "-I" }.map(&:last)
     assert_equal "/gems/lib", includes.last
@@ -574,7 +540,7 @@ class MobileExtensionsTest < Minitest::Test
     rake = Fledge::MobileExtensions::RakeBuild.new(ruby: "ruby", work: File.join(@dir, "work"), environment: {},
       run: -> (given, *, **) { env = given and raise StopIteration }, load_path: ["/gems/lib"], built_for: Fledge::MobileExtensions::BuiltFor.new(ndk: nil))
     FileUtils.mkdir_p(root = File.join(@dir, "held"))
-    assert_raises(StopIteration) { rake.call(target, "held 1.0.0", Gem::Specification.new("held", "1.0.0"), root, "Rakefile", [], 0) }
+    assert_raises(StopIteration) { rake.call(target, "held 1.0.0", Gem::Specification.new("held", "1.0.0"), root, "Rakefile", []) }
 
     includes = env.fetch("RUBYOPT").split.grep(/\A-I/).map { |flag| flag.delete_prefix("-I") }
     assert_equal "/gems/lib", includes.last

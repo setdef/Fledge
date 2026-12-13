@@ -48,7 +48,7 @@ module Fledge
 
       # What begins the name of an extension built as a file:
       # <tt>libfledgeext.FEATURE.so</tt>, beside <tt>libfledgeext.so</tt>,
-      # which holds the extensions linked in.
+      # which is empty.
       EXTENSION = "libfledgeext"
 
       # What begins the name of a library for Ruby's ffi:

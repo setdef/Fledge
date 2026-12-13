@@ -20,9 +20,9 @@ module Fledge
 
       def initialize: (ruby: String, work: String, environment: Hash[String, String?], run: _Run, load_path: Array[String], built_for: BuiltFor) -> void
 
-      def call: (Target target, locked_gem gem, Gem::Specification spec, String root, String extension, Array[String] args, Integer first, ?shared: bool) -> Array[Report | Library | FfiLibrary]
+      def call: (Target target, locked_gem gem, Gem::Specification spec, String root, String extension, Array[String] args) -> Array[Library | FfiLibrary]
 
-      private def environment: (Target target, String folder, String report, Integer first, shared: bool) -> Hash[String, String?]
+      private def environment: (Target target, String folder, String report) -> Hash[String, String?]
 
       private def compilers: (Target target, String folder) -> Hash[String, String]
 
@@ -32,7 +32,7 @@ module Fledge
 
       private def advice: (locked_gem gem, Target target) -> String
 
-      private def describe: (Hash[String, String] entry, Hash[String, String?] env, Array[String] places, locked_gem gem, Target target, String what, shared: bool) -> (Report | Library)
+      private def describe: (Hash[String, String] entry, Hash[String, String?] env, Array[String] places, locked_gem gem, Target target) -> Library
 
       private def shared_libraries: (String folder) -> Hash[String, String]
 

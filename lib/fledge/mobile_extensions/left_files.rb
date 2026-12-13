@@ -2,7 +2,6 @@
 
 require_relative "../binary"
 require_relative "../native_build/built_files"
-require_relative "rust"
 
 module Fledge
   class MobileExtensions
@@ -39,8 +38,8 @@ module Fledge
     #++
     module LeftFiles
       # The files Fledge's own build of an extension writes in its folder:
-      # the shim's report (ExtconfBuild) and Rust::SHIM's files.
-      FLEDGES = ["fledge-report.json", Rust::NATIVE_LIBS, Rust::LIBRARY, Rust::MAKEFILE].freeze
+      # the shim's report (ExtconfBuild).
+      FLEDGES = ["fledge-report.json"].freeze
 
       # The formats of compiled code (Fledge::Binary.format_of): objects,
       # libraries, and programs, and the static archives that hold them.

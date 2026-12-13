@@ -83,6 +83,6 @@ class MobileExtensionsLeftFilesTest < Minitest::Test
 
   # Fledge's own report of an extension's build is not the gem's build's.
   def test_the_files_fledges_build_writes_are_not_carried
-    assert_empty carried("ext/tabled/fledge-report.json" => -> (_) { "[]" }, "ext/tabled/fledge-rust.mk" => -> (_) { "include Makefile\n" })
+    assert_empty carried("ext/tabled/fledge-report.json" => -> (_) { "[]" })
   end
 end

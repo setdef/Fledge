@@ -177,7 +177,7 @@ class IOSLibrariesTest < Minitest::Test
       target = Fledge::MobileExtensions::Target.new(name: slice, root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
       [
         slice,
-        Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: extensions, ffi_libraries:,
+        Fledge::MobileExtensions::TargetBuild.new(target:, libraries: extensions, ffi_libraries:,
           foreign_libraries:),
 ]
     end

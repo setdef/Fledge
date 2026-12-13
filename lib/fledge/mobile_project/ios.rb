@@ -128,7 +128,7 @@ module Fledge
 "IDENTIFIER" => identifier,
 "VERSION" => version,
 "APP_ICON" => icon,
-"LDFLAGS" => ["$(inherited)", *extension_flags, *main_thread_flags],
+"LDFLAGS" => ["$(inherited)", *main_thread_flags],
 "RUBY_EMBED" => ruby_extensions.dynamic?,
 }.transform_values { |value| JSON.generate(value) }
         frameworks = @ruby_frameworks || [] # : Array[String]
@@ -166,18 +166,6 @@ module Fledge
       # a 64 MB stack, as test/fixtures/sdl_phone's host asks for it.
       private def main_thread_flags
         ["-Wl,-stack_size,0x4000000"]
-      end
-
-      # The linker flags the extensions' extconf.rb files asked for, and
-      # the C++ runtime for an extension that has C++, for both slices.
-      private def extension_flags
-        built = @built or return []
-        builds = built.targets.values
-        [
-          *builds.flat_map(&:flags),
-          *(builds.any?(&:cxx) ? ["-lc++"] : [] # : Array[String]
-           ),
-].uniq
       end
 
       # Places a framework of each library for Ruby's ffi that a gem's

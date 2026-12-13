@@ -163,7 +163,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = built.targets.to_h do |name, target|
-      assert_equal [], target.archives
       library = target.libraries.fetch(0)
       assert_equal ["adder/adder", ["app/vendor/cache/adder/lib/adder/adder.so"]], [library.feature, library.links]
       dynamic = Open3.capture2(readelf, "-d", "--dyn-syms", "-lW", library.path).first
@@ -289,7 +288,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = built.targets.to_h do |name, target|
-      assert_equal [], target.archives
       libraries = target.libraries.sort_by(&:feature)
       assert_equal [
         ["rakesum/adler/adler_ext", ["app/vendor/cache/rakesum/ext/rakesum/adler/adler_ext.so"]],
@@ -321,7 +319,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     built = compile(runtimes, ios, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) })
 
     platforms = built.targets.to_h do |name, target|
-      assert_equal [], target.archives
       libraries = target.libraries.sort_by(&:feature)
       assert_equal [
         ["rakesum/adler/adler_ext", ["app/vendor/cache/rakesum/ext/rakesum/adler/adler_ext.bundle"]],
@@ -410,12 +407,12 @@ class MobileExtensionsBuildTest < Minitest::Test
       library = target.ffi_libraries.fetch(0)
       header = Open3.capture2("xcrun", "otool", "-hv", library.path).first.lines.last.split
       platform = Open3.capture2("xcrun", "vtool", "-show-build", library.path).first[/platform (\S+)/, 1]
-      [target.archives, library.file, library.links, header[4], platform]
+      [library.file, library.links, header[4], platform]
     end
     links = ["app/vendor/cache/plain/lib/plain/libplain.bundle"]
     assert_equal({
-      "ios-arm64" => [[], "lib/plain/libplain.bundle", links, "DYLIB", "IOS"],
-      "ios-arm64-simulator" => [[], "lib/plain/libplain.bundle", links, "DYLIB", "IOSSIMULATOR"],
+      "ios-arm64" => ["lib/plain/libplain.bundle", links, "DYLIB", "IOS"],
+      "ios-arm64-simulator" => ["lib/plain/libplain.bundle", links, "DYLIB", "IOSSIMULATOR"],
     }, kinds)
   end
 
@@ -633,14 +630,14 @@ class MobileExtensionsBuildTest < Minitest::Test
   RAKEFILE
 
   # A Rakefile that builds nothing, as the mkrf_conf scripts that install
-  # a gem's dependencies leave behind, makes no extension to link.
-  def test_a_rakefile_that_builds_nothing_registers_nothing
+  # a gem's dependencies leave behind, has no extension to ship.
+  def test_a_rakefile_that_builds_nothing_gives_no_extension
     runtimes = real_runtimes("ios")
     gem = rake_gem("quiet", "task :default\n")
 
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
-    assert_equal({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, built.targets.transform_values(&:archives))
+    assert_equal({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, built.targets.transform_values(&:libraries))
   end
 
   # fledge ios project ships native_phone's C and C++ extension as a
@@ -712,7 +709,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
     built.targets.each do |name, target|
-      assert_empty target.archives
       extension = target.libraries.fetch(0).path
       out = target.foreign_libraries.fetch(0)
       assert_equal "libout.a", out.file

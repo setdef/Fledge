@@ -9,8 +9,7 @@ require_relative "ffi_library"
 module Fledge
   class MobileExtensions
     # Runs a gem's Rakefile for one target of a phone, as RubyGems runs it,
-    # and keeps the extensions it builds with mkmf: the shared objects
-    # themselves, or archives to link into the app.
+    # and keeps the shared objects it builds with mkmf.
     #
     # A gem may name a Rakefile (or an <tt>mkrf_conf</tt> script) in its
     # gemspec's +extensions+, and RubyGems then runs Rake there
@@ -26,11 +25,8 @@ module Fledge
     # and cibuildwheel give a Python build the target's sysconfig. Each
     # <tt>create_makefile</tt> the build calls is mkmf's, aimed at the
     # phone as an <tt>extconf.rb</tt> is, with a line in a report (HOOK).
-    # Built as files, it keeps the shared object the build's own +make+
-    # linked, as a desktop's (SHARED_LINK), its Init function its own.
-    # Linked into the app, the Init function is renamed, and once the
-    # build is done, it runs mkmf's <tt>make static</tt> in each folder
-    # the report names. It names each
+    # It keeps the shared object the build's own +make+ linked, as a
+    # desktop's (SHARED_LINK), its Init function its own, and names each
     # extension by its folder's place in the gem's require
     # paths. A Rakefile that builds nothing gives no extension. The gems
     # the gem depends on are on the load path of every Ruby the build
@@ -63,7 +59,7 @@ module Fledge
     #++
     #   build = Fledge::MobileExtensions::RakeBuild.new(ruby:, work:, environment: {}, run: method(:run), load_path: [],
     #     built_for: Fledge::MobileExtensions::BuiltFor.new(ndk: nil))
-    #   build.call(target, gem, spec, root, "ext/digest/Rakefile", [], 0).first.feature
+    #   build.call(target, gem, spec, root, "ext/digest/Rakefile", []).first.feature
     #   # => "digest/crc12_3gpp/crc12_3gpp_ext"
     #--
     # SPDX-SnippetEnd
@@ -86,39 +82,22 @@ module Fledge
       RUBY
 
       # What every Ruby the build starts loads after TOOLS and
-      # SHARED_LINK: mkmf's
-      # <tt>create_makefile</tt>, whenever mkmf is loaded, made to write
-      # the static archive's rule beside the shared library's, which the
-      # Rakefile's own +make+ still builds (mkmf writes the rule when
-      # <tt>$static</tt> is not +nil+, and <tt>false</tt> leaves the shared
-      # link as it is), to rename the extension's Init function, as Ruby's
-      # <tt>ext/extmk.rb</tt> does (through <tt>$CPPFLAGS</tt>, as SHIM
-      # does), unless the extension is built as a file
-      # (+FLEDGE_SHARED+), and to report where it ran. Built as a file,
-      # the shared object links the phone's Ruby (SHARED_LINK). Linked into
-      # an iOS app, the shared link names no Ruby, since mkmf links an
-      # extension of a static Ruby against none, so it looks Ruby's
-      # functions up when loaded (<tt>-undefined dynamic_lookup</tt>, as a
-      # Mac's static Ruby links its extensions); no phone loads it, since
-      # only the static archive goes into the app.
+      # SHARED_LINK: mkmf's <tt>create_makefile</tt>, whenever mkmf is
+      # loaded, made to report where it ran, in the shared object the
+      # Rakefile's own +make+ builds, which links the phone's Ruby
+      # (SHARED_LINK).
       HOOK = <<~'RUBY'
-        module FledgeStaticExtension
+        module FledgeExtensionReport
           def create_makefile(target, *rest, &block)
             require "json"
-            $static = false
-            shared = ENV.key?("FLEDGE_SHARED")
-            $DLDFLAGS << " -undefined dynamic_lookup" if !shared && RbConfig::CONFIG["target_os"].start_with?("darwin")
-            name = File.basename(target)
-            $CPPFLAGS << " -DInit_#{name}=#{ENV.fetch('FLEDGE_INIT_PREFIX')}#{name}" unless shared
             result = super
-            report = { "target" => target, "dir" => Dir.pwd, "libs" => $libs,
-                       "archive" => "#{name}.#{CONFIG['LIBEXT']}", "library" => "#{name}.#{CONFIG['DLEXT']}" }
+            report = { "target" => target, "dir" => Dir.pwd, "libs" => $libs, "library" => "#{File.basename(target)}.#{CONFIG['DLEXT']}" }
             File.open(ENV.fetch("FLEDGE_REPORT"), "a") { |file| file.puts(JSON.generate(report)) }
             result
           end
         end
         module MakeMakefile
-          prepend FledgeStaticExtension
+          prepend FledgeExtensionReport
         end
       RUBY
 
@@ -155,9 +134,9 @@ module Fledge
         exec "$@"
       SH
 
-      # The names of shared libraries: the extensions mkmf built, which
-      # are linked into the app instead, and any other a build leaves,
-      # which is a library for Ruby's ffi (FfiLibrary) or refused.
+      # The names of shared libraries: the extensions mkmf built, and
+      # any other a build leaves, which is a library for Ruby's ffi
+      # (FfiLibrary) or refused.
       SHARED = /\.(?:so|bundle|dylib)(?:\.\d+)*\z/
 
       # The debug symbols Apple's linker writes beside a shared library
@@ -189,10 +168,9 @@ module Fledge
 
       # Runs the Rakefile +extension+, a path in +spec+'s gem, unpacked at
       # +root+, for +target+ with the gem's build options +args+, and
-      # returns a Report for each extension it built with mkmf, its Init
-      # function named <tt>Init_fledge_FIRST_NAME</tt>, or with +shared+
-      # a Library, the shared object the build's own make linked, with no
-      # links yet; and an FfiLibrary,
+      # returns a Library for each extension it built with mkmf, the
+      # shared object the build's own make linked, with no links yet; and
+      # an FfiLibrary,
       # with no links yet, for each other shared library it wrote or
       # changed in the gem, and each the package held built for
       # +target+. Raises Fledge::Error when the build fails, or
@@ -206,19 +184,19 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   build.call(target, gem, spec, root, "ext/digest/Rakefile", [], 0).first.init
-      #   # => "Init_fledge_0_crc12_3gpp_ext"
+      #   build.call(target, gem, spec, root, "ext/digest/Rakefile", []).first.feature
+      #   # => "digest/crc12_3gpp/crc12_3gpp_ext"
       #--
       # SPDX-SnippetEnd
       #++
-      def call(target, gem, spec, root, extension, args, first, shared: false)
+      def call(target, gem, spec, root, extension, args)
         folder = File.join(@work, target.name, "#{spec.full_name}-rake")
         FileUtils.rm_rf(folder)
         FileUtils.mkdir_p(dest = File.join(folder, "install"))
         report = File.join(folder, "extensions.jsonl")
         before = shared_libraries(root)
         what = "building #{gem}'s extension #{extension} for #{target.name}"
-        env = environment(target, folder, report, first, shared:)
+        env = environment(target, folder, report)
         @run.call(env, @ruby, "--disable=rubyopt", write(folder, "build.rb", BUILD), extension, dest, File.join(root, File.dirname(extension)),
           *args, what:, chdir: root)
         lines = File.file?(report) ? File.readlines(report) : [] # : Array[String]
@@ -230,21 +208,18 @@ module Fledge
         end
         places = spec.require_paths.reject { |path| File.absolute_path?(path) }.map { |path| File.join(root, path) }
           .select { |path| File.directory?(path) }.map { |path| File.realpath(path) }
-        [*built.map { |entry| describe(entry, env, places, gem, target, what, shared:) }, *libraries]
+        [*built.map { |entry| describe(entry, env, places, gem, target) }, *libraries]
       end
 
       # The environment of the build for +target+: the phone's
       # rbconfig.rb, the gem's dependencies, the tools in it, and the
       # hook, for every Ruby it starts, and this computer's Ruby for
       # <tt>RbConfig.ruby</tt>; on iOS, its compilers run through DYLIB,
-      # under the environment's names and rbconfig.rb's; with +shared+,
-      # +FLEDGE_SHARED+, so that mkmf links each extension as a file
-      # (SHARED_LINK).
-      private def environment(target, folder, report, first, shared:)
+      # under the environment's names and rbconfig.rb's.
+      private def environment(target, folder, report)
         includes = [MobileExtensions.rbconfig_folder(target, @work), *@load_path].map { |path| "-I#{path}" }.join(" ")
         @environment.merge(target.environment, compilers(target, folder)).merge(
-          "FLEDGE_INIT_PREFIX" => "Init_fledge_#{first}_", "FLEDGE_REPORT" => report, "FLEDGE_RUBY" => @ruby, "RUBY" => @ruby,
-          "FLEDGE_SHARED" => (shared ? "1" : nil),
+          "FLEDGE_REPORT" => report, "FLEDGE_RUBY" => @ruby, "RUBY" => @ruby,
           "RUBYOPT" => "#{includes} -r#{write(folder, 'phone.rb', TOOLS + SHARED_LINK + HOOK)}"
         )
       end
@@ -303,27 +278,20 @@ module Fledge
         "Leave the gem out of the app's #{target.abi ? 'android' : 'ios'} build (gem \"#{gem.name}\", platforms: [...] in the Gemfile)."
       end
 
-      # The Report for one extension the build made with mkmf: its static
-      # archive, made with <tt>make static</tt> in its folder, and its
-      # name, its folder's path in the first of +places+ that holds it,
-      # or else the target create_makefile was given. With +shared+, its
-      # Library instead: the shared object the build's own make linked.
-      private def describe(entry, env, places, gem, target, what, shared:)
+      # The Library for one extension the build made with mkmf: the shared
+      # object its own make linked, and its name, its folder's path in the
+      # first of +places+ that holds it, or else the target create_makefile
+      # was given.
+      private def describe(entry, env, places, gem, target)
         dir = entry.fetch("dir")
-        @run.call(env, "make", "static", what:, chdir: dir) unless shared
-        archive = File.join(dir, entry.fetch(shared ? "library" : "archive"))
-        raise Error, "#{gem}'s extension made no #{File.basename(archive)} for #{target.name}" unless File.file?(archive)
+        library = File.join(dir, entry.fetch("library"))
+        raise Error, "#{gem}'s extension made no #{File.basename(library)} for #{target.name}" unless File.file?(library)
 
         name = File.basename(entry.fetch("target"))
         place = places.find { |path| "#{dir}/".start_with?("#{path}/") }
         feature = place ? File.join(dir.delete_prefix(place).delete_prefix("/"), name).delete_prefix("/") : entry.fetch("target")
         libs = "#{entry.fetch('libs')} #{Linking.local_libs(env, dir)}"
-        return Library.new(gem: gem.name, feature:, path: archive, flags: Linking.link_flags(libs, dir:), links: []) if shared
-
-        Report.new(
-          feature:, init: "#{env.fetch('FLEDGE_INIT_PREFIX')}#{name}", archive:, flags: Linking.link_flags(libs, dir:),
-          cxx: File.read(File.join(dir, "Makefile")).match?(/^ORIG_SRCS = .*\.(?:cc|cpp|cxx|C)(?:\s|$)/) || Linking.cxx_runtime?(libs)
-        )
+        Library.new(gem: gem.name, feature:, path: library, flags: Linking.link_flags(libs, dir:), links: [])
       end
 
       # The shared libraries in +folder+, by their real paths, each with

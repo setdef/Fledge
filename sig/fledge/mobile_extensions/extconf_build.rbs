@@ -1,8 +1,6 @@
 module Fledge
   class MobileExtensions
     class ExtconfBuild
-      RUST_FILES: Hash[String, String]
-
       @ruby: String
       @work: String
       @load_path: Array[String]
@@ -12,23 +10,19 @@ module Fledge
 
       def initialize: (ruby: String, work: String, load_path: Array[String], environment: Hash[String, String?], run: RakeBuild::_Run) -> void
 
-      def call: (Target target, locked_gem gem, String folder, String extconf, Array[String] args, Integer number, rust: bool, ?shared: bool, ?within: String?) -> (Report | Library)
+      def call: (Target target, locked_gem gem, String folder, String extconf, Array[String] args, rust: bool, ?within: String?) -> Library
 
       private def report_path: (String folder) -> String
 
-      private def configure: (Hash[String, String?] env, Target target, String folder, String extconf, Array[String] args, rust: bool, shared: bool, what: String) -> Array[Hash[String, String]]
+      private def configure: (Hash[String, String?] env, Target target, String folder, String extconf, Array[String] args, rust: bool, what: String) -> Array[Hash[String, String]]
 
       def foreign_libraries: (Target target) -> Array[ForeignLibrary]
 
       private def substitutions: (Array[Hash[String, String]] reports, Hash[String, String?] env, Target target, String folder, String? within, locked_gem gem) -> Array[String]
 
-      private def make: (Hash[String, String?] env, Array[Hash[String, String]] reports, String folder, locked_gem gem, Target target, what: String, shared: bool, ?overrides: Array[String]) -> void
+      private def make: (Hash[String, String?] env, Array[Hash[String, String]] reports, String folder, locked_gem gem, Target target, what: String, ?overrides: Array[String]) -> void
 
-      private def describe: (Array[Hash[String, String]] reports, String folder, String init, locked_gem gem, Target target, Hash[String, String?] env, shared: bool) -> (Report | Library)
-
-      private def describe_rust: (Hash[String, String] report, String folder, locked_gem gem, Target target, shared: bool) -> (Report | Library)
-
-      def ffi_library: (Target target, locked_gem gem, String folder) -> FfiLibrary
+      private def describe: (Array[Hash[String, String]] reports, String folder, locked_gem gem, Target target, Hash[String, String?] env) -> Library
 
       private def write: (String name, String text) -> String
     end

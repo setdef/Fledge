@@ -66,8 +66,8 @@ module Fledge
       # <tt>build.gradle</tt> applies, as a host's does.
       SCRIPT = AndroidPackaging::SCRIPT
 
-      # The name of the library a host may load by name, which holds no
-      # code, <tt>libfledgeext.so</tt>.
+      # The name of the empty library a host may load by name,
+      # <tt>libfledgeext.so</tt>.
       EXTENSIONS = "fledgeext"
 
       # What begins the name of each of the runtime's own extensions among
@@ -256,9 +256,9 @@ module Fledge
       # Links <tt>libfledgeext.so</tt> for each ABI, in
       # <tt>src/main/jniLibs/</tt>, where Gradle's plugin packs it into the
       # APK aligned for 16 KB pages, and which the runtime opens before
-      # Ruby boots. It holds no code, since every extension is a file of
-      # its own, and is linked whenever the app has a compiled extension,
-      # since a framework's host may load it by name.
+      # Ruby boots. It is empty, since every extension is a file, and is
+      # linked whenever the app has a compiled extension, since a
+      # framework's host may load it by name.
       #
       # An extension built as a file (MobileExtensions::Library) and a
       # library a Rakefile built for Ruby's ffi
@@ -278,9 +278,7 @@ module Fledge
           into = File.join(project, "src", "main", "jniLibs", build.target.abi.to_s, "lib#{EXTENSIONS}.so")
           compiler.shared_library(built, build, into:)
           abi = build.target.abi.to_s
-          [into, *MobileExtensions::Linking.carry_shared_libraries(build.flags, into: File.dirname(into))].each do |path|
-            @judged << [abi, File.basename(path), "the app", "lib/#{abi}/#{File.basename(path)}"]
-          end
+          @judged << [abi, File.basename(into), "the app", "lib/#{abi}/#{File.basename(into)}"]
         end
         libraries.carry_cxx_runtime(project, ruby_root: ruby_root(project))
       end

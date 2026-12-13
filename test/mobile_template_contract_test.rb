@@ -182,7 +182,7 @@ class MobileTemplateContractTest < Minitest::Test
         File.write(path, "ELF #{feature}")
         Fledge::MobileExtensions::Library.new(gem: "adder", feature:, path:, flags: [], links: ["app/gems/#{feature}.so"])
       end
-      [name, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: files, ffi_libraries: [])]
+      [name, Fledge::MobileExtensions::TargetBuild.new(target:, libraries: files, ffi_libraries: [])]
     end
     Fledge::MobileExtensions::Built.new(targets:, ndk: nil, left: [], apart: {})
   end

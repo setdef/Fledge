@@ -6,20 +6,18 @@ require "shellwords"
 
 module Fledge
   class MobileExtensions
-    # What each target of a phone links of its extensions.
+    # What an extension links.
     #
     # An extconf.rb names what its extension links in mkmf's
     # <tt>$libs</tt> and <tt>$LOCAL_LIBS</tt>: system libraries,
     # frameworks, and libraries of its own or another's, such as SDL3,
-    # built for that one target. A phone's project links them in
-    # different places: an iOS slice's static libraries with that slice's
-    # extensions, the flags every slice shares in the Xcode project, and
-    # an Android ABI's shared libraries in the APK beside
-    # <tt>libfledgeext.so</tt>.
+    # built for that one target. An iOS extension's link takes them from
+    # the slice, and an Android ABI's shared libraries go in the APK
+    # beside the extension's own library.
     #
-    # This module sorts them. Use it to read an extconf.rb's flags, to
-    # gather a target's archives and flags into a TargetBuild, and to
-    # carry the shared libraries an Android extension links.
+    # Use this module to read an extconf.rb's flags, to find the static
+    # libraries an iOS extension links from outside its gem, and to carry
+    # the shared libraries an Android extension links.
     #
     # === Example
     #
@@ -145,38 +143,6 @@ module Fledge
       LOCAL_LIBS_MARK = "FLEDGE_LOCAL_LIBS="
       LOCAL_LIBS_GOAL = "fledge-local-libs"
       private_constant :LOCAL_LIBS_MARK, :LOCAL_LIBS_GOAL
-
-      # What +target+ links of its extensions' +reports+, a TargetBuild: each
-      # extension's archive and then the static libraries its extconf.rb
-      # named, which are that target's alone (an iOS slice's libSDL3.a), as
-      # its archives; and the rest of the flags, which every target may
-      # share, once each; with the extensions built as files, +libraries+,
-      # and the libraries for Ruby's ffi a Rakefile built, +ffi_libraries+
-      # (default: none), which link nothing into the app.
-      #
-      # === Example
-      #
-      #--
-      # SPDX-SnippetBegin
-      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-License-Identifier: MIT-0
-      #++
-      #   build = Fledge::MobileExtensions::Linking.target_build(target, reports, libraries: [])
-      #   build.archives # => ["/work/x/x.a", "/sdl/ios-arm64/lib/libSDL3.a"]
-      #   build.flags # => ["-Wl,-framework,UIKit", "-lm"]
-      #--
-      # SPDX-SnippetEnd
-      #++
-      def self.target_build(target, reports, libraries:, ffi_libraries: [])
-        archives = [] # : Array[String]
-        flags = [] # : Array[String]
-        reports.each do |report|
-          statics, rest = report.flags.partition { |flag| flag.end_with?(".a") }
-          archives.push(report.archive, *statics)
-          flags.concat(rest)
-        end
-        TargetBuild.new(target:, archives: archives.uniq, flags: flags.uniq, cxx: reports.any?(&:cxx), libraries:, ffi_libraries:)
-      end
 
       # The static libraries +flags+ link from outside +within+, the gem's
       # folder the build unpacked: each <tt>.a</tt> named by its path, and

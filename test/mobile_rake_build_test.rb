@@ -53,7 +53,7 @@ class MobileRakeBuildTest < Minitest::Test
     spec = Gem::Specification.new("held", "1.0.0")
     rake = Fledge::MobileExtensions::RakeBuild.new(ruby: "ruby", work: File.join(@dir, "work"), environment: {},
       run: -> (*, **) {}, load_path: [], built_for: BuiltFor.new)
-    rake.call(target, gem, spec, @root, "ext/Rakefile", [], 0)
+    rake.call(target, gem, spec, @root, "ext/Rakefile", [])
   end
 
   # A gem may ship its library for ffi already built for the phone, as

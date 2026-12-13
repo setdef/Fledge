@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # MSpec's configuration for the phones' ruby/spec run
-# (tasks/ruby_spec/phone.rb), which mspec-run loads with -B, in the app
-# and in stock Ruby alike.
+# (tasks/ruby_spec/phone.rb), which mspec-run loads with -B in the app.
 #
 # A phone app runs once per launch and takes no arguments, so a phone
 # runs every directory in one mspec-run, where the desktop runs one
@@ -10,13 +9,12 @@
 # summary formatter prints, the failures and the totals without a dot
 # for each example, and names before each failure's description the
 # directory of the spec file it happened in, as the desktop's
-# comparison names each failure by its run's directory
-# (RubySpec::Results.read), and after the totals lists the examples
-# that ran, as listing_config.rb does on the desktop. It prints the
-# failures and the totals to the console, where a person watching the
-# log sees them, and writes them to a file with the Ruby's description
-# and the listing, which is what the check reads (RubySpec::Phone.report);
-# a phone's log can drop an entry without telling the app.
+# check names each failure by its run's directory
+# (RubySpec::Results.read). It prints the failures and the totals to the
+# console, where a person watching the log sees them, and writes them to
+# a file with the Ruby's description, which is what the check reads
+# (RubySpec::Phone.report); a phone's log can drop an entry without
+# telling the app.
 #
 # iOS lets no app run a program, Ruby least of all, so
 # there MSpec's ruby_exe helper, which starts the Ruby under test, skips
@@ -31,11 +29,8 @@
 # examples, as it would on a desktop.
 
 require "mspec/runner/formatters/summary"
-require_relative "listing_config"
 
 class RubySpecPhoneFormatter < SummaryFormatter
-  include RubySpecListing
-
   # Where the report goes, which main.rb sets in RUBY_SPEC_REPORT (the
   # check reads it from there, RubySpec::Phone.report), read as MSpec
   # starts, before any example changes ENV.
@@ -44,9 +39,9 @@ class RubySpecPhoneFormatter < SummaryFormatter
   # What the formatter prints to: the console, as MSpec's does, and the
   # report file, which holds the same text, so a person watching the log
   # sees the failures and the totals, and the check reads them whole
-  # from the file. The listing, which is tens of thousands of lines, and
-  # the Ruby's description, which MSpec printed before any formatter
-  # ran, go to the file only; the path goes to the console only.
+  # from the file. The Ruby's description, which MSpec printed before any
+  # formatter ran, goes to the file only; the path goes to the console
+  # only.
   class Report
     def initialize(console, path)
       @console = console
@@ -80,7 +75,15 @@ class RubySpecPhoneFormatter < SummaryFormatter
 
   # The folder of ruby/spec, which main.rb made the working folder
   # before mspec-run loaded this file.
-  SPEC = "#{File.realpath(Dir.pwd)}/".freeze
+  SPEC = [Dir.pwd, File.realpath(Dir.pwd)].map { |folder| "#{folder.tr('\\', '/').downcase}/" }.uniq.freeze
+
+  # +path+ from the folder of ruby/spec, however the system names that
+  # folder (the Simulator's /var is /private/var), or +path+ itself.
+  def self.relative(path)
+    path = path.to_s.tr("\\", "/")
+    folder = SPEC.find { |spec| path.downcase.start_with?(spec) }
+    folder ? path.byteslice(folder.bytesize, path.bytesize) : path
+  end
 
   # MSpec's filter of the examples to leave out of the spec files of
   # which only some run (RubySpec::Phone::Exclusion's +keep+, which
@@ -93,7 +96,7 @@ class RubySpecPhoneFormatter < SummaryFormatter
     end
 
     def ===(description)
-      kept = @kept[RubySpecListing.relative(MSpec.file)] or return false
+      kept = @kept[RubySpecPhoneFormatter.relative(MSpec.file)] or return false
       !kept.include?(description)
     end
   end
@@ -134,11 +137,11 @@ class RubySpecPhoneFormatter < SummaryFormatter
   end
 
   def exception(exception)
-    (@directories ||= []) << MSpec.file.to_s.delete_prefix(SPEC).split("/").first
+    (@directories ||= []) << self.class.relative(MSpec.file).split("/").first
     super
   end
 
-  # The totals are printed, and the listing is in the report; the path of
+  # The totals are printed, and the report holds them; the path of
   # the report is the last line the app prints, for the check to read
   # (RubySpec::Phone.report).
   def finish
@@ -158,12 +161,6 @@ class RubySpecPhoneFormatter < SummaryFormatter
     @err.print "\n#{count})\n", *lines[0...-1].map { |line| "#{line}\n" }, "#{lines[-1]} #{outcome}\n"
     @err.print exception.message, "\n"
     @err.print exception.backtrace, "\n"
-  end
-
-  # The listing goes to the report only: a phone's log drops lines when a
-  # process writes tens of thousands at once.
-  private def print_listing(lines)
-    @out.print_to_file(*lines)
   end
 end
 

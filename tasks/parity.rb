@@ -515,8 +515,8 @@ class Parity
 
   # Builds +path+ (default: the probe) with fledge build into the work
   # folder, which must exist, and returns its launcher, the program
-  # +name+. The ruby/spec comparison (tasks/ruby_spec.rb) builds its app
-  # with it too.
+  # +name+. The ruby/spec run (tasks/ruby_spec.rb) builds its app with it
+  # too.
   # The runtime is one this checkout built, which no release lists,
   # so the build is told so (FLEDGE_RUNTIME_DIR_UNCHECKED) and says it
   # is unchecked.
@@ -538,7 +538,7 @@ class Parity
   # Against that reference parity checks what Fledge adds, the launcher
   # and Bundler's setup, and not the Ruby, which is the same on both
   # sides; on Windows it stays so until the reference is ruby-lang.org's
-  # own Windows Ruby. The ruby/spec comparison runs its stock Ruby with it.
+  # own Windows Ruby.
   #
   # Where the runtime's ruby is Outfit's, the reference is Outfit's ruby as
   # its release publishes it, whose bin/ruby is Outfit's, not the

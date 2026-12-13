@@ -160,7 +160,7 @@ class WorkflowLayoutTest < Minitest::Test
     ["Install windowed_app's MSIX packages", "Run the tests"],
     ["Install windowed_app's .deb", "Replace libcrypt in hello"],
     ["Write test/fixtures/mobile_app's Android project", "Build the phone apps whose files changed with fledge ios project"],
-    ["Build the phone apps whose files changed with fledge ios project", "Compare stock Ruby and the app in the iOS Simulator"],
+    ["Build the phone apps whose files changed with fledge ios project", "Run ruby/spec in the app in the iOS Simulator"],
   ].freeze
 
   def test_each_leg_runs_its_checks_in_the_order_of_their_failures_per_minute

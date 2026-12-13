@@ -4,7 +4,6 @@ require "fileutils"
 require_relative "download_cache"
 require_relative "parity"
 require_relative "ruby_spec/results"
-require_relative "ruby_spec/listing"
 require_relative "ruby_spec/specs"
 
 # ruby/spec, run by MSpec in a built app. Every example that runs must
@@ -50,32 +49,7 @@ class RubySpec
   ANDROID = %w[x86_64-linux-android aarch64-linux-android].freeze
   PHONES = ["arm64-ios-simulator", *ANDROID].freeze
 
-  # Whether glibc's time zone data on this computer, which runs stock
-  # Ruby against an Android emulator, has right/UTC, the zone with leap
-  # seconds. Ubuntu ships the right/ zones in tzdata-legacy, apart from
-  # tzdata: CI's ubuntu-24.04 runner has them, and an Ubuntu 26.04
-  # laptop without that package does not.
-  RIGHT_UTC = File.exist?("/usr/share/zoneinfo/right/UTC")
-
-  # Whether this process, and so stock Ruby, has no login UID, which
-  # Linux gives a process no login session started, such as a service's,
-  # and its children inherit. glibc's getlogin names the user of
-  # /proc/self/loginuid when it is set, and only when it is the sentinel
-  # -1 looks at standard input's terminal (sysdeps/unix/sysv/linux/
-  # getlogin_r.c, lines 36 to 62 and 108 to 115 at glibc-2.42), which
-  # stock Ruby's run, its standard input /dev/null, has none of. CI's
-  # runner, a service, has none; a run under a login session, as on a
-  # laptop's job agent with login UID 1002,
-  # has one, and getlogin names its user there.
-  NO_LOGIN_UID = begin
-    File.read("/proc/self/loginuid").strip == "4294967295"
-  rescue SystemCallError
-    true
-  end
-
   JUSTIFIED = [
-    # The phones (RubySpec::Phone), against stock Ruby on the computer
-    # that runs the simulator.
     Justification.new(
       examples: [
         "core: File.setuid? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
@@ -87,7 +61,7 @@ class RubySpec
         "core: File::Stat#sticky? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
         "core: FileTest.sticky? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
       ],
-      side: :app, platforms: %w[arm64-ios-simulator],
+      platforms: %w[arm64-ios-simulator],
       reason: "Each example sets the bit by starting chmod (system \"chmod u+s ...\" or \"chmod +t ...\": " \
         "core/file/setuid_spec.rb, line 29; core/file/sticky_spec.rb, line 29; shared/file/setuid.rb, line 10; " \
         "shared/file/sticky.rb, line 32) and then reads it back, and iOS lets no app start a program: Apple's SDK marks " \
@@ -103,7 +77,7 @@ class RubySpec
         "core: FileTest.grpowned? takes non primary groups into account",
         "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid",
       ],
-      side: :app, platforms: %w[arm64-ios-simulator],
+      platforms: %w[arm64-ios-simulator],
       reason: "In the iOS Simulator an app runs as the Mac's user, 501 on CI's runner, and the Simulator's user " \
         "database has no entry for it: Etc.getpwuid(501) raises \"can't find user for 501\" in the app, where stock " \
         "Ruby on the same Mac finds the user runner (run 43357360436). Process.groups then raises EINVAL, since " \
@@ -117,7 +91,7 @@ class RubySpec
         "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
         "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
       ],
-      side: :app, platforms: %w[arm64-ios-simulator],
+      platforms: %w[arm64-ios-simulator],
       reason: "Each example sets RLIMIT_STACK to the limits Process.getrlimit gave (core/process/setrlimit_spec.rb, " \
         "lines 73 and 153), and Darwin refuses that with EINVAL in a process whose executable asks for its main " \
         "thread's stack with ld's -stack_size, which Fledge's iOS project does for the 64 MB Ruby runs with on the " \
@@ -130,7 +104,7 @@ class RubySpec
       examples: [
         "library: Etc.getlogin returns the name associated with the current login activity",
       ],
-      side: :app, platforms: %w[arm64-ios-simulator],
+      platforms: %w[arm64-ios-simulator],
       reason: "The example's one expectation for a login name compares it with what logname or id -un prints, and an " \
         "iOS app can start neither, so MSpec finds no expectation in it.",
     ),
@@ -139,7 +113,7 @@ class RubySpec
         "library: RbConfig::CONFIG ['AR'] exists and can be executed",
         "library: RbConfig::CONFIG ['STRIP'] exists and can be executed",
       ],
-      side: :app, platforms: ANDROID,
+      platforms: ANDROID,
       reason: "RbConfig names the NDK's archiver and strip the runtime was built with, on the computer that built " \
         "it; a phone has no toolchain, and an app needs one only to compile, which Fledge does on the developer's " \
         "computer.",
@@ -148,7 +122,7 @@ class RubySpec
       examples: [
         "core: Dir.scan handles character devices",
       ],
-      side: :app, platforms: ANDROID,
+      platforms: ANDROID,
       reason: "The example lists /dev, which Android's SELinux policy forbids an app to read (EACCES).",
     ),
     Justification.new(
@@ -156,74 +130,13 @@ class RubySpec
         "core: Process.spawn uses the passed env['PATH'] to search the executable",
         "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang",
       ],
-      side: :app, platforms: ANDROID,
+      platforms: ANDROID,
       reason: "Each example writes a script into a temporary folder and runs it, and Android lets an app run no file " \
         "it writes into its own folders: \"Untrusted apps that target Android 10 cannot invoke execve() directly on " \
         "files within the app's home directory\" (developer.android.com, Android 10 behavior changes), so " \
         "execve fails with EACCES, which Process.spawn raises and Kernel#system answers with nil, where Ruby would " \
         "run the script, or hand one with no shebang to sh. The app's ruby program runs, since the package installer " \
         "extracts it.",
-    ),
-    # Examples that run on one side only (Listing.compare), beyond those
-    # ruby/spec's platform guards leave out.
-    Justification.new(
-      examples: [
-        "core: Dir.scan handles block devices",
-        "core: File.ftype returns 'blockSpecial' when the file is a block",
-        "core: File::Stat#ftype returns 'blockSpecial' when the file is a block",
-      ],
-      side: :stock, platforms: %w[arm64-ios-simulator], outcome: :runs, sometimes: true,
-      reason: "MSpec's with_block_device runs these only where find /dev /devices -type b finds a block device " \
-        "(mspec/guards/block_device.rb, lines 4 to 11 at MSpec 521207f), and iOS lets no app start find: Apple's SDK " \
-        "marks system() prohibited there, \"On iOS, process spawning is unavailable\" (iPhoneOS27.2.sdk, " \
-        "usr/include/_stdlib.h, lines 205 to 208). The guard runs find again at each describe that uses it, and on " \
-        "CI's Mac the find of one of them came back empty while the others found a device (run 45123861976 left " \
-        "out Dir.scan's example in stock Ruby, run 45118577919 ran it, on the same stock Ruby and runner image), so " \
-        "any of the three may be left out of stock Ruby's run, and then neither side runs it.",
-    ),
-    Justification.new(
-      examples: [
-        "core: Dir.scan handles block devices",
-        "core: File.ftype returns 'blockSpecial' when the file is a block",
-        "core: File::Stat#ftype returns 'blockSpecial' when the file is a block",
-      ],
-      side: :stock, platforms: ANDROID, outcome: :runs, sometimes: true,
-      reason: "MSpec's with_block_device runs these only where find /dev /devices -type b finds a block device " \
-        "(mspec/guards/block_device.rb, lines 4 to 11 at MSpec 521207f), and Android's SELinux policy keeps an app " \
-        "from reading /dev, as for Dir.scan's example of character devices, so the app finds none. The guard runs " \
-        "find again at each describe that uses it, so stock Ruby may leave any of the three out, and then neither " \
-        "side runs it.",
-    ),
-    Justification.new(
-      examples: ["core: Time.utc handles real leap seconds in zone 'right/UTC'"],
-      side: :stock, platforms: RIGHT_UTC ? ANDROID : [], outcome: :runs,
-      reason: "ruby/spec runs it only where the zone right/UTC counts a leap second (core/time/utc_spec.rb, lines 88 " \
-        "to 92), and Android's time zone data has no right/ zones: AOSP compiles it with zic from the zones and links " \
-        "of IANA's rearguard.zi alone, without zic's -L leapseconds (system/timezone, update-tzdata.py, lines 54 to 66 " \
-        "and 178 at 0470df3d), so bionic finds no right/UTC and takes UTC, which has no leap seconds. Stock Ruby " \
-        "runs it only where this computer has right/UTC (RIGHT_UTC); where it has not, neither side runs it.",
-    ),
-    Justification.new(
-      examples: [
-        "command_line: Processing RUBYOPT prints the version number for '-v'",
-        "command_line: Processing RUBYOPT ignores whitespace around the option",
-      ],
-      side: :stock, platforms: ANDROID, outcome: :runs,
-      reason: "ruby/spec runs these only where RbConfig::CONFIG['CROSS_COMPILING'] is not \"yes\" " \
-        "(command_line/rubyopt_spec.rb, line 25), and the Android runtime's Ruby is compiled with the NDK on the " \
-        "computer that builds it, a cross build.",
-    ),
-    Justification.new(
-      examples: [
-        "core: File.expand_path when HOME is not set uses the user database when passed '~' if HOME is nil",
-        "core: File.expand_path when HOME is not set uses the user database when passed '~/' if HOME is nil",
-      ],
-      side: :app, platforms: NO_LOGIN_UID ? ANDROID : [], outcome: :runs,
-      reason: "ruby/spec runs these only where Etc.getlogin names a user with USER unset (core/file/expand_path_spec.rb, " \
-        "lines 221 to 233). bionic's getlogin names the user of getuid() (libc/bionic/grp_pwd.cpp, lines 629 to 632 " \
-        "at 731631f), so the app runs them, and they pass. glibc's names the user of the process's login UID, and " \
-        "without one, the user logged in on standard input's terminal, which stock Ruby's run has none of, so stock " \
-        "Ruby runs them only where it has a login UID (NO_LOGIN_UID); there both sides run them.",
     ),
   ].freeze
 

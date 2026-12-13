@@ -5,38 +5,36 @@ require_relative "../gradle_build"
 require_relative "../mobile_parity"
 
 class RubySpec
-  # The ruby/spec comparison on phones: ruby/spec, run by MSpec, in a phone app
-  # built as a developer builds one, with fledge ios project or fledge android project and then
-  # Xcode or Gradle, in the iOS Simulator, on an iPhone and an iPad, and
-  # on an Android emulator, each run launched as the mobile parity check
-  # launches its probe (MobileParity). It is compared with the same
-  # project under ruby main.rb on the stock Ruby of the computer that
-  # runs the simulator, the release the desktop runtime is made from, of
-  # the same version and revision as the phone runtime, which the check
-  # confirms from RUBY_DESCRIPTION.
+  # ruby/spec on phones: ruby/spec, run by MSpec, in a phone app built as a
+  # developer builds one, with fledge ios project or fledge android project
+  # and then Xcode or Gradle, in the iOS Simulator, on an iPhone and an
+  # iPad, and on an Android emulator, each run launched as the mobile
+  # parity check launches its probe (MobileParity). The specs are those of
+  # the source of the Ruby the phone's ruby is built from (Specs), and the
+  # app stops when its Ruby is of another revision (main.rb). No run on a
+  # plain ruby is part of it.
   #
-  # Each side's report is a file that MSpec's formatter writes
-  # (phone_config.rb): RUBY_DESCRIPTION, each failure, the totals, and
-  # the listing of the examples that ran. The app prints the same
-  # failures and totals to its standard output too, so that a person
-  # watching the log sees them, and prints the file's path last. The
-  # check reads the report from the simulator or emulator, and reads
-  # nothing else of the log, whose entries a phone may drop without
+  # The app's report is a file that MSpec's formatter writes
+  # (phone_config.rb): RUBY_DESCRIPTION, each failure, and the totals. The
+  # app prints the same failures and totals to its standard output too, so
+  # that a person watching the log sees them, and prints the file's path
+  # last. The check reads the report from the simulator or emulator, and
+  # reads nothing else of the log, whose entries a phone may drop without
   # telling the app (docs/contributors/design/parity.md, "Traps"), and
-  # whose standard
-  # output and standard error interleave as two threads forward them.
-  # The check fails a run whose log holds no path to a report, whose
-  # report is missing, and whose failures are not as many as its totals
-  # count.
+  # whose standard output and standard error interleave as two threads
+  # forward them. The check fails a run whose log holds no path to a
+  # report, whose report is missing, and whose failures are not as many as
+  # its totals count.
   #
-  # A phone app takes no arguments and runs Ruby once a launch, so the
-  # app runs the desktop's DIRECTORIES in one mspec-run, with the arguments main.rb
-  # reads from arguments.txt, and RubySpecPhoneFormatter names the
-  # directory of each failure. Stock Ruby runs the same main.rb with the
-  # same arguments. What no phone can run is left out of both runs
-  # (EXCLUDED), and every example that fails on one side only must be
-  # justified in RubySpec::JUSTIFIED for the phone's platform, or the
-  # check fails.
+  # A phone app takes no arguments and runs Ruby once a launch, so the app
+  # runs the phone's DIRECTORIES in one mspec-run, with the arguments
+  # main.rb reads from arguments.txt, and RubySpecPhoneFormatter names the
+  # directory of each failure. What no phone can run is left out
+  # (EXCLUDED). An example may fail only where the system forbids an app
+  # what it does, and each such example is listed with its reason in
+  # RubySpec::JUSTIFIED for the phone's platform; any other failure fails
+  # the check, as does a run that loaded fewer spec files than the phone
+  # runs.
   #
   #   ruby tasks/ruby_spec.rb ios RUNTIMES_DIR
   #   ruby tasks/ruby_spec.rb android-build RUNTIMES_DIR
@@ -257,6 +255,20 @@ class RubySpec
       ]
     end
 
+    # How many spec files a run on +phone+ loads, of the project in
+    # +folder+: those of DIRECTORIES less the files EXCLUDED leaves out,
+    # which are whole files or folders but for the files whose examples
+    # run in part (keep), which MSpec loads.
+    def self.held(folder, phone)
+      excluded = EXCLUDED.select { |exclusion| exclusion.applies?(phone) }
+      left_out = excluded.flat_map(&:files) - excluded.flat_map { |exclusion| exclusion.keep.keys }
+      spec = File.join(folder, "spec")
+      files = DIRECTORIES.flat_map { |directory| Dir.glob(File.join(spec, directory, "**", "*_spec.rb")) }
+      files.map { |file| file.delete_prefix("#{spec}/") }.count do |file|
+        left_out.none? { |path| file == path || file.start_with?("#{path}/") }
+      end
+    end
+
     # The Ruby a RUBY_DESCRIPTION names: its version and revision.
     def self.ruby(output)
       output[/^ruby (\S+) \([^)]*?\b(\h{7,})\)/] or raise "the run printed no RUBY_DESCRIPTION:\n#{output[0, 500]}"
@@ -295,28 +307,26 @@ class RubySpec
       @phone = phone
     end
 
-    # In the iOS Simulator: writes the project, runs stock Ruby, builds
-    # the app with fledge ios project and xcodebuild, runs it on a new
-    # iPhone and a new iPad, and returns whether every difference on each
-    # is justified.
+    # In the iOS Simulator: writes the project, builds the app with fledge
+    # ios project and xcodebuild, runs it on a new iPhone and a new iPad,
+    # and returns whether each run passed (Results::Run#problems).
     def ios
       app = prepare
       FileUtils.mkdir_p(File.join(@work, "ios"))
       simulator = MobileParity::IOS.new(runtimes: @runtimes, work: File.join(@work, "ios"), out: @log)
       projects = MobileParity.projects("ios", runtimes: @runtimes, out: File.join(@work, "projects"), apps: [app])
       bundles = projects.to_h { |built, project| [built, simulator.build_app(built, project)] }
-      run_stock
       MobileParity::IOS::FAMILIES.map do |family|
         simulator.on_simulator(family, bundles, timeout: TIMEOUT) do |_, logged, device|
-          compare(logged.output, MobileParity::IOS::TARGET, device)
+          judge(logged.output, MobileParity::IOS::TARGET, device)
         end
       end.all?
     end
 
-    # For an Android emulator, before one runs: writes the project, runs
-    # stock Ruby, and builds the app's debug APK with fledge android
-    # project and the project's Gradle wrapper, keeping stock Ruby's
-    # output and the APK in the output folder for #android.
+    # For an Android emulator, before one runs: writes the project and
+    # builds the app's debug APK with fledge android project and the
+    # project's Gradle wrapper, keeping the APK in the output folder for
+    # #android.
     def android_build
       app = prepare
       project = MobileParity.projects("android", runtimes: @runtimes, out: File.join(@work, "projects"), apps: [app]).fetch(app)
@@ -330,34 +340,31 @@ class RubySpec
 
       apk = Dir.glob(File.join(project, "build", "outputs", "apk", "debug", "*-debug.apk")).first or raise "Gradle built no debug APK"
       FileUtils.cp(apk, apk_path)
-      run_stock
       true
     end
 
     # On the running Android emulator: installs the APK #android_build
-    # built, runs it, and returns whether every difference from stock
-    # Ruby's run is justified.
+    # built, runs it, and returns whether the run passed.
     def android
       emulator = MobileParity::Android.new(work: @work, out: @log)
       system("adb", "logcat", "-G", "16M", exception: true)
       system("adb", "install", "-r", apk_path, exception: true)
-      compare(emulator.launch(app, timeout: TIMEOUT).output, emulator.target, emulator.device) do |path|
+      judge(emulator.launch(app, timeout: TIMEOUT).output, emulator.target, emulator.device) do |path|
         # As the app, whose files the shell may not read; a debug APK
         # lets run-as do that.
         IO.popen(["adb", "exec-out", "run-as", IDENTIFIER, "cat", path], "rb", &:read)
       end
     end
 
-    # The project's two copies, one for stock Ruby and one to build, in
-    # new folders, and the app to build from the second.
+    # The project to build, in a new folder, and its app.
     private def prepare
       FileUtils.rm_rf([@work, @out])
       FileUtils.mkdir_p([@work, @out])
       specs = Specs.for(@phone)
       source = unpack(specs)
       revision = specs.revision_in(source)
-      project(File.join(@work, "reference", "ruby_spec"), source, revision)
-      app(project(File.join(@work, "build", "ruby_spec"), source, revision))
+      folder = project(File.join(@work, "build", "ruby_spec"), source, revision)
+      app(folder)
     end
 
     # The app, from the project in +path+.
@@ -369,70 +376,41 @@ class RubySpec
     # the formatter and arguments.txt beside main.rb.
     private def project(into, source, revision)
       super
-      FileUtils.cp(File.join(__dir__, "listing_config.rb"), into)
       File.write(File.join(into, "fledge.kdl"), "name #{NAME.inspect}\nidentifier #{IDENTIFIER.inspect}\n")
       FileUtils.cp(File.join(__dir__, "phone_config.rb"), into)
       File.write(File.join(into, "arguments.txt"), "#{Phone.arguments(@phone).join("\n")}\n")
       into
     end
 
-    # Runs ruby main.rb from the project's copy for stock Ruby, with the
-    # Ruby the desktop runtime of this computer is made from, as the
-    # desktop's comparison runs it, in its clean environment with the
-    # UTF-8 locale this computer has (MobileParity.reference_locale), as
-    # a phone's app has, and keeps its standard output and its
-    # standard error apart in the output folder.
-    private def run_stock
-      parity = File.join(@work, "parity")
-      FileUtils.mkdir_p(parity)
-      ruby = Parity.for_phone(platform:, work: parity, runtimes: @runtimes, out: @log).unpack_reference
-      project = File.join(@work, "reference", "ruby_spec")
-      env = environment("stock").merge("LANG" => MobileParity.reference_locale(ruby), "RUBY_SPEC_REPORT" => File.join(@out, "stock-report.txt"))
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      pid = Process.spawn(env, ruby, "main.rb", chdir: project, unsetenv_others: true, out: stock_path, err: stock_error_path, in: File::NULL)
-      Process.wait(pid)
-      seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-      @log.puts format("stock %4.0fs  %s", seconds, read(File.binread(stock_path)).totals || "did not finish")
+    # How many spec files the app's run loads, from the project #prepare
+    # wrote, which an earlier process may have written.
+    private def held_files
+      Phone.held(File.join(@work, "build", "ruby_spec"), @phone)
     end
 
-    # Compares the app's run on +device+, of the platform +target+, with
-    # stock Ruby's, from the report each wrote to a file (Phone.report),
-    # as the app's log +entries+ name it, prints and records the
-    # differences, and returns whether every one is justified. The log is
-    # kept beside the report, and is not read for anything else.
-    private def compare(entries, target, device, &app_file)
+    # Judges the app's run on +device+, of the platform +target+, from the
+    # report it wrote to a file (Phone.report), as the app's log +entries+
+    # name it, prints and records what is wrong with it, and returns
+    # whether nothing is. A failure that RubySpec::JUSTIFIED lists for
+    # +target+ is no problem, and an example it lists that did not fail is
+    # one. The log is kept beside the report, and is not read for anything
+    # else.
+    private def judge(entries, target, device, &app_file)
       name = device.gsub(/[^\w.-]+/, "-")
       log = Phone.output(entries)
       File.binwrite(File.join(@out, "#{name}.log"), log)
       output = Phone.report(log, &app_file || -> (path) { File.binread(path) })
       File.binwrite(File.join(@out, "#{name}.out"), output)
-      stock_output = Phone.report(File.binread(stock_path)) { |path| File.binread(path) }
-      unless Phone.ruby(output) == Phone.ruby(stock_output)
-        raise "the app runs Ruby #{Phone.ruby(output)}, but stock Ruby is #{Phone.ruby(stock_output)}"
-      end
-
-      stock = [read(stock_output)]
-      built = [read(output)]
-      differences = Results.compare(stock, built, platform: target, counted: true)
-      title = "ruby/spec on #{target} (#{device}), against stock Ruby #{Phone.ruby(output)} on #{platform}"
+      run = Results.read(nil, output).with(directory: LABEL)
+      excused = run.failures.keys.select { |failure| JUSTIFIED.any? { |justification| justification.explains?(failure, target) } }
+      problems = run.problems(held_files, excused:) +
+        Justification.unused(JUSTIFIED, run.failures.keys, target).map { |example| "a justification explains no failure of this run: #{example}" }
       record([
-        "#{title}: #{differences.count(&:justified?)} justified, #{differences.count { |difference| !difference.justified? }} unjustified differences",
-        *stock.zip(built).map { |reference, app| "  #{reference.directory}: stock #{reference.totals || 'did not finish'}; app #{app.totals || 'did not finish'}" },
-        *differences.map(&:to_s),
+        "ruby/spec on #{target} (#{device}), Ruby #{Phone.ruby(output)}: #{problems.empty? ? 'passed' : "#{problems.size} problems"}",
+        "  #{run.totals || 'did not finish'}, with #{excused.size} failures justified",
+        *problems,
       ])
-      differences.all?(&:justified?)
-    end
-
-    private def read(output)
-      Results.read(nil, output).with(directory: LABEL)
-    end
-
-    private def stock_path
-      File.join(@out, "stock.out")
-    end
-
-    private def stock_error_path
-      File.join(@out, "stock.err")
+      problems.empty?
     end
 
     private def apk_path

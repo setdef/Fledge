@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "open3"
+require "stringio"
 require "tmpdir"
 require_relative "test_helper"
 require_relative "../tasks/ruby_spec"
@@ -108,121 +109,10 @@ class RubySpecTest < Minitest::Test
     assert_nil RubySpec::Results.read("core", "ruby 4.0.9\n...\n[BUG] Segmentation fault\n").totals
   end
 
-  def results(**failures_by_side)
-    failures_by_side.transform_values do |failures|
-      [
-RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| ["core: #{name}", ""] },
-  totals: "1 file, 0 examples, 0 expectations", listing: RubySpec::Listing.new(examples: [], denied: {}, count: 0)),
-]
-    end
-  end
-
-  # What listing_config.rb prints after the totals, for a run of
-  # +directory+ (nil for a phone's), with +examples+ ran, each a spec
-  # file, its guards' locations, and its description, and the guards
-  # +denied+.
-  def listed(directory, examples, denied: {}, failures: {})
-    lines = ["ruby/spec listing: begin"]
-    examples.each { |file, guards, location, description| lines.push("@ #{file}", "=#{guards.join(',')} #{location} #{description}") }
-    denied.each { |location, name| lines << "- #{location} #{name}" }
-    lines << "ruby/spec listing: #{examples.size} examples"
-    totals = "1 file, #{examples.size} examples, 1 expectation, #{failures.size} failures, 0 errors, 0 tagged"
-    failed = failures.each_with_index.map { |(name, detail), index| "#{index + 1})\n#{name} ERROR\n#{detail}\n" }
-    RubySpec::Results.read(directory, "#{failed.join("\n")}\nFinished in 1 second\n\n#{totals}\n#{lines.join("\n")}\n")
-  end
-
-  def sole(differences)
-    assert_equal 1, differences.size, differences.join("\n")
-    differences.first
-  end
-
-  GROUPS = [
-    "core/process/groups_spec.rb", ["core/process/groups_spec.rb:4"], "core/process/groups_spec.rb:5", "Process.groups gets an Array of the gids"
-  ].freeze
-  EACH = ["core/array/each_spec.rb", [], "core/array/each_spec.rb:9", "Array#each yields each element"].freeze
-
-  def test_a_listing_names_each_example_by_its_directory_and_counts_them
-    run = listed(nil, [GROUPS, EACH], denied: { "core/process/groups_spec.rb:33" => "platform_is aix" })
-
-    assert_equal ["core: Process.groups gets an Array of the gids", "core: Array#each yields each element"], run.listing.examples.map(&:name)
-    assert_equal ["core/process/groups_spec.rb:4"], run.listing.examples.first.guards
-    assert_equal "core/process/groups_spec.rb:5", run.listing.examples.first.location
-    assert_equal({ "core/process/groups_spec.rb:33" => "platform_is aix" }, run.listing.denied)
-    assert run.listing.complete?(run)
-    refute run.listing.complete?(run.with(totals: "1 file, 3 examples, 1 expectation")), "the totals count one more"
-    lost = RubySpec::Results.read(nil, "1 file, 2 examples, 0 expectations\nruby/spec listing: begin\n@ core/a_spec.rb\n= - A\n")
-    refute lost.listing.complete?(lost), "a listing that never ended"
-  end
-
-  # A description holds what the spec inspected as it loaded, which the
-  # locale changes: in run 43350707323 on x86_64-linux, stock Ruby with
-  # no locale named Symbol#inspect's example for :ê as :"ê". The
-  # two sides' examples are matched by their block's file and line.
-  def test_an_example_the_locale_names_differently_is_the_same_example
-    symbol = ["core/symbol/inspect_spec.rb", [], "core/symbol/inspect_spec.rb:110", "Symbol#inspect returns self as a symbol literal for "]
-    stock = listed("core", [symbol.dup.tap { |example| example[3] += ':"ê"' }])
-    app = listed("core", [symbol.dup.tap { |example| example[3] += ":ê" }])
-
-    assert_empty RubySpec::Results.compare([stock], [app], platform: "x86_64-linux")
-  end
-
-  # MSpec's evaluate helper defines one block, in MSpec, for many
-  # examples, as language/lambda_spec.rb's are, so those are matched by
-  # name, and two of them are two examples.
-  def test_examples_of_a_block_outside_ruby_spec_are_matched_by_name
-    lambda_spec = ["language/lambda_spec.rb", [], "/w/stock/mspec/lib/mspec/runner/evaluate.rb:45", "A lambda literal for definition"]
-    stock = listed("language", [lambda_spec.dup.tap { |e| e[3] += " a" }, lambda_spec.dup.tap { |e| e[3] += " b" }])
-    app = listed("language", [lambda_spec.dup.tap { |e| e[2] = "-"; e[3] += " a" }])
-
-    assert_equal ["runs in stock Ruby only: language: A lambda literal for definition b"],
-      RubySpec::Results.compare([stock], [app], platform: "x86_64-linux").map { |d| d.to_s.lines.first.chomp.delete_prefix("DIFFERENT: ") }
-  end
-
-  # Run 43313316095 ran 33 fewer examples in iOS's app than in stock
-  # Ruby, and nothing compared them. An example that runs on one side
-  # only is a difference unless something explains it.
-  def test_an_example_that_runs_on_one_side_only_is_a_difference
-    differences = RubySpec::Results.compare([listed("core", [GROUPS, EACH])], [listed("core", [EACH])], platform: "x86_64-linux")
-
-    assert_equal ["DIFFERENT: runs in stock Ruby only: core: Process.groups gets an Array of the gids"], differences.map { |d| d.to_s.lines.first.chomp }
-    assert_empty RubySpec::Results.compare([listed("core", [EACH, EACH])], [listed("core", [EACH, EACH])], platform: "x86_64-linux")
-    assert_equal 1, RubySpec::Results.compare([listed("core", [EACH, EACH])], [listed("core", [EACH])], platform: "x86_64-linux").size,
-      "an example that runs twice on one side and once on the other"
-  end
-
-  # ruby/spec's platform_is_not :android leaves examples out on Android
-  # that stock Ruby on Linux runs: explained by the guard, one difference
-  # for each guard, where a guard of another kind explains nothing.
-  def test_a_platform_guard_explains_an_example_it_left_out_on_one_side
-    stock = listed(nil, [GROUPS, EACH])
-    android = listed(nil, [EACH], denied: { "core/process/groups_spec.rb:4" => "platform_is_not android" })
-    lambda_guard = listed(nil, [EACH], denied: { "core/process/groups_spec.rb:4" => "guard" })
-
-    difference = RubySpec::Results.compare([stock], [android], platform: "x86_64-linux-android").reject { |found| found.kind == :unused }.then { |found| sole(found) }
-    assert_predicate difference, :justified?
-    assert_equal "1 example under platform_is_not android at core/process/groups_spec.rb:4", difference.name
-    assert_includes difference.to_s, "core: Process.groups gets an Array of the gids"
-    unjustified = RubySpec::Results.compare([stock], [lambda_guard], platform: "x86_64-linux-android").reject { |found| found.kind == :unused }.then { |found| sole(found) }
-    refute_predicate unjustified, :justified?
-    assert_includes unjustified.to_s, "left out by guard at core/process/groups_spec.rb:4 in the built app"
-  end
-
-  # An error that kept examples from running on one side is the
-  # difference to report, justified or not, not each example it kept.
-  def test_examples_an_error_on_one_side_kept_from_running_are_that_error
-    hook = "An exception occurred during: before :all"
-    detail = "Errno::ENOENT: id\n/w/spec/core/process/groups_spec.rb:9:in 'b'\n/w/spec/core/process/groups_spec.rb:1:in '<top (required)>'"
-    differences = RubySpec::Results.compare([listed(nil, [GROUPS])], [listed(nil, [], failures: { hook => detail })], platform: "x86_64-linux")
-
-    assert_equal ["fails in the built app only: core: An exception occurred during: before :all, at core/process/groups_spec.rb:9"],
-      differences.map { |d| d.to_s.lines.first.chomp.delete_prefix("DIFFERENT: ") }
-  end
-
   # Logcat dropped a fifth of the listing an Android emulator's app
   # printed in run 43350707323, and liblog can drop any entry
   # (docs/contributors/design/parity.md, "Traps"), so a phone's run writes
-  # MSpec's description of the Ruby, its failures, its totals, and the
-  # listing to a file and prints where, and the comparison reads all of
+  # MSpec's description of the Ruby, its failures, and its totals to a file and prints where, and the comparison reads all of
   # them from there. The log is text and the file bytes, as the iOS run
   # of 43354884978 found when a failure's message held "ê".
   REPORT = <<~REPORT
@@ -235,10 +125,6 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
     Finished in 1 second
 
     1 file, 1 example, 1 expectation, 1 failure, 0 errors, 0 tagged
-    ruby/spec listing: begin
-    @ core/array/each_spec.rb
-    = core/array/each_spec.rb:9 Array#each yields ê
-    ruby/spec listing: 1 examples
   REPORT
 
   # The log's lines about the failures are not read: this one lost them.
@@ -249,7 +135,6 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
 
     assert_equal ["core: Array#each yields"], run.failures.keys
     assert_equal "1 file, 1 example, 1 expectation, 1 failure, 0 errors, 0 tagged", run.totals
-    assert run.listing.complete?(run)
     assert_equal "4.0.9 (revision 3e93b23afc)", RubySpec::Phone.ruby(text)
   end
 
@@ -279,109 +164,12 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
     assert_equal 2, run.counted
   end
 
-  # A log that drops a failure leaves fewer failures than the totals
-  # count, and the run must fail, not pass for the failure it lost.
-  def test_failures_that_do_not_add_up_to_the_totals_are_a_difference
-    whole = [counting(reported: 2, counted: 2)]
-    short = [counting(reported: 1, counted: 2)]
-    differences = RubySpec::Results.compare(whole, short, platform: "x86_64-linux", counted: true)
-
-    assert_equal ["DIFFERENT: core in the built app reported 1 failure or error, but its totals count 2"], differences.map(&:to_s)
-    assert_empty RubySpec::Results.compare(whole, whole, platform: "x86_64-linux", counted: true)
-    assert_empty RubySpec::Results.compare(whole, short, platform: "x86_64-linux")
-  end
-
-  def counting(reported:, counted:)
-    RubySpec::Results::Run.new(directory: "core", failures: {}, reported:, listing: RubySpec::Listing.new(examples: [], denied: {}, count: 0),
-      totals: "1 file, 0 examples, 0 expectations, #{counted - 1} failures, 1 error, 0 tagged")
-  end
-
-  def test_a_run_with_no_listing_or_one_that_does_not_add_up_is_a_difference
-    finished = listed("core", [EACH])
-    unlisted = finished.with(listing: nil)
-
-    assert_equal ["DIFFERENT: core in the built app listed no examples, or not as many as its totals count"],
-      RubySpec::Results.compare([finished], [unlisted], platform: "x86_64-linux").map(&:to_s)
-  end
-
-  def test_the_same_failures_on_both_sides_are_no_difference
-    runs = results(stock: ["A fails"], app: ["A fails"])
-
-    assert_empty RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "x86_64-linux")
-  end
-
-  def test_a_failure_on_one_side_only_is_a_difference_unless_justified
-    runs = results(stock: [], app: ["mkmf can be required with --enable-frozen-string-literal"])
-    differences = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "x86_64-linux")
-
-    assert_equal 1, differences.size
-    refute_predicate differences.first, :justified?
-    assert_equal "DIFFERENT: fails in the built app only: core: mkmf can be required with --enable-frozen-string-literal",
-      differences.first.to_s.lines.first.chomp
-  end
-
-  # Darwin refuses the stack limit getrlimit gave in an app linked with
-  # -stack_size, as Fledge's iOS project is, so an example that sets it
-  # fails in the app only, and only in the iOS Simulator.
-  def test_a_justified_difference_names_its_reason_and_holds_only_where_listed
-    name = "Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK"
-    runs = results(stock: [], app: [name])
-
-    difference = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-ios-simulator").first
-    assert_predicate difference, :justified?
-    assert_includes difference.to_s, "why: "
-    refute_predicate RubySpec::Results.compare(runs.fetch(:app), runs.fetch(:stock), platform: "arm64-ios-simulator").first, :justified?,
-      "the same failure under stock Ruby only is not justified"
-    refute_predicate RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").first, :justified?
-  end
-
   # Every example that runs on a desktop must pass, whatever it does in
   # a plain ruby, so a justification is for a phone alone.
   def test_no_justification_holds_on_a_desktop
-    desktops = RubySpec::JUSTIFIED.flat_map { |justification| justification.platforms || Fledge::Platform::NAMES } - RubySpec::PHONES
+    desktops = RubySpec::JUSTIFIED.flat_map(&:platforms) - RubySpec::PHONES
 
     assert_empty desktops
-  end
-
-  # A justification names the examples it explains, each of which must
-  # differ in every run of its platforms: iOS's Process.egid= stopped
-  # failing and its pattern still passed every run, and the setuid
-  # pattern explained any failure of six predicates.
-  def test_a_justification_must_explain_each_example_it_names_in_every_run_of_its_platforms
-    grpowned = "File.grpowned? takes non primary groups into account"
-    runs = results(stock: [], app: [grpowned])
-
-    unused = RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-ios-simulator").reject(&:justified?)
-    assert_equal [
-      "DIFFERENT: a justification for the built app explains no difference of this run: core: File::Stat##{grpowned.delete_prefix('File.')}",
-      "DIFFERENT: a justification for the built app explains no difference of this run: core: FileTest.#{grpowned.delete_prefix('File.')}",
-      "DIFFERENT: a justification for the built app explains no difference of this run: core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid",
-    ], unused.map(&:to_s).grep(/grpowned|euid=/)
-    setgid = results(stock: [], app: ["File.setgid? returns true when the gid bit is set"])
-    refute_predicate RubySpec::Results.compare(setgid.fetch(:stock), setgid.fetch(:app), platform: "arm64-ios-simulator").first, :justified?
-  end
-
-  # MSpec's with_block_device runs find in each describe that uses it, so
-  # one run of stock Ruby left out Dir.scan's example and ran File.ftype's
-  # (run 45123861976), where the run before ran both: neither side ran
-  # it, which explains nothing and is not a difference.
-  def test_a_justification_for_examples_stock_ruby_sometimes_leaves_out_may_explain_none
-    block = "core: Dir.scan handles block devices"
-    unused = RubySpec::Justification.unused(RubySpec::JUSTIFIED, [], "arm64-ios-simulator").map(&:name)
-
-    refute_includes unused, block
-    assert_includes unused, "core: File.setuid? returns true when the gid bit is set",
-      "every other justification still must explain a difference"
-  end
-
-  def test_a_run_that_did_not_finish_is_a_difference
-    stopped = [RubySpec::Results::Run.new(directory: "core", failures: {}, totals: nil)]
-    finished = [RubySpec::Results::Run.new(directory: "core", failures: {}, totals: "1 file")]
-
-    differences = RubySpec::Results.compare(finished, stopped, platform: "x86_64-linux")
-
-    assert_equal ["DIFFERENT: core did not finish in the built app"], differences.map(&:to_s)
-    assert_equal 2, RubySpec::Results.compare(stopped, stopped, platform: "x86_64-linux").size
   end
 
   # A phone runs every directory in one process, and its formatter
@@ -612,5 +400,95 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
 
       refute_includes output, "ruby/spec is of revision"
     end
+  end
+
+  # A justification names the examples it explains, each of which must
+  # fail in every run of its platforms: iOS's Process.egid= stopped
+  # failing and its pattern still passed every run, and the setuid
+  # pattern explained any failure of six predicates.
+  def test_a_justification_explains_a_failure_on_its_platforms_only
+    grpowned = "core: File.grpowned? takes non primary groups into account"
+    justified = -> (name, platform) { RubySpec::JUSTIFIED.any? { |justification| justification.explains?(name, platform) } }
+
+    assert justified.(grpowned, "arm64-ios-simulator")
+    refute justified.(grpowned, "x86_64-linux-android")
+    refute justified.("core: File.grpowned? takes some other account", "arm64-ios-simulator")
+    refute justified.(grpowned, "x86_64-linux")
+  end
+
+  def test_a_justification_must_name_each_example_it_explains_among_the_failures_of_every_run_of_its_platforms
+    grpowned = "core: File.grpowned? takes non primary groups into account"
+    unused = RubySpec::Justification.unused(RubySpec::JUSTIFIED, [grpowned], "arm64-ios-simulator")
+
+    refute_includes unused, grpowned
+    assert_includes unused, "core: File::Stat#grpowned? takes non primary groups into account"
+    assert_empty RubySpec::Justification.unused(RubySpec::JUSTIFIED, [], "x86_64-linux")
+    pattern = RubySpec::Justification.new(examples: [/\Acore: Foo/], platforms: ["a"], reason: "r")
+    assert_equal ["/\\Acore: Foo/"], RubySpec::Justification.unused([pattern], [], "a")
+    assert_empty RubySpec::Justification.unused([pattern], ["core: Foo bar"], "a")
+  end
+
+  def test_a_phone_runs_every_spec_file_but_those_it_leaves_out_whole
+    Dir.mktmpdir do |folder|
+      files = %w[
+        core/array/each_spec.rb
+        command_line/dash_e_spec.rb
+        library/open3/popen3_spec.rb
+        core/process/spawn_spec.rb
+        core/io/tty_spec.rb
+        optional/capi/array_spec.rb
+      ]
+      files.each do |file|
+        FileUtils.mkdir_p(File.dirname(File.join(folder, "spec", file)))
+        File.write(File.join(folder, "spec", file), "")
+      end
+
+      assert_equal 3, RubySpec::Phone.held(folder, "ios"), "optional, command_line and open3 never run; spawn and tty run in part"
+      assert_equal 5, RubySpec::Phone.held(folder, "android"), "Android leaves out only what it cannot run"
+    end
+  end
+
+  LOG = "ruby/spec report: in /report.txt\n"
+
+  def phone_run(report, held: 2, target: "arm64-ios-simulator")
+    Dir.mktmpdir do |folder|
+      out = StringIO.new
+      phone = RubySpec::Phone.new("ios", work: File.join(folder, "work"), out: File.join(folder, "out"), runtimes: folder, log: out)
+      FileUtils.mkdir_p(File.join(folder, "out"))
+      held.times do |index|
+        file = File.join(folder, "work", "build", "ruby_spec", "spec", "core", "file#{index}_spec.rb")
+        FileUtils.mkdir_p(File.dirname(file))
+        File.write(file, "")
+      end
+      passed = phone.__send__(:judge, [LOG], target, "iPhone 17") { report }
+      yield passed, out.string if block_given?
+      passed
+    end
+  end
+
+  def report(failures, files: 2)
+    failed = failures.each_with_index.map { |name, index| "#{index + 1})\n#{name} FAILED\nExpected 1 == 2\n" }
+    "ruby 4.1.0 (2026-12-08 master 30054fe83a)\n#{failed.join("\n")}\nFinished in 1 second\n\n" \
+      "#{files} files, 9 examples, 9 expectations, #{failures.size} failures, 0 errors, 0 tagged\n"
+  end
+
+  def test_a_phones_run_passes_when_its_only_failures_are_justified_and_it_loaded_every_file
+    others = RubySpec::JUSTIFIED.select { |justification| justification.platforms.include?("arm64-ios-simulator") }.flat_map(&:examples)
+    assert phone_run(report(others), held: 2) { |_, printed| assert_includes printed, "passed" }
+    assert_includes others, "core: File.grpowned? takes non primary groups into account"
+  end
+
+  def test_a_phones_run_fails_on_a_failure_nothing_justifies_and_says_which
+    others = RubySpec::JUSTIFIED.select { |justification| justification.platforms.include?("arm64-ios-simulator") }.flat_map(&:examples)
+    refute phone_run(report([*others, "core: Array#first returns nothing"])) { |_, printed|
+      assert_includes printed, "core: Array#first returns nothing failed:"
+      assert_includes printed, "1 problems"
+    }
+  end
+
+  def test_a_phones_run_fails_when_a_justification_explains_no_failure_or_it_loaded_fewer_files
+    refute phone_run(report([])) { |_, printed| assert_includes printed, "a justification explains no failure of this run: core: File.grpowned?" }
+    others = RubySpec::JUSTIFIED.select { |justification| justification.platforms.include?("arm64-ios-simulator") }.flat_map(&:examples)
+    refute phone_run(report(others, files: 1)) { |_, printed| assert_includes printed, "ran 1 of the 2 spec files it holds" }
   end
 end

@@ -1058,11 +1058,10 @@ jobs:
 
       # An iOS app's Ruby is built from ruby-build's Ruby pin, and this
       # Mac's runtime is Outfit's, another revision of Ruby, so the stock
-      # Ruby that ruby/spec and the parity probe compare the app with is
-      # built from that pin on this Mac (Parity.for_phone), as the Mac's
-      # runtime was.
+      # Ruby that the parity probe compares the app with is built from that
+      # pin on this Mac (Parity.for_phone).
       - name: Build the stock Ruby the phone runtimes are built from (ios)
-        if: matrix.leg == 'macos' && (steps.phone.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.leg == 'macos' && steps.phone.outputs.apps != ''
         run: ruby tasks/ruby_archive.rb "$PLATFORM"
 
       - name: Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)
@@ -1084,8 +1083,8 @@ jobs:
 
       # ruby/spec in a phone app (tasks/ruby_spec/phone.rb), built with
       # fledge ios project and run in the iOS Simulator on an iPhone and an
-      # iPad, compared with ruby main.rb on this Mac's runtime's Ruby.
-      - name: Compare stock Ruby and the app in the iOS Simulator with ruby/spec (ios)
+      # iPad: any failure that RubySpec::JUSTIFIED doesn't list fails the leg.
+      - name: Run ruby/spec in the app in the iOS Simulator (ios)
         if: matrix.leg == 'macos' && steps.plan.outputs.ruby-spec == 'true'
         env:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/ios
@@ -1126,11 +1125,10 @@ jobs:
 
       # An Android app's Ruby is built from ruby-build's Ruby pin, and the
       # desktop runtime of this leg is Outfit's, another revision of Ruby,
-      # so the stock Ruby that ruby/spec and the parity probe compare the
-      # app with is built from that pin, as the desktop runtime was
-      # (Parity.for_phone).
+      # so the stock Ruby that the parity probe compares the app with is
+      # built from that pin (Parity.for_phone).
       - name: Build the stock Ruby the phone runtimes are built from (android)
-        if: steps.android.outputs.ready == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        if: steps.android.outputs.ready == 'true' && steps.phone.outputs.apps != ''
         run: .github/scripts/ruby-archive.sh "$PLATFORM"
 
       - name: Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)

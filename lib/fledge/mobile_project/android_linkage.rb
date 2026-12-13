@@ -98,7 +98,7 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   linkage.problems(project, [["x86_64", "libfledgeext.so", "the app", "lib/x86_64/libfledgeext.so"]]) # => []
+      #   linkage.problems(project, [["x86_64", "libfledgeext.held.so", "held", "lib/x86_64/libfledgeext.held.so"]]) # => []
       #--
       # SPDX-SnippetEnd
       #++

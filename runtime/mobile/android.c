@@ -27,8 +27,7 @@
  * (fledge_link_libraries, library_links.c), each gem's command among
  * them, which the program runs as its name says (commands.c), and each
  * file a gem's build left for this ABI alone, which ROOT/fledge.files
- * lists, moved to its path (fledge_place_abi_files). And before
- * Ruby boots, libfledgeext.so (fledge_ruby_load_extensions).
+ * lists, moved to its path (fledge_place_abi_files).
  */
 
 #include "fledge_ruby.h"
@@ -271,23 +270,7 @@ program_root(char *root)
 }
 
 /*
- * Opens libfledgeext.so from beside libfledgeruby.so, or by its name
- * where the native libraries stay inside the APK, before Ruby boots in
- * the app or in the runtime's ruby program, whether or not the app's
- * host loads it.
- */
-int
-fledge_ruby_load_extensions(const char *caller)
-{
-    char folder[PATH_MAX];
-
-    if (library_folder(folder) != 0) folder[0] = '\0';
-    return fledge_load_extensions(folder, caller);
-}
-
-/*
- * The runtime's ruby program: finds its root and runs fledge_ruby_main,
- * which opens the app's extensions' library as fledge_ruby_run does.
+ * The runtime's ruby program: finds its root and runs fledge_ruby_main.
  * Run as a gem's command, ROOT/bin/NAME, whose wrapper FLEDGE_COMMANDS holds,
  * it runs Ruby as that wrapper's shell prolog execs it on a desktop,
  * ruby -x ROOT/bin/NAME ARGS (Gem::Installer#bash_prolog_script,

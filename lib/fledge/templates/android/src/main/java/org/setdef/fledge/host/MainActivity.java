@@ -24,10 +24,10 @@ import org.setdef.fledge.FledgeRuby;
 public class MainActivity extends Activity {
     private static boolean started;
 
-    // Nothing to load: FledgeRuby loads Ruby's library, and the runtime
-    // loads the app's gems' extensions before Ruby boots. A host that
-    // replaces this file may still load "fledgeruby" and "fledgeext" by
-    // name, as SDL's SDLActivity loads its list.
+    // Nothing to load: FledgeRuby loads Ruby's library, and Ruby loads
+    // each extension when a program requires it. A host that replaces
+    // this file may still load "fledgeruby" by name, as SDL's
+    // SDLActivity loads its list.
     @@LOAD_EXTENSIONS@@
 
     @Override

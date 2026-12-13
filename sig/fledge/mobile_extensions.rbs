@@ -54,8 +54,6 @@ module Fledge
 
     def call: (String tree) -> Built
 
-    def shared_library: (Built built, TargetBuild build, into: String) -> String
-
     private def compile_target: (Target target) -> Array[Library | FfiLibrary]
 
     private def apart: () -> Hash[String, Array[Entry]]

@@ -66,10 +66,6 @@ module Fledge
       # <tt>build.gradle</tt> applies, as a host's does.
       SCRIPT = AndroidPackaging::SCRIPT
 
-      # The name of the empty library a host may load by name,
-      # <tt>libfledgeext.so</tt>.
-      EXTENSIONS = "fledgeext"
-
       # What begins the name of each of the runtime's own extensions among
       # the native libraries of its AAR: <tt>libfledgerubyext.PATH.so</tt>.
       RUNTIME_EXTENSION = "libfledgerubyext"
@@ -145,8 +141,8 @@ module Fledge
       # The values for the templates' marks, each written as the file that
       # holds it reads it: Groovy's single-quoted strings in the Gradle
       # files, and an Android string resource in XML for the name.
-      # LOAD_EXTENSIONS is empty: the runtime loads the extensions'
-      # library itself, and the mark stays for a host's copy that holds it.
+      # LOAD_EXTENSIONS is empty: nothing is loaded by name, and the mark
+      # stays for a host's copy that holds it.
       private def tokens
         version = @app.identity.version
         {
@@ -253,33 +249,18 @@ module Fledge
         File.write(File.join(root, FILES), lines.join) unless lines.empty?
       end
 
-      # Links <tt>libfledgeext.so</tt> for each ABI, in
-      # <tt>src/main/jniLibs/</tt>, where Gradle's plugin packs it into the
-      # APK aligned for 16 KB pages, and which the runtime opens before
-      # Ruby boots. It is empty, since every extension is a file, and is
-      # linked whenever the app has a compiled extension, since a
-      # framework's host may load it by name.
-      #
       # An extension built as a file (MobileExtensions::Library) and a
       # library a Rakefile built for Ruby's ffi
       # (MobileExtensions::FfiLibrary) each go to <tt>jniLibs/</tt> on
       # their own, linked from where a desktop has the file as the app
-      # starts (AndroidLibraries). Once all of them and
-      # <tt>libfledgeext.so</tt> are in place, the NDK's shared C++
-      # runtime goes beside them where one of them needs it, as every one
-      # with C++ does (AndroidLibraries#carry_cxx_runtime).
+      # starts (AndroidLibraries). Once all of them are in place, the
+      # NDK's shared C++ runtime goes beside them where one of them needs
+      # it, as every one with C++ does (AndroidLibraries#carry_cxx_runtime).
       private def place_extensions(project)
         built = @built or return
-        compiler = @extensions or return
         libraries = AndroidLibraries.new(built)
         libraries.call(project, ruby_root: ruby_root(project))
         @judged = libraries.judged
-        built.targets.each_value do |build|
-          into = File.join(project, "src", "main", "jniLibs", build.target.abi.to_s, "lib#{EXTENSIONS}.so")
-          compiler.shared_library(built, build, into:)
-          abi = build.target.abi.to_s
-          @judged << [abi, File.basename(into), "the app", "lib/#{abi}/#{File.basename(into)}"]
-        end
         libraries.carry_cxx_runtime(project, ruby_root: ruby_root(project))
       end
 

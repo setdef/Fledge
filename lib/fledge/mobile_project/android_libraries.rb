@@ -24,9 +24,9 @@ module Fledge
     # <tt>fledge.links</tt> in the Ruby root: a line for each ABI, name,
     # and path where a desktop has the file, which the runtime links to
     # the extracted library as the app starts
-    # (<tt>runtime/mobile/library_links.c</tt>). Once
-    # <tt>libfledgeext.so</tt> is linked too, it adds the NDK's shared
-    # C++ runtime where one of them names it (#carry_cxx_runtime).
+    # (<tt>runtime/mobile/library_links.c</tt>). Once they are all in
+    # place, it adds the NDK's shared C++ runtime where one of them names
+    # it (#carry_cxx_runtime).
     #
     # Use it from MobileProject::Android, once the extensions are built.
     #
@@ -134,8 +134,7 @@ module Fledge
       # (CXX_RUNTIME_NOTICE) in +ruby_root+ when it copied one, so that
       # Android finds it among the app's native libraries, as the Android
       # Gradle plugin packs it for a CMake build that asks for
-      # <tt>c++_shared</tt>. Run it once every library is in place,
-      # <tt>libfledgeext.so</tt> too.
+      # <tt>c++_shared</tt>. Run it once every library is in place.
       def carry_cxx_runtime(project, ruby_root:)
         carried = @built.targets.values.filter_map do |build|
           abi = build.target.abi.to_s

@@ -27,7 +27,7 @@ import org.setdef.fledge.FledgeRuby;
 public class MainActivity extends SDLActivity {
     @Override
     protected String[] getLibraries() {
-        return new String[] {"SDL3", "fledgeruby", "fledgeext"};
+        return new String[] {"SDL3", "fledgeruby"};
     }
 
     @Override

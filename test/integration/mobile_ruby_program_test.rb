@@ -19,8 +19,7 @@ class MobileRubyProgramTest < Minitest::Test
   # The program: HOST ROOT ARGV0 ARGS runs fledge_ruby_main with ROOT
   # and ARGV0 ARGS. This computer's Ruby reads no
   # ruby_embed_libruby_path, which only the mobile runtimes' Ruby has, so
-  # the program defines it; it links no program, as android.c would, and
-  # opens no libfledgeext.so.
+  # the program defines it; it links no program, as android.c would.
   HOST = <<~C
     #include "fledge_ruby.h"
     #include "mobile.h"
@@ -30,7 +29,6 @@ class MobileRubyProgramTest < Minitest::Test
     const char *ruby_embed_libruby_path;
     void fledge_ruby_link_program(const char *root) { (void)root; }
     void fledge_ruby_read_commands(const char *root) { (void)root; }
-    int fledge_ruby_load_extensions(const char *caller) { (void)caller; return 0; }
     int fledge_log_echoes(void) { return 0; }
     int fledge_log_open(const char *tag) { (void)tag; return 0; }
     void fledge_log_write(int error, const char *text, size_t length) { (void)error; (void)text; (void)length; }

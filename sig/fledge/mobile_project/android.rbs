@@ -6,7 +6,6 @@ module Fledge
       VERSION_CODE_MAX: Integer
       AAR: String
       SCRIPT: String
-      EXTENSIONS: String
       RUNTIME_EXTENSION: String
       COMMANDS: String
       PROGRAM: String

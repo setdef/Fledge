@@ -204,7 +204,7 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # A C extension over a C++ library names a desktop's C++ runtime
   # (-lstdc++); built as a file, it links the NDK's shared C++ runtime in
-  # its place, as a C++ extension and libfledgeext.so do.
+  # its place, as a C++ extension does.
   def test_an_android_c_extension_over_a_cpp_library_built_as_a_file_links_the_shared_cpp_runtime
     runtimes = real_runtimes("android")
     android_missing("test/fixtures/cmake_phone needs CMake on the PATH") unless cmake?
@@ -798,8 +798,7 @@ class MobileExtensionsBuildTest < Minitest::Test
   # makes: rustc links it with the NDK's compiler, which rb-sys names as
   # the linker, for the ABI's processor, against the runtime's Ruby, and
   # aligned for 16 KB pages; it exports its own Init function, which
-  # Ruby's dln looks up. Nothing is linked into libfledgeext.so, and no
-  # Ruby file stands at the extension's path.
+  # Ruby's dln looks up. No Ruby file stands at the extension's path.
   def test_fledge_android_project_ships_a_rust_extension_as_a_native_library_linked_from_its_path
     runtimes = real_runtimes("android")
     ndk = android_ndk
@@ -810,8 +809,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = { "arm64-v8a" => "AArch64", "x86_64" => "Advanced Micro Devices X86-64" }.to_h do |abi, machine|
       folder = File.join(project, "src", "main", "jniLibs", abi)
-      linked = Open3.capture2(readelf, "--syms", File.join(folder, "libfledgeext.so")).first
-      refute_match(/Init_/, linked, "#{abi}: nothing is linked into libfledgeext.so")
+      refute_path_exists File.join(folder, "libfledgeext.so")
       dynamic = Open3.capture2(readelf, "-h", "-d", "--dyn-syms", "-lW", File.join(folder, "libfledgeext.rusty.rusty.so")).first
       assert_match(/\d+ FUNC\s+GLOBAL\s+DEFAULT\s+\d+ Init_rusty$/, dynamic, "#{abi}: dln finds Init_rusty")
       assert_includes dynamic, "Shared library: [libfledgeruby.so]", "#{abi}: Ruby is the runtime's"
@@ -829,10 +827,8 @@ class MobileExtensionsBuildTest < Minitest::Test
   # ABI's shared object is a native library of the package, which the
   # installer extracts, and fledge.links names the path in the app's
   # Ruby where a desktop has the file, which the runtime links to it as
-  # the app starts. Nothing is linked into libfledgeext.so, which is
-  # there all the same, for a host that names it; no Ruby file stands at
-  # the extension's path, and Fledge's own MainActivity loads nothing,
-  # since the runtime loads it.
+  # the app starts. No library named libfledgeext.so is among them, and no
+  # Ruby file stands at the extension's path.
   def test_fledge_android_project_ships_an_extension_as_a_native_library_linked_from_its_path
     runtimes = real_runtimes("android")
     ndk = android_ndk
@@ -842,10 +838,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = { "arm64-v8a" => "AArch64", "x86_64" => "Advanced Micro Devices X86-64" }.to_h do |abi, machine|
       folder = File.join(project, "src", "main", "jniLibs", abi)
-      linked, read = Open3.capture2(readelf, "-h", "--syms", File.join(folder, "libfledgeext.so"))
-      assert_predicate read, :success?, "#{abi}: libfledgeext.so is there, for a host that names it"
-      assert_match(/Type:\s+DYN/, linked, "#{abi}: libfledgeext.so is a shared library")
-      refute_match(/Init_/, linked, "#{abi}: nothing is linked into libfledgeext.so")
+      refute_path_exists File.join(folder, "libfledgeext.so")
       library = File.join(folder, "libfledgeext.adder.adder.so")
       dynamic = Open3.capture2(readelf, "-h", "-d", "--dyn-syms", library).first
       assert_match(/ Init_adder$/, dynamic, "#{abi}: the extension keeps its Init function")

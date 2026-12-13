@@ -77,7 +77,6 @@ aarch64-linux:
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.2
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_loading_test.rb: 0.4
   test/integration/mobile_extension_stub_test.rb: 0.4
   test/integration/mobile_extension_symbols_test.rb: 0.2
   test/integration/mobile_extensions_build_test.rb: 0.0
@@ -287,7 +286,6 @@ aarch64-mingw-ucrt:
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.0
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_loading_test.rb: 0.0
   test/integration/mobile_extension_stub_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 1.0
   test/integration/mobile_extensions_build_test.rb: 0.0
@@ -497,7 +495,6 @@ arm64-darwin:
   test/integration/mobile_closures_test.rb: 1.2
   test/integration/mobile_commands_test.rb: 0.5
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_loading_test.rb: 0.8
   test/integration/mobile_extension_stub_test.rb: 0.9
   test/integration/mobile_extension_symbols_test.rb: 0.1
   test/integration/mobile_extensions_build_test.rb: 0.0
@@ -707,7 +704,6 @@ x64-mingw-ucrt:
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.0
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_loading_test.rb: 0.0
   test/integration/mobile_extension_stub_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 0.6
   test/integration/mobile_extensions_build_test.rb: 0.1
@@ -917,7 +913,6 @@ x86_64-linux:
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.2
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_loading_test.rb: 0.3
   test/integration/mobile_extension_stub_test.rb: 0.3
   test/integration/mobile_extension_symbols_test.rb: 0.0
   test/integration/mobile_extensions_build_test.rb: 0.0

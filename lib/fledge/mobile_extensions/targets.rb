@@ -64,7 +64,7 @@ module Fledge
       ANDROID_ABIS = { "aarch64-linux-android" => "arm64-v8a", "x86_64-linux-android" => "x86_64" }.freeze
 
       # What an Android extension built as a file links with besides
-      # mkmf's flags, as the runtime's libfledgeext.so does: LOAD segments
+      # mkmf's flags, as the runtime's libraries do: LOAD segments
       # aligned for 16 KB pages, which Google Play requires, and the run
       # path of its own folder, so that the ruby program, which runs
       # outside the app's library namespace, finds a library it carries

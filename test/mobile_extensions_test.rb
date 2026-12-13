@@ -242,7 +242,7 @@ class MobileExtensionsTest < Minitest::Test
 
   # Android loads native code only from the libraries its package holds,
   # so a shared library an extension links from its own folders, such as
-  # libSDL3.so, goes into the package beside libfledgeext.so; the NDK's
+  # libSDL3.so, goes into the package beside the extensions; the NDK's
   # own libraries, which the system has, do not.
   def test_the_shared_libraries_an_extension_links_from_its_folders_are_found
     lib = File.join(@dir, "sdl", "lib")

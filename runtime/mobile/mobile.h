@@ -108,30 +108,12 @@ int fledge_link_libraries(const char *root, const char *folder, const char *abi)
 int fledge_place_abi_files(const char *root, const char *abi);
 
 /*
- * Opens libfledgeext.so, which a host may load by name, from folder,
- * the app's native library folder, or by its name when folder is empty,
- * as it is when the native libraries stay inside the APK
- * (library_links.c). Returns 0 when it is open, or when folder holds
- * none, as an app with no compiled extension's does; -1 when it cannot
- * be opened, said on standard error after caller.
- */
-int fledge_load_extensions(const char *folder, const char *caller);
-
-/*
- * Opens libfledgeext.so before Ruby boots, where the system keeps one
- * beside the runtime's (android.c, fledge_load_extensions), so that a
- * host need not; iOS has none, and apple.c opens nothing. Returns 0, or
- * -1 after saying why after caller.
- */
-int fledge_ruby_load_extensions(const char *caller);
-
-/*
  * The main function of the runtime's ruby program, with Ruby's prefix
  * at root (fledge_ruby.c): Ruby's main.c, with the locale and
- * the certificates as fledge_ruby_run has them, and the extensions an
- * app links registered; and, when its first argument is the program
- * root/fledge.cfg names, fledge_ruby_run_app with the arguments after
- * it, as the desktop's bin/ruby hands an app's program to its launcher.
+ * the certificates as fledge_ruby_run has them; and, when its first
+ * argument is the program root/fledge.cfg names, fledge_ruby_run_app
+ * with the arguments after it, as the desktop's bin/ruby hands an app's
+ * program to its launcher.
  */
 int fledge_ruby_main(const char *root, int argc, char **argv);
 

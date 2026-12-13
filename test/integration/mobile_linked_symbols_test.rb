@@ -68,7 +68,7 @@ class MobileLinkedSymbolsTest < Minitest::Test
       "The app logged:\n#{Array(everything).last(40).join("\n")}"
   end
 
-  # Two Rakefiles' extensions in libfledgeext.so whose names are in other
+  # Two Rakefiles' extensions whose names are in other
   # files and a library: until the cure rake_b answered rake_a's 5 500 50.
   def test_android_rakefile_extensions_whose_names_are_in_other_files_each_call_their_own
     printed = on_android(app("RakeApart", clash_gem("rake_a", 5, rake: true), clash_gem("rake_b", 6, rake: true)))

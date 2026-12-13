@@ -15,10 +15,4 @@ class FakeExtensions
   def call(_tree)
     @built
   end
-
-  def shared_library(_built, _build, into:)
-    FileUtils.mkdir_p(File.dirname(into))
-    File.write(into, "")
-    into
-  end
 end

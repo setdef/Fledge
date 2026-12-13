@@ -666,14 +666,13 @@ class MobileBuildTest < Minitest::Test
 
   # An Android extension built as a file goes to each ABI's jniLibs as
   # libfledgeext.FEATURE.so, and fledge.links names where a desktop has
-  # its file. libfledgeext.so is empty, and is there for a host that
-  # names it; Fledge's own loads nothing, since the runtime loads it.
+  # its file. No library named libfledgeext.so is among them.
   def test_an_android_extension_built_as_a_file_is_a_native_library_named_for_its_feature
     project = android_project_with_library("adder/adder")
 
     library = File.join(project, "src/main/jniLibs/x86_64/libfledgeext.adder.adder.so")
     assert_equal "ELF adder", File.read(library)
-    assert_path_exists File.join(project, "src/main/jniLibs/x86_64/libfledgeext.so")
+    refute_path_exists File.join(project, "src/main/jniLibs/x86_64/libfledgeext.so")
     assert_equal "#{FakeRuntime::ANDROID_LINKS}x86_64\tlibfledgeext.adder.adder.so\tapp/gems/adder/lib/adder/adder.so\n#{RAKE_LINKS}",
       File.read(File.join(project, "fledge/fledge.links"))
     refute_includes File.read(File.join(project, "src/main/java/org/setdef/fledge/host/MainActivity.java")), "loadLibrary"
@@ -684,7 +683,7 @@ class MobileBuildTest < Minitest::Test
   # not a backtrace.
   def test_an_android_host_that_replaces_a_native_library_fledge_built_is_refused
     {
-      "src/main/jniLibs" => ["src/main/jniLibs/x86_64 is not a folder", "adder's adder/adder.so, the app's lib/x86_64/libfledgeext.so"],
+      "src/main/jniLibs" => ["src/main/jniLibs/x86_64 is not a folder", "adder's adder/adder.so"],
       "src/main/jniLibs/x86_64/libfledgeext.adder.adder.so/kept" => [
         "src/main/jniLibs/x86_64/libfledgeext.adder.adder.so is not a file",
         "adder's adder/adder.so",

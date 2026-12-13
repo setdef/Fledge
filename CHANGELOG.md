@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Breaking:** an Android app no longer contains `libfledgeext.so`, and its runtime no longer opens it. A host that loads it by name, with `System.loadLibrary("fledgeext")` or in a list of libraries such as SDL's `getLibraries()`, fails to load it: take `fledgeext` out of the host's list. The library held nothing, since each gem's extension is a file of its own, `libfledgeext.FEATURE.so`, which Ruby loads when a program requires it.
 - **Breaking:** the mobile runtimes' embedding API no longer has `fledge_ruby_add_extension`, and a host can no longer register an extension it links into the app. No project that Fledge writes calls it: each gem's extension is a file of its own (a framework on iOS, a native library on Android) that Ruby loads from the path where a desktop has it. Build an extension a host links as a gem's extension, so that `require` finds its file.
 
 ## [0.23.0] - 2026-12-13

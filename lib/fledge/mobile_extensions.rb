@@ -5,7 +5,6 @@ require_relative "archive"
 require_relative "command"
 require_relative "entry"
 require_relative "error"
-require_relative "mobile_extensions/android_library"
 require_relative "mobile_extensions/built_for"
 require_relative "mobile_extensions/extconf_build"
 require_relative "mobile_extensions/ffi_library"
@@ -435,12 +434,6 @@ module Fledge
       apart = {} # : Hash[String, Array[Entry]]
       @left.each_value { |builds| LeftFiles.apart(builds).each { |name, entries| (apart[name] ||= []).concat(entries) } }
       apart
-    end
-
-    # Links the shared library an Android app loads, +into+ it, for the
-    # target of +build+, one of +built+'s (AndroidLibrary). Returns +into+.
-    def shared_library(built, build, into:)
-      AndroidLibrary.new(runner: @runner).call(built, build, into:)
     end
 
     # Compiles every gem's extensions for +target+, and returns a Library

@@ -1,6 +1,7 @@
 module Fledge
   class AppGems
     READOBJ: String
+    PROJECT: String
 
     @app: App
     @project: ProjectFiles
@@ -10,7 +11,7 @@ module Fledge
     @fetcher: GemFetcher
     @checkouts: GitCheckout
     @compiler: NativeBuild
-    @path_files: Hash[String, String]
+    @project_entries: Array[Entry]
     @libraries: Hash[locked_gem, Array[String]]
     @packages: Hash[locked_gem, uncompiled]
     @extension_packages: Hash[locked_gem, package]

@@ -7,9 +7,9 @@ module Fledge
   class CarriedLibraries
     # A desktop app's files with the libraries its project lists in
     # <tt>macos { carried-libraries }</tt> (Config::Macos): the gems'
-    # files as Fledge::AppGems has them, as Fledge::Entry values, and
-    # the project's path gems' files, by their paths in the project, as
-    # a CarriedLibraries plan over them changes them. The plan searches
+    # files as Fledge::AppGems has them, as Fledge::Entry values, the
+    # project's path gems' files among them, as a CarriedLibraries plan
+    # over them changes them. The plan searches
     # with the gems' files as they came, and judges and ships them with
     # the folders of other computers taken out of their run paths
     # (Fledge::RunPaths).
@@ -26,7 +26,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   readers = Fledge::Binary::Readers.local("darwin")
-    #   files = Fledge::CarriedLibraries::AppFiles.new(["libSDL3.0.dylib"], entries:, originals: entries, path_files: {},
+    #   files = Fledge::CarriedLibraries::AppFiles.new(["libSDL3.0.dylib"], entries:, originals: entries,
     #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], readers:, run_paths: Fledge::RunPaths.new(readers:, os: "darwin"))
     #   files.problems                  # => []
     #   files.entries("Game").last.path # => "lib/carried/libSDL3.0.dylib"
@@ -34,23 +34,18 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class AppFiles
-      # The prefix of a path gem's file among the app's paths.
-      APP = "app/"
-
       # Where on this computer each carried library came from, by its
       # file name in the app (CarriedLibraries#sources).
       attr_reader :sources
 
       # A plan to carry the libraries +names+ for +platform+, over the
       # gems' files +entries+, which are +originals+ as +run_paths+
-      # (a Fledge::RunPaths) cleaned them, and the project's path gems'
-      # files +path_files+ (contents by path in the project), with what
-      # the runtime +provided+, reading compiled files with +readers+.
-      def initialize(names, entries:, originals:, path_files:, platform:, provided:, readers:, run_paths:)
+      # (a Fledge::RunPaths) cleaned them, with what the runtime
+      # +provided+, reading compiled files with +readers+.
+      def initialize(names, entries:, originals:, platform:, provided:, readers:, run_paths:)
         @entries = entries
-        project = path_files.transform_keys { |path| "#{APP}#{path}" }
-        @held = held(entries).merge(project)
-        @plan = CarriedLibraries.new(names, files: @held, originals: held(originals).merge(project), run_paths:, platform:, provided:, readers:)
+        @held = held(entries)
+        @plan = CarriedLibraries.new(names, files: @held, originals: held(originals), run_paths:, platform:, provided:, readers:)
         @sources = @plan.sources
       end
 
@@ -71,12 +66,6 @@ module Fledge
         kept = @entries.map { |entry| changed.key?(entry.path) ? entry.with(content: changed.fetch(entry.path)) : entry }
         copies = changed.keys.select { |path| path.start_with?("#{FOLDER}/") }.sort
         [*kept, *copies.map { |path| Entry.file(path, changed.fetch(path)) }]
-      end
-
-      # The project's path gems' files the plan changed, by their paths
-      # in the project.
-      def path_files
-        changed.filter_map { |path, content| [path.delete_prefix(APP), content] if path.start_with?(APP) }.to_h
       end
 
       # +entries+' files, by path.

@@ -68,6 +68,9 @@ module Fledge
     # The llvm-readobj a Windows runtime keeps in its tools folder.
     READOBJ = "llvm-readobj.exe"
 
+    # The folder of the built app that holds the project's files.
+    PROJECT = "app/"
+
     # Creates the planner.
     #
     # [app] The Fledge::App.
@@ -92,7 +95,7 @@ module Fledge
       @checkouts = checkouts
       @compiler = compiler
       @system32 = system32
-      @path_files = {} # : Hash[String, String]
+      @project_entries = [] # : Array[Entry]
       @bundler = nil # : String?
       @carried = [] # : Array[Entry]
       @visual_c_runtime = [] # : Array[String]
@@ -122,7 +125,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def app_files(force_ruby_platform: false)
-      @bundle.app_files(force_ruby_platform:).merge(@path_files)
+      @bundle.app_files(force_ruby_platform:).merge(@project_entries.to_h { |entry| [entry.path.delete_prefix(PROJECT), entry.content.to_s] })
     end
 
     # The entries, with paths relative to the built folder, that install
@@ -171,15 +174,15 @@ module Fledge
       entries = [*packages.flat_map { |gem, package| entries_for(gem, package, runtime.gem_dir) }, *stubs, *@carried]
       entries = entries.uniq(&:path).reject { |entry| runtime.plugins.include?(entry.path) }
       shipped = platform.is_a?(MobilePlatform) ? entries : @run_paths.relative(entries)
-      carrying = carrying(platform, runtime, shipped, entries)
+      carrying = carrying(platform, runtime, [*shipped, *@project_entries], [*entries, *@project_entries])
       entries = shipped
       problems += carrying.problems if carrying
       raise Error, "#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}" unless problems.empty?
 
       return entries unless carrying
 
-      carried = carrying.entries(@app.name)
-      @path_files.merge!(carrying.path_files)
+      held = @project_entries.to_set(&:path)
+      @project_entries, carried = carrying.entries(@app.name).partition { |entry| held.include?(entry.path) }
       carried
     end
 
@@ -360,7 +363,7 @@ module Fledge
         return without_copies(gem, path, path.installed_path(gem_dir), path.app_entries(built))
       end
 
-      @path_files.merge!(path.app_files(built))
+      @project_entries.concat(path.app_files(built).map { |path, content| Entry.file("#{PROJECT}#{path}", content) })
       @needs.concat(path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }.map { |entry| gem.in_project(entry.path) })
       []
     end
@@ -455,16 +458,16 @@ module Fledge
     # The app's files with what a macOS app carries from this computer,
     # for the libraries its project lists (Config::Macos#carried_libraries),
     # planned over the gems' files as +entries+, which are +originals+ with
-    # the folders of other computers taken out of their run paths, and the
-    # project's path gems (CarriedLibraries::AppFiles), or +nil+ when it lists
-    # none, or the app is not for a Mac.
+    # the folders of other computers taken out of their run paths, the
+    # project's path gems' files among them (CarriedLibraries::AppFiles),
+    # or +nil+ when it lists none, or the app is not for a Mac.
     private def carrying(platform, runtime, entries, originals)
       return nil if platform.is_a?(MobilePlatform)
 
       names = @app.config.carried_libraries(platform.os)
       return nil if names.empty?
 
-      @carrying = CarriedLibraries::AppFiles.new(names, entries:, originals:, path_files: @path_files, platform:, provided: runtime.libraries,
+      @carrying = CarriedLibraries::AppFiles.new(names, entries:, originals:, platform:, provided: runtime.libraries,
         readers: Binary::Readers.local(platform.os), run_paths: @run_paths)
     end
 

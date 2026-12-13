@@ -178,7 +178,7 @@ osv-scanner reads an SBOM, and each runtime's license audit writes one, but osv-
 - **The gems Ruby carries.** Their versions are written only in the snapshot's files, which the watch doesn't read.
 - **A record OSV can't match.** A record with no range of commits or versions reaches no query: OSV holds libyaml's CVE-2014-2525, fixed in 0.1.6, with none, so a query of 0.1.5's tag doesn't find it.
 - **Pins with no source:** the compilers in MSYS2's set, the manylinux image, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
-- **Pins that don't ship,** and the unwatched ones, AlmaLinux's Perl modules among them, which OSV matches to the records of every module stream of AlmaLinux 8.
+- **Pins that don't ship,** and the unwatched ones.
 - **NVD's matches by CPE.** A CVE whose record OSV converts with no range of commits stays unseen, though NVD may match it to a CPE.
 
 #### Traps

@@ -17,13 +17,8 @@ class PinMoveTest < Minitest::Test
   OLD_SHA256 = "f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc"
 
   SOURCES = <<~YAML
-    # The phone runtimes' libraries.
+    # The phone runtimes' tools.
     mobile:
-      # libffi, for fiddle.
-      libffi:
-        version: 3.5.2
-        url: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
-        sha256: #{OLD_SHA256}
       agp: 9.4.1
       gradle:
         version: 9.8.2
@@ -31,6 +26,7 @@ class PinMoveTest < Minitest::Test
         sha256: 21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607
         wrapper_sha256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
     musl-ruby:
+      # libffi, for fiddle.
       libffi:
         version: 3.5.2
         url: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
@@ -150,9 +146,9 @@ class PinMoveTest < Minitest::Test
       sources = File.read(File.join(root, "runtime/sources.yml"))
 
       assert_equal %w[runtime/sources.yml runtime/licenses.yml CHANGELOG.md], changed.keys
-      assert_equal 2, sources.scan("version: 3.8.1\n").size
-      assert_equal 2, sources.scan("url: #{LIBFFI_381}\n").size
-      assert_equal 2, sources.scan("sha256: #{LIBFFI_381_SHA256}\n").size
+      assert_equal 1, sources.scan("version: 3.8.1\n").size
+      assert_equal 1, sources.scan("url: #{LIBFFI_381}\n").size
+      assert_equal 1, sources.scan("sha256: #{LIBFFI_381_SHA256}\n").size
       assert_includes sources, "  # libffi, for fiddle.\n"
       assert_includes sources, "other:\n  version: 3.5.2\n"
       licenses = File.read(File.join(root, "runtime/licenses.yml"))
@@ -213,7 +209,7 @@ class PinMoveTest < Minitest::Test
       move.call(finding("libffi", "3.5.2", "3.8.1"))
 
       assert_equal [LIBFFI_381], answers.downloaded.uniq
-      assert_equal 2, move.read("runtime/sources.yml").scan("sha256: #{'ab' * 32}\n").size
+      assert_equal 1, move.read("runtime/sources.yml").scan("sha256: #{'ab' * 32}\n").size
     end
   end
 

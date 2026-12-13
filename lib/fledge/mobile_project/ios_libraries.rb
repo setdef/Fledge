@@ -62,7 +62,7 @@ module Fledge
 
       # What begins the name of a gem's extension's framework:
       # <tt>fledgeext.FEATURE.EXT</tt>, as the runtime's own begin with
-      # <tt>fledgerubyext</tt>. A feature names one extension in the app
+      # <tt>outfittedrubyext</tt>. A feature names one extension in the app
       # whichever gem has it, since <tt>require</tt> finds one file for it.
       EXTENSION = "fledgeext"
 

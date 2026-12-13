@@ -45,9 +45,8 @@ class StaleCaches
     # The same on Linux and macOS, by system, processor, and image, then
     # the image's version.
     "gems-" => /\A(?!Windows-)(?<slot>[^-]+-[^-]+-[^-]+)-[\w.]+(?:-[\w.]+)*?-#{BUNDLE.source}/,
-    # A leg's pinned downloads, and the Rubies its runtimes compiled.
+    # A leg's pinned downloads.
     "downloads-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,
-    "built-rubies-" => /\A(?<slot>#{LEGS})-files-\h*\z/o,
     # ruby-spec.yml's downloads, by platform.
     "ruby-spec-downloads-" => /\A(?<slot>[\w-]+?)-files-\h*\z/,
     # The Android projects' Gradle dependencies, by system, for one

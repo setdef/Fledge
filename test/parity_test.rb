@@ -506,50 +506,9 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # A phone whose Ruby Fledge builds, which is not Outfit's revision, is
-  # compared with the archive built from that pin, never Outfit's.
-  def test_the_reference_of_a_phone_whose_ruby_fledge_builds_is_the_ruby_it_is_built_from
-    platform = Fledge::Platform.find("x86_64-linux")
-    Dir.mktmpdir do |dir|
-      archive = fake_ruby_archive(dir, platform, "ruby/3.4.0")
-      parity = Parity.for_phone(platform:, phone: "ios", work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new, archive:)
-      parity.instance_variable_get(:@builder).define_singleton_method(:fetch_pin) { |_pin| flunk "took Outfit's ruby" }
-
-      assert parity.reference_ruby.end_with?(File.join("reference", "ruby", "3.4.0", "bin", "ruby")), parity.reference_ruby
-    end
-  end
-
-  # A phone that takes Outfit's ruby is compared with Outfit's ruby for the
-  # desktop, of the same release, as a desktop app is, and the archive of
-  # Fledge's own Ruby is never built.
-  def test_the_reference_of_a_phone_that_takes_outfits_ruby_is_outfits_ruby_for_the_desktop
-    platform = Fledge::Platform.find("x86_64-linux")
-    Dir.mktmpdir do |dir|
-      outfit = fake_ruby_archive(dir, platform, "ruby-x86_64_linux")
-      parity = Parity.for_phone(platform:, phone: "android", work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new,
-        archive: File.join(dir, "never-built.tar.gz"))
-      parity.instance_variable_get(:@builder).define_singleton_method(:fetch_pin) { |_pin| outfit }
-
-      assert parity.reference_ruby.end_with?(File.join("reference", "ruby-x86_64_linux", "bin", "ruby")), parity.reference_ruby
-    end
-  end
-
-  def test_a_phones_stock_ruby_that_was_not_built_is_reported_with_the_script_that_builds_it
-    platform = Fledge::Platform.find("x86_64-linux")
-    Dir.mktmpdir do |dir|
-      archive = File.join(dir, "ruby-3.4.0-x86_64-linux.tar.gz")
-      parity = Parity.for_phone(platform:, phone: "ios", work: File.join(dir, "work"), runtimes: dir, out: StringIO.new, archive:)
-
-      error = assert_raises(RuntimeError) { parity.unpack_reference }
-
-      assert_includes error.message, archive
-      assert_includes error.message, ".github/scripts/ruby-archive.sh x86_64-linux"
-    end
-  end
-
-  # Where the desktop's Ruby is the one the phone is built from, the
-  # reference is the runtime's, as for a desktop app.
-  def test_the_reference_of_a_phone_on_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
+  # Where the platform's Ruby is not Outfit's, the reference is the
+  # runtime's.
+  def test_the_reference_of_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
     platform = Fledge::Platform.find("aarch64-mingw-ucrt")
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "root", "bin"))

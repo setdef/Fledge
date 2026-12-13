@@ -124,7 +124,7 @@ What the rule can't see: a move that also raises the oldest system an app runs o
 
 **The Bundler of Outfit's rubies.** README.md, README.rdoc, and `docs/tutorial.md` have a developer install the Bundler that every desktop runtime holds, which is the one in Outfit's rubies. The `outfit-ruby-source` pin records it as `bundler`, and a move of `outfit` writes the version that the release's SBOMs list for the package `bundler (default gem)` into the pin and into every page that `source.bundler.pages` in `runtime/upstreams.yml` lists. It reads them with the SBOMs it already reads for the revision of Ruby, and stops, as it does for a revision, when an SBOM lacks Bundler or two of them list different versions. `test/bundler_pages_test.rb` fails when a page gives another version, so a page edited by hand can't drift from the record.
 
-A page gives the version on every line that names Bundler (`Bundler`, `bundle _4.1.2_`, `BUNDLED WITH`). The move rewrites the old version where a version on such a line equals it, and the test requires every version on such a line to be the recorded one, so a line that names Bundler beside a version of something else fails the test until it is reworded. Fledge's own build of Ruby for the phones carries another Bundler, so the pages say "desktop".
+A page gives the version on every line that names Bundler (`Bundler`, `bundle _4.1.2_`, `BUNDLED WITH`). The move rewrites the old version where a version on such a line equals it, and the test requires every version on such a line to be the recorded one, so a line that names Bundler beside a version of something else fails the test until it is reworded.
 
 Rejected:
 

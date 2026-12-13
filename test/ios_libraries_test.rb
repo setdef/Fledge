@@ -28,7 +28,7 @@ class IOSLibrariesTest < Minitest::Test
   end
 
   # A gem's extension's framework is named for its feature and its
-  # file's extension, as the runtime's fledgerubyext.cgi.escape.bundle
+  # file's extension, as the runtime's outfittedrubyext.cgi.escape.bundle
   # is, with the same hyphens.
   def test_an_extensions_framework_is_named_for_its_feature
     names = [extension("adder", "adder/adder"), extension("snake", "snake_case/snake_case")]

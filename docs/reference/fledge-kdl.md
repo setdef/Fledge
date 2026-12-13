@@ -467,6 +467,8 @@ OTHER_LDFLAGS: [-ObjC]
 
 fledge refuses a host's `project.yml` that would leave out a list or mapping of fledge's: one that gives a single value, or a key ending in `:REPLACE`, where `fledge-spec.yml` has a list or a mapping. A host must not hold a `fledge-spec.yml` of its own, and fledge refuses one that does.
 
+The runtime is two XCFrameworks: `FledgeRuby.xcframework`, fledge's embedding API (`@import FledgeRuby;`), which links `OutfittedRuby.xcframework`, the ruby that [Outfit](https://github.com/outfit-rb) builds. A host that includes Ruby's headers includes them from OutfittedRuby (`#import <OutfittedRuby/ruby.h>`), since `FledgeRuby.framework` holds only its own header. A host's `project.yml` that lists `FledgeRuby.xcframework` among a target's dependencies, which fledge's part does for you, lists `OutfittedRuby.xcframework` there too, and embeds both with `embed: true`; fledge refuses one that doesn't.
+
 ## android
 
 What `fledge android project` lays over the Gradle project it writes. Desktop builds ignore it.

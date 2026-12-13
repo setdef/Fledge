@@ -21,7 +21,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   # notices and SBOM of Outfit's release that its pin lists.
   FLEDGE_BUILT = File.join(Dir.mktmpdir("licensing-page-sources"), "sources.yml").tap do |path|
     sources = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__))
-    [*Fledge::Platform.names, "android"].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
+    [*Fledge::Platform.names, "android", "ios"].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
     File.write(path, YAML.dump(sources))
   end
 
@@ -78,12 +78,9 @@ class LicensingPageFromRuntimesTest < Minitest::Test
         runtime(directory, platform, "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]))
       end
       defaults = "# Fledge's RubyGems defaults for a built app.\n"
-      slices = %w[ios-arm64 ios-arm64-simulator].flat_map do |slice|
-        [
-          ["FledgeRuby.xcframework/#{slice}/lib/ruby/4.0.0/set.rb", "class Set; end\n"],
-          ["FledgeRuby.xcframework/#{slice}/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb", defaults],
-]
-      end.to_h
+      slices = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
+        ["OutfittedRuby.xcframework/#{slice}/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb", defaults]
+      end
       runtime(directory, "ios", slices.merge("FledgeRuby.xcframework/Info.plist" => "<plist/>\n"))
       runtime(directory, "android", "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n",
         "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults)
@@ -117,7 +114,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     %w[default copyleft].each do |runtime|
       assert_includes text, "| #{LicensingPage::TITLES.fetch('x86_64-linux')} | #{runtime} | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/sources/libxcrypt/` |"
     end
-    refute_includes text, "notices/outfit/", "no runtime here is on Outfit's ruby"
+    refute_includes text.sub(section(text, "On iOS and Android"), ""), "notices/outfit/", "no runtime here is on Outfit's ruby"
     refute_includes linux, "LGPL for libxcrypt's source"
     assert_includes linux, "- `MIT`: rake"
     assert_includes linux, "- `Ruby OR BSD-2-Clause`: csv"
@@ -148,7 +145,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   def test_it_says_what_of_fledges_a_phones_app_holds
     phones = section(page, "On iOS and Android")
 
-    assert_includes phones, "Fledge's embedding API, compiled into the runtime's library"
+    assert_includes phones, "Fledge's embedding API, compiled into Fledge's library"
     assert_includes phones, "`Host/main.m` on iOS and `MainActivity.java` on Android"
     assert_includes phones, "the project's `fledge/notices/` goes into the app"
     assert_includes phones, "Gradle wrapper"

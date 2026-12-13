@@ -25,8 +25,17 @@ class RuntimeBuilder
   # f57186e): tool/rbinstall.rb writes each default gem's specification
   # from its gemspec in the folder make runs in, and built beside its
   # source, io-nonblock's specification keeps RubyGems from activating
-  # the gem for require "io/nonblock" (Mobile#build_target).
+  # the gem for require "io/nonblock".
   class RubyBuild
+    # Ruby's gems/bundled_gems may name a commit for a bundled gem (debug,
+    # irb, and prism in 4.1.0-preview1; debug at master 9edafa91ca), and
+    # where the build machine has git, extract-gems clones each from
+    # GitHub and builds its gem from that commit (common.mk, lines 1573 to
+    # 1589 at 4.1.0-preview1) in place of the one the tarball carries in
+    # gems/. Without git (configure.ac, lines 138 to 156) the build takes
+    # the tarball's, which its SHA-256 pins, and downloads nothing.
+    NO_GIT = "--without-git"
+
     # Every library is position-independent, since it goes into a program
     # or a shared object.
     PIC = ["-fPIC"].freeze
@@ -73,11 +82,11 @@ class RuntimeBuilder
       prefix
     end
 
-    # With Mobile::NO_GIT, the build takes the bundled gems the pinned
+    # With NO_GIT, the build takes the bundled gems the pinned
     # tarball carries in gems/, and downloads none.
     def configure_options(prefix, deps)
       [
-        Mobile::NO_GIT,
+        NO_GIT,
         "--prefix=#{prefix}",
         "--enable-load-relative",
         "--disable-shared",

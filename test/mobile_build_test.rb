@@ -240,12 +240,12 @@ class MobileBuildTest < Minitest::Test
         "ASSETCATALOG_COMPILER_APPICON_NAME")
     assert_equal "PNG 1024", File.read(File.join(project, "Host/Assets.xcassets/AppIcon.appiconset/AppIcon.png"))
     assert_path_exists File.join(project, "Host/PrivacyInfo.xcprivacy")
-    assert_equal "# stdlib\n", File.read(File.join(project, "FledgeRuby.xcframework/ios-arm64-simulator/lib/ruby/stdlib.rb"))
+    assert_equal "# stdlib\n", File.read(File.join(project, "OutfittedRuby.xcframework/ios-arm64-simulator/lib/ruby/stdlib.rb"))
     assert_equal "puts 'hi'\n", File.read(File.join(project, "fledge/app/main.rb"))
     assert_equal "# Written by fledge ios project: what this app's program runs.\n", File.read(File.join(project, "fledge/fledge.cfg")).lines.first
     refute_path_exists File.join(project, "fledge/lib"), "the build copies each slice's Ruby, so ROOT holds none of its own"
     copy = spec.dig("targets", "My App", "postCompileScripts", 0, "script")
-    assert_includes copy, "ditto \"$PROJECT_DIR/FledgeRuby.xcframework/$slice/include\" \"$root/include\"\n", "mkmf finds Ruby's headers"
+    assert_includes copy, "ditto \"$PROJECT_DIR/OutfittedRuby.xcframework/$slice/include\" \"$root/include\"\n", "mkmf finds Ruby's headers"
   end
 
   # Every app's Ruby runs on the main thread, whatever its kind, as under
@@ -613,12 +613,14 @@ class MobileBuildTest < Minitest::Test
     embed = lambda do
       assert_equal 0, build("ios", root, host: "arm64-darwin-24").last
       dependencies = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "dependencies")
-      dependencies.find { |dependency| dependency["framework"] == "FledgeRuby.xcframework" }.fetch("embed")
+      %w[FledgeRuby.xcframework OutfittedRuby.xcframework].map do |framework|
+        dependencies.find { |dependency| dependency["framework"] == framework }.fetch("embed")
+      end
     end
 
-    assert_equal [false], [embed.call]
+    assert_equal [false, false], embed.call
     FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
-    assert_equal [true], [embed.call]
+    assert_equal [true, true], embed.call
   end
 
   # A host's copy of the template from before the runtime's Ruby was a
@@ -640,10 +642,28 @@ class MobileBuildTest < Minitest::Test
 ], [status, err]
   end
 
+  # FledgeRuby.framework links Outfit's OutfittedRuby.framework, so an app
+  # that embeds the first without the second would stop as it starts.
+  def test_an_ios_host_that_lists_fledgeruby_without_outfittedruby_is_refused
+    FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
+    root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
+    spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "fledge-spec.yml"))
+    host_files(root, "host/ios", { "project.yml" => spec.sub("      - framework: OutfittedRuby.xcframework\n        embed: @@RUBY_EMBED@@\n", "") })
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal [
+      1,
+      "host/ios replaces Fledge's project.yml\nfledge ios project: project.yml links FledgeRuby.xcframework, which links " \
+        "OutfittedRuby.xcframework, without OutfittedRuby.xcframework among the same target's dependencies: " \
+        "add - framework: OutfittedRuby.xcframework with embed: true\n",
+], [status, err]
+  end
+
   def test_the_dependencies_mark_lists_each_framework_embedded_and_not_linked
     assert_equal "", Fledge::MobileProject::IOS.dependencies(frameworks: [])
-    assert_equal "- framework: Frameworks/fledgerubyext.etc.bundle.xcframework\n        embed: true\n        link: false",
-      Fledge::MobileProject::IOS.dependencies(frameworks: ["fledgerubyext.etc.bundle"])
+    assert_equal "- framework: Frameworks/outfittedrubyext.etc.bundle.xcframework\n        embed: true\n        link: false",
+      Fledge::MobileProject::IOS.dependencies(frameworks: ["outfittedrubyext.etc.bundle"])
   end
 
   # The framework of a static library from outside the gems, which the
@@ -1012,7 +1032,7 @@ class MobileBuildTest < Minitest::Test
     dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
 
     assert_equal ["xcodegen"], tools
-    assert_equal [Fledge::MobileProject::IOS::FRAMEWORK], dependencies.map { |dependency| dependency["framework"] }
+    assert_equal [Fledge::MobileProject::IOS::FRAMEWORK, Fledge::MobileProject::IOS::OUTFIT_FRAMEWORK], dependencies.map { |dependency| dependency["framework"] }
   end
 
   # A gem's extension built as a file is a framework the app embeds and

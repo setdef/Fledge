@@ -18,12 +18,18 @@ class RuntimeBuilder
 
     # Unpacks the ruby into the folder +folder+ of the runtime at
     # +stage+ (LicenseAudit::OutfitRuby.app_path): the runtime's own
-    # folder, or <tt>ruby/</tt> in a Windows runtime.
-    def unpack(stage, folder: "")
+    # folder, or <tt>ruby/</tt> in a Windows runtime. Each folder +library+
+    # (a glob in the ruby's folder, <tt>lib/ruby</tt> by default) matches
+    # is a Ruby library, which gets Fledge's RubyGems defaults: an iOS
+    # ruby holds one in each slice of its XCFramework.
+    def unpack(stage, folder: "", library: File.join("lib", "ruby"))
       ruby = File.join(stage, folder)
       extract(ruby)
       place(ruby, stage, folder)
-      @builder.install_rubygems_defaults(File.join(ruby, "lib", "ruby"))
+      libraries = Dir.glob(File.join(ruby, library))
+      raise "Outfit's ruby holds no Ruby library at #{library}" if libraries.empty?
+
+      libraries.each { |each| @builder.install_rubygems_defaults(each) }
     end
 
     # tar reads the archive from its own folder, as Parity#unpack_reference

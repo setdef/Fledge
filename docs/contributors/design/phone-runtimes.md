@@ -1,18 +1,18 @@
 # Phone runtimes
 
-A phone runs no program of Fledge's, so a phone's runtime is Ruby as a library: an XCFramework for iOS, with a slice for devices and one for the Simulator, and an AAR for Android, with a library for each ABI. iOS's is CRuby built from its release tarball with Ruby's `configure` and `make`, cross-compiled with Xcode's compilers (ADR 099), and Android's is the ruby that Outfit builds (ADR 110), as its release publishes it. Each has an embedding API in C, of three functions, that a host program calls. [Phone projects](phone-projects.md) places these runtimes in a project; this document maps what they are.
+A phone runs no program of Fledge's, so a phone's runtime is Ruby as a library: an XCFramework for iOS, with a slice for devices and one for the Simulator, and an AAR for Android, with a library for each ABI. Each is the ruby that Outfit builds (ADR 110), as its release publishes it, with Fledge's own library beside it, which has an embedding API in C, of three functions, that a host program calls. [Phone projects](phone-projects.md) places these runtimes in a project; this document maps what they are.
 
 ## The pieces
 
 | Piece | Where | Role |
 | - | - | - |
-| the embedding API | `runtime/mobile/fledge_ruby.h`, `fledge_ruby.c` | starts Ruby on an app's program or a script, and forwards output; on Android, Fledge's `libfledgeruby.so`, linked against Outfit's `libruby.so` |
+| the embedding API | `runtime/mobile/fledge_ruby.h`, `fledge_ruby.c` | starts Ruby on an app's program or a script, and forwards output; Fledge's `FledgeRuby.framework` on iOS, linked against Outfit's `OutfittedRuby.framework`, and `libfledgeruby.so` on Android, linked against Outfit's `libruby.so` |
 | output forwarding | `output.c`, `apple.c`, `android.c` | sends standard output and error, line by line, to the system log, and to a console when there is one |
 | Android's file layout | `library_links.c`, `commands.c`, `ruby_program.c` | links Ruby's tree to the native libraries Android installed, places each ABI's files, and runs gems' commands through Fledge's ruby program, in place of Outfit's `librubyexe.so`, which doesn't start an app's program through Fledge's start, choose the locale, or read gems' commands |
 | Android's Java | `runtime/mobile/android/.../FledgeRuby.java` | unpacks the app's archive from the APK's assets, sets `HOME`, and starts Ruby on the main thread or a thread of its own |
-| the build | `tasks/runtime_builder/mobile.rb`, `ios.rb`, `ruby_source.rb` | for iOS, cross-builds Ruby and its libraries for each target, applies Fledge's edits to Ruby's source, and packs the XCFramework |
+| iOS's build | `tasks/runtime_builder/ios.rb` | unpacks Outfit's ruby (`OutfitArchive`) and links Fledge's framework against its `OutfittedRuby.framework`, with Xcode's compilers, for each slice, and packs them as `FledgeRuby.xcframework`, with the index of each extension's XCFramework beside it |
 | Android's build | `tasks/runtime_builder/android.rb` | unpacks Outfit's ruby (`OutfitArchive`) and links Fledge's library and ruby program against its `libruby.so`, with the NDK, and packs them with the Java class as `FledgeRuby.aar` |
-| the pins | `runtime/sources.yml`, `outfit` and `mobile` | Android's ruby, in `outfit`; and in `mobile`, iOS's Ruby's tarball, OpenSSL, libyaml, libffi, the CA bundle, Xcode, the NDK, Gradle, the Android Gradle plugin, XcodeGen, and bundletool |
+| the pins | `runtime/sources.yml`, `outfit` and `mobile` | each phone's ruby, in `outfit`; and in `mobile`, Xcode, the NDK, Gradle, the Android Gradle plugin, XcodeGen, and bundletool |
 
 ## The embedding API
 
@@ -28,7 +28,7 @@ The templates' hosts call `fledge_ruby_run_app` on the main thread: iOS's `main`
 
 On a desktop, Ruby's own extensions, and default gems such as `openssl` and `psych`, are files that `require` finds by path, and the gems' specifications list them. A phone's runtime keeps that shape wherever its system allows, so that the program, and the gems' own code, see what they would see on a desktop:
 
-- **iOS:** Ruby is `FledgeRuby.framework`, and each of Ruby's own extensions is a framework of its own, named for its feature, which the app embeds. `fledge.links` lists, per slice, the path in Ruby's tree each framework answers to, and the project writes a link at that path, so `require` and `$LOADED_FEATURES` see the desktop's paths. A gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, is a framework too, with a link at its path, and a static library its `extconf.rb` links from outside its gem is a framework of its own (see [Phone projects](phone-projects.md)).
+- **iOS:** Ruby is Outfit's `OutfittedRuby.framework`, and each of Ruby's own extensions is a framework of its own, named for its feature, which the app embeds. Outfit's `outfit.links` lists, per slice, the path in Ruby's tree each framework answers to, and the project writes a link at that path, so `require` and `$LOADED_FEATURES` see the desktop's paths. A gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, is a framework too, with a link at its path, and a static library its `extconf.rb` links from outside its gem is a framework of its own (see [Phone projects](phone-projects.md)).
 - **Android:** Ruby is Outfit's `libruby.so`, and each extension a native library Android installs with the app. At start, `fledge_link_libraries` makes a link at each path `fledge.links` lists to the library Android extracted, so the tree looks as it does on a desktop, and `fledge_place_abi_files` moves the files that differ by ABI into place. The project writes `fledge.links` from the `outfit.links` of Outfit's release, and adds its own lines.
 
 So the parity check finds only the differences a phone forces.
@@ -41,21 +41,23 @@ Output goes to the system log line by line, split between characters into entrie
 
 Every phone program's Ruby holds the main thread (ADR 105), so a program that runs long holds the screen. iOS's launch watchdog ends a program that has not called `UIApplicationMain` within 20 seconds on a device; Android reports one as not responding when an input event waits 5 seconds. The runtime does nothing about it, by design: a program that runs long starts its interface first and does its work on a Ruby thread, as a native app does its work off the main thread. The Simulator ends no program that holds the main thread, which is why `fledge ios run` can run a test suite of any length there.
 
-## Ruby's source, edited
+## Why Fledge's C is a library of its own
 
-iOS's cross build needs what Ruby's build doesn't do, so `ruby_source.rb` applies scripted edits to Ruby's source before configuring it, each with a test of its own. A new Ruby means checking each edit again; `test/ruby_source_test.rb` and `test/mobile_runtime_test.rb` name them. Outfit's phone rubies have the edits that Fledge's own Android build made (checked by applying both sets to one source, on 2026-12-13), so Android's build edits nothing.
-
-## Why Fledge's C is a library of its own on Android
-
-Outfit's AAR, `OutfittedRuby.aar`, and its files go into the runtime as released, byte for byte, so that the license audit takes them by Outfit's SBOM (ADR 111). Fledge's C therefore can't be linked into Ruby's library, as it was when Fledge built Ruby: `FledgeRuby.aar` holds `libfledgeruby.so`, the embedding API linked against `libruby.so`, and `libfledgerubyexe.so`, the ruby program, with the Java class `org.setdef.fledge.FledgeRuby`. The names are the ones a host that calls the embedding API already uses. `libfledgeruby.so` exports only the embedding API's functions, the JNI functions Java finds by name, and the ruby program's main function (`runtime/mobile/android/exports.map`). Compiling the C in each app's Gradle project instead would need the NDK on every Android developer's computer.
+Outfit's XCFramework, `OutfittedRuby.xcframework`, and AAR, `OutfittedRuby.aar`, and their files go into a runtime as released, byte for byte, so that the license audit takes them by Outfit's SBOM (ADR 111). Fledge's C therefore can't be linked into Ruby's library, as it was when Fledge built Ruby. On iOS, `FledgeRuby.xcframework` holds `FledgeRuby.framework` in each slice, the embedding API linked against that slice's `OutfittedRuby.framework`, with its header and a module map, and exports only the embedding API's functions (`runtime/mobile/ios/exports.txt`). The Android one is the same shape in an AAR: `FledgeRuby.aar` holds `libfledgeruby.so`, the embedding API linked against `libruby.so`, and `libfledgerubyexe.so`, the ruby program, with the Java class `org.setdef.fledge.FledgeRuby`. The names are the ones a host that calls the embedding API already uses. `libfledgeruby.so` exports only the embedding API's functions, the JNI functions Java finds by name, and the ruby program's main function (`runtime/mobile/android/exports.map`). Compiling the C in each app's Gradle project instead would need the NDK on every Android developer's computer.
 
 The ruby program is Fledge's own because Outfit's `librubyexe.so` is Ruby's `main.c`: it doesn't run an app's program through Fledge's start, choose the locale, or read gems' commands.
+
+The options weighed for iOS, against ADR 111's rule that the audit takes Outfit's files by Outfit's SBOM and against a host that calls the embedding API by name:
+
+- **Fledge's framework in an XCFramework of its own, linked against Outfit's,** chosen: Outfit's files are as released, and a host's `@import FledgeRuby` and `fledge_ruby_run_app` work as before.
+- **Outfit's files repacked under Fledge's names:** the SBOM lists Outfit's names and SHA-256s, so the audit couldn't match a renamed or relinked file, and each move of Outfit's pin would repack again.
+- **A static library of Fledge's on iOS alone, linked into each app:** the two phones would have two shapes, a library of its own on Android and a static one on iOS.
 
 An extension that Fledge builds defines `ruby_abi_version` itself, as one for a desktop does: a development build of Ruby asks each extension for it (`dln.c`), and Outfit's `libruby.so` doesn't supply it.
 
 ## Traps
 
-- **Closures on an iPhone.** iOS ends a process that runs code from a page it made executable. Fiddle's closures work on a device only because the iOS runtime's libffi takes closures from its trampoline table and Fiddle is built with `ffi_closure_alloc`. The Simulator doesn't enforce it, so only `test/integration/mobile_closures_test.rb`, which checks the device slice, catches a change that breaks it.
+- **Closures on an iPhone.** iOS ends a process that runs code from a page it made executable. Fiddle's closures work on a device only when the ruby's libffi takes closures from its trampoline table and Fiddle is built with `ffi_closure_alloc`. The Simulator doesn't enforce it, so only a device shows it. `test/integration/mobile_closures_test.rb` checks that the device slice of Outfit's `fiddle.bundle` defines `_ffi_closure_alloc`, which says whether Fiddle was built with it and nothing of the libffi's trampolines.
 - **The Android ABIs differ.** `arm64-v8a` runs on phones and `x86_64` on emulators; a build check on one says nothing of the other's libraries.
 - **JITs.** Android's Ruby has YJIT and ZJIT, as a desktop's does; iOS's has neither.
 - **No bridge returns.** Nothing automated fails when a library of Fledge's for an app to call comes back into a runtime; only review against [what the design answers to](architecture.md#what-the-design-answers-to) catches it (ADR 105).

@@ -152,7 +152,7 @@ class StaleCachesTest < Minitest::Test
       when "matrix.platform" then "x86_64-linux"
       when "steps.paths.outputs.image" then "ubuntu24-20261129.29.1"
       when "steps.paths.outputs.ruby" then "4.1.0-#{NEW_REVISION}-x86_64-linux"
-      when "steps.downloads-key.outputs.files", "steps.rubies-key.outputs.files", /\AhashFiles\(/ then DIGEST
+      when "steps.downloads-key.outputs.files", /\AhashFiles\(/ then DIGEST
       when "steps.xcode.outputs.version" then "26.5"
       when "$pins" then "agp-8.1.0-gradle-8.2.0"
       else flunk "#{template} has an expression, #{Regexp.last_match(0)}, that this test fills in with nothing"

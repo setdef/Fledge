@@ -55,12 +55,12 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop platform, and Android, takes Outfit's ruby, and each pin says so by its build key, so
+  # Every desktop platform and every phone takes Outfit's ruby, and each pin says so by its build key, so
   # that the license audit asks for what that build holds.
   def test_every_platform_names_the_build_of_its_ruby
     pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
 
-    assert_equal [*Fledge::Platform.names, "android"].sort, pins.keys.sort
+    assert_equal [*Fledge::Platform.names, "android", "ios"].sort, pins.keys.sort
     pins.each { |name, pin| assert_equal({ "build" => "outfit" }, pin, name) }
   end
 
@@ -471,24 +471,6 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  def test_the_extension_api_of_a_static_ruby_is_its_rbconfigs_ruby_version
-    Dir.mktmpdir do |build|
-      File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["MAJOR"] = "4"\n  CONFIG["ruby_version"] = "4.1.0+5"\n))
-      assert_equal "4.1.0+5-static", RuntimeBuilder::Mobile.extension_api(build)
-      File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["ENABLE_SHARED"] = "no"\n  CONFIG["ruby_version"] = "4.1.0+5"\n))
-      assert_equal "4.1.0+5-static", RuntimeBuilder::Mobile.extension_api(build)
-    end
-  end
-
-  # Android's Ruby is a shared library, whose gems' extension folders
-  # RubyGems names for the Ruby's version alone, as a desktop's.
-  def test_the_extension_api_of_a_shared_ruby_is_its_rbconfigs_ruby_version_alone
-    Dir.mktmpdir do |build|
-      File.write(File.join(build, "rbconfig.rb"), %(  CONFIG["ENABLE_SHARED"] = "yes"\n  CONFIG["ruby_version"] = "4.1.0+5"\n))
-      assert_equal "4.1.0+5", RuntimeBuilder::Mobile.extension_api(build)
-    end
-  end
-
   # The archive's file name carries the version of the release that
   # publishes it, and its top folder none, so that a later release
   # publishes the same archive under its own name.
@@ -722,7 +704,7 @@ class RuntimeBuilderTest < Minitest::Test
     library = -> (description) { "\x7FELF\0#{description}\0ruby: %s\0".b }
     stages = {
       preview => { "bin/ruby" => library.call("#{preview} [x86_64-linux]"), "lib/ruby/4.1.0+5/set.rb" => "" },
-      "#{preview} (iOS)" => %w[ios-arm64 ios-arm64-simulator].to_h { |slice| ["FledgeRuby.xcframework/#{slice}/FledgeRuby.framework/FledgeRuby", library.call("#{preview} [arm64-darwin]")] },
+      "#{preview} (shared)" => { "lib/libruby.4.1.dylib" => library.call("#{preview} [arm64-darwin]") },
     }
     stages.each do |expected, files|
       Dir.mktmpdir do |stage|
@@ -730,7 +712,7 @@ class RuntimeBuilderTest < Minitest::Test
 
         RuntimeBuilder::RubyDescription.write(stage)
 
-        assert_equal "#{expected.delete_suffix(' (iOS)')}\n", File.read(File.join(stage, Fledge::RuntimeContents::DESCRIPTION))
+        assert_equal "#{expected.delete_suffix(' (shared)')}\n", File.read(File.join(stage, Fledge::RuntimeContents::DESCRIPTION))
       end
     end
   end
@@ -743,9 +725,9 @@ class RuntimeBuilderTest < Minitest::Test
       error = assert_raises(RuntimeError) { RuntimeBuilder::RubyDescription.read(stage) }
       assert_equal "#{stage} holds no Ruby whose RUBY_DESCRIPTION names it", error.message
 
-      FileUtils.mkdir_p(File.join(stage, "FledgeRuby.xcframework", "ios-arm64", "FledgeRuby.framework"))
+      FileUtils.mkdir_p(File.join(stage, "lib"))
       File.binwrite(File.join(stage, "bin", "ruby"), "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f) [arm64-darwin]\0")
-      File.binwrite(File.join(stage, "FledgeRuby.xcframework", "ios-arm64", "FledgeRuby.framework", "FledgeRuby"), "ruby 4.1.0 (2026-12-25 revision 0123456789) [arm64-darwin]\0")
+      File.binwrite(File.join(stage, "lib", "libruby.4.1.dylib"), "ruby 4.1.0 (2026-12-25 revision 0123456789) [arm64-darwin]\0")
       error = assert_raises(RuntimeError) { RuntimeBuilder::RubyDescription.read(stage) }
       assert_equal "#{stage} holds Rubies that describe themselves differently: ruby 4.1.0 (2026-12-25 revision 0123456789); " \
         "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)", error.message

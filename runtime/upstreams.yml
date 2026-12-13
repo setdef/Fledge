@@ -183,7 +183,7 @@ watched:
   # whose evidence is the short revision of the release's commit, which
   # GitHub's API names by the release's tag.
   ruby:
-    pins: [ruby, musl-ruby.ruby, mobile.ruby-ios, ruby-build.ruby]
+    pins: [ruby, musl-ruby.ruby, ruby-build.ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true
@@ -444,22 +444,22 @@ watched:
 # where a release after 3.5 is supported for 13 months. The pin stays in
 # the line, so a person moves it to a newer line.
   openssl:
-    pins: [mobile.openssl, musl-ruby.openssl]
+    pins: [musl-ruby.openssl]
     github: openssl/openssl
     tag: '\Aopenssl-(?<version>\d+\.\d+\.\d+)\z'
     line: 2
     names: [OpenSSL]
-    licenses: [openssl-fledge, openssl-mobile]
+    licenses: [openssl-fledge]
   libyaml:
-    pins: [mobile.libyaml, musl-ruby.libyaml]
+    pins: [musl-ruby.libyaml]
     github: yaml/libyaml
     tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libyaml-mobile, libyaml-fledge]
+    licenses: [libyaml-fledge]
   libffi:
-    pins: [mobile.libffi, musl-ruby.libffi]
+    pins: [musl-ruby.libffi]
     github: libffi/libffi
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libffi-mobile, libffi-fledge]
+    licenses: [libffi-fledge]
   zlib:
     pins: [musl-ruby.zlib]
     github: madler/zlib
@@ -470,7 +470,7 @@ watched:
   # curl's page of Mozilla's CA certificates, which links every dated
   # extract it has published.
   ca-certificates:
-    pins: [mobile.ca-certificates, musl-ruby.ca-certificates]
+    pins: [musl-ruby.ca-certificates]
     current: '\Acacert-(?<version>\d{4}-\d{2}-\d{2})\z'
     page: https://curl.se/docs/caextract.html
     pattern: 'cacert-(?<version>\d{4}-\d{2}-\d{2})\.pem'

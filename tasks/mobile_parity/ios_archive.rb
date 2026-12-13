@@ -43,9 +43,9 @@ class MobileParity
     # file of four more bytes is needed to count).
     MACH_O = [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe].freeze
 
-    # Ruby's framework, which an app embeds when its runtime's Ruby is
-    # dynamic.
-    RUBY = "FledgeRuby"
+    # The runtime's frameworks, Fledge's and Ruby's (Outfit's), which an
+    # app embeds when its runtime's Ruby is dynamic.
+    RUBY = %w[FledgeRuby OutfittedRuby].freeze
 
     # A symbol only OpenSSL defines, by which a framework's binary is
     # known to hold it: Apple lists OpenSSL among the SDKs that need a
@@ -382,12 +382,12 @@ class MobileParity
     end
 
     # The names of the frameworks the app embeds: the project's
-    # <tt>Frameworks/</tt> XCFrameworks, and Ruby's where the runtime's
+    # <tt>Frameworks/</tt> XCFrameworks, and the runtime's where its
     # Ruby is dynamic.
     private def framework_names
       [
         *Dir.glob("*.xcframework", base: File.join(@project, "Frameworks")).map { |name| File.basename(name, ".xcframework") },
-        *(ruby_dynamic? ? [RUBY] : []),
+        *(ruby_dynamic? ? RUBY : []),
       ].sort
     end
 
@@ -399,7 +399,7 @@ class MobileParity
     # Whether the runtime in the project holds Ruby as a dynamic
     # framework, which the app embeds.
     private def ruby_dynamic?
-      Dir.exist?(File.join(@project, "#{RUBY}.xcframework", "ios-arm64", "#{RUBY}.framework"))
+      RUBY.all? { |name| Dir.exist?(File.join(@project, "#{name}.xcframework", "ios-arm64", "#{name}.framework")) }
     end
 
     # The privacy manifest is in the app, a valid property list (plutil

@@ -7,7 +7,6 @@ require "rbconfig"
 require "stringio"
 require "yaml"
 require_relative "runtime_builder"
-require_relative "ruby_archive"
 require_relative "../lib/fledge/cli"
 require_relative "parity/difference"
 require_relative "parity/justification"
@@ -228,29 +227,11 @@ class Parity
 
   attr_reader :platform
 
-  # A Parity whose reference is the Ruby the phone named +phone+
-  # ("ios" or "android") is made from, which the phone's checks compare
-  # the app's Ruby with, run on the desktop +platform+. Where the phone
-  # takes Outfit's ruby (RuntimeBuilder#outfit_pin), so does the desktop,
-  # of the same release, which has the same revision of Ruby, and the
-  # reference is the desktop runtime's own, as for a desktop app. Where
-  # Fledge builds the phone's Ruby, it is another revision than Outfit's,
-  # so the reference is the archive RubyArchive builds from the pin, at
-  # +archive+, which .github/scripts/ruby-archive.sh leaves.
-  def self.for_phone(platform:, phone:, work:, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout,
-    archive: RubyArchive.new(platform:).archive_path
-  )
-    builder = RuntimeBuilder.new(platform:)
-    takes_outfits = RuntimeBuilder.new(platform: RuntimeBuilder.platform(phone), host: platform).outfit_pin
-    new(platform:, work:, runtimes:, out:, builder:, reference: (archive if builder.outfit_pin && !takes_outfits))
-  end
-
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "parity"),
     runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, copyleft: false,
-    builder: RuntimeBuilder.new(platform:, copyleft:), reference: nil
+    builder: RuntimeBuilder.new(platform:, copyleft:)
   )
     @platform = platform
-    @reference = reference
     @copyleft = copyleft
     @work = File.expand_path(work)
     @runtimes = runtimes
@@ -546,8 +527,6 @@ class Parity
   # runtime's, so that the check sees what a plain ruby does where
   # Fledge's bin/ruby differs, as with no locale set.
   #
-  # A Parity made for a phone (Parity.for_phone) unpacks the +reference+
-  # archive it was given instead.
   def unpack_reference
     archive = reference_archive
     into = File.join(@work, "reference")
@@ -569,9 +548,6 @@ class Parity
 
   # The archive #unpack_reference unpacks.
   private def reference_archive
-    return @reference if @reference && File.file?(@reference)
-    raise "#{@reference} is missing: build the stock Ruby of the phone runtimes with .github/scripts/ruby-archive.sh #{platform}" if @reference
-
     pin = @builder.outfit_pin
     pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
   end

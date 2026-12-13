@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+# SPDX-License-Identifier: MIT
+#
+# What FledgeRuby.framework exports, one name a line: the embedding API's
+# functions (fledge_ruby.h). Nothing else is visible to another image, so
+# none of Fledge's other names can clash with an app's or its libraries'.
+_fledge_ruby_forward_output
+_fledge_ruby_run
+_fledge_ruby_run_app

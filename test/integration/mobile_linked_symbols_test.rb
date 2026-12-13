@@ -48,10 +48,10 @@ class MobileLinkedSymbolsTest < Minitest::Test
   # answered clash_a's 1 100 10. The same gems define both names beside
   # Init: same_b answered its own function and same_a's variable, 4 30.
   # yamlish defines libyaml's yaml_get_version, which the runtime's
-  # library holds too: it answered the runtime's, the version
-  # runtime/sources.yml pins.
-  # The libyaml the mobile runtimes are built from.
-  LIBYAML = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__)).dig("mobile", "libyaml", "version")
+  # library holds too: it answered the runtime's, the version Outfit's
+  # ruby is built with, which is the one runtime/sources.yml pins for
+  # every other runtime.
+  LIBYAML = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__)).dig("musl-ruby", "libyaml", "version")
 
   def test_ios_extensions_that_define_one_name_each_call_their_own
     ios_missing("Xcode builds an iOS app on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"

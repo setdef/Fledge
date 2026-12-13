@@ -329,11 +329,15 @@ class PinWatchTest < Minitest::Test
   end
 
   def test_pins_that_disagree_are_an_error
-    sources = { "mobile" => { "libffi" => { "version" => "3.5.2" } }, "musl-ruby" => { "libffi" => { "version" => "3.5.1" } } }
-    found = finding(sources, "libffi")
+    sources = {
+"ruby" => { "version" => "4.1.0-preview2" },
+"musl-ruby" => { "ruby" => { "version" => "4.1.0-preview1" } },
+"ruby-build" => { "ruby" => { "version" => "4.1.0-preview2" } },
+}
+    found = finding(sources, "ruby")
 
     assert_equal :error, found.status
-    assert_equal "mobile.libffi, musl-ruby.libffi hold different versions: 3.5.2, 3.5.1", found.error
+    assert_equal "ruby, musl-ruby.ruby, ruby-build.ruby hold different versions: 4.1.0-preview2, 4.1.0-preview1", found.error
   end
 
   def test_an_upstream_that_cannot_be_read_is_an_error_and_the_rest_are_still_asked

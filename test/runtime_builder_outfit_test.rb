@@ -63,13 +63,38 @@ class RuntimeBuilderOutfitTest < Minitest::Test
     end
   end
 
+  # An iOS ruby holds a Ruby library in each slice of its XCFramework, and
+  # each gets the defaults.
+  def test_an_ios_runtime_gets_the_rubygems_defaults_in_each_slice_of_outfits_xcframework
+    slices = %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}/" }
+    unpacked("arm64-darwin", "ios", prefixes: slices, library: "OutfittedRuby.xcframework/*/lib/ruby") do |stage|
+      assert_equal [
+        "OutfittedRuby.xcframework/ios-arm64-simulator/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb",
+        "OutfittedRuby.xcframework/ios-arm64-simulator/lib/ruby/4.1.0+8/set.rb",
+        "OutfittedRuby.xcframework/ios-arm64/lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb",
+        "OutfittedRuby.xcframework/ios-arm64/lib/ruby/4.1.0+8/set.rb",
+        "RUBY_DESCRIPTION",
+        "notices/outfit/NOTICES.txt",
+        "notices/outfit/sbom.spdx.json",
+        "notices/outfit/sources/example/BUILD.txt",
+      ], files(stage)
+    end
+  end
+
+  def test_a_ruby_with_no_library_where_the_recipe_looks_is_refused
+    error = assert_raises(RuntimeError) { unpacked("arm64-darwin", "ios", library: "OutfittedRuby.xcframework/*/lib/ruby") { |_stage| flunk "unpacked" } }
+
+    assert_equal "Outfit's ruby holds no Ruby library at OutfittedRuby.xcframework/*/lib/ruby", error.message
+  end
+
   # Yields a runtime's folder with an archive shaped as Outfit's for
-  # +outfit+ is unpacked into it, for +platform+.
-  private def unpacked(platform, outfit, **)
+  # +outfit+ is unpacked into it, for +platform+; its Ruby library is in
+  # each of +prefixes+.
+  private def unpacked(platform, outfit, prefixes: [""], **)
     Dir.mktmpdir do |dir|
       ruby = File.join(dir, "ruby-#{outfit}")
       {
-        "lib/ruby/4.1.0+8/set.rb" => "class Set; end\n",
+        **prefixes.to_h { |prefix| ["#{prefix}lib/ruby/4.1.0+8/set.rb", "class Set; end\n"] },
         "notices/NOTICES.txt" => "notices\n",
         "notices/sbom.spdx.json" => "{}\n",
         "notices/sources/example/BUILD.txt" => "how it was built\n",

@@ -12,7 +12,7 @@
  * wrapper for it, the script a desktop has at that path, is kept in
  * ROOT/libexec/commands (FLEDGE_COMMANDS). The runtime's Ruby asks
  * ruby_embed_source_path, wherever it reads a Ruby file
- * (RubySource.prism_compile_c and ruby_c_source), for a file to read in
+ * (Outfit's edits to prism_compile.c and ruby.c), for a file to read in
  * that file's place, so ruby -S NAME, ruby ROOT/bin/NAME, load, and the
  * program run as NAME (fledge_ruby_program_main, android.c) all read
  * the wrapper, while $0, __FILE__, and every message name ROOT/bin/NAME,
@@ -27,7 +27,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-/* The runtime's edit to prism_compile.c (RubySource.prism_compile_c). */
+/* Outfit's edit to prism_compile.c. */
 extern int (*ruby_embed_source_path)(const char *, char *, size_t);
 
 /* ROOT/bin, as Ruby's prefix spells it and resolved, and ROOT's FLEDGE_COMMANDS folder. */

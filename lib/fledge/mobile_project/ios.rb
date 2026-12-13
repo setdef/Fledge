@@ -22,10 +22,12 @@ module Fledge
     # <tt>project.yml</tt> that includes it, and XcodeGen writes
     # <tt>NAME.xcodeproj</tt> from them, so Fledge writes no Xcode project
     # file of its own. A host's <tt>project.yml</tt> includes SPEC too,
-    # and holds only what the host adds (IOSHostSpec). Beside it go the runtime's
-    # <tt>FledgeRuby.xcframework</tt>, whose slices each hold the Ruby
-    # they run, which the project's build phase copies into the app's
-    # bundle with ROOT for the SDK it builds for; the host app,
+    # and holds only what the host adds (IOSHostSpec). Beside it go the
+    # runtime's two XCFrameworks: Outfit's <tt>OutfittedRuby.xcframework</tt>,
+    # whose slices each hold the Ruby they run, which the project's build
+    # phase copies into the app's bundle with ROOT for the SDK it builds
+    # for, and Fledge's <tt>FledgeRuby.xcframework</tt>, the embedding API
+    # linked against it; the host app,
     # <tt>Host/main.m</tt>, with its <tt>Info.plist</tt> and its privacy
     # manifest; and, when <tt>fledge.kdl</tt> names an icon, an asset
     # catalog whose app icon is <tt>ICON-1024.png</tt>, from which Xcode
@@ -43,11 +45,14 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class IOS < MobileProject
-      # The runtime's XCFramework.
+      # Fledge's XCFramework, which holds the embedding API.
       FRAMEWORK = "FledgeRuby.xcframework"
 
-      # The XCFramework's slice for devices, whose Ruby the app's gems
-      # are checked against; the Simulator's has the same files.
+      # Outfit's XCFramework, which holds Ruby.
+      OUTFIT_FRAMEWORK = "OutfittedRuby.xcframework"
+
+      # The slice of Outfit's XCFramework for devices, whose Ruby the app's
+      # gems are checked against; the Simulator's has the same files.
       SLICE = "ios-arm64"
 
       # The asset catalog the template holds for an app with an icon.
@@ -71,12 +76,12 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileProject::IOS.ruby_under # => "FledgeRuby.xcframework/ios-arm64/"
+      #   Fledge::MobileProject::IOS.ruby_under # => "OutfittedRuby.xcframework/ios-arm64/"
       #--
       # SPDX-SnippetEnd
       #++
       def self.ruby_under
-        "#{FRAMEWORK}/#{SLICE}/"
+        "#{OUTFIT_FRAMEWORK}/#{SLICE}/"
       end
 
       # Whether +path+ is a Mach-O file, not a link: one of Binary's
@@ -199,11 +204,13 @@ module Fledge
         @log&.puts "Left out of the iOS app, which carries compiled code only in its executable and its frameworks: #{found.join(', ')}"
       end
 
-      # Moves the runtime into +project+, with a framework of each of its
-      # own extensions and a link at each one's path (IOSRubyExtensions).
+      # Moves the runtime's two XCFrameworks into +project+, with a framework
+      # of each of Ruby's own extensions and a link at each one's path
+      # (IOSRubyExtensions).
       private def place_runtime(tree, project)
-        FileUtils.mv(File.join(tree, FRAMEWORK), project)
-        extensions = @ruby_extensions = IOSRubyExtensions.new(File.join(project, FRAMEWORK))
+        [FRAMEWORK, OUTFIT_FRAMEWORK].each { |framework| FileUtils.mv(File.join(tree, framework), project) }
+        extensions = @ruby_extensions = IOSRubyExtensions.new(File.join(project, OUTFIT_FRAMEWORK),
+          indexes: File.join(project, FRAMEWORK, IOSRubyExtensions::INDEXES))
         @ruby_frameworks = extensions.call(project, identifier:, version: MacBundle.bundle_version(@app.identity.version))
         extensions.link
       end
@@ -212,27 +219,40 @@ module Fledge
         @ruby_extensions or raise Error, "the iOS runtime is not in the project yet"
       end
 
-      # Raises Fledge::Error when +project+'s <tt>project.yml</tt> links
-      # a dynamic FledgeRuby.xcframework without embedding it, as a host's
-      # copy of a template from before the runtime's Ruby was a framework
-      # does (<tt>embed: false</tt>): the app would stop as it starts,
-      # since iOS's loader would find no FledgeRuby in it.
+      # Raises Fledge::Error when a target of +project+'s <tt>project.yml</tt>
+      # lists FRAMEWORK without OUTFIT_FRAMEWORK, which FledgeRuby links, or
+      # links either without embedding it, as a host's copy of a template
+      # from before the runtime's Ruby was a framework does
+      # (<tt>embed: false</tt>): the app would stop as it starts, since
+      # iOS's loader would find no OutfittedRuby or FledgeRuby in it.
       private def check_ruby_embedded(project)
         spec = load_spec(project, "project.yml")
         targets = spec.is_a?(Hash) ? spec["targets"] : nil
         listed = targets.is_a?(Hash) ? targets.values : [] # : Array[Object]
-        dependencies = listed.flat_map do |target|
-          target.is_a?(Hash) ? Array(target["dependencies"]) : [] # : Array[Object]
-        end
-        ruby = dependencies.select { |dependency| dependency.is_a?(Hash) && dependency["framework"] == FRAMEWORK }
-        return if ruby.all? { |dependency| dependency.is_a?(Hash) && dependency["embed"] == true }
+        listed.each { |target| check_target_embeds(target) }
+      end
 
-        raise Error, "project.yml links #{FRAMEWORK} without embedding it, and the runtime's Ruby is a framework the app must embed: " \
-          "give its dependency embed: @@RUBY_EMBED@@, as Fledge's template does"
+      private def check_target_embeds(target)
+        listed = target.is_a?(Hash) ? Array(target["dependencies"]) : [] # : Array[Object]
+        dependencies = listed.grep(Hash) # : Array[Hash[String, untyped]]
+        frameworks = dependencies.group_by { |dependency| dependency["framework"] }
+        return unless frameworks.key?(FRAMEWORK)
+
+        unless frameworks.key?(OUTFIT_FRAMEWORK)
+          raise Error, "project.yml links #{FRAMEWORK}, which links #{OUTFIT_FRAMEWORK}, without #{OUTFIT_FRAMEWORK} among the same target's " \
+            "dependencies: add - framework: #{OUTFIT_FRAMEWORK} with embed: true"
+        end
+
+        [FRAMEWORK, OUTFIT_FRAMEWORK].each do |name|
+          next if frameworks.fetch(name).all? { |dependency| dependency["embed"] == true }
+
+          raise Error, "project.yml links #{name} without embedding it, and the runtime's Ruby is a framework the app must embed: " \
+            "give its dependency embed: @@RUBY_EMBED@@, as Fledge's template does"
+        end
       end
 
       private def ruby_root(project)
-        File.join(project, FRAMEWORK, SLICE)
+        File.join(project, OUTFIT_FRAMEWORK, SLICE)
       end
 
       private def place_icons(project)

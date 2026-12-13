@@ -10,9 +10,9 @@ class RubySpec
   # and then Xcode or Gradle, in the iOS Simulator, on an iPhone and an
   # iPad, and on an Android emulator, each run launched as the mobile
   # parity check launches its probe (MobileParity). The specs are those of
-  # the source of the Ruby the phone's ruby is built from (Specs), and the
-  # app stops when its Ruby is of another revision (main.rb). No run on a
-  # plain ruby is part of it.
+  # the source of the Ruby the phone's ruby is built from, which Outfit's
+  # release names (Specs), and the app stops when its Ruby is of another
+  # revision (main.rb). No run on a plain ruby is part of it.
   #
   # The app's report is a file that MSpec's formatter writes
   # (phone_config.rb): RUBY_DESCRIPTION, each failure, and the totals. The
@@ -157,7 +157,7 @@ class RubySpec
       Exclusion.new(
         reason: "Each reads the process's command line from /proc/PID/cmdline, or, where there is no /proc, from ps, " \
           "which it starts, and iOS has no /proc and lets no app start a program. iOS's Ruby sets the title where " \
-          "ps reads it (RuntimeBuilder::RubySource.setproctitle_c), and the parity probe reads it there through " \
+          "ps reads it, and the parity probe reads it there through " \
           "sysctl, which needs no program (\"$0= titles the process\"). Android has /proc, and runs both examples.",
         phones: %w[ios], files: [],
         examples: ["Process.setproctitle should set the process title", "Global variable $0 actually sets the program name"],
@@ -360,10 +360,9 @@ class RubySpec
     private def prepare
       FileUtils.rm_rf([@work, @out])
       FileUtils.mkdir_p([@work, @out])
-      specs = Specs.for(@phone)
+      specs = Specs.for
       source = unpack(specs)
-      revision = specs.revision_in(source)
-      folder = project(File.join(@work, "build", "ruby_spec"), source, revision)
+      folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision)
       app(folder)
     end
 

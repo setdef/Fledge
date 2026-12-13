@@ -98,7 +98,7 @@ class RuntimeBuilder
   # runtime, which only the platforms of COPYLEFT_SYSTEMS have: any
   # other's raises Fledge::UsageError.
   def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
-    downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), rubies: BuiltRuby.folder, copyleft: false
+    downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), copyleft: false
   )
     if copyleft && !(platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os))
       raise Fledge::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
@@ -111,7 +111,6 @@ class RuntimeBuilder
     @downloads = downloads
     @sources_file = sources
     @sources = YAML.safe_load_file(sources)
-    @rubies = rubies
   end
 
   # Whether +word+, the word after a platform's name in the task's
@@ -149,12 +148,6 @@ class RuntimeBuilder
 
     sources.dig("outfit", "platforms", platform.name, @copyleft ? "optin" : "default") or
       raise "runtime/sources.yml's outfit pin has no #{@copyleft ? 'optin' : 'default'} ruby for #{platform}"
-  end
-
-  # The Rubies this computer's builds of this platform's runtime compiled
-  # and kept, in the folder +rubies+ named (BuiltRuby).
-  def built_rubies
-    BuiltRuby.new(self, folder: @rubies)
   end
 
   # The names of the platforms whose computers can build this runtime
@@ -199,13 +192,6 @@ class RuntimeBuilder
   # What this runtime is built from (Key).
   def key
     Key.new(root: ROOT, describing: "#{@copyleft ? "#{platform.name}'s copyleft runtime" : platform.name} on #{host.name}", toolchain:)
-  end
-
-  # What the Ruby this runtime compiles from source is built from
-  # (BuiltRuby): fewer inputs than the runtime's.
-  def ruby_key
-    Key.new(root: ROOT, describing: "#{platform.name}'s Ruby on #{host.name}", toolchain:,
-      inputs: BuiltRuby.inputs(platform), left_out: {}, values: { "pins" => BuiltRuby.pins(sources, platform) })
   end
 
   # The versions of the compilers this runtime's build runs (Key.toolchain).
@@ -487,11 +473,9 @@ class RuntimeBuilder
 end
 
 require_relative "runtime_builder/key"
-require_relative "runtime_builder/built_ruby"
 require_relative "runtime_builder/gem_repack"
 require_relative "runtime_builder/pruning"
 require_relative "runtime_builder/ruby_description"
-require_relative "runtime_builder/certificates"
 require_relative "runtime_builder/system_certificates"
 require_relative "runtime_builder/hardening"
 require_relative "runtime_builder/recipe"
@@ -506,7 +490,6 @@ require_relative "runtime_builder/outfit_darwin"
 require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
 require_relative "runtime_builder/windows"
-require_relative "runtime_builder/ruby_source"
 require_relative "runtime_builder/mobile"
 require_relative "runtime_builder/ios"
 require_relative "runtime_builder/android"

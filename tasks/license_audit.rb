@@ -106,7 +106,7 @@ class LicenseAudit
   # one of Outfit's.
   def call
     files = walk
-    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: prefix) unless archive
+    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: outfit_folder) unless archive
     outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
     outfit&.library_problems(outfit_libraries)&.each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit ? outfit.vouched(files, archived: @archived) : {}
@@ -159,6 +159,14 @@ class LicenseAudit
   # slice runs (runtime/licenses.yml, the platform's prefixes).
   def prefixes
     @prefixes ||= @facts.fetch("prefixes") { [File.directory?(File.join(tree, "ruby", "lib", "ruby")) ? "ruby/" : ""] }
+  end
+
+  # The folder of the tree that holds Outfit's ruby (OutfitRuby): the
+  # one prefix, or the tree's top where the ruby is in two (an iOS
+  # runtime's slices), since Outfit's SBOM names each file by its path
+  # from the top.
+  def outfit_folder
+    (prefixes.size == 1) ? prefixes.first : ""
   end
 
   # The prefixes as one pattern, which {prefix} stands for.

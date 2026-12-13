@@ -8,7 +8,6 @@
 require "digest"
 require "json"
 require "open3"
-require "rbconfig"
 
 class RuntimeBuilder
   # What a build is built from, as a digest per input, so that what it
@@ -55,10 +54,9 @@ class RuntimeBuilder
     # The commands whose first line of output names the toolchain's
     # versions, for the runtime of +platform+ built by +cc+ (the C
     # compiler's name). Windows' toolchain is pinned in sources.yml, and
-    # Android's NDK too, which compiles no Rust. iOS's is Xcode's: its compiler, the build of each
-    # SDK it links against, and the Ruby that runs the build, which makes
-    # Ruby's generated files. Its Ruby has no JIT, so no Rust compiler is
-    # among them.
+    # Android's NDK too, which compiles no Rust. iOS's is Xcode's: its
+    # compiler, and the build of each SDK it links against. Fledge's C is
+    # all it compiles, so no Rust compiler is among them.
     def self.probes(platform, cc:)
       return [] if (platform.respond_to?(:windows?) && platform.windows?) || platform.name == "android"
       return ios_probes if platform.name == "ios"
@@ -68,7 +66,7 @@ class RuntimeBuilder
 
     def self.ios_probes
       sdks = %w[iphoneos iphonesimulator].map { |sdk| ["xcrun", "--sdk", sdk, "--show-sdk-build-version"] }
-      [["xcodebuild", "-version"], ["xcrun", "clang", "--version"], *sdks, [RbConfig.ruby, "--version"]]
+      [["xcodebuild", "-version"], ["xcrun", "clang", "--version"], *sdks]
     end
     private_class_method :ios_probes
 

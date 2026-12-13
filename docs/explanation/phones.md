@@ -4,7 +4,7 @@ On a desktop, an app is a folder with Ruby beside the program a person runs. A p
 
 ## The runtime is a library, and a host starts it
 
-Fledge's phone runtimes are Ruby as a library: for iOS, Ruby built from its source with Ruby's `configure` and `make`, cross-compiled with Xcode's compilers and packed as an XCFramework; and for Android, the ruby that [Outfit](https://github.com/outfit-rb) builds, in an AAR, with Fledge's own library beside it in another. Each holds the whole standard library and every default and bundled gem, as a desktop runtime does.
+Fledge's phone runtimes are Ruby as a library: the ruby that [Outfit](https://github.com/outfit-rb) builds, which for iOS is an XCFramework and for Android an AAR, with Fledge's own library beside it, in another XCFramework or AAR. Each holds the whole standard library and every default and bundled gem, as a desktop runtime does.
 
 The project fledge writes adds a host: the few lines of native code a phone needs to start a program, `Host/main.m` on iOS and `MainActivity.java` on Android. The host sends what the program prints to the system's log, starts Ruby on your program, and logs the exit status when the program ends. That is all it does, and you can replace it with a host you write, or one that a gem ships (see [Change the host](../how-to/phones.md#change-the-host)).
 
@@ -22,7 +22,7 @@ Fledge gives your Ruby no bridge to Objective-C or Java. Under `ruby` on a Mac, 
 
 A bridge of Fledge's would be easier to start with, and would make your program one that runs only under Fledge. Keeping the phone's Ruby a plain Ruby means that what you learn, write, or install for it works under `ruby` too, and that a better bridge, or a widget toolkit, can come from a gem without waiting for Fledge.
 
-On an iPhone, iOS refuses code written into memory at run time, which is how Fiddle's closures, Ruby blocks the platform calls back, usually work. Fledge's iOS runtime builds Fiddle's libffi so that closures come from code the app already carries, so callbacks work on a device as in the Simulator.
+On an iPhone, iOS refuses code written into memory at run time, which is how Fiddle's closures, Ruby blocks the platform calls back, usually work. The iOS ruby's Fiddle takes its closures from libffi's allocator, which on Apple's arm64 gives out code the app already carries, so callbacks work on a device as in the Simulator.
 
 ## How extensions load
 

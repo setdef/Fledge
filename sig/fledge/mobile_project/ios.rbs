@@ -2,6 +2,7 @@ module Fledge
   class MobileProject
     class IOS < MobileProject
       FRAMEWORK: String
+      OUTFIT_FRAMEWORK: String
       SLICE: String
       ASSETS: String
       SPEC: String
@@ -38,6 +39,8 @@ module Fledge
       private def ruby_extensions: () -> IOSRubyExtensions
 
       private def check_ruby_embedded: (String project) -> void
+
+      private def check_target_embeds: (Object target) -> void
 
       private def check_host_spec: (String project) -> void
 

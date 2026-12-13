@@ -24,9 +24,9 @@ Each platform's section lists its default runtime's components. A project choose
 
 ## On iOS and Android
 
-For a phone, `fledge ios project` and `fledge android project` write a project that you build into the app ([Build for iPhone and Android](../how-to/phones.md)). The app links the runtime's library, `FledgeRuby.xcframework` on iOS and `FledgeRuby.aar` on Android, into which Ruby, OpenSSL, libyaml, on Android libffi and the NDK's own compiler support libraries, and Fledge's embedding API are compiled; it carries Ruby's library, its default and bundled gems, and the CA certificates as files, in its bundle's `fledge/` folder on iOS and in its asset `fledge.zip` on Android; and the project's `fledge/notices/` goes into the app with them, so the app carries `NOTICES.txt` and the SBOM as a desktop app does. Each phone's section below lists the components. None is under the LGPL, so keeping the notices is all they ask of you.
+For a phone, `fledge ios project` and `fledge android project` write a project that you build into the app ([Build for iPhone and Android](../how-to/phones.md)). The app links Fledge's library, `FledgeRuby.xcframework` on iOS and `FledgeRuby.aar` on Android, which holds Fledge's embedding API and links Ruby's library, [Outfit](https://github.com/outfit-rb)'s `OutfittedRuby.xcframework` on iOS and `OutfittedRuby.aar` on Android; it carries Ruby's default and bundled gems, and the CA certificates as files, in its bundle's `fledge/` folder on iOS and in its asset `fledge.zip` on Android; and the project's `fledge/notices/` goes into the app with them, so the app carries `NOTICES.txt` and the SBOM as a desktop app does, with Outfit's notices and SBOM for its ruby in `notices/outfit/`. Each phone's section below lists what Fledge adds to Outfit's ruby. None is under the LGPL, so keeping the notices is all they ask of you.
 
-**Fledge's own code** in a phone's app is Fledge's embedding API, compiled into the runtime's library, and the host app in the project's template, `Host/main.m` on iOS and `MainActivity.java` on Android, which you compile into the app and may change. Both are Fledge's work under the MIT License, as the desktop launcher is, and ask only that you keep the notices. The project's Gradle wrapper (`gradlew` and `gradle/wrapper/`, Gradle's, under Apache-2.0) builds the app and is not part of it.
+**Fledge's own code** in a phone's app is Fledge's embedding API, compiled into Fledge's library, and the host app in the project's template, `Host/main.m` on iOS and `MainActivity.java` on Android, which you compile into the app and may change. Both are Fledge's work under the MIT License, as the desktop launcher is, and ask only that you keep the notices. The project's Gradle wrapper (`gradlew` and `gradle/wrapper/`, Gradle's, under Apache-2.0) builds the app and is not part of it.
 
 ## Your app's own gems
 
@@ -184,16 +184,12 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## iOS and iPadOS (arm64-ios, arm64-ios-simulator)
 
+The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
+
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
-| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
-| BLAKE3, compiled into Ruby's digest/blake3 extension | 1.8.5 | `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | compiled into lib/ruby/4.1.0+8/arm64-darwin/digest/blake3.bundle |
-| libffi, compiled into the mobile runtimes' fiddle extension | 3.8.3 | `MIT` | compiled into the fiddle gem's extension |
-| libyaml, compiled into the mobile runtimes' psych extension | 0.2.7 | `MIT` | compiled into lib/ruby/4.1.0+8/arm64-darwin/psych.bundle |
-| Mozilla's CA certificates, as curl publishes them | cacert-2026-12-03 | `MPL-2.0` | libexec/cert.pem, unmodified |
-| OpenSSL, compiled into the mobile runtimes' openssl extension | 3.5.10 | `Apache-2.0` | compiled into lib/ruby/4.1.0+8/arm64-darwin/openssl.bundle, with, on iOS, its privacy manifest (os-dep/Apple/PrivacyInfo.xcprivacy in its source) in each slice's privacy folder |
-| Ruby, with the third-party code its LEGAL lists (Onigmo, and others) | 4.1.0-preview2 | `Ruby OR BSD-2-Clause` | compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/ |
+| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
+| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of Outfit's XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
 
@@ -214,8 +210,8 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with fledge.links beside it, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
-| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of the XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
+| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar |
+| Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of Outfit's XCFramework, on iOS), which RubyGems loads as the app's Ruby starts |
 | LLVM's compiler-rt builtins and libunwind, linked into the Android runtime's libraries by the NDK | r30 | `Apache-2.0 WITH LLVM-exception` | compiled into libfledgeruby.so and the ruby program libfledgerubyexe.so |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):

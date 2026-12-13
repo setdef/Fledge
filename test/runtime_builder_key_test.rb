@@ -208,7 +208,7 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_equal("xcodebuild -version", ios.first)
     assert_includes(ios, "xcrun --sdk iphoneos --show-sdk-build-version")
     assert_includes(ios, "xcrun --sdk iphonesimulator --show-sdk-build-version")
-    assert_includes(ios, "#{RbConfig.ruby} --version")
+    assert_empty(ios.grep(/ruby/))
     assert_empty(ios.grep(/rustc/))
     assert_empty(probes.call("android"))
     assert_equal([["cc", "--version"], ["rustc", "--version"]], probes.call("x86_64-linux"))

@@ -143,22 +143,23 @@ module FakeRuntime
 
   # Writes the runtime for the phone +phone+ (a Fledge::MobilePlatform)
   # into +directory+, shaped as a phone's runtime is, and returns its path: for
-  # iOS, an XCFramework whose two slices each hold a Ruby; for Android, an
+  # iOS, Fledge's XCFramework and Outfit's, whose two slices each hold a
+  # Ruby; for Android, an
   # AARs, Fledge's and Outfit's, beside one Ruby, with outfit.links naming
   # the one extension of Ruby's own Outfit's AAR holds for each ABI
   # (ANDROID_LINKS), unless
   # +links+ is false, as 0.17.0's runtime, which linked them in, has
   # none, and with +more_links+ after them; each with its CA certificates
   # and notices. An iOS runtime
-  # whose Ruby is +dynamic+ holds FledgeRuby.framework in each slice, and
+  # whose Ruby is +dynamic+ holds OutfittedRuby.framework in each slice, and
   # lists no extensions, whose frameworks only Xcode's tools could make.
   def self.write_mobile(directory, phone, links: true, dynamic: false, more_links: "")
     name = archive_name(phone)
     top = File.basename(name, Fledge::Runtimes::EXTENSION)
     path = File.join(directory, name)
-    rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "FledgeRuby.xcframework/#{slice}/" } : [""]
+    rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}/" } : [""]
     libraries = if phone.name == "ios"
-      [Fledge::Entry.file("FledgeRuby.xcframework/Info.plist", "<plist/>\n")]
+      %w[FledgeRuby.xcframework OutfittedRuby.xcframework].map { |xcframework| Fledge::Entry.file("#{xcframework}/Info.plist", "<plist/>\n") }
     else
       %w[FledgeRuby.aar OutfittedRuby.aar].map { |aar| Fledge::Entry.file(aar, "PK aar") }
     end
@@ -169,7 +170,7 @@ module FakeRuntime
           *ruby("#{prefix}lib/ruby", phone),
           Fledge::Entry.file("#{prefix}libexec/cert.pem", "certificates\n"),
           Fledge::Entry.file("#{prefix}include/ruby-4.1.0+5/ruby.h", "/* ruby.h */\n"),
-          *(dynamic ? [Fledge::Entry.file("#{prefix}FledgeRuby.framework/Info.plist", "<plist/>\n")] : []),
+          *(dynamic ? [Fledge::Entry.file("#{prefix}OutfittedRuby.framework/Info.plist", "<plist/>\n")] : []),
         ]
       end,
       *((phone.name == "ios") ? [] : [Fledge::Entry.file("include/fledge_ruby.h", "/* fledge_ruby.h */\n")]),

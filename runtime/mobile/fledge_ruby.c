@@ -20,17 +20,13 @@
  *   - Ruby's prefix is the root the host names. The runtimes build Ruby
  *     with --enable-load-relative, and Ruby derives its prefix from the
  *     path of the file that holds libruby, which on Android is a folder
- *     of native libraries alone; the runtimes' Ruby has
- *     ruby_embed_libruby_path for an embedder to name that path instead
- *     (tasks/runtime_builder/ruby_source.rb, RubySource.ruby_c). Ruby
+ *     of native libraries alone; Outfit's Ruby has
+ *     ruby_embed_libruby_path for an embedder to name that path instead. Ruby
  *     strips the file's name and a lib folder from it, so ROOT/lib/libruby
  *     makes ROOT the prefix.
  *   - Nothing is added to the environment, and no CA file is named:
- *     OpenSSL finds the runtime's CA certificates as the runtime's Ruby
- *     does (on iOS, openssl.rb names them in PORTABLE_RUBY_SSL_CERT_FILE
- *     as openssl loads, which the runtime's OpenSSL reads, in
- *     tasks/runtime_builder/certificates.rb; on Android, in Outfit's
- *     openssl extension).
+ *     OpenSSL finds the runtime's CA certificates as Outfit's Ruby does,
+ *     which names them in PORTABLE_RUBY_SSL_CERT_FILE as openssl loads.
  *   - Nothing is set aside from the environment: iOS and Android start
  *     an app with their own environment, which no person sets, so there
  *     is no RUBYOPT or GEM_HOME of a person's own to hide,
@@ -83,7 +79,7 @@
 #include <dlfcn.h>
 #endif
 
-/* The runtimes' edit to ruby.c (RubySource.ruby_c). */
+/* Outfit's edit to ruby.c. */
 extern const char *ruby_embed_libruby_path;
 
 static int started;

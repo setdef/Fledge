@@ -39,7 +39,7 @@ class MobileParity
     # the iOS Simulator's slice of the runtime, which the build copies
     # into the app.
     CERTIFICATES = {
-      "ios" => File.join("FledgeRuby.xcframework", "ios-arm64-simulator", "libexec", "cert.pem"),
+      "ios" => File.join("OutfittedRuby.xcframework", "ios-arm64-simulator", "libexec", "cert.pem"),
       "android" => File.join("fledge", "libexec", "cert.pem"),
     }.freeze
 

@@ -229,10 +229,9 @@ class LicenseAuditTest < Minitest::Test
 
     assert_equal %w[ca-certificates], entries.map { |entry| entry.fetch("id") }
     entries.each { |entry| assert_equal entry.fetch("files"), entry.fetch("sha256", {}).keys, entry.fetch("id") }
-    mobile = sources.dig("mobile", "ca-certificates", "sha256")
+    pinned = sources.dig("musl-ruby", "ca-certificates", "sha256")
 
-    assert_equal mobile, sources.dig("musl-ruby", "ca-certificates", "sha256")
-    assert_equal [mobile], entries.first.fetch("sha256").values
+    assert_equal [pinned], entries.first.fetch("sha256").values
   end
 
   def test_a_component_whose_version_changed_fails
@@ -771,12 +770,12 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # Every platform's runtime holds the file, and on each it is Ruby's. A
-  # Windows runtime's ruby and Android's are Outfit's, which the audit
+  # Windows runtime's ruby and each phone's are Outfit's, which the audit
   # leaves to Outfit's.
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
-      [*Fledge::Platform.names.grep_v(/-mingw-/), *(Fledge::MobilePlatform.names - ["android"])].each do |platform|
+      Fledge::Platform.names.grep_v(/-mingw-/).each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0", sources: FLEDGE_BUILT).call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform
@@ -853,69 +852,5 @@ class LicenseAuditTest < Minitest::Test
     assert_equal 0, LicenseAudit::CLI.new([*platform, "--expect", expect], out: StringIO.new, pins: FLEDGE_BUILT).call
   ensure
     FileUtils.rm_f(expect)
-  end
-
-  # The bytes each mobile runtime's one library holds of what is linked
-  # into it, as runtime/licenses.yml's evidence says: Ruby's revision,
-  # OpenSSL's version string, libyaml's, BLAKE3's, and libffi's, which
-  # move with their pins.
-  MOBILE_LIBRARY = YAML.safe_load_file(File.expand_path("../runtime/licenses.yml", __dir__)).fetch("components")
-    .select { |component| Array(component["platforms"]).include?("ios") }
-    .flat_map { |component| Array(component["embedded"]).map { |embedded| embedded["evidence"] } }.compact.join(" ")
-
-  # What runtime/licenses.yml says marks the library +id+ in a phone's
-  # runtime, which moves with its pin.
-  def mobile_evidence(id)
-    YAML.safe_load_file(File.expand_path("../runtime/licenses.yml", __dir__)).fetch("components")
-      .find { |component| component["id"] == id }.fetch("embedded").first.fetch("evidence")
-  end
-
-  # An iOS runtime: an XCFramework whose two slices each carry Ruby's
-  # framework and the Ruby it runs, its extensions files there, as
-  # CPython's iOS XCFramework does, audited as one runtime with a Ruby tree
-  # per slice, each gem one component, and OpenSSL's privacy manifest
-  # OpenSSL's.
-  def test_an_ios_runtime_accounts_for_the_ruby_of_each_slice
-    Dir.mktmpdir do |tree|
-      put = lambda do |path, bytes|
-        FileUtils.mkdir_p(File.dirname(File.join(tree, path)))
-        File.binwrite(File.join(tree, path), bytes)
-      end
-      put.call("FledgeRuby.xcframework/Info.plist", "<plist/>\n")
-      %w[ios-arm64 ios-arm64-simulator].each do |slice|
-        root = "FledgeRuby.xcframework/#{slice}"
-        framework = "#{root}/FledgeRuby.framework"
-        put.call("#{framework}/FledgeRuby", "Ruby #{REVISION}\n")
-        put.call("#{framework}/Info.plist", "<plist/>\n")
-        put.call("#{framework}/Headers/ruby.h", "/* ruby */\n")
-        put.call("#{framework}/Headers/fledge_ruby.h", "/* fledge */\n")
-        put.call("#{framework}/Headers/ruby/internal/ctype.h", "/* not GPL'ed, but ISO C's own */\n")
-        put.call("#{framework}/Modules/module.modulemap", "framework module FledgeRuby {}\n")
-        put.call("#{root}/fledge.links", "fledgerubyext.openssl.bundle\tlib/ruby/4.1.0+5/arm64-darwin/openssl.bundle\n")
-        put.call("#{root}/privacy/fledgerubyext.openssl.bundle.xcprivacy", "<plist/>\n")
-        put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle", mobile_evidence("openssl-mobile"))
-        put.call("#{root}/lib/ruby/4.1.0+5/arm64-darwin/psych.bundle", mobile_evidence("libyaml-mobile"))
-        put.call("#{root}/lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
-        put.call("#{root}/lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
-        put.call("#{root}/libexec/cert.pem", CaBundles.curl)
-        put.call("#{root}/lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec", File.read(File.join(@tree, "lib/ruby/gems/4.1.0+5/specifications/csv-3.3.5.gemspec")))
-        put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb", "module Csv; end\n")
-        put.call("#{root}/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/LICENSE.txt", "Ruby or BSD-2-Clause\n")
-      end
-
-      TestReaders.need(self, :macho)
-      report = LicenseAudit.new(platform: "ios", tree:, fledge: "0.0.0").call
-
-      assert_empty report.violations.map(&:to_s)
-      assert_equal 1, report.present.count { |component| component.id == "gem-csv-3.3.5" }
-      owners = report.owners.transform_values(&:id)
-      assert_equal "gem-csv-3.3.5", owners.fetch("FledgeRuby.xcframework/ios-arm64-simulator/lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/csv.rb")
-      assert_equal "fledge-embedding", owners.fetch("FledgeRuby.xcframework/ios-arm64/FledgeRuby.framework/FledgeRuby")
-      assert_equal "fledge-embedding", owners.fetch("FledgeRuby.xcframework/ios-arm64/fledge.links")
-      assert_equal "ruby", owners.fetch("FledgeRuby.xcframework/ios-arm64/FledgeRuby.framework/Headers/ruby.h")
-      assert_equal "openssl-mobile", owners.fetch("FledgeRuby.xcframework/ios-arm64/privacy/fledgerubyext.openssl.bundle.xcprivacy")
-      assert_includes report.embeds.fetch("FledgeRuby.xcframework/ios-arm64/lib/ruby/4.1.0+5/arm64-darwin/openssl.bundle"), "openssl-mobile"
-      %w[ruby openssl-mobile libyaml-mobile ca-certificates].each { |id| assert_includes report.present.map(&:id), id }
-    end
   end
 end

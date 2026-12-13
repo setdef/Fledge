@@ -102,7 +102,7 @@ module Fledge
           aar = unpack_aar(File.join(tree, "OutfittedRuby.aar"))
           ANDROID_ABIS.map { |arch, abi| android_target(arch, abi, tree, aar, ndk) }
         else
-          IOS_SLICES.map { |slice| ios_target(slice, File.join(tree, "FledgeRuby.xcframework", slice)) }
+          IOS_SLICES.map { |slice| ios_target(slice, File.join(tree, "OutfittedRuby.xcframework", slice)) }
         end
       end
 
@@ -132,8 +132,8 @@ module Fledge
       # where its rbconfig.rb says, and how a link finds Ruby: in Ruby's
       # framework, so that a link brings the libraries the framework needs.
       private def ios_ruby(root)
-        framework = File.join(root, "FledgeRuby.framework")
-        { "FLEDGE_HEADERS" => File.join(framework, "Headers"), "FLEDGE_LIBRUBYARG" => "-F#{root} -framework FledgeRuby" }
+        framework = File.join(root, "OutfittedRuby.framework")
+        { "FLEDGE_HEADERS" => File.join(framework, "Headers"), "FLEDGE_LIBRUBYARG" => "-F#{root} -framework OutfittedRuby" }
       end
 
       # The ABI's tools: the NDK's clang of the very name the runtime was

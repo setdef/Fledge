@@ -118,53 +118,6 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
-  # The digest of the names and records of the Rubies a job's builds kept.
-  RUBIES = "${{ steps.rubies-key.outputs.files }}"
-
-  # The Rubies runtimes' builds keep (RuntimeBuilder::BuiltRuby) are
-  # restored by their leg's prefix, the newest set saved under it, and
-  # saved under that prefix and the digest of their names and records,
-  # which the script prints, only when that is not the key restored.
-  def test_built_rubies_are_restored_by_prefix_and_saved_under_what_they_are
-    jobs = workflows.flat_map do |name, workflow|
-      workflow.fetch("jobs").filter_map do |id, job|
-        steps = job.fetch("steps", []).select { |step| step.dig("with", "path") == "~/.cache/fledge/rubies" }
-        ["#{name} #{id}", steps, job] unless steps.empty?
-      end
-    end
-
-    assert_equal ["ci.yml check"], jobs.map(&:first)
-    jobs.each do |where, (restore, save), job|
-      prefix = restore.dig("with", "key")
-
-      assert restore.fetch("uses").start_with?("actions/cache/restore@"), where
-      assert save.fetch("uses").start_with?("actions/cache/save@"), where
-      assert_match(/\Abuilt-rubies-.+-files-\z/, prefix, where)
-      assert_equal "rubies", restore["id"], where
-      assert_equal "#{prefix}#{RUBIES}", save.dig("with", "key"), where
-      keyer = job.fetch("steps").find { |step| step["id"] == "rubies-key" }
-
-      assert_includes keyer.fetch("run"), "ruby .github/scripts/built_rubies_key.rb", where
-      # A Ruby compiled in a job that fails later is as good as one in a
-      # job that passes, and the next run would otherwise compile it again.
-      keyer_if, save_if = RUBIES_CONDITIONS.fetch(where.split.first)
-
-      assert_equal keyer_if, keyer["if"], "#{where} keys its Rubies"
-      assert_equal save_if, save["if"], "#{where} saves its Rubies"
-    end
-  end
-
-  # When ci.yml's legs key and save the Rubies they kept: where their
-  # restore step ran and the job was not canceled, on trunk, with
-  # something kept and not the set restored.
-  RUBIES_CONDITIONS = {
-    "ci.yml" => [
-      "${{ !cancelled() && steps.rubies.outcome == 'success' }}",
-      "${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && " \
-        "steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.leg, steps.rubies-key.outputs.files) }}",
-    ],
-  }.freeze
-
   def test_every_job_that_restores_pinned_downloads_keys_them_with_the_script
     download_cache_jobs.each do |where, _steps, job|
       keyer = job.fetch("steps").find { |step| step["id"] == "downloads-key" }

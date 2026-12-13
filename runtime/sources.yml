@@ -6,21 +6,19 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# iOS's Ruby is Fledge's build of one release of Ruby 4.1: its newest
-# preview or release candidate until Ruby 4.1.0, and then that release and
-# each patch of it. ruby, musl-ruby, mobile, and ruby-build pin it alike,
-# and the pin watch moves them together (runtime/upstreams.yml, ruby).
+# Every desktop platform's, and each phone's, is Outfit's ruby (build:
+# outfit; ADR 110), from the release in the outfit pin below, which the
+# runtime takes whole, Outfit's default ruby in the default runtime and,
+# on Linux and Windows, its opt-in ruby in the copyleft runtime
+# (RuntimeBuilder::OutfitArchive). Outfit's macOS ruby declares macOS 26.0
+# in its files, Fledge::Platform::MACOS_MINIMUM, which the build sets for
+# the launcher and bin/ruby. Its Ruby is the revision of Ruby's master that
+# Outfit's release built, whatever version the ruby pin lists.
 #
-# Every desktop platform's, and Android's, is Outfit's ruby (build: outfit; ADR
-# 110), from the release in the outfit pin below, which the runtime takes
-# whole, Outfit's default ruby in the default runtime and, on Linux and
-# Windows, its opt-in ruby in the copyleft runtime
-# (RuntimeBuilder::OutfitArchive).
-# Outfit's macOS ruby declares macOS 26.0 in its files,
-# Fledge::Platform::MACOS_MINIMUM, which the build sets for the launcher
-# and bin/ruby. Its Ruby is the revision of
-# Ruby's master that Outfit's release built, whatever version the ruby
-# pin lists.
+# ruby, musl-ruby, and ruby-build pin one release of Ruby 4.1 alike: its
+# newest preview or release candidate until Ruby 4.1.0, and then that
+# release and each patch of it. The pin watch moves them together
+# (runtime/upstreams.yml, ruby).
 #
 # A Ruby built from source (build: fledge) keeps every default gem and
 # every bundled gem its source lists (gems/bundled_gems,
@@ -41,6 +39,8 @@ ruby:
     aarch64-mingw-ucrt:
       build: outfit
     android:
+      build: outfit
+    ios:
       build: outfit
 
 # Outfit's rubies (ADR 110), from one release of outfit-rb/builds-dev,
@@ -150,6 +150,16 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.android.spdx.json
           sha256: 55dce0521dcad8091180b6f8002dd32949fa30c3fcbcff739c5c02ced54e4f60
+    ios:
+      default:
+        url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.ios.tar.gz
+        sha256: cca2324504ae14eb3c7204f41ff79270b47ef2e03114ed786c340f4a00737cf8
+        notices:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.ios.notices.txt
+          sha256: 40eed5eb4965b85c7d986d0fc96e8bc4a57d8806536361b9039768a92309704f
+        sbom:
+          url: https://github.com/outfit-rb/builds-dev/releases/download/v0.1.0/ruby-4.1.0-dev.ios.spdx.json
+          sha256: 8386e35c2cee5ba9ee4c08372a36d214298c86a4e23acdd7ac2b943e129813ac
 
 # The source of the Ruby that Outfit's release holds, which the ruby/spec
 # check takes its specs from (spec/ruby and spec/mspec in it; tasks/
@@ -678,18 +688,12 @@ nsis:
     url: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
     sha256: a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac
 
-# The mobile runtimes (ADR 099, for iOS): CRuby built from its own source
-# for iOS and iPadOS, interpreter only, as a shared library with its
-# extensions as files, on a Mac with the Xcode below. Android takes
-# Outfit's ruby (the outfit pin above), and builds only its own library
-# with the NDK below, on Linux or a Mac. iOS's Ruby's source is the release of Ruby
-# that the macOS and Linux runtimes build (musl-ruby, below), since iOS's
-# checks compare it with the Mac's Ruby and it moves with that desktop; OpenSSL 3.5, the long-term
-# support line, which OpenSSL supports until 2030-04-08; libyaml 0.2.5, as every desktop
-# runtime has; libffi 3.5.2, for fiddle; and Mozilla's CA
-# certificates as curl publishes them, the very file the desktop
-# runtimes carry as libexec/cert.pem. The NDK is pinned for each computer that
-# runs it, and Gradle, which packs the Android runtime's AAR with the
+# What the phones' builds use besides Outfit's rubies (the outfit pin
+# above), which both phones take whole (ADR 110; ADR 099, which had Fledge
+# build Ruby for phones, is superseded): Fledge's embedding API is C that
+# a phone's runtime compiles beside Outfit's ruby, with Xcode's compilers
+# for iOS and the NDK's for Android. The NDK is pinned for each computer
+# that runs it, and Gradle, which packs the Android runtime's AAR with the
 # Android Gradle plugin at agp, by its distribution's SHA-256. Xcode is
 # chosen by version on the runner (ci.yml), since Apple publishes no
 # download to pin; XcodeGen, which fledge ios project runs to write an
@@ -698,26 +702,6 @@ nsis:
 # Google Play would serve from an app's bundle, which the legs check
 # and install, as Google publishes it on GitHub.
 mobile:
-  ruby-ios:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
-  openssl:
-    version: 3.5.10
-    url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
-    sha256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
-  libyaml:
-    version: 0.2.7
-    url: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
-    sha256: 0c39256b8be0fc689f5c7bfdea1bc9f3fb1fd648468fd3cc6fd375e09ffb6f13
-  libffi:
-    version: 3.8.3
-    url: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
-    sha256: ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
-  ca-certificates:
-    version: cacert-2026-12-03
-    url: https://curl.se/ca/cacert-2026-12-03.pem
-    sha256: e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
   xcode: "26.5"
   ndk:
     version: r30
@@ -750,9 +734,8 @@ mobile:
 # The libraries and certificates that Fledge's builds of Ruby take, beside
 # the Ruby source below: OpenSSL, libyaml, libffi, and zlib, built from
 # these sources and linked statically into the extensions that use them
-# (the OpenSSL 3.5 the mobile runtimes link, above, the libyaml and libffi
-# every other runtime has, and the zlib the glibc and macOS runtimes
-# compile in), and Mozilla's CA certificates as curl publishes them, the
+# (the OpenSSL 3.5, the libyaml and libffi, and the zlib the glibc and
+# macOS runtimes compile in), and Mozilla's CA certificates as curl publishes them, the
 # file those runtimes carry as libexec/cert.pem. The key keeps the name
 # of the musl Linux runtimes that it was written for.
 #
@@ -765,10 +748,8 @@ mobile:
 # trunk's next full run of CI proves the move. 4.1.0-preview2 holds the
 # fixes of Ruby's security advisory of 2026-11-18, which 4.1.0-preview1
 # lacks.
-# version is the release's. The phones' Ruby (mobile) and Fledge's Ruby
-# for macOS and glibc Linux (ruby-build) take the same release, since a
-# phone's parity and ruby/spec checks compare it with a desktop runtime's
-# Ruby of the same version.
+# version is the release's. Fledge's Ruby for macOS and glibc Linux
+# (ruby-build) takes the same release.
 musl-ruby:
   ruby:
     version: 4.1.0-preview2

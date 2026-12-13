@@ -20,13 +20,12 @@ class RuntimeBuilder
   # the release date and revision, and the platform; rbconfig.rb records
   # only a PATCHLEVEL of -1. So the build reads the string out of the
   # program or library Ruby compiled it into, in each runtime's layout,
-  # as far as the platform, which differs between an iOS runtime's slices.
+  # as far as the platform.
   module RubyDescription
     # Where a runtime keeps the Ruby it carries, where Ruby gave no
     # description beside it: Ruby's program on macOS and Linux, or its
-    # shared library where the program links one, and each iOS slice's
-    # framework.
-    FILES = %w[bin/ruby lib/libruby.so.* lib/libruby.*.dylib FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby].freeze
+    # shared library where the program links one.
+    FILES = %w[bin/ruby lib/libruby.so.* lib/libruby.*.dylib].freeze
     # ruby_description, from Ruby's version.c, without its platform.
     LITERAL = /(ruby \d+\.\d+\.\d+\S* \(\d{4}-\d\d-\d\d[^)\0]*\)) \[[^\]\0]+\]/n
 

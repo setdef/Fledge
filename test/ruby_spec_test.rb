@@ -329,55 +329,27 @@ class RubySpecTest < Minitest::Test
   end
 
   SOURCES = {
-    "ruby" => { "platforms" => { "arm64-darwin" => { "build" => "outfit" } } },
     "outfit-ruby-source" => { "revision" => "8e92f5f0cb", "url" => "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", "sha256" => "ab" * 32 },
-    "mobile" => { "ruby-ios" => { "url" => "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.9.tar.gz", "sha256" => "cd" * 32 } },
   }.freeze
 
-  # The specs are those of the Ruby the app's ruby is built from, which its
-  # pin says: Outfit's source where the platform takes Outfit's ruby, and
-  # the release's tarball where Fledge builds it.
-  def test_a_platform_that_takes_outfits_ruby_takes_its_specs_from_the_source_of_outfits_revision
-    specs = RubySpec::Specs.for("arm64-darwin", sources: SOURCES)
+  # The specs are those of the Ruby the app's ruby is built from, which is
+  # the one Outfit's release built, for every platform.
+  def test_the_specs_are_from_the_source_of_outfits_revision
+    specs = RubySpec::Specs.for(sources: SOURCES)
 
     assert_equal ["https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", "ab" * 32, "8e92f5f0cb"], [specs.url, specs.sha256, specs.revision]
     assert_equal ["https://codeload.github.com/ruby/ruby/tar.gz/8e92f5f0cb"], specs.mirrors
   end
 
-  def test_a_phone_takes_its_specs_from_the_tarball_of_the_release_its_ruby_is_built_from
-    specs = RubySpec::Specs.for("ios", sources: SOURCES)
-
-    assert_equal ["https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.9.tar.gz", "cd" * 32, nil], [specs.url, specs.sha256, specs.revision]
-    assert_empty specs.mirrors
-  end
-
-  def test_a_phone_whose_ruby_pin_says_outfit_takes_outfits_source
-    sources = SOURCES.merge("ruby" => { "platforms" => { "ios" => { "build" => "outfit" } } })
-
-    assert_equal "8e92f5f0cb", RubySpec::Specs.for("ios", sources:).revision
-  end
-
-  def test_the_pins_of_the_repository_give_every_desktop_platform_its_specs
-    (Fledge::Platform::NAMES + %w[ios android]).each { |name| assert_match(/\Ahttps:/, RubySpec::Specs.for(name).url) }
-    assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", RubySpec::Specs.for("x64-mingw-ucrt").url
-  end
-
-  def test_the_revision_of_a_releases_tarball_is_the_one_in_its_revision_h
-    Dir.mktmpdir do |folder|
-      File.write(File.join(folder, "revision.h"), %(#define RUBY_REVISION "30054fe83a"\n#define RUBY_FULL_REVISION "30054fe83a46d4a4"\n))
-
-      assert_equal "30054fe83a", RubySpec::Specs.for("ios", sources: SOURCES).revision_in(folder)
-      assert_equal "8e92f5f0cb", RubySpec::Specs.for("arm64-darwin", sources: SOURCES).revision_in(folder)
-      File.write(File.join(folder, "revision.h"), "")
-      assert_raises(RuntimeError) { RubySpec::Specs.for("ios", sources: SOURCES).revision_in(folder) }
-    end
+  def test_the_pins_of_the_repository_give_the_specs
+    assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", RubySpec::Specs.for.url
   end
 
   def test_the_source_is_the_one_folder_its_archive_unpacks_to
     Dir.mktmpdir do |folder|
       Dir.mkdir(File.join(folder, "ruby-8e92f5f0cb11"))
       File.write(File.join(folder, "pax_global_header"), "")
-      specs = RubySpec::Specs.for("arm64-darwin", sources: SOURCES)
+      specs = RubySpec::Specs.for(sources: SOURCES)
 
       assert_equal File.join(folder, "ruby-8e92f5f0cb11"), specs.folder_in(folder)
       Dir.mkdir(File.join(folder, "other"))

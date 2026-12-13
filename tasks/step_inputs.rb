@@ -28,7 +28,6 @@ class StepInputs
     ".github/scripts/alpine-packages.sh",
     ".github/scripts/hand-back.sh",
     ".github/scripts/download_cache_key.rb",
-    ".github/scripts/built_rubies_key.rb",
     ".github/scripts/fetch_pin.rb",
   ].freeze
 

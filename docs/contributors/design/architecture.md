@@ -110,7 +110,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 ADRs live in [`docs/contributors/adr`](../adr). Each records one decision that is expensive to undo, its drivers, the options weighed, and its consequences:
 
 - [ADR 001](../adr/001.md): ship an app as a C launcher that embeds CRuby, beside a relocatable Ruby.
-- [ADR 099](../adr/099.md): on a phone, build Ruby from source with Ruby's `configure` and `make`, as an XCFramework and an AAR. Android takes Outfit's ruby instead (ADR 110).
+- [ADR 099](../adr/099.md): on a phone, build Ruby from source with Ruby's `configure` and `make`, as an XCFramework and an AAR. Both phones take Outfit's ruby instead (ADR 110).
 - [ADR 105](../adr/105.md): on a phone, the app's Ruby drives the platform's widgets from the main thread, with only what Ruby gives every program.
 - [ADR 109](../adr/109.md), proposed: prebuild each platform's runtime in Fledge's CI, publish with each release the runtimes a passing run tested, and check each against that release's `SHA256SUMS`.
 - [ADR 110](../adr/110.md), proposed: a separate project builds CRuby for every platform from pinned source, and Fledge's launchers load the builds it publishes.

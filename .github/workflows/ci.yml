@@ -430,17 +430,6 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: downloads-${{ matrix.leg }}-files-
 
-      # The Rubies a macOS, glibc Linux, or iOS runtime's build compiled,
-      # each named for the digest of its inputs (RuntimeBuilder::BuiltRuby),
-      # from which a build unpacks the Ruby whose inputs it has.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        name: Restore the Rubies earlier runtime builds compiled (${{ matrix.platform }})
-        if: steps.plan.outputs.built != ''
-        id: rubies
-        with:
-          path: ~/.cache/fledge/rubies
-          key: built-rubies-${{ matrix.leg }}-files-
-
       # LLVM's llvm-objdump and llvm-readobj, which read every platform's
       # compiled files on one Linux runner (Fledge::Binary::Readers.llvm):
       # the llvm-mingw runtime/sources.yml pins, as the Windows runtime
@@ -681,8 +670,9 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.platform)] }}
 
-      # The iOS runtime (ADR 099): CRuby built from its pinned source for
-      # iOS and iPadOS with the pinned Xcode, audited like every other.
+      # The iOS runtime (ADR 110): Outfit's ruby for iOS and iPadOS, with
+      # Fledge's library built beside it with the pinned Xcode, audited
+      # like every other.
       - name: Build the ios runtime
         if: matrix.leg == 'macos' && steps.plan.outputs.runtime-ios == 'true'
         run: ruby tasks/runtime_builder.rb ios
@@ -1056,14 +1046,6 @@ jobs:
             tmp/sdl3/ios/build.sh.sha256
           key: sdl3-ios-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('test/fixtures/sdl_phone/sdl3/build.sh') }}
 
-      # An iOS app's Ruby is built from ruby-build's Ruby pin, and this
-      # Mac's runtime is Outfit's, another revision of Ruby, so the stock
-      # Ruby that the parity probe compares the app with is built from that
-      # pin on this Mac (Parity.for_phone).
-      - name: Build the stock Ruby the phone runtimes are built from (ios)
-        if: matrix.leg == 'macos' && steps.phone.outputs.apps != ''
-        run: ruby tasks/ruby_archive.rb "$PLATFORM"
-
       - name: Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)
         if: matrix.leg == 'macos' && steps.phone.outputs.apps != ''
         timeout-minutes: 65
@@ -1281,18 +1263,6 @@ jobs:
         with:
           path: ~/.cache/fledge/downloads
           key: downloads-${{ matrix.leg }}-files-${{ steps.downloads-key.outputs.files }}
-
-      - name: Key the built Rubies by the files they are (${{ matrix.platform }})
-        if: ${{ !cancelled() && steps.rubies.outcome == 'success' }}
-        id: rubies-key
-        run: echo "files=$(ruby .github/scripts/built_rubies_key.rb)" >> "$GITHUB_OUTPUT"
-
-      - if: ${{ !cancelled() && github.ref == 'refs/heads/trunk' && steps.rubies-key.outputs.files != '' && steps.rubies.outputs.cache-matched-key != format('built-rubies-{0}-files-{1}', matrix.leg, steps.rubies-key.outputs.files) }}
-        name: Save the built Rubies (${{ matrix.platform }})
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/fledge/rubies
-          key: built-rubies-${{ matrix.leg }}-files-${{ steps.rubies-key.outputs.files }}
 
   # Releasing, with setdef/Cutter's workflows. A run for trunk whose every
   # other job passed releases its commit when CHANGELOG.md lists something

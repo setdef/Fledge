@@ -129,7 +129,7 @@ class RuntimeContentsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       runtime = FakeRuntime.write_mobile(dir, Fledge::MobilePlatform.find("ios"))
 
-      contents = Fledge::RuntimeContents.read(runtime, under: "FledgeRuby.xcframework/ios-arm64/")
+      contents = Fledge::RuntimeContents.read(runtime, under: "OutfittedRuby.xcframework/ios-arm64/")
 
       assert_equal ["lib/ruby/gems/4.1.0+5", ["csv-3.3.5", "json-2.18.0", "rdoc-7.0.4"], "4.1.0", "arm64-darwin"],
         [contents.gem_dir, contents.gems, contents.ruby_version, contents.arch]
@@ -161,7 +161,7 @@ class RuntimeContentsTest < Minitest::Test
       assert_equal "4.1.0.preview1", read.call("-1", "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)").ruby_version
       assert_equal "4.1.0.dev", read.call("-1", "ruby 4.1.0dev (2026-11-10 master 0e25874222)").ruby_version
       assert_equal "4.1.0.preview1",
-        read.call("-1", "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)", under: "FledgeRuby.xcframework/ios-arm64/").ruby_version
+        read.call("-1", "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)", under: "OutfittedRuby.xcframework/ios-arm64/").ruby_version
       release = read.call("0", "ruby 4.1.0p0 (2026-12-25 revision 0123456789)")
       assert_equal "4.1.0", release.ruby_version, "a release's version is RUBY_VERSION"
       assert_equal "4.1.0", read.call("-1", nil).ruby_version, "a runtime that records no description"

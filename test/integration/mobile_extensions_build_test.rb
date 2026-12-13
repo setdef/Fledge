@@ -309,7 +309,7 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # For iOS too, the same Rakefile's extensions built as files are the
   # dynamic libraries its own make links: each, for its slice's
-  # platform, links the runtime's FledgeRuby.framework, looks up no
+  # platform, links the runtime's OutfittedRuby.framework, looks up no
   # symbol in whatever image defines it, and exports its own Init
   # function, which Ruby's dln looks up. Nothing registers, and a link
   # is made where the build left each file, in the gem's ext folder.
@@ -330,7 +330,7 @@ class MobileExtensionsBuildTest < Minitest::Test
         libraries.map do |library|
           own = "_Init_#{File.basename(library.feature)}"
           assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", library.path).first.split, own, "#{name}: dln finds #{own}"
-          assert_includes Open3.capture2("xcrun", "otool", "-L", library.path).first, "@rpath/FledgeRuby.framework/FledgeRuby",
+          assert_includes Open3.capture2("xcrun", "otool", "-L", library.path).first, "@rpath/OutfittedRuby.framework/OutfittedRuby",
             "#{name}: Ruby is the runtime's"
           assert_empty Open3.capture2("xcrun", "nm", "-m", "-u", library.path).first.lines.grep(/dynamically looked up/),
             "#{name}: no symbol is looked up in whatever image defines it"
@@ -666,7 +666,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       header = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split
       linked = Open3.capture2("xcrun", "otool", "-L", binary).first
       assert_includes linked, "@rpath/#{name}.framework/#{name}", "#{slice}: its install name"
-      assert_includes linked, "@rpath/FledgeRuby.framework/FledgeRuby", "#{slice}: Ruby is the runtime's"
+      assert_includes linked, "@rpath/OutfittedRuby.framework/OutfittedRuby", "#{slice}: Ruby is the runtime's"
       assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, "_Init_adder", "#{slice}: dln finds Init_adder"
       [slice, [header[4], Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1]]]
     end
@@ -732,7 +732,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       assert_equal File.binread(File.join(project, "FledgeRuby.xcframework", "fledge.xcframeworks", index)),
         File.binread(File.join(project, "Frameworks", "#{name}.xcframework", "Info.plist")), name
     end
-    name = "fledgerubyext.etc.bundle"
+    name = "outfittedrubyext.etc.bundle"
     placed = File.join(project, "Frameworks", "#{name}.xcframework")
     made = File.join(@dir, "made", "#{name}.xcframework")
     frameworks = %w[ios-arm64 ios-arm64-simulator].flat_map { |slice| ["-framework", File.join(placed, slice, "#{name}.framework")] }
@@ -783,7 +783,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       header = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split
       linked = Open3.capture2("xcrun", "otool", "-L", binary).first
       assert_includes linked, "@rpath/#{name}.framework/#{name}", "#{slice}: its install name"
-      assert_includes linked, "@rpath/FledgeRuby.framework/FledgeRuby", "#{slice}: Ruby is the runtime's"
+      assert_includes linked, "@rpath/OutfittedRuby.framework/OutfittedRuby", "#{slice}: Ruby is the runtime's"
       assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, "_Init_rusty", "#{slice}: dln finds Init_rusty"
       assert_empty Open3.capture2("xcrun", "nm", "-m", "-u", binary).first.lines.grep(/dynamically looked up/),
         "#{slice}: no symbol is looked up in whatever image defines it"

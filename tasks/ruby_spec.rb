@@ -159,9 +159,9 @@ class RubySpec
   def call
     FileUtils.rm_rf([@work, @out])
     FileUtils.mkdir_p([@work, @out])
-    specs = Specs.for(platform.name)
+    specs = Specs.for
     source = unpack(specs)
-    folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision_in(source))
+    folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision)
     parity = Parity.new(platform:, work: File.join(@work, "parity"), runtimes: @runtimes, out: @log)
     FileUtils.mkdir_p(File.join(@work, "parity"))
     held = held(folder)

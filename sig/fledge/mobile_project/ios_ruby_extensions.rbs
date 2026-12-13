@@ -8,9 +8,12 @@ module Fledge
       INDEXES: String
 
       @runtime: String
+      @indexes: String
       @listed: Hash[String, Hash[String, Array[String]]]?
 
-      def initialize: (String runtime) -> void
+      attr_reader indexes: String
+
+      def initialize: (String runtime, indexes: String) -> void
 
       def dynamic?: () -> bool
 

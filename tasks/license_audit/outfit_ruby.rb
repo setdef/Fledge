@@ -2,6 +2,7 @@
 
 require "digest"
 require "json"
+require_relative "../../lib/fledge/runtime_contents"
 
 class LicenseAudit
   # The ruby a runtime takes from Outfit (ADR 110) whole, whose files
@@ -9,7 +10,9 @@ class LicenseAudit
   # Fledge's audit judges only what Fledge adds to it. Outfit's notices
   # and SBOM, which its release publishes beside the ruby, and which its
   # archive has in notices/, move to FOLDER in the runtime, which
-  # Fledge's notices name; everything else of Outfit's keeps its path.
+  # Fledge's notices name; everything else of Outfit's keeps its path in
+  # the folder the runtime keeps its ruby in, which is the runtime's own
+  # on macOS and Linux and ruby/ on Windows (OutfitRuby.app_path).
   #
   # A file is Outfit's when Outfit's SBOM lists its path with its
   # SHA-256, and the SBOM is Outfit's when its SHA-256 is the one the
@@ -26,27 +29,35 @@ class LicenseAudit
 
     # Outfit's ruby in the runtime tree at +tree+, by the pin of
     # +sources+ (runtime/sources.yml) for +platform+'s default ruby, or
-    # with +copyleft+ its opt-in ruby; or nil when the platform's ruby
-    # pin says its ruby is another build.
-    def self.in(tree, sources:, platform:, copyleft:)
+    # with +copyleft+ its opt-in ruby, in the tree's folder +folder+
+    # (OutfitRuby.app_path); or nil when the platform's ruby pin says its
+    # ruby is another build.
+    def self.in(tree, sources:, platform:, copyleft:, folder: "")
       return nil unless sources.dig("ruby", "platforms", platform, "build") == "outfit"
 
       new(tree, sources.dig("outfit", "platforms", platform, copyleft ? "optin" : "default") ||
-        raise(ArgumentError, "runtime/sources.yml's outfit pin has no #{copyleft ? 'optin' : 'default'} ruby for #{platform}"))
+        raise(ArgumentError, "runtime/sources.yml's outfit pin has no #{copyleft ? 'optin' : 'default'} ruby for #{platform}"), folder:)
     end
 
     # The path in a runtime of the file at +path+ in Outfit's ruby: what
     # Outfit keeps in notices/, such as the source of its LGPL libraries,
-    # a runtime keeps in FOLDER, and every other file keeps its path.
-    def self.app_path(path)
-      path.start_with?("notices/") ? path.sub("notices/", "#{FOLDER}/") : path
+    # a runtime keeps in FOLDER, the description of the ruby is at the
+    # runtime's top, where fledge build reads it, and every other file
+    # keeps its path in +folder+, such as <tt>ruby/</tt> in a Windows
+    # runtime.
+    def self.app_path(path, folder: "")
+      return path.sub("notices/", "#{FOLDER}/") if path.start_with?("notices/")
+
+      (path == Fledge::RuntimeContents::DESCRIPTION) ? path : "#{folder}#{path}"
     end
 
     # Outfit's ruby in +tree+, from the release whose files +pin+ lists:
-    # the ruby's url and sha256, and those of its notices and sbom.
-    def initialize(tree, pin)
+    # the ruby's url and sha256, and those of its notices and sbom, kept
+    # in the tree's folder +folder+ (OutfitRuby.app_path).
+    def initialize(tree, pin, folder: "")
       @tree = tree
       @pin = pin
+      @folder = folder
     end
 
     # Each of +files+ (paths in the tree) that is Outfit's, with its SPDX
@@ -60,7 +71,7 @@ class LicenseAudit
         next found[path] = nil if [notices, sbom].include?(path)
 
         file = File.symlink?(File.join(@tree, path)) ? link_target(path) : path
-        entry = file && listed[outfit_path(file)]
+        entry = file && listed[file]
         found[path] = entry.fetch(:id) if entry && sha256(file) == entry.fetch(:sha256)
       end
     end
@@ -83,10 +94,11 @@ class LicenseAudit
     # of its source, as [rule, path, message].
     def library_problems(libraries)
       libraries.flat_map do |library|
-        folder = OutfitRuby.app_path(library.fetch("source"))
+        file = app_path(library.fetch("file"))
+        source = app_path(library.fetch("source"))
         [
-          ([library.fetch("file"), "a file"] unless File.file?(File.join(@tree, library.fetch("file")))),
-          ([folder, "a folder"] unless File.directory?(File.join(@tree, folder))),
+          ([file, "a file"] unless File.file?(File.join(@tree, file))),
+          ([source, "a folder"] unless File.directory?(File.join(@tree, source))),
         ].compact.map do |path, kind|
           ["outfit-library", path, "is missing, though runtime/licenses.yml says this ruby holds #{library.fetch('name')} there (#{kind})"]
         end
@@ -118,14 +130,14 @@ class LicenseAudit
     # Where Outfit's release publishes the notices and the SBOM.
     def urls = [@pin.fetch("notices").fetch("url"), @pin.fetch("sbom").fetch("url")]
 
-    # Each file Outfit's SBOM lists, by its path in Outfit's tree, with
+    # Each file Outfit's SBOM lists, by its path in the runtime, with
     # its SPDX id and SHA-256; nil when the SBOM is not Outfit's.
     private def listing
       return nil unless problems.empty?
 
       document.fetch("files").to_h do |file|
         sha = file.fetch("checksums").find { |checksum| checksum.fetch("algorithm") == "SHA256" }.fetch("checksumValue")
-        [file.fetch("fileName").delete_prefix("./"), { id: "#{DOCUMENT}:#{file.fetch('SPDXID')}", sha256: sha }]
+        [app_path(file.fetch("fileName").delete_prefix("./")), { id: "#{DOCUMENT}:#{file.fetch('SPDXID')}", sha256: sha }]
       end
     end
 
@@ -133,10 +145,8 @@ class LicenseAudit
       @document ||= JSON.parse(File.read(File.join(@tree, sbom)))
     end
 
-    # The path in Outfit's tree of the file at +path+ in the runtime.
-    private def outfit_path(path)
-      path.start_with?("#{FOLDER}/") ? "notices/#{path.delete_prefix("#{FOLDER}/")}" : path
-    end
+    # The path in this runtime of the file at +path+ in Outfit's ruby.
+    private def app_path(path) = OutfitRuby.app_path(path, folder: @folder)
 
     # The file in the tree that the symbolic link at +path+ leads to, or
     # nil when it leads out of the tree or to another link.

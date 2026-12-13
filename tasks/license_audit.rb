@@ -106,7 +106,7 @@ class LicenseAudit
   # one of Outfit's.
   def call
     files = walk
-    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:) unless archive
+    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: prefix) unless archive
     outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
     outfit&.library_problems(outfit_libraries)&.each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit ? outfit.vouched(files) : {}

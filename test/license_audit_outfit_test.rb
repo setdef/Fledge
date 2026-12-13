@@ -153,6 +153,26 @@ class LicenseAuditOutfitTest < Minitest::Test
     refute_nil LicenseAudit::OutfitRuby.new(@tree, outfit_pin).vouched([kept]).fetch(kept)
   end
 
+  # A Windows runtime keeps its ruby in ruby/, so the audit takes a file
+  # there as Outfit's by its path in Outfit's ruby, and not a file that is
+  # at that path in the runtime itself. The ruby's description is at the
+  # runtime's top, where fledge build reads it.
+  def test_a_windows_runtimes_files_are_outfits_by_their_path_in_its_ruby_folder
+    tree = File.join(@tree, "windows")
+    text = { "lib/ruby/4.1.0+8/set.rb" => "class Set; end\n", "RUBY_DESCRIPTION" => "ruby 4.1.0dev (2026-12-12 master 8e92f5f0cb)\r\n" }
+    written = ["ruby/lib/ruby/4.1.0+8/set.rb", "lib/ruby/4.1.0+8/set.rb", "RUBY_DESCRIPTION", "ruby/RUBY_DESCRIPTION"]
+    written.each { |path| write("windows/#{path}", text.fetch(path.delete_prefix("ruby/"))) }
+    %w[NOTICES.txt sbom.spdx.json].each { |name| write("windows/notices/outfit/#{name}", File.binread(File.join(@tree, "notices/outfit", name))) }
+    listed = text.map { |path, bytes| { "SPDXID" => "SPDXRef-File-#{path.tr('/+_', '---')}", "fileName" => "./#{path}", "checksums" => [{ "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest(bytes) }] } }
+    write("windows/notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom.merge("files" => listed)))
+    pin = outfit_pin(tree)
+
+    assert_equal ["RUBY_DESCRIPTION", "ruby/lib/ruby/4.1.0+8/set.rb"], LicenseAudit::OutfitRuby.new(tree, pin, folder: "ruby/").vouched(written).keys.sort
+    library = { "name" => "libexample", "file" => "bin/libexample.dll", "source" => "notices/sources/libexample" }
+    assert_equal %w[ruby/bin/libexample.dll notices/outfit/sources/libexample],
+      LicenseAudit::OutfitRuby.new(tree, pin, folder: "ruby/").library_problems([library]).map { |_, path, _| path }
+  end
+
   # The licensing page tells a developer which libraries a copyleft
   # runtime contains and where its app holds their source, from
   # runtime/licenses.yml's outfit_lgpl, so the audit of that runtime fails
@@ -208,8 +228,8 @@ class LicenseAuditOutfitTest < Minitest::Test
     end
   end
 
-  private def outfit_pin
-    sha = -> (path) { Digest::SHA256.file(File.join(@tree, path)).hexdigest }
+  private def outfit_pin(tree = @tree)
+    sha = -> (path) { Digest::SHA256.file(File.join(tree, path)).hexdigest }
     {
       "url" => "https://example.invalid/ruby.tar.gz",
       "sha256" => "0" * 64,

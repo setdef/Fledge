@@ -120,7 +120,10 @@ class MobileLinkedSymbolsTest < Minitest::Test
   # defines a function for each of +calls+ that returns the C expression
   # given, after +declarations+, beside +files+; and its lib file
   # requires it and says its line, the functions' values in order, or
-  # +line+.
+  # +line+. A Rakefile's make leaves the extension in the gem's ext
+  # folder, so the gemspec of a gem a Rakefile builds names ext as a
+  # require path, as digest-crc's does: without it, require fails on a
+  # desktop as well.
   private def gem(name, calls:, declarations:, files: {}, rake: false, extra: "", line: nil)
     module_name = name.split("_").map(&:capitalize).join
     folder = File.join(@dir, "gems", name)
@@ -144,6 +147,7 @@ class MobileLinkedSymbolsTest < Minitest::Test
     line ||= "\"#{name} #{calls.keys.map { |function| "\#{#{module_name}.#{function}}" }.join(' ')}\""
     FileUtils.mkdir_p(File.join(folder, "lib"))
     File.write(File.join(folder, "lib", "#{name}.rb"), "require \"#{name}/#{name}\"\nrequire \"psych\"\n\nmodule #{module_name}\n  def self.line\n    #{line}\n  end\nend\n")
+    require_paths = rake ? %w[ext lib] : %w[lib]
     listed = ["lib/#{name}.rb", *files.keys.map { |file| "ext/#{name}/#{file}" }]
     File.write(File.join(folder, "#{name}.gemspec"), <<~RUBY)
       Gem::Specification.new do |spec|
@@ -153,6 +157,7 @@ class MobileLinkedSymbolsTest < Minitest::Test
         spec.summary = "A gem that defines a name another gem defines"
         spec.files = #{listed.inspect}
         spec.extensions = [#{"ext/#{name}/#{rake ? 'Rakefile' : 'extconf.rb'}".inspect}]
+        spec.require_paths = #{require_paths.inspect}
       end
     RUBY
     [name, module_name]

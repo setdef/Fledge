@@ -409,10 +409,11 @@ watched:
       url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-{version}/llvm/utils/release/build_llvm_release.bat
       zlib-llvm-readobj: '^set zlib_version=(?<version>\S+)'
       zstd-llvm-readobj: '^set zstd_version=(?<version>\S+)'
-  # Rust, whose standard library YJIT and ZJIT compile into the Ruby of
-  # the macOS, glibc Linux, and Android runtimes: ruby-build's Rust, and
-  # the one mise.toml installs, which builds the Android runtime and
-  # contributors' Rust gems, from the manifest of Rust's stable channel,
+  # Rust, whose standard library YJIT and ZJIT compile into the Ruby
+  # archive's Ruby on macOS and glibc Linux and into the Android
+  # runtime's: ruby-build's Rust, and the one mise.toml installs, which
+  # builds the Android runtime and contributors' Rust gems, from the
+  # manifest of Rust's stable channel,
   # which names only its newest release. Each tarball's SHA-256 is the
   # .sha256 file beside it; the commit its paths name is in the
   # release's own manifest.

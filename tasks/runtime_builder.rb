@@ -20,12 +20,10 @@ require_relative "../lib/fledge/version"
 # On macOS and Linux, a runtime is the launcher in runtime/launcher/,
 # beside Ruby's own program (bin/ruby, Ruby's main.c with Fledge's code),
 # that Ruby's standard library, default gems, and bundled gems, its CA
-# bundle, and the license notices of everything it carries. Where the
-# runtime's build compiles its Ruby from source, the launcher and
-# bin/ruby link that Ruby's static libruby whole; where the runtime takes
-# a ruby Outfit built (Outfit), the launcher loads that ruby's shared
-# libruby when it starts, and bin/ruby links it. Either way, each builds
-# on its own platform's runner. On Windows, a runtime is the launcher,
+# bundle, and the license notices of everything it carries. The runtime
+# takes a ruby Outfit built (Outfit): the launcher loads that ruby's
+# shared libruby when it starts, and bin/ruby links it. Each builds on
+# its own platform's runner. On Windows, a runtime is the launcher,
 # compiled with llvm-mingw, beside Ruby in ruby\, with the notices: a
 # ruby Outfit built, which any computer llvm-mingw runs on can make a
 # runtime of, or one MSYS2 builds from source on Windows.
@@ -39,7 +37,7 @@ require_relative "../lib/fledge/version"
 #
 # Every input comes from runtime/sources.yml and is checked against its
 # SHA-256. The steps that differ by operating system and by where the
-# Ruby comes from (building Ruby, compiling, stripping, libxcrypt) live in
+# Ruby comes from (unpacking Ruby, compiling, stripping, signing) live in
 # a recipe each: OutfitLinux and OutfitDarwin, which share Outfit and
 # Unix, and each what its system's other recipe uses (GlibcRuntime,
 # DarwinPrograms); and Windows. The layout is the one the Unix and Windows launcher spikes

@@ -204,27 +204,44 @@ class WorkflowInstalledTest < Minitest::Test
     refute_includes log, "gem install", "the step went on with no version"
   end
 
-  def test_the_script_prints_the_bundler_the_releases_notices_list
-    output, status, log = run_runtime_bundler("v0.19.1", "x86_64-linux", "ruby (default gem)\n  Version: 4.1.0\n\nbundler (default gem)\n  Version: 4.1.1\n  License: MIT\n\ncsv (bundled gem)\n  Version: 3.3.5\n")
+  # The Bundler is the version in the name of the default gem's
+  # specification in the runtime's archive, wherever the archive keeps its
+  # gems, and nothing a notices file says.
+  def test_the_script_prints_the_bundler_the_runtimes_archive_holds
+    {
+      "x86_64-linux" => "fledge-runtime-x86_64-linux/lib/ruby/gems/4.1.0+8/specifications/default",
+      "x64-mingw-ucrt" => "fledge-runtime-x64-mingw-ucrt/ruby/lib/ruby/gems/4.1.0+8/specifications/default",
+    }.each do |platform, folder|
+      output, status, log = run_runtime_bundler("v0.19.1", platform, ["#{folder}/bundler-4.1.1.gemspec", "#{folder}/csv-3.3.5.gemspec", "#{folder}/../../gems/bundler-9.9.9/lib/bundler.rb"])
+
+      assert_predicate status, :success?, output
+      assert_equal "4.1.1\n", output, platform
+      assert_equal "release download v0.19.1 --repo setdef/Fledge --pattern fledge-runtime-0.19.1-#{platform}.tar.gz --output -\n", log
+    end
+  end
+
+  # An iOS runtime holds a Ruby for each slice of its framework.
+  def test_the_script_prints_one_version_when_the_archive_holds_the_same_bundler_twice
+    folders = %w[ios-arm64 ios-arm64_x86_64-simulator].map { |slice| "fledge-runtime-ios/Ruby.xcframework/#{slice}/lib/ruby/gems/4.1.0+8/specifications/default" }
+    output, status, = run_runtime_bundler("v0.19.1", "ios", folders.map { |folder| "#{folder}/bundler-4.1.1.gemspec" })
 
     assert_predicate status, :success?, output
     assert_equal "4.1.1\n", output
-    assert_equal "release download v0.19.1 --repo setdef/Fledge --pattern fledge-runtime-0.19.1-x86_64-linux-NOTICES.txt --output -\n", log
   end
 
-  # A Windows runtime's file has CR LF line ends.
-  def test_the_script_reads_a_notices_file_with_windows_line_ends
-    output, status, = run_runtime_bundler("v0.19.1", "x64-mingw-ucrt", "bundler (default gem)\r\n  Version: 4.1.1\r\n")
-
-    assert_predicate status, :success?, output
-    assert_equal "4.1.1\n", output
-  end
-
-  def test_the_script_fails_when_the_notices_list_no_bundler
-    output, status, = run_runtime_bundler("v0.19.1", "ios", "ruby (default gem)\n  Version: 4.1.0\n")
+  def test_the_script_fails_when_the_archive_holds_no_default_bundler
+    output, status, = run_runtime_bundler("v0.19.1", "ios", ["fledge-runtime-ios/lib/ruby/gems/4.1.0+8/specifications/default/csv-3.3.5.gemspec", "fledge-runtime-ios/lib/ruby/gems/4.1.0+8/specifications/bundler-4.0.0.gemspec"])
 
     refute_predicate status, :success?, output
-    assert_includes output, "fledge-runtime-0.19.1-ios-NOTICES.txt of v0.19.1 lists no Bundler"
+    assert_includes output, "fledge-runtime-0.19.1-ios.tar.gz of v0.19.1 holds no specification of a default Bundler"
+  end
+
+  def test_the_script_fails_when_the_archive_holds_default_bundlers_of_two_versions
+    folder = "fledge-runtime-ios/lib/ruby/gems/4.1.0+8/specifications/default"
+    output, status, = run_runtime_bundler("v0.19.1", "ios", ["#{folder}/bundler-4.1.1.gemspec", "#{folder}/bundler-4.1.2.gemspec"])
+
+    refute_predicate status, :success?, output
+    assert_includes output, "holds default Bundlers of more than one version: 4.1.1 4.1.2"
   end
 
   def test_given_a_commit_each_job_installs_it_in_place_of_the_tag
@@ -352,20 +369,28 @@ class WorkflowInstalledTest < Minitest::Test
 
   # The script that names the Bundler, run with a stand-in for gh that logs
   # its arguments and prints +notices+.
-  private def run_runtime_bundler(tag, platform, notices)
+  # The script's answer for a release whose runtime archive, which a gh
+  # that serves it stands in for, holds an empty file at each of +paths+.
+  private def run_runtime_bundler(tag, platform, paths)
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "bin"))
-      File.write(File.join(dir, "notices"), notices)
-      File.write(File.join(dir, "bin", "gh"), "#!/bin/sh\necho \"$*\" >> \"$LOG\"\ncat \"$NOTICES\"\n")
+      paths.each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, "archive", path)))
+        File.binwrite(File.join(dir, "archive", path), "")
+      end
+      _, status = Open3.capture2e("tar", "-czf", "archive.tar.gz", "-C", "archive", ".", chdir: dir)
+      raise "tar failed" unless status.success?
+
+      File.binwrite(File.join(dir, "bin", "gh"), "#!/bin/sh\necho \"$*\" >> \"$LOG\"\ncat \"$ARCHIVE\"\n")
       File.chmod(0o755, File.join(dir, "bin", "gh"))
       env = {
         "GITHUB_REPOSITORY" => "setdef/Fledge",
         "LOG" => File.join(dir, "log"),
-        "NOTICES" => File.join(dir, "notices"),
+        "ARCHIVE" => File.join(dir, "archive.tar.gz"),
         "PATH" => [File.join(dir, "bin"), ENV.fetch("PATH")].join(File::PATH_SEPARATOR),
       }
       output, status = Open3.capture2e(env, "bash", File.join(ROOT, ".github", "scripts", "runtime-bundler.sh"), tag, platform)
-      [output, status, File.exist?(env["LOG"]) ? File.read(env["LOG"]) : ""]
+      [output, status, File.exist?(env["LOG"]) ? File.binread(env["LOG"]) : ""]
     end
   end
 

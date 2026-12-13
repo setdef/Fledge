@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "open3"
+require "tmpdir"
+require "yaml"
+
+# How ci.yml's legs run the parity check (tasks/parity.rb): on apps built
+# on each platform's default runtime, and where CI builds a copyleft runtime
+# for the platform (ADR 111), on apps built on that too.
+class WorkflowParityTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+  CI = YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true)
+
+  def steps = CI.dig("jobs", "check", "steps")
+  def legs = CI.dig("jobs", "check", "strategy", "matrix", "include")
+  def parity_steps = steps.select { |step| step["run"].to_s.match?(/\brake\b.*\bparity\b/) }
+  def default_step = parity_steps.find { |step| step["name"].start_with?("Check parity with ruby main.rb and bundle exec (") }
+  def copyleft_step = parity_steps.find { |step| step["name"].include?("on the copyleft runtime") }
+
+  def test_each_runtime_has_a_step_that_runs_the_check_and_no_other_step_does
+    assert_equal [default_step, copyleft_step].map { |step| step.fetch("name") }.sort, parity_steps.map { |step| step.fetch("name") }.sort
+  end
+
+  def test_the_default_runtimes_run_is_the_check_with_no_arguments
+    assert_equal "bundle exec rake parity", default_step.fetch("run")
+  end
+
+  def test_the_copyleft_runtimes_run_names_the_platform_and_asks_for_the_copyleft_runtime
+    assert_equal 'bundle exec rake "parity[$PLATFORM,copyleft]"', copyleft_step.fetch("run")
+    assert_equal "${{ matrix.platform }}", CI.dig("jobs", "check", "env", "PLATFORM")
+  end
+
+  # The step's script as YAML parsed it, with a bundle that logs how it
+  # was asked, for a leg of +platform+.
+  def test_the_copyleft_runtimes_run_hands_the_platform_to_rake
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "bundle"), "#!/bin/sh\necho \"$@\"\n")
+      File.chmod(0o755, File.join(dir, "bundle"))
+      env = { "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "PLATFORM" => "aarch64-linux" }
+      out, result = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c", copyleft_step.fetch("run"))
+
+      assert_predicate result, :success?, out
+      assert_equal "exec rake parity[aarch64-linux,copyleft]\n", out
+    end
+  end
+
+  # The legs whose platforms the build step builds a copyleft runtime for
+  # run the check on it, and no others do.
+  def test_the_copyleft_runtimes_run_is_on_the_legs_that_build_a_copyleft_runtime
+    script = steps.find { |step| step["name"].to_s.start_with?("Build the ${{ matrix.platform }} runtime") }.fetch("run")
+    patterns = script.scan(/^\s*(\S+)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).filter_map { |pattern, body| pattern if body.include?("copyleft") }
+    built = legs.select { |leg| patterns.any? { |pattern| File.fnmatch(pattern, leg.fetch("platform")) } }
+    linux = legs.select { |leg| copyleft_step.fetch("if").start_with?("matrix.system == 'Linux' &&") && leg.fetch("system") == "Linux" }
+
+    assert_equal %w[x86_64-linux aarch64-linux], built.map { |leg| leg.fetch("platform") }
+    assert_equal built, linux
+  end
+
+  # Whenever the default runtime's run happens on a Linux leg, so does the
+  # copyleft runtime's, with the same runtimes to run on.
+  def test_the_copyleft_runtimes_run_happens_whenever_the_default_runtimes_does_on_linux
+    outputs = default_step.fetch("if").scan(/steps\.plan\.outputs\[format\('[a-z]+-\{0\}', matrix\.platform\)\] == 'true'/)
+
+    assert_equal 2, outputs.size
+    outputs.each { |output| assert_includes copyleft_step.fetch("if"), output }
+    assert_equal default_step.fetch("env"), copyleft_step.fetch("env")
+    assert_equal default_step.fetch("timeout-minutes"), copyleft_step.fetch("timeout-minutes")
+  end
+
+  def test_the_copyleft_runtimes_run_comes_after_the_runtime_is_given_to_the_run
+    names = steps.map { |step| step["name"].to_s }
+
+    assert_operator names.index { |name| name.start_with?("Give the run the ${{ matrix.platform }} runtime") }, :<, names.index(copyleft_step.fetch("name"))
+  end
+end

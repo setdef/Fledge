@@ -79,7 +79,7 @@ class Parity
       FileUtils.mkdir_p(folder)
       FileUtils.cp(@script, folder)
       File.write(File.join(folder, "fledge.kdl"), "name #{NAME.inspect}\nkind windowed\nidentifier #{IDENTIFIER.inspect}\ninstallers\n")
-      folder
+      @parity.opt_in(folder)
     end
 
     # How to start ruby main.rb as the desktop starts an app: a command

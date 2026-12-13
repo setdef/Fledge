@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "open3"
+require "tmpdir"
 require_relative "../tasks/parity"
 
 # How the parity check reads, normalizes, and compares the probe's
@@ -490,5 +492,89 @@ class ParityTest < Minitest::Test
 
       assert parity.reference_ruby.end_with?(File.join("reference", "ruby-x86_64_linux", "bin", platform.executable("ruby")))
     end
+  end
+
+  # A platform that takes Outfit's rubies takes the opt-in one for its
+  # copyleft runtime, and the check compares the app with that ruby.
+  def test_the_reference_of_a_copyleft_runtime_on_outfits_ruby_is_outfits_opt_in_ruby
+    platform = Fledge::Platform.find("x86_64-linux")
+    pins = [false, true].map do |copyleft|
+      Parity.new(platform:, copyleft:, work: "/tmp/work", runtimes: "/tmp/runtimes", out: StringIO.new)
+        .instance_variable_get(:@builder).outfit_pin.fetch("url")
+    end
+
+    assert_match(/\.x86_64_linux\.tar\.gz\z/, pins.first)
+    assert_match(/\.x86_64_linux_optin\.tar\.gz\z/, pins.last)
+  end
+
+  # Where the runtime's Ruby is not Outfit's, the reference is in the
+  # copyleft runtime's archive, never the default runtime's.
+  def test_the_reference_of_a_copyleft_runtime_is_in_its_archive
+    platform = Fledge::Platform.find("aarch64-linux")
+    Dir.mktmpdir do |dir|
+      %w[default copyleft].each do |kind|
+        FileUtils.mkdir_p(File.join(dir, kind, "root", "bin"))
+        File.write(File.join(dir, kind, "root", "bin", "ruby"), "")
+        archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform, copyleft: kind == "copyleft"))
+        FileUtils.mkdir_p(File.dirname(archive))
+        system("tar", "-czf", File.basename(archive), "-C", File.join(dir, kind), "root", chdir: File.dirname(archive), exception: true)
+      end
+      FileUtils.rm(File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform)))
+      parity = Parity.new(platform:, copyleft: true, work: File.join(dir, "work"), runtimes: File.join(dir, "runtimes"), out: StringIO.new)
+
+      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", "ruby"))
+    end
+  end
+
+  # The fixtures ask for no copyleft runtime, so a check of apps built on
+  # one makes each project ask, after what its fledge.kdl says already.
+  def test_a_copyleft_check_makes_a_project_ask_for_the_copyleft_runtime
+    platform = Fledge::Platform.find("x86_64-linux")
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r(Parity::BUNDLED_WITH_APP, File.join(dir, "with"))
+      FileUtils.mkdir_p(File.join(dir, "without"))
+      copyleft = Parity.new(platform:, copyleft: true, work: dir, out: StringIO.new)
+      %w[with without].each { |folder| copyleft.opt_in(File.join(dir, folder)) }
+
+      assert_equal [true, true], %w[with without].map { |folder| Fledge::Config.load(File.join(dir, folder)).copyleft_runtime?("linux") }
+      assert_equal "BundledWith", Fledge::Config.load(File.join(dir, "with")).name
+    end
+  end
+
+  # An app takes its name from its folder when its fledge.kdl names none, and
+  # the check finds the built app by that name.
+  def test_a_copyleft_check_builds_a_copy_of_a_fixture_in_a_folder_of_the_same_name
+    platform = Fledge::Platform.find("x86_64-linux")
+    Dir.mktmpdir do |dir|
+      copy = Parity.new(platform:, copyleft: true, work: dir, out: StringIO.new).project_for(Parity::PROBE)
+
+      assert_equal File.join(dir, "copyleft", "parity"), copy
+      assert_equal "Parity", Fledge::App.at(copy).name
+      assert Fledge::Config.load(copy).copyleft_runtime?("linux")
+      refute Fledge::Config.load(Parity::PROBE).copyleft_runtime?("linux")
+    end
+  end
+
+  def test_a_default_check_builds_the_fixture_itself
+    parity = Parity.new(platform: Fledge::Platform.find("x86_64-linux"), work: "/nowhere", out: StringIO.new)
+
+    assert_equal Parity::PROBE, parity.project_for(Parity::PROBE)
+  end
+
+  def test_a_default_check_leaves_each_project_as_it_is
+    Dir.mktmpdir do |dir|
+      Parity.new(platform: Fledge::Platform.find("x86_64-linux"), work: dir, out: StringIO.new).opt_in(dir)
+
+      assert_empty Dir.children(dir)
+    end
+  end
+
+  # rake parity[PLATFORM,copyleft] passes both to the task, which refuses
+  # a word that names no kind of runtime before it builds anything.
+  def test_the_rake_task_passes_the_kind_of_runtime_to_the_check
+    out, status = Open3.capture2e("bundle", "exec", "rake", "parity[x86_64-linux,optin]", chdir: File.expand_path("..", __dir__))
+
+    refute_predicate status, :success?
+    assert_includes out, "optin is not a kind of runtime"
   end
 end

@@ -6,7 +6,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 
 | Piece | Role |
 | - | - |
-| `tasks/parity.rb`, `rake parity` | on a desktop: builds the probe, a gem-shaped app, and the time zone app, runs each built and as a reference, and compares the reports |
+| `tasks/parity.rb`, `rake parity` | on a desktop: builds the probe, a gem-shaped app, and the time zone app, runs each built and as a reference, and compares the reports. `rake "parity[PLATFORM,copyleft]"` does the same for apps built on the platform's copyleft runtime |
 | `Parity::Reports`, `::Difference` | reads a report (the last marked line of output), normalizes paths so the two runs compare, and lists what differs, element by element |
 | `Parity::Justification`, and the lists of them for desktops and for phones (`Parity::MOBILE_JUSTIFIED`) | the differences that are right, each with its reason and the platforms it holds on |
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
@@ -16,6 +16,8 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 ## What a report holds
 
 The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does. The reference runs the same probe with the runtime's Ruby, from a person's plain environment, with the first UTF-8 locale the computer has. Where the runtime's ruby is Outfit's, the reference is Outfit's ruby as its release publishes it, whose `bin/ruby` is Outfit's and not the runtime's, so the check sees what a plain `ruby` does where the runtime's `bin/ruby` differs, as with no locale set.
+
+An app built on a platform's copyleft runtime (ADR 111) is checked in the same way, with each project asking for that runtime in its `fledge.kdl` and the reference unpacked from the Ruby that runtime came from. That is Outfit's opt-in ruby where the platform takes Outfit's rubies, and the Ruby in the copyleft runtime's archive elsewhere. The default and copyleft runtimes of a platform can take different rubies, so a difference on one says nothing of the other, and each is checked against its own. CI runs the check on both runtimes of each glibc Linux platform, the platforms it builds a copyleft runtime for. The same justifications apply to both runtimes.
 
 The time zone app (`test/fixtures/time_zones`) reports another kind of fact, with no path in it: what `Time` answers for fixed instants under `TZ` set to a named zone, and what a gem written for the tests answers from zone rules kept as data files in its gem folder, which RubyGems finds as it finds `tzinfo-data`'s. Its reference is `bundle exec ruby main.rb` after a `bundle install` of its lockfile into a person's `GEM_HOME`, on a desktop and, for a phone, on the computer that runs its Simulator or emulator; the comparison takes both reports as they stand. No justification covers it.
 

@@ -47,6 +47,13 @@ require_relative "parity/windowed"
 # launch of a desktop entry on Linux (Parity::Windowed).
 #
 # Run it as rake parity, after rake runtime or with FLEDGE_RUNTIME_DIR set.
+# On a platform that has a copyleft runtime (ADR 111), rake
+# "parity[PLATFORM,copyleft]" runs every check again on apps built on that
+# runtime: each app's project says copyleft-runtime #true for the platform's
+# system, and the reference is the Ruby the copyleft runtime came from, which
+# Outfit's opt-in ruby is where the platform takes Outfit's rubies. A Linux
+# runtime's copyleft runtime has its own Ruby, so a difference on one runtime
+# says nothing of the other.
 class Parity
   ROOT = File.expand_path("..", __dir__)
   PROBE = File.join(ROOT, "test", "fixtures", "parity")
@@ -214,12 +221,18 @@ class Parity
     *MOBILE_JUSTIFIED,
   ].freeze
 
+  # What fledge.kdl says to build a Linux or Windows app on its platform's
+  # copyleft runtime (ADR 111).
+  COPYLEFT_RUNTIME = "copyleft-runtime #true"
+
   attr_reader :platform
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "parity"),
-    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, builder: RuntimeBuilder.new(platform:)
+    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, copyleft: false,
+    builder: RuntimeBuilder.new(platform:, copyleft:)
   )
     @platform = platform
+    @copyleft = copyleft
     @work = File.expand_path(work)
     @runtimes = runtimes
     @out = out
@@ -230,7 +243,7 @@ class Parity
   def call
     FileUtils.rm_rf(@work)
     FileUtils.mkdir_p(@work)
-    @launcher = build_app
+    @launcher = build_app(project_for(PROBE))
     @ruby = unpack_reference
     @reference_app = File.join(@work, "reference-app")
     FileUtils.cp_r(PROBE, @reference_app)
@@ -258,6 +271,7 @@ class Parity
     env = environment
     project = Parity.gem_probe(File.join(@work, "#{program}-app"), source:, program:)
     reference = Parity.gem_probe(File.join(@work, "reference-#{program}-app"), source:, program:)
+    opt_in(project)
     bundle = install_bundle(env, reference)
     launcher = build_app(File.join(project, "exe", program), name)
     expected = run([@ruby, bundle, "exec", @ruby, "exe/#{program}", *ARGUMENTS], reference, developer(env))
@@ -288,7 +302,7 @@ class Parity
     env = environment
     reference = File.join(@work, "reference-time-zones")
     FileUtils.cp_r(TIME_ZONES, reference)
-    launcher = build_app(TIME_ZONES, "TimeZones")
+    launcher = build_app(project_for(TIME_ZONES), "TimeZones")
     expected = bundle_exec_report(reference, env)
     actual = run([launcher], File.join(File.dirname(launcher), "app"), env)
     differences = Reports.compare(expected, actual, platform: platform.name, check: :facts)
@@ -364,6 +378,29 @@ class Parity
     project
   end
 
+  # The project to build at +path+: +path+ itself, or on the copyleft
+  # runtime, a copy of it in the work folder that asks for that runtime,
+  # since the fixtures are Fledge's and ask for none. The copy keeps the
+  # folder's name, which names an app whose fledge.kdl doesn't.
+  def project_for(path)
+    return path unless @copyleft
+
+    copy = File.join(@work, "copyleft", File.basename(path))
+    FileUtils.mkdir_p(File.dirname(copy))
+    FileUtils.cp_r(path, copy)
+    opt_in(copy)
+  end
+
+  # Makes the project in +folder+ ask for its platform's copyleft runtime,
+  # when this check is of apps built on one, and returns +folder+. The
+  # setting goes in the project's fledge.kdl, after what it says already.
+  def opt_in(folder)
+    return folder unless @copyleft
+
+    File.write(File.join(folder, Fledge::Config::FILE), "#{platform.os} {\n    #{COPYLEFT_RUNTIME}\n}\n", mode: "a")
+    folder
+  end
+
   # Runs both, on Windows under +code_page+ when it is given, and with
   # +locale+, when it is given, in place of the caller's locale variables
   # (LANG and LC_*), reports the differences, and returns whether all are
@@ -409,7 +446,7 @@ class Parity
 
   private def report(label, env, differences)
     lines = [
-      "Parity on #{platform}#{label}: #{differences.count(&:justified?)} justified, " \
+      "Parity on #{@copyleft ? "#{platform}'s copyleft runtime" : platform}#{label}: #{differences.count(&:justified?)} justified, " \
         "#{differences.count { |difference| !difference.justified? }} unjustified differences",
       "Both ran with the caller's #{env.size - PERSON.size - 1} variables, less their Ruby settings, " \
         "an empty HOME, and #{PERSON.join(', ')}",
@@ -491,7 +528,7 @@ class Parity
   # Fledge's bin/ruby differs, as with no locale set.
   def unpack_reference
     pin = @builder.outfit_pin
-    archive = pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform))
+    archive = pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
     into = File.join(@work, "reference")
     FileUtils.mkdir_p(into)
     # tar reads the archive from its own folder, since the GNU tar that
@@ -512,5 +549,5 @@ end
 
 if $PROGRAM_NAME == __FILE__
   platform = ARGV.first ? Fledge::Platform.find(ARGV.first) : Fledge::Platform.local
-  exit Parity.new(platform:).call
+  exit Parity.new(platform:, copyleft: RuntimeBuilder.copyleft?(ARGV[1])).call
 end

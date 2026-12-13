@@ -172,24 +172,6 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["static-copyleft", "launcher"]
   end
 
-  # Fledge's build of Ruby has no GMP, so no entry lists a GNU MP DLL on
-  # either Windows, and the audit refuses one, even beside Ruby's DLL.
-  def test_the_audit_refuses_a_gnu_mp_dll_on_either_windows
-    TestReaders.need(self, :pe)
-    dll = "ruby/bin/libgmp-10.dll"
-    tree = Dir.mktmpdir("license-audit-windows")
-    FileUtils.mkdir_p(File.join(tree, "ruby/lib/ruby/4.1.0+6"))
-    FileUtils.mkdir_p(File.join(tree, File.dirname(dll)))
-    File.binwrite(File.join(tree, dll), Binaries.pe(needed: %w[KERNEL32.dll], payload: "GNU MP: Cannot allocate memory"))
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-      refused = LicenseAudit.new(platform:, sources: FLEDGE_BUILT, tree:, fledge: "0.0.0", readers: TestReaders.all).call.violations.map(&:path)
-
-      assert_includes refused, dll, platform
-    end
-  ensure
-    FileUtils.rm_rf(tree) if tree
-  end
-
   # An LGPL library linked into a component whose source Fledge does not
   # publish fails the policy.
   def test_an_lgpl_library_linked_into_a_component_whose_source_is_unpublished_fails
@@ -241,31 +223,16 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["stale", "libexec/cert.pem"]
   end
 
-  def test_the_bundle_a_windows_runtime_carries_is_pinned_too
-    TestReaders.need(self, :pe)
-    cert = "ruby/lib/ruby/4.1.0+6/etc/ssl/cert.pem"
-    tree = Dir.mktmpdir("license-audit-windows")
-    FileUtils.mkdir_p(File.join(tree, File.dirname(cert)))
-    File.write(File.join(tree, cert), "## Bundle of CA Root Certificates\n")
-
-    report = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: FLEDGE_BUILT, tree:, fledge: "0.0.0", readers: TestReaders.all).call
-
-    assert_includes rules(report), ["stale", cert]
-  ensure
-    FileUtils.rm_rf(tree) if tree
-  end
-
   def test_each_ca_bundle_entry_pins_the_sha256_of_its_file
     entries = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").select { |entry| entry.fetch("id").start_with?("ca-certificates") }
     sources = YAML.safe_load_file(LicenseAudit::SOURCES)
 
-    assert_equal %w[ca-certificates ca-certificates-windows], entries.map { |entry| entry.fetch("id") }
+    assert_equal %w[ca-certificates], entries.map { |entry| entry.fetch("id") }
     entries.each { |entry| assert_equal entry.fetch("files"), entry.fetch("sha256", {}).keys, entry.fetch("id") }
     mobile = sources.dig("mobile", "ca-certificates", "sha256")
 
     assert_equal mobile, sources.dig("musl-ruby", "ca-certificates", "sha256")
     assert_equal [mobile], entries.first.fetch("sha256").values
-    assert_equal [mobile], entries.last.fetch("sha256").values
   end
 
   def test_a_component_whose_version_changed_fails
@@ -803,11 +770,12 @@ class LicenseAuditTest < Minitest::Test
     assert_equal %w[launcher lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb], ours.scan(/^  (\S+)$/).flatten
   end
 
-  # Every platform's runtime holds the file, and on each it is Ruby's.
+  # Every platform's runtime holds the file, and on each it is Ruby's. A
+  # Windows runtime's ruby is Outfit's, which the audit leaves to Outfit's.
   def test_every_platforms_ruby_owns_its_description
     Dir.mktmpdir do |tree|
       File.write(File.join(tree, "RUBY_DESCRIPTION"), DESCRIPTION)
-      [*Fledge::Platform.names, *Fledge::MobilePlatform.names].each do |platform|
+      [*Fledge::Platform.names.grep_v(/-mingw-/), *Fledge::MobilePlatform.names].each do |platform|
         report = LicenseAudit.new(platform:, tree:, fledge: "0.0.0", sources: FLEDGE_BUILT).call
 
         assert_equal ["ruby", false], report.owners.fetch("RUBY_DESCRIPTION").then { |owner| [owner.id, owner.first_party] }, platform

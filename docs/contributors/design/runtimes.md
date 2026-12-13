@@ -38,7 +38,7 @@ An object the recipes share unpacks the ruby, since they share nothing else: a U
 
 Each platform's `build:` in `sources.yml` tells the license audit which build's components to expect.
 
-The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive. A build that compiles its Ruby also prunes what no Ruby code reads, and gems' build leftovers, while keeping every default and bundled gem (`::Pruning`).
+The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive.
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 

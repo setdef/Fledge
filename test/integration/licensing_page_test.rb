@@ -75,7 +75,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
         ))
       end
       %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-        runtime(directory, platform, "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]), "ruby/lib/ruby/4.0.0/set.rb" => "class Set; end\n")
+        runtime(directory, platform, "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]))
       end
       defaults = "# Fledge's RubyGems defaults for a built app.\n"
       slices = %w[ios-arm64 ios-arm64-simulator].flat_map do |slice|

@@ -264,20 +264,6 @@ components:
       - files: [launcher, bin/ruby]
         evidence: "GCC: ("
 
-  - id: gcc-runtime-msys2
-    name: GCC's runtime library (libgcc), linked statically by MSYS2's GCC into Ruby's DLL and extensions
-    version: "13 to 16"
-    license: GPL-3.0-or-later WITH GCC-exception-3.1
-    kind: program
-    download: https://github.com/msys2/MINGW-packages/tree/master/mingw-w64-gcc
-    ships: compiled into the DLLs and extensions in ruby/, which MSYS2's GCC built
-    platforms: [x64-mingw-ucrt]
-    ruby_build: fledge
-    # Not ruby.exe and rubyw.exe, which a runtime compiles with llvm-mingw.
-    embedded:
-      - files: ["{prefix}bin/*.dll", "{prefix}lib/ruby/**/*.{dll,so}"]
-        evidence: "Built by MSYS2 project"
-
   - id: mingw-w64-runtime
     name: The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL
     version: "14.0.0"
@@ -389,9 +375,7 @@ components:
   # BLAKE3 import", and 70a0bfa820), with its three license files and no
   # line in Ruby's LEGAL: anyone who receives it may choose CC0-1.0,
   # Apache-2.0, or Apache-2.0 with LLVM's exception, so it asks for its
-  # notice at most. Its evidence is BLAKE3_VERSION_STRING (blake3.h). On
-  # Windows on x64, MSYS2's GCC compiles one of its functions into a call
-  # to libgcc's __popcountdi2, from libgcc_s_seh-1.dll (gcc-runtime-dll).
+  # notice at most. Its evidence is BLAKE3_VERSION_STRING (blake3.h).
   - id: blake3
     name: BLAKE3, compiled into Ruby's digest/blake3 extension
     version: 1.8.5
@@ -831,11 +815,11 @@ components:
     download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
     notice: ruby
     ships: "compiled into the launcher and bin/ruby (on iOS, FledgeRuby.framework, on Android, libfledgeruby, and on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/, its extensions on Android among the AAR's native libraries"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt, ios, android]
+    platforms: [arm64-darwin, x86_64-linux, aarch64-linux, ios, android]
     ruby_build: [upstream, fledge]
     fallback: true
     embedded:
-      - files: [launcher, "{prefix}bin/ruby", "{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
+      - files: [launcher, "{prefix}bin/ruby", FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so]
         evidence: "30054fe83a"
     files:
       - "{prefix}lib/ruby/{abi}/**"
@@ -846,7 +830,6 @@ components:
       - "{prefix}share/**"
       - "{prefix}lib/pkgconfig/**"
       - "{prefix}lib/libruby*-static.a"
-      - "{prefix}lib/lib*-ruby*.dll.a"
       - "{prefix}bin/*"
       - "{prefix}{COPYING,COPYING.ja,NEWS.md,README.md}"
       # Ruby's RUBY_DESCRIPTION, which the build copies out of its program
@@ -855,114 +838,16 @@ components:
       - RUBY_DESCRIPTION
     binaries:
       - "{prefix}bin/ruby"
-      - "{prefix}bin/{ruby,rubyw}.exe"
-      - "{prefix}bin/*-ruby*.dll"
       - "{prefix}lib/libruby*-static.a"
-      - "{prefix}lib/lib*-ruby*.dll.a"
       # Ruby's own extensions, by name, so that a file nobody listed fails.
       # digest/crc32 is Ruby's own code: "a clean implementation derived
       # from the Wikipedia article" by its author, Jean Boussier, in the
       # digest gem (ruby/ruby 0e3b8918b3, from ruby/digest 8d893787b7),
       # whose gemspec licenses it as Ruby's, Ruby OR BSD-2-Clause.
       - "{prefix}lib/ruby/{abi}/{arch}/{cgi/escape,continuation,coverage,date_core,digest,etc,fcntl,monitor,objspace,openssl,psych,pty,ripper,socket,stringio,strscan,zlib}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof,win32/{dll_directory,resolv}}.{so}"
+      - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
       - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
-
-  # What Fledge's own build of Windows' Ruby holds besides Ruby (the ruby
-  # entry), for a Windows platform whose Ruby pin says build: fledge
-  # (runtime/sources.yml): ruby-build's Ruby, compiled in a pinned MSYS2
-  # (RuntimeBuilder::WindowsRuby), with the libraries Ruby's extensions
-  # link statically, and the two DLLs it copies from that MSYS2 for gems
-  # compiled against MSYS2's libraries. ruby-win32-fledge's version and
-  # download are those of the Ruby it is compiled from, the release that
-  # ruby-build pins (ruby), which a move of the pin moves with ruby's.
-  - id: ruby-win32-fledge
-    name: Ruby's win32/win32.c, compiled into Ruby's DLL (Ruby's LEGAL)
-    version: 4.1.0-preview2
-    license: GPL-1.0-or-later OR Artistic-1.0-Perl
-    kind: program
-    download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    notice: ruby
-    ships: compiled into Ruby's DLL in ruby/bin/
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    embedded:
-      - files: ["{prefix}bin/{x64,aarch64}-ucrt-ruby*.dll"]
-
-  - id: openssl-windows
-    name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
-    version: 3.5.10
-    license: Apache-2.0
-    kind: program
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
-    notice: openssl
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/openssl.so, and in a runtime as ruby/include/openssl/, ruby/lib/libssl.a, and ruby/lib/libcrypto.a, each again as a .dll.a file, for fledge build to compile gems against"
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    files: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
-    binaries: ["{prefix}lib/lib{ssl,crypto}.{a,dll.a}"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: "OpenSSL 3.5.10 "
-
-  - id: libyaml-windows
-    name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
-    version: 0.2.7
-    license: MIT
-    kind: program
-    download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
-    notice: libyaml
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/psych.so, and in a runtime as ruby/include/yaml.h and ruby/lib/libyaml.a for fledge build to compile gems against"
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
-    binaries: ["{prefix}lib/libyaml.a"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
-        evidence: "0.2.7\0"
-
-  - id: zlib-windows
-    name: zlib, compiled into Ruby's zlib extension
-    version: 1.4
-    license: Zlib
-    kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
-    notice: zlib
-    ships: "compiled into ruby/lib/ruby/{abi}/{arch}/zlib.so"
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.4 "
-
-  - id: libffi-windows
-    name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.3
-    license: MIT
-    kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
-    notice: libffi
-    ships: compiled into the fiddle gem's extension
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    embedded:
-      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.3\0"
-
-  - id: ca-certificates-windows
-    name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-12-03
-    license: MPL-2.0
-    kind: files
-    download: https://curl.se/ca/cacert-2026-12-03.pem
-    notice: ca-certificates
-    ships: ruby/lib/ruby/{abi}/etc/ssl/cert.pem, unmodified, where Fledge's Ruby looks for its bundle unless SSL_CERT_FILE names another
-    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: fledge
-    files: ["{prefix}lib/ruby/{abi}/etc/ssl/cert.pem"]
-    sha256:
-      "{prefix}lib/ruby/{abi}/etc/ssl/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a

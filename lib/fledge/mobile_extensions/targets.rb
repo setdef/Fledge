@@ -130,17 +130,10 @@ module Fledge
 
       # Where the slice at +root+ keeps Ruby's headers, which are not
       # where its rbconfig.rb says, and how a link finds Ruby: in Ruby's
-      # framework, which names the libraries it needs itself, or, in a
-      # runtime whose Ruby is static, as 0.17.0's, beside its library.
+      # framework, so that a link brings the libraries the framework needs.
       private def ios_ruby(root)
         framework = File.join(root, "FledgeRuby.framework")
-        return { "FLEDGE_HEADERS" => File.join(framework, "Headers"), "FLEDGE_LIBRUBYARG" => "-F#{root} -framework FledgeRuby" } if
-          File.directory?(framework)
-
-        {
-"FLEDGE_HEADERS" => File.join(root, "Headers"),
-"FLEDGE_LIBRUBYARG" => "-L#{root} -lfledgeruby -lz $(MAINLIBS) -framework Security -framework CoreFoundation",
-}
+        { "FLEDGE_HEADERS" => File.join(framework, "Headers"), "FLEDGE_LIBRUBYARG" => "-F#{root} -framework FledgeRuby" }
       end
 
       # The ABI's tools: the NDK's clang of the very name the runtime was

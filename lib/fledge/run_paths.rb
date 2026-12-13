@@ -101,19 +101,20 @@ module Fledge
       @done[Digest::SHA256.digest(content)]&.last || []
     end
 
+    # Whether +content+ (or its first eight bytes, which will do) is in
+    # the format the app's system loads. A file in another system's
+    # format never loads there, so it ships as it came and no tool need
+    # read it.
+    def loaded?(content)
+      Binary.format_of(content.byteslice(0, 8).to_s) == @format
+    end
+
     private def settle(path, content)
       case loaded?(content) && @format
       when :elf then @done[Digest::SHA256.digest(content)] ||= elf(path, content)
       when :macho then @done[Digest::SHA256.digest(content)] ||= macho(path, content)
       else [content, []]
       end
-    end
-
-    # Whether +content+ is in the format the app's system loads. A file
-    # in another system's format never loads there, so it ships as it came
-    # and no tool need read it.
-    private def loaded?(content)
-      Binary.format_of(content.byteslice(0, 8).to_s) == @format
     end
 
     # Reads the run paths of every Mach-O file of +files+ not yet seen,

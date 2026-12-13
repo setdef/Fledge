@@ -456,6 +456,27 @@ module Fledge
       files
     end
 
+    # The files of the gem's folder, by path in it, with their bytes, that
+    # the project's copy of the folder ships as they are (not those git
+    # ignores there) and whose first eight bytes +compiled+ says are
+    # compiled code: what a gem inside the project holds that the app
+    # must not ship as the developer has it.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   package.compiled_files { |head| head.start_with?("\x7FELF") }.keys # => ["lib/greeter/greeter.so"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def compiled_files(&compiled)
+      @files.files.reject { |path| @left_out.call(path) }.select { |path| compiled.call(@files.head(path)) }.to_h { |path| [path, @files.read(path)] }
+    end
+
     # Each gemspec the glob finds, by its path in the folder, evaluated as
     # Bundler evaluates it and written as the Ruby it comes to, so that one
     # which runs git keeps working where the app runs

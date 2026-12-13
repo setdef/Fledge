@@ -615,4 +615,76 @@ class NativeBuildTest < Minitest::Test
     assert_predicate ran, :success?, out
     assert_equal "from a git gem\n", out
   end
+
+  # The extension that three gems build alike: the runtime's Ruby links
+  # it with mkmf's run path to the folder it was built in, and its
+  # extconf.rb adds a folder of the developer's computer, a folder
+  # relative to the working directory, and one relative to the file.
+  ALIKE = <<~'RUBY'
+    require "mkmf"
+    origin = RUBY_PLATFORM.include?("darwin") ? "@loader_path/ok" : "'$$ORIGIN/ok'"
+    $LDFLAGS << " -Wl,-rpath,/opt/builder/lib -Wl,-rpath,relative/dir -Wl,-rpath,#{origin}"
+    create_makefile("NAME/NAME")
+  RUBY
+
+  # The files of a gem named +name+ whose extension ALIKE builds.
+  def alike_files(name)
+    {
+      "ext/#{name}/extconf.rb" => ALIKE.gsub("NAME", name),
+      "ext/#{name}/#{name}.c" => "#include <ruby.h>\n\nvoid Init_#{name}(void) {}\n",
+      "lib/#{name}.rb" => "require \"#{name}/#{name}\"\n",
+      "LICENSE" => "#{name} is MIT\n",
+    }
+  end
+
+  # A path gem named +name+ in @dir/+folder+, whose extension ALIKE builds.
+  def alike_path_gem(name, folder)
+    files = alike_files(name)
+    files.each do |file, content|
+      FileUtils.mkdir_p(File.dirname(File.join(@dir, folder, file)))
+      File.write(File.join(@dir, folder, file), content)
+    end
+    File.write(File.join(@dir, folder, "#{name}.gemspec"), <<~GEMSPEC)
+      Gem::Specification.new do |s|
+        s.name = #{name.inspect}
+        s.version = "1.0"
+        s.summary = "A path gem for Fledge's tests"
+        s.authors = ["Fledge"]
+        s.files = #{files.keys.inspect}
+        s.extensions = ["ext/#{name}/extconf.rb"]
+      end
+    GEMSPEC
+  end
+
+  # A gem in a folder of the project, one outside it, and one from git,
+  # all built alike, ship with the run paths relative to their files and
+  # no other, as the how-to says of every compiled file of every gem.
+  def test_a_gem_ships_without_the_run_paths_of_this_computer_wherever_it_is
+    skip "a Windows app's compiled files have no run paths" if @platform.windows?
+    alike_path_gem("inside", "my_app/gems/inside")
+    alike_path_gem("outside", "outside")
+    repo, revision = FakeRepo.write(@dir, "Gitted", gems: { "gitted" => alike_files("gitted") }, extensions: { "gitted" => ["ext/gitted/extconf.rb"] })
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], remote: @server.url("/"),
+      gemfile: "gem \"inside\", path: \"gems/inside\"\ngem \"outside\", path: \"../outside\"\n" \
+        "gem \"gitted\", git: #{repo.inspect}, branch: \"trunk\", glob: \"gems/*/*.gemspec\"\n",
+      lock_dependencies: %w[inside! outside! gitted!])
+    lock = File.join(root, "Gemfile.lock")
+    text = File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  inside (1.0)\n  outside (1.0)\n  gitted (1.0)\n")
+    File.write(lock, "GIT\n  remote: #{repo}\n  revision: #{revision}\n  branch: trunk\n  glob: gems/*/*.gemspec\n  specs:\n    gitted (1.0)\n\n" \
+      "PATH\n  remote: gems/inside\n  specs:\n    inside (1.0)\n\nPATH\n  remote: ../outside\n  specs:\n    outside (1.0)\n\n#{text}")
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    folder = File.join(@dir, "dist", "MyApp-#{@platform}")
+    relative = (@platform.os == "darwin") ? "@loader_path/ok" : "$ORIGIN/ok"
+    %w[inside outside gitted].each do |name|
+      compiled = Dir.glob(File.join(folder, "**", "#{name}.#{RbConfig::CONFIG['DLEXT']}"))
+      refute_empty compiled, "#{name}'s compiled files"
+      Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).each do |path, binary|
+        assert_includes binary.rpaths, relative, path
+        assert_empty binary.rpaths.grep_v(%r{\A(?:\$ORIGIN|\$\{ORIGIN\}|@loader_path)(?:/|\z)}), "#{path} has a folder outside the app in its run paths"
+      end
+    end
+  end
 end

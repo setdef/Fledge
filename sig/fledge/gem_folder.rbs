@@ -22,6 +22,8 @@ module Fledge
 
     private def build_trees: () -> Array[String]
 
+    def head: (String path) -> String
+
     def read: (String path) -> String
 
     def same?: (String path, GemFolder other) -> bool

@@ -12,6 +12,7 @@ module Fledge
     @checkouts: GitCheckout
     @compiler: NativeBuild
     @project_entries: Array[Entry]
+    @desktop: bool
     @libraries: Hash[locked_gem, Array[String]]
     @packages: Hash[locked_gem, uncompiled]
     @extension_packages: Hash[locked_gem, package]
@@ -60,6 +61,8 @@ module Fledge
 
     private def entries_for: (locked_gem gem, package package, String gem_dir) -> Array[Entry]
 
+    private def project_files: (PathGem gem, PathPackage package, Array[Entry] built, Array[Entry] libraries) -> Hash[String, String]
+
     private def note: (PathGem gem, Array[String] ignored) -> void
 
     private def library_entries: (locked_gem gem, GitPackage | PathPackage package, String installed) -> Array[Entry]
@@ -67,6 +70,8 @@ module Fledge
     private def without_copies: (locked_gem gem, package package, String installed, Array[Entry] entries) -> Array[Entry]
 
     private def warnings_for: (locked_gem gem, package package, Platform platform) -> Array[String]
+
+    private def shipped: (Hash[String, String] files) -> Hash[String, String]
 
     private def removed_from: (Hash[String, String] files) -> Hash[String, Array[String]]
 

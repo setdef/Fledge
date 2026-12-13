@@ -20,9 +20,9 @@ module Fledge
 
     def removed: (String content) -> Array[String]
 
-    private def settle: (String path, String content) -> [String, Array[String]]
+    def loaded?: (String content) -> bool
 
-    private def loaded?: (String content) -> bool
+    private def settle: (String path, String content) -> [String, Array[String]]
 
     private def read_rpaths: (Hash[String, String] files) -> void
 

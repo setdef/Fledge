@@ -122,6 +122,24 @@ module Fledge
       end
     end
 
+    # The first eight bytes of the file at +path+, which say what format
+    # it is in (Fledge::Binary.format_of), without keeping the whole file.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   folder.head("lib/greeter.so") # => "\x7FELF\x02\x01\x01\x00"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def head(path)
+      File.binread(File.join(root, path), 8).to_s
+    end
+
     # The bytes of the file at +path+ in the folder, or of the file a link
     # there leads to, read once.
     #

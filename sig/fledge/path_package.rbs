@@ -53,6 +53,8 @@ module Fledge
 
     def app_files: (Array[Entry] built) -> Hash[String, String]
 
+    def compiled_files: () { (String head) -> bool } -> Hash[String, String]
+
     private def evaluated_gemspecs: () -> Hash[String, String]
   end
 end

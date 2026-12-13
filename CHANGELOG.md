@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** an Android app no longer contains `libfledgeext.so`, and its runtime no longer opens it. A host that loads it by name, with `System.loadLibrary("fledgeext")` or in a list of libraries such as SDL's `getLibraries()`, fails to load it: take `fledgeext` out of the host's list. The library held nothing, since each gem's extension is a file of its own, `libfledgeext.FEATURE.so`, which Ruby loads when a program requires it.
 
+### Fixed
+
+- `fledge build` takes every run path that isn't relative to the file out of the compiled files of a gem in a folder of the project, and out of the libraries they load, as it does for every other gem. v0.24.0 shipped them with the run paths of the computer that built them. See [Run paths](docs/how-to/native-gems.md#run-paths).
+
 ## [0.24.0] - 2026-12-13
 
 ### Added

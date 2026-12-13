@@ -96,6 +96,7 @@ module Fledge
       @compiler = compiler
       @system32 = system32
       @project_entries = [] # : Array[Entry]
+      @desktop = true
       @bundler = nil # : String?
       @carried = [] # : Array[Entry]
       @visual_c_runtime = [] # : Array[String]
@@ -149,6 +150,7 @@ module Fledge
       running = runtime.gems.filter_map { |name| name[/\Abundler-(\d[^-]*)\z/, 1] }.first.to_s
       bundler = locked_bundler(runtime, running)
       @bundler = bundler&.version
+      @desktop = !platform.is_a?(MobilePlatform)
       locked = @bundle.gems_for(platform, ruby_version: runtime.ruby_version, patchlevel: runtime.patchlevel, bundler: @bundler || running,
         arch: runtime.arch) { |gem| required_ruby(gem) }
         .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
@@ -173,17 +175,15 @@ module Fledge
       end
       entries = [*packages.flat_map { |gem, package| entries_for(gem, package, runtime.gem_dir) }, *stubs, *@carried]
       entries = entries.uniq(&:path).reject { |entry| runtime.plugins.include?(entry.path) }
-      shipped = platform.is_a?(MobilePlatform) ? entries : @run_paths.relative(entries)
-      carrying = carrying(platform, runtime, [*shipped, *@project_entries], [*entries, *@project_entries])
-      entries = shipped
+      originals = [*entries, *@project_entries]
+      shipped = platform.is_a?(MobilePlatform) ? originals : @run_paths.relative(originals)
+      carrying = carrying(platform, runtime, shipped, originals)
       problems += carrying.problems if carrying
       raise Error, "#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}" unless problems.empty?
 
-      return entries unless carrying
-
       held = @project_entries.to_set(&:path)
-      @project_entries, carried = carrying.entries(@app.name).partition { |entry| held.include?(entry.path) }
-      carried
+      @project_entries, entries = (carrying ? carrying.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }
+      entries
     end
 
     # The package of the gem named +name+, before any of it is compiled,
@@ -363,9 +363,23 @@ module Fledge
         return without_copies(gem, path, path.installed_path(gem_dir), path.app_entries(built))
       end
 
-      @project_entries.concat(path.app_files(built).map { |path, content| Entry.file("#{PROJECT}#{path}", content) })
-      @needs.concat(path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }.map { |entry| gem.in_project(entry.path) })
+      libraries = path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }
+      @needs.concat(libraries.map { |entry| gem.in_project(entry.path) })
+      @project_entries.concat(project_files(gem, path, built, libraries).map { |path, content| Entry.file("#{PROJECT}#{path}", content) })
       []
+    end
+
+    # The files of the folder of +gem+, a gem inside the project, that the
+    # app ships from the project's copy, by path in the project, which
+    # must ship as the app's other gems' files do: the files its build
+    # wrote (+built+, entries by path in the gem's folder), the
+    # +libraries+ its compiled files load (entries), and every compiled
+    # file the project's copy ships as the developer has it. Those the
+    # gem ignores, which git ignores in the project, stay out.
+    private def project_files(gem, package, built, libraries)
+      folder = @desktop ? package.compiled_files { |head| @run_paths.loaded?(head) } : {} # : Hash[String, String]
+      files = libraries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
+      folder.merge(files).transform_keys { |path| gem.in_project(path) }.merge(package.app_files(built))
     end
 
     # Notes what git ignores of +gem+'s folder that the app doesn't get.
@@ -403,7 +417,7 @@ module Fledge
     private def warnings_for(gem, package, platform)
       return package.warnings if package.is_a?(CompiledGem)
 
-      entries = @run_paths.clean(package.gem_files).map { |path, content| Entry.file(path, content) }
+      entries = shipped(package.gem_files).map { |path, content| Entry.file(path, content) }
       NativeBuild::Floors.warnings(gem, entries, platform, precompiled: true)
     end
 
@@ -424,7 +438,7 @@ module Fledge
           visual_c_runtime: way, carried: @app.config.carried_libraries(platform.os))
         found = packages.flat_map do |gem, package|
           files = package.gem_files
-          problems = linkage.problems(gem.to_s, @run_paths.clean(files), beside: beside(package), removed: removed_from(files),
+          problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
             compiled: package.is_a?(CompiledGem))
           @libraries[gem] = linkage.libraries(gem.to_s)
           [*package.problems(ruby_version: runtime.ruby_version), *problems]
@@ -434,6 +448,15 @@ module Fledge
         @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
         [*found, *linkage.unused, *carried.problems]
       end
+    end
+
+    # +files+ (bytes by path) as the app ships them: with the run paths of
+    # other computers taken out (Fledge::RunPaths). Every file the app
+    # ships, and every file the check of the gems' libraries reads, takes
+    # its bytes from here, and the cleaner hands out the same bytes for
+    # the same file, so the check judges what ships.
+    private def shipped(files)
+      @run_paths.clean(files)
     end
 
     # The run paths taken out of each of +files+ (by path), by path, for
@@ -452,7 +475,9 @@ module Fledge
       folder = {} # : Hash[String, ^() -> String]
       folder = base.folder_files if base.is_a?(GitPackage) || base.is_a?(PathPackage)
       built = package.is_a?(CompiledGem) ? package.built.select { |entry| entry.type == :file } : [] # : Array[Entry]
-      folder.merge(built.to_h { |entry| [entry.path, -> { entry.content.to_s }] })
+      folder.merge(built.to_h { |entry| [entry.path, -> { entry.content.to_s }] }).to_h do |path, read|
+        [path, -> { shipped(path => read.call).fetch(path) }]
+      end
     end
 
     # The app's files with what a macOS app carries from this computer,

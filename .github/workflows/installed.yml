@@ -244,21 +244,6 @@ jobs:
         with:
           ruby-version: ${{ steps.pins.outputs.ruby }}
 
-      # The Ruby that fledge build compiles gems with is the runtime's, which
-      # carries no RubyInstaller, so it looks for MSYS2 where MSYS2_PATH says
-      # (lib/fledge/native_build/msys2.rb), and here that is setup-ruby's.
-      # SPDX-SnippetBegin
-      # SPDX-License-Identifier: MIT
-      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-SnippetComment: Adapted from Ferro's .github/workflows/ci.yml at
-      #   ef2407b1f44cd3c23d98c5085042857761598b85 (setdef/Ferro), its step
-      #   "Point bindgen at Ruby's MSYS2 headers"; this keeps only its
-      #   MSYS2_PATH line.
-      - name: Point fledge build at RubyInstaller's MSYS2
-        if: matrix.platform == 'x64-mingw-ucrt'
-        run: echo "MSYS2_PATH=$RI_DEVKIT" >> "$GITHUB_ENV"
-      # SPDX-SnippetEnd
-
       # What README.md's Installation tells a developer to run
       # (test/workflow_installed_test.rb holds the two to it): Bundler at the
       # version of the release's runtimes, and the Gemfile line, in hello's
@@ -574,7 +559,10 @@ jobs:
           sparse-checkout: |
             .github/scripts/gradle-patience.sh
             .github/scripts/gradle.rb
-            tasks
+            tasks/gradle_build.rb
+            tasks/gradle_dependencies.rb
+            runtime/sources.yml
+            runtime/mobile/android-app-verification-metadata.xml
           sparse-checkout-cone-mode: false
 
       - name: Make Gradle patient with refused downloads

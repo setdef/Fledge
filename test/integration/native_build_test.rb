@@ -178,7 +178,7 @@ class NativeBuildTest < Minitest::Test
       "the runtime's own library to link against, which mkmf's checks read, ships as the runtime holds it"
     assert_path_exists File.join(folder, @platform.windows? ? "ruby/include" : "include"), "Ruby's headers ship, for require \"mkmf\""
     compiled = Dir.glob(File.join(gems, "gems/greeter-1.0.0/lib/greeter/greeter.*")).first.to_s
-    assert_no_folder_outside_the_app(Dir.glob(File.join(gems, "**/greeter.*")).select { |path| File.file?(path) })
+    assert_no_folder_outside_the_app(Dir.glob(File.join(gems, "**/greeter.#{RbConfig::CONFIG['DLEXT']}")), expected: 2)
     return unless @platform.os == "darwin"
 
     minimum = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("darwin")).fetch(compiled).macos_minimum
@@ -187,9 +187,11 @@ class NativeBuildTest < Minitest::Test
 
   # The run paths of each of +paths+, the app's compiled files, which
   # name no folder outside the app: none absolute, and, on macOS, none an
-  # LC_RPATH either, where the files are Mach-O.
-  def assert_no_folder_outside_the_app(paths)
+  # LC_RPATH either, where the files are Mach-O. +expected+ is how many
+  # compiled files the app holds, so that finding none fails.
+  def assert_no_folder_outside_the_app(paths, expected:)
     return if @platform.windows?
+    assert_equal expected, paths.size, "the app's compiled files"
     binaries = Fledge::Binary.read(paths, readers: Fledge::Binary::Readers.local(@platform.os))
     assert_equal paths.size, binaries.size
     binaries.each do |path, binary|

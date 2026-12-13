@@ -65,8 +65,7 @@ module Fledge
   #   compiler = Fledge::MobileExtensions.new(platform:, packages: { gem => package }, build_args: {}, host:, runtimes:, work:,
   #     log: $stderr, gem_dir: "lib/ruby/gems/4.1.0+5")
   #   built = compiler.call(runtime_tree)
-  #   built.registrations # => [["adder/adder", "Init_fledge_0"]]
-  #   built.targets.keys  # => ["ios-arm64", "ios-arm64-simulator"]
+  #   built.targets.keys # => ["ios-arm64", "ios-arm64-simulator"]
   #--
   # SPDX-SnippetEnd
   #++
@@ -314,16 +313,10 @@ module Fledge
       # Whether any source is C++.
     end
 
-    # What #call returns: the extensions to register, as pairs of the name
-    # <tt>require</tt> asks for and the function that initializes it (the
-    # same for every target), what each target compiled to, and the
+    # What #call returns: what each target compiled to, and the
     # files the gems' builds left alike for every target and those each
     # target's left for itself (LeftFiles).
-    class Built < Data.define(:registrations, :targets, :ndk, :left, :apart)
-      ##
-      # :attr_reader: registrations
-      # Pairs of the feature (<tt>"adder/adder"</tt>) and its renamed Init function.
-
+    class Built < Data.define(:targets, :ndk, :left, :apart)
       ##
       # :attr_reader: targets
       # Each target's TargetBuild, by the target's name.
@@ -402,48 +395,6 @@ module Fledge
       []
     end
 
-    # The C source of the registration unit: for each of +registrations+, the
-    # pairs #call returns, it declares the extension's Init function and
-    # registers it by the name <tt>require</tt> asks for
-    # (<tt>fledge_ruby_add_extension</tt>), from a constructor, so that the
-    # unit needs no call from the host app, whatever host it is. It
-    # includes the embedding API's +header+ by the name the app's build
-    # finds it by: <tt>fledge_ruby.h</tt> in an include folder, or
-    # <tt>FledgeRuby/fledge_ruby.h</tt> in FledgeRuby.framework.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::MobileExtensions.registration_source([["adder/adder", "Init_fledge_0"]])
-    #   # => "... fledge_ruby_add_extension(\"adder/adder\", Init_fledge_0); ..."
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.registration_source(registrations, phone:, header: "fledge_ruby.h")
-      declarations = registrations.map { |_, init| "extern void #{init}(void);\n" }.join
-      calls = registrations.map { |feature, init| "    fledge_ruby_add_extension(#{c_string(feature)}, #{init});\n" }.join
-      <<~C
-        /*
-         * Written by #{phone.project_command}: registers the extensions of this app's
-         * gems, which are linked into it, so that require finds them.
-         * Ruby registers them once it has booted, before the program runs.
-         */
-        #include <#{header}>
-
-        #{declarations.chomp.gsub("\n", "\n#{' ' * 8}")}
-
-        __attribute__((constructor)) static void
-        fledge_register_extensions(void)
-        {
-        #{calls.chomp}
-        }
-      C
-    end
-
     # Whether RubyGems builds the extension at +path+ with Rake, as
     # <tt>Gem::Ext::Builder#builder_for</tt> chooses: a path that names
     # a Rakefile or an <tt>mkrf_conf</tt> script, and neither an
@@ -463,12 +414,6 @@ module Fledge
     def self.rake?(path)
       !path.match?(/extconf|configure/) && path.match?(/rakefile|mkrf_conf/i)
     end
-
-    # +text+ as a C string literal.
-    def self.c_string(text)
-      "\"#{text.gsub(/["\\]/) { |character| "\\#{character}" }}\""
-    end
-    private_class_method :c_string
 
     # Creates the compiler.
     #
@@ -522,27 +467,24 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   compiler.call(tree).registrations.size # => 1
+    #   compiler.call(tree).targets.size # => 2
     #--
     # SPDX-SnippetEnd
     #++
     def call(tree)
       ndk = @ndk = (@platform.name == "android") ? NDK.find(@env, host: @host) : nil
-      registrations = [] # : Array[[String, String]]
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
       builds = Targets.new(work: @work).call(tree, ndk).to_h do |target|
         built = compile_target(target)
         libraries = built.grep(Library) # : Array[Library]
         linked = built.grep(Report) # : Array[Report]
         ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
-        registrations = same_registrations(registrations, linked)
         build = Linking.target_build(target, linked, libraries:, ffi_libraries:)
         [target.name, build.with(foreign_libraries: extconf_build.foreign_libraries(target))]
       end
       same_files(builds.values)
-      refuse_clash(registrations)
       left = @left.values.flat_map { |each| LeftFiles.common(each.values) }
-      Built.new(registrations:, targets: builds, ndk:, left:, apart:)
+      Built.new(targets: builds, ndk:, left:, apart:)
     end
 
     # What each target's build of every gem left for itself
@@ -554,10 +496,9 @@ module Fledge
     end
 
     # Links the shared library an Android app loads, +into+ it, for the
-    # target of +build+, one of +built+'s, with the registration unit's C
-    # file +registration+ (AndroidLibrary). Returns +into+.
-    def shared_library(built, build, registration:, into:)
-      AndroidLibrary.new(runner: @runner).call(built, build, registration:, into:)
+    # target of +build+, one of +built+'s (AndroidLibrary). Returns +into+.
+    def shared_library(built, build, into:)
+      AndroidLibrary.new(runner: @runner).call(built, build, into:)
     end
 
     # Compiles every gem's extensions for +target+, and returns a Report
@@ -574,29 +515,12 @@ module Fledge
       reports
     end
 
-    # The registrations of +reports+, one target's, once they are the
-    # same as +registrations+, the targets' before, if there were any.
-    private def same_registrations(registrations, reports)
-      found = reports.map { |report| [report.feature, report.init] } # : Array[[String, String]]
-      return found if registrations.empty? || found == registrations
-
-      raise Error, "the app's gems built different extensions for each target of #{@platform}: #{registrations.to_h.keys} and #{found.to_h.keys}"
-    end
-
     # Refuses +builds+ whose targets built different extensions as files.
     private def same_files(builds)
       features = builds.map { |build| build.libraries.map(&:feature) }.uniq
       return if features.size <= 1
 
       raise Error, "the app's gems built different extensions for each target of #{@platform}: #{features.map(&:inspect).join(' and ')}"
-    end
-
-    # Refuses two of +registrations+ with one Init function, which one app
-    # cannot link.
-    private def refuse_clash(registrations)
-      clash = registrations.group_by(&:last).values.find { |pairs| pairs.size > 1 } or return
-
-      raise Error, "The extensions #{clash.map(&:first).join(' and ')} both start with #{clash.first.last}, and one app can link only one"
     end
 
     # Compiles +package+'s extensions for +target+, in a folder of their

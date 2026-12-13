@@ -640,13 +640,10 @@ class MobileBuildTest < Minitest::Test
 ], [status, err]
   end
 
-  def test_the_dependencies_mark_lists_the_apps_extensions_and_each_framework_embedded_and_not_linked
-    assert_equal "", Fledge::MobileProject::IOS.dependencies(extensions: false, frameworks: [])
+  def test_the_dependencies_mark_lists_each_framework_embedded_and_not_linked
+    assert_equal "", Fledge::MobileProject::IOS.dependencies(frameworks: [])
     assert_equal "- framework: Frameworks/fledgerubyext.etc.bundle.xcframework\n        embed: true\n        link: false",
-      Fledge::MobileProject::IOS.dependencies(extensions: false, frameworks: ["fledgerubyext.etc.bundle"])
-    assert_equal "- framework: FledgeExtensions.xcframework\n        embed: false\n      " \
-      "- framework: Frameworks/a.xcframework\n        embed: true\n        link: false",
-      Fledge::MobileProject::IOS.dependencies(extensions: true, frameworks: ["a"])
+      Fledge::MobileProject::IOS.dependencies(frameworks: ["fledgerubyext.etc.bundle"])
   end
 
   # The framework of a static library from outside the gems, which the
@@ -655,7 +652,7 @@ class MobileBuildTest < Minitest::Test
   def test_a_framework_the_host_may_call_is_linked_as_well_as_embedded
     assert_equal "- framework: Frameworks/fledgelib.SDL3.xcframework\n        embed: true\n      " \
       "- framework: Frameworks/b.xcframework\n        embed: true\n        link: false",
-      Fledge::MobileProject::IOS.dependencies(extensions: false, frameworks: %w[fledgelib.SDL3 b], linked: ["fledgelib.SDL3"])
+      Fledge::MobileProject::IOS.dependencies(frameworks: %w[fledgelib.SDL3 b], linked: ["fledgelib.SDL3"])
   end
 
   def test_the_version_code_grows_with_the_version
@@ -669,15 +666,14 @@ class MobileBuildTest < Minitest::Test
 
   # An Android extension built as a file goes to each ABI's jniLibs as
   # libfledgeext.FEATURE.so, and fledge.links names where a desktop has
-  # its file. With nothing linked in, libfledgeext.so registers nothing,
-  # and is there for a host that names it; Fledge's own loads nothing,
-  # since the runtime loads it.
+  # its file. libfledgeext.so holds no code, and is there for a host that
+  # names it; Fledge's own loads nothing, since the runtime loads it.
   def test_an_android_extension_built_as_a_file_is_a_native_library_named_for_its_feature
     project = android_project_with_library("adder/adder")
 
     library = File.join(project, "src/main/jniLibs/x86_64/libfledgeext.adder.adder.so")
     assert_equal "ELF adder", File.read(library)
-    refute_includes File.read(File.join(project, "src/main/jniLibs/x86_64/libfledgeext.so")), "fledge_ruby_add_extension("
+    assert_path_exists File.join(project, "src/main/jniLibs/x86_64/libfledgeext.so")
     assert_equal "#{FakeRuntime::ANDROID_LINKS}x86_64\tlibfledgeext.adder.adder.so\tapp/gems/adder/lib/adder/adder.so\n#{RAKE_LINKS}",
       File.read(File.join(project, "fledge/fledge.links"))
     refute_includes File.read(File.join(project, "src/main/java/org/setdef/fledge/host/MainActivity.java")), "loadLibrary"
@@ -959,7 +955,7 @@ class MobileBuildTest < Minitest::Test
     gem = "lib/ruby/gems/4.1.0+5/gems/tabled-1.0.0"
     own = [Fledge::Entry.directory(gem), Fledge::Entry.file("#{gem}/lib/tabled.rb", "the gem's own\n")]
     left = [Fledge::Entry.file("#{gem}/data/table.txt", "from the build\n"), Fledge::Entry.file("#{gem}/lib/tabled.rb", "as the build rewrote it\n")]
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: {}, ndk: nil, left:, apart: {})
+    built = Fledge::MobileExtensions::Built.new(targets: {}, ndk: nil, left:, apart: {})
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     project = Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), files: own, extensions: FakeExtensions.new(built)).call
 
@@ -980,7 +976,7 @@ class MobileBuildTest < Minitest::Test
       [name, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [], ffi_libraries: [])]
     end
     apart = { "x86_64-linux-android" => [Fledge::Entry.file("#{gem}/data/arch.txt", "x86_64\n"), Fledge::Entry.file("#{gem}/ext/Makefile", "CC = x86_64\n")] }
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets:, ndk: nil, left: [], apart:)
+    built = Fledge::MobileExtensions::Built.new(targets:, ndk: nil, left: [], apart:)
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     project = Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), files: own, extensions: FakeExtensions.new(built)).call
     root = File.join(project, "fledge")
@@ -992,15 +988,13 @@ class MobileBuildTest < Minitest::Test
   end
 
   # A gem whose extconf.rb builds only a library for Ruby's ffi, as
-  # sassc's builds libsass, leaves nothing to link into an iOS app:
-  # Apple's libtool prints its usage and fails when it is given no
-  # archive. The app links no FledgeExtensions.xcframework and registers
-  # no extension.
-  def test_an_ios_app_whose_gems_registered_no_extension_links_none
+  # sassc's builds libsass, leaves nothing to link into an iOS app, which
+  # then has no dependency but the runtime's.
+  def test_an_ios_app_whose_gems_built_no_extension_links_none
     app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
     target = Fledge::MobileExtensions::Target.new(name: "ios-arm64", root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
     build = Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [], ffi_libraries: [])
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: { target.name => build }, ndk: nil, left: [], apart: {})
+    built = Fledge::MobileExtensions::Built.new(targets: { target.name => build }, ndk: nil, left: [], apart: {})
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("ios")))
     tools = []
     run = Fledge::Command.method(:run)
@@ -1020,7 +1014,6 @@ class MobileBuildTest < Minitest::Test
 
     assert_equal ["xcodegen"], tools
     assert_equal [Fledge::MobileProject::IOS::FRAMEWORK], dependencies.map { |dependency| dependency["framework"] }
-    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
   end
 
   # A gem's extension built as a file is a framework the app embeds and
@@ -1031,7 +1024,7 @@ class MobileBuildTest < Minitest::Test
     app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
     shared = File.join(@dir, "adder.bundle")
     File.write(shared, "Mach-O adder")
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
+    built = Fledge::MobileExtensions::Built.new(targets: %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
       target = Fledge::MobileExtensions::Target.new(name: slice, root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
       library = Fledge::MobileExtensions::Library.new(gem: "adder", feature: "adder/adder", path: shared, flags: [],
         links: ["app/gems/adder/lib/adder/adder.bundle"])
@@ -1051,10 +1044,8 @@ class MobileBuildTest < Minitest::Test
     name = "fledgeext.adder.adder.bundle"
     dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
     assert_includes dependencies, { "framework" => "Frameworks/#{name}.xcframework", "embed" => true, "link" => false }
-    refute_includes dependencies.map { |dependency| dependency["framework"] }, Fledge::MobileProject::IOS::EXTENSIONS
     assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}",
       File.readlink(File.join(project, "fledge", "app", "gems", "adder", "lib", "adder", "adder.bundle"))
-    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
   end
 
   # Writes +phone+'s project for a script app whose one gem's Rakefile
@@ -1070,7 +1061,7 @@ class MobileBuildTest < Minitest::Test
       Fledge::MobileExtensions::FfiLibrary.new(gem: "llhttp-ffi", file:, path: shared, links: ["lib/ruby/gems/4.1.0+5/gems/llhttp-ffi-0.5.1/#{file}"])
     end
     build = Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [], ffi_libraries: libraries)
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: { target.name => build }, ndk: nil, left: [], apart: {})
+    built = Fledge::MobileExtensions::Built.new(targets: { target.name => build }, ndk: nil, left: [], apart: {})
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find(phone)))
     project = (phone == "ios") ? Fledge::MobileProject::IOS : Fledge::MobileProject::Android
     project.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built)).call
@@ -1108,7 +1099,7 @@ class MobileBuildTest < Minitest::Test
     target = Fledge::MobileExtensions::Target.new(name: "x86_64-linux-android", root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: "x86_64")
     library = Fledge::MobileExtensions::Library.new(gem: "adder", feature:, path: shared, flags: [], links: ["app/gems/adder/lib/#{feature}.so"])
     build = Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: [library], ffi_libraries: [])
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets: { target.name => build }, ndk: nil, left: [], apart: {})
+    built = Fledge::MobileExtensions::Built.new(targets: { target.name => build }, ndk: nil, left: [], apart: {})
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("android")))
     Fledge::MobileProject::Android.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built),
       host: Fledge::MobileProject::Host.for(app, Fledge::MobilePlatform.find("android")), log:).call

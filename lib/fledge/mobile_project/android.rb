@@ -66,8 +66,8 @@ module Fledge
       # <tt>build.gradle</tt> applies, as a host's does.
       SCRIPT = AndroidPackaging::SCRIPT
 
-      # The name of the library that holds the app's gems' extensions
-      # that are linked in and their registration, <tt>libfledgeext.so</tt>.
+      # The name of the library a host may load by name, which holds no
+      # code, <tt>libfledgeext.so</tt>.
       EXTENSIONS = "fledgeext"
 
       # What begins the name of each of the runtime's own extensions among
@@ -253,16 +253,12 @@ module Fledge
         File.write(File.join(root, FILES), lines.join) unless lines.empty?
       end
 
-      # Links the extensions not built as files into a shared library for
-      # each ABI, <tt>libfledgeext.so</tt>, against the runtime's
-      # <tt>libfledgeruby.so</tt>, in <tt>src/main/jniLibs/</tt>, where
-      # Gradle's plugin packs it into the APK aligned for 16 KB pages, and
-      # which the runtime opens before Ruby boots, with the shared
-      # libraries the extensions link from their own folders. It is
-      # linked whenever the app has a compiled extension, with nothing in
-      # it but a registration of none when every one is a file, since a
-      # framework's host may load it by name. The registration unit is kept in
-      # <tt>extensions/</tt> for whoever reads the project.
+      # Links <tt>libfledgeext.so</tt> for each ABI, in
+      # <tt>src/main/jniLibs/</tt>, where Gradle's plugin packs it into the
+      # APK aligned for 16 KB pages, and which the runtime opens before
+      # Ruby boots. It holds no code, since every extension is a file of
+      # its own, and is linked whenever the app has a compiled extension,
+      # since a framework's host may load it by name.
       #
       # An extension built as a file (MobileExtensions::Library) and a
       # library a Rakefile built for Ruby's ffi
@@ -278,12 +274,9 @@ module Fledge
         libraries = AndroidLibraries.new(built)
         libraries.call(project, ruby_root: ruby_root(project))
         @judged = libraries.judged
-        source = File.join(project, "extensions", "fledge_extensions.c")
-        FileUtils.mkdir_p(File.dirname(source))
-        File.write(source, MobileExtensions.registration_source(built.registrations, phone:))
         built.targets.each_value do |build|
           into = File.join(project, "src", "main", "jniLibs", build.target.abi.to_s, "lib#{EXTENSIONS}.so")
-          compiler.shared_library(built, build, registration: source, into:)
+          compiler.shared_library(built, build, into:)
           abi = build.target.abi.to_s
           [into, *MobileExtensions::Linking.carry_shared_libraries(build.flags, into: File.dirname(into))].each do |path|
             @judged << [abi, File.basename(path), "the app", "lib/#{abi}/#{File.basename(path)}"]

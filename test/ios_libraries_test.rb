@@ -181,7 +181,7 @@ class IOSLibrariesTest < Minitest::Test
           foreign_libraries:),
 ]
     end
-    built = Fledge::MobileExtensions::Built.new(registrations: [], targets:, ndk: nil, left: [], apart: {})
+    built = Fledge::MobileExtensions::Built.new(targets:, ndk: nil, left: [], apart: {})
     Fledge::MobileProject::IOSLibraries.new(built, identifier: "com.example.Hello", version: "1.0.0")
   end
 end

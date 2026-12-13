@@ -1,11 +1,13 @@
 module Fledge
   class MobileExtensions
     class AndroidLibrary
+      SOURCE: String
+
       @runner: Runner
 
       def initialize: (runner: Runner) -> void
 
-      def call: (Built built, TargetBuild build, registration: String, into: String) -> String
+      def call: (Built built, TargetBuild build, into: String) -> String
     end
   end
 end

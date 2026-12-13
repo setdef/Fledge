@@ -5,7 +5,6 @@ module Fledge
       SLICE: String
       ASSETS: String
       SPEC: String
-      EXTENSIONS: String
       INSTALL: String
 
       @libraries: IOSLibraries?
@@ -16,7 +15,7 @@ module Fledge
 
       def self.mach_o?: (String path) -> bool
 
-      def self.dependencies: (extensions: bool, frameworks: Array[String], ?linked: Array[String]) -> String
+      def self.dependencies: (frameworks: Array[String], ?linked: Array[String]) -> String
 
       private def system: () -> String
 
@@ -31,8 +30,6 @@ module Fledge
       private def extension_flags: () -> Array[String]
 
       private def place_extensions: (String project) -> void
-      private def linked?: () -> bool
-      private def header: () -> String
 
       private def libraries: () -> IOSLibraries
 

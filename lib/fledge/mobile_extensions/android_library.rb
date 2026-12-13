@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "tmpdir"
 require_relative "../error"
 
 module Fledge
   class MobileExtensions
-    # Links the shared library an Android app loads with its gems'
-    # extensions in it, with the NDK's clang, for one ABI.
+    # Links <tt>libfledgeext.so</tt>, the shared library an Android app's
+    # host may load by name, with the NDK's clang, for one ABI. It holds
+    # no code: each extension is a file of its own.
     #
     # Use it through Fledge::MobileExtensions#shared_library.
     #
@@ -17,38 +19,34 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::MobileExtensions::AndroidLibrary.new(runner:).call(built, build, registration: "ext.c", into: "jniLibs/x86_64/libfledgeext.so")
+    #   Fledge::MobileExtensions::AndroidLibrary.new(runner:).call(built, build, into: "jniLibs/x86_64/libfledgeext.so")
     #   # => "jniLibs/x86_64/libfledgeext.so"
     #--
     # SPDX-SnippetEnd
     #++
     class AndroidLibrary
+      # The one C file the library links, which declares nothing.
+      SOURCE = "/* Written by Fledge: the library a host loads by name, which holds no code. */\n"
+
       # Creates the linker, which runs its tools with +runner+ (Runner).
       def initialize(runner:)
         @runner = runner
       end
 
-      # Links the library +into+, for the target of +build+: the
-      # registration unit's C file +registration+ and the extensions'
-      # archives, against the runtime's <tt>libfledgeruby.so</tt>, aligned
-      # for 16 KB pages as the runtime's own library is, over the NDK's
-      # shared C++ runtime, <tt>libc++_shared.so</tt>, when an extension
-      # has C++, which the app then carries, so that every C++ library of
-      # the app shares one C++ runtime, and with its run path
-      # <tt>$ORIGIN</tt>, so that the runtime's ruby program, which loads
-      # it outside the app's own library namespace, finds the shared
-      # libraries it needs beside it. Returns +into+.
-      def call(built, build, registration:, into:)
+      # Links the library +into+, for the target of +build+, from an
+      # empty C file, aligned for 16 KB pages as the runtime's own library
+      # is. Returns +into+.
+      def call(built, build, into:)
         ndk = built.ndk or raise Error, "only an Android app links a shared library"
         target = build.target
-        cc = target.environment.fetch("FLEDGE_CC")
-        cc = "#{cc}++" if build.cxx
         FileUtils.mkdir_p(File.dirname(into))
-        env = @runner.clean_env
-        @runner.call(env, cc, "-shared", "-fPIC", "-O2", "-I", File.join(target.root, "include"), "-o", into, "-x", "c", registration, "-x", "none",
-          *build.archives, "-L#{target.libdir}", "-lfledgeruby", *build.flags, "-llog", "-lm", "-Wl,-z,max-page-size=16384",
-          "-Wl,--exclude-libs,ALL", "-Wl,-rpath,$ORIGIN", what: "linking the app's extensions for #{target.name} with #{File.basename(ndk.root)}")
-        @runner.call(env, File.join(ndk.bin, "llvm-strip"), "--strip-unneeded", into, what: "stripping #{File.basename(into)} for #{target.name}")
+        Dir.mktmpdir("fledge-extensions") do |dir|
+          source = File.join(dir, "fledgeext.c")
+          File.write(source, SOURCE)
+          @runner.call(@runner.clean_env, target.environment.fetch("FLEDGE_CC"), "-shared", "-fPIC", "-o", into, source, "-Wl,-z,max-page-size=16384",
+            what: "linking #{File.basename(into)} for #{target.name} with #{File.basename(ndk.root)}")
+        end
+        @runner.call(@runner.clean_env, File.join(ndk.bin, "llvm-strip"), "--strip-unneeded", into, what: "stripping #{File.basename(into)} for #{target.name}")
         into
       end
     end

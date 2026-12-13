@@ -50,9 +50,6 @@ module Fledge
       # are checked against; the Simulator's has the same files.
       SLICE = "ios-arm64"
 
-      # The XCFramework of the app's gems' extensions, for an app that has any.
-      EXTENSIONS = "FledgeExtensions.xcframework"
-
       # The asset catalog the template holds for an app with an icon.
       ASSETS = "Host/Assets.xcassets"
 
@@ -122,8 +119,7 @@ module Fledge
 
       # The values for the marks of SPEC and <tt>project.yml</tt>, each in
       # JSON, which YAML reads as a quoted string, or for the linker's
-      # flags as a list, but for the dependency of an app whose gems have
-      # extensions, a block of the file's own.
+      # flags as a list, but for the dependencies, a block of the file's own.
       private def tokens
         icon = @app.identity.icon ? "AppIcon" : ""
         version = MacBundle.bundle_version(@app.identity.version)
@@ -137,12 +133,11 @@ module Fledge
 }.transform_values { |value| JSON.generate(value) }
         frameworks = @ruby_frameworks || [] # : Array[String]
         frameworks += libraries.frameworks.keys if @built
-        strings.merge("EXTENSIONS" => IOS.dependencies(extensions: linked?, frameworks:, linked: @built ? libraries.linked : []))
+        strings.merge("EXTENSIONS" => IOS.dependencies(frameworks:, linked: @built ? libraries.linked : []))
       end
 
       # The block of SPEC's dependencies that the mark
-      # +EXTENSIONS+ stands for: FledgeExtensions.xcframework, linked, when
-      # the app's gems have +extensions+, and each of +frameworks+, the
+      # +EXTENSIONS+ stands for: each of +frameworks+, the
       # runtime's own extensions and the libraries for Ruby's ffi, embedded
       # and not linked, since Ruby or its ffi opens each by its path, as on
       # a desktop, where no program links it; but those of +frameworks+
@@ -156,16 +151,14 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileProject::IOS.dependencies(extensions: false, frameworks: []) # => ""
+      #   Fledge::MobileProject::IOS.dependencies(frameworks: []) # => ""
       #--
       # SPDX-SnippetEnd
       #++
-      def self.dependencies(extensions:, frameworks:, linked: [])
-        blocks = frameworks.map do |name|
+      def self.dependencies(frameworks:, linked: [])
+        frameworks.map do |name|
           "- framework: #{IOSLibraries::FOLDER}/#{name}.xcframework\n        embed: true#{"\n        link: false" unless linked.include?(name)}"
-        end
-        blocks.unshift("- framework: #{EXTENSIONS}\n        embed: false") if extensions
-        blocks.join("\n      ")
+        end.join("\n      ")
       end
 
       # The linker's flag that gives the main thread, where every app's
@@ -187,45 +180,11 @@ module Fledge
 ].uniq
       end
 
-      # Links the extensions into the app: one static library for each slice,
-      # made by Apple's libtool from the archives mkmf made, packed by
-      # <tt>xcodebuild -create-xcframework</tt> as the runtime's is, which
-      # the project links; and the registration unit
-      # in <tt>Host/</tt>, which Xcode compiles with the host app, so its
-      # constructor registers each extension when the app starts. Each
-      # library for Ruby's ffi that a gem's Rakefile built is a framework
-      # of its own (IOSLibraries).
+      # Places a framework of each library for Ruby's ffi that a gem's
+      # Rakefile built, and of each extension built as a file
+      # (IOSLibraries).
       private def place_extensions(project)
-        built = @built or return
-        libraries.call(project)
-        return unless linked?
-
-        Dir.mktmpdir("fledge-extensions") do |work|
-          slices = built.targets.flat_map do |name, build|
-            library = File.join(work, name, "libFledgeExtensions.a")
-            FileUtils.mkdir_p(File.dirname(library))
-            Command.run("xcrun", "libtool", "-static", "-no_warning_for_no_symbols", "-o", library, *build.archives, install: Fledge::MobileExtensions::INSTALL_XCODE)
-            ["-library", library]
-          end
-          Command.run("xcodebuild", "-create-xcframework", *slices, "-output", File.join(project, EXTENSIONS), install: Fledge::MobileExtensions::INSTALL_XCODE)
-        end
-        File.write(File.join(project, "Host", "fledge_extensions.c"), MobileExtensions.registration_source(built.registrations, phone:, header:))
-      end
-
-      # Whether the gems built an extension to link into the app. A gem
-      # whose extconf.rb or Rakefile builds only a library for Ruby's ffi
-      # (sassc's libsass) builds none, and libtool makes no static library
-      # of no archives.
-      private def linked?
-        built = @built
-        !built.nil? && !built.registrations.empty?
-      end
-
-      # The name the app's build finds the embedding API's header by: in
-      # FledgeRuby.framework, as a framework's headers are found, or in
-      # the Headers folder of a static FledgeRuby.xcframework.
-      private def header
-        ruby_extensions.dynamic? ? "FledgeRuby/fledge_ruby.h" : "fledge_ruby.h"
+        libraries.call(project) if @built
       end
 
       # The frameworks of the libraries for Ruby's ffi that the app's

@@ -32,14 +32,13 @@ module Fledge
     end
 
     class Built < Data
-      attr_reader registrations: Array[[String, String]]
       attr_reader targets: Hash[String, TargetBuild]
       attr_reader ndk: NDK?
       attr_reader left: Array[Entry]
       attr_reader apart: Hash[String, Array[Entry]]
 
-      def self.new: (registrations: Array[[String, String]], targets: Hash[String, TargetBuild], ndk: NDK?, left: Array[Entry], apart: Hash[String, Array[Entry]]) -> instance
-                  | (Array[[String, String]] registrations, Hash[String, TargetBuild] targets, NDK? ndk, Array[Entry] left, Hash[String, Array[Entry]] apart) -> instance
+      def self.new: (targets: Hash[String, TargetBuild], ndk: NDK?, left: Array[Entry], apart: Hash[String, Array[Entry]]) -> instance
+                  | (Hash[String, TargetBuild] targets, NDK? ndk, Array[Entry] left, Hash[String, Array[Entry]] apart) -> instance
     end
 
     @platform: MobilePlatform
@@ -65,25 +64,17 @@ module Fledge
 
     def self.rake?: (String path) -> bool
 
-    def self.registration_source: (Array[[String, String]] registrations, phone: MobilePlatform, ?header: String) -> String
-
-    private def self.c_string: (String text) -> String
-
     def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package]) -> void
 
     def call: (String tree) -> Built
 
-    def shared_library: (Built built, TargetBuild build, registration: String, into: String) -> String
+    def shared_library: (Built built, TargetBuild build, into: String) -> String
 
     private def compile_target: (Target target) -> Array[Report | Library | FfiLibrary]
-
-    private def same_registrations: (Array[[String, String]] registrations, Array[Report] reports) -> Array[[String, String]]
 
     private def apart: () -> Hash[String, Array[Entry]]
 
     private def same_files: (Array[TargetBuild] builds) -> void
-
-    private def refuse_clash: (Array[[String, String]] registrations) -> void
 
     private def compile: (Target target, locked_gem gem, package package, Array[String] args, Integer first) -> Array[Report | Library | FfiLibrary]
 

@@ -4,8 +4,7 @@ require_relative "test_helper"
 require_relative "support/gems"
 
 # Native gems on phones: which extensions Fledge compiles, how the
-# registration unit and the link flags are written, and where an
-# Android NDK is found. test/integration/mobile_extensions_build_test.rb
+# link flags are written, and where an Android NDK is found. test/integration/mobile_extensions_build_test.rb
 # compiles a real gem for every target of a phone, with the real mobile
 # runtimes and tools where this computer has them.
 class MobileExtensionsTest < Minitest::Test
@@ -180,19 +179,6 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes problems.first, "native 1.0.0 has an extension to compile for android, and Fledge compiles those on a Mac or Linux"
   end
 
-  # A person who opens a file in a phone's project reads which command
-  # wrote it, and that is the phone's own, whichever phone it is.
-  def test_each_file_a_phone_writes_names_the_command_that_wrote_it
-    [ios, android].each do |phone|
-      command = "fledge #{phone.name} project"
-      sources = [
-        Fledge::MobileExtensions.registration_source([["a/a", "Init_fledge_0"]], phone:),
-      ]
-
-      sources.each { |source| assert_includes source, "Written by #{command}" }
-    end
-  end
-
   def test_the_toolchain_file_of_each_phone_names_the_command_that_wrote_it
     assert_includes Fledge::MobileExtensions::CMake.ios(triple: "arm64-apple-ios15.0", sysroot: "/s", cc: "cc", cxx: "c++"),
       "# Written by fledge ios project for one target"
@@ -202,33 +188,6 @@ class MobileExtensionsTest < Minitest::Test
 
   def test_the_compiler_wrapper_for_iOS_names_the_command_that_wrote_it
     assert_includes Fledge::MobileExtensions::RakeBuild::DYLIB, "# Written by fledge ios project: runs the compiler"
-  end
-
-  def test_the_registration_unit_registers_each_extension_from_a_constructor
-    source = Fledge::MobileExtensions.registration_source([["greeter/greeter", "Init_fledge_0"], ["racc-like/cparse", "Init_fledge_1"]], phone: ios)
-
-    assert_includes source, "#include <fledge_ruby.h>"
-    assert_includes source, "extern void Init_fledge_0(void);"
-    assert_includes source, "extern void Init_fledge_1(void);"
-    assert_match(/__attribute__\(\(constructor\)\)\s+static void\s+fledge_register_extensions\(void\)/, source)
-    assert_includes source, 'fledge_ruby_add_extension("greeter/greeter", Init_fledge_0)'
-    assert_includes source, 'fledge_ruby_add_extension("racc-like/cparse", Init_fledge_1)'
-  end
-
-  # In an iOS app whose Ruby is FledgeRuby.framework, Xcode finds the
-  # header by the framework's name, as every framework's headers are
-  # found, where Android's include folder has it by its own.
-  def test_the_registration_unit_includes_the_embedding_header_by_the_name_given
-    source = Fledge::MobileExtensions.registration_source([["greeter/greeter", "Init_fledge_0"]], phone: ios, header: "FledgeRuby/fledge_ruby.h")
-
-    assert_includes source, "#include <FledgeRuby/fledge_ruby.h>"
-    refute_includes source, "#include <fledge_ruby.h>"
-  end
-
-  def test_a_feature_name_with_a_quote_cannot_break_out_of_the_registration_unit
-    source = Fledge::MobileExtensions.registration_source([["a\"b\\c", "Init_fledge_0"]], phone: ios)
-
-    assert_includes source, 'fledge_ruby_add_extension("a\\"b\\\\c", Init_fledge_0)'
   end
 
   # The gem's build folder is a folder of this computer, as in a real

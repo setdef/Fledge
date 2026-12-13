@@ -161,7 +161,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     built = compile(runtimes, android, { path_gem(adder) => Fledge::PathPackage.new(path_gem(adder)) })
 
-    assert_equal [], built.registrations
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = built.targets.to_h do |name, target|
       assert_equal [], target.archives
@@ -288,7 +287,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     built = compile(runtimes, android, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) })
 
-    assert_equal [], built.registrations
     readelf = File.join(ndk.bin, "llvm-readelf")
     machines = built.targets.to_h do |name, target|
       assert_equal [], target.archives
@@ -322,7 +320,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     built = compile(runtimes, ios, { rakesum_gem => Fledge::PathPackage.new(rakesum_gem) })
 
-    assert_equal [], built.registrations
     platforms = built.targets.to_h do |name, target|
       assert_equal [], target.archives
       libraries = target.libraries.sort_by(&:feature)
@@ -409,7 +406,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
-    assert_empty built.registrations
     kinds = built.targets.transform_values do |target|
       library = target.ffi_libraries.fetch(0)
       header = Open3.capture2("xcrun", "otool", "-hv", library.path).first.lines.last.split
@@ -644,7 +640,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
-    assert_empty built.registrations
     assert_equal({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, built.targets.transform_values(&:archives))
   end
 
@@ -662,8 +657,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     project = build_example("ios", "native_phone", runtimes, "NativePhone-ios")
 
     name = "fledgeext.adder.adder.bundle"
-    refute_path_exists File.join(project, "FledgeExtensions.xcframework")
-    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
     gem = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder")
     refute_path_exists File.join(gem, "adder.rb")
     assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}", File.readlink(File.join(gem, "adder.bundle"))
@@ -718,7 +711,6 @@ class MobileExtensionsBuildTest < Minitest::Test
 
     built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
 
-    assert_empty built.registrations
     built.targets.each do |name, target|
       assert_empty target.archives
       extension = target.libraries.fetch(0).path
@@ -785,8 +777,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     project = build_example("ios", "rust_phone", runtimes, "RustPhone-ios")
 
     name = "fledgeext.rusty.rusty.bundle"
-    refute_path_exists File.join(project, "FledgeExtensions.xcframework")
-    refute_path_exists File.join(project, "Host", "fledge_extensions.c")
     gem = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty")
     refute_path_exists File.join(gem, "rusty.rb")
     assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}", File.readlink(File.join(gem, "rusty.bundle"))
@@ -844,9 +834,9 @@ class MobileExtensionsBuildTest < Minitest::Test
   # installer extracts, and fledge.links names the path in the app's
   # Ruby where a desktop has the file, which the runtime links to it as
   # the app starts. Nothing is linked into libfledgeext.so, which is
-  # there all the same, for a host that names it, needing only Ruby's
-  # library; no Ruby file stands at the extension's path, and Fledge's
-  # own MainActivity loads nothing, since the runtime loads it.
+  # there all the same, for a host that names it; no Ruby file stands at
+  # the extension's path, and Fledge's own MainActivity loads nothing,
+  # since the runtime loads it.
   def test_fledge_android_project_ships_an_extension_as_a_native_library_linked_from_its_path
     runtimes = real_runtimes("android")
     ndk = android_ndk

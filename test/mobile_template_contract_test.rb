@@ -119,12 +119,11 @@ class MobileTemplateContractTest < Minitest::Test
 
   # libfledgeext.so is in each ABI of every app with a gem whose
   # extension fledge build compiles, whatever the extensions came to:
-  # linked into it, each a library of its own that Ruby loads as a file,
-  # or nothing at all, as a Rakefile that builds nothing gives.
+  # each a library of its own that Ruby loads as a file, or nothing at
+  # all, as a Rakefile that builds nothing gives.
   {
-    "an extension linked in" => { registrations: [["tally/tally", "Init_fledge_0"]], libraries: [] },
-    "an extension built as a file" => { registrations: [], libraries: ["adder/adder"] },
-    "a build that gave no extension" => { registrations: [], libraries: [] },
+    "an extension built as a file" => { libraries: ["adder/adder"] },
+    "a build that gave no extension" => { libraries: [] },
   }.each do |case_name, extensions|
     define_method(:"test_an_android_app_with_#{case_name.tr(' ', '_')}_carries_libfledgeext") do
       project = android_project(extensions)
@@ -140,8 +139,7 @@ class MobileTemplateContractTest < Minitest::Test
   end
 
   # Writes the Android project of a script app whose gems' extensions
-  # came to +extensions+ (the features registered, and those built as
-  # files) for both ABIs, or that has none, and returns its folder.
+  # came to +extensions+ (the features built as files) for both ABIs, or that has none, and returns its folder.
   private def android_project(extensions)
     dir = Dir.mktmpdir
     @dirs = [*@dirs, dir]
@@ -175,7 +173,7 @@ class MobileTemplateContractTest < Minitest::Test
     end
   end
 
-  private def built(dir, registrations:, libraries:)
+  private def built(dir, libraries:)
     targets = { "aarch64-linux-android" => "arm64-v8a", "x86_64-linux-android" => "x86_64" }.to_h do |name, abi|
       target = Fledge::MobileExtensions::Target.new(name:, root: dir, arch_dir: dir, libdir: dir, environment: {}, abi:)
       files = libraries.map do |feature|
@@ -186,7 +184,7 @@ class MobileTemplateContractTest < Minitest::Test
       end
       [name, Fledge::MobileExtensions::TargetBuild.new(target:, archives: [], flags: [], cxx: false, libraries: files, ffi_libraries: [])]
     end
-    Fledge::MobileExtensions::Built.new(registrations:, targets:, ndk: nil, left: [], apart: {})
+    Fledge::MobileExtensions::Built.new(targets:, ndk: nil, left: [], apart: {})
   end
 
   def teardown

@@ -6,7 +6,7 @@ A phone runs no program of Fledge's, so a phone's runtime is Ruby as a library: 
 
 | Piece | Where | Role |
 | - | - | - |
-| the embedding API | `runtime/mobile/fledge_ruby.h`, `fledge_ruby.c` | starts Ruby on an app's program or a script, registers linked extensions, and forwards output |
+| the embedding API | `runtime/mobile/fledge_ruby.h`, `fledge_ruby.c` | starts Ruby on an app's program or a script, registers an extension a host links, and forwards output |
 | output forwarding | `output.c`, `apple.c`, `android.c` | sends standard output and error, line by line, to the system log, and to a console when there is one |
 | Android's file layout | `library_links.c`, `commands.c`, `ruby_program.c` | links Ruby's tree to the native libraries Android installed, places each ABI's files, and runs gems' commands through Ruby's program |
 | certificates | `openssl_certificates.c` | points OpenSSL at the CA bundle the runtime carries, as rv's portable Rubies do, unless `PORTABLE_RUBY_SSL_CERT_FILE` points at another |
@@ -21,7 +21,7 @@ A host calls four functions, declared in `fledge_ruby.h`:
 - `fledge_ruby_forward_output(tag)` before anything prints, so the program's output reaches the log under the app's identifier;
 - `fledge_ruby_run_app(root, argc, argv)` to run the program in `root`'s `fledge.cfg`, with Bundler set up as the desktop launcher sets it up, returning its status, or 66 or 70 as [the launcher](launcher.md) does;
 - `fledge_ruby_run(root, script, argc, argv)` to run another script as plain Ruby;
-- `fledge_ruby_add_extension(feature, init)`, which the generated registration source calls from a constructor for each linked extension, before Ruby boots.
+- `fledge_ruby_add_extension(feature, init)`, which registers an extension that a host links into the app, before Ruby boots. Fledge's projects link none and call it for none.
 
 The templates' hosts call `fledge_ruby_run_app` on the main thread: iOS's `main` calls it directly, so the program's Ruby is what calls `UIApplicationMain`, and Android's `MainActivity` calls `FledgeRuby.startAppOnMainThread`, which unpacks the app on a thread of its own and then runs Ruby on the main thread. iOS links the app with a 64 MB main-thread stack, so Ruby has the stack it has on a desktop.
 

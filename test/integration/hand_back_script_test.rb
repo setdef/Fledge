@@ -37,9 +37,10 @@ class HandBackScriptTest < Minitest::Test
 
   # Under rootless podman a container's root is the account, and a chown to
   # the account's ID, which inside a user namespace is another user's,
-  # would take its files away.
-  def test_it_changes_nothing_with_no_owner
-    assert_nil chowned(nil, "/fledge")
-    assert_nil chowned("", "/fledge")
+  # would take its files away. Giving them to root takes them from the
+  # subordinate IDs of the container's other users instead.
+  def test_it_gives_each_path_to_root_with_no_owner
+    assert_equal %w[-hR 0:0 /fledge /cache/fledge], chowned(nil, "/fledge", "/cache/fledge")
+    assert_equal %w[-hR 0:0 /fledge], chowned("", "/fledge")
   end
 end

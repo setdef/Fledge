@@ -121,27 +121,35 @@ class PinMove
   # Moves the pin of the source of the Ruby that the files of +upstream+'s
   # release hold (PinWatch::SourceRevision), if it has one, to the
   # revision their SBOMs name, as GitHub archives it, and to that archive's
-  # SHA-256. A release whose SBOMs name two revisions moves nothing.
+  # SHA-256; and moves the Bundler the pin records, and the pages that give
+  # it, to the one their SBOMs list. A release whose SBOMs name two
+  # revisions, or lack Bundler, or list two versions of it moves nothing.
   private def source(upstream, changed)
     rule = upstream.source or return
     text = read("runtime/sources.yml")
     sources = YAML.safe_load(text)
-    revision = revision(rule, sources)
-    return if revision == sources.dig(rule.pin, "revision")
+    raise Error, "runtime/sources.yml's #{rule.pin} records no bundler" unless sources.dig(rule.pin, "bundler")
 
-    url = rule.archive_url(revision)
-    values = { "revision" => revision, "url" => url, "sha256" => @fetch.sha256(url) }
+    bodies = rule.sboms(sources).to_h { |url| [url, @fetch.call(url)] }
+    revision = agreed_on("revision of Ruby", bodies) { |body, url| rule.revision(body, url) }
+    values = { "bundler" => agreed_on("version of Bundler", bodies) { |body, url| rule.bundler.version(body, url) } }
+    if revision != sources.dig(rule.pin, "revision")
+      url = rule.archive_url(revision)
+      values.merge!("revision" => revision, "url" => url, "sha256" => @fetch.sha256(url))
+    end
     lines = text.lines
     block(lines, [rule.pin]).each do |index|
       lines[index] = lines[index].sub(/\A(\s*(#{values.keys.join('|')}): )\S+/) { "#{Regexp.last_match(1)}#{values.fetch(Regexp.last_match(2))}" }
     end
     write("runtime/sources.yml", lines.join, changed)
+    rule.bundler.pages.each { |path| write(path, rule.bundler.moved(read(path), sources.dig(rule.pin, "bundler"), values.fetch("bundler")), changed) }
   end
 
-  # The one revision of Ruby that every SBOM of the release names (rule).
-  private def revision(rule, sources)
-    found = rule.sboms(sources).to_h { |url| [url, rule.revision(@fetch.call(url), url)] }
-    raise Error, "the release's SBOMs name more than one revision of Ruby: #{found.values.uniq.join(', ')}" unless found.values.uniq.one?
+  # The one value that +what+ has in every SBOM of +bodies+, by url, as the
+  # block reads it from a body.
+  private def agreed_on(what, bodies)
+    found = bodies.to_h { |url, body| [url, yield(body, url)] }
+    raise Error, "the release's SBOMs name more than one #{what}: #{found.values.uniq.join(', ')}" unless found.values.uniq.one?
 
     found.values.first
   rescue PinWatch::Error => e

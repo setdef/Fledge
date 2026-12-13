@@ -46,6 +46,29 @@ class PinWatchSourceRevisionTest < Minitest::Test
     assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", source.archive_url("8e92f5f0cb")
   end
 
+  def bundled = source.bundler
+
+  def packages(*named) = JSON.generate("packages" => named.map { |name, version| { "name" => name, "versionInfo" => version } })
+
+  def test_the_bundler_is_the_version_the_sbom_lists_for_its_default_gem
+    body = packages(["bundler-audit (bundled gem)", "0.9.2"], ["bundler (default gem)", "4.1.2"], ["rake (bundled gem)", "13.3.1"])
+
+    assert_equal "4.1.2", bundled.version(body)
+  end
+
+  def test_an_sbom_with_two_versions_of_bundler_or_none_names_no_bundler
+    assert_includes assert_raises(PinWatch::Error) { bundled.version(packages(["bundler (default gem)", "4.1.1"], ["bundler (default gem)", "4.1.2"]), "its.spdx.json") }.message,
+      "its.spdx.json lists 2 versions of Bundler, not one"
+    assert_includes assert_raises(PinWatch::Error) { bundled.version(packages(["rake (bundled gem)", "13.3.1"])) }.message, "lists 0 versions"
+    assert_includes assert_raises(PinWatch::Error) { bundled.version("Not Found", "its.spdx.json") }.message, "its.spdx.json is no SBOM"
+  end
+
+  def test_a_move_writes_the_version_on_the_lines_that_name_bundler_and_nothing_else
+    page = "Install Bundler 4.1.1, in Fledge 0.19.1.\n$ bundle _4.1.1_ install\nRuby 4.1.1\nBUNDLED WITH 4.1.1\n"
+
+    assert_equal "Install Bundler 4.1.2, in Fledge 0.19.1.\n$ bundle _4.1.2_ install\nRuby 4.1.1\nBUNDLED WITH 4.1.2\n", bundled.moved(page, "4.1.1", "4.1.2")
+  end
+
   def test_the_sboms_are_those_of_every_kind_of_runtime_of_every_platform_of_the_pin
     sources = {
 "outfit" => {

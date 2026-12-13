@@ -51,16 +51,19 @@ class PinWatch
       raise Error, "#{url} is no SBOM: #{e.message}"
     end
 
-    # The pages that tell a developer to install the Bundler that every
-    # desktop runtime holds, which the pin of the source records (bundler
-    # in runtime/sources.yml). A line of a page gives it when the line
+    # The Bundler that the Ruby of the source carries, which each SBOM of
+    # the release lists as its package +package+, and the pages that tell
+    # a developer to install it: the Bundler that every desktop runtime
+    # holds, which the pin of the source records (bundler in
+    # runtime/sources.yml). A line of a page gives it when the line
     # names Bundler (Bundler, bundle _4.1.2_, BUNDLED WITH), and then
     # every version on it must be the recorded one, so a page that words
     # the step another way is still held to it.
     #
     #   bundled = PinWatch::SourceRevision::Bundled.from(entry["source"]["bundler"])
+    #   bundled.version(File.read("ruby-4.1.0-dev.macos.spdx.json")) # => "4.1.2"
     #   bundled.versions_in("$ gem install bundler -v 4.1.2\n") # => ["4.1.2"]
-    class Bundled < Data.define(:pages)
+    class Bundled < Data.define(:package, :pages)
       # A version: three numbers or more, the last of which may have a
       # suffix, such as 4.1.0.beta2.
       VERSION = /\d+(?:\.[0-9A-Za-z]+){2,}/
@@ -70,12 +73,29 @@ class PinWatch
 
       # The rule +rule+, the bundler of a source in runtime/upstreams.yml.
       def self.from(rule)
-        new(pages: rule.fetch("pages"))
+        new(package: Regexp.new(rule.fetch("package")), pages: rule.fetch("pages"))
+      end
+
+      # The version of Bundler that the SBOM +body+, the one at +url+,
+      # lists, or raises.
+      def version(body, url = "an SBOM")
+        found = JSON.parse(body).fetch("packages").filter_map { |entry| entry["versionInfo"] if package.match?(entry["name"].to_s) }.uniq
+        raise Error, "#{url} lists #{found.size} versions of Bundler, not one" unless found.one?
+
+        found.first
+      rescue JSON::ParserError, KeyError => e
+        raise Error, "#{url} is no SBOM: #{e.message}"
       end
 
       # Every version the lines of +page+ that name Bundler give.
       def versions_in(page)
         page.lines.grep(NAMING).flat_map { |line| line.scan(VERSION) }
+      end
+
+      # +page+ with the version +from+ written as +to+ on the lines that
+      # name Bundler.
+      def moved(page, from, to)
+        page.lines.map { |line| NAMING.match?(line) ? line.gsub(VERSION) { |found| (found == from) ? to : found } : line }.join
       end
     end
   end

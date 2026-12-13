@@ -759,6 +759,17 @@ class PinMoveTest < Minitest::Test
   OUTFIT_OLD_REVISION = "aaaaaaaaaa"
   OUTFIT_NEW_REVISION = "bbbbbbbbbb"
   RUBY_ARCHIVES = "https://github.com/ruby/ruby/archive"
+  OUTFIT_OLD_BUNDLER = "4.1.1"
+  OUTFIT_NEW_BUNDLER = "4.1.2"
+
+  # The pages that give the Bundler of Outfit's rubies, as
+  # runtime/upstreams.yml lists them, with a line that names Bundler beside
+  # a Fledge version and a line with a Ruby's, which a move leaves.
+  OUTFIT_PAGES = {
+    "README.md" => "Install it with Bundler #{OUTFIT_OLD_BUNDLER} in Fledge 0.19.1:\n\n$ gem install bundler -v #{OUTFIT_OLD_BUNDLER}\n\nRuby #{OUTFIT_OLD_BUNDLER}\n",
+    "README.rdoc" => "  $ bundle _#{OUTFIT_OLD_BUNDLER}_ install\n",
+    "docs/tutorial.md" => "It ends with `BUNDLED WITH #{OUTFIT_OLD_BUNDLER}`, so `bundle` runs Bundler #{OUTFIT_OLD_BUNDLER}.\n",
+  }.freeze
 
   # The pin of the source of the Ruby the release holds, which a move of
   # outfit moves with it.
@@ -767,6 +778,7 @@ class PinMoveTest < Minitest::Test
       outfit-ruby-source:
         version: #{release}
         revision: #{OUTFIT_OLD_REVISION}
+        bundler: #{OUTFIT_OLD_BUNDLER}
         url: #{RUBY_ARCHIVES}/#{OUTFIT_OLD_REVISION}.tar.gz
         sha256: #{'d5' * 32}
     YAML
@@ -801,9 +813,11 @@ class PinMoveTest < Minitest::Test
 
   # An SBOM of Outfit's release +release+, as the release's files list one,
   # whose package for Ruby is of +revision+.
-  def outfit_sbom(revision, ruby: "4.1.0-dev")
+  def outfit_sbom(revision, ruby: "4.1.0-dev", bundler: OUTFIT_NEW_BUNDLER)
     JSON.generate("packages" => [
       { "name" => "ruby-x86_64_linux", "versionInfo" => "c0ffee" },
+      { "name" => "bundler (default gem)", "versionInfo" => bundler },
+      { "name" => "bundler-audit (bundled gem)", "versionInfo" => "0.9.2" },
       { "name" => "Ruby, with the third-party code its LEGAL lists (Onigmo, and others)", "versionInfo" => "#{ruby} (#{revision})" },
       { "name" => "OpenSSL, compiled into Ruby's openssl extension", "versionInfo" => "3.5.10" },
     ])
@@ -812,16 +826,16 @@ class PinMoveTest < Minitest::Test
   # What upstream answers for a move of outfit to +release+, which was
   # built from +revision+ of Ruby: its SHA256SUMS, its SBOM, and the
   # SHA-256 of that revision's archive.
-  def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:))
-    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:))
+  def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:), bundler: OUTFIT_NEW_BUNDLER)
+    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:))
     Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32)
   end
 
   # Moves outfit from 0.1.0 to +to+ in a checkout of outfit_sources, and
   # yields the move and the checkout's root.
-  def move_outfit(to = "0.1.1", ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(to, ruby:), changelog: CHANGELOG)
-    checkout("runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => changelog) do |root|
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers(to, ruby:, revision:, sums:))
+  def move_outfit(to = "0.1.1", ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(to, ruby:), changelog: CHANGELOG, bundler: OUTFIT_NEW_BUNDLER)
+    checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => changelog }.merge(OUTFIT_PAGES)) do |root|
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers(to, ruby:, revision:, sums:, bundler:))
       move.call(finding("outfit", "0.1.0", to))
       yield move, root
     end
@@ -892,7 +906,7 @@ class PinMoveTest < Minitest::Test
   end
 
   def test_each_sha256sums_is_read_once_for_the_files_of_its_release
-    checkout("runtime/sources.yml" => outfit_sources) do |root|
+    checkout({ "runtime/sources.yml" => outfit_sources }.merge(OUTFIT_PAGES)) do |root|
       answers = outfit_answers("0.1.1")
       asked = []
       answers.define_singleton_method(:call) { |url| super(url).tap { asked << url } }
@@ -954,8 +968,66 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # The pages that tell a developer to install Bundler give the version
+  # the release's SBOMs list for the Ruby's default Bundler, which the pin
+  # records.
+  def test_outfit_moves_the_bundler_its_pin_records_and_every_page_gives_to_the_one_the_sboms_list
+    move_outfit do |move, root|
+      move.save
+
+      assert_equal OUTFIT_NEW_BUNDLER, YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit-ruby-source", "bundler")
+      assert_equal({ "README.md" => "Install it with Bundler 4.1.2 in Fledge 0.19.1:\n\n$ gem install bundler -v 4.1.2\n\nRuby 4.1.1\n",
+                     "README.rdoc" => "  $ bundle _4.1.2_ install\n",
+                     "docs/tutorial.md" => "It ends with `BUNDLED WITH 4.1.2`, so `bundle` runs Bundler 4.1.2.\n" },
+        OUTFIT_PAGES.keys.to_h { |path| [path, File.read(File.join(root, path))] })
+      assert_includes move.read("README.md"), "in Fledge 0.19.1:"
+    end
+  end
+
+  def test_a_release_of_the_bundler_the_pin_records_leaves_the_pages
+    move_outfit(bundler: OUTFIT_OLD_BUNDLER) do |move|
+      assert_equal OUTFIT_NEW_REVISION, YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit-ruby-source", "revision")
+      assert_equal OUTFIT_PAGES, OUTFIT_PAGES.keys.to_h { |path| [path, move.read(path)] }
+    end
+  end
+
+  def test_a_release_whose_sboms_list_two_versions_of_bundler_moves_nothing
+    checkout({ "runtime/sources.yml" => outfit_sources }.merge(OUTFIT_PAGES)) do |root|
+      sources = outfit_sources.sub("    android:", "    arm64-darwin:\n      default:\n        sbom:\n          url: #{OUTFIT}/v0.1.0/ruby-4.1.0-dev.macos.spdx.json\n          sha256: #{'c1' * 32}\n    android:")
+      File.write(File.join(root, "runtime/sources.yml"), sources)
+      answers = outfit_answers("0.1.1")
+      bodies = answers.instance_variable_get(:@bodies)
+      bodies["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.macos.spdx.json"] = outfit_sbom(OUTFIT_NEW_REVISION, bundler: "4.1.3")
+      bodies["#{OUTFIT}/v0.1.1/SHA256SUMS"] += "#{'1a' * 32}  ruby-4.1.0-dev.macos.spdx.json\n#{'1b' * 32}  ruby-4.1.0-dev.macos.tar.gz\n"
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
+
+      assert_includes error.message, "name more than one version of Bundler: #{OUTFIT_NEW_BUNDLER}, 4.1.3"
+      assert_empty move.texts.keys - ["runtime/sources.yml"], "no page was read for a move that failed"
+    end
+  end
+
+  def test_a_release_whose_sbom_lists_no_bundler_moves_nothing
+    answers = outfit_answers("0.1.1")
+    answers.instance_variable_get(:@bodies)["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.spdx.json"] =
+      JSON.generate("packages" => [{ "name" => "Ruby, with the third-party code", "versionInfo" => "4.1.0-dev (#{OUTFIT_NEW_REVISION})" }])
+    checkout({ "runtime/sources.yml" => outfit_sources }.merge(OUTFIT_PAGES)) do |root|
+      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1")) }
+
+      assert_includes error.message, "lists 0 versions of Bundler, not one"
+    end
+  end
+
+  def test_a_pin_that_records_no_bundler_moves_nothing
+    checkout({ "runtime/sources.yml" => outfit_sources.sub("  bundler: #{OUTFIT_OLD_BUNDLER}\n", "") }.merge(OUTFIT_PAGES)) do |root|
+      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1")).call(finding("outfit", "0.1.0", "0.1.1")) }
+
+      assert_equal "runtime/sources.yml's outfit-ruby-source records no bundler", error.message
+    end
+  end
+
   def test_a_release_built_from_the_revision_the_pin_holds_leaves_its_archive_and_downloads_nothing
-    checkout("runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG) do |root|
+    checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES)) do |root|
       answers = outfit_answers("0.1.1", revision: OUTFIT_OLD_REVISION)
       move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
       move.call(finding("outfit", "0.1.0", "0.1.1"))

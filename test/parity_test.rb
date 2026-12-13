@@ -444,6 +444,18 @@ class ParityTest < Minitest::Test
     assert_equal [["<project>/lib"], "<app>/app"], [normalized.fetch("$LOAD_PATH"), normalized.fetch("$0")]
   end
 
+  # A Mac bundle's program finds the runtime through the links in
+  # Contents/MacOS (Fledge::MacBundle::LINKED), so a path through one of
+  # them is a path in the prefix, which dyld spells as the program's run
+  # path leads.
+  def test_normalize_takes_a_path_through_a_bundles_links_as_one_in_the_prefix
+    normalized = Parity::Reports.normalize(report(error: "tried: '/w/A.app/Contents/MacOS/lib/k.dll'", "$0": "/w/A.app/Contents/MacOS/A").tap do |facts|
+      facts["paths"] = { "app" => "/w/A.app/Contents/Resources/app", "prefix" => "/w/A.app/Contents/Resources", "home" => "/w/home" }
+    end, work: "/tmp/work")
+
+    assert_equal ["tried: '<prefix>/lib/k.dll'", "/w/A.app/Contents/MacOS/A"], [normalized.fetch("error"), normalized.fetch("$0")]
+  end
+
   # The gem-shaped checks install the Bundler their lockfiles name from
   # the .gem file Fledge's setup installed it from: the Bundler running
   # these tests, which Fledge's own Gemfile.lock locks.

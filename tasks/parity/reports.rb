@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "../../lib/fledge/mac_bundle"
 
 class Parity
   # What the probe reports, read, made comparable across two runs, and
@@ -19,15 +20,26 @@ class Parity
     # (the probe's own folder), <project> (its project's root, when that is
     # another), <prefix>, <home>, <user-gems> (RubyGems' Gem.user_dir, the
     # person's own gems wherever XDG_DATA_HOME puts them), and <work>
-    # (+work+), with backslashes as slashes.
+    # (+work+), with backslashes as slashes. In a Mac bundle, a path through
+    # one of the links in Contents/MacOS is the same path in the prefix.
     def self.normalize(report, work:)
       paths = report.fetch("paths")
       tokens = { paths.fetch("project", paths.fetch("app")) => "<project>" }
       tokens[paths.fetch("app")] = "<app>"
       tokens[paths.fetch("user_dir")] = "<user-gems>" if paths.key?("user_dir")
       tokens.merge!(paths.fetch("prefix") => "<prefix>", paths.fetch("home") => "<home>", work => "<work>")
+      tokens.merge!(bundle_links(paths.fetch("prefix")))
       replacements = tokens.flat_map { |path, token| variants(path).map { |variant| [variant, token] } }.sort_by { |path, _| -path.size }
       rewrite(report.except("paths"), replacements)
+    end
+
+    # The links a Mac bundle whose prefix is +prefix+ holds in
+    # Contents/MacOS, each with the path in the prefix it stands for.
+    def self.bundle_links(prefix)
+      return {} unless prefix.end_with?("/Contents/Resources")
+
+      macos = File.join(File.dirname(prefix), "MacOS")
+      Fledge::MacBundle::LINKED.to_h { |name| [File.join(macos, name), "<prefix>/#{name}"] }
     end
 
     def self.variants(path)

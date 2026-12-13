@@ -28,6 +28,12 @@ module Fledge
 
     private def macho: (String path, String content) -> [String, Array[String]]
 
+    private def universal: (String path, String content) -> [String, Array[String]]
+
+    private def join: (String path, Hash[String, String] parts, Hash[String, Array[String]] gone) -> String
+
+    private def universal?: (String content) -> bool
+
     private def elf: (String path, String content) -> [String, Array[String]]
 
     private def relative_folders: (String? listed) -> [String?, Array[String]]

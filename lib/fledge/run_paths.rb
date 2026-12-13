@@ -6,6 +6,7 @@ require_relative "binary"
 require_relative "entry"
 require_relative "error"
 require_relative "install_name_tool"
+require_relative "universal_file"
 
 module Fledge
   # The run paths of the compiled files an app's gems and carried
@@ -122,7 +123,7 @@ module Fledge
     private def read_rpaths(files)
       return unless @format == :macho
 
-      fresh = files.select { |_, content| loaded?(content) }
+      fresh = files.select { |_, content| loaded?(content) && !universal?(content) }
         .to_h { |path, content| [Digest::SHA256.digest(content), [path, content]] }
         .reject { |digest, _| @rpaths.key?(digest) }
       return if fresh.empty?
@@ -137,12 +138,50 @@ module Fledge
     # +content+, a Mach-O file, with each run path that is not
     # relative to the file deleted, and the paths it deleted.
     private def macho(path, content)
+      return universal(path, content) if universal?(content)
+
       gone = @rpaths.fetch(Digest::SHA256.digest(content)).grep_v(LOADER_RELATIVE)
       return [content, []] if gone.empty?
 
       [InstallNameTool.edit(content, *gone.flat_map { |rpath| ["-delete_rpath", rpath] }, name: File.basename(path)), gone]
     rescue Error => e
       raise Error, "#{path} is a Mach-O file that Fledge could not edit to take other computers' folders out of its run paths: #{e.message}"
+    end
+
+    # +content+, a universal Mach-O file, with each part's run paths that
+    # are not relative to the file deleted, and the paths it deleted. Each
+    # part is read and edited as the thin file it is, since the parts
+    # may list different run paths and install_name_tool fails when a
+    # part lacks one it is told to delete.
+    private def universal(path, content)
+      name = File.basename(path)
+      parts = UniversalFile.split(content, name:)
+      read = Binary.parse(parts, readers: @readers)
+      gone = parts.to_h do |arch, _|
+        binary = read[arch] or raise Error, "#{path} is a Mach-O file that Fledge could not read to take other computers' folders out of its run paths."
+        [arch, binary.rpaths.grep_v(LOADER_RELATIVE)]
+      end
+      return [content, []] if gone.values.all?(&:empty?)
+
+      [join(path, parts, gone), gone.values.flatten.uniq]
+    end
+
+    # The universal file of +parts+ with +gone+ (run paths by part) deleted
+    # from each.
+    private def join(path, parts, gone)
+      name = File.basename(path)
+      edited = parts.to_h do |arch, thin|
+        [arch, gone.fetch(arch).empty? ? thin : InstallNameTool.edit(thin, *gone.fetch(arch).flat_map { |rpath| ["-delete_rpath", rpath] }, name:)]
+      end
+      UniversalFile.join(edited, name:)
+    rescue Error => e
+      raise Error, "#{path} is a Mach-O file that Fledge could not edit to take other computers' folders out of its run paths: #{e.message}"
+    end
+
+    # Whether +content+ is a universal Mach-O file, whose parts each list
+    # their own run paths.
+    private def universal?(content)
+      Binary.format_of(content.byteslice(0, 8).to_s) == :macho && content.start_with?(Binary::UNIVERSAL)
     end
 
     private def elf(path, content)

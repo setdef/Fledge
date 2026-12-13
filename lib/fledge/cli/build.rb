@@ -176,7 +176,8 @@ module Fledge
           gems&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
-          written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, files:, signing:, bundler: gems&.bundler,
+          replacements = gems ? gems.replacements : {} # : Hash[String, String]
+          written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out)
         end
       end

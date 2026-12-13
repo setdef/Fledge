@@ -111,6 +111,9 @@ module Fledge
     # [app_files] Contents for files in the app's folder, by path relative
     #             to it, in place of the project's own file at that path or
     #             beside the rest.
+    # [replacements] Contents for files of the project that ship, by path
+    #                relative to it, in place of the project's own, which
+    #                add no file (Fledge::AppGems#replacements).
     # [files] More entries for the built folder, with paths relative to
     #         it, which may not replace anything the runtime holds.
     # [signing] The signer (Fledge::Signing.for) that signs the app's code
@@ -132,7 +135,7 @@ module Fledge
     #           project from.
     # [needs] Files of the project the app needs, though git may ignore
     #         them (Fledge::AppGems#needs).
-    def initialize(app:, platform:, runtime:, out:, app_files: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
+    def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
       log: nil, project: ProjectFiles.new(app), needs: []
     )
       @app = app
@@ -144,6 +147,7 @@ module Fledge
       @runtime = runtime
       @out = out
       @app_files = app_files
+      @replacements = replacements
       @project = project
       @needs = needs
       @files = files
@@ -377,7 +381,8 @@ module Fledge
     # the folder that holds it: the folder, the entries
     # +project+ (Fledge::ProjectFiles#entries), with the contents +app_files+ gives in
     # place of a file's own, and then the files of +app_files+ the project
-    # does not have.
+    # does not have; and the contents +replacements+ gives in place of a
+    # file's own, for the files the project has alone.
     #
     # === Example
     #
@@ -391,10 +396,10 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.app_entries(project, app_files)
+    def self.app_entries(project, app_files, replacements = {})
       remaining = app_files.dup
       entries = project.map do |entry|
-        content = remaining.delete(entry.path)
+        content = remaining.delete(entry.path) || replacements[entry.path]
         entry = entry.with(content:) if content && entry.type == :file
         entry.with(path: "app/#{entry.path}")
       end
@@ -546,7 +551,7 @@ module Fledge
       @app_entries ||= begin
         entries = @project.entries(skip: [@out], needs: @needs)
         @project.notes.each { |note| @log&.puts note }
-        Assembly.app_entries(entries, @app_files)
+        Assembly.app_entries(entries, @app_files, @replacements)
       end
     end
   end

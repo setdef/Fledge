@@ -65,7 +65,8 @@ class AppGemsTest < Minitest::Test
 
   def gems(gem, *ignored, compiler: Nothing)
     app = Fledge::App.new(root: @root, name: "App", gemfile: nil, config: Fledge::Config.none, programs: [])
-    project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored))
+    @project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored))
+    project = @project
     Fledge::AppGems.new(app:, bundle: Locked.new(gem), fetcher: nil, checkouts: nil, compiler:, project:)
   end
 
@@ -117,7 +118,7 @@ class AppGemsTest < Minitest::Test
 
     assert_empty gems.for(LINUX, runtime: contents)
 
-    files = gems.app_files
+    files = gems.replacements
     assert_equal ["${ORIGIN}/../lib"], run_paths(files.fetch("gems/greeter/lib/greeter.so"))
     assert_equal ["$ORIGIN/../lib"], run_paths(files.fetch("gems/greeter/test/fixture.so"))
     refute_includes files.keys, "lib/own.so", "the project's own files ship as the developer has them"
@@ -160,5 +161,25 @@ class AppGemsTest < Minitest::Test
     gems.for(android, runtime: Fledge::RuntimeContents.read(FakeRuntime.write(@dir, android)))
 
     assert_empty gems.app_files
+  end
+
+  # What the project's rules keep out of the app stays out: a folder a
+  # CACHEDIR.TAG marks and the folder the build goes to may hold compiled
+  # files of earlier builds, and cleaning changes only the bytes of
+  # files the app ships anyway.
+  def test_cleaning_adds_no_compiled_file_the_project_leaves_out
+    TestReaders.need(self, :elf)
+    gem = greeter(".", %w[libc.so.6])
+    old = Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib")
+    write("dist/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55\n")
+    write("dist/old/left.so", old)
+    write("build/old/out.so", old)
+    gems = gems(gem)
+
+    gems.for(LINUX, runtime: contents)
+    entries = Fledge::Assembly.app_entries(@project.entries(skip: [File.join(@root, "build")]), gems.app_files, gems.replacements)
+
+    refute(entries.any? { |entry| entry.path.start_with?("app/dist/", "app/build/") && entry.type == :file && entry.path.end_with?(".so") })
+    assert_includes entries.map(&:path), "app/lib/greeter.so"
   end
 end

@@ -19,6 +19,7 @@ module Fledge
     @runtime: String
     @out: String
     @app_files: Hash[String, String]
+    @replacements: Hash[String, String]
     @files: Array[Entry]
     @installers: Array[String]
     @signing: Signing::signer?
@@ -33,7 +34,7 @@ module Fledge
 
     attr_reader installers: Array[String]
 
-    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String]) -> void
+    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String]) -> void
 
     def base_name: () -> String
 
@@ -51,7 +52,7 @@ module Fledge
 
     private def self.config_value: (String path) -> String
 
-    def self.app_entries: (Array[Entry] project, Hash[String, String] app_files) -> Array[Entry]
+    def self.app_entries: (Array[Entry] project, Hash[String, String] app_files, ?Hash[String, String] replacements) -> Array[Entry]
 
     private def build: () -> String
 

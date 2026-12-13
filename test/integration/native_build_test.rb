@@ -690,4 +690,27 @@ class NativeBuildTest < Minitest::Test
       end
     end
   end
+
+  # The project is itself the gem its Gemfile names, so its folder is a
+  # gem's, and the folder the build goes to, inside it and not ignored by
+  # git, holds the first build's compiled files. Cleaning changes the
+  # bytes of files the app ships anyway, and adds none: the second
+  # app has the files of the first, whichever folder the builds go to.
+  def test_a_second_build_of_a_gem_shaped_project_ships_the_files_of_the_first
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], remote: @server.url("/"))
+    ["dist", "built apps"].each do |out|
+      folder = File.join(root, out, "MyApp-#{@platform}")
+      lists = Array.new(2) do
+        out_io = StringIO.new
+        err = StringIO.new
+        env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
+        status = Dir.chdir(root) { Fledge::CLI::Build.new(out: out_io, err:, env:).call(["--out", out, "exe/my_app"]) }
+        assert_equal 0, status, err.string
+        Dir.glob("**/*", File::FNM_DOTMATCH, base: File.join(folder, "app")).sort
+      end
+
+      assert_equal lists.first, lists.last, "the second app in #{out} has the first's files"
+      assert_empty lists.last.grep(%r{\A(?:dist|built apps)/}), "no build of the app in the app"
+    end
+  end
 end

@@ -96,6 +96,7 @@ module Fledge
       @compiler = compiler
       @system32 = system32
       @project_entries = [] # : Array[Entry]
+      @replacing = Set.new # : Set[String]
       @desktop = true
       @bundler = nil # : String?
       @carried = [] # : Array[Entry]
@@ -126,7 +127,35 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def app_files(force_ruby_platform: false)
-      @bundle.app_files(force_ruby_platform:).merge(@project_entries.to_h { |entry| [entry.path.delete_prefix(PROJECT), entry.content.to_s] })
+      @bundle.app_files(force_ruby_platform:).merge(project_files_of { |path| !@replacing.include?(path) })
+    end
+
+    # The contents that replace the project's own files of a gem inside the
+    # project, by path in the project, for the files the project's copy
+    # ships anyway (Assembly.app_entries): its compiled files with the run
+    # paths of other computers taken out. They add no file to the app.
+    # Ask after #for.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   gems.replacements.keys # => ["gems/greeter/lib/greeter.so"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def replacements
+      project_files_of { |path| @replacing.include?(path) }
+    end
+
+    private def project_files_of
+      @project_entries.filter_map do |entry|
+        path = entry.path.delete_prefix(PROJECT)
+        [path, entry.content.to_s] if yield(path)
+      end.to_h
     end
 
     # The entries, with paths relative to the built folder, that install
@@ -365,21 +394,27 @@ module Fledge
 
       libraries = path.library_entries(@libraries.fetch(gem, [])).reject { |entry| entry.type == :directory }
       @needs.concat(libraries.map { |entry| gem.in_project(entry.path) })
-      @project_entries.concat(project_files(gem, path, built, libraries).map { |path, content| Entry.file("#{PROJECT}#{path}", content) })
+      added, replacing = project_files(gem, path, built, libraries)
+      @replacing.merge(replacing.keys)
+      @project_entries.concat(replacing.merge(added).map { |path, content| Entry.file("#{PROJECT}#{path}", content) })
       []
     end
 
     # The files of the folder of +gem+, a gem inside the project, that the
-    # app ships from the project's copy, by path in the project, which
-    # must ship as the app's other gems' files do: the files its build
-    # wrote (+built+, entries by path in the gem's folder), the
-    # +libraries+ its compiled files load (entries), and every compiled
-    # file the project's copy ships as the developer has it. Those the
-    # gem ignores, which git ignores in the project, stay out.
+    # app ships with other bytes than the project's copy has, by path in
+    # the project, as two hashes. The first holds what the app ships
+    # whether the project's copy has it or not: the files its build wrote
+    # (+built+, entries by path in the gem's folder) and the +libraries+
+    # its compiled files load (entries). The second holds the compiled
+    # files that the folder holds, which the project's copy ships as the
+    # developer has them unless Assembly replaces them: they must change
+    # only what the project's rules (Fledge::ProjectFiles) let ship, so
+    # they add no file.
     private def project_files(gem, package, built, libraries)
       folder = @desktop ? package.compiled_files { |head| @run_paths.loaded?(head) } : {} # : Hash[String, String]
       files = libraries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
-      folder.merge(files).transform_keys { |path| gem.in_project(path) }.merge(package.app_files(built))
+      added = files.transform_keys { |path| gem.in_project(path) }.merge(package.app_files(built))
+      [added, folder.transform_keys { |path| gem.in_project(path) }.except(*added.keys)]
     end
 
     # Notes what git ignores of +gem+'s folder that the app doesn't get.

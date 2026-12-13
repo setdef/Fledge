@@ -93,6 +93,28 @@ class RubySpec
   end
 
   JUSTIFIED = [
+    # The locale the launcher chooses where none is set (runtime/launcher/
+    # locale.c), against stock Ruby's none.
+    Justification.new(
+      examples: [
+        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
+        "core: Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters when given a block",
+        "core: File.readlink accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
+        "core: File.realpath accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
+      ],
+      side: :stock, platforms: %w[arm64-darwin],
+      reason: "With no locale, Ruby's filesystem encoding is its default external encoding, US-ASCII " \
+        "(localeinit.c, line 134 at ruby/ruby 8e92f5f0cb), so Dir.pwd, File.readlink, and File.realpath answer a " \
+        "path with non-ASCII characters as bytes that don't equal the UTF-8 string each example compares it " \
+        "with (dir.c, lines 1778 to 1794; file.c, lines 4369 and 6548 to 6573). The launcher sets a UTF-8 " \
+        "locale where none is set, so the app's filesystem encoding is UTF-8 and the examples pass. " \
+        "Only a Mac runs them: each is in platform_is :darwin (core/dir/chdir_spec.rb, lines 68 and 147; " \
+        "core/file/readlink_spec.rb, line 86; core/file/realpath_spec.rb, line 81), which MSpec takes where " \
+        "RUBY_PLATFORM includes \"darwin\" (mspec/guards/platform.rb, line 35 at MSpec 521207f). On arm64 macOS, " \
+        "Outfit's v0.1.0 ruby run under env -i answered Dir.pwd after Dir.chdir to such a path in a string that " \
+        "did not equal the UTF-8 path, and under env -i LC_CTYPE=UTF-8 in one that did, as it did for " \
+        "File.readlink and File.realpath.",
+    ),
     # The phones (RubySpec::Phone), against stock Ruby on the computer
     # that runs the simulator.
     Justification.new(

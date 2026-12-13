@@ -331,16 +331,18 @@ RubySpec::Results::Run.new(directory: "core", failures: failures.to_h { |name| [
     refute_predicate RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").first, :justified?
   end
 
-  # Stock Ruby on a desktop is the runtime's own Ruby, whose bin/ruby
-  # takes a UTF-8 locale where none is set, as the launcher does
-  # (runtime/launcher/locale.c), so an example of a path in another
-  # ASCII-compatible encoding fails on neither side, and failing under
-  # stock Ruby alone is a difference.
-  def test_a_non_utf8_path_failing_under_stock_ruby_alone_is_a_difference
+  # Stock Ruby is Outfit's, whose bin/ruby stays in the C locale where
+  # none is set, and the launcher takes a UTF-8 one (runtime/launcher/
+  # locale.c), so on a Mac, the only platform whose ruby/spec has these
+  # examples, they fail under stock Ruby alone.
+  def test_a_non_utf8_path_failing_under_stock_ruby_alone_is_justified_on_a_mac_only
     name = "Dir.chdir accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters"
     runs = results(stock: [name], app: [])
+    compare = -> (from, to, platform) { RubySpec::Results.compare(runs.fetch(from), runs.fetch(to), platform:).first }
 
-    refute RubySpec::Results.compare(runs.fetch(:stock), runs.fetch(:app), platform: "arm64-darwin").any?(&:justified?)
+    assert_predicate compare.(:stock, :app, "arm64-darwin"), :justified?
+    refute_predicate compare.(:stock, :app, "x86_64-linux"), :justified?
+    refute_predicate compare.(:app, :stock, "arm64-darwin"), :justified?, "the app failing alone is not justified"
   end
 
   # A justification names the examples it explains, each of which must

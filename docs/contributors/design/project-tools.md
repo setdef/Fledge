@@ -133,7 +133,7 @@ Rejected:
 
 #### Traps
 
-- **Two files can share a SHA-256.** builds-dev's v0.1.0 lists one SHA-256 for the notices of both of Android's rubies. A move writes a new SHA-256 wherever the text holds the old one, so the move stops when a release gives such files different ones, and a person decides.
+- **A SHA-256 recorded outside `runtime/sources.yml` is found by its old value.** A move writes each file's URL and SHA-256 into the mapping of `runtime/sources.yml` that holds its `url`, so files that share a SHA-256 (builds-dev's v0.1.0 lists one for the notices of both of Android's rubies) each take the one `SHA256SUMS` lists for them. The license entries and the pages and tools' settings that `licenses` and `also` in `runtime/upstreams.yml` name have no mapping to write into, so a move replaces the old SHA-256 there wherever it stands. That is the one place two files that share a SHA-256 and then differ would be told apart wrongly, and no pin of this kind has an entry or page that records one.
 - **The listing says what a release holds, and `SHA256SUMS` what the move writes.** A release whose listing has a file that its `SHA256SUMS` lacks passes the watch and stops the move, which fails the watch for a person.
 - **A plain move after a breaking one leaves the entry breaking.** A second move before a release joins the entry for the pin, which keeps the version it moved from, and the entry keeps its reason.
 

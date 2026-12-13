@@ -250,29 +250,53 @@ class PinMove
     parts << [entry.except("release", "licenses", "also").merge(release.slice("licenses", "also")), named, old, name]
   end
 
+  # Moves each pin of +upstream+ in runtime/sources.yml: its version, and
+  # each file's URL and SHA-256 in the file's own mapping, so that two
+  # files which share a SHA-256 now can each take another. Returns each
+  # old value the move replaced with its new one, for the files beside
+  # runtime/sources.yml that record them, which have no mapping to write
+  # into.
   private def move_sources(upstream, entry, from, to, changed)
     text = read("runtime/sources.yml")
     sources = YAML.safe_load(text)
     swaps = {}
     upstream.pins.each do |pin|
-      text = rename(text, pin.split("."), upstream, from, to)
-      node = sources.dig(*pin.split("."))
-      urls(node).each { |mapping| swaps.merge!(swap(mapping, entry, upstream, from, to)) { |old, one, other| agreed(old, one, other) } }
-      images(node).each { |reference| swaps.merge!(retag(reference, from, to)) }
+      path = pin.split(".")
+      text = rename(text, path, upstream, from, to)
+      node = sources.dig(*path)
+      urls(node, path).each do |keys, mapping|
+        moves = swap(mapping, entry, upstream, from, to)
+        text = place(text, keys, moves)
+        swaps.merge!(moves.values.to_h)
+      end
+      images(node).each do |reference|
+        retagged = retag(reference, from, to)
+        text = retagged.reduce(text) { |result, (old, new)| result.gsub(old, new) }
+        swaps.merge!(retagged)
+      end
     end
-    text = swaps.reduce(text) { |result, (old, new)| result.gsub(old, new) }
     check(text, upstream, to)
     write("runtime/sources.yml", text, changed)
     swaps
   end
 
-  # The one replacement of +old+, which two files of the pins have: a
-  # replacement is written wherever the text names +old+, so two
-  # replacements would leave one of the files with the other's.
-  private def agreed(old, one, other)
-    raise Error, "#{old} is the SHA-256 of two files that the move gives different ones, #{one} and #{other}" unless one == other
+  # +text+, runtime/sources.yml, with each value of +moves+ (a key of the
+  # mapping at +keys+, with its old value and its new one) written on the
+  # key's line in that mapping, and nowhere else the text holds the old
+  # value.
+  private def place(text, keys, moves)
+    lines = text.lines
+    range = block(lines, keys)
+    indent = "  " * keys.size
+    moves.each do |key, (old, new)|
+      next if old == new
 
-    one
+      index = range.find { |each| lines[each].match?(/\A#{indent}#{Regexp.escape(key)}: ["']?#{Regexp.escape(old)}["']?(\s+#.*)?$/) }
+      raise Error, "runtime/sources.yml's #{keys.join('.')} has no #{key} that holds #{old}" unless index
+
+      lines[index] = lines[index].sub(old) { new }
+    end
+    lines.join
   end
 
   # Replaces each file of the entry's fixtures with the file its pin now
@@ -291,11 +315,12 @@ class PinMove
     paths.each { |path| changed[path] = @texts[path] = bytes }
   end
 
-  # Every mapping under +node+ with a URL.
-  private def urls(node)
+  # Every mapping under +node+, at the keys +path+, with a URL, each with
+  # the keys it is at.
+  private def urls(node, path)
     return [] unless node.is_a?(Hash)
 
-    (node.key?("url") ? [node] : []) + node.values.flat_map { |value| urls(value) }
+    (node.key?("url") ? [[path, node]] : []) + node.flat_map { |key, value| urls(value, [*path, key]) }
   end
 
   # Every container image reference under +node+, a string of the form
@@ -342,8 +367,9 @@ class PinMove
     listed.fetch("manifest_digest")
   end
 
-  # The URL and SHA-256 that replace +mapping+'s, when its URL names the
-  # version.
+  # What changes in +mapping+ when its URL names the version: each key
+  # that holds a URL, a SHA-256, or a path in an archive, with its old
+  # value and its new one.
   private def swap(mapping, entry, upstream, from, to)
     url = mapping.fetch("url")
     return {} unless url.include?(from)
@@ -353,11 +379,11 @@ class PinMove
     raise Error, "#{url} stands beside #{stray.join(', ')}, which a move cannot know" unless stray.empty?
 
     new_url, new_sha256 = moved(url, entry, upstream, from, to)
-    swaps = { url => new_url, mapping.fetch("sha256") => new_sha256 }
-    return swaps unless member
+    moves = { "url" => [url, new_url], "sha256" => [mapping.fetch("sha256"), new_sha256] }
+    return moves unless member
 
     path = mapping.fetch(member).gsub(from, to)
-    swaps.merge(mapping.fetch(member) => path, mapping.fetch("file_sha256") => @fetch.member_sha256(new_url, path))
+    moves.merge(member => [mapping.fetch(member), path], "file_sha256" => [mapping.fetch("file_sha256"), @fetch.member_sha256(new_url, path)])
   end
 
   # The URL that replaces +url+ when the release +from+ moves to +to+, and

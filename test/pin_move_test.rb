@@ -870,11 +870,31 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  def test_two_files_that_share_a_sha256_cannot_move_to_two_different_ones
+  def test_two_files_that_share_a_sha256_move_each_to_the_one_the_release_gives_it
     shas = OUTFIT_NEW.merge("android_optin.notices.txt" => "7a")
-    error = assert_raises(PinMove::Error) { move_outfit(sums: outfit_sums("0.1.1", shas:)) { nil } }
+    move_outfit(sums: outfit_sums("0.1.1", shas:)) do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit").fetch("platforms").fetch("android")
 
-    assert_includes error.message, "#{'ee' * 32} is the SHA-256 of two files that the move gives different ones"
+      assert_equal %w[5e 7a], [moved.dig("default", "notices", "sha256"), moved.dig("optin", "notices", "sha256")].map { |sha256| sha256[0, 2] }
+    end
+  end
+
+  def test_a_file_the_release_gives_the_sha256_it_has_is_left_as_it_is
+    shas = OUTFIT_NEW.merge("x86_64_linux.notices.txt" => "bb")
+    move_outfit(sums: outfit_sums("0.1.1", shas:)) do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit", "platforms", "x86_64-linux", "default", "notices")
+
+      assert_equal ["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.notices.txt", "bb" * 32], moved.values_at("url", "sha256")
+    end
+  end
+
+  def test_a_file_pinned_where_the_move_cannot_find_its_lines_moves_nothing
+    flow = outfit_sources.sub(/^( +)notices:\n +url: (\S+)\n +sha256: (\S+)\n/) { "#{Regexp.last_match(1)}notices: {url: #{Regexp.last_match(2)}, sha256: #{Regexp.last_match(3)}}\n" }
+    checkout({ "runtime/sources.yml" => flow }.merge(OUTFIT_PAGES)) do |root|
+      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1")).call(finding("outfit", "0.1.0", "0.1.1")) }
+
+      assert_includes error.message, "runtime/sources.yml's outfit.platforms.x86_64-linux.default.notices has no"
+    end
   end
 
   def test_a_release_that_has_no_file_with_a_role_the_pin_holds_moves_nothing

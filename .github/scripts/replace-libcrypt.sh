@@ -80,9 +80,25 @@ cc -shared -fPIC -O2 -I"$work/musl-include" -include "$work/musl-include/crypt.h
   "$crypt/crypt_r.c" "$crypt/crypt_des.c" "$crypt/crypt_md5.c" "$crypt/crypt_sha256.c" "$crypt/crypt_sha512.c" \
   "$crypt/crypt_blowfish.c"
 
+# The file libcrypt.so.2 resolves to for the ELF file $1.
+libcrypt_of() {
+  ldd "$1" | sed -n 's/^[[:space:]]*libcrypt\.so\.2 => \(.*\) (0x[0-9a-f]*)$/\1/p'
+}
+
+# The app's libruby, whose file name carries its version.
+libruby() {
+  set -- "$app_dir"/lib/libruby.so.*
+  echo "$1"
+}
+
 run_with() {
   cp "$work/libcrypt-$1.so.2" "$app_dir/lib/libcrypt.so.2"
-  loaded=$(ldd "$program" | sed -n 's/^[[:space:]]*libcrypt\.so\.2 => \(.*\) (0x[0-9a-f]*)$/\1/p')
+  loaded=$(libcrypt_of "$program")
+  if [ -z "$loaded" ]; then
+    # A launcher that opens libruby when it starts doesn't link libcrypt;
+    # libruby does.
+    loaded=$(libcrypt_of "$(libruby)")
+  fi
   [ "$loaded" = "$app_dir/lib/libcrypt.so.2" ] || fail "with $1, libcrypt.so.2 resolves to '$loaded'"
   env -i PATH=/usr/bin:/bin HOME="$work" "$program" >"$work/out-$1.tsv" || fail "the app failed with the $1 libcrypt"
   echo "ok: the app ran with the $1 libcrypt.so.2 ($(sha256sum "$app_dir/lib/libcrypt.so.2" | cut -c1-16))"

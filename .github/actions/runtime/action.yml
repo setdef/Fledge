@@ -60,13 +60,17 @@ runs:
         if-no-files-found: error
         retention-days: 90
 
-    # A folder of the platform's runtime alone, for FLEDGE_RUNTIME_DIR.
+    # A folder of the platform's runtimes alone, for FLEDGE_RUNTIME_DIR: its
+    # default runtime, and its copyleft runtime where it has one.
     - shell: bash
       env:
         PLATFORM: ${{ inputs.platform }}
       run: |
         mkdir -p "$RUNNER_TEMP/runtimes/$PLATFORM"
         cp tmp/runtime/fledge-runtime-*-"$PLATFORM".tar.gz "$RUNNER_TEMP/runtimes/$PLATFORM/"
+        for copyleft in tmp/runtime/fledge-runtime-*-"$PLATFORM"-copyleft.tar.gz; do
+          if [ -e "$copyleft" ]; then cp "$copyleft" "$RUNNER_TEMP/runtimes/$PLATFORM/"; fi
+        done
 
     - if: inputs.built == 'true'
       uses: ./.github/actions/passed

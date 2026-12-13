@@ -1,22 +1,53 @@
 # frozen_string_literal: true
 
+require "digest"
 require "tmpdir"
 require_relative "binary"
 require_relative "entry"
 require_relative "error"
+require_relative "install_name_tool"
 
 module Fledge
-  # The RUNPATH and RPATH of the ELF files a gem's build wrote, with the
-  # folders of the build's computer taken out.
+  # The run paths of the compiled files an app's gems and carried
+  # libraries come with (RUNPATH and RPATH of an ELF file, LC_RPATH of a
+  # Mach-O file), with every folder that isn't relative to the file taken
+  # out.
   #
-  # mkmf links every extension with the runtime's library folder in its
-  # RUNPATH (<tt>-Wl,-rpath,$(libdir)</tt>, from RbConfig's RPATHFLAG),
-  # and the build unpacked that runtime into a folder of the
-  # developer's computer, so the extension would carry that path to every
-  # computer the app goes to, where Linux's loader searches it first for
-  # a library the extension needs. A Rakefile's or Cargo's build may add
-  # one too.
-  module RunPaths # :nodoc:
+  # A compiled file's run paths tell the loader where to search for the
+  # libraries it needs, before the system's folders. A path to a folder
+  # of the computer that built the file, such as the runtime's library
+  # folder that mkmf links every extension with
+  # (<tt>-Wl,-rpath,$(libdir)</tt>, from RbConfig's RPATHFLAG), or the
+  # builder's Ruby under <tt>/usr/local/rake-compiler</tt> in a
+  # precompiled gem, would go to every computer the app goes to. Each
+  # file keeps its run paths that are relative to the file
+  # (<tt>$ORIGIN</tt> and <tt>${ORIGIN}</tt> in ELF,
+  # <tt>@loader_path</tt> in Mach-O), in order, and every other goes:
+  # absolute ones, ones relative to the working directory, and
+  # <tt>@executable_path</tt>, which leads from whichever program loads
+  # the file, not from the file.
+  #
+  # An ELF file is edited with the patchelf gem, and a Mach-O file with
+  # Xcode's <tt>install_name_tool</tt>, then signed ad hoc, as Apple
+  # Silicon runs only signed code (Fledge::InstallNameTool). A file with
+  # nothing to take out is left as it came.
+  #
+  # Use one for all the files of one build, so that a file's bytes are
+  # edited once whichever of its places asks.
+  #
+  # === Example
+  #
+  #--
+  # SPDX-SnippetBegin
+  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+  # SPDX-License-Identifier: MIT-0
+  #++
+  #   run_paths = Fledge::RunPaths.new(readers: Fledge::Binary::Readers.local("linux"))
+  #   run_paths.clean({ "lib/xml.so" => File.binread("xml.so") }) # RUNPATH "/usr/local/lib:$ORIGIN/../ports" becomes "$ORIGIN/../ports"
+  #--
+  # SPDX-SnippetEnd
+  #++
+  class RunPaths
     # The one folder a file keeps when every folder it listed was
     # absolute: its own, which the loader reads from the file's place.
     # PatchELF cannot remove the tag, and no loader reads this as
@@ -28,30 +59,92 @@ module Fledge
     # path.
     RELATIVE = %r{\A\$(?:ORIGIN|\{ORIGIN\})(?:/|\z)}
 
-    # +entries+, with each ELF file's RUNPATH and RPATH holding only the
+    # A Mach-O run path relative to the file: <tt>@loader_path</tt>,
+    # alone or followed by a path.
+    LOADER_RELATIVE = %r{\A@loader_path(?:/|\z)}
+
+    # Creates the cleaner. +readers+ are the tools that read a Mach-O
+    # file's run paths (Fledge::Binary::Readers).
+    def initialize(readers:)
+      @readers = readers
+      @done = {} # : Hash[String, [String, Array[String]]]
+      @rpaths = {} # : Hash[String, Array[String]]
+    end
+
+    # +entries+, with each compiled file's run paths holding only the
     # folders relative to the file, in the order it listed them. A file
     # with nothing to take out is returned as it is. Raises
-    # Fledge::Error naming a file PatchELF cannot read.
-    def self.relative(entries)
-      entries.map { |entry| (entry.type == :file && elf?(entry)) ? clean(entry) : entry }
+    # Fledge::Error naming a file that cannot be read or edited.
+    def relative(entries)
+      files = entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
+      cleaned = clean(files)
+      entries.map do |entry|
+        (entry.type == :file && !cleaned.fetch(entry.path).equal?(files.fetch(entry.path))) ? entry.with(content: cleaned.fetch(entry.path)) : entry
+      end
     end
 
-    private_class_method def self.elf?(entry)
-      Binary.format_of(entry.content.to_s.byteslice(0, 8).to_s) == :elf
+    # +files+ (bytes by path), each compiled file cleaned as #relative
+    # does.
+    def clean(files)
+      read_rpaths(files)
+      files.to_h { |path, content| [path, settle(path, content).first] }
     end
 
-    private_class_method def self.clean(entry)
+    # The run paths taken out of the file whose bytes, as they came, are
+    # +content+, in the order it listed them: none for a file #clean has
+    # not seen, or one with nothing to take out.
+    def removed(content)
+      return [] unless Binary.format_of(content.byteslice(0, 8).to_s)
+
+      @done[Digest::SHA256.digest(content)]&.last || []
+    end
+
+    private def settle(path, content)
+      case Binary.format_of(content.byteslice(0, 8).to_s)
+      when :elf then @done[Digest::SHA256.digest(content)] ||= elf(path, content)
+      when :macho then @done[Digest::SHA256.digest(content)] ||= macho(path, content)
+      else [content, []]
+      end
+    end
+
+    # Reads the run paths of every Mach-O file of +files+ not yet seen,
+    # in one run of the tool.
+    private def read_rpaths(files)
+      fresh = files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
+        .to_h { |path, content| [Digest::SHA256.digest(content), [path, content]] }
+        .reject { |digest, _| @rpaths.key?(digest) }
+      return if fresh.empty?
+
+      parsed = Binary.parse(fresh.values.to_h, readers: @readers)
+      fresh.each do |digest, (path, _)|
+        binary = parsed[path] or raise Error, "#{path} is a Mach-O file that Fledge could not read to take other computers' folders out of its run paths."
+        @rpaths[digest] = binary.rpaths
+      end
+    end
+
+    # +content+, a Mach-O file, with each run path that is not
+    # relative to the file deleted, and the paths it deleted.
+    private def macho(path, content)
+      gone = @rpaths.fetch(Digest::SHA256.digest(content)).grep_v(LOADER_RELATIVE)
+      return [content, []] if gone.empty?
+
+      [InstallNameTool.edit(content, *gone.flat_map { |rpath| ["-delete_rpath", rpath] }, name: File.basename(path)), gone]
+    rescue Error => e
+      raise Error, "#{path} is a Mach-O file that Fledge could not edit to take other computers' folders out of its run paths: #{e.message}"
+    end
+
+    private def elf(path, content)
       # Required here, where a build rewrites a file: code that loads
       # lib/ without the bundle, as .github/scripts/fetch_pin.rb does
       # through tasks/runtime_builder.rb, never needs the gem.
       require "patchelf"
       Dir.mktmpdir("fledge-run-paths") do |dir|
-        path = File.join(dir, "file")
-        File.binwrite(path, entry.content.to_s)
-        patcher = PatchELF::Patcher.new(path, on_error: :silent)
-        runpath = relative_folders(patcher.runpath)
-        rpath = relative_folders(patcher.rpath)
-        next entry unless runpath || rpath
+        file = File.join(dir, "file")
+        File.binwrite(file, content)
+        patcher = PatchELF::Patcher.new(file, on_error: :silent)
+        runpath, taken = relative_folders(patcher.runpath)
+        rpath, taken_rpath = relative_folders(patcher.rpath)
+        next [content, []] unless runpath || rpath
 
         patcher.runpath = runpath if runpath
         patcher.rpath = rpath if rpath
@@ -63,21 +156,23 @@ module Fledge
         # resizes the string table for OWN_FOLDER, the one value that may
         # be longer.
         patcher.save(patchelf_compatible: true)
-        entry.with(content: File.binread(path))
+        [File.binread(file), taken + taken_rpath]
       end
     rescue StandardError, NotImplementedError => e
-      raise Error, "#{entry.path} is an ELF file that Fledge could not read to take the build computer's folders out of its run paths: #{e.message}"
+      raise Error, "#{path} is an ELF file that Fledge could not read to take other computers' folders out of its run paths: #{e.message}"
     end
 
     # What a RUNPATH or RPATH that lists +listed+ should list instead,
     # or +nil+ when it needs no change: its relative folders, or
-    # OWN_FOLDER when it has none.
-    private_class_method def self.relative_folders(listed)
-      return nil unless listed
+    # OWN_FOLDER when it has none; and the folders it loses.
+    private def relative_folders(listed)
+      return [nil, []] unless listed
 
       folders = listed.split(":")
       kept = folders.grep(RELATIVE)
-      (kept == folders) ? nil : (kept.empty? ? [OWN_FOLDER] : kept).join(":")
+      return [nil, []] if kept == folders
+
+      [(kept.empty? ? [OWN_FOLDER] : kept).join(":"), folders - kept]
     end
   end
 end

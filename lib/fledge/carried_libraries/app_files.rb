@@ -9,7 +9,10 @@ module Fledge
     # <tt>macos { carried-libraries }</tt> (Config::Macos): the gems'
     # files as Fledge::AppGems has them, as Fledge::Entry values, and
     # the project's path gems' files, by their paths in the project, as
-    # a CarriedLibraries plan over them changes them.
+    # a CarriedLibraries plan over them changes them. The plan searches
+    # with the gems' files as they came, and judges and ships them with
+    # the folders of other computers taken out of their run paths
+    # (Fledge::RunPaths).
     #
     # The plan finds and judges each library; this puts its copies and
     # the files it changed in place of the gems' own, once the changed
@@ -22,8 +25,9 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   files = Fledge::CarriedLibraries::AppFiles.new(["libSDL3.0.dylib"], entries:, path_files: {},
-    #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], readers: Fledge::Binary::Readers.local("darwin"))
+    #   readers = Fledge::Binary::Readers.local("darwin")
+    #   files = Fledge::CarriedLibraries::AppFiles.new(["libSDL3.0.dylib"], entries:, originals: entries, path_files: {},
+    #     platform: Fledge::Platform.find("arm64-darwin"), provided: [], readers:, run_paths: Fledge::RunPaths.new(readers:))
     #   files.problems                  # => []
     #   files.entries("Game").last.path # => "lib/carried/libSDL3.0.dylib"
     #--
@@ -38,14 +42,15 @@ module Fledge
       attr_reader :sources
 
       # A plan to carry the libraries +names+ for +platform+, over the
-      # gems' files +entries+ and the project's path gems' files
-      # +path_files+ (contents by path in the project), with what the
-      # runtime +provided+, reading compiled files with +readers+.
-      def initialize(names, entries:, path_files:, platform:, provided:, readers:)
+      # gems' files +entries+, which are +originals+ as +run_paths+
+      # (a Fledge::RunPaths) cleaned them, and the project's path gems'
+      # files +path_files+ (contents by path in the project), with what
+      # the runtime +provided+, reading compiled files with +readers+.
+      def initialize(names, entries:, originals:, path_files:, platform:, provided:, readers:, run_paths:)
         @entries = entries
-        @held = entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
-          .merge(path_files.transform_keys { |path| "#{APP}#{path}" })
-        @plan = CarriedLibraries.new(names, files: @held, platform:, provided:, readers:)
+        project = path_files.transform_keys { |path| "#{APP}#{path}" }
+        @held = held(entries).merge(project)
+        @plan = CarriedLibraries.new(names, files: @held, originals: held(originals).merge(project), run_paths:, platform:, provided:, readers:)
         @sources = @plan.sources
       end
 
@@ -72,6 +77,11 @@ module Fledge
       # in the project.
       def path_files
         changed.filter_map { |path, content| [path.delete_prefix(APP), content] if path.start_with?(APP) }.to_h
+      end
+
+      # +entries+' files, by path.
+      private def held(entries)
+        entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }
       end
 
       # Every file the plan changed or copied, by its path in the app

@@ -5,8 +5,9 @@ module Fledge
       attr_reader copies: Array[String]
       attr_reader searched: Array[String]
       attr_reader folder: String
+      attr_reader removed: Array[String]
 
-      def self.new: (String library, Array[String] copies, Array[String] searched, String folder) -> instance
+      def self.new: (String library, Array[String] copies, Array[String] searched, String folder, Array[String] removed) -> instance
     end
 
     SYSTEM_LIBRARIES: Hash[String, Array[Regexp]]
@@ -34,7 +35,7 @@ module Fledge
 
     def visual_c_libraries: () -> Array[String]
 
-    def problems: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String]) -> Array[String]
+    def problems: (String label, Hash[String, String] files, ?beside: Hash[String, ^() -> String], ?removed: Hash[String, Array[String]]) -> Array[String]
 
     def libraries: (String label) -> Array[String]
 
@@ -66,9 +67,11 @@ module Fledge
 
     private def refuse_visual_c: (String label, String path, Array[String] libraries) -> String
 
-    private def unreached: (String path, String library, Dyld dyld, Array[String] paths) -> [Symbol, Carried]?
+    private def unreached: (String path, String library, Dyld dyld, Array[String] paths, Array[String] removed) -> [Symbol, Carried]?
 
     private def refuse_unreached: (String label, String path, Array[Carried] found) -> String
+
+    private def took_out: (Array[String] removed) -> String
 
     private def refuse_unplaced: (String label, String path, Array[Carried] found) -> String
 

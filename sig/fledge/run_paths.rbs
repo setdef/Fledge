@@ -1,15 +1,32 @@
 module Fledge
-  module RunPaths
+  class RunPaths
     OWN_FOLDER: String
 
     RELATIVE: Regexp
 
-    def self.relative: (Array[Entry] entries) -> Array[Entry]
+    LOADER_RELATIVE: Regexp
 
-    private def self.elf?: (Entry entry) -> bool
+    @readers: Binary::Readers
+    @rpaths: Hash[String, Array[String]]
 
-    private def self.clean: (Entry entry) -> Entry
+    @done: Hash[String, [String, Array[String]]]
 
-    private def self.relative_folders: (String? listed) -> String?
+    def initialize: (readers: Binary::Readers) -> void
+
+    def relative: (Array[Entry] entries) -> Array[Entry]
+
+    def clean: (Hash[String, String] files) -> Hash[String, String]
+
+    def removed: (String content) -> Array[String]
+
+    private def settle: (String path, String content) -> [String, Array[String]]
+
+    private def read_rpaths: (Hash[String, String] files) -> void
+
+    private def macho: (String path, String content) -> [String, Array[String]]
+
+    private def elf: (String path, String content) -> [String, Array[String]]
+
+    private def relative_folders: (String? listed) -> [String?, Array[String]]
   end
 end

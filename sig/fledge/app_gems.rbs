@@ -67,11 +67,13 @@ module Fledge
 
     private def warnings_for: (locked_gem gem, package package, Platform platform) -> Array[String]
 
+    private def removed_from: (Hash[String, String] files) -> Hash[String, Array[String]]
+
     private def beside: (package package) -> Hash[String, ^() -> String]
 
     private def desktop_problems: (Hash[locked_gem, package] packages, Platform platform, RuntimeContents runtime) -> Array[String]
 
-    private def carrying: (target platform, RuntimeContents runtime, Array[Entry] entries) -> CarriedLibraries::AppFiles?
+    private def carrying: (target platform, RuntimeContents runtime, Array[Entry] entries, Array[Entry] originals) -> CarriedLibraries::AppFiles?
 
     private def readers: (Platform platform, RuntimeContents runtime) { (Binary::Readers readers) -> Array[String] } -> Array[String]
 

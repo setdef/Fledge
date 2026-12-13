@@ -74,6 +74,10 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
       FileUtils.cp_r(File.join(out_dir, "#{NAME}-#{@platform}", "#{NAME}.app"), bundle)
       resources = File.join(bundle, "Contents", "Resources")
       assert_equal ["libgreet.1.dylib", "libpunct.1.dylib"], Dir.children(File.join(resources, Fledge::CarriedLibraries::FOLDER)).sort
+      Dir.children(File.join(resources, Fledge::CarriedLibraries::FOLDER)).each do |name|
+        commands, = Open3.capture2("otool", "-l", File.join(resources, Fledge::CarriedLibraries::FOLDER, name))
+        refute_includes commands, "LC_RPATH", "#{name} went to the app with a run path of the computer that built it"
+      end
       _, verify, status = Open3.capture3("codesign", "--verify", "--deep", "--strict", bundle)
       assert_predicate status, :success?, verify
 

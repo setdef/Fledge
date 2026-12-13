@@ -9,9 +9,9 @@ require "open3"
 # own build would, read with the tools here. test/linkage_test.rb covers
 # the rest with files LLVM's linker made.
 class LinkageMachOTest < Minitest::Test
-  def problems(os, files, provided: [])
+  def problems(os, files, provided: [], removed: {})
     TestReaders.need(self, Fledge::Linkage::FORMATS.fetch(os))
-    Fledge::Linkage.new(os:, provided:, readers: TestReaders.all).problems("linked 1.0.0", files)
+    Fledge::Linkage.new(os:, provided:, readers: TestReaders.all).problems("linked 1.0.0", files, removed:)
   end
 
   # dyld finds an @rpath library only through the run paths of the file
@@ -31,6 +31,25 @@ class LinkageMachOTest < Minitest::Test
         "Give the file a run path that does, such as @loader_path/../vendor (install_name_tool -add_rpath), or build the gem so " \
         "that it has one.",
     ], problems("darwin", files)
+  end
+
+  # The files Linkage judges are the ones the app ships, with the run
+  # paths of other computers already out (Fledge::RunPaths), so a library
+  # that only such a run path reached is refused, and the refusal says
+  # where the run path went.
+  def test_an_rpath_library_that_only_a_run_path_fledge_took_out_reached_says_it_was_taken_out
+    files = mach_o do |build|
+      build.dylib("vendor/libfoo.dylib", install_name: "@rpath/libfoo.dylib")
+      build.bundle("lib/ext.bundle", links: ["vendor/libfoo.dylib"], rpaths: [])
+    end
+
+    assert_equal [
+      "linked 1.0.0's lib/ext.bundle needs @rpath/libfoo.dylib, which the gem carries at vendor/libfoo.dylib, but none of the " \
+        "run paths dyld would search for it (it has none) leads there, so the app could not load it on another computer. Fledge " \
+        "took @executable_path/../vendor out of its run paths, because a run path that isn't relative to the file (@loader_path) " \
+        "leads to a different folder on each computer the app goes to. Give the file a run path that does, such as " \
+        "@loader_path/../vendor (install_name_tool -add_rpath), or build the gem so that it has one.",
+    ], problems("darwin", files, removed: { "lib/ext.bundle" => ["@executable_path/../vendor"] })
   end
 
   def test_an_rpath_library_with_no_run_path_at_all_says_so

@@ -122,8 +122,9 @@ module Fledge
     # A library a file names that the gem carries, for a refusal: the
     # name, where the gem carries it, the run paths the file has, and the
     # folder one would have to lead to (empty for a name relative to the
-    # file).
-    class Carried < Data.define(:library, :copies, :searched, :folder)
+    # file), and the run paths Fledge took out of the file because they
+    # lead to folders of other computers (Fledge::RunPaths).
+    class Carried < Data.define(:library, :copies, :searched, :folder, :removed)
     end
 
     # Creates the check.
@@ -205,6 +206,10 @@ module Fledge
     # name) provides the need, and is judged too, with what it loads in turn; #libraries names
     # those the app then carries. The rest of +beside+ is never read.
     #
+    # +removed+ holds, by path, the run paths Fledge took out of a file
+    # (Fledge::RunPaths#removed), which +files+ no longer has, so that
+    # the refusal of a library that only one of them reached says so.
+    #
     # === Example
     #
     #--
@@ -218,7 +223,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def problems(label, files, beside: {})
+    def problems(label, files, beside: {}, removed: {})
       binaries, found = with_beside(loadable(files), beside)
       @libraries[label] = found
       shipped = (binaries.keys.map { |path| File.basename(path) } + @provided).map(&:downcase)
@@ -231,7 +236,7 @@ module Fledge
           if !shipped.include?(File.basename(library).downcase)
             unprovided(library) unless loaded_by_name?(library, loaded)
           elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)
-            unreached(path, library, dyld, binaries.keys)
+            unreached(path, library, dyld, binaries.keys, removed.fetch(path, []))
           end
         end
         refusals.group_by(&:first).map { |kind, found| __send__(kind, label, path, found.map(&:last)) }
@@ -461,18 +466,20 @@ module Fledge
     end
 
     # How dyld would not find +library+, which the file at +path+ names
-    # and the gem carries among +paths+: the name of the method that
+    # and the gem carries among +paths+, a file from which Fledge took the
+    # run paths +removed+: the name of the method that
     # words the refusal and what it needs, or +nil+ when dyld would find
     # it, or when where it looks depends on where the gem sits in the app
     # (Fledge::Linkage::Dyld).
-    private def unreached(path, library, dyld, paths)
+    private def unreached(path, library, dyld, paths, removed)
       return unless Dyld.relative?(library) && dyld.resolve(path, library).nil?
 
       copies = paths.select { |copy| File.basename(copy).casecmp?(File.basename(library)) }
-      return [:refuse_unplaced, Carried.new(library, copies, [], "")] unless library.start_with?("@rpath/")
+      none = [] # : Array[String]
+      return [:refuse_unplaced, Carried.new(library, copies, none, "", none)] unless library.start_with?("@rpath/")
 
       folder = copies.first.to_s.delete_suffix("/#{library.delete_prefix('@rpath/')}")
-      [:refuse_unreached, Carried.new(library, copies, dyld.run_paths(path), folder)]
+      [:refuse_unreached, Carried.new(library, copies, dyld.run_paths(path), folder, removed)]
     end
 
     # Why dyld would not search where the gem carries +found+: for each,
@@ -484,8 +491,19 @@ module Fledge
       them = found.one? ? "it" : "them"
       "#{label}'s #{path} needs #{list(found.map(&:library))}, which the gem carries at #{found.flat_map(&:copies).join(', ')}, but " \
         "none of the run paths dyld would search for #{them} (#{searched.empty? ? 'it has none' : searched.join(', ')}) " \
-        "leads there, so the app could not load #{them} on another computer. Give the file a run path that does, such " \
-        "as #{list(found.map { |entry| loader_path(path, entry.folder) }.uniq)} (install_name_tool -add_rpath), or build the gem so that it has one."
+        "leads there, so the app could not load #{them} on another computer.#{took_out(found.flat_map(&:removed).uniq)} Give the file a run " \
+        "path that does, such as #{list(found.map { |entry| loader_path(path, entry.folder) }.uniq)} (install_name_tool -add_rpath), or " \
+        "build the gem so that it has one."
+    end
+
+    # The sentence that says Fledge took +removed+ out of a file's run
+    # paths, or none: each leads to a folder that is not relative to the
+    # file, so it leads somewhere else on every computer the app goes to.
+    private def took_out(removed)
+      return "" if removed.empty?
+
+      " Fledge took #{list(removed)} out of its run paths, because a run path that isn't relative to the file (@loader_path) leads " \
+        "to a different folder on each computer the app goes to."
     end
 
     # Why dyld would not find +found+: for each, the library the file at

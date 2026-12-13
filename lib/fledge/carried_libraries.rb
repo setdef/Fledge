@@ -4,6 +4,7 @@ require_relative "binary"
 require_relative "error"
 require_relative "install_name_tool"
 require_relative "linkage"
+require_relative "run_paths"
 
 module Fledge
   # The libraries from the developer's computer that a macOS app carries,
@@ -25,6 +26,11 @@ module Fledge
   # developer's own <tt>bundle exec</tt>: at a file's absolute install
   # name, through its absolute run paths and those of the files that load
   # it, or beside the library that names it with <tt>@loader_path</tt>.
+  # The files it searches with are the gems' as they came, run paths
+  # included. What it judges and ships after the search are the files as
+  # the app holds them, with the folders of other computers taken out of
+  # their run paths (Fledge::RunPaths), and so are the copies it
+  # carries.
   # It refuses one for another processor than the app's, or for a newer
   # macOS than the app's oldest, one that names an unlisted library, and
   # a listed one nothing needs. It copies each into FOLDER, one copy for
@@ -64,19 +70,25 @@ module Fledge
     # [files] The gems' files as the app holds them, by path in the app's
     #         folder (a console app's, or a bundle's
     #         <tt>Contents/Resources</tt>), and their bytes.
+    # [originals] The same files as the gems came, whose run paths the
+    #             search follows; +files+ when they came as the app holds
+    #             them.
+    # [run_paths] The Fledge::RunPaths that cleans the copies.
     # [platform] The Fledge::Platform the app is for: its processor and
     #            its oldest macOS.
     # [readers] The tools that read compiled files (Fledge::Binary::Readers).
     # [provided] The file names of the libraries the runtime ships.
     # [root] The folder that stands for this computer's root, where
     #        absolute paths are looked up: <tt>/</tt> but in a test.
-    def initialize(names, files:, platform:, readers:, provided: [], root: "/")
+    def initialize(names, files:, platform:, readers:, originals: files, run_paths: RunPaths.new(readers:), provided: [], root: "/")
       @names = names
       @platform = platform
       @readers = readers
       @provided = provided.map(&:downcase)
       @root = root
       @files = files
+      @originals = originals
+      @run_paths = run_paths
       @problems = [] # : Array[String]
       @sources = {} # : Hash[String, String]
       @binaries = {} # : Hash[String, Binary]
@@ -111,12 +123,13 @@ module Fledge
     end
 
     # The files the app carries or changes, by path in its folder: a copy
-    # of each library in FOLDER, and each of the gems' files that
+    # of each library in FOLDER, with the folders of other computers
+    # taken out of its run paths, and each of the gems' files that
     # #changes names, changed with install_name_tool and signed ad hoc
     # with codesign, in a temporary folder. Raises Fledge::Error when a
     # tool fails, as when a file has no room for a longer name.
     def files
-      copies = @sources.to_h { |name, source| ["#{FOLDER}/#{name}", File.binread(host(source))] }
+      copies = @run_paths.clean(@sources.to_h { |name, source| ["#{FOLDER}/#{name}", File.binread(host(source))] })
       changed = changes.to_h do |path, list|
         [path, InstallNameTool.edit(copies[path] || @files.fetch(path), *list.flat_map { |from, to| ["-change", from, to] }, name: File.basename(path))]
       end
@@ -142,7 +155,7 @@ module Fledge
 
     # The gems' Mach-O files for the app's processor, by path.
     private def gem_binaries
-      machos = @files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
+      machos = @originals.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }
       Binary.parse(machos, readers: @readers).select { |_, binary| binary.for?(@platform.cpu) }
     end
 

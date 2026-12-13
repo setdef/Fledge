@@ -10,6 +10,8 @@ module Fledge
     @provided: Array[String]
     @root: String
     @files: Hash[String, String]
+    @originals: Hash[String, String]
+    @run_paths: RunPaths
     @problems: Array[String]
     @sources: Hash[String, String]
     @binaries: Hash[String, Binary]
@@ -17,7 +19,7 @@ module Fledge
     @seen: Array[String]
     @gem_binaries: Hash[String, Binary]
 
-    def initialize: (Array[String] names, files: Hash[String, String], platform: Platform, readers: Binary::Readers, ?provided: Array[String], ?root: String) -> void
+    def initialize: (Array[String] names, files: Hash[String, String], platform: Platform, readers: Binary::Readers, ?originals: Hash[String, String], ?run_paths: RunPaths, ?provided: Array[String], ?root: String) -> void
 
     def problems: () -> Array[String]
 

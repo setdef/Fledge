@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "support/gem_app_build"
+require "open3"
 
 # fledge build for a gem-shaped app, through real streams: real
 # .gem files, built by RubyGems, served by a real HTTP server at the
@@ -165,6 +166,47 @@ class GemAppBuildTest < Minitest::Test
         "libraries the app carries, needs. Remove it.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))
+  end
+
+  # A Mac gem's bundle that a Rakefile or cargo linked can list the run
+  # paths of its builder's computer, and @executable_path, which leads
+  # from whichever program loads it. The app ships the bundle with only
+  # the run paths relative to it, and refuses a gem whose library only a
+  # run path that went could reach, saying so.
+  def test_a_mac_apps_gem_ships_only_run_paths_relative_to_its_files_and_is_refused_when_a_removed_one_was_its_way_to_a_library
+    skip "fledge build reads Mach-O files with Xcode's objdump, and the test links them with Xcode's clang, which only a Mac has" unless TestReaders.os == "darwin"
+    TestReaders.need(self, :macho)
+    dylib = clang("libfoo.dylib", "-dynamiclib", "-install_name", "@rpath/libfoo.dylib")
+    plain = clang("plain.bundle", "-bundle", "-Wl,-rpath,/opt/homebrew/lib", "-Wl,-rpath,@executable_path/../lib", "-Wl,-rpath,@loader_path/../ports")
+    linked = clang("linked.bundle", "-bundle", "-Wl,-rpath,@executable_path/../vendor", File.join(@dir, "libfoo.dylib"))
+    gem_dir = "lib/ruby/gems/4.1.0+5/gems/linky-1.0.0-arm64-darwin"
+    plain_gem = FakeGem.build(@gems, "linky", "1.0.0", platform: "arm64-darwin", files: { "lib/plain.bundle" => plain })
+    root = project(dependencies: { "linky" => ">= 0" }, locked: [plain_gem], platforms: %w[arm64-darwin])
+
+    out, err, status = build(root, host: "arm64-darwin-23")
+
+    assert_equal 0, status, err
+    assert_includes out, "dist/MyApp-arm64-darwin"
+    built = Dir.glob(File.join(@dir, "dist/**/#{gem_dir}/lib/plain.bundle")).first or flunk "no plain.bundle in the app"
+    assert_equal ["@loader_path/../ports"], Fledge::Binary.parse({ "plain" => File.binread(built) }, readers: TestReaders.all).fetch("plain").rpaths
+
+    linked_gem = FakeGem.build(@gems, "linky", "1.0.1", platform: "arm64-darwin", files: { "lib/linked.bundle" => linked, "vendor/libfoo.dylib" => dylib })
+    root = project(dependencies: { "linky" => ">= 0" }, locked: [linked_gem], platforms: %w[arm64-darwin])
+    out, err, status = build(root, host: "arm64-darwin-23")
+    assert_equal [1, ""], [status, out]
+    assert_includes err, "linky 1.0.1 (arm64-darwin)'s lib/linked.bundle needs @rpath/libfoo.dylib, which the gem carries at vendor/libfoo.dylib"
+    assert_includes err, "Fledge took @executable_path/../vendor out of its run paths"
+  end
+
+  # A bundle or dylib linked by Xcode's clang into @dir, with +flags+, and
+  # its bytes.
+  def clang(name, *flags)
+    source = File.join(@dir, "#{name}.c")
+    File.write(source, "void fixture_#{name.delete('.')}(void) {}\n")
+    output, status = Open3.capture2e("clang", "-mmacosx-version-min=14.0", *flags, source, "-o", File.join(@dir, name))
+    raise output unless status.success?
+
+    File.binread(File.join(@dir, name))
   end
 
   # A gem for every platform may carry a library for each processor and
@@ -355,6 +397,31 @@ class GemAppBuildTest < Minitest::Test
   "one, or have Bundler compile it from its source, with force_ruby_platform: true on its line in the Gemfile, on a Linux with " \
   "an older glibc, such as AlmaLinux 8.\n",
 ], err.lines.grep(/warning/)
+  end
+
+  # A precompiled gem's compiled files ship as its builder linked them,
+  # with the builder's Ruby in their RUNPATH (google-protobuf's lists
+  # /usr/local/rake-compiler/ruby/...), where Linux's loader would search
+  # it first on every computer the app goes to. A folder relative to the
+  # file stays, and a file with nothing to take out ships byte for byte.
+  def test_a_precompiled_gems_files_ship_without_the_run_paths_of_the_computer_that_built_them
+    TestReaders.need(self, :elf)
+    built = Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib:${ORIGIN}/../lib")
+    untouched = Binaries.elf(needed: %w[libc.so.6], runpath: "$ORIGIN/../lib")
+    precompiled = FakeGem.build(@gems, "builder", "1.0.0", platform: "x86_64-linux-gnu",
+      files: { "lib/builder/a.so" => built, "lib/builder/b.so" => untouched, "lib/builder/c.so" => Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib") })
+    root = project(dependencies: { "builder" => ">= 0" }, locked: [precompiled])
+
+    out, err, status = build(File.join(root, "exe/my_app"))
+
+    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    shipped = Dir.glob("lib/builder/*.so", base: File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/gems/builder-1.0.0-x86_64-linux-gnu")).sort
+    assert_equal %w[lib/builder/a.so lib/builder/b.so lib/builder/c.so], shipped
+    gem_dir = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/gems/builder-1.0.0-x86_64-linux-gnu")
+    files = shipped.to_h { |path| [path, File.binread(File.join(gem_dir, path))] }
+    runpaths = Fledge::Binary.parse(files, readers: TestReaders.all).transform_values(&:rpaths)
+    assert_equal({ "lib/builder/a.so" => ["${ORIGIN}/../lib"], "lib/builder/b.so" => ["$ORIGIN/../lib"], "lib/builder/c.so" => ["$ORIGIN"] }, runpaths)
+    assert_equal untouched, files.fetch("lib/builder/b.so")
   end
 
   # fledge.kdl does not say what a gem's license is or what its compiled

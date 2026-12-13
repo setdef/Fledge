@@ -19,6 +19,7 @@ require_relative "native_build"
 require_relative "path_gem"
 require_relative "path_package"
 require_relative "project_files"
+require_relative "run_paths"
 require_relative "visual_c_runtime"
 
 module Fledge
@@ -99,6 +100,7 @@ module Fledge
       @gem_folders = {} # : Hash[String, String]
       @libraries = {} # : Hash[locked_gem, Array[String]]
       @packages = {} # : Hash[locked_gem, uncompiled]
+      @run_paths = RunPaths.new(readers: Binary::Readers.local(Platform.local.os))
     end
 
     # What the app's +app+ folder holds in place of the project's own
@@ -156,6 +158,7 @@ module Fledge
         stubs = phone_executables(packages, runtime, platform)
         mobile_problems(packages, platform, runtime)
       else
+        @run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os))
         packages = compile(packages)
         @warnings = packages.flat_map { |gem, package| warnings_for(gem, package, platform) }
         stubs = executables(packages, runtime)
@@ -167,7 +170,9 @@ module Fledge
       end
       entries = [*packages.flat_map { |gem, package| entries_for(gem, package, runtime.gem_dir) }, *stubs, *@carried]
       entries = entries.uniq(&:path).reject { |entry| runtime.plugins.include?(entry.path) }
-      carrying = carrying(platform, runtime, entries)
+      shipped = platform.is_a?(MobilePlatform) ? entries : @run_paths.relative(entries)
+      carrying = carrying(platform, runtime, shipped, entries)
+      entries = shipped
       problems += carrying.problems if carrying
       raise Error, "#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}" unless problems.empty?
 
@@ -395,7 +400,7 @@ module Fledge
     private def warnings_for(gem, package, platform)
       return package.warnings if package.is_a?(CompiledGem)
 
-      entries = package.gem_files.map { |path, content| Entry.file(path, content) }
+      entries = @run_paths.clean(package.gem_files).map { |path, content| Entry.file(path, content) }
       NativeBuild::Floors.warnings(gem, entries, platform, precompiled: true)
     end
 
@@ -415,7 +420,8 @@ module Fledge
         linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
           visual_c_runtime: way, carried: @app.config.carried_libraries(platform.os))
         found = packages.flat_map do |gem, package|
-          problems = linkage.problems(gem.to_s, package.gem_files, beside: beside(package))
+          files = package.gem_files
+          problems = linkage.problems(gem.to_s, @run_paths.clean(files), beside: beside(package), removed: removed_from(files))
           @libraries[gem] = linkage.libraries(gem.to_s)
           [*package.problems(ruby_version: runtime.ruby_version), *problems]
         end
@@ -424,6 +430,12 @@ module Fledge
         @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
         [*found, *linkage.unused, *carried.problems]
       end
+    end
+
+    # The run paths taken out of each of +files+ (by path), by path, for
+    # those that lost any. Ask after #clean has seen them.
+    private def removed_from(files)
+      files.transform_values { |content| @run_paths.removed(content) }.reject { |_, taken| taken.empty? }
     end
 
     # The files of a git or path gem's folder beyond those Linkage judges,
@@ -441,17 +453,18 @@ module Fledge
 
     # The app's files with what a macOS app carries from this computer,
     # for the libraries its project lists (Config::Macos#carried_libraries),
-    # planned over the gems' files as +entries+ and the project's path
-    # gems (CarriedLibraries::AppFiles), or +nil+ when it lists none, or the
-    # app is not for a Mac.
-    private def carrying(platform, runtime, entries)
+    # planned over the gems' files as +entries+, which are +originals+ with
+    # the folders of other computers taken out of their run paths, and the
+    # project's path gems (CarriedLibraries::AppFiles), or +nil+ when it lists
+    # none, or the app is not for a Mac.
+    private def carrying(platform, runtime, entries, originals)
       return nil if platform.is_a?(MobilePlatform)
 
       names = @app.config.carried_libraries(platform.os)
       return nil if names.empty?
 
-      @carrying = CarriedLibraries::AppFiles.new(names, entries:, path_files: @path_files, platform:, provided: runtime.libraries,
-        readers: Binary::Readers.local(platform.os))
+      @carrying = CarriedLibraries::AppFiles.new(names, entries:, originals:, path_files: @path_files, platform:, provided: runtime.libraries,
+        readers: Binary::Readers.local(platform.os), run_paths: @run_paths)
     end
 
     # Yields the tools that read +platform+'s compiled files

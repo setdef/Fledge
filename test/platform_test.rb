@@ -98,7 +98,7 @@ class PlatformTest < Minitest::Test
   # Compiling a gem needs the operating system's name for the libraries
   # it provides, and on macOS the oldest version the runtime runs on,
   # which a compiled extension may not raise.
-  def test_each_platform_names_its_os_and_its_oldest_macos_or_glibc
+  def test_each_platform_names_its_os_and_its_oldest_macos
     {
       "arm64-darwin" => ["darwin", "26.0"],
       "x86_64-linux" => ["linux", nil],
@@ -113,14 +113,19 @@ class PlatformTest < Minitest::Test
       else
         assert_nil platform.macos_minimum, name
       end
-      if os == "linux"
-        assert_equal "2.28", platform.glibc_minimum
-        assert_equal({ "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }, platform.libstdcxx_minimum)
-      else
-        assert_nil platform.glibc_minimum, name
-        assert_nil platform.libstdcxx_minimum, name
-      end
+      [true, false].each { |opt_in| assert_nil platform.linux_floor(opt_in:), name } unless os == "linux"
     end
+  end
+
+  # The floor is a fact of the platform and of which of its runtimes the
+  # app is built on.
+  def test_each_linux_runtime_has_a_floor
+    floors = %w[x86_64-linux aarch64-linux].to_h do |name|
+      [name, [false, true].map { |opt_in| Fledge::Platform.find(name).linux_floor(opt_in:).glibc }]
+    end
+
+    assert_equal({ "x86_64-linux" => %w[2.28 2.28], "aarch64-linux" => %w[2.28 2.28] }, floors)
+    assert_equal({ "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }, Fledge::Platform.find("x86_64-linux").linux_floor(opt_in: false).libstdcxx)
   end
 
   def test_each_platform_names_the_system_whose_libraries_a_gem_may_assume

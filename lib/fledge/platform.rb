@@ -2,6 +2,7 @@
 
 require_relative "archive"
 require_relative "error"
+require_relative "linux_floor"
 
 module Fledge
   # A platform Fledge builds apps for, named as RubyGems names it.
@@ -50,22 +51,16 @@ module Fledge
     # file in the runtime may need a newer one (the build of Ruby sets it).
     MACOS_MINIMUM = "26.0"
 
-    # The oldest glibc a Linux runtime runs on: manylinux_2_28's, the
-    # image Fledge's own compiled parts are built in, as low as a
-    # maintained upstream gives it. A
-    # runtime's build fails if any of its files needs a newer one. An app
-    # whose gems need a newer one needs that (Fledge::Deb).
-    GLIBC_MINIMUM = "2.28"
-
-    # The newest libstdc++ symbol versions every Linux with glibc 2.28
-    # has, by family: GLIBCXX_3.4.24 and CXXABI_1.3.11, the newest that
-    # auditwheel 6.4.2's <tt>manylinux-policy.json</tt> allows a
-    # manylinux_2_28 wheel, which is the policy Linkage::SYSTEM_LIBRARIES
-    # follows. openEuler 20.03's libstdc++ 7.3.0 has no newer, though
-    # Debian 10's 8.3.0 and AlmaLinux 8's 8.5.0 have GLIBCXX_3.4.25.
-    # A compiled file that needs a newer one may not load there
-    # (Fledge::NativeBuild::Floors).
-    LIBSTDCXX_MINIMUM = { "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }.freeze
+    # The floor (Fledge::LinuxFloor) of each Linux platform's runtimes, its
+    # default one and its opt-in one (ADR 111). It is the one list of them:
+    # the image a runtime's compiled parts are built in, the check of every
+    # file of the runtime, the warnings about a gem's compiled files, the
+    # glibc <tt>fledge.cfg</tt> and a <tt>.deb</tt> record, and the
+    # documents follow it.
+    LINUX_FLOORS = {
+      "x86_64-linux" => { default: LinuxFloor::MANYLINUX_2_28, optin: LinuxFloor::MANYLINUX_2_28 },
+      "aarch64-linux" => { default: LinuxFloor::MANYLINUX_2_28, optin: LinuxFloor::MANYLINUX_2_28 },
+    }.freeze
 
     # The operating systems (#os) whose platforms have an opt-in runtime
     # (ADR 111). It is the one list of them: a build on a platform of any
@@ -270,8 +265,11 @@ module Fledge
       os
     end
 
-    # The oldest glibc the platform's apps run on (GLIBC_MINIMUM), or +nil+
-    # for a platform that is not Linux.
+    # The oldest Linux that apps on one of the platform's runtimes run on,
+    # from LINUX_FLOORS, or +nil+ for a platform that is not Linux.
+    #
+    # [opt_in] Whether the runtime is the opt-in one (ADR 111), and not the
+    #          default one.
     #
     # === Example
     #
@@ -280,31 +278,13 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Platform.find("x86_64-linux").glibc_minimum # => "2.28"
+    #   Fledge::Platform.find("x86_64-linux").linux_floor(opt_in: false).glibc # => "2.28"
+    #   Fledge::Platform.find("arm64-darwin").linux_floor(opt_in: false)       # => nil
     #--
     # SPDX-SnippetEnd
     #++
-    def glibc_minimum
-      (os == "linux") ? GLIBC_MINIMUM : nil
-    end
-
-    # The newest libstdc++ symbol version of each family (GLIBCXX,
-    # CXXABI) that every Linux the platform's apps run on has
-    # (LIBSTDCXX_MINIMUM), or +nil+ for a platform that is not Linux.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Platform.find("x86_64-linux").libstdcxx_minimum # => { "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def libstdcxx_minimum
-      (os == "linux") ? LIBSTDCXX_MINIMUM : nil
+    def linux_floor(opt_in:)
+      LINUX_FLOORS.dig(name, opt_in ? :optin : :default)
     end
 
     # The names a Gemfile.lock's PLATFORMS section gives this platform,

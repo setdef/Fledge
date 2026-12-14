@@ -102,21 +102,27 @@ class GlibcRuntimeScriptTest < Minitest::Test
     %w[arm64 aarch64].include?(RbConfig::CONFIG["host_cpu"]) ? "aarch64-linux" : "x86_64-linux"
   end
 
-  def run_script
+  def run_script(*kind)
     env = { "PATH" => @bin, "FAKE_LOG" => @log, "XDG_CACHE_HOME" => File.join(@dir, "cache"), "TMPDIR" => @dir }
     # The script runs the runner's Ruby, which under this suite's
     # bundle exec would load json before Bundler's setup does.
-    Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, platform) }
+    Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, platform, *kind) }
   end
 
   # Every command the script ran, as the fakes logged it. The Alpine
   # image's command holds a line break, so a command starts at the name
   # of its program.
-  def build
-    out, status = run_script
+  def build(*kind)
+    out, status = run_script(*kind)
     @output = out
     assert status.success?, out
     File.read(@log).split(/\n(?=(?:docker|podman|bwrap) )/).map(&:chomp)
+  end
+
+  # The image runtime/sources.yml pins for this computer's default or
+  # opt-in runtime.
+  def manylinux(opt_in: false)
+    RuntimeBuilder.new(platform: Fledge::Platform.find(platform), opt_in:).glibc_image
   end
 
   # The program the Alpine image builds, which the script leaves where
@@ -140,7 +146,6 @@ class GlibcRuntimeScriptTest < Minitest::Test
   def test_a_program_built_from_what_it_would_be_built_from_now_starts_no_alpine_container
     container_program("podman", version: "podman version 5.7.0", rootless: "true")
     leave_appimage_runtime
-    manylinux = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml")).dig("manylinux", "images", platform)
     ran = build
 
     assert_equal 1, ran.size
@@ -195,10 +200,22 @@ class GlibcRuntimeScriptTest < Minitest::Test
   def test_each_image_has_its_registry_and_is_the_one_sources_yml_pins
     container_program("podman", version: "podman version 5.7.0", rootless: "true")
     sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
-    alpine, manylinux = build
+    alpine, glibc = build
 
     assert_includes alpine, " docker.io/library/#{sources.dig('images', 'alpine-ruby', 'image')} "
-    assert_includes manylinux, " #{sources.dig('manylinux', 'images', platform)} "
+    assert_includes glibc, " #{manylinux} "
+    assert_includes glibc, " --in-image #{platform} default "
+  end
+
+  # The opt-in runtime has a floor of its own, so its image is asked for
+  # by the runtime's kind and not by the platform alone.
+  def test_the_opt_in_runtimes_image_is_the_one_of_its_floor
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    leave_appimage_runtime
+    glibc, = build("optin")
+
+    assert_includes glibc, " #{manylinux(opt_in: true)} "
+    assert_includes glibc, " --in-image #{platform} optin "
   end
 
   # podman-docker installs podman's program under docker's name.

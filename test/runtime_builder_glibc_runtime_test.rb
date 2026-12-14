@@ -37,6 +37,24 @@ class RuntimeBuilderGlibcRuntimeTest < Minitest::Test
     assert_equal "launcher needs libraries a runtime does not ship: libz.so.1", error.message
   end
 
+  # What a build compiles contains the start code of the glibc it is
+  # built against, so each runtime builds in the image of its floor.
+  def test_each_linux_runtime_builds_in_the_image_of_its_floor_for_its_processor
+    Fledge::Platform.names.grep(/-linux\z/).product([false, true]).each do |name, opt_in|
+      builder = RuntimeBuilder.new(platform: Fledge::Platform.find(name), opt_in:)
+
+      assert_match(%r{\Aquay\.io/pypa/manylinux_#{builder.linux_floor.glibc.tr('.', '_')}_#{name.delete_suffix('-linux')}:}, builder.glibc_image)
+    end
+  end
+
+  def test_a_floor_whose_image_sources_yml_lacks_stops_the_build
+    builder = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"))
+    builder.sources.fetch("manylinux").fetch("images").clear
+    error = assert_raises(RuntimeError) { builder.glibc_image }
+
+    assert_equal "runtime/sources.yml's manylinux pin has no image of glibc 2.28 for x86_64-linux", error.message
+  end
+
   # LD_LIBRARY_PATH overrides a RUNPATH, so a person's settings could
   # give the program another library than the runtime's.
   def test_a_program_with_a_runpath_or_without_its_rpath_is_refused

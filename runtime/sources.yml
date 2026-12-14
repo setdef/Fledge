@@ -190,15 +190,18 @@ llvm-mingw:
       url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-aarch64.zip
       sha256: cd0f47fbc4ce22b9b584fc57e0b9a0107fca4230c462c26302415834fa880d0a
 
-# The image the glibc Linux runtimes are built in
-# (.github/scripts/glibc-runtime.sh): PyPA's manylinux_2_28, AlmaLinux 8
-# with glibc 2.28 and a newer GCC, one image a week, by the digest of each
-# processor's image of the release (version), each from quay.io's API.
+# The images the glibc Linux runtimes are built in
+# (.github/scripts/glibc-runtime.sh), by the glibc of the runtime's floor
+# (Fledge::Platform::LINUX_FLOORS) and then by platform: PyPA's
+# manylinux_2_28, AlmaLinux 8 with glibc 2.28 and a newer GCC, one image
+# a week, by the digest of each processor's image of the release
+# (version), each from quay.io's API.
 manylinux:
   version: 2026.12.11-1
   images:
-    x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.12.11-1@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
-    aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2026.12.11-1@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96
+    "2.28":
+      x86_64-linux: quay.io/pypa/manylinux_2_28_x86_64:2026.12.11-1@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
+      aarch64-linux: quay.io/pypa/manylinux_2_28_aarch64:2026.12.11-1@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96
 
 # The Ruby that runs the builder in the manylinux image, which has none
 # (.github/scripts/glibc-runtime.sh): jdx/ruby's relocatable build of Ruby

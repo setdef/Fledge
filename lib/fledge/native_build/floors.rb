@@ -23,26 +23,9 @@ module Fledge
     # (GLIBCXX, CXXABI) of the symbols it uses, which the code and the
     # compiler decide, so a build on AlmaLinux 8 with a gcc-toolset
     # compiler lowers them. The app records no need for them, so the
-    # warning says only that a Linux with the platform's oldest glibc may
-    # lack them (Platform::LIBSTDCXX_MINIMUM).
+    # warning says only that a Linux with the runtime's oldest glibc may
+    # lack them (Fledge::LinuxFloor#libstdcxx).
     module Floors # :nodoc:
-      COMPILED_ADVICE = "Fledge compiled it on this computer, and a compiled file needs the glibc it was compiled with or a newer one: " \
-        "build the app on a Linux with an older glibc, such as AlmaLinux 8, to lower that."
-      private_constant :COMPILED_ADVICE
-
-      LIBSTDCXX_COMPILED_ADVICE = "Fledge compiled it on this computer: build the app on AlmaLinux 8 with its gcc-toolset compiler, " \
-        "such as gcc-toolset-14-gcc-c++, to lower that."
-      private_constant :LIBSTDCXX_COMPILED_ADVICE
-
-      LIBSTDCXX_PRECOMPILED_ADVICE = "The gem arrived compiled: have Bundler compile it from its source, with force_ruby_platform: true on " \
-        "its line in the Gemfile, on AlmaLinux 8 with its gcc-toolset compiler, such as gcc-toolset-14-gcc-c++, to lower that."
-      private_constant :LIBSTDCXX_PRECOMPILED_ADVICE
-
-      PRECOMPILED_ADVICE = "The gem arrived compiled, and a compiled file needs the glibc it was compiled with or a newer one: use a " \
-        "build of the gem for an older glibc if it has one, or have Bundler compile it from its source, with " \
-        "force_ruby_platform: true on its line in the Gemfile, on a Linux with an older glibc, such as AlmaLinux 8."
-      private_constant :PRECOMPILED_ADVICE
-
       # The problems of +gem+'s compiled +entries+ on +platform+, one per
       # file for its processor that needs a newer macOS than the
       # platform's oldest, as +readers+ (Fledge::Binary::Readers) read
@@ -60,67 +43,87 @@ module Fledge
       end
 
       # The warnings about +gem+'s compiled +entries+ on +platform+, one
-      # per file for its processor that needs a newer glibc than the
-      # platform's oldest, which the app then needs, and one per file that
-      # needs a newer libstdc++ than the oldest Linux the platform's apps
-      # run on has, which the app may not load there. A file whose bytes
+      # per file for its processor that needs a newer glibc than +floor+'s
+      # (Fledge::LinuxFloor), which the app then needs, and one per file that
+      # needs a newer libstdc++ than every Linux of that floor has, which
+      # the app may not load there; none for a platform without one, whose
+      # +floor+ is +nil+. A file whose bytes
       # an earlier one has is one file to the app (a build installs an
       # extension into the gem's require path, and RubyGems keeps a copy
       # in the extensions folder: Fledge::CompiledGem), so it warns once,
       # at the first path. For +precompiled+ files, which a gem's authors
       # compiled and Fledge did not, the warning says so and what lowers
       # the need: a build of the gem against an older glibc or libstdc++.
-      def self.warnings(gem, entries, platform, precompiled: false, readers: Binary::Readers.local(platform.os))
+      def self.warnings(gem, entries, platform, floor:, precompiled: false, readers: Binary::Readers.local(platform.os))
+        return [] unless floor
+
         entries = entries.uniq { |entry| (entry.type == :file) ? entry.content.to_s : entry.path }
-        glibc_warnings(gem, entries, platform, precompiled, readers) + libstdcxx_warnings(gem, entries, platform, precompiled, readers)
+        glibc_warnings(gem, entries, platform, floor, precompiled, readers) + libstdcxx_warnings(gem, entries, platform, floor, precompiled, readers)
       end
 
       # The glibc an app for +platform+ needs whose own files, beside its
       # runtime's, are +entries+: the newest any of their files for its
       # processor needs, as auditwheel reads a wheel's
       # (Binary#glibc_minimum), and at least +floor+, the runtime's
-      # (Platform#glibc_minimum), since the runtime's build holds its
+      # (Fledge::LinuxFloor#glibc), since the runtime's build holds its
       # files to that. +nil+ for a platform without glibc. Only +entries+
       # that are ELF files are read, so for an app with none this reads
       # nothing and needs no tool.
-      def self.glibc(entries, platform, floor: platform.glibc_minimum, readers: Binary::Readers.local(platform.os))
+      def self.glibc(entries, platform, floor:, readers: Binary::Readers.local(platform.os))
         return nil unless floor
 
         needed = needing(:elf, entries, platform, readers, &:glibc_minimum).map(&:last)
         [floor, *needed].max_by { |version| Gem::Version.new(version) }
       end
 
-      private_class_method def self.glibc_warnings(gem, entries, platform, precompiled, readers)
-        floor = platform.glibc_minimum
-        return [] unless floor
-
+      private_class_method def self.glibc_warnings(gem, entries, platform, floor, precompiled, readers)
+        advice = precompiled ? precompiled_advice(floor) : compiled_advice(floor)
         needing(:elf, entries, platform, readers, &:glibc_minimum).filter_map do |path, found|
-          next unless newer?(found, floor)
+          next unless newer?(found, floor.glibc)
 
           "#{gem}'s #{path} needs glibc #{found}, so the app for #{platform} runs only on Linux with glibc #{found} or newer, " \
-            "where Fledge's runtime runs on glibc #{floor} and later. " + (precompiled ? PRECOMPILED_ADVICE : COMPILED_ADVICE)
+            "where Fledge's runtime runs on glibc #{floor.glibc} and later. #{advice}"
         end
       end
 
       # One warning for each file whose GLIBCXX or CXXABI symbol versions
-      # are newer than the platform's libstdc++ floor, naming each family
+      # are newer than +floor+'s, naming each family
       # that is. Unlike glibc, no tool or app records what the app then
       # needs, so the warning says only what may fail.
-      private_class_method def self.libstdcxx_warnings(gem, entries, platform, precompiled, readers)
-        floors = platform.libstdcxx_minimum
-        return [] unless floors
-
-        newer = floors.map do |family, floor|
-          needing(:elf, entries, platform, readers) { |binary| binary.symbol_versions[family] }.select { |_, found| newer?(found, floor) }
+      private_class_method def self.libstdcxx_warnings(gem, entries, platform, floor, precompiled, readers)
+        allowed = floor.libstdcxx
+        newer = allowed.map do |family, version|
+          needing(:elf, entries, platform, readers) { |binary| binary.symbol_versions[family] }.select { |_, found| newer?(found, version) }
             .to_h { |path, found| [path, "#{family}_#{found}"] }
         end
         paths = newer.flat_map(&:keys).uniq
         paths.map do |path|
           needs = newer.filter_map { |found| found[path] }.join(" and ")
-          "#{gem}'s #{path} needs #{needs} of libstdc++, so the app for #{platform} may not start on a Linux with glibc #{platform.glibc_minimum}, " \
-            "the oldest Fledge's runtime runs on, where libstdc++ may have no newer than #{floors.map { |family, floor| "#{family}_#{floor}" }.join(' and ')}. " +
-            (precompiled ? LIBSTDCXX_PRECOMPILED_ADVICE : LIBSTDCXX_COMPILED_ADVICE)
+          "#{gem}'s #{path} needs #{needs} of libstdc++, so the app for #{platform} may not start on a Linux with glibc #{floor.glibc}, " \
+            "the oldest Fledge's runtime runs on, where libstdc++ may have no newer than #{allowed.map { |family, version| "#{family}_#{version}" }.join(' and ')}. " +
+            libstdcxx_advice(floor, precompiled)
         end
+      end
+
+      # What lowers the glibc a file Fledge compiled needs.
+      private_class_method def self.compiled_advice(floor)
+        "Fledge compiled it on this computer, and a compiled file needs the glibc it was compiled with or a newer one: " \
+          "build the app on a Linux with an older glibc, such as #{floor.distribution}, to lower that."
+      end
+
+      # What lowers the glibc a file its gem's authors compiled needs.
+      private_class_method def self.precompiled_advice(floor)
+        "The gem arrived compiled, and a compiled file needs the glibc it was compiled with or a newer one: use a " \
+          "build of the gem for an older glibc if it has one, or have Bundler compile it from its source, with " \
+          "force_ruby_platform: true on its line in the Gemfile, on a Linux with an older glibc, such as #{floor.distribution}."
+      end
+
+      # What lowers the libstdc++ a file needs.
+      private_class_method def self.libstdcxx_advice(floor, precompiled)
+        where = "on #{floor.distribution} with its #{floor.compiler}, to lower that."
+        return "Fledge compiled it on this computer: build the app #{where}" unless precompiled
+
+        "The gem arrived compiled: have Bundler compile it from its source, with force_ruby_platform: true on its line in the Gemfile, #{where}"
       end
 
       # Each of +entries+ of +format+ for the platform's processor, by

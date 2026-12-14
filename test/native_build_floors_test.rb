@@ -12,9 +12,10 @@ class NativeBuildFloorsTest < Minitest::Test
     Fledge::NativeBuild::Floors.problems("redcarpet 3.6.1", entries, Fledge::Platform.find(platform), readers: TestReaders.all)
   end
 
-  def warnings(platform, files, **)
+  def warnings(name, files, opt_in: false, **)
     entries = files.map { |path, content| Fledge::Entry.file(path, content) }
-    Fledge::NativeBuild::Floors.warnings("redcarpet 3.6.1", entries, Fledge::Platform.find(platform), readers: TestReaders.all, **)
+    platform = Fledge::Platform.find(name)
+    Fledge::NativeBuild::Floors.warnings("redcarpet 3.6.1", entries, platform, floor: platform.linux_floor(opt_in:), readers: TestReaders.all, **)
   end
 
   def test_a_mach_o_file_for_a_newer_macos_than_the_platforms_oldest_is_a_problem
@@ -147,7 +148,7 @@ class NativeBuildFloorsTest < Minitest::Test
     }
     glibc = lambda do |chosen, platform = "x86_64-linux", **options|
       entries = files.slice(*chosen).map { |path, content| Fledge::Entry.file(path, content) }
-      Fledge::NativeBuild::Floors.glibc(entries, Fledge::Platform.find(platform), readers: TestReaders.all, **options)
+      Fledge::NativeBuild::Floors.glibc(entries, Fledge::Platform.find(platform), floor: "2.28", readers: TestReaders.all, **options)
     end
 
     assert_equal "2.41", glibc.call(files.keys)
@@ -156,7 +157,8 @@ class NativeBuildFloorsTest < Minitest::Test
     assert_equal "2.41", glibc.call(%w[lib/other.so], "aarch64-linux")
     assert_equal "2.39", glibc.call(%w[lib/newer.so], floor: "2.39")
     nothing = Fledge::Binary::Readers.new(commands: {}, install: "no tool")
-    assert_equal "2.28", Fledge::NativeBuild::Floors.glibc([Fledge::Entry.file("main.rb", "puts 1\n")], Fledge::Platform.find("x86_64-linux"), readers: nothing)
+    assert_equal "2.28", Fledge::NativeBuild::Floors.glibc([Fledge::Entry.file("main.rb", "puts 1\n")], Fledge::Platform.find("x86_64-linux"), floor: "2.28", readers: nothing)
+    assert_nil Fledge::NativeBuild::Floors.glibc([], Fledge::Platform.find("arm64-darwin"), floor: nil, readers: nothing)
   end
 
   def test_a_platform_without_that_floor_judges_no_file_by_it

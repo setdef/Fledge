@@ -155,6 +155,25 @@ module Fledge
       self.class.new(env: @env, releases: @releases, log: @log, sums: @sums, waits: @waits, opt_in:)
     end
 
+    # The oldest Linux that apps run on when they are built on the runtime
+    # this finds for +platform+ (Fledge::Platform#linux_floor): +nil+ for
+    # a platform that is not Linux.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Runtimes.new(opt_in: true).linux_floor(Fledge::Platform.find("aarch64-linux")).glibc # => "2.28"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def linux_floor(platform)
+      platform.linux_floor(opt_in: @opt_in)
+    end
+
     # The path of the runtime archive for +platform+, downloading it
     # into the cache first if it is not there. Raises Fledge::Error when
     # it cannot be found, downloaded, or checked.

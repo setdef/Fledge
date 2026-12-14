@@ -52,12 +52,11 @@ module Fledge
   class Linkage
     # By system (Fledge::Platform#libraries), the patterns of the
     # libraries it provides, which an app need not ship. On Linux, the
-    # libraries PEP 600 lets a manylinux_2_28 wheel assume of every
-    # distribution with glibc 2.28, Fledge's floor (Platform::GLIBC_MINIMUM):
-    # auditwheel 6.4.2's <tt>manylinux-policy.json</tt>,
-    # <tt>lib_whitelist</tt> for manylinux_2_28 (the same as for every
-    # later policy there), and glibc's dynamic
-    # loader. On Windows, the API sets, which Windows resolves itself, and
+    # libraries PEP 600 lets a manylinux wheel assume of every
+    # distribution with its glibc: <tt>lib_whitelist</tt> in auditwheel
+    # 6.4.2's <tt>manylinux-policy.json</tt>, which is the same for
+    # manylinux_2_28 and every later policy, and so for every floor of
+    # Fledge's (Fledge::LinuxFloor), and glibc's dynamic loader. On Windows, the API sets, which Windows resolves itself, and
     # <tt>combase.dll</tt>, of every Windows from 8 on, as delvewheel
     # 1.13.2, which repairs Python's Windows wheels as auditwheel repairs
     # Linux's, ignores them (<tt>ignore_regexes</tt> in its

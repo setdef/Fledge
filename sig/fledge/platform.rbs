@@ -2,8 +2,7 @@ module Fledge
   class Platform < Data
     NAMES: Array[String]
     MACOS_MINIMUM: String
-    GLIBC_MINIMUM: String
-    LIBSTDCXX_MINIMUM: Hash[String, String]
+    LINUX_FLOORS: Hash[String, Hash[Symbol, LinuxFloor]]
     OPT_IN_SYSTEMS: Array[String]
 
     attr_reader name: String
@@ -31,9 +30,7 @@ module Fledge
 
     def libraries: () -> String
 
-    def glibc_minimum: () -> String?
-
-    def libstdcxx_minimum: () -> Hash[String, String]?
+    def linux_floor: (opt_in: bool) -> LinuxFloor?
 
     def lockfile_names: () -> Array[String]
 

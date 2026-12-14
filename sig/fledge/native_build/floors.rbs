@@ -3,21 +3,19 @@ module Fledge
     module Floors
       def self.problems: (locked_gem gem, Array[Entry] entries, Platform platform, ?readers: Binary::Readers) -> Array[String]
 
-      COMPILED_ADVICE: String
+      def self.warnings: (locked_gem gem, Array[Entry] entries, Platform platform, floor: LinuxFloor?, ?precompiled: bool, ?readers: Binary::Readers) -> Array[String]
 
-      LIBSTDCXX_COMPILED_ADVICE: String
+      def self.glibc: (Array[Entry] entries, Platform platform, floor: String?, ?readers: Binary::Readers) -> String?
 
-      LIBSTDCXX_PRECOMPILED_ADVICE: String
+      private def self.glibc_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, bool precompiled, Binary::Readers readers) -> Array[String]
 
-      PRECOMPILED_ADVICE: String
+      private def self.libstdcxx_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, LinuxFloor floor, bool precompiled, Binary::Readers readers) -> Array[String]
 
-      def self.warnings: (locked_gem gem, Array[Entry] entries, Platform platform, ?precompiled: bool, ?readers: Binary::Readers) -> Array[String]
+      private def self.compiled_advice: (LinuxFloor floor) -> String
 
-      def self.glibc: (Array[Entry] entries, Platform platform, ?floor: String?, ?readers: Binary::Readers) -> String?
+      private def self.precompiled_advice: (LinuxFloor floor) -> String
 
-      private def self.glibc_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, bool precompiled, Binary::Readers readers) -> Array[String]
-
-      private def self.libstdcxx_warnings: (locked_gem gem, Array[Entry] entries, Platform platform, bool precompiled, Binary::Readers readers) -> Array[String]
+      private def self.libstdcxx_advice: (LinuxFloor floor, bool precompiled) -> String
 
       private def self.needing: (Symbol format, Array[Entry] entries, Platform platform, Binary::Readers readers) { (Binary) -> String? } -> Array[[String, String]]
 

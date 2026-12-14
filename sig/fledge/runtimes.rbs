@@ -26,6 +26,8 @@ module Fledge
 
     def with: (opt_in: bool) -> Runtimes
 
+    def linux_floor: (Platform platform) -> LinuxFloor?
+
     def archive: (target platform) -> String
 
     def at_hand: (Platform platform) -> String?

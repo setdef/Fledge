@@ -128,7 +128,7 @@ module Fledge
       @system_typelibs = config[/^system_typelibs = (.+)$/, 1].to_s.split
       @visual_c_runtime = config[/^visual_c_runtime = (.+)$/, 1].to_s.split
       @glibc = config[GLIBC, 1]
-      if platform.glibc_minimum && @glibc.nil?
+      if platform.os == "linux" && @glibc.nil?
         raise Error, "--from #{given} was built by an earlier Fledge, which did not record the glibc its compiled files need. " \
           "Build from an app this Fledge built."
       end

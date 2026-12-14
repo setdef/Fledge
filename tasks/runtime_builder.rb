@@ -71,6 +71,8 @@ require_relative "../lib/fledge/version"
 # must be built, either way saying why, so that the script starts Alpine
 # only for a build.
 # Alpine is not a platform of Fledge's, so PLATFORM is named, not read from the computer.
+# ruby tasks/runtime_builder.rb glibc-image PLATFORM [optin] prints the image
+# that script builds the glibc Linux runtime in (#glibc_image).
 class RuntimeBuilder
   ROOT = File.expand_path("..", __dir__)
 
@@ -141,6 +143,21 @@ class RuntimeBuilder
   def outfit_pin
     sources.dig("outfit", "platforms", platform.name, @opt_in ? "optin" : "default") or
       raise "runtime/sources.yml's outfit pin has no #{@opt_in ? 'optin' : 'default'} ruby for #{platform}"
+  end
+
+  # The oldest Linux that apps on this runtime run on
+  # (Fledge::LinuxFloor), for a Linux platform's runtime.
+  def linux_floor
+    platform.linux_floor(opt_in: @opt_in)
+  end
+
+  # The image a glibc Linux runtime builds in: the manylinux image, in
+  # runtime/sources.yml, of its floor's glibc for its processor, so that
+  # what the build compiles needs no newer glibc than the floor, and
+  # contains that glibc's start code.
+  def glibc_image
+    sources.dig("manylinux", "images", linux_floor.glibc, platform.name) or
+      raise "runtime/sources.yml's manylinux pin has no image of glibc #{linux_floor.glibc} for #{platform}"
   end
 
   # The names of the platforms whose computers can build this runtime
@@ -485,6 +502,12 @@ if $PROGRAM_NAME == __FILE__
     _, name, folder = ARGV
     abort "usage: ruby tasks/runtime_builder.rb name PLATFORM FOLDER" unless folder
     RuntimeBuilder.released(name).flat_map { |builder| builder.name_assets(folder) }.each { |file| puts "Named #{file}" }
+    exit
+  end
+  if ARGV.first == "glibc-image"
+    _, name, kind = ARGV
+    abort "usage: ruby tasks/runtime_builder.rb glibc-image PLATFORM [optin]" unless name
+    puts RuntimeBuilder.new(platform: RuntimeBuilder.platform(name), opt_in: RuntimeBuilder.opt_in?(kind)).glibc_image
     exit
   end
   if ARGV.first == "appimage-runtime-check"

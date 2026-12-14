@@ -265,7 +265,7 @@ module Fledge
       return @glibc if defined?(@glibc)
 
       from = @from
-      floor = from ? from.glibc : @platform.glibc_minimum
+      floor = from ? from.glibc : @platform.linux_floor(opt_in: @app.config.opt_in_runtime?(@platform))&.glibc
       @glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : @files)], @platform, floor:)
     end
 

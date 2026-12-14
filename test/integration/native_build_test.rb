@@ -199,13 +199,16 @@ class NativeBuildTest < Minitest::Test
     end
   end
 
+  # The floor of the runtime these apps are built on.
+  def floor = @platform.linux_floor(opt_in: false)
+
   # A gem compiled on a Linux whose glibc is newer than the runtime's
   # floor needs that glibc where it calls a function glibc added since,
   # here arc4random, which glibc 2.36 added. The app runs where that
   # glibc is, so the build ships it, and says plainly what the app now
   # needs and how to lower it.
   def test_a_gem_compiled_against_a_newer_glibc_than_the_floor_ships_and_the_build_says_what_the_app_needs
-    skip "the glibc floor is Linux's with glibc" unless @platform.glibc_minimum
+    skip "the glibc floor is Linux's with glibc" unless @platform.os == "linux"
     host = Etc.confstr(Etc::CS_GNU_LIBC_VERSION).to_s[/\d+(?:\.\d+)+/].to_s
     skip "this computer's glibc, #{host}, has no arc4random, which glibc 2.36 added" if Gem::Version.new(host) < Gem::Version.new("2.36")
     source = SOURCE.sub("#include <ruby.h>\n", "#include <ruby.h>\n#include <stdlib.h>\n")
@@ -225,7 +228,7 @@ class NativeBuildTest < Minitest::Test
     needs = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("linux")).fetch(compiled).glibc_minimum.to_s
     assert_operator Gem::Version.new(needs), :>=, Gem::Version.new("2.36"), "the premise: the compiled file needs a glibc newer than the floor"
     assert_includes err, "fledge build: warning: greeter 1.0.0's lib/greeter/greeter.so needs glibc #{needs}, so the app for " \
-      "#{@platform} runs only on Linux with glibc #{needs} or newer, where Fledge's runtime runs on glibc #{@platform.glibc_minimum} and later."
+      "#{@platform} runs only on Linux with glibc #{needs} or newer, where Fledge's runtime runs on glibc #{floor.glibc} and later."
     assert_includes err, "build the app on a Linux with an older glibc, such as AlmaLinux 8, to lower that."
   end
 
@@ -234,7 +237,7 @@ class NativeBuildTest < Minitest::Test
   # added (GLIBCXX_3.4.29), needs nothing newer of glibc than the floor:
   # the only warning is the libstdc++ one, naming the version.
   def test_a_gem_compiled_against_a_newer_libstdcxx_than_the_floor_ships_and_the_build_says_what_the_file_needs
-    skip "the libstdc++ floor is Linux's with glibc" unless @platform.libstdcxx_minimum
+    skip "the libstdc++ floor is Linux's with glibc" unless @platform.os == "linux"
     version, = Open3.capture2e("c++", "-dumpversion")
     skip "this computer's GCC, #{version.strip}, has no std::to_chars for a double, which GCC 11 added" if version.to_i < 11
     source = <<~CPP
@@ -272,9 +275,9 @@ class NativeBuildTest < Minitest::Test
     assert_equal "0.30000000000000004\n", out
     compiled = Dir.glob(File.join(gem_dir(folder), "gems/shorty-1.0.0/lib/shorty/shorty.so")).first.to_s
     versions = Fledge::Binary.read([compiled], readers: Fledge::Binary::Readers.local("linux")).fetch(compiled).symbol_versions
-    assert_operator Gem::Version.new(versions.fetch("GLIBCXX")), :>, Gem::Version.new(@platform.libstdcxx_minimum.fetch("GLIBCXX")), "the premise"
+    assert_operator Gem::Version.new(versions.fetch("GLIBCXX")), :>, Gem::Version.new(floor.libstdcxx.fetch("GLIBCXX")), "the premise"
     assert_includes err, "fledge build: warning: shorty 1.0.0's lib/shorty/shorty.so needs GLIBCXX_#{versions.fetch('GLIBCXX')} of libstdc++, so the app " \
-      "for #{@platform} may not start on a Linux with glibc #{@platform.glibc_minimum}"
+      "for #{@platform} may not start on a Linux with glibc #{floor.glibc}"
     refute_includes err, "needs glibc"
   end
 

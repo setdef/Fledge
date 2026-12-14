@@ -110,8 +110,7 @@ module Fledge
     # [signing] The signer that signs the installer (Fledge::Signing.for),
     #           or +nil+.
     # [glibc] The glibc the app needs (Assembly#glibc), which a
-    #         <tt>.deb</tt> depends on, or +nil+ for the platform's
-    #         floor.
+    #         <tt>.deb</tt> depends on, or +nil+ for another installer.
     #
     # === Example
     #
@@ -131,7 +130,7 @@ module Fledge
       case format
       when "dmg" then Dmg.write(File.join(folder, "#{identity.name}.app"), name: identity.name, to:, signing: (signing if signing.is_a?(MacSigning)))
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:)
-      when "deb" then deb(app, folder:, platform:, to:, glibc: glibc || platform.glibc_minimum.to_s)
+      when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s)
       when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing)).write
       else Nsis.new(identity:, folder:, platform:, to:, signing: windows_signer(signing), license: license(app)).write(tools)
       end

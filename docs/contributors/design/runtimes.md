@@ -70,7 +70,7 @@ The record can't see what Alpine installs beyond the pins, since that is known o
 
 ## Running the images
 
-`.github/scripts/glibc-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and manylinux_2_28's, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
+`.github/scripts/glibc-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and the manylinux image of the runtime's floor, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
 
 1. **`docker`,** as CI's runners have it. Docker's root is the computer's root, so each container ends by giving what it wrote in the checkout and the download cache to the account that ran the script (`FLEDGE_OWNER`, `.github/scripts/hand-back.sh`).
 2. **Rootless `podman`.** Its root is that account, so what a container's root wrote is the account's already, and `FLEDGE_OWNER` would give it away to another user's ID. A file that another user of the container wrote, such as apt's `_apt`, is a subordinate ID's on the computer, which the account can neither write nor remove, so `hand-back.sh` gives it to the container's root. A `docker` command that is rootless Podman's (podman-docker) is run the same way. Podman stops on an image named without a registry unless the computer lists registries, so the script gives Alpine's image its registry.
@@ -99,7 +99,7 @@ A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's 
 ## Traps
 
 - **A runtime builds only on the platform it is for,** except Android's, and a Windows runtime, which builds on any computer llvm-mingw has a release for that also has zstd or 7-Zip's `7zz`, since its build runs nothing of Windows'. CI builds each Windows runtime on its own Windows leg all the same, where the tests of its apps run.
-- **A runtime's glibc floor is 2.28.** The Linux build names any of the runtime's files that needs a newer glibc, since every app built on that runtime would inherit the need.
+- **A Linux runtime's glibc floor is a fact of the platform and of which runtime it is,** default or opt-in. `Platform::LINUX_FLOORS` is the one list. The build runs in the manylinux image of that glibc (`RuntimeBuilder#glibc_image`), because a program contains the start code of the glibc it was linked against, and it fails, naming the files, when a file of the runtime needs a newer glibc, since every app built on that runtime would inherit the need.
 - **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `FLEDGE_COMMIT` (`LicenseAudit.commit`).
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
 

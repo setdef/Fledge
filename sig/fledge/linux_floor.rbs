@@ -1,0 +1,12 @@
+module Fledge
+  class LinuxFloor < Data
+    MANYLINUX_2_28: LinuxFloor
+
+    attr_reader glibc: String
+    attr_reader libstdcxx: Hash[String, String]
+    attr_reader distribution: String
+    attr_reader compiler: String
+
+    def self.new: (glibc: String, libstdcxx: Hash[String, String], distribution: String, compiler: String) -> instance
+  end
+end

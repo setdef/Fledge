@@ -57,7 +57,7 @@ module DebHelpers
     added = files.map { |name, content| Fledge::Entry.file("#{gem}/#{name}", content) }
     added.each { |entry| entry.write_into(folder) }
     added << Fledge::Entry.file("#{gem}/wrapper.so", File.binread(extension)) if extension
-    glibc ||= Fledge::NativeBuild::Floors.glibc(added, platform).to_s
+    glibc ||= Fledge::NativeBuild::Floors.glibc(added, platform, floor: platform.linux_floor(opt_in: false).glibc)
     Fledge::Deb.write(identity:, folder:, platform:, to: File.join(dir, "My App-#{platform.name}.deb"), glibc:, system_libraries:, system_typelibs:, deb_depends:)
   end
 

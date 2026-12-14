@@ -187,6 +187,7 @@ module Fledge
     # [env] The environment to start from (default: +ENV+).
     def initialize(platform:, runtimes:, work:, log:, env: ENV)
       @platform = platform
+      @floor = runtimes.linux_floor(platform)
       @work = File.join(work, "native-#{platform}")
       @runtime_ruby = RuntimeRuby.new(platform:, runtimes:, work: @work, log:, env:)
     end
@@ -330,7 +331,7 @@ module Fledge
       CompiledGem.new(
         package:, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args,
         build_info: File.file?(build_info) ? File.read(build_info) : nil,
-        problems: Floors.problems(gem, loaded, platform), warnings: Floors.warnings(gem, loaded, platform) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded),
+        problems: Floors.problems(gem, loaded, platform), warnings: Floors.warnings(gem, loaded, platform, floor: @floor) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded),
       )
     end
 

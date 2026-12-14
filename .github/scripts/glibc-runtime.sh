@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
-# Builds a glibc Linux runtime (ruby tasks/runtime_builder.rb) in
-# manylinux_2_28, whose glibc 2.28 is the runtime's floor, so that
-# what the builder compiles there (the launcher and bin/ruby) needs no
-# newer glibc than that.
+# Builds a glibc Linux runtime (ruby tasks/runtime_builder.rb) in the
+# manylinux image whose glibc is the runtime's floor
+# (Fledge::Platform::LINUX_FLOORS), so that what the builder compiles
+# there (the launcher and bin/ruby) needs no newer glibc than that, and
+# contains that glibc's start code.
 #
 #   .github/scripts/glibc-runtime.sh PLATFORM [optin]
 #
@@ -34,7 +35,7 @@
 # for the runtime KIND names, default or optin. It is for this image
 # only.
 #
-# The image is PyPA's, pinned by digest in runtime/sources.yml
+# The images are PyPA's, pinned by digest in runtime/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
 # gcc-toolset, binutils, make, xz, and patchelf, which is everything
 # the builder runs. manylinux2014, whose
@@ -159,7 +160,7 @@ on_host() {
     *) echo "glibc-runtime.sh: $archive is not in $cache" >&2; exit 1 ;;
   esac
   local image
-  image=$(pin manylinux images "$platform")
+  image=$(ruby tasks/runtime_builder.rb glibc-image "${runtime[@]}")
   container_runner
   appimage_runtime "$root" "$cache"
   set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}"

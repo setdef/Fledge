@@ -34,6 +34,7 @@ class RuntimeBuilder
       ],
       "Fledge's library code" => %w[
         lib/fledge/platform.rb
+        lib/fledge/linux_floor.rb
         lib/fledge/runtimes.rb
         lib/fledge/download.rb
         lib/fledge/archive.rb

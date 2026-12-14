@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-14
+
 ### Changed
 
 - **Breaking:** an app built for iOS contains the ruby that [Outfit](https://github.com/outfit-rb) builds from Ruby's master at 8e92f5f0cb, of 2026-12-12, and publishes, in place of Fledge's build of Ruby 4.1.0-preview2. The app's `RUBY_DESCRIPTION` says `4.1.0dev`, and RubyGems and Bundler read its version as `4.1.0.dev`, which they order below `4.1.0.preview2`, so a gem that requires Ruby 4.1.0-preview2 or newer doesn't install there. Its CA certificates are the Common CA Database's, under CDLA-Permissive-2.0, in place of curl's extract of Mozilla's, under MPL-2.0. Ruby's library is Outfit's `OutfittedRuby.framework`, in `OutfittedRuby.xcframework`, and `FledgeRuby.framework` in `FledgeRuby.xcframework` is Fledge's own, linked against it, which holds the embedding API and exports only that, so a host that calls `fledge_ruby_run_app` through `@import FledgeRuby` keeps working. `FledgeRuby.framework` no longer holds Ruby's headers: a host that includes `ruby.h` through it must include `<OutfittedRuby/ruby.h>` instead, and `fledge ios project` refuses a host's `project.yml` that lists `FledgeRuby.xcframework` among a target's dependencies without `OutfittedRuby.xcframework`, so add it beside it with `embed: true`. The frameworks of Ruby's own extensions are named `outfittedrubyext.FEATURE.EXT` in place of `fledgerubyext.FEATURE.EXT`. Ruby asks each extension for its `ruby_abi_version`, as a development build of Ruby does on a desktop, so an extension that defines none, such as a Rust extension written without it, no longer loads: define it as `test/fixtures/rust_lengths` does. Outfit's notices and SBOM for the ruby are in the app's `notices/outfit/`, and its `notices/NOTICES.txt` lists what Fledge adds to the ruby.
@@ -795,7 +797,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/setdef/Fledge/releases/tag/v0.26.0
 [0.25.0]: https://github.com/setdef/Fledge/releases/tag/v0.25.0
 [0.24.0]: https://github.com/setdef/Fledge/releases/tag/v0.24.0
 [0.23.0]: https://github.com/setdef/Fledge/releases/tag/v0.23.0

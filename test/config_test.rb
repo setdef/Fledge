@@ -56,18 +56,16 @@ class ConfigTest < Minitest::Test
       publisher "Example, Inc."
       copyright "© 2026 Example, Inc."
     KDL
-    assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10",
-      icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
+    assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10", build: nil,
+      icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, windows: nil,
       file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
   end
 
-  # A macOS build number, held for CFBundleVersion.
-  def test_reads_a_macos_build_number
-    assert_equal "1.2.417", load(%(macos {\n    build "1.2.417"\n}\n)).macos&.build
-    assert_nil load("macos {\n}\n").macos&.build
-    assert_nil load("name A\n").macos
+  # The build number, which every system with one reads.
+  def test_reads_a_build_number
+    assert_equal ["1.2.417", "417", nil], [%(build "1.2.417"\n), %(build "417"\n), "name A\n"].map { |text| load(text).build }
   end
 
   # The libraries from the developer's computer that a macOS app ships,
@@ -188,7 +186,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, macos, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
+    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl:1: this is not KDL 2: .* at column 6\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -223,13 +221,13 @@ class ConfigTest < Minitest::Test
       "license-file \"../LICENSE\"\n" => %r{\Afledge\.kdl: license-file must name a file in the project, with / between folders, such as license-file "LICENSE\.txt", not "\.\./LICENSE"\z},
       "linux {\n    deb-changelog \"/CHANGELOG\"\n}\n" => %r{\Afledge\.kdl: linux: deb-changelog must name a file in the project, with / between folders, such as deb-changelog "CHANGELOG\.md", not "/CHANGELOG"\z},
       "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
-      "macos \"42\"\n" => /\Afledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ build "42" \}\z/,
-      "macos x=1\n" => /\Afledge\.kdl: macos takes no property x=\z/,
-      "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl: macos: bulid is not a node macos takes; it takes build\z/,
-      "macos {\n}\nmacos {\n}\n" => /\Afledge\.kdl: macos is given twice, and takes one value\z/,
-      "macos {\n    build 42\n}\n" => /\Afledge\.kdl: macos: build takes a string; quote it, as in build "42"\z/,
-      "macos {\n    build \"1.2.3.4\"\n}\n" => /\Afledge\.kdl: macos: build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, .* not "1\.2\.3\.4"\z/,
-      "macos {\n    build \"1.0b2\"\n}\n" => /: build must be one to three whole numbers between periods/,
+      "build 42\n" => /\Afledge\.kdl: build takes a string; quote it, as in build "42"\z/,
+      "build \"1.2.3.4\"\n" => /\Afledge\.kdl: build must be one to three whole numbers between periods, such as "417" or "1\.2\.417", not "1\.2\.3\.4"\z/,
+      "build \"1.0b2\"\n" => /: build must be one to three whole numbers between periods/,
+      "build \"42\"\nbuild \"43\"\n" => /\Afledge\.kdl: build is given twice, and takes one value\z/,
+      "macos {\n    build \"1.2.417\"\n}\n" => /\Afledge\.kdl: macos was replaced by build, .* Write build "1\.2\.417" at the top level of the file, and delete the macos node\z/,
+      "macos {\n    build 42\n}\n" => /\Afledge\.kdl: macos was replaced by build, .* Write build "417" at the top level/,
+      "macos {\n}\n" => /\Afledge\.kdl: macos was replaced by build, .* Delete the macos node\. To set the app's build number, write build "417" at the top level of the file\z/,
       "homepage example.com\n" => %r{\Afledge\.kdl: homepage must be an http or https URL with no spaces, such as "https://example\.com/cool-app", not "example\.com"\z},
       "homepage \"https://example.com/a b\"\n" => /: homepage must be an http or https URL/,
       "kind windowed\ninstallers 3\n" => /\Afledge\.kdl: installers takes strings, such as installers dmg nsis appimage deb, not 3\z/,
@@ -304,8 +302,8 @@ class ConfigTest < Minitest::Test
   def test_a_programs_configuration_is_the_projects_with_its_own_identity
     config = load(%(version "2.0"\npublisher Me\nprogram "w.rb" name=W kind=windowed identifier="com.example.W" icon=art\n))
 
-    assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", icon: "art",
-      publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
+    assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", build: nil, icon: "art",
+      publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, windows: nil,
       file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil), config.for_program(config.programs.to_a.first)
   end
 

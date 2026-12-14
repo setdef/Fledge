@@ -279,6 +279,15 @@
 #                          old one.
 #                        version: such as "1.2.3", quoted (default: the
 #                          gemspec's, or 0.0.0)
+#                        build: the build number a store or an updater
+#                          compares, one to three whole numbers between
+#                          periods, quoted, such as "1.2.417": a windowed
+#                          Mac app's CFBundleVersion, where the
+#                          version's numbers stay its
+#                          CFBundleShortVersionString (default: the
+#                          version's first three numbers). Other builds
+#                          ignore it. A macos node fails the build, and
+#                          the message gives the build line to write.
 #                        icon: the icon's files without their
 #                          extension, as Briefcase names them, such
 #                          as "icons/app": icons/app.icns on macOS,
@@ -365,13 +374,6 @@
 #                          installs as /usr/share/doc/PACKAGE/
 #                          changelog.gz, compressed with gzip -n -9.
 #                          Other builds ignore it.
-#                        macos: in braces, build, the build number
-#                          a windowed app's Info.plist gives as
-#                          CFBundleVersion, which the App Store and
-#                          updaters compare: one to three whole numbers
-#                          between periods, quoted, such as "42"
-#                          (default: the version's first three
-#                          numbers). Other builds ignore it.
 #                        windows: in braces, msix, the MSIX package's
 #                          identity: publisher=, a distinguished name
 #                          such as "CN=Example": Partner Center's

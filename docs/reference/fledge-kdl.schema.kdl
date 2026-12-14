@@ -52,6 +52,17 @@ document {
             pattern #"^[0-9]+(\.[0-9a-zA-Z]+)*(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?[\t\n\v\f\r ]*$"#
         }
     }
+    node build description="The build number a store or an updater compares, such as CFBundleVersion" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"^[0-9]+(\.[0-9]+){0,2}$"#
+        }
+    }
     node kind description="Whether the program runs in a terminal or opens windows" {
         max 1
         tag { pattern "(?!)"; }
@@ -236,23 +247,6 @@ document {
                     type string
                     tag { pattern "(?!)"; }
                     pattern #"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$"#
-                }
-            }
-        }
-    }
-    node macos description="What a build for macOS writes in place of what it derives" {
-        max 1
-        tag { pattern "(?!)"; }
-        children {
-            node build description="The build number, CFBundleVersion" {
-                max 1
-                tag { pattern "(?!)"; }
-                value {
-                    min 1
-                    max 1
-                    type string
-                    tag { pattern "(?!)"; }
-                    pattern #"^[0-9]+(\.[0-9]+){0,2}$"#
                 }
             }
         }

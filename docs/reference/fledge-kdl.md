@@ -1,6 +1,6 @@
 # fledge.kdl
 
-`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
+`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, build number, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
 
 This page is the complete list of nodes. For a walk through the common ones, see the [tutorial](../tutorial.md) and [Make a windowed app](../how-to/windowed-app.md).
 
@@ -21,6 +21,7 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 | - | - | - | - |
 | `name` | text | the gemspec's name, or the project folder's name, camelized (`cool-app` becomes `CoolApp`) | the program's file name, the app folder's name, and what every system shows |
 | `version` | a quoted version that begins with a number, such as `"1.2.3"` | the gemspec's version, or `"0.0.0"` | every system's version fields (see [How each system reads the version](#how-each-system-reads-the-version)) |
+| `build` | one to three whole numbers between periods, quoted, such as `"417"` or `"1.2.417"` | the version's first three numbers | the build number a store or an updater compares, to tell one build of a version from the next (see [How each system reads the build](#how-each-system-reads-the-build)) |
 | `kind` | `console` or `windowed` | `console` | whether the program runs in a terminal or opens windows |
 | `identifier` | reverse-DNS, such as `"com.example.CoolApp"` | none | the name each system identifies the app by; a windowed app and a phone's app need one |
 | `icon` | the icon files' path without an extension, from the project's root, such as `"icons/app"` | none, so each system shows its default icon | see [Icon files](#icon-files) |
@@ -39,6 +40,7 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 ```kdl
 name "Cool App"
 version "1.2.3"
+build "1.2.417"
 kind windowed
 identifier "com.example.CoolApp"
 icon "icons/app"
@@ -58,6 +60,7 @@ license-file "LICENSE.txt"
 
 - **`name`**, and a program's `name=`, may hold spaces. fledge refuses an empty name, a name with `/ \ : * ? " < > |` or a control character, and one that ends in a period or a space. It refuses the device names Windows reserves, in any case and with or without an extension: `con`, `prn`, `aux`, `nul`, and `com` or `lpt` followed by one digit, `com0` to `com9` and `lpt0` to `lpt9`, so `COM0.txt` fails too. On macOS and Linux, where a program's file has no extension, it also refuses `app`, `fledge.cfg`, and, with `build-tools`, `tools`, in any case, since the app folder holds files of those names. On every system it refuses a name that matches a file of the runtime's.
 - **`version`** must be a version RubyGems reads, beginning with a number: `"1.2"`, `"1.2.3"`, and `"2.0.0-beta.1"` all are. Write it in quotes: a KDL parser reads `1.10` as the number 1.1, and fledge refuses a number.
+- **`build`** is one to three whole numbers between periods, as Apple's `CFBundleVersion` is. Write it in quotes, as `version`: a KDL parser reads `1.10` as the number 1.1, and fledge refuses a number. fledge refuses the older `macos { build }` and the `macos` node with it, and gives the `build` line to write.
 - **`identifier`** is two or more parts between dots, each of letters, digits, and hyphens, at most 128 characters in all. Use a domain you control, reversed. Android takes stricter identifiers: see [android](#android).
 - **`description`** is one line; put the rest in `long-description`.
 - **`license-file`** is a file in the project, with `/` between folders. It may not leave the project (`..`) or name a folder.
@@ -71,7 +74,7 @@ Each system takes the numbers it can hold from `version`, so one `version` serve
 
 | System | Reads `"2.10.3-beta.1"` as |
 | - | - |
-| macOS | `2.10.3` (`CFBundleShortVersionString`, and `CFBundleVersion` unless `macos` gives a `build`) |
+| macOS | `2.10.3` (`CFBundleShortVersionString`, and `CFBundleVersion` unless [`build`](#how-each-system-reads-the-build) is given) |
 | Windows | `2.10.3.0` (each part at most 65535) |
 | MSIX | `2.10.3.0` |
 | `.deb` | `2.10.3~beta.1`, so a prerelease sorts before its release |
@@ -79,6 +82,15 @@ Each system takes the numbers it can hold from `version`, so one `version` serve
 | iOS | `2.10.3` |
 
 For Android's `versionCode`, the minor and the patch may be at most 999, and the code at most 2,100,000,000; fledge refuses a version that does not fit.
+
+### How each system reads the build
+
+`build` is the number a store or an updater compares to tell one build of a version from the next, so that you can upload a version a second time without changing what a person sees as `version`. Without it, each system makes its number from `version`.
+
+| System | What `build` is |
+| - | - |
+| macOS | the bundle's `CFBundleVersion`. `CFBundleShortVersionString` stays `version`'s numbers. |
+| iOS, Android, Windows, Linux | ignored |
 
 ### Icon files
 
@@ -176,7 +188,7 @@ program "bin/cool" name="cool"
 | `identifier=` | as [identifier](#identity) | none; a windowed program needs one |
 | `icon=` | as [icon](#icon-files) | none |
 
-- With `program` nodes, `kind`, `identifier`, and `icon` are set on each program, and fledge refuses them at the top level. `name`, `version`, `publisher`, `copyright`, `installers`, and the rest stay the project's.
+- With `program` nodes, `kind`, `identifier`, and `icon` are set on each program, and fledge refuses them at the top level. `name`, `version`, `build`, `publisher`, `copyright`, `installers`, and the rest stay the project's.
 - At most one program is windowed. Build another windowed app as a separate project.
 - No two programs may share a name or an identifier, ignoring case.
 - The windowed program, or else the first one listed, is the app's main program: the one its installers install, and on macOS the one whose bundle holds the others.
@@ -230,26 +242,6 @@ What each system does with them:
 | Linux | The desktop entry lists the MIME types, and `inode/directory` for folders. For a `defines-type=#true` entry, the app carries the type's definition, which `dpkg` installs from the `.deb` where shared-mime-info finds it, so a desktop recognizes such a file by its name. |
 
 The program gets the paths of the files and folders it is opened with, or that a person drops on it, in `ARGV`, on every system. On macOS, the launcher takes them from the Apple event Launch Services starts the app with, and waits up to 15 seconds for it.
-
-## macos
-
-What a build for macOS writes in place of what it derives. Other builds ignore it. The libraries a Mac app ships from the computer that builds it are listed by [`libraries`](#libraries) in `accept-additional-license-obligations`.
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```kdl
-macos {
-    build "417"
-}
-```
-<!-- SPDX-SnippetEnd -->
-
-| Node | Value | Default |
-| - | - | - |
-| `build` | the build number, `CFBundleVersion`, which the App Store and updaters compare: one to three whole numbers between periods, quoted, such as `"417"` or `"1.2.417"` | the version's first three numbers |
 
 ## linux
 

@@ -1,0 +1,16 @@
+module Fledge
+  class Config
+    module Build
+      NODE: String
+      EXAMPLE: String
+      PATTERN: Regexp
+      REPLACED: String
+
+      def self.from: (Config::Nodes nodes) -> String?
+
+      def self.refuse_replaced: (Config::Nodes nodes) -> void
+
+      private def self.instead: (Config::Node node, String line) -> String
+    end
+  end
+end

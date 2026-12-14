@@ -35,8 +35,7 @@ class IdentityTest < Minitest::Test
   # The build number the app's macOS build writes in place of one made
   # from its version.
   def test_the_build_number_is_the_projects_when_it_gives_one
-    macos = Fledge::Config::Macos.new(build: "1.2.417")
-    assert_equal ["1.2.417", nil], [config(macos:), config].map { |each| Fledge::Identity.from(config: each, gemspec: nil, name: "Hello", root: "/x").build }
+    assert_equal ["1.2.417", nil], [config(build: "1.2.417"), config].map { |each| Fledge::Identity.from(config: each, gemspec: nil, name: "Hello", root: "/x").build }
   end
 
   # Tauri, Briefcase, and Flatpak require an identifier; a windowed app

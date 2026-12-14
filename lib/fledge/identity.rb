@@ -118,7 +118,7 @@ module Fledge
       identity = new(
         name:, kind:, identifier: config.identifier,
         version: config.version || gemspec&.version&.to_s || DEFAULT_VERSION,
-        build: config.macos&.build,
+        build: config.build,
         publisher: config.publisher || (authors.empty? ? nil : authors.join(", ")),
         copyright: config.copyright,
         icon: config.icon && Icon.new(base: File.expand_path(config.icon.to_s, root), name: config.icon.to_s),

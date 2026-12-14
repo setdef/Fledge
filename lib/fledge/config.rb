@@ -32,7 +32,8 @@ module Fledge
   # can it know which files and folders a
   # windowed app opens: give each kind a +file-association+ node
   # (Config::FileAssociation), and each system offers the app for them.
-  # Nor can it know whether the app builds others from itself
+  # Nor can it know which build of a version a store or an updater is
+  # asked about: number it with +build+ (Config::Build). Nor can it know whether the app builds others from itself
   # where nothing else is installed: set +build-tools+, and it carries
   # the tools <tt>fledge build --from</tt> needs. Nor can it know which of
   # the files git ignores the app needs, such as assets a tool built: list
@@ -72,7 +73,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Config < Data.define(:name, :kind, :identifier, :version, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations)
+  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations)
     ##
     # :attr_reader: name
     # The app's name, or +nil+ for the one Fledge makes.
@@ -89,6 +90,12 @@ module Fledge
     ##
     # :attr_reader: version
     # The app's version, or +nil+ for the gemspec's.
+
+    ##
+    # :attr_reader: build
+    # The app's build number, one to three whole numbers between periods
+    # (Config::Build), or +nil+ for the one each system makes from the
+    # version.
 
     ##
     # :attr_reader: icon
@@ -150,11 +157,6 @@ module Fledge
     # (Config::Linux), or +nil+ for none.
 
     ##
-    # :attr_reader: macos
-    # What a macOS build writes in place of what it derives, its build
-    # number (Config::Macos), or +nil+ for nothing.
-
-    ##
     # :attr_reader: windows
     # The package identity of a Windows app's MSIX package
     # (Config::Windows), or +nil+ for none.
@@ -196,6 +198,7 @@ module Fledge
       kind
       identifier
       version
+      build
       icon
       publisher
       copyright
@@ -208,7 +211,6 @@ module Fledge
       ios
       android
       linux
-      macos
       windows
       file-association
       build-tools
@@ -275,8 +277,8 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.none
-      new(name: nil, kind: nil, identifier: nil, version: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
-        android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil)
+      new(name: nil, kind: nil, identifier: nil, version: nil, build: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
+        android: nil, linux: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil)
     end
 
     # The configuration in +root+/fledge.kdl, or Config.none when there is
@@ -309,6 +311,7 @@ module Fledge
 
     private_class_method def self.from(nodes, path) # :nodoc:
       obligations = AdditionalLicenseObligations.from(nodes)
+      Build.refuse_replaced(nodes)
       nodes.known(NODES)
       programs = programs(nodes, path)
       kind = text(nodes, "kind", "kind windowed") { |value, node| kind(value, node) }
@@ -319,6 +322,7 @@ module Fledge
         kind:,
         identifier: text(nodes, "identifier", 'identifier "com.example.CoolApp"') { |value, node| identifier(value, node) },
         version: version(nodes.one("version")),
+        build: Build.from(nodes),
         icon: text(nodes, "icon", 'icon "icons/app"') { |value, node| icon(value, node) },
         publisher: text(nodes, "publisher", 'publisher "Example, Inc."'),
         copyright: text(nodes, "copyright", 'copyright "© 2026 Example, Inc."'),
@@ -331,7 +335,6 @@ module Fledge
         ios: Phone.from(nodes.one("ios"), "ios"),
         android: Phone.from(nodes.one("android"), "android"),
         linux: Linux.from(nodes.one("linux")),
-        macos: Macos.from(nodes.one("macos")),
         windows:,
         file_associations: file_associations(nodes, windowed),
         build_tools: nodes.flag("build-tools", "build-tools #true"),
@@ -696,10 +699,10 @@ module Fledge
 end
 
 require_relative "config/additional_license_obligations"
+require_relative "config/build"
 require_relative "config/document"
 require_relative "config/file_association"
 require_relative "config/linux"
-require_relative "config/macos"
 require_relative "config/phone"
 require_relative "config/program"
 require_relative "config/windows"

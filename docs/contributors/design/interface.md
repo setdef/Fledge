@@ -69,7 +69,7 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: parses its options into an `Options` value, then drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
 | `CLI::Phone` | a phone's command, one for each `MobilePlatform` in `CLI::COMMANDS`: dispatches its first word, `project` to `CLI::Build` with the phone, and `run` to `CLI::Phone::Run`, and names that command in a `UsageError` |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
-| `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Macos`, `Windows`, and `Phone` for its nested nodes |
+| `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Windows`, and `Phone` for its nested nodes |
 | `App` | a project: its root, its name, its Gemfile, its `Config`, and its programs, each an `App::Program` with an entry and an `Identity` |
 | `ProjectFiles`, `IgnoredFiles` | what of the project's folder ships, with the note a build prints of it, and what git ignores in a folder; see [What ships of a project](#what-ships-of-a-project) |
 | `Identity` | how one program presents itself: name, kind, identifier, version, publisher, copyright, icon, descriptions, homepage, and file associations, with the gemspec's values as defaults |
@@ -128,6 +128,21 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 - **A choice of `copyleft` or `permissive`:** Outfit's rulings sort licenses into "both" and "opt-in only", which isn't the line between those words. Outfit rules CC-BY-2.5, the license of rdoc's icons, "opt-in only" (outfit-rb/build-tools' `docs/contributors/licensing.md`, read on 2026-12-13), and libfuse, under the LGPL, is in AppImage's runtime, which only an opt-in runtime holds. So neither word describes either runtime.
 
 `ObligationsReport` reads the node back, in one block on standard error that `CLI::Build` prints after the gems compile and before the paths, as the note of what stayed out of a project's folder is (see [What a build says of them](#what-a-build-says-of-them)): the opt-in line from the runtime's SBOM, and a line for each library or DLL copied from the computer with where it came from and that its license is the developer's to check, since Fledge keeps no list of such licenses. `Config::AdditionalLicenseObligations` refuses the older forms before `Nodes#known` sees them, so that the message says what to write, where an unknown node's would read as a misspelling. A library's file name says which system it is for, and `Libraries` takes macOS's alone, refusing a Windows DLL or a Linux shared library with the ways that ship the gem on that system. Which platforms have an opt-in runtime is one list, `Platform::OPT_IN_SYSTEMS`: a build for a platform of any other system takes its default runtime and says so (`ObligationsReport` says so), so a system that gains an opt-in runtime is added to that list, and to the runtime builder's. A platform that is on the list and whose release has no opt-in runtime to download is `Runtimes`' to refuse, since which files a release holds is a fact of the release and not of the file. The line that names the components reads them from the runtime's SBOM (`Sbom`), and from the SBOM of the ruby Outfit built that the runtime's refers to, where it has one, and `lib/` has no list of its own.
+
+### Which options are in a system's node
+
+An option is in a system's node (`macos`, `linux`, `windows`, `ios`, `android`) only when it describes something that only that system has, such as a `.deb`'s changelog or an MSIX package's publisher. Every other option is at the top level, and holds for every system it applies to, so that a developer says one thing once and finds each option in one place. `build` is at the top level, and `macos` no longer exists: it held only `build`, which macOS shares with the other systems that number their builds (see [How each system reads the build](../../reference/fledge-kdl.md#how-each-system-reads-the-build)). `Config::Build` refuses the older `macos` node with the `build` line to write.
+
+These options stay in a system's node, each judged by that rule:
+
+| Options | Why they stay |
+| - | - |
+| `linux`: `system-libraries`, `system-typelibs` | Only a Linux app may rely on libraries that a distribution provides. The other systems have a fixed set, which Fledge knows. |
+| `linux`: `deb-depends`, `deb-changelog` | They describe a `.deb`. |
+| `windows`: `visual-c-runtime central` | Only Windows has Microsoft's Visual C++ runtime. |
+| `windows`: `msix` | It describes an MSIX package. |
+| `ios` and `android`: `host` | Each is a folder of files for one tool's project, Xcode's or Gradle's. No folder serves both. |
+| `android`: `host-libraries` | They come from the host's Gradle dependencies. |
 
 ## Resolving a project
 

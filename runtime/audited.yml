@@ -466,7 +466,7 @@ aarch64-mingw-ucrt:
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
 ios:
-  prefix: "{FledgeRuby.xcframework/ios-arm64/,FledgeRuby.xcframework/ios-arm64-simulator/}"
+  prefix: "{OutfittedRuby.xcframework/ios-arm64/,OutfittedRuby.xcframework/ios-arm64-simulator/}"
   abi: 4.1.0+8
   absent: []
   files: {}

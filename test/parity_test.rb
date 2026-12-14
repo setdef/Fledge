@@ -465,32 +465,11 @@ class ParityTest < Minitest::Test
     assert_equal ["bundler-#{Bundler::VERSION}.gem", Bundler::VERSION], [File.basename(path), Gem::Package.new(path).spec.version.to_s]
   end
 
-  # The mobile check asks a Parity that no desktop check has run for the
-  # reference Ruby, so it unpacks the runtime's, once.
-  def test_a_parity_no_check_has_run_unpacks_the_reference_ruby_when_asked_for_it
-    platform = Fledge::Platform.local
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "runtime", "root", "bin"))
-      File.write(File.join(dir, "runtime", "root", "bin", platform.executable("ruby")), "")
-      archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
-      FileUtils.mkdir_p(File.dirname(archive))
-      system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "runtime"), "root", chdir: File.dirname(archive), exception: true)
-      builder = RuntimeBuilder.new(platform:)
-      builder.define_singleton_method(:outfit_pin) { nil }
-      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new, builder:)
-
-      ruby = parity.reference_ruby
-
-      assert ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby"))), ruby
-      FileUtils.rm_rf(File.join(dir, "work"))
-      assert_equal ruby, parity.reference_ruby, "unpacked once"
-    end
-  end
-
-  # Where the runtime's ruby is Outfit's, the reference is Outfit's ruby
-  # as its release publishes it, not the runtime, whose bin/ruby is
-  # Fledge's.
-  def test_the_reference_of_a_runtime_on_outfits_ruby_is_outfits_ruby
+  # The reference is Outfit's ruby as its release publishes it, not the
+  # runtime, whose bin/ruby is Fledge's, and a Parity that no desktop
+  # check has run, which the mobile check asks for the reference, unpacks
+  # it once.
+  def test_the_reference_of_a_runtime_is_outfits_ruby
     platform = Fledge::Platform.local
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "outfit", "ruby-x86_64_linux", "bin"))
@@ -502,29 +481,17 @@ class ParityTest < Minitest::Test
       builder.define_singleton_method(:fetch_pin) { |_pin| archive }
       parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.join(dir, "no-runtimes"), out: StringIO.new, builder:)
 
-      assert parity.reference_ruby.end_with?(File.join("reference", "ruby-x86_64_linux", "bin", platform.executable("ruby")))
+      ruby = parity.reference_ruby
+
+      assert ruby.end_with?(File.join("reference", "ruby-x86_64_linux", "bin", platform.executable("ruby")))
+      FileUtils.rm_rf(File.join(dir, "work"))
+      assert_equal ruby, parity.reference_ruby, "unpacked once"
     end
   end
 
-  # Where the platform's Ruby is not Outfit's, the reference is the
-  # runtime's.
-  def test_the_reference_of_a_platform_with_fledges_own_ruby_is_in_the_runtimes_archive
-    platform = Fledge::Platform.find("aarch64-mingw-ucrt")
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "root", "bin"))
-      File.write(File.join(dir, "root", "bin", platform.executable("ruby")), "")
-      archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform))
-      FileUtils.mkdir_p(File.dirname(archive))
-      system("tar", "-czf", File.basename(archive), "-C", dir, "root", chdir: File.dirname(archive), exception: true)
-      parity = Parity.new(platform:, work: File.join(dir, "work"), runtimes: File.dirname(archive), out: StringIO.new, builder: fledge_built(platform))
-
-      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby")))
-    end
-  end
-
-  # A platform that takes Outfit's rubies takes the opt-in one for its
-  # copyleft runtime, and the check compares the app with that ruby.
-  def test_the_reference_of_a_copyleft_runtime_on_outfits_ruby_is_outfits_opt_in_ruby
+  # A platform takes the opt-in one of Outfit's rubies for its copyleft
+  # runtime, and the check compares the app with that ruby.
+  def test_the_reference_of_a_copyleft_runtime_is_outfits_opt_in_ruby
     platform = Fledge::Platform.find("x86_64-linux")
     pins = [false, true].map do |copyleft|
       Parity.new(platform:, copyleft:, work: "/tmp/work", runtimes: "/tmp/runtimes", out: StringIO.new)
@@ -533,31 +500,6 @@ class ParityTest < Minitest::Test
 
     assert_match(/\.x86_64_linux\.tar\.gz\z/, pins.first)
     assert_match(/\.x86_64_linux_optin\.tar\.gz\z/, pins.last)
-  end
-
-  # Where the runtime's Ruby is not Outfit's, the reference is in the
-  # copyleft runtime's archive, never the default runtime's.
-  def test_the_reference_of_a_copyleft_runtime_is_in_its_archive
-    platform = Fledge::Platform.find("aarch64-mingw-ucrt")
-    Dir.mktmpdir do |dir|
-      %w[default copyleft].each do |kind|
-        FileUtils.mkdir_p(File.join(dir, kind, "root", "bin"))
-        File.write(File.join(dir, kind, "root", "bin", platform.executable("ruby")), "")
-        archive = File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform, copyleft: kind == "copyleft"))
-        FileUtils.mkdir_p(File.dirname(archive))
-        system("tar", "-czf", File.basename(archive), "-C", File.join(dir, kind), "root", chdir: File.dirname(archive), exception: true)
-      end
-      FileUtils.rm(File.join(dir, "runtimes", Fledge::Runtimes.file_name(platform)))
-      parity = Parity.new(platform:, copyleft: true, work: File.join(dir, "work"), runtimes: File.join(dir, "runtimes"), out: StringIO.new,
-        builder: fledge_built(platform))
-
-      assert parity.reference_ruby.end_with?(File.join("reference", "root", "bin", platform.executable("ruby")))
-    end
-  end
-
-  # A builder of +platform+'s runtime whose pins name no ruby of Outfit's.
-  private def fledge_built(platform)
-    RuntimeBuilder.new(platform:).tap { |builder| builder.define_singleton_method(:outfit_pin) { nil } }
   end
 
   # The fixtures ask for no copyleft runtime, so a check of apps built on
@@ -610,13 +552,5 @@ class ParityTest < Minitest::Test
 
     refute_predicate status, :success?
     assert_includes out, "optin is not a kind of runtime"
-  end
-
-  private def fake_ruby_archive(dir, platform, prefix)
-    FileUtils.mkdir_p(File.join(dir, "built", prefix, "bin"))
-    File.write(File.join(dir, "built", prefix, "bin", platform.executable("ruby")), "")
-    archive = File.join(dir, "ruby-3.4.0-#{platform.name}.tar.gz")
-    system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "built"), prefix.split("/").first, chdir: dir, exception: true)
-    archive
   end
 end

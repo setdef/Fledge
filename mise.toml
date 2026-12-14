@@ -143,8 +143,7 @@ platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
 # On Windows, RubyInstaller's head build, its own rolling build of Ruby's
-# master, which Fledge runs on there; no runtime is built from it, since
-# every runtime's Ruby is Fledge's own build. mise's http backend unpacks
+# master, which Fledge runs on there; no runtime takes it. mise's http backend unpacks
 # the 7-Zip archive and puts its bin/ on PATH. The URL serves each day's
 # build in place of the last, so no SHA-256 can name it, and mise checks
 # neither the archive's PGP signature nor an attestation; mise installs

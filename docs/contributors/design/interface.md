@@ -123,7 +123,7 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 - **An environment variable:** it varies with the computer and not with the project, and an older Fledge would ignore it, where it refuses a node it doesn't know.
 - **One top-level node:** a project that accepts a license for its Linux app would accept others for its Windows app too.
 - **One node for each component:** CI builds one copyleft runtime for a platform, whole.
-- **A choice of `copyleft` or `permissive`:** every runtime holds Mozilla's CA bundle, under the MPL-2.0, so neither word would be true of the default one.
+- **A choice of `copyleft` or `permissive`:** every runtime holds the CA bundle that comes in Outfit's ruby, under CDLA-Permissive-2.0, which asks that the agreement's text go with it, so neither word would be true of the default one.
 
 `Config::CopyleftRuntime` refuses the node at the top level and for a system with no copyleft runtime before `Nodes#known` sees it, so that the message says why, where an unknown node's would read as a misspelling. A platform of `linux` or `windows` that has no copyleft runtime is `Runtimes`' to refuse, since which platforms have one is a fact of the release and not of the file. The line that names the components reads them from the runtime's SBOM (`Sbom`), and from the SBOM of the ruby Outfit built that the runtime's refers to, where it has one, and `lib/` has no list of its own.
 

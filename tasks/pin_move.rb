@@ -107,7 +107,6 @@ class PinMove
     held = held_files(upstream)
     parts(entry, upstream, from, to).each do |part, named, old, new|
       swaps = move_sources(named, part, old, new, changed)
-      fixtures(part, changed)
       licenses(part, named, old, new, swaps, changed)
       part.fetch("also", {}).each { |path, patterns| write(path, also(read(path), path, patterns, swaps, old, new), changed) }
       from, to = old, new
@@ -299,22 +298,6 @@ class PinMove
     lines.join
   end
 
-  # Replaces each file of the entry's fixtures with the file its pin now
-  # names, which a test writes where a runtime holds that file, and the
-  # license audit holds to the SHA-256 the pin records. The bytes must be
-  # those the pin's SHA-256 records, which the move has just taken from
-  # upstream.
-  private def fixtures(entry, changed)
-    paths = entry.fetch("fixtures", [])
-    return if paths.empty?
-
-    pin = YAML.safe_load(read("runtime/sources.yml")).dig(*entry.fetch("pins").first.split("."))
-    bytes = @fetch.call(pin.fetch("url")).b
-    raise Error, "#{pin.fetch('url')} is not the file whose SHA-256 upstream records as #{pin.fetch('sha256')}" unless Digest::SHA256.hexdigest(bytes) == pin.fetch("sha256")
-
-    paths.each { |path| changed[path] = @texts[path] = bytes }
-  end
-
   # Every mapping under +node+, at the keys +path+, with a URL, each with
   # the keys it is at.
   private def urls(node, path)
@@ -480,30 +463,14 @@ class PinMove
 
   # Moves the entries of runtime/licenses.yml that +entry+ names
   # (licenses) from the release +upstream+'s pin held at +from+ to the
-  # one at +to+, with each URL and SHA-256 of +swaps+, and the evidence
-  # its entry's evidence finds for each release. An Alpine package's
+  # one at +to+, with each URL and SHA-256 of +swaps+. An Alpine package's
   # rebuild moves no entry, since the code is the same.
   private def licenses(entry, upstream, from, to, swaps, changed)
     old = upstream.released(from)
     new = upstream.released(to)
     return if old == new || !entry["licenses"]
 
-    swaps = swaps.merge(evidence(entry.fetch("evidence"), old, new)) if entry["evidence"]
     entry.fetch("licenses").each { |id| write("runtime/licenses.yml", license(read("runtime/licenses.yml"), id, old, new, swaps), changed) }
-  end
-
-  # The evidence of the release +from+ and of +to+, each found by the
-  # pattern of +spec+ in the record its url names for that release: a
-  # string the license audit finds in what the release compiles, which
-  # names no version, as the commit in the paths Rust's standard library
-  # carries.
-  private def evidence(spec, from, to)
-    pattern = Regexp.new(spec.fetch("pattern"))
-    old, new = [from, to].map do |version|
-      url = spec.fetch("url").gsub("{version}", version)
-      @fetch.call(url)[pattern, "evidence"] or raise Error, "#{url} holds nothing #{pattern.source} finds"
-    end
-    { old => new }
   end
 
   # +text+, runtime/licenses.yml, with the version moved in the entry

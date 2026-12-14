@@ -140,12 +140,9 @@ class RuntimeBuilder
   end
 
   # The pin of runtime/sources.yml's outfit for the ruby of Outfit's
-  # (ADR 110) this runtime takes, its platform's default ruby or for a
-  # copyleft runtime its opt-in ruby (ADR 111), or nil when the
-  # platform's Ruby pin names another build.
+  # (ADR 110) this runtime takes: its platform's default ruby, or for a
+  # copyleft runtime its opt-in ruby (ADR 111).
   def outfit_pin
-    return nil unless sources.dig("ruby", "platforms", platform.name, "build") == "outfit"
-
     sources.dig("outfit", "platforms", platform.name, @copyleft ? "optin" : "default") or
       raise "runtime/sources.yml's outfit pin has no #{@copyleft ? 'optin' : 'default'} ruby for #{platform}"
   end
@@ -222,7 +219,7 @@ class RuntimeBuilder
   end
 
   # The runtime named +name+: a desktop platform's (Fledge::Platform), or
-  # a mobile one's (Mobile::PLATFORMS, ADR 099), which fledge build does
+  # a mobile one's (Mobile::PLATFORMS), which fledge build does
   # not build apps for yet. Raises Fledge::UsageError for any other name.
   def self.platform(name)
     Mobile::PLATFORMS.fetch(name) { Fledge::Platform.find(name) }
@@ -237,7 +234,7 @@ class RuntimeBuilder
     new(platform:, host: platform)
   end
 
-  # Whether this is a mobile runtime (ADR 099).
+  # Whether this is a mobile runtime.
   def mobile?
     platform.is_a?(Mobile::Platform)
   end
@@ -471,21 +468,16 @@ class RuntimeBuilder
 end
 
 require_relative "runtime_builder/key"
-require_relative "runtime_builder/gem_repack"
-require_relative "runtime_builder/pruning"
 require_relative "runtime_builder/ruby_description"
-require_relative "runtime_builder/system_certificates"
 require_relative "runtime_builder/hardening"
 require_relative "runtime_builder/recipe"
 require_relative "runtime_builder/unix"
 require_relative "runtime_builder/darwin_programs"
 require_relative "runtime_builder/glibc_runtime"
-require_relative "runtime_builder/libxcrypt"
 require_relative "runtime_builder/outfit_archive"
 require_relative "runtime_builder/outfit"
 require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/outfit_darwin"
-require_relative "runtime_builder/ruby_build"
 require_relative "runtime_builder/appimage_runtime"
 require_relative "runtime_builder/windows"
 require_relative "runtime_builder/mobile"

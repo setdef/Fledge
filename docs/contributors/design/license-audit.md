@@ -1,6 +1,6 @@
 # License audit
 
-Every app carries a runtime, so a runtime's licenses are every app developer's. The license audit's policy, `LicensePolicy`, refuses GPL and AGPL code in a runtime, and admits LGPL code only as a separate library a person can replace, with its source published beside the runtime. The audit enforces that on each runtime as it is built, and writes the notices and the SBOM the release publishes. It never judges an app's gems, which are the developer's choice.
+Every app carries a runtime, so a runtime's licenses are every app developer's. The license audit's policy, `LicensePolicy`, refuses GPL and AGPL code in a runtime, and admits LGPL code only linked into a program that isn't Fledge's, with the program's source and the library's published beside the runtime, so that a person can build the program again with another copy of the library. The audit enforces that on each runtime as it is built, and writes the notices and the SBOM the release publishes. It never judges an app's gems, which are the developer's choice.
 
 ## What licenses Fledge may ship
 
@@ -22,9 +22,9 @@ Under ADR 111, Outfit's licensing rulings determine what Fledge puts in an app o
 | `LicensingPage` | writes `docs/reference/licensing.md` and `runtime/audited.yml` from every platform's runtime |
 | `.github/workflows/licensing-record.yml` | once a run of CI on trunk passes, pushes the `audited.yml` that run wrote, and the page written from it, when trunk's differ (`.github/scripts/licensing-record.sh`) |
 
-## A ruby Fledge didn't build
+## Outfit's ruby
 
-A runtime whose platform's Ruby pin in `runtime/sources.yml` says `build: outfit` holds Outfit's ruby whole, and Fledge relies on Outfit's audit for it (ADR 111). Outfit's audit holds that ruby to Outfit's rulings and writes its notices and SBOM, which the runtime keeps in `notices/outfit/`. Fledge's audit judges the rest by Fledge's policy: the launchers, the runtime's `bin/ruby`, the RubyGems defaults, the tools, and any file of Outfit's that the build changed. Fledge's `NOTICES.txt` lists those, and names Outfit's notices as the ones for the ruby. Fledge's SBOM lists them too, and refers to Outfit's as an external document, which holds the ruby that the runtime CONTAINS and the libraries that Fledge's files DYNAMIC_LINK.
+Every runtime holds Outfit's ruby whole, and Fledge relies on Outfit's audit for it (ADR 110, ADR 111). Outfit's audit holds that ruby to Outfit's rulings and writes its notices and SBOM, which the runtime keeps in `notices/outfit/`. Fledge's audit judges the rest by Fledge's policy: the launchers, the runtime's `bin/ruby`, the RubyGems defaults, the tools, and any file of Outfit's that the build changed. Fledge's `NOTICES.txt` lists those, and names Outfit's notices as the ones for the ruby. Fledge's SBOM lists them too, and refers to Outfit's as an external document, which holds the ruby that the runtime CONTAINS and the libraries that Fledge's files DYNAMIC_LINK.
 
 The audit takes a file as Outfit's only when Outfit's SBOM lists its path in the ruby, which a Windows runtime keeps in `ruby/`, with its SHA-256 (for a file in an Android runtime's `OutfittedRuby.aar`, the audit reads it inside the AAR, and takes the extensions that `outfit.links` lists as the files at the paths it lists, where Outfit's SBOM names them; an iOS runtime's `OutfittedRuby.xcframework` keeps its two slices at the runtime's top, where the SBOM names them, so for iOS the audit takes Outfit's files from the top and not from each slice's prefix), and only when that SBOM has the SHA-256 that Outfit's release lists in its `SHA256SUMS`, which the pin lists too. So nothing in the tree alone makes the audit take a file as Outfit's, and a file Fledge replaced, such as `bin/ruby`, is Fledge's to account for.
 
@@ -41,7 +41,7 @@ Two other ways were weighed. Merging Outfit's notices and SBOM into Fledge's wou
 | notice only | MIT, BSD, Apache-2.0, ISC, Zlib, Ruby, PSF-2.0, the Unicode licenses, and the rest of `NOTICE_ONLY` | anything, keeping its notice |
 | file level | MPL-2.0, EPL-2.0 | ship its files unmodified, with its notice |
 | source offer | CPL-1.0 | ship it with its source published |
-| shared library | the LGPL versions | ship it only as its own shared library, which nothing of Fledge's links, with its source and how to replace it |
+| shared library | the LGPL versions | ship it only linked into a program that isn't Fledge's, with that program's source and its own, so that the program can be built with another copy |
 | forbidden | everything else, GPL and AGPL included, and any expression the policy can't read | nothing: the audit fails |
 
 A license `WITH` an exception the policy lists (the GCC runtime exception, Bison's, LLVM's) is notice only.
@@ -53,7 +53,7 @@ A license `WITH` an exception the policy lists (the GCC runtime exception, Bison
 - LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into `bin/ruby`, say), or an LGPL library linked into the launcher or any binary whose source isn't published.
 - A component whose license asks for its source, without the source published.
 - A gem in the runtime under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.
-- A CA bundle that isn't the one its entry pins, and a component whose version changed from the pin.
+- A file whose SHA-256 isn't the one its entry pins (rcedit's and llvm-readobj's), and a component whose version changed from the pin.
 - On macOS, a Mach-O file that needs a newer macOS than the floor, or declares none.
 
 The audit runs inside every runtime build, so a runtime that breaks the policy is never archived, and runs again on each platform's archive when `docs/reference/licensing.md` is regenerated.

@@ -24,8 +24,7 @@ class RuntimeBuilder
   # libfuse from 3.17 on; so the runtime mounts only with FUSE 3's
   # fusermount3. Fledge builds it, where it
   # took AppImage's release, so that a fix to any of those libraries
-  # reaches the runtime when its pin moves. zlib is the pin Ruby's zlib
-  # extension is built from (musl-ruby), so one move fixes both.
+  # reaches the runtime when its pin moves.
   class AppImageRuntime
     # The C flags AppImage's install-dependencies.sh builds squashfuse
     # with, for a smaller program. zlib keeps its own: from a build split
@@ -107,7 +106,7 @@ class RuntimeBuilder
     # the packages they depend on, are known only inside the container.
     def key
       Key.new(root: @root, describing: label, toolchain: {}, inputs: INPUTS, left_out: {}, values: {
-        "source pins" => sources.values_at("appimage-runtime", "libfuse", "squashfuse").push(sources.fetch("musl-ruby").fetch("zlib")),
+        "source pins" => sources.values_at("appimage-runtime", "libfuse", "squashfuse").push(sources.fetch("appimage-zlib")),
         "Alpine image" => sources.dig("images", "alpine-ruby", "image"),
         "Alpine packages" => sources.fetch("alpine-packages"),
       })
@@ -146,7 +145,7 @@ class RuntimeBuilder
     private def prefix = File.join(@build_dir, "prefix")
 
     private def build_zlib
-      source = unpack(sources.fetch("musl-ruby").fetch("zlib"), "zlib")
+      source = unpack(sources.fetch("appimage-zlib"), "zlib")
       @builder.run("./configure", "--static", "--prefix=#{prefix}", chdir: source)
       make_install(source)
     end
@@ -195,7 +194,9 @@ class RuntimeBuilder
       @builder.run("make", "install", chdir: source)
     end
 
-    # The build owns what it unpacks, as RubyBuild's unpack says.
+    # The build owns what it unpacks: as root of a user namespace (the glibc
+    # runtimes' image, entered with bubblewrap), tar otherwise keeps the
+    # archive's owners, which the namespace cannot map.
     private def unpack(pin, name)
       tarball = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
       folder = File.join(@build_dir, "sources", name)

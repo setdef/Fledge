@@ -145,7 +145,7 @@ class AppImageRuntimeTest < Minitest::Test
     recipe.call(File.join(@dir, "out"))
     unpacked = @commands.commands.select { |command| command.first == "tar" }.map { |command| command[2] }
 
-    pins = [%w[appimage-runtime source], %w[musl-ruby zlib], %w[libfuse], %w[squashfuse]]
+    pins = [%w[appimage-runtime source], %w[appimage-zlib], %w[libfuse], %w[squashfuse]]
 
     assert_equal pins.map { |keys| File.basename(SOURCES.dig(*keys, "url")) }, unpacked
   end

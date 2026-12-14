@@ -15,7 +15,7 @@
 #   - every component compiled into another file is still there, at the
 #     version below, by the evidence string named here;
 #   - no compiled file carries the code of a copyleft library (signatures)
-#     except that library's own shared library;
+#     except one the map says it is linked into;
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
 #   - and every component's license meets the policy, which
@@ -24,9 +24,8 @@
 # The rule: an
 # app's developer must owe nothing beyond notices for what Fledge copies
 # into the app, Fledge's own MIT files among them, except for LGPL libraries.
-# Those may ship only as a separate shared library the app's recipient can
-# replace, or linked into a program that isn't Fledge's and whose source
-# Fledge publishes (libfuse, in AppImage's runtime), with their source
+# Those may ship only linked into a program that isn't Fledge's and whose
+# source Fledge publishes (libfuse, in AppImage's runtime), with their source
 # (never the app's) in each runtime's notices/sources/, so in every app,
 # and published beside each runtime. An Outfit ruby is Outfit's to judge,
 # and the audit leaves its files to Outfit's audit: its notices are in
@@ -128,7 +127,6 @@ outfit_lgpl:
 # before the components marked fallback.
 #
 #   kind: program        compiled code and the files around it
-#         shared_library a library in its own file, which other files load
 #         files          unmodified source or data files
 #         source         the published source of a component with the
 #                        same source pin, in notices/sources/ only
@@ -142,14 +140,6 @@ outfit_lgpl:
 #   first_party: Fledge's own work, which NOTICES.txt and
 # docs/reference/licensing.md              name as Fledge's, and into which no
 # LGPL library may be              linked
-#   ruby_build: which build of Ruby the entry describes, or a list of
-#              them: upstream (the build of a platform whose Ruby pin
-#              in runtime/sources.yml has no build key), or fledge (Fledge's own
-#              build of Ruby), or outfit (Outfit's, which the
-#              runtime takes whole, and whose files Fledge's audit leaves
-#              to Outfit's SBOM: tasks/license_audit/outfit_ruby.rb), as
-#              the platform's Ruby pin in runtime/sources.yml says by its
-#              build key; an entry without it describes any
 components:
   - id: fledge
     name: Fledge launcher and RubyGems defaults
@@ -261,62 +251,6 @@ components:
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     embedded:
       - files: [launcher.exe, launcherw.exe, "{prefix}bin/{ruby,rubyw}.exe"]
-
-  # Fledge's own build of Ruby takes its OpenSSL from musl-ruby's pin. A
-  # runtime keeps its headers, static libraries, and pkg-config files for
-  # compiling gems (RuntimeBuilder::Unix::GEM_LIBRARIES), which Fledge's
-  # Ruby archive leaves out.
-  - id: openssl-fledge
-    name: OpenSSL, compiled into Ruby's openssl extension, with its headers and static libraries for compiling gems
-    version: 3.5.10
-    license: Apache-2.0
-    kind: program
-    download: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
-    notice: openssl
-    ships: "compiled into lib/ruby/{abi}/{arch}/openssl.{so}, and in a runtime as include/openssl/, lib/libssl.a, and lib/libcrypto.a for fledge build to compile gems against"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
-    files: ["{prefix}lib/lib{ssl,crypto}.a", "{prefix}include/openssl/*.h", "{prefix}lib/pkgconfig/{openssl,libssl,libcrypto}.pc"]
-    binaries: ["{prefix}lib/lib{ssl,crypto}.a"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: "OpenSSL 3.5.10 "
-
-  # libyaml as Fledge's own build of Ruby compiles it, from the pin
-  # musl-ruby names. It links libyaml statically into psych; a
-  # runtime keeps its header and static library for compiling gems, and
-  # Fledge's Ruby archive installs neither.
-  - id: libyaml-fledge
-    name: libyaml, compiled into Ruby's psych extension, with its header and static library for compiling gems
-    version: 0.2.7
-    license: MIT
-    kind: program
-    download: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
-    notice: libyaml
-    ships: "compiled into lib/ruby/{abi}/{arch}/psych.{so}, and in a runtime as include/yaml.h and lib/libyaml.a for fledge build to compile gems against"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
-    files: ["{prefix}lib/libyaml.a", "{prefix}include/yaml.h", "{prefix}lib/pkgconfig/yaml-0.1.pc"]
-    binaries: ["{prefix}lib/libyaml.a"]
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/psych.{so}"]
-        evidence: "0.2.7\0"
-
-  # zlib as Fledge's own build of Ruby compiles it, from the pin
-  # musl-ruby names.
-  - id: zlib-fledge
-    name: zlib, compiled into Ruby's zlib extension
-    version: 1.4
-    license: Zlib
-    kind: program
-    download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
-    notice: zlib
-    ships: "compiled into lib/ruby/{abi}/{arch}/zlib.{so}"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/{arch}/zlib.{so}"]
-        evidence: "deflate 1.4 "
 
   # BLAKE3's reference C implementation, which Ruby 4.1 vendors in
   # ext/digest/blake3 for Digest::BLAKE3 (ruby/ruby df881376ca, "initial
@@ -541,22 +475,6 @@ components:
       - files: [tools/llvm-readobj.exe]
         evidence: "Unknown frame descriptor"
 
-  # libffi as Fledge's own build of Ruby compiles it, from the pin
-  # musl-ruby names.
-  - id: libffi-fledge
-    name: libffi, compiled into the fiddle gem's extension
-    version: 3.8.3
-    license: MIT
-    kind: program
-    download: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
-    notice: libffi
-    ships: compiled into the fiddle gem's extension
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
-    embedded:
-      - files: ["{prefix}lib/ruby/gems/{abi}/extensions/{gem_arch}/*/fiddle-*/fiddle.{so}"]
-        evidence: "3.8.3\0"
-
   # The NDK's clang links its own runtime into every library it links:
   # compiler-rt's builtins and LLVM's libunwind, under LLVM's exception,
   # which asks nothing of a binary that holds them. Outfit's libraries
@@ -572,91 +490,11 @@ components:
     embedded:
       - files: [FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so]
 
-  - id: libxcrypt
-    name: libxcrypt, which backs String#crypt
-    version: 4.5.2
-    license: LGPL-2.1-or-later
-    kind: shared_library
-    download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
-    notice: libxcrypt
-    source: libxcrypt
-    ships: lib/libcrypt.so.2, a shared library the launcher and bin/ruby load when they start
-    platforms: [x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
-    # lib/libcrypt.so is the link a gem's -lcrypt finds the library by,
-    # which Fledge's own Ruby archive holds and a runtime does not.
-    files: [lib/libcrypt.so.2, lib/libcrypt.so]
-    binaries: [lib/libcrypt.so.2]
-    embedded:
-      - files: [lib/libcrypt.so.2]
-        evidence: "XCRYPT_4.4\0"
-
-  - id: libxcrypt-static
-    name: libxcrypt's static archive, for compiling native gems
-    version: 4.5.2
-    license: LGPL-2.1-or-later
-    kind: program
-    download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
-    notice: libxcrypt
-    ships: lib/libcrypt.a (a runtime leaves it out)
-    platforms: [x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
-    files: ["{prefix}lib/libcrypt.a"]
-    binaries: ["{prefix}lib/libcrypt.a"]
-
-  - id: ca-certificates
-    name: Mozilla's CA certificates, as curl publishes them
-    version: cacert-2026-12-03
-    license: MPL-2.0
-    kind: files
-    download: https://curl.se/ca/cacert-2026-12-03.pem
-    notice: ca-certificates
-    ships: libexec/cert.pem, unmodified
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
-    files: ["{prefix}libexec/cert.pem"]
-    # The pin's own SHA-256 in runtime/sources.yml (musl-ruby
-    # pins it), which a move of the pin rewrites here too.
-    sha256:
-      "{prefix}libexec/cert.pem": e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
-
-  # jdx/ruby's lookup of CA certificates, which Fledge's own build of
-  # Ruby takes (RuntimeBuilder::SystemCertificates): its lines of
-  # openssl.rb, and its OpenSSL's default certificate file and folder,
-  # compiled into the openssl extension. Its version is the jdx/ruby
-  # release whose commit the code was taken from.
-  - id: jdx-ruby-certificates
-    name: jdx/ruby's lookup of CA certificates, in Ruby's openssl.rb and its openssl extension
-    version: 4.1.0-preview1-1
-    license: BSD-2-Clause
-    kind: files
-    download: https://github.com/jdx/ruby/tree/4.1.0-preview1-1
-    notice: jdx-ruby
-    ships: "lines of lib/ruby/{abi}/openssl.rb, and compiled into lib/ruby/{abi}/{arch}/openssl.{so}"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: fledge
-    embedded:
-      - files: ["{prefix}lib/ruby/{abi}/openssl.rb", "{prefix}lib/ruby/{abi}/{arch}/openssl.{so}"]
-        evidence: /etc/pki/tls/certs/ca-bundle.crt
-
   # The source of each component above whose license asks for it, which
   # each runtime carries in notices/sources/ and so every app that copies
   # its notices/: the pinned archive exactly as
   # downloaded, its license texts, and BUILD.txt
   # (LicenseAudit::SourceBundle). Its license is the component's own.
-  - id: libxcrypt-source
-    name: libxcrypt's source code, as its authors released it, and how the runtime's copy was built
-    version: 4.5.2
-    license: LGPL-2.1-or-later
-    kind: source
-    download: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
-    notice: libxcrypt
-    source: libxcrypt
-    ships: notices/sources/libxcrypt/, in every app
-    platforms: [x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
-    files: ["notices/sources/libxcrypt/**"]
-
   - id: appimage-runtime-source
     name: AppImage's type 2 runtime's source code, at the commit AppImage built it from, and how it was built
     version: "20251108"
@@ -693,8 +531,8 @@ components:
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["notices/sources/nsis/**"]
 
-  # Of a runtime whose ruby is Outfit's, Ruby's code that Fledge
-  # compiles: the launcher's rb_main and the runtime's bin/ruby, both
+  # Ruby's code that Fledge compiles into a runtime whose ruby is
+  # Outfit's: the launcher's rb_main and the runtime's bin/ruby, both
   # adapted from Ruby's main.c (runtime/launcher/unix.c, ruby_main.c).
   - id: ruby-main
     name: Ruby's main.c, adapted in the launcher and the runtime's ruby
@@ -706,57 +544,10 @@ components:
     notice: ruby
     ships: bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's
     platforms: [arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt]
-    ruby_build: outfit
     files: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
     binaries: ["{prefix}bin/ruby", "{prefix}bin/{ruby,rubyw}.exe"]
     embedded:
       - files: [launcher, launcher.exe, launcherw.exe]
-
-  # The release of Ruby 4.1 that Fledge builds, everywhere
-  # (runtime/sources.yml, musl-ruby). Its evidence is the short revision
-  # of the release's commit, which Ruby compiles into its description.
-  - id: ruby
-    name: Ruby, with the third-party code its LEGAL lists (Onigmo, and others)
-    version: 4.1.0-preview2
-    license: Ruby OR BSD-2-Clause
-    kind: program
-    supplier: "Organization: Ruby core team"
-    download: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    notice: ruby
-    ships: "compiled into the launcher and bin/ruby (on Windows, Ruby's DLL in ruby/bin/ and, as main.c, ruby.exe and rubyw.exe beside it), and its standard library in lib/ruby/"
-    platforms: [arm64-darwin, x86_64-linux, aarch64-linux]
-    ruby_build: [upstream, fledge]
-    fallback: true
-    embedded:
-      - files: [launcher, "{prefix}bin/ruby"]
-        evidence: "30054fe83a"
-    files:
-      - "{prefix}lib/ruby/{abi}/**"
-      - "{prefix}lib/ruby/gems/{abi}/**/"
-      - "{prefix}include/**"
-      - "{prefix}Headers/**"
-      - "{prefix}share/**"
-      - "{prefix}lib/pkgconfig/**"
-      - "{prefix}lib/libruby*-static.a"
-      - "{prefix}bin/*"
-      - "{prefix}{COPYING,COPYING.ja,NEWS.md,README.md}"
-      # Ruby's RUBY_DESCRIPTION, which the build copies out of its program
-      # or library (tasks/runtime_builder/ruby_description.rb) for fledge
-      # build to read; no app holds it.
-      - RUBY_DESCRIPTION
-    binaries:
-      - "{prefix}bin/ruby"
-      - "{prefix}lib/libruby*-static.a"
-      # Ruby's own extensions, by name, so that a file nobody listed fails.
-      # digest/crc32 is Ruby's own code: "a clean implementation derived
-      # from the Wikipedia article" by its author, Jean Boussier, in the
-      # digest gem (ruby/ruby 0e3b8918b3, from ruby/digest 8d893787b7),
-      # whose gemspec licenses it as Ruby's, Ruby OR BSD-2-Clause.
-      - "{prefix}lib/ruby/{abi}/{arch}/{cgi/escape,continuation,coverage,date_core,digest,etc,fcntl,monitor,objspace,openssl,psych,pty,ripper,socket,stringio,strscan,zlib}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/{digest/{blake3,bubblebabble,crc32,md5,rmd160,sha1,sha2},erb/escape,io/{console,nonblock,wait},json/ext/{generator,parser},rbconfig/sizeof}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/enc/{big5,cesu_8,cp949,emacs_mule,encdb,euc_jp,euc_kr,euc_tw,gb18030,gb2312,gbk,iso_8859_1,iso_8859_10,iso_8859_11,iso_8859_13,iso_8859_14,iso_8859_15,iso_8859_16,iso_8859_2,iso_8859_3,iso_8859_4,iso_8859_5,iso_8859_6,iso_8859_7,iso_8859_8,iso_8859_9,koi8_r,koi8_u,shift_jis,utf_16be,utf_16le,utf_32be,utf_32le,windows_1250,windows_1251,windows_1252,windows_1253,windows_1254,windows_1257,windows_31j}.{so}"
-      - "{prefix}lib/ruby/{abi}/{arch}/enc/trans/{big5,cesu_8,chinese,ebcdic,emoji,emoji_iso2022_kddi,emoji_sjis_docomo,emoji_sjis_kddi,emoji_sjis_softbank,escape,gb18030,gbk,iso2022,japanese,japanese_euc,japanese_sjis,korean,single_byte,transdb,utf8_mac,utf_16_32}.{so}"
-
 # Gems whose files hold more than their specification says: another
 # license, or a license text the gem's own files do not carry (a
 # default gem's code is in lib/ruby/{abi}, and its license file is not).

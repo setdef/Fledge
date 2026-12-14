@@ -2,26 +2,18 @@
 
 require_relative "test_helper"
 require_relative "support/binaries"
-require_relative "support/ca_bundles"
-require_relative "support/ruby_source_pin"
+require_relative "support/license_evidence"
+require_relative "support/outfit_tree"
 require_relative "../tasks/runtime_builder"
 
-# The parts of rake runtime that need no compiler: the pins it reads, the
-# pruning it does, and the license audit it runs before it archives. CI's legs build real
+# The parts of rake runtime that need no compiler: the pins it reads and
+# the license audit it runs before it archives. CI's legs build real
 # runtimes, and test/integration/built_app_test.rb runs them.
 class RuntimeBuilderTest < Minitest::Test
   LEAKED = { "RUBYOPT" => "-rbundler/setup", "BUNDLE_GEMFILE" => "/nowhere/Gemfile", "RUBYLIB" => "/nowhere/lib" }.freeze
 
   def builder(name)
     RuntimeBuilder.new(platform: Fledge::Platform.find(name))
-  end
-
-  # runtime/sources.yml, but for the Ruby pins of the platforms that take
-  # Outfit's ruby (every desktop platform but Windows), which name Fledge's build, as the stages these tests audit are shaped.
-  FLEDGE_BUILT = File.join(Dir.mktmpdir("runtime-builder-sources"), "sources.yml").tap do |path|
-    sources = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml"))
-    %w[arm64-darwin x86_64-linux aarch64-linux].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
-    File.write(path, YAML.dump(sources))
   end
 
   # bundle exec rake runtime sets RUBYOPT=-rbundler/setup, which the
@@ -55,34 +47,12 @@ class RuntimeBuilderTest < Minitest::Test
     variables.each_key { |name| saved.key?(name) ? ENV[name] = saved[name] : ENV.delete(name) }
   end
 
-  # Every desktop platform and every phone takes Outfit's ruby, and each pin says so by its build key, so
-  # that the license audit asks for what that build holds.
-  def test_every_platform_names_the_build_of_its_ruby
-    pins = builder("x86_64-linux").sources.fetch("ruby").fetch("platforms")
-
-    assert_equal [*Fledge::Platform.names, "android", "ios"].sort, pins.keys.sort
-    pins.each { |name, pin| assert_equal({ "build" => "outfit" }, pin, name) }
-  end
-
-  # The libraries the Rubies link statically, and Ruby's source, are
-  # pinned together. Ruby's
-  # source is a release of Ruby 4.1, whose revision the license audit looks
-  # for in the runtime's programs (runtime/licenses.yml, ruby).
-  def test_the_pins_of_the_sources_a_ruby_builds_from
-    pins = builder("x86_64-linux").sources.fetch("musl-ruby")
-    ruby = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").find { |entry| entry.fetch("id") == "ruby" }
-    version = pins.dig("ruby", "version")
-
-    assert_equal %w[ca-certificates libffi libyaml openssl ruby zlib], pins.keys.sort
-    pins.each_value do |pin|
-      assert_match(%r{\Ahttps://}, pin.fetch("url"))
-      assert_match(/\A\h{64}\z/, pin.fetch("sha256"))
+  # Every desktop platform takes Outfit's ruby from the release the outfit
+  # pin lists (the phones' are test/mobile_runtime_test.rb's).
+  def test_every_desktop_platform_takes_outfits_ruby
+    Fledge::Platform.names.each do |name|
+      assert_match(%r{\Ahttps://github\.com/outfit-rb/builds-dev/releases/download/v[\d.]+/ruby-.+\.tar\.gz\z}, builder(name).outfit_pin.fetch("url"), name)
     end
-    assert_match(/\A4\.1\.\d+(?:-(?:preview|rc)\d+)?\z/, version)
-    assert_equal "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-#{version}.tar.gz", pins.dig("ruby", "url")
-    assert_equal pins.dig("ruby", "url"), ruby.fetch("download")
-    assert_equal version, ruby.fetch("version")
-    assert_match(/\A\h{10}\z/, ruby.fetch("embedded").first.fetch("evidence"))
   end
 
   # llvm-mingw is pinned for each platform that builds the Windows
@@ -95,36 +65,6 @@ class RuntimeBuilderTest < Minitest::Test
     pin.fetch("hosts").each_value do |host|
       assert_match(%r{\Ahttps://github\.com/mstorsjo/llvm-mingw/releases/download/#{pin.fetch('version')}/llvm-mingw-#{pin.fetch('version')}-ucrt-}, host.fetch("url"))
       assert_match(/\A\h{64}\z/, host.fetch("sha256"))
-    end
-  end
-
-  def test_libxcrypt_is_pinned_by_sha256
-    pin = builder("x86_64-linux").sources.fetch("libxcrypt")
-
-    assert_match(/\A\h{64}\z/, pin.fetch("sha256"))
-    assert_match(%r{\Ahttps://}, pin.fetch("url"))
-  end
-
-  # libxcrypt 4.5.2 turns its warnings into errors, and GCC 15's C23
-  # default with glibc 2.43's const-preserving strchr warns in
-  # crypt-sm3-yescrypt.c and crypt-gost-yescrypt.c, so the build keeps
-  # warnings as warnings, with rv-ruby's options otherwise.
-  def test_libxcrypt_builds_with_rv_rubys_options_and_warnings_left_as_warnings
-    Dir.mktmpdir do |dir|
-      commands = Pinned.new(builder("x86_64-linux").sources)
-      RuntimeBuilder::Libxcrypt.build(commands, dir)
-
-      configure = commands.ran.find { |command| command.first == "./configure" }
-      expected = %w[
-        --enable-shared
-        --disable-static
-        --disable-obsolete-api
-        --disable-xcrypt-compat-files
-        --disable-failure-tokens
-        --disable-valgrind
-        --disable-werror
-      ]
-      assert_equal ["./configure", "--prefix=#{File.join(dir, 'libxcrypt-prefix')}", *expected], configure
     end
   end
 
@@ -237,44 +177,44 @@ class RuntimeBuilderTest < Minitest::Test
   end
 
   # A small Linux runtime made of real (small) ELF files, shaped like
-  # the one the Linux recipe stages, which a tool here must read.
-  def linux_stage(root)
+  # the one the Linux recipe stages, which a tool here must read: Fledge's
+  # launcher and bin/ruby, and a ruby of Outfit's, whose notices and SBOM
+  # the stage keeps. Returns the sources.yml that pins them.
+  def linux_stage(root, folder)
     TestReaders.need(self, :elf)
     {
-      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} GCC: ("),
-      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} GCC: ( ruby: could not run "),
-      "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
-      "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-      "libexec/cert.pem" => CaBundles.curl,
+      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "GCC: ("),
+      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "GCC: ( ruby: could not run "),
     }.each do |path, bytes|
       FileUtils.mkdir_p(File.dirname(File.join(root, path)))
       File.binwrite(File.join(root, path), bytes)
     end
-    root
+    outfit = {
+"lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
+"lib/ruby/4.0.0/set.rb" => "class Set; end\n",
+"notices/sources/libxcrypt/BUILD.txt" => "how it was built\n",
+}
+    OutfitTree.new(root, outfit).tap(&:write).sources(File.join(folder, "sources.yml"))
   end
 
   def test_license_writes_the_notices_and_sbom_of_a_runtime_that_meets_the_policy
     Dir.mktmpdir do |stage|
       report = nil
-      built = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources: FLEDGE_BUILT)
-      out, = capture_io { report = built.license(linux_stage(stage)) }
+      built = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources: linux_stage(stage, Dir.mktmpdir))
+      out, = capture_io { report = built.license(stage) }
 
-      assert_equal "x86_64-linux: 5 files in 5 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 2 files in 3 components meet the license policy\n", out
       assert_empty report.violations
-      assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
+      assert_equal %w[NOTICES.txt sbom.spdx.json outfit].sort, Dir.children(File.join(stage, "notices")).sort
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      libxcrypt = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).dig("libxcrypt", "version")
-      assert_includes notices, "libxcrypt, which backs String#crypt\n  Version: #{libxcrypt}\n  License: LGPL-2.1-or-later"
-      assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
-      assert_includes notices, "=== libxcrypt/COPYING.LIB"
       sbom = JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json")))
       commit = LicenseAudit.commit
       assert_includes notices, "https://github.com/setdef/Fledge/tree/#{commit}"
+      assert_includes notices, "The ruby in this runtime is Outfit's"
       assert_equal "fledge-runtime-x86_64-linux", sbom.fetch("name")
       assert_equal ["Tool: fledge-license-audit-#{commit}"], sbom.dig("creationInfo", "creators")
       refute_includes [notices, JSON.generate(sbom)].join, Fledge::VERSION
-      assert_equal %w[./bin/ruby ./launcher ./lib/libcrypt.so.2 ./lib/ruby/4.0.0/set.rb ./libexec/cert.pem],
-        sbom.fetch("files").map { |file| file.fetch("fileName") }
+      assert_equal %w[./bin/ruby ./launcher], sbom.fetch("files").map { |file| file.fetch("fileName") }
     end
   end
 
@@ -282,8 +222,11 @@ class RuntimeBuilderTest < Minitest::Test
   # bundle, and its SBOM names it, not the default runtime beside it.
   def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
-      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true, sources: FLEDGE_BUILT)
-      capture_io { copyleft.license(linux_stage(stage)) }
+      sources = linux_stage(stage, Dir.mktmpdir)
+      FileUtils.mkdir_p(File.join(stage, "tools"))
+      File.binwrite(File.join(stage, "tools/appimage-runtime"), Binaries.elf(payload: LicenseEvidence.appimage_runtime))
+      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true, sources:)
+      capture_io { copyleft.license(stage) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
       assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz"
@@ -295,57 +238,17 @@ class RuntimeBuilderTest < Minitest::Test
   # The build's gate: a runtime that breaks the policy is never archived.
   def test_license_refuses_a_runtime_with_libxcrypt_linked_into_bin_ruby_or_a_gpl_gem
     Dir.mktmpdir do |stage|
-      linux_stage(stage)
-      File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "#{RubySourcePin.revision} GCC: ( yescrypt-ROMhash"))
+      sources = linux_stage(stage, Dir.mktmpdir)
+      File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "GCC: ( yescrypt-ROMhash"))
       gems = File.join(stage, "lib/ruby/gems/4.0.0")
       write_spec(gems, "copyleft", "1.0.0", licenses: ["GPL-3.0-only"])
       FileUtils.mkdir_p(File.join(gems, "gems/copyleft-1.0.0"))
       File.write(File.join(gems, "gems/copyleft-1.0.0/copyleft.rb"), "")
 
-      error = assert_raises(LicenseAudit::Failure) { builder("x86_64-linux").license(stage) }
+      error = assert_raises(LicenseAudit::Failure) { RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources:).license(stage) }
       assert_includes error.message, "static-copyleft: bin/ruby: holds libxcrypt's code"
       assert_includes error.message, "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow"
-      refute_path_exists File.join(stage, "notices")
-    end
-  end
-
-  # nkf's ext/java goes from the installed gem and from its .gem, which
-  # RubyGems still verifies and installs.
-  def test_prune_jruby_removes_nkfs_java_sources_from_the_gem_and_its_cache
-    Dir.mktmpdir do |gems|
-      files = { "lib/nkf.rb" => "module NKF; end\n", "ext/nkf/nkf.c" => "/* nkf */\n", "ext/java/org/jruby/ext/nkf/RubyNKF.java" => "/* EPL 2.0/LGPL 2.1 */\n" }
-      files.each do |name, content|
-        FileUtils.mkdir_p(File.dirname(File.join(gems, "gems/nkf-0.2.0", name)))
-        File.write(File.join(gems, "gems/nkf-0.2.0", name), content)
-      end
-      spec = Gem::Specification.new do |gem|
-        gem.name = "nkf"
-        gem.version = "0.2.0"
-        gem.summary = "nkf"
-        gem.authors = ["x"]
-        gem.files = files.keys
-      end
-      FileUtils.mkdir_p(File.join(gems, "cache"))
-      cache = File.join(gems, "cache/nkf-0.2.0.gem")
-      capture_io { Dir.chdir(File.join(gems, "gems/nkf-0.2.0")) { Gem::Package.build(spec, true, false, cache) } }
-
-      RuntimeBuilder::Pruning.prune_jruby(gems)
-
-      refute_path_exists File.join(gems, "gems/nkf-0.2.0/ext/java")
-      assert_path_exists File.join(gems, "gems/nkf-0.2.0/ext/nkf/nkf.c")
-      package = Gem::Package.new(File.join(gems, "cache/nkf-0.2.0.gem"))
-      package.verify
-      assert_equal %w[ext/nkf/nkf.c lib/nkf.rb], package.contents.sort
-      assert_equal %w[ext/nkf/nkf.c lib/nkf.rb], package.spec.files.sort
-      package.extract_files(File.join(gems, "pristine"))
-      assert_equal "module NKF; end\n", File.read(File.join(gems, "pristine/lib/nkf.rb"))
-    end
-  end
-
-  def make_files(root, files)
-    files.each do |file|
-      FileUtils.mkdir_p(File.dirname(File.join(root, file)))
-      FileUtils.touch(File.join(root, file))
+      refute_path_exists File.join(stage, "notices/NOTICES.txt")
     end
   end
 
@@ -361,74 +264,6 @@ class RuntimeBuilderTest < Minitest::Test
       s.licenses = licenses
     end
     File.write(File.join(folder, "#{name}-#{version}.gemspec"), spec.to_ruby)
-  end
-
-  def kept(root)
-    Dir.glob("**/*", base: root).select { |path| File.file?(File.join(root, path)) }.sort
-  end
-
-  # Everything a standard Ruby installs and Ruby code can reach stays;
-  # what only compilers, debuggers, and documentation tools read goes,
-  # and so do gems no standard Ruby 4.1 installs, such as bootsnap.
-  def test_prune_keeps_default_and_bundled_gems_and_drops_what_no_ruby_code_reads
-    Dir.mktmpdir do |ruby|
-      gems = File.join(ruby, "gems/4.0.0")
-      make_files(ruby, %w[
-        4.0.0/json.rb
-        4.0.0/arm64-darwin23/json/ext/parser.bundle
-        4.0.0/arm64-darwin23/json/ext/parser.bundle.dSYM/Contents/Info.plist
-        4.0.0/arm64-darwin23/stray.a
-        include/ruby.h
-        pkgconfig/ruby-4.0.pc
-        gems/4.0.0/gems/bundler-4.0.20/exe/bundle
-        gems/4.0.0/gems/csv-3.3.5/lib/csv.rb
-        gems/4.0.0/gems/bigdecimal-4.0.1/lib/bigdecimal.rb
-        gems/4.0.0/gems/bigdecimal-4.0.1/ext/bigdecimal/bigdecimal.h
-        gems/4.0.0/gems/bootsnap-1.24.6/lib/bootsnap.rb
-        gems/4.0.0/cache/csv-3.3.5.gem
-        gems/4.0.0/cache/bootsnap-1.24.6.gem
-        gems/4.0.0/build_info/csv-3.3.5.info
-        gems/4.0.0/build_info/bootsnap-1.24.6.info
-        gems/4.0.0/extensions/arm64-darwin-23/4.0.0-static/bigdecimal-4.0.1/bigdecimal.bundle
-        gems/4.0.0/extensions/arm64-darwin-23/4.0.0-static/bootsnap-1.24.6/bootsnap.bundle
-        gems/4.0.0/doc/csv-3.3.5/ri/x
-        gems/4.0.0/plugins/rdoc_plugin.rb
-      ])
-      write_spec(gems, "json", "2.18.0", default: true)
-      write_spec(gems, "bundler", "4.0.20", default: true, executables: %w[bundle bundler])
-      write_spec(gems, "csv", "3.3.5")
-      write_spec(gems, "bigdecimal", "4.0.1")
-      write_spec(gems, "bootsnap", "1.24.6", executables: %w[bootsnap])
-
-      removed = RuntimeBuilder::Pruning.prune(ruby, %w[csv bigdecimal])
-
-      assert_equal %w[bootsnap], removed
-      assert_equal %w[
-        4.0.0/arm64-darwin23/json/ext/parser.bundle
-        4.0.0/json.rb
-        gems/4.0.0/build_info/csv-3.3.5.info
-        gems/4.0.0/cache/csv-3.3.5.gem
-        gems/4.0.0/extensions/arm64-darwin-23/4.0.0-static/bigdecimal-4.0.1/bigdecimal.bundle
-        gems/4.0.0/gems/bigdecimal-4.0.1/lib/bigdecimal.rb
-        gems/4.0.0/gems/bundler-4.0.20/exe/bundle
-        gems/4.0.0/gems/csv-3.3.5/lib/csv.rb
-        gems/4.0.0/plugins/rdoc_plugin.rb
-        gems/4.0.0/specifications/bigdecimal-4.0.1.gemspec
-        gems/4.0.0/specifications/csv-3.3.5.gemspec
-        gems/4.0.0/specifications/default/bundler-4.0.20.gemspec
-        gems/4.0.0/specifications/default/json-2.18.0.gemspec
-      ], kept(ruby)
-    end
-  end
-
-  def test_prune_bin_drops_the_executables_of_removed_gems_only
-    Dir.mktmpdir do |bin|
-      make_files(bin, %w[ruby gem bundle rake bootsnap])
-
-      RuntimeBuilder::Pruning.prune_bin(bin, %w[bootsnap])
-
-      assert_equal %w[bundle gem rake ruby], kept(bin)
-    end
   end
 
   def test_install_rubygems_defaults_replaces_a_hook_already_there_with_fledges
@@ -525,88 +360,6 @@ class RuntimeBuilderTest < Minitest::Test
     def capture(*)
       ""
     end
-  end
-
-  # Commands that also reads runtime/sources.yml and answers a download
-  # with its file name, for a recipe that builds a pinned source.
-  class Pinned < Commands
-    attr_reader :sources
-
-    def initialize(sources)
-      super()
-      @sources = sources
-    end
-
-    def fetch(url, _sha256)
-      File.basename(url)
-    end
-  end
-
-  # Pinned commands whose tar writes the lines of OpenSSL's source that
-  # RubyBuild edits and a line of Ruby's, and that stop at Ruby's
-  # configure.
-  class UnpackedRuby < Pinned
-    Configured = Class.new(StandardError)
-
-    def run(*command, chdir: nil, **)
-      super
-      raise Configured if command.include?("./configure") && chdir.to_s.end_with?("ruby")
-
-      folder = command[command.index("-C") + 1] if command.first == "tar"
-      write(folder) if folder
-    end
-
-    private def write(folder)
-      if folder.end_with?("openssl")
-        FileUtils.mkdir_p(File.join(folder, "crypto", "x509"))
-        File.write(File.join(folder, "crypto", "x509", "x509_def.c"), RuntimeBuilder::SystemCertificates::EDITS.keys.join)
-      elsif folder.end_with?("ruby")
-        File.write(File.join(folder, "thread.c"),
-          "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n")
-      end
-    end
-  end
-
-  # A Ruby is built from its source as Ruby wrote it: Thread#name= on a
-  # thread that has ended crashed Ruby on musl until ruby/ruby
-  # 6fdd452087, which the pinned snapshot of Ruby's master holds, and
-  # RubyBuild edits no line of it.
-  def test_a_ruby_is_built_from_its_source_unedited
-    Dir.mktmpdir do |dir|
-      commands = ruby_build_commands
-      build = ruby_build(commands, dir)
-
-      assert_raises(UnpackedRuby::Configured) { build.call }
-      assert_equal "    if (threadptr_initialized(target_th) && target_th->has_dedicated_nt) {\n",
-        File.read(File.join(dir, "sources", "ruby", "thread.c"))
-    end
-  end
-
-  # Ruby's psych extension asks pkg-config for libyaml before it looks
-  # where configure says, so Ruby is configured with pkg-config's path
-  # naming only the libraries built for it: under jdx/ruby's Ruby, which
-  # puts its own lib/pkgconfig in PKG_CONFIG_PATH, a Mac's psych once
-  # linked that Ruby's libyaml 0.2.5 in place of the pinned one.
-  def test_ruby_is_configured_with_only_its_own_libraries_on_pkg_configs_path
-    Dir.mktmpdir do |dir|
-      commands = ruby_build_commands
-      build = ruby_build(commands, dir)
-
-      assert_raises(UnpackedRuby::Configured) { build.call }
-      env, configure = commands.ran.last
-      assert_equal "./configure", configure
-      assert_equal File.join(dir, "deps", "lib", "pkgconfig"), env.fetch("PKG_CONFIG_PATH")
-    end
-  end
-
-  private def ruby_build_commands
-    commands = UnpackedRuby.new(YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")))
-    commands.define_singleton_method(:platform) { Fledge::Platform.find("x86_64-linux") }
-    commands
-  end
-
-  private def ruby_build(commands, dir)
-    RuntimeBuilder::RubyBuild.new(builder: commands, build_dir: dir, pins: commands.sources.fetch("musl-ruby"), openssl_target: "linux-x86_64")
   end
 
   # A glibc runtime's every ELF file is held to the platform's glibc

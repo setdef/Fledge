@@ -77,10 +77,7 @@ class MobileRuntimeTest < Minitest::Test
   # that the phones' parity and ruby/spec checks compare it with the
   # desktops' ruby of the same release.
   def test_each_phones_ruby_is_outfits
-    sources = RuntimeBuilder.new(platform: mobile("ios")).sources
-
     %w[ios android].each do |name|
-      assert_equal "outfit", sources.dig("ruby", "platforms", name, "build"), name
       assert_match(%r{\Ahttps://github\.com/outfit-rb/builds-dev/releases/download/v[\d.]+/ruby-.+\.#{name}\.tar\.gz\z},
         RuntimeBuilder.new(platform: mobile(name)).outfit_pin.fetch("url"), name)
     end

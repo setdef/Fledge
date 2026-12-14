@@ -155,13 +155,6 @@ class RuntimeProofTest < Minitest::Test
     loaded.uniq.each { |file| assert_includes proof([file]).checks, :licensing_page, file }
   end
 
-  def test_the_ca_bundle_the_licensing_pages_test_reads_selects_the_licensing_page
-    bundles = File.read(File.join(ROOT, "test", "support", "ca_bundles.rb")).scan(/"(cacert-[\w-]+\.pem)"/).flatten
-
-    assert_equal 1, bundles.size
-    bundles.each { |bundle| assert_includes proof(["test/fixtures/#{bundle}"]).checks, :licensing_page, bundle }
-  end
-
   def test_a_change_selects_the_checks_of_each_of_its_files
     assert_equal %i[licensing_page parity], proof(%w[docs/reference/licensing.md test/fixtures/parity/main.rb]).checks.sort
   end

@@ -10,7 +10,6 @@ require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
 require_relative "../support/test_authority"
 require_relative "../support/weave"
-require_relative "../../tasks/runtime_builder/system_certificates"
 require "bundler"
 require "digest"
 require "json"
@@ -238,12 +237,16 @@ class BuiltAppTest < Minitest::Test
     File.join(root, bundles.first).tap { |bundle| assert_path_exists bundle }
   end
 
+  # The files that Outfit's openssl.rb looks for before it points
+  # SSL_CERT_FILE at the bundle its ruby carries.
+  SYSTEM_CERTIFICATES = %w[/etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem].freeze
+
   # Whether the app's Ruby reads the bundle its runtime carries: on Windows
   # always, and on macOS and glibc's Linux only where the computer has none
   # of the certificate files that Ruby reads in its place
-  # (RuntimeBuilder::SystemCertificates).
+  # (SYSTEM_CERTIFICATES).
   def reads_carried_bundle?
-    @platform.windows? || RuntimeBuilder::SystemCertificates::FILES.none? { |file| File.exist?(file) }
+    @platform.windows? || SYSTEM_CERTIFICATES.none? { |file| File.exist?(file) }
   end
 
   # The probe's line and status, as it trusts the server or refuses it.

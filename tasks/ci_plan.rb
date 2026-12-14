@@ -159,10 +159,9 @@ class CIPlan
   end
 
   # A line of runtime/sources.yml whose change moves the Ruby Fledge
-  # releases with: a release from ruby-lang.org, or a file of one of
-  # Outfit's releases, from which a platform whose Ruby pin says build:
-  # outfit takes its ruby whole.
-  RUBY_URL = %r{^[-+]\s*url: .*(ruby-lang\.org/pub/ruby/|github\.com/outfit-rb/)}
+  # releases with: a file of one of Outfit's releases, from which each
+  # platform takes its ruby whole.
+  RUBY_URL = %r{^[-+]\s*url: .*github\.com/outfit-rb/}
 
   # The files ruby/spec's pins and comparison are in.
   RUBY_SPEC = %w[tasks/ruby_spec.rb tasks/ruby_spec].freeze

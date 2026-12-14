@@ -6,8 +6,8 @@
 # download whose SHA-256 differs fails the build. Change a pin on purpose, and
 # run ci.yml's tests before trusting it.
 
-# Every desktop platform's, and each phone's, is Outfit's ruby (build:
-# outfit; ADR 110), from the release in the outfit pin below, which the
+# Every desktop platform's, and each phone's, ruby is Outfit's (ADR 110),
+# from the release in the outfit pin below, which the
 # runtime takes whole, Outfit's default ruby in the default runtime and,
 # on Linux and Windows, its opt-in ruby in the copyleft runtime
 # (RuntimeBuilder::OutfitArchive). Outfit's macOS ruby declares macOS 26.0
@@ -15,36 +15,16 @@
 # the launcher and bin/ruby. Its Ruby is the revision of Ruby's master that
 # Outfit's release built, whatever version the ruby pin lists.
 #
-# ruby and musl-ruby pin one release of Ruby 4.1 alike: its
-# newest preview or release candidate until Ruby 4.1.0, and then that
-# release and each patch of it. The pin watch moves them together
-# (runtime/upstreams.yml, ruby).
-#
-# A Ruby built from source (build: fledge) keeps every default gem and
-# every bundled gem its source lists (gems/bundled_gems,
-# RuntimeBuilder::Pruning.bundled_gems) that it installs, and prunes any
-# other gem it adds, so that an app finds exactly what a standard Ruby 4.1
-# has.
+# ruby is the release of Ruby 4.1 that mise installs to run Fledge's own
+# tools and CI's jobs (.github/scripts/ruby-pin.sh): its newest preview or
+# release candidate until Ruby 4.1.0, and then that release and each patch
+# of it. The pin watch moves it with mise.toml's Ruby (runtime/upstreams.yml,
+# ruby). No runtime takes it.
 ruby:
   version: 4.1.0-preview2
-  platforms:
-    arm64-darwin:
-      build: outfit
-    x86_64-linux:
-      build: outfit
-    aarch64-linux:
-      build: outfit
-    x64-mingw-ucrt:
-      build: outfit
-    aarch64-mingw-ucrt:
-      build: outfit
-    android:
-      build: outfit
-    ios:
-      build: outfit
 
 # Outfit's rubies (ADR 110), from one release of outfit-rb/builds-dev,
-# for each platform whose ruby pin says build: outfit: default, the ruby
+# for each platform: default, the ruby
 # a default runtime takes, and optin, the one a copyleft runtime takes
 # (ADR 111). Each pin is a ruby's archive, and the notices and SBOM that
 # Outfit's license audit wrote for it, which the archive contains too
@@ -209,16 +189,6 @@ llvm-mingw:
     aarch64-mingw-ucrt:
       url: https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-aarch64.zip
       sha256: cd0f47fbc4ce22b9b584fc57e0b9a0107fca4230c462c26302415834fa880d0a
-
-# libxcrypt, which libruby calls for String#crypt on Linux. It is
-# LGPL-2.1-or-later, so the runtime builds it as a shared library, from
-# the pinned release, and the launcher loads it
-# from the runtime's lib/ folder, where whoever receives an app can
-# replace it.
-libxcrypt:
-  version: 4.5.2
-  url: https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
-  sha256: 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
 
 # The image the glibc Linux runtimes are built in
 # (.github/scripts/glibc-runtime.sh): PyPA's manylinux_2_28, AlmaLinux 8
@@ -474,8 +444,8 @@ llvm-readobj:
 # it links reaches it when that library's pin moves: AppImage's builds,
 # its continuous build of 2026-10-19 too, link squashfuse 0.5.2 and a zlib
 # before 1.4, both with known faults, and whatever else Alpine served on
-# the day. Here each comes from a pin: libfuse and squashfuse below, zlib
-# musl-ruby's, and musl, zstd, and mimalloc the alpine-packages Alpine
+# the day. Here each comes from a pin: libfuse, squashfuse, and zlib
+# below, and musl, zstd, and mimalloc the alpine-packages Alpine
 # builds it with. libfuse is LGPL
 # and linked in, so each Linux release's source bundle holds the
 # runtime's own source (source), which includes AppImage's scripts, and
@@ -499,6 +469,13 @@ squashfuse:
   url: https://github.com/vasi/squashfuse/releases/download/0.6.5/squashfuse-0.6.5.tar.gz
   sha256: 9ec44b8ee6309e09bdcdeba422edc745e876db16136acacb74ecc7e7131e5763
 
+# zlib, linked statically into AppImage's runtime (appimage-runtime
+# above), from the tarball of a release of zlib.
+appimage-zlib:
+  version: 1.4
+  url: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
+  sha256: 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
+
 # Windows: NSIS 3.13. Its release for Windows (binary) gives the Windows
 # runtime what fledge build compiles an app's installer with: its
 # makensis, and the stubs, plug-ins, headers, and Modern UI an
@@ -518,8 +495,7 @@ nsis:
     sha256: a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac
 
 # What the phones' builds use besides Outfit's rubies (the outfit pin
-# above), which both phones take whole (ADR 110; ADR 099, which had Fledge
-# build Ruby for phones, is superseded): Fledge's embedding API is C that
+# above), which both phones take whole (ADR 110): Fledge's embedding API is C that
 # a phone's runtime compiles beside Outfit's ruby, with Xcode's compilers
 # for iOS and the NDK's for Android. The NDK is pinned for each computer
 # that runs it, and Gradle, which packs the Android runtime's AAR with the
@@ -559,50 +535,6 @@ mobile:
     version: 1.18.3
     url: https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
     sha256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
-
-# The libraries and certificates that Fledge's builds of Ruby take, beside
-# the Ruby source below: OpenSSL, libyaml, libffi, and zlib, built from
-# these sources and linked statically into the extensions that use them
-# (the OpenSSL 3.5, the libyaml and libffi, and the zlib the glibc and
-# macOS runtimes compile in), and Mozilla's CA certificates as curl publishes them, the
-# file those runtimes carry as libexec/cert.pem. The key keeps the name
-# of the musl Linux runtimes that it was written for.
-#
-# Their Ruby's source is the tarball of a release of Ruby 4.1, which
-# Ruby serves at https://cache.ruby-lang.org/pub/ruby/4.1/, with the
-# SHA-256 its index (https://cache.ruby-lang.org/pub/ruby/index.txt)
-# gives. The pin watch moves these pins, and the Ruby entry of
-# runtime/licenses.yml, to each later preview, release candidate, and
-# release of 4.1, as it moves any pin (runtime/upstreams.yml, ruby), and
-# trunk's next full run of CI proves the move. 4.1.0-preview2 holds the
-# fixes of Ruby's security advisory of 2026-11-18, which 4.1.0-preview1
-# lacks.
-# version is the release's.
-musl-ruby:
-  ruby:
-    version: 4.1.0-preview2
-    url: https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz
-    sha256: 1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c
-  openssl:
-    version: 3.5.10
-    url: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
-    sha256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
-  libyaml:
-    version: 0.2.7
-    url: https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
-    sha256: 0c39256b8be0fc689f5c7bfdea1bc9f3fb1fd648468fd3cc6fd375e09ffb6f13
-  libffi:
-    version: 3.8.3
-    url: https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
-    sha256: ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
-  zlib:
-    version: 1.4
-    url: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
-    sha256: 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
-  ca-certificates:
-    version: cacert-2026-12-03
-    url: https://curl.se/ca/cacert-2026-12-03.pem
-    sha256: e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
 
 # The Rust that mise.toml installs, which compiles the Rust gems of the
 # examples and fixtures. Nothing of it ships: the pin watch moves this

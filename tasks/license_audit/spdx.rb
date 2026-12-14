@@ -45,7 +45,7 @@ class LicenseAudit
         "SPDXID" => "SPDXRef-DOCUMENT",
         "name" => name,
         "documentNamespace" => "https://github.com/setdef/Fledge/spdx/#{name}-#{@commit}-#{digest}",
-        **({ "externalDocumentRefs" => [@report.outfit.external_reference] } if @report.outfit),
+        "externalDocumentRefs" => [@report.outfit.external_reference],
         "creationInfo" => { "created" => @created.iso8601, "creators" => ["Tool: fledge-license-audit-#{@commit}"] },
         "packages" => [runtime_package(name), *present.map { |component| package(component) }],
         "files" => @report.owners.keys.sort.map { |path| file(path) },
@@ -118,7 +118,7 @@ class LicenseAudit
     private def relationships(present)
       describes = [{ "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Package-runtime" }]
       contains = present.map { |component| relationship("SPDXRef-Package-runtime", "CONTAINS", package_id(component)) }
-      contains << relationship("SPDXRef-Package-runtime", "CONTAINS", @report.outfit.package) if @report.outfit
+      contains << relationship("SPDXRef-Package-runtime", "CONTAINS", @report.outfit.package)
       owns = @report.owners.sort.map { |path, owner| relationship(package_id(owner), "CONTAINS", file_id(path)) }
       static = @report.embeds.sort.flat_map do |path, ids|
         ids.uniq.filter_map do |id|

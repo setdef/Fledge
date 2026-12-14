@@ -3,6 +3,7 @@
 require "tmpdir"
 require_relative "test_helper"
 require_relative "support/loopback_server"
+require_relative "support/upstream_entries"
 require_relative "../tasks/pin_move"
 
 # The move of a pin the watch found behind, on small checkouts written
@@ -127,7 +128,7 @@ class PinMoveTest < Minitest::Test
 
   def mover(root, answers, overrides = {})
     changes = SMALL.merge(overrides)
-    PinMove.new(root, entries.merge(changes) { |_, entry, change| entry.merge(change) }, answers)
+    PinMove.new(root, UpstreamEntries::ALL.merge(entries).merge(changes) { |_, entry, change| entry.merge(change) }, answers)
   end
 
   # pin-watch.yml pushes the moves with a token of the release App that
@@ -240,7 +241,7 @@ class PinMoveTest < Minitest::Test
 
   def test_a_pin_named_in_a_pattern_and_a_sha256_beside_its_file
     licenses = "components:\n  - id: ca-certificates\n    version: cacert-2026-03-19\n"
-    checkout("runtime/licenses.yml" => licenses, CA_FIXTURE => "old\n") do |root|
+    checkout("runtime/licenses.yml" => licenses) do |root|
       new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
       sha256 = Digest::SHA256.hexdigest("new\n")
       move = mover(root, Answers.new(new_url => "new\n", "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n"))
@@ -251,56 +252,6 @@ class PinMoveTest < Minitest::Test
       assert_includes move.read("runtime/licenses.yml"), "version: cacert-2026-11-05"
       assert_includes move.read("CHANGELOG.md"), "- Mozilla's CA certificates 2026-11-05, from 2026-03-19.\n"
     end
-  end
-
-  CA_FIXTURE = "test/fixtures/cacert-curl.pem"
-  CA_LICENSES = <<~YAML
-    components:
-      - id: ca-certificates
-        version: cacert-2026-03-19
-        download: https://curl.se/ca/cacert-2026-03-19.pem
-        files: ["{prefix}libexec/cert.pem"]
-        sha256:
-          "{prefix}libexec/cert.pem": b6e66569cc3d438dd5abe514d0df50005d570bfc96c14dca8f768d020cb96171
-  YAML
-
-  # The audit tests write a CA bundle where a runtime holds
-  # libexec/cert.pem, and the audit holds each to the SHA-256 its entry
-  # pins, so the bundle they write moves with the pin.
-  def test_a_move_of_the_ca_certificates_leaves_every_sha256_that_names_the_file_the_new_files
-    bundle = "-----BEGIN CERTIFICATE-----\nnew\n-----END CERTIFICATE-----\n".b
-    sha256 = Digest::SHA256.hexdigest(bundle)
-    new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
-    checkout("runtime/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
-      answers = Answers.new(new_url => bundle, "#{new_url}.sha256" => "#{sha256}  cacert-2026-11-05.pem\n")
-      move = mover(root, answers, "ca-certificates" => { "pins" => ["musl-ruby.ca-certificates"], "fixtures" => [CA_FIXTURE] })
-      changed = move.call(finding("ca-certificates", "2026-03-19", "2026-11-05"))
-      move.save
-      pinned = YAML.safe_load_file(File.join(root, "runtime/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
-      entry = YAML.safe_load_file(File.join(root, "runtime/licenses.yml")).fetch("components").first
-
-      assert_includes changed.keys, CA_FIXTURE
-      assert_equal [sha256], [pinned, *entry.fetch("sha256").values, Digest::SHA256.file(File.join(root, CA_FIXTURE)).hexdigest].uniq
-    end
-  end
-
-  def test_a_move_refuses_a_ca_bundle_whose_bytes_are_not_the_sha256_upstream_records_for_it
-    new_url = "https://curl.se/ca/cacert-2026-11-05.pem"
-    checkout("runtime/licenses.yml" => CA_LICENSES, CA_FIXTURE => "old bundle\n") do |root|
-      answers = Answers.new(new_url => "other bytes\n", "#{new_url}.sha256" => "#{'cd' * 32}  cacert-2026-11-05.pem\n")
-      move = mover(root, answers, "ca-certificates" => { "pins" => ["musl-ruby.ca-certificates"], "fixtures" => [CA_FIXTURE] })
-
-      assert_raises(PinMove::Error) { move.call(finding("ca-certificates", "2026-03-19", "2026-11-05")) }
-      assert_empty move.texts
-    end
-  end
-
-  def test_the_ca_certificates_upstream_names_the_bundle_the_audit_tests_write_and_it_is_the_pins_file
-    fixtures = entries.fetch("ca-certificates").fetch("fixtures")
-    pinned = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).dig("musl-ruby", "ca-certificates", "sha256")
-
-    assert_equal [CA_FIXTURE], fixtures
-    assert_equal pinned, Digest::SHA256.file(File.join(ROOT, CA_FIXTURE)).hexdigest
   end
 
   def test_gradle_moves_its_wrappers_properties_and_keeps_the_wrapper
@@ -352,32 +303,11 @@ class PinMoveTest < Minitest::Test
       - id: gcc-runtime-alpine
         version: 15.2.0
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
-
-      - id: rust-std-example
-        version: 1.96.1
-        download: https://github.com/rust-lang/rust/tree/1.96.1
-        evidence: /rustc/31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd/
   YAML
 
-  # The shipped upstreams, with an Alpine package whose license entry
-  # takes evidence from its release's record, as Rust's standard library
-  # did for the runtimes that compiled it in.
-  def alpine_upstreams
-    upstreams = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml"))
-    upstreams.fetch("watched").fetch("alpine-packages").fetch("packages")["rust"] = {
-      "ships" => true,
-      "licenses" => ["rust-std-example"],
-      "evidence" => {
-"url" => "https://static.rust-lang.org/dist/channel-rust-{version}.toml",
-"pattern" => '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"',
-},
-    }
-    upstreams.to_yaml
-  end
-
   def alpine_checkout(&)
-    sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n  rust: 1.96.1-r0\n"
-    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES, "runtime/upstreams.yml" => alpine_upstreams, &)
+    sources = "#{SOURCES}alpine-packages:\n  gcc: 15.2.0-r5\n"
+    checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES, "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml")), &)
   end
 
   # GCC's libgcc is linked into AppImage's runtime, so its move rewrites
@@ -391,24 +321,6 @@ class PinMoveTest < Minitest::Test
       assert_equal %w[CHANGELOG.md runtime/licenses.yml runtime/sources.yml], changed.keys.sort
       assert_equal ALPINE_LICENSES.gsub("15.2.0", "15.3.0"), move.read("runtime/licenses.yml")
       assert_includes move.read("CHANGELOG.md"), "- Alpine's gcc 15.3.0-r0, from 15.2.0-r5.\n"
-    end
-  end
-
-  # A library carries the paths of the commit it was built from, which the
-  # license audit finds, and its release's manifest names, as Rust's does.
-  def test_a_move_takes_the_evidence_each_release_s_record_gives
-    manifest = -> (version, commit) { "[pkg.rustc]\nversion = \"#{version} (#{commit[0, 9]} 2026-06-30)\"\ngit_commit_hash = \"#{commit}\"\n" }
-    old = "31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd"
-    new = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
-    answers = Answers.new(
-      "https://static.rust-lang.org/dist/channel-rust-1.96.1.toml" => manifest.call("1.96.1", old),
-      "https://static.rust-lang.org/dist/channel-rust-1.100.1.toml" => manifest.call("1.100.1", new)
-    )
-    alpine_checkout do |root|
-      move = PinMove.load(root, answers)
-      move.call(finding("alpine-packages.rust", "1.96.1-r0", "1.100.1-r0"))
-
-      assert_equal ALPINE_LICENSES.gsub("1.96.1", "1.100.1").sub(old, new), move.read("runtime/licenses.yml")
     end
   end
 
@@ -1158,34 +1070,6 @@ class PinMoveTest < Minitest::Test
       entry.fetch("also", {}).each do |path, patterns|
         text = File.read(File.join(ROOT, path))
         patterns.each { |pattern| assert_equal version, text[Regexp.new(pattern), :version], "#{path}: #{pattern}" }
-      end
-    end
-  end
-
-  # Each library an input compiles in, whose version the move reads from
-  # the input's archives, has an entry of its own that describes exactly
-  # the platforms whose archives the move reads it from, and that build
-  # of Ruby alone, so moving it says nothing of another build's copy or
-  # of a platform it did not read; and the move's pattern reads the
-  # entry's version out of the evidence the license audit looks for in
-  # the same file (a C string, between NULs).
-  def test_every_compiled_library_has_an_entry_the_move_can_read_its_version_into
-    components = YAML.safe_load_file(File.join(ROOT, "runtime/licenses.yml")).fetch("components")
-    sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
-    compiled = entries.reject { |_, entry| held?(entry) }.flat_map do |_, entry|
-      entry.fetch("compiled", {}).flat_map do |platform, libraries|
-        builds = entry.fetch("pins").map { |pin| sources.dig(*pin.split("."), "platforms", platform, "build") || "upstream" }
-        libraries.map { |id, library| [id, platform, builds, library] }
-      end
-    end
-    compiled.group_by(&:first).each do |id, reads|
-      component = components.find { |each| each.fetch("id") == id }
-      assert_equal reads.map { |read| read[1] }.sort, component&.fetch("platforms")&.sort, "runtime/licenses.yml's #{id} describes the platforms the move reads it from"
-      assert_equal reads.flat_map { |read| read[2] }.uniq, Array(component["ruby_build"]), "runtime/licenses.yml's #{id} describes the build the move reads it from alone"
-      evidence = component.fetch("embedded").map { |embedded| embedded.fetch("evidence") }
-      reads.each do |_, platform, _, library|
-        found = evidence.map { |text| "\0#{text}\0".b[Regexp.new(library.fetch("version").b), "version"] }
-        assert_equal [component.fetch("version").to_s], found.uniq, "#{id}'s version pattern for #{platform} reads its evidence"
       end
     end
   end

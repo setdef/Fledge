@@ -123,11 +123,6 @@
 #   there, beside file_sha256, its SHA-256. The move rewrites the
 #   version in the path, downloads the new archive, and hashes the file
 #   it unpacks from it (with zstd, or 7-Zip's 7zz, and tar).
-# fixtures: the files of the checkout that hold the bytes of the pin's
-#   file, which tests write where a runtime holds it and the license
-#   audit holds to the SHA-256 its entry pins. The move replaces each
-#   with the file the pin's new URL serves, once its SHA-256 is the one
-#   the pin records.
 # verified: for a pin whose release Gradle checks against verification
 #   metadata kept in the checkout, each metadata file's path with the
 #   components ("group:name") that file must hold at the new version.
@@ -145,11 +140,6 @@
 #   download, and the evidence their files hold. For an Alpine package,
 #   the version they name is its upstream version, without apk's -rN,
 #   so a rebuild rewrites none of them.
-# evidence: for entries of licenses whose evidence names something
-#   other than the version, as Rust's standard library names the commit
-#   it was built from, the url of a record of each release, with
-#   {version}, and a pattern whose evidence capture finds it there; the
-#   move replaces the old release's with the new one's.
 # also: other files that name the pin, each with patterns whose version
 #   capture the move rewrites; each URL and SHA-256 the move replaces is
 #   replaced in them too.
@@ -175,31 +165,22 @@
 watched:
   # Ruby itself, from Ruby's own index of every release it has published,
   # which gives each tarball's SHA-256. Ruby's minor versions are lines:
-  # a move to the next one is a planned change. Every Ruby Fledge builds
-  # from source is a release of Ruby 4.1, and the pin watch moves them
-  # together through each later preview, release candidate, 4.1.0, and
-  # patch of 4.1; no pin is Ruby's master. A move
-  # also moves mise.toml's Ruby, and the license map's entries for Ruby,
-  # whose evidence is the short revision of the release's commit, which
-  # GitHub's API names by the release's tag.
+  # a move to the next one is a planned change. The release is the one
+  # mise installs to run Fledge's own tools and CI's jobs, and the pin
+  # watch moves it through each later preview, release candidate, 4.1.0,
+  # and patch of 4.1; no pin is Ruby's master. A move also moves
+  # mise.toml's Ruby.
   ruby:
-    pins: [ruby, musl-ruby.ruby]
+    pins: [ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true
     line: 2
     names: [Ruby]
-    licenses: [ruby]
+    ships: false
     named: [docs/contributors/adr/110.md]
-    evidence:
-      url: https://api.github.com/repos/ruby/ruby/commits/v{version}
-      pattern: '\A\{\s*"sha": "(?<evidence>\h{10})'
     also:
       mise.toml: ['^ruby = \{ version = "(?<version>[^"]+)"']
-    advisories:
-      git: https://github.com/ruby/ruby
-      tag: v{version}
-      none: The gems the release carries, whose versions are written only in its files; and Ruby's advisories that OSV holds no range of commits for.
   # Outfit's rubies (ADR 110), from outfit-rb/builds-dev's releases. A
   # release holds a ruby, its notices, and its SBOM for each platform and
   # each kind of runtime (ADR 111) that built on the day Outfit made it, and
@@ -344,14 +325,6 @@ watched:
     licenses: [compiler-rt]
     also:
       mise.toml: ['\[tools\."http:llvm-mingw"\]\nversion = "(?<version>[^"]+)"']
-  libxcrypt:
-    pins: [libxcrypt]
-    github: besser82/libxcrypt
-    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    line: 1
-    licenses: [libxcrypt, libxcrypt-static, libxcrypt-source]
-    named: [tasks/runtime_builder/libxcrypt.rb, test/runtime_builder_test.rb,
-      test/license_audit_test.rb, test/integration/licensing_page_test.rb]
   rcedit:
     pins: [rcedit]
     github: electron/rcedit
@@ -415,47 +388,13 @@ watched:
     advisories:
       git: https://github.com/nsis-dev/nsis
       tag: v{digits}
-  # OpenSSL's 3.5 line, its long-term support release, which it supports
-# until 2030-04-08 (https://openssl-library.org/policies/releasestrat/),
-# where a release after 3.5 is supported for 13 months. The pin stays in
-# the line, so a person moves it to a newer line.
-  openssl:
-    pins: [musl-ruby.openssl]
-    github: openssl/openssl
-    tag: '\Aopenssl-(?<version>\d+\.\d+\.\d+)\z'
-    line: 2
-    names: [OpenSSL]
-    licenses: [openssl-fledge]
-  libyaml:
-    pins: [musl-ruby.libyaml]
-    github: yaml/libyaml
-    tag: '\A(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libyaml-fledge]
-  libffi:
-    pins: [musl-ruby.libffi]
-    github: libffi/libffi
-    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [libffi-fledge]
   zlib:
-    pins: [musl-ruby.zlib]
+    pins: [appimage-zlib]
     github: madler/zlib
     tag: '\Av(?<version>\d+\.\d+(?:\.\d+)*)\z'
     line: 1
-    licenses: [zlib-fledge, zlib-appimage]
+    licenses: [zlib-appimage]
     named: [mise.toml]
-  # curl's page of Mozilla's CA certificates, which links every dated
-  # extract it has published.
-  ca-certificates:
-    pins: [musl-ruby.ca-certificates]
-    current: '\Acacert-(?<version>\d{4}-\d{2}-\d{2})\z'
-    page: https://curl.se/docs/caextract.html
-    pattern: 'cacert-(?<version>\d{4}-\d{2}-\d{2})\.pem'
-    names: [Mozilla's CA certificates, cacert, ca-certificates]
-    advisories:
-      none: A list of certificates, not code, for which OSV has no ecosystem.
-    checksum: beside
-    fixtures: [test/fixtures/cacert-curl.pem]
-    licenses: [ca-certificates]
   # Google's repository of Android's SDK packages, the one Android
   # Studio's SDK manager reads; channel-0 is its stable channel, which
   # lists betas too, marked by a preview in their revision. Its revision

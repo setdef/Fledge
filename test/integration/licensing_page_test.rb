@@ -2,27 +2,18 @@
 
 require_relative "../test_helper"
 require_relative "../support/binaries"
-require_relative "../support/ca_bundles"
-require_relative "../support/ruby_source_pin"
+require_relative "../support/outfit_tree"
 require_relative "../../tasks/licensing_page"
 
 # The licensing page from runtime archives for all nine platforms, small
 # but made of real (minimal) ELF, Mach-O, and PE files, which the real
-# license audit checks against the real runtime/licenses.yml. CI writes
-# the page from the nine real runtimes.
+# license audit checks against the real runtime/licenses.yml, each beside a
+# ruby of Outfit's (OutfitTree). CI writes the page from the nine real
+# runtimes.
 class LicensingPageFromRuntimesTest < Minitest::Test
-  # runtime/sources.yml, but for the Ruby pins of the desktop platforms, which
-  # name Fledge's build, as the runtimes here are shaped: no test can hold the
-  # notices and SBOM of Outfit's release that its pin lists.
-  FLEDGE_BUILT = File.join(Dir.mktmpdir("licensing-page-sources"), "sources.yml").tap do |path|
-    sources = YAML.safe_load_file(File.expand_path("../../runtime/sources.yml", __dir__))
-    [*Fledge::Platform.names, "android", "ios"].each { |name| sources.dig("ruby", "platforms")[name] = { "build" => "fledge" } }
-    File.write(path, YAML.dump(sources))
-  end
-
   # A macOS runtime's launcher or bin/ruby, with +more+ in it.
   def darwin_binary(more)
-    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{more}")
+    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: more)
   end
 
   def runtime(directory, platform, files)
@@ -40,16 +31,23 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     end.to_ruby
   end
 
-  # A macOS or Linux runtime: its launcher, and its bin/ruby, which is
-  # Ruby's main.c with Fledge's code compiled in, so the same
-  # binary with the string runtime/licenses.yml looks for.
+  # A macOS or Linux runtime's Fledge files: its launcher, and its
+  # bin/ruby, which is Ruby's main.c with Fledge's code compiled in, so the
+  # same binary with the string runtime/licenses.yml looks for.
   def unix(binary)
     {
       "launcher" => binary.call(""),
       "bin/ruby" => binary.call(" ruby: could not run "),
       "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => "# Fledge's RubyGems defaults for a built app.\n",
+    }
+  end
+
+  # The files of the ruby of Outfit's that a macOS or Linux runtime holds,
+  # gems among them.
+  def unix_ruby
+    {
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
-      "libexec/cert.pem" => CaBundles.curl,
+      "libexec/cert.pem" => "-----BEGIN CERTIFICATE-----\n",
       "lib/ruby/gems/4.0.0/specifications/csv-3.3.5.gemspec" => gemspec("csv", "3.3.5", %w[Ruby BSD-2-Clause]),
       "lib/ruby/gems/4.0.0/gems/csv-3.3.5/LICENSE.txt" => "Ruby or BSD-2-Clause\n",
       "lib/ruby/gems/4.0.0/specifications/rake-13.3.1.gemspec" => gemspec("rake", "13.3.1", %w[MIT]),
@@ -57,32 +55,41 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     }
   end
 
+  # Packs +platform+'s runtime of +files+ and of +outfit+, the files of
+  # its ruby of Outfit's, with that ruby's notices and SBOM, and records
+  # the ruby's pin for the sources the audit reads.
+  def runtime_with_ruby(directory, platform, files, outfit, trees, folder: "")
+    tree = OutfitTree.new(nil, outfit, folder:)
+    trees[platform] = tree
+    runtime(directory, platform, files.merge(tree.entries))
+  end
+
   def page
     TestReaders.need(self, :elf, :macho, :pe)
     Dir.mktmpdir do |directory|
-      runtime(directory, "arm64-darwin", unix(method(:darwin_binary)))
+      trees = {}
+      runtime_with_ruby(directory, "arm64-darwin", unix(method(:darwin_binary)), unix_ruby, trees)
       %w[x86_64-linux aarch64-linux].each do |platform|
-        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} GCC: (#{more}") }
-        runtime(directory, platform, unix(elf).merge(
-          "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
-          "notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz" => "pretend libxcrypt",
-          "notices/sources/libxcrypt/BUILD.txt" => "how it was built\n"
-        ))
+        elf = -> (more) { Binaries.elf(needed: %w[libc.so.6], payload: "GCC: (#{more}") }
+        runtime_with_ruby(directory, platform, unix(elf), unix_ruby, trees)
       end
       %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-        runtime(directory, platform, "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]))
+        runtime_with_ruby(directory, platform, { "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]) }, { "lib/ruby/4.0.0/set.rb" => "class Set; end\n" }, trees, folder: "ruby/")
       end
       defaults = "# Fledge's RubyGems defaults for a built app.\n"
       slices = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
         ["OutfittedRuby.xcframework/#{slice}/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb", defaults]
       end
-      runtime(directory, "ios", slices.merge("FledgeRuby.xcframework/Info.plist" => "<plist/>\n"))
-      runtime(directory, "android", "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n",
-        "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults)
-      findings = LicensingPage.audit(directory, version: "9.8.7", sources: FLEDGE_BUILT)
-      text = LicensingPage.new(findings, version: "9.8.7", sources: FLEDGE_BUILT).text
-      recorded = LicensingPage.parse(LicensingPage.new(findings, sources: FLEDGE_BUILT).audited)
-      assert_equal text, LicensingPage.new(recorded, version: "9.8.7", sources: FLEDGE_BUILT).text, "the page from the recorded findings is the page from the runtimes"
+      runtime_with_ruby(directory, "ios", slices.merge("FledgeRuby.xcframework/Info.plist" => "<plist/>\n"), { "OutfittedRuby.xcframework/Info.plist" => "<plist/>\n" }, trees)
+      runtime_with_ruby(directory, "android", {
+"include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n",
+"lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults,
+}, { "libexec/cert.pem" => "-----BEGIN CERTIFICATE-----\n" }, trees)
+      sources = OutfitTree.sources(File.join(directory, "sources.yml"), trees)
+      findings = LicensingPage.audit(directory, version: "9.8.7", sources:)
+      text = LicensingPage.new(findings, version: "9.8.7").text
+      recorded = LicensingPage.parse(LicensingPage.new(findings).audited)
+      assert_equal text, LicensingPage.new(recorded, version: "9.8.7").text, "the page from the recorded findings is the page from the runtimes"
       text
     end
   end
@@ -100,16 +107,14 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     assert_includes darwin, "| Fledge launcher and RubyGems defaults | VERSION | `MIT` |"
     assert_includes darwin, "no LGPL library ships on this platform"
     refute_includes darwin, "libxcrypt"
-    assert_includes linux, "| libxcrypt, which backs String#crypt | 4.5.2 | `LGPL-2.1-or-later` |"
+    assert_includes linux, "The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s"
+    refute_includes linux, "| libxcrypt, which backs String#crypt |", "libxcrypt is Outfit's to list"
     assert_includes linux, "meet the LGPL for the libraries of the runtime your app is built on, as"
-    assert_includes linux, "| libxcrypt's source code, as its authors released it, and how the runtime's copy was built | 4.5.2 | `LGPL-2.1-or-later` |"
-    assert_includes linux, "Both of its runtimes contain libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes linux, "The default runtime contains none; the copyleft runtime contains libxcrypt (`lib/libcrypt.so.2`)."
     assert_includes linux, "`fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz` for the default runtime and " \
       "`fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz` for the copyleft runtime."
-    %w[default copyleft].each do |runtime|
-      assert_includes text, "| #{LicensingPage::TITLES.fetch('x86_64-linux')} | #{runtime} | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/sources/libxcrypt/` |"
-    end
-    refute_includes text.sub(section(text, "On iOS and Android"), ""), "notices/outfit/", "no runtime here is on Outfit's ruby"
+    assert_includes text, "| #{LicensingPage::TITLES.fetch('x86_64-linux')} | copyleft | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |"
+    refute_includes text, "| #{LicensingPage::TITLES.fetch('x86_64-linux')} | default | libxcrypt |"
     refute_includes linux, "LGPL for libxcrypt's source"
     assert_includes linux, "- `MIT`: rake"
     assert_includes linux, "- `Ruby OR BSD-2-Clause`: csv"
@@ -189,11 +194,11 @@ class LicensingPageFromRuntimesTest < Minitest::Test
   def test_a_runtime_that_breaks_the_policy_makes_no_page
     TestReaders.need(self, :macho)
     Dir.mktmpdir do |directory|
-      runtime(directory, "arm64-darwin", unix(method(:darwin_binary)).merge(
-        "stray.txt" => "hello\n"
-      ))
+      trees = {}
+      runtime_with_ruby(directory, "arm64-darwin", unix(method(:darwin_binary)).merge("stray.txt" => "hello\n"), unix_ruby, trees)
+      sources = OutfitTree.sources(File.join(directory, "sources.yml"), trees)
 
-      error = assert_raises(RuntimeError) { LicensingPage.audit(directory, platforms: ["arm64-darwin"], sources: FLEDGE_BUILT) }
+      error = assert_raises(RuntimeError) { LicensingPage.audit(directory, platforms: ["arm64-darwin"], sources:) }
       assert_includes error.message, "unaccounted: stray.txt"
     end
   end

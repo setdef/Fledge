@@ -52,7 +52,6 @@ class LicenseAudit
         "",
         *present.map { |component| entry(component) },
         *first_party(present),
-        *lgpl(present),
         *published(present),
         "LICENSE TEXTS",
         "",
@@ -68,7 +67,6 @@ class LicenseAudit
     end
 
     private def header(present)
-      listed = @report.outfit ? "every file Fledge added to the runtime" : "every file of the runtime"
       intro = <<~HEADER
         The Fledge runtime in this app
 
@@ -76,14 +74,14 @@ class LicenseAudit
         which copied a Ruby runtime into it. The runtime is the work of the
         people below, under the licenses named. The full text of each license
         is at the end of this file. notices/sbom.spdx.json, an SPDX 2.3
-        software bill of materials, lists #{listed} with its
+        software bill of materials, lists every file Fledge added to the runtime with its
         checksums, and what each compiled file links.
 
         The app's own code, and the gems its developer added, are not listed
         here: their licenses are for the app's developer to give.
 
       HEADER
-      intro += outfit_header if @report.outfit
+      intro += outfit_header
       return intro unless present.any? { |component| component.source && component.kind != "source" }
 
       intro + <<~VERSION
@@ -190,41 +188,11 @@ class LicenseAudit
       "The app's host,\nwhich its developer builds, starts Ruby through them:"
     end
 
-    private def lgpl(present)
-      libraries = present.select { |component| component.kind == "shared_library" && component.license.include?("LGPL") }
-      return [] if libraries.empty?
-
-      bundle = release_bundle
-      [
-        "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE",
-        "",
-        *libraries.map { |library| lgpl_entry(library, bundle) },
-      ]
-    end
-
     # Where each release that publishes the runtime keeps its source
     # bundle, with VERSION for the release's version, which the header
     # says how to read.
     private def release_bundle
       "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, copyleft: @report.copyleft)}"
-    end
-
-    private def lgpl_entry(library, bundle)
-      files = @report.owned(library).map { |path| "  #{path}" }.join("\n")
-      <<~LGPL
-        #{library.name}, version #{library.version}, is licensed under
-        #{library.license}.
-        It is not part of this app's own code: it ships as its own shared
-        library, which the app loads when it starts:
-
-        #{files}
-
-        You may replace that file with another build of the library, including
-        one you modified, as long as it keeps the same interface, and the app
-        will use it. #{where_source(library, bundle)}
-        and its authors publish it at #{library.download}.
-
-      LGPL
     end
 
     # Where +component+'s complete source is, and how this copy was built
@@ -256,15 +224,15 @@ class LicenseAudit
       path && "#{File.dirname(path)}/"
     end
 
-    # The components, but LGPL shared libraries, whose source Fledge
-    # publishes because their licenses ask for it: an LGPL library linked
+    # The components whose source Fledge publishes because their licenses
+    # ask for it: an LGPL library linked
     # into another component, that component, and NSIS, whose LZMA module
     # is under the Common Public License. Each is in an
     # installer, never in the app's own folder: AppImage's runtime and
     # what it links, or NSIS's stub, at the front of the app's setup
     # program.
     private def published(present)
-      components = present.select { |component| component.source && !%w[shared_library source].include?(component.kind) }
+      components = present.select { |component| component.source && component.kind != "source" }
       return [] if components.empty?
 
       bundle = release_bundle

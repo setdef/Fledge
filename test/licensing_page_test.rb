@@ -78,8 +78,7 @@ class LicensingPageTest < Minitest::Test
   def test_a_component_the_runtime_lacks_has_no_row_and_one_newly_mapped_has_one
     lacking = windows(page(change("x64-mingw-ucrt", absent: [*findings.fetch("x64-mingw-ucrt").absent, "rcedit"])).text)
     mapped = windows(with_map do |map|
-      sources = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__))
-      rcedit = LicenseAudit.entries(map, sources, "x64-mingw-ucrt").find { |entry| entry.fetch("id") == "rcedit" }
+      rcedit = LicenseAudit.entries(map, "x64-mingw-ucrt").find { |entry| entry.fetch("id") == "rcedit" }
       map.fetch("components") << Marshal.load(Marshal.dump(rcedit)).merge("id" => "rcedit-new", "name" => "rcedit, newly mapped")
     end)
 

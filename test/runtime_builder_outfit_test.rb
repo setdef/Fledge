@@ -6,8 +6,8 @@ require "yaml"
 require_relative "test_helper"
 require_relative "../tasks/runtime_builder"
 
-# The runtimes of a platform whose Ruby pin says build: outfit
-# (RuntimeBuilder::Outfit), which take Outfit's ruby whole.
+# The runtimes of every platform (RuntimeBuilder::Outfit), which take
+# Outfit's ruby whole.
 class RuntimeBuilderOutfitTest < Minitest::Test
   def test_each_platform_with_a_copyleft_runtime_takes_outfits_default_ruby_and_for_that_runtime_the_opt_in_one
     { "x86_64-linux" => RuntimeBuilder::OutfitLinux, "aarch64-linux" => RuntimeBuilder::OutfitLinux, "x64-mingw-ucrt" => RuntimeBuilder::Windows, "aarch64-mingw-ucrt" => RuntimeBuilder::Windows }.each do |name, recipe|

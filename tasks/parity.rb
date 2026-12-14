@@ -512,21 +512,13 @@ class Parity
     File.join(@work, "dist", "#{name}-#{platform}", platform.executable(name))
   end
 
-  # Unpacks the Ruby the runtime came from into the work folder, which
-  # must exist, as it ships, and returns its ruby program: the runtime
-  # itself, whose bin/ruby (on Windows ruby\bin\ruby.exe) is Ruby's own
-  # main.c linked against the same libruby or Ruby DLL, without Fledge's
-  # RubyGems defaults, which are Fledge's, not the Ruby's it built.
-  # Against that reference parity checks what Fledge adds, the launcher
-  # and Bundler's setup, and not the Ruby, which is the same on both
-  # sides; on Windows it stays so until the reference is ruby-lang.org's
-  # own Windows Ruby.
-  #
-  # Where the runtime's ruby is Outfit's, the reference is Outfit's ruby as
-  # its release publishes it, whose bin/ruby is Outfit's, not the
-  # runtime's, so that the check sees what a plain ruby does where
-  # Fledge's bin/ruby differs, as with no locale set.
-  #
+  # Unpacks the ruby the runtime came from into the work folder, which
+  # must exist, and returns its ruby program. That ruby is Outfit's as its
+  # release publishes it, whose bin/ruby is Outfit's, not the runtime's,
+  # without Fledge's RubyGems defaults, so that the check sees what a plain
+  # ruby does where Fledge's bin/ruby differs, as with no locale set.
+  # Against that reference parity checks what Fledge adds, the launcher and
+  # Bundler's setup.
   def unpack_reference
     archive = reference_archive
     into = File.join(@work, "reference")
@@ -548,8 +540,7 @@ class Parity
 
   # The archive #unpack_reference unpacks.
   private def reference_archive
-    pin = @builder.outfit_pin
-    pin ? @builder.fetch_pin(pin) : File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
+    @builder.fetch_pin(@builder.outfit_pin)
   end
 end
 

@@ -49,11 +49,11 @@ class WorkflowArtifactsTest < Minitest::Test
     end
   end
 
-  # A leg that fails keeps its runtime builds' logs, under a name the
+  # A leg that fails keeps its phone checks' logs, under a name the
   # pin and the release do not download: a leg that fails once and
   # passes when run again leaves them in the run for good.
   def test_a_legs_logs_are_kept_under_a_name_of_their_own
-    logs = uploads("ci.yml").select { |upload| upload.fetch("path").lines(chomp: true).any? { |line| line.end_with?("/logs") } }
+    logs = uploads("ci.yml").select { |upload| upload.fetch("path").lines(chomp: true).any? { |line| line.start_with?("tmp/mobile-parity/") } }
 
     refute_empty logs
     logs.each { |upload| assert_match(/\Alogs-/, upload.fetch("name")) }

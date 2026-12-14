@@ -416,7 +416,7 @@ jobs:
         if: steps.plan.outputs.works == 'true'
         run: bundle install
 
-      # jdx/ruby, llvm-mingw, libxcrypt, ruby/spec,
+      # jdx/ruby, llvm-mingw, ruby/spec,
       # and the phones' pins: the newest set this leg saved, which a build
       # takes a file from only when its SHA-256 is the pin's, downloading
       # the rest. The leg's last steps save what it holds. An idle leg
@@ -976,9 +976,8 @@ jobs:
           echo "GRADLE_USER_HOME=$RUNNER_TEMP/gradle-home" >> "$GITHUB_ENV"
           echo "GRADLE_RO_DEP_CACHE=$RUNNER_TEMP/gradle-dependencies" >> "$GITHUB_ENV"
 
-      # The Android runtime (ADR 099): CRuby built from its pinned source
-      # with the pinned NDK and Gradle, with YJIT, which mise.toml's Rust
-      # compiles, audited like every other.
+      # The Android runtime (ADR 110): Outfit's ruby, with Fledge's library
+      # built with the pinned NDK and Gradle, audited like every other.
       - name: Build the android runtime
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-android == 'true'
         run: ruby tasks/runtime_builder.rb android
@@ -1219,17 +1218,14 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.audit-linux-x64-marker }}
 
-      # What a failing check leaves to read: the logs of a Ruby a runtime
-      # built, which its step prints only the end of, and the phone checks'
-      # logs and crash reports; and every ruby/spec comparison's report.
+      # What a failing check leaves to read: the phone checks' logs and
+      # crash reports; and every ruby/spec comparison's report.
       - if: failure()
         name: Upload what the failed checks left to read (${{ matrix.platform }})
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: logs-${{ matrix.leg }}
           path: |
-            tmp/runtime/*/ruby-build/*/logs
-            tmp/runtime/*/logs
             tmp/mobile-parity/ios/*.ndjson
             tmp/mobile-parity/ios/*.log
             tmp/mobile-parity/ios/*.ips

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# What the mobile runtimes promise an app, in one line (ADR 099):
+# What the mobile runtimes promise an app, in one line:
 # json, a default gem, and csv, a bundled gem that RubyGems activates
 # as a gem; prism, a bundled gem whose extension compiles its own
 # libprism beside the one libruby holds, parsing with its extension;

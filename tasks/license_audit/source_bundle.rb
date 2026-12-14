@@ -44,7 +44,7 @@ class LicenseAudit
 
     # The components that ship on the platform with a source pin.
     def components
-      LicenseAudit.entries(@map, @sources, @platform).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
+      LicenseAudit.entries(@map, @platform).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
     end
 
     # Writes each component's folder into the runtime folder +runtime+,
@@ -116,7 +116,6 @@ class LicenseAudit
     # The folder and BUILD.txt are the source pin's.
     private def build_text(entry, pin)
       case entry.fetch("source")
-      when "libxcrypt" then libxcrypt_text(pin)
       when "appimage-runtime" then appimage_runtime_text(pin)
       when "libfuse" then libfuse_text(pin)
       when "nsis" then nsis_text(pin)
@@ -124,36 +123,11 @@ class LicenseAudit
       end
     end
 
-    private def libxcrypt_text(pin)
-      require_relative "../runtime_builder"
-      tarball = File.basename(pin.fetch("url"))
-      <<~BUILD
-        lib/libcrypt.so.2 in Fledge's #{@platform} runtime is libxcrypt
-        #{pin.fetch('version')}, built from #{tarball} (SHA-256 #{pin.fetch('sha256')},
-        from #{pin.fetch('url')}) by tasks/runtime_builder.rb
-        (RuntimeBuilder::Libxcrypt.build) at Fledge commit #{commit}, on
-        Ubuntu 24.04 with its gcc:
-
-          tar -xJf #{tarball}
-          cd #{File.basename(tarball, '.tar.xz')}
-          ./configure --prefix=PREFIX #{RuntimeBuilder::Libxcrypt::CONFIGURE.join(' ')}
-          make
-          make install
-          strip --strip-unneeded PREFIX/lib/libcrypt.so.2
-
-        To replace it, build libxcrypt (modified or not) the same way and copy
-        PREFIX/lib/libcrypt.so.2 over the app's lib/libcrypt.so.2. The app's
-        program loads it from there by its RPATH, $ORIGIN/lib, as bin/ruby does
-        by $ORIGIN/../lib; both need crypt_r at the symbol version XCRYPT_2.0,
-        which every libxcrypt 4 provides.
-      BUILD
-    end
-
     private def appimage_runtime_text(pin)
       require_relative "../runtime_builder/appimage_runtime"
       source = pin.fetch("source")
       squashfuse = @sources.fetch("squashfuse")
-      zlib = @sources.fetch("musl-ruby").fetch("zlib")
+      zlib = @sources.fetch("appimage-zlib")
       packages = @sources.fetch("alpine-packages")
       small = RuntimeBuilder::AppImageRuntime::SMALL.join(" ")
       <<~BUILD

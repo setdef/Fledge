@@ -12,8 +12,8 @@ require_relative "../tasks/licensing_page"
 # (LicenseAudit::OutfitRuby): a small tree shaped like an x86_64 Linux
 # runtime made from one, Outfit's files listed in an SBOM written as
 # Outfit's release writes it, and the files Fledge adds, audited against
-# the real runtime/licenses.yml and a runtime/sources.yml whose
-# x86_64-linux Ruby pin says build: outfit.
+# the real runtime/licenses.yml and a runtime/sources.yml with a pin of
+# Outfit's for its notices and SBOM.
 class LicenseAuditOutfitTest < Minitest::Test
   OUTFIT = {
     "lib/libruby.so.4.1.0" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0dev"),
@@ -116,7 +116,7 @@ class LicenseAuditOutfitTest < Minitest::Test
   def test_the_licensing_page_lists_only_what_fledge_adds_to_outfits_ruby
     run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
     found = LicensingPage::Findings.of("x86_64-linux", run, run.call)
-    text = LicensingPage.new(LicensingPage.load.merge("x86_64-linux" => found), version: "9.8.7", sources: @sources).text
+    text = LicensingPage.new(LicensingPage.load.merge("x86_64-linux" => found), version: "9.8.7").text
     title = Regexp.escape(LicensingPage::TITLES.fetch("x86_64-linux"))
     section = text[/^## #{title}\n.*?(?=^## )/m].to_s
 
@@ -219,11 +219,10 @@ class LicenseAuditOutfitTest < Minitest::Test
     { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "files" => files, "relationships" => [described] }
   end
 
-  # runtime/sources.yml, with the x86_64-linux Ruby pin saying build:
-  # outfit, and an outfit pin for the tree's notices and SBOM.
+  # runtime/sources.yml, with an outfit pin for the tree's notices and
+  # SBOM.
   private def sources
     @sources_yml ||= YAML.safe_load_file(LicenseAudit::SOURCES).tap do |pins|
-      pins.dig("ruby", "platforms")["x86_64-linux"] = { "build" => "outfit" }
       pins["outfit"] = { "platforms" => { "x86_64-linux" => { "default" => outfit_pin } } }
     end
   end

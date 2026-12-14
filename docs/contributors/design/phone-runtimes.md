@@ -66,4 +66,3 @@ An extension that Fledge builds defines `ruby_abi_version` itself, as one for a 
 
 - Give an app's Ruby a bridge to Objective-C or Java, an Activity, or a screen.
 - Choose a thread by the app's `kind`.
-- Ship a prebuilt Ruby for iOS: iOS's is built here (ADR 099).

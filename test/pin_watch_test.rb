@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/loopback_server"
+require_relative "support/upstream_entries"
 require_relative "../tasks/pin_watch"
 require "stringio"
 
@@ -52,7 +53,7 @@ class PinWatchTest < Minitest::Test
   # reason of the day and clears, so that what these tests say of its
   # releases doesn't depend on it.
   def entry(name)
-    found = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name)
+    found = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name) { UpstreamEntries::ALL.fetch(name) }
     (name == "outfit") ? found.except("hold") : found
   end
 
@@ -289,7 +290,7 @@ class PinWatchTest < Minitest::Test
   def test_zlib_and_libxcrypt_take_any_release_of_their_major_and_report_the_next_major
     releases = -> (*tags) { JSON.generate(tags.map { |tag| { "tag_name" => tag, "draft" => false, "prerelease" => false } }) }
     url = -> (repository) { "https://api.github.com/repos/#{repository}/releases?per_page=100" }
-    zlib = finding({ "musl-ruby" => { "zlib" => { "version" => "1.3.2" } } }, "zlib", entry("zlib"), Answers.new(url.("madler/zlib") => releases.("v2.0", "v1.4", "v1.3.2")))
+    zlib = finding({ "appimage-zlib" => { "version" => "1.3.2" } }, "zlib", entry("zlib"), Answers.new(url.("madler/zlib") => releases.("v2.0", "v1.4", "v1.3.2")))
     xcrypt = finding({ "libxcrypt" => { "version" => "4.4.38" } }, "libxcrypt", entry("libxcrypt"), Answers.new(url.("besser82/libxcrypt") => releases.("v5.0.0", "v4.5.2", "v4.4.38")))
 
     assert_equal [:newer, "1.4", "2.0"], [zlib.status, zlib.newer, zlib.beyond]
@@ -335,12 +336,12 @@ class PinWatchTest < Minitest::Test
   def test_pins_that_disagree_are_an_error
     sources = {
 "ruby" => { "version" => "4.1.0-preview2" },
-"musl-ruby" => { "ruby" => { "version" => "4.1.0-preview1" } },
+"other" => { "ruby" => { "version" => "4.1.0-preview1" } },
 }
-    found = finding(sources, "ruby")
+    found = finding(sources, "ruby", entry("ruby").merge("pins" => %w[ruby other.ruby]))
 
     assert_equal :error, found.status
-    assert_equal "ruby, musl-ruby.ruby hold different versions: 4.1.0-preview2, 4.1.0-preview1", found.error
+    assert_equal "ruby, other.ruby hold different versions: 4.1.0-preview2, 4.1.0-preview1", found.error
   end
 
   def test_an_upstream_that_cannot_be_read_is_an_error_and_the_rest_are_still_asked
@@ -695,10 +696,10 @@ end,
       FileUtils.mkdir_p(File.join(root, "runtime"))
       FileUtils.cp(File.join(ROOT, "runtime/sources.yml"), File.join(root, "runtime"))
       text = File.read(File.join(ROOT, "runtime/upstreams.yml")).sub(/^reverted:.*\z/m, "")
-      File.write(File.join(root, "runtime/upstreams.yml"), "#{text}reverted:\n  libffi: {version: 9.9.9, run: https://example.com/1}\n")
+      File.write(File.join(root, "runtime/upstreams.yml"), "#{text}reverted:\n  squashfuse: {version: 9.9.9, run: https://example.com/1}\n")
       upstreams = PinWatch.load(root).upstreams.to_h { |upstream| [upstream.name, upstream.reverted] }
 
-      assert_equal({ "version" => "9.9.9", "run" => "https://example.com/1" }, upstreams.fetch("libffi"))
+      assert_equal({ "version" => "9.9.9", "run" => "https://example.com/1" }, upstreams.fetch("squashfuse"))
       assert_nil upstreams.fetch("zlib")
     end
   end

@@ -53,7 +53,7 @@ class LicenseAudit
   # The largest file whose words the audit reads.
   TEXT_LIMIT = 4_000_000
 
-  attr_reader :platform, :tree, :map, :sources, :copyleft
+  attr_reader :platform, :tree, :map, :copyleft
 
   # With +copyleft+, +tree+ is the platform's copyleft runtime (ADR 111),
   # which its notices and SBOM name (LicenseAudit.runtime_name).
@@ -96,15 +96,15 @@ class LicenseAudit
 
   # Audits the tree and returns the Report.
   #
-  # Of a runtime whose ruby is Outfit's (OutfitRuby), it judges only the
-  # files that aren't Outfit's, and a library those files load may be
-  # one of Outfit's.
+  # A runtime's ruby is Outfit's (OutfitRuby), so it judges only the files
+  # that aren't Outfit's, and a library those files load may be one of
+  # Outfit's.
   def call
     files = walk
     outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: outfit_folder)
-    outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
-    outfit&.library_problems(outfit_libraries)&.each { |rule, path, message| violate(rule, path, message) }
-    vouched = outfit ? outfit.vouched(files, archived: @archived) : {}
+    outfit.problems.each { |rule, path, message| violate(rule, path, message) }
+    outfit.library_problems(outfit_libraries).each { |rule, path, message| violate(rule, path, message) }
+    vouched = outfit.vouched(files, archived: @archived)
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
     components = inventory.map_components
@@ -116,7 +116,7 @@ class LicenseAudit
     embeds = check_embedded(components, audited)
     check_binary_ownership(binaries, owners)
     check_macos_floor(binaries)
-    check_signatures(binaries, owners, embeds)
+    check_signatures(binaries, embeds)
     check_pins(components, audited)
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(audited, owners, binaries)
@@ -226,23 +226,14 @@ class LicenseAudit
   end
 
   # The entries of +map+'s components that describe +platform+'s
-  # runtime, given +sources+, the pins of runtime/sources.yml: those whose
-  # platforms name it and whose ruby_build, if any, is or lists the
-  # build of Ruby the platform's Ruby pin names (upstream, unless the pin
-  # says build: fledge). So a runtime must hold what its build of Ruby
-  # compiled in, by that build's own evidence, and a pin that moves from
-  # one build to another moves the audit with it.
-  # Each entry has an id of
+  # runtime: those whose platforms name it. Each entry has an id of
   # its own, since a pin's move finds the entries it rewrites by id
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
-  def self.entries(map, sources, platform)
+  def self.entries(map, platform)
     shared = map.fetch("components").map { |entry| entry.fetch("id") }.tally.select { |_id, count| count > 1 }.keys
     raise ArgumentError, "runtime/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
 
-    build = sources.dig("ruby", "platforms", platform, "build") || "upstream"
-    map.fetch("components").select do |entry|
-      entry.fetch("platforms").include?(platform) && Array(entry.fetch("ruby_build", build)).include?(build)
-    end
+    map.fetch("components").select { |entry| entry.fetch("platforms").include?(platform) }
   end
 
   # +pattern+ with each token runtime/licenses.yml's patterns may hold
@@ -447,9 +438,6 @@ class LicenseAudit
     end
   end
 
-  # A copyleft library's code may appear only in its own shared library,
-  # or in a file the map says it is linked into (its embedded files),
-  # which the policy then judges (LicenseAudit::Policy).
   # Refuses a Mach-O that a macOS runtime holds and Fledge's oldest macOS
   # would not load: a pin that raises the deployment target would
   # otherwise raise a floor only a major version may raise.
@@ -467,18 +455,19 @@ class LicenseAudit
     end
   end
 
-  private def check_signatures(binaries, owners, embeds)
+  # A copyleft library's code may appear only in a file the map says it is
+  # linked into (its embedded files), which the policy then judges
+  # (LicenseAudit::Policy).
+  private def check_signatures(binaries, embeds)
     @map.fetch("signatures").each do |signature|
       binaries.each_key do |path|
         content = bytes(path)
         next unless signature.fetch("bytes").any? { |needle| content.include?(needle.b) }
 
         # A signature names its library by id.
-        owner = owners[path]
-        next if owner && owner.id == signature.fetch("component") && owner.kind == "shared_library"
         next if embeds.fetch(path, []).include?(signature.fetch("component"))
 
-        violate("static-copyleft", path, "holds #{signature.fetch('component')}'s code, which may ship only as its own shared library")
+        violate("static-copyleft", path, "holds #{signature.fetch('component')}'s code, which the map does not say is linked into it")
       end
     end
   end

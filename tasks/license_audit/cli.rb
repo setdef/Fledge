@@ -94,7 +94,7 @@ class LicenseAudit
         return (unexpected.empty? && unmet.empty?) ? 0 : 1
       end
       violations.each { |violation| @out.puts "VIOLATION: #{violation}" }
-      @out.puts(violations.empty? ? "The runtime meets the license policy." : "#{violations.size} violations.")
+      @out.puts(violations.empty? ? "The runtime meets Outfit's licensing rulings." : "#{violations.size} violations.")
       violations.empty? ? 0 : 1
     end
   end

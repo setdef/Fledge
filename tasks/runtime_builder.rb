@@ -30,7 +30,7 @@ require_relative "../lib/fledge/version"
 #
 # Before it archives a runtime, the builder audits it (LicenseAudit,
 # against runtime/licenses.yml) and refuses to archive one that breaks
-# Fledge's license policy. The audit's findings become the
+# Outfit's licensing rulings. The audit's findings become the
 # runtime's notices/NOTICES.txt and notices/sbom.spdx.json, and, beside
 # the archive, the release assets that go with it: the SBOM, the
 # NOTICES, and the source of the runtime's LGPL libraries.
@@ -171,7 +171,7 @@ class RuntimeBuilder
   # runtime already in the work folder, built from the very inputs this
   # one would be (#key), is returned as it is, and any other is built
   # again, and the output says which and why. Raises LicenseAudit::Failure,
-  # and archives nothing, when the runtime breaks the license policy.
+  # and archives nothing, when the runtime breaks Outfit's licensing rulings.
   def call
     recipe = recipe_class.new(builder: self, build_dir:)
     hosts = recipe.hosts
@@ -314,7 +314,7 @@ class RuntimeBuilder
     FileUtils.mkdir_p(File.join(stage, "notices"))
     File.write(File.join(stage, "notices", "NOTICES.txt"), notices.text)
     File.write(File.join(stage, "notices", "sbom.spdx.json"), "#{JSON.pretty_generate(LicenseAudit::Spdx.new(report, commit:).to_h)}\n")
-    puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet the license policy"
+    puts "#{platform}: #{report.owners.size} files in #{report.present.size} components meet Outfit's rulings"
     report
   end
 

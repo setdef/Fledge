@@ -154,7 +154,7 @@ class LicensingPage
 
   # The findings of each platform's runtime archive in +runtimes+, by
   # platform, of every platform or those of +platforms+, by the pins of
-  # +sources+. Raises when a runtime breaks the license policy.
+  # +sources+. Raises when a runtime breaks Outfit's licensing rulings.
   def self.audit(runtimes, version: Fledge::VERSION, platforms: PLATFORMS, sources: LicenseAudit::SOURCES)
     platforms.to_h do |platform|
       archives = Dir.glob(File.join(runtimes, "fledge-runtime-*-#{platform}.tar.gz"))
@@ -165,7 +165,7 @@ class LicensingPage
         tree = Dir.glob(File.join(directory, "fledge-runtime-*")).first or raise "#{archives.first} holds no runtime folder"
         audit = LicenseAudit.new(platform:, tree:, fledge: version, sources:)
         report = audit.call
-        raise "the #{platform} runtime breaks the license policy: #{report.violations.first}" unless report.violations.empty?
+        raise "the #{platform} runtime breaks Outfit's licensing rulings: #{report.violations.first}" unless report.violations.empty?
 
         [platform, Findings.of(platform, audit, report)]
       end

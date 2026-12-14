@@ -202,7 +202,7 @@ class RuntimeBuilderTest < Minitest::Test
       built = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources: linux_stage(stage, Dir.mktmpdir))
       out, = capture_io { report = built.license(stage) }
 
-      assert_equal "x86_64-linux: 2 files in 3 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 2 files in 3 components meet Outfit's rulings\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json outfit].sort, Dir.children(File.join(stage, "notices")).sort
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))

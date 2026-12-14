@@ -8,7 +8,7 @@ class LicenseAudit
 
     def initialize(platform, problems)
       @problems = problems
-      super("the #{platform} runtime breaks Fledge's license policy (runtime/licenses.yml):\n#{problems.map { |problem| "  #{problem}" }.join("\n")}")
+      super("the #{platform} runtime breaks Outfit's licensing rulings (runtime/licenses.yml):\n#{problems.map { |problem| "  #{problem}" }.join("\n")}")
     end
   end
 end

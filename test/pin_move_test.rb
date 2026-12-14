@@ -94,8 +94,11 @@ class PinMoveTest < Minitest::Test
     JSON.generate([{ "tag_name" => "v3.8.1", "assets" => [{ "browser_download_url" => LIBFFI_381, "digest" => digest }] }])
   end
 
+  # The upstreams' entries, without the hold a person puts on outfit for a
+  # reason of the day and clears, so that what these tests say of its
+  # moves doesn't depend on it.
   def entries
-    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
+    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").tap { |all| all["outfit"] = all.fetch("outfit").except("hold") }
   end
 
   # The files each also in +node+ names, at any depth, a release's among

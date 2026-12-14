@@ -222,6 +222,7 @@ watched:
         package: '\Abundler \(default gem\)\z'
         pages: [README.md, README.rdoc, docs/tutorial.md]
     names: [Outfit's rubies]
+    hold: The default ruby of Outfit's v0.2.6 for aarch64 Linux needs glibc 2.38 symbols (libruby, openssl.so, and socket.so), and Outfit's changelog says it needs glibc 2.39 or later, while Fledge's floor is 2.28 (Platform::GLIBC_MINIMUM) and a runtime that needs more is refused (RuntimeBuilder::GlibcRuntime). A person moves the pin once a release of Outfit's rubies runs on glibc 2.28 again.
     breaking:
       capture: ruby
       line: 2

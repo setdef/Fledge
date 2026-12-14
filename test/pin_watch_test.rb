@@ -48,8 +48,12 @@ class PinWatchTest < Minitest::Test
     PinWatch.new(sources:, upstreams: upstreams.map { |name, entry| PinWatch::Upstream.from(name, entry) }, unwatched: {})
   end
 
+  # An upstream's entry, without the hold a person puts on outfit for a
+  # reason of the day and clears, so that what these tests say of its
+  # releases doesn't depend on it.
   def entry(name)
-    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name)
+    found = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name)
+    (name == "outfit") ? found.except("hold") : found
   end
 
   def finding(sources, name, upstream = entry(name), answers = Answers.new)

@@ -1,0 +1,39 @@
+name: Spike 270 aarch64 runtimes
+on:
+  push:
+    branches: [spike-270-aarch64-linux]
+permissions:
+  contents: read
+jobs:
+  runtimes:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          add_shims_to_path: true
+          install: false
+      - run: .github/scripts/mise-install.sh usage rust http:cmake http:ccache
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          cache: false
+          version: 2026.10.11
+          add_shims_to_path: true
+          install: false
+      - run: .github/scripts/pinned-images.sh env >> "$GITHUB_ENV"
+      - run: bundle install
+      - run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          .github/scripts/glibc-runtime.sh aarch64-linux
+          .github/scripts/glibc-runtime.sh aarch64-linux optin
+      - run: |
+          for kind in "" -optin; do
+            mkdir -p "u$kind"
+            tar -xzf tmp/runtime/fledge-runtime-*-aarch64-linux$kind.tar.gz -C "u$kind"
+            ls "u$kind"/*/notices/sources || true
+            ls "u$kind"/*/notices/sources/fledge-programs || true
+          done

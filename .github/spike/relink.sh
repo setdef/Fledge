@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # In manylinux_2_28 (glibc 2.28): follow BUILD.txt with the runtime only.
 set -eux
-R=$(echo /w/uoptin/*/)
+R=$(echo /w/u-optin/*/)
 R=${R%/}
 cd "$R/notices/sources/fledge-programs"
 cat BUILD.txt

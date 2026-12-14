@@ -56,16 +56,36 @@ class GradleDependenciesTest < Minitest::Test
       calls = []
       seeder(dir, calls).seed(File.join(dir, "store"))
 
-      aar, app = calls
+      aar, _, app = calls
       assert_equal %w[assembleRelease], aar[:tasks]
       assert_equal %w[assembleDebug assembleRelease bundleDebug bundleRelease], app[:tasks]
       assert_includes aar[:command], "-Pfledge.agp=#{AGP}"
       assert_equal "", aar[:env]["GRADLE_RO_DEP_CACHE"].to_s, "it fetches, so no read-only cache stands in for the network"
-      assert_equal calls.map { |call| call[:env]["GRADLE_USER_HOME"] }.uniq.size, 1, "both builds share a home, so the second fetches what the first did not"
+      assert_equal aar[:env]["GRADLE_USER_HOME"], app[:env]["GRADLE_USER_HOME"], "the app shares the AAR's home, so the store holds what each fetched"
       assert_equal "jar", File.read(File.join(dir, "store", "modules-2", "files-2.1", "a.jar"))
       assert_path_exists File.join(dir, "store", "wrapper", "dists", "gradle", "ok")
       refute_path_exists File.join(dir, "store", "modules-2", "modules-2.lock")
       refute_path_exists File.join(dir, "store", "modules-2", "gc.properties")
+    end
+  end
+
+  # Gradle checks a pom or module file only when it downloads it, so a file
+  # that an earlier build in a home fetched goes unchecked, and unrecorded,
+  # for a later build in that home. A fresh home, as a developer's and
+  # installed.yml's is, downloads every file of the app's build.
+  def test_the_app_is_built_once_in_a_home_that_no_other_build_has_used_so_that_every_file_it_takes_is_checked
+    in_tmp do |dir|
+      calls = []
+      seeder(dir, calls).seed(File.join(dir, "store"))
+
+      aar, alone, app = calls
+      assert_equal alone[:tasks], app[:tasks]
+      refute_equal alone[:project], app[:project]
+      assert_equal 2, calls.map { |call| call[:env]["GRADLE_USER_HOME"] }.uniq.size
+      refute_equal aar[:env]["GRADLE_USER_HOME"], alone[:env]["GRADLE_USER_HOME"]
+      assert_empty alone[:home_before], "nothing was in its home before it ran"
+      assert_equal "<metadata/>", alone[:started_with]
+      assert alone[:aar], "it takes the AAR project's AAR, which its build needs"
     end
   end
 
@@ -140,7 +160,7 @@ class GradleDependenciesTest < Minitest::Test
       calls = []
       seeder(dir, calls, out:, fail_when: -> (call) { failures.shift && call[:tasks] == %w[assembleRelease] }).seed(File.join(dir, "store"))
 
-      assert_equal 4, calls.size
+      assert_equal 5, calls.size
       assert_includes out.string, "Try 1 of 3 failed"
       assert_includes out.string, "Try 2 of 3 failed"
     end
@@ -160,9 +180,12 @@ class GradleDependenciesTest < Minitest::Test
       calls = []
       seeder(dir, calls, write: true).seed(File.join(dir, "store"), write: true)
 
-      calls.each { |call| assert_includes call[:command].join(" "), "--write-verification-metadata sha256" }
+      aar, alone, app = calls
+      [aar, alone].each { |call| assert_includes call[:command].join(" "), "--write-verification-metadata sha256" }
+      refute_includes app[:command], "--write-verification-metadata", "the app's build in the shared home only checks what the fresh home's build wrote"
       assert_equal "<written/>", File.read(metadata(dir)), "the generated metadata replaces the one the next system adds to"
-      assert_equal "<metadata/>", calls.last[:started_with], "what other systems' builds wrote is the start of this one's"
+      assert_equal "<metadata/>", alone[:started_with], "what other systems' builds wrote is the start of this one's"
+      assert_equal "<written/>", app[:started_with]
     end
   end
 
@@ -221,7 +244,7 @@ class GradleDependenciesTest < Minitest::Test
       on_run.call(env)
       next false if fail_when.call(call) || lacks_a_listed_library?(call)
 
-      produce(env, command, call, dir, write)
+      produce(env, command, call, dir)
       true
     end
     GradleDependencies.new(runner:, out:, sources: sources(dir), metadata: metadata(dir), aar_project: File.join(dir, "aar"), template:)
@@ -265,11 +288,12 @@ class GradleDependenciesTest < Minitest::Test
     libs = File.join(project, "libs")
     library = File.join(libs, "FledgeRuby.aar")
     call = { env:, wrapper:, command:, project:, tasks:, metadata:, settings: }
-    call.merge(started_with: started, aar: File.exist?(library), libs: (Dir.children(libs).sort if File.directory?(libs)),
+    home_before = Dir.glob(File.join(env.fetch("GRADLE_USER_HOME"), "**", "*")).reject { |path| path.end_with?("gradle.properties") }
+    call.merge(home_before:, started_with: started, aar: File.exist?(library), libs: (Dir.children(libs).sort if File.directory?(libs)),
       library_bytes: (File.read(library) if File.exist?(library)))
   end
 
-  private def produce(env, command, call, dir, write)
+  private def produce(env, command, call, dir)
     home = env.fetch("GRADLE_USER_HOME")
     FileUtils.mkdir_p(File.join(home, "caches", "modules-2", "files-2.1"))
     File.write(File.join(home, "caches", "modules-2", "files-2.1", "a.jar"), "jar")
@@ -282,7 +306,7 @@ class GradleDependenciesTest < Minitest::Test
       FileUtils.mkdir_p(File.join(build, "outputs", "aar"))
       File.write(File.join(build, "outputs", "aar", "FledgeRuby-release.aar"), "aar")
     end
-    return unless write && call[:tasks] != %w[assembleRelease]
+    return unless command.include?("--write-verification-metadata") && call[:tasks] != %w[assembleRelease]
 
     FileUtils.mkdir_p(File.join(call[:project], "gradle"))
     File.write(File.join(call[:project], "gradle", "verification-metadata.xml"), "<written/>")

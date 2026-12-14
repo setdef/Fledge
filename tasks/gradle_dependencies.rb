@@ -116,29 +116,53 @@ class GradleDependencies
     @template = template
   end
 
-  # Builds both projects, online and with Gradle patient, in a Gradle home
-  # of its own, and writes the dependency cache that left, and the Gradle
-  # distribution the wrapper unpacked, to +store+. A build that fails is
-  # tried +tries+ times in all, in the same home, which keeps what each try
-  # fetched. With +write+, Gradle writes the verification metadata of what
-  # it fetched instead of checking it: into the AAR project's, and into
-  # APP_METADATA. Raises when a build still fails.
+  # Builds both projects, online and with Gradle patient, and writes the
+  # dependency cache that left, and the Gradle distribution the wrapper
+  # unpacked, to +store+. The AAR project and then the app build in one
+  # Gradle home, which is the store's. Gradle checks a pom or module file
+  # only when it downloads it, so the app's build there would take what the
+  # AAR's build fetched unchecked, and a build in a fresh home, as a
+  # developer's and installed.yml's is, would find files the metadata lacks.
+  # So the app builds once more, first, in a home of its own, which downloads
+  # every file it takes, and that build writes the app's metadata or checks
+  # against it. A build that fails is tried +tries+ times in all, in the
+  # same home, which keeps what each try fetched. With +write+, Gradle writes
+  # the verification metadata of what it fetched instead of checking it: into
+  # the AAR project's, and into APP_METADATA. Raises when a build still fails.
   def seed(store, write: false, tries: 3)
     Dir.mktmpdir("gradle-seed") do |work|
-      home = File.join(work, "home")
-      FileUtils.mkdir_p(home)
-      File.write(File.join(home, "gradle.properties"), PATIENCE)
+      home = new_home(work, "home")
       app = render_template(File.join(work, "app"))
       env = { "GRADLE_USER_HOME" => home, READ_ONLY => nil }
       flags = write ? ["--write-verification-metadata", "sha256"] : []
       wrapper = File.join(app, Gem.win_platform? ? "gradlew.bat" : "gradlew")
-      write ? start_metadata(app) : GradleDependencies.verify(app, sources: @sources, metadata: @metadata)
       attempts(tries) { build_aar(env, wrapper, work, app, flags) }
       place_stand_ins(env, work, app)
-      attempts(tries) { gradle(env, wrapper, "--project-dir", app, *flags, *APP_TASKS) }
-      FileUtils.cp(File.join(app, VERIFICATION), @metadata) if write
+      build_app_in_a_fresh_home(work, app, wrapper, flags, tries)
+      GradleDependencies.verify(app, sources: @sources, metadata: @metadata)
+      attempts(tries) { gradle(env, wrapper, "--project-dir", app, *APP_TASKS) }
       keep(home, store)
     end
+  end
+
+  # A Gradle home for +name+ in +work+ that asks for patience.
+  private def new_home(work, name)
+    home = File.join(work, name)
+    FileUtils.mkdir_p(home)
+    File.write(File.join(home, "gradle.properties"), PATIENCE)
+    home
+  end
+
+  # The app's tasks on a copy of +app+, in a home no build has used. Writing
+  # starts from the metadata that exists and leaves APP_METADATA what Gradle
+  # wrote; otherwise the build checks against APP_METADATA.
+  private def build_app_in_a_fresh_home(work, app, wrapper, flags, tries)
+    alone = File.join(work, "app-alone")
+    FileUtils.cp_r(app, alone)
+    env = { "GRADLE_USER_HOME" => new_home(work, "home-alone"), READ_ONLY => nil }
+    flags.empty? ? GradleDependencies.verify(alone, sources: @sources, metadata: @metadata) : start_metadata(alone)
+    attempts(tries) { gradle(env, File.join(alone, File.basename(wrapper)), "--project-dir", alone, *flags, *APP_TASKS) }
+    FileUtils.cp(File.join(alone, VERIFICATION), @metadata) unless flags.empty?
   end
 
   # What a generation adds to is the metadata that exists, which has the

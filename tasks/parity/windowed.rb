@@ -11,8 +11,11 @@ class Parity
   # in place of a terminal's. The probe writes its report to a file
   # (parity report FILE), since a windowed app has no terminal.
   #
-  # - macOS: open -n -W, through Launch Services, as Finder starts an
-  #   app. The reference is an .app of the same name and identifier whose
+  # - macOS: open -n, through Launch Services, as Finder starts an
+  #   app, without -W: open fails ("Unable to block on applications") when
+  #   the app ends before open has begun to wait for it, and the report,
+  #   which the probe moves into place whole, says when it has run. The
+  #   reference is an .app of the same name and identifier whose
   #   executable execs the reference ruby with main.rb's path, as a
   #   script's .app runs its interpreter.
   # - Windows: ShellExecuteExW, as Explorer starts a program a person
@@ -137,7 +140,7 @@ class Parity
     # person's session would hold them.
     private def launch_services(bundle, env)
       given = env.slice("HOME", *PERSON).flat_map { |name, value| ["--env", "#{name}=#{value}"] }
-      [["open", "-n", "-W", "-g", *given, bundle, "--args", "report", @report], @work]
+      [["open", "-n", "-g", *given, bundle, "--args", "report", @report], @work]
     end
 
     # The command that starts +program+ with +arguments+, then report and

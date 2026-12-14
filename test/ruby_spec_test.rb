@@ -164,14 +164,6 @@ class RubySpecTest < Minitest::Test
     assert_equal 2, run.counted
   end
 
-  # Every example that runs on a desktop must pass, whatever it does in
-  # a plain ruby, so a justification is for a phone alone.
-  def test_no_justification_holds_on_a_desktop
-    desktops = RubySpec::JUSTIFIED.flat_map(&:platforms) - RubySpec::PHONES
-
-    assert_empty desktops
-  end
-
   # A phone runs every directory in one process, and its formatter
   # names the directory before each description, after the hook an
   # error happened in; the host app's line with the status is not
@@ -236,58 +228,24 @@ class RubySpecTest < Minitest::Test
     assert_raises(RuntimeError) { RubySpec::Phone.ruby("[BUG] Segmentation fault\n") }
   end
 
+  LISTS = RubySpec::OutfitSet::Lists.new(
+    failing: ["core: Process.spawn starts nothing"],
+    files: %w[core/process/daemon_spec.rb library/etc],
+    examples: ["Addrinfo#getnameinfo returns the node and service names"],
+  )
+
   # mspec-run's arguments load the phones' formatter, leave out each
-  # excluded example and file on that phone, and run the desktop's
-  # directories, each exclusion with its reason: iOS leaves out
-  # command_line, which starts ruby, and Android, which has a ruby
-  # program, runs it.
-  def test_a_phones_arguments_leave_out_what_no_phone_can_run
-    %w[ios android].each do |phone|
-      arguments = RubySpec::Phone.arguments(phone)
+  # example and file Outfit's set leaves out on that phone, and run the
+  # desktop's directories but optional.
+  def test_a_phones_arguments_leave_out_what_outfits_set_leaves_out
+    arguments = RubySpec::Phone.arguments(LISTS)
 
-      assert_equal ["-B", "../phone_config.rb"], arguments.first(2)
-      RubySpec::Phone::EXCLUDED.each do |exclusion|
-        refute_empty exclusion.reason
-        pairs = arguments.each_cons(2).to_a
-        exclusion.examples.each { |example| assert_equal exclusion.applies?(phone), pairs.include?(["-E", example]) }
-        (exclusion.files - exclusion.keep.keys).each do |file|
-          assert_equal exclusion.applies?(phone), arguments.include?("^#{file}")
-          assert_operator arguments.index("^#{file}"), :>, arguments.index("security") if exclusion.applies?(phone)
-        end
-        exclusion.keep.each do |file, descriptions|
-          assert_includes exclusion.files, file
-          refute_includes arguments, "^#{file}"
-          descriptions.each { |description| assert_equal exclusion.applies?(phone), arguments.include?("--ruby-spec-keep=#{file}:#{description}") }
-        end
-      end
-      assert_equal RubySpec::Phone::DIRECTORIES, arguments & RubySpec::DIRECTORIES
-      refute_includes arguments, "optional"
-    end
-    assert_includes RubySpec::Phone.arguments("ios"), "^command_line"
-    refute_includes RubySpec::Phone.arguments("android"), "^command_line"
-  end
-
-  # iOS left out every example of Process.kill's file and of the files
-  # about starting a program, at least 21 of which start nothing; only
-  # those that start a program stay out.
-  def test_ios_runs_the_examples_of_its_process_files_that_start_nothing
-    arguments = RubySpec::Phone.arguments("ios")
-
-    refute_includes arguments, "^core/process/kill_spec.rb"
-    refute_includes arguments, "Process.kill checks for existence and permissions to signal a process"
-    assert_includes arguments, "Process.kill accepts a Symbol as a signal name"
-    assert_includes arguments, "--ruby-spec-keep=core/process/wait_spec.rb:Process.wait raises an Errno::ECHILD if there are no child processes"
-    assert_includes arguments, "^core/io/popen_spec.rb"
-    assert_operator arguments.grep(/\A--ruby-spec-keep=/).size, :>=, 15
-  end
-
-  # Each of these starts id before any example, which iOS lets no app
-  # do; run 43313316095 showed their errors once the reader read them.
-  def test_ios_leaves_out_the_etc_files_that_start_id_before_any_example
-    files = %w[getpwuid_spec.rb struct_group_spec.rb struct_passwd_spec.rb].map { |file| "^library/etc/#{file}" }
-
-    assert_empty files - RubySpec::Phone.arguments("ios")
-    assert_empty files & RubySpec::Phone.arguments("android")
+    assert_equal ["-B", "../phone_config.rb", "--timeout", "300"], arguments.first(4)
+    assert_includes arguments.each_cons(2).to_a, ["-E", "Addrinfo#getnameinfo returns the node and service names"]
+    assert_equal RubySpec::Phone::DIRECTORIES, arguments & RubySpec::DIRECTORIES
+    assert_equal ["^core/process/daemon_spec.rb", "^library/etc"], arguments.last(2)
+    assert_operator arguments.index("^library/etc"), :>, arguments.index("security")
+    refute_includes arguments, "optional"
   end
 
   # What mspec-run prints for a directory whose run found +failures+ and
@@ -374,49 +332,24 @@ class RubySpecTest < Minitest::Test
     end
   end
 
-  # A justification names the examples it explains, each of which must
-  # fail in every run of its platforms: iOS's Process.egid= stopped
-  # failing and its pattern still passed every run, and the setuid
-  # pattern explained any failure of six predicates.
-  def test_a_justification_explains_a_failure_on_its_platforms_only
-    grpowned = "core: File.grpowned? takes non primary groups into account"
-    justified = -> (name, platform) { RubySpec::JUSTIFIED.any? { |justification| justification.explains?(name, platform) } }
-
-    assert justified.(grpowned, "arm64-ios-simulator")
-    refute justified.(grpowned, "x86_64-linux-android")
-    refute justified.("core: File.grpowned? takes some other account", "arm64-ios-simulator")
-    refute justified.(grpowned, "x86_64-linux")
-  end
-
-  def test_a_justification_must_name_each_example_it_explains_among_the_failures_of_every_run_of_its_platforms
-    grpowned = "core: File.grpowned? takes non primary groups into account"
-    unused = RubySpec::Justification.unused(RubySpec::JUSTIFIED, [grpowned], "arm64-ios-simulator")
-
-    refute_includes unused, grpowned
-    assert_includes unused, "core: File::Stat#grpowned? takes non primary groups into account"
-    assert_empty RubySpec::Justification.unused(RubySpec::JUSTIFIED, [], "x86_64-linux")
-    pattern = RubySpec::Justification.new(examples: [/\Acore: Foo/], platforms: ["a"], reason: "r")
-    assert_equal ["/\\Acore: Foo/"], RubySpec::Justification.unused([pattern], [], "a")
-    assert_empty RubySpec::Justification.unused([pattern], ["core: Foo bar"], "a")
-  end
-
   def test_a_phone_runs_every_spec_file_but_those_it_leaves_out_whole
     Dir.mktmpdir do |folder|
       files = %w[
         core/array/each_spec.rb
         command_line/dash_e_spec.rb
-        library/open3/popen3_spec.rb
-        core/process/spawn_spec.rb
-        core/io/tty_spec.rb
+        library/etc/getpwuid_spec.rb
+        library/etc/sub/struct_spec.rb
+        core/process/daemon_spec.rb
         optional/capi/array_spec.rb
       ]
       files.each do |file|
         FileUtils.mkdir_p(File.dirname(File.join(folder, "spec", file)))
         File.write(File.join(folder, "spec", file), "")
       end
+      nothing = RubySpec::OutfitSet::Lists.new(failing: [], files: [], examples: [])
 
-      assert_equal 3, RubySpec::Phone.held(folder, "ios"), "optional, command_line and open3 never run; spawn and tty run in part"
-      assert_equal 5, RubySpec::Phone.held(folder, "android"), "Android leaves out only what it cannot run"
+      assert_equal 2, RubySpec::Phone.held(folder, LISTS), "optional never runs here; daemon_spec.rb and everything of library/etc are left out"
+      assert_equal 5, RubySpec::Phone.held(folder, nothing), "only optional never runs"
     end
   end
 
@@ -425,7 +358,7 @@ class RubySpecTest < Minitest::Test
   def phone_run(report, held: 2, target: "arm64-ios-simulator")
     Dir.mktmpdir do |folder|
       out = StringIO.new
-      phone = RubySpec::Phone.new("ios", work: File.join(folder, "work"), out: File.join(folder, "out"), runtimes: folder, log: out)
+      phone = RubySpec::Phone.new("ios", work: File.join(folder, "work"), out: File.join(folder, "out"), runtimes: folder, log: out, lists: LISTS)
       FileUtils.mkdir_p(File.join(folder, "out"))
       held.times do |index|
         file = File.join(folder, "work", "build", "ruby_spec", "spec", "core", "file#{index}_spec.rb")
@@ -444,23 +377,100 @@ class RubySpecTest < Minitest::Test
       "#{files} files, 9 examples, 9 expectations, #{failures.size} failures, 0 errors, 0 tagged\n"
   end
 
-  def test_a_phones_run_passes_when_its_only_failures_are_justified_and_it_loaded_every_file
-    others = RubySpec::JUSTIFIED.select { |justification| justification.platforms.include?("arm64-ios-simulator") }.flat_map(&:examples)
-    assert phone_run(report(others), held: 2) { |_, printed| assert_includes printed, "passed" }
-    assert_includes others, "core: File.grpowned? takes non primary groups into account"
+  def test_a_phones_run_passes_when_its_only_failures_are_outfits_and_it_loaded_every_file
+    assert phone_run(report(LISTS.failing), held: 2) { |_, printed| assert_includes printed, "passed" }
   end
 
-  def test_a_phones_run_fails_on_a_failure_nothing_justifies_and_says_which
-    others = RubySpec::JUSTIFIED.select { |justification| justification.platforms.include?("arm64-ios-simulator") }.flat_map(&:examples)
-    refute phone_run(report([*others, "core: Array#first returns nothing"])) { |_, printed|
+  # An example of Outfit's set that passes in Fledge's app is no problem:
+  # Outfit's harness and Fledge's differ.
+  def test_a_phones_run_passes_when_an_example_of_outfits_set_passes
+    assert phone_run(report([]), held: 2) { |_, printed| assert_includes printed, "with 0 failures in Outfit's set" }
+  end
+
+  def test_a_phones_run_fails_on_a_failure_outside_outfits_set_and_says_which
+    refute phone_run(report([*LISTS.failing, "core: Array#first returns nothing"])) { |_, printed|
       assert_includes printed, "core: Array#first returns nothing failed:"
       assert_includes printed, "1 problems"
     }
   end
 
-  def test_a_phones_run_fails_when_a_justification_explains_no_failure_or_it_loaded_fewer_files
-    refute phone_run(report([])) { |_, printed| assert_includes printed, "a justification explains no failure of this run: core: File.grpowned?" }
-    others = RubySpec::JUSTIFIED.select { |justification| justification.platforms.include?("arm64-ios-simulator") }.flat_map(&:examples)
-    refute phone_run(report(others, files: 1)) { |_, printed| assert_includes printed, "ran 1 of the 2 spec files it holds" }
+  def test_a_phones_run_fails_when_it_loaded_fewer_files_than_it_runs
+    refute phone_run(report(LISTS.failing, files: 1)) { |_, printed| assert_includes printed, "ran 1 of the 2 spec files it holds" }
+  end
+
+  # TEMPORARY_FAILURES is the one place that names a failure that is not
+  # Outfit's, with the issue that ends it.
+  def test_the_failures_outside_the_set_that_are_named_for_now_are_named_for_a_phone
+    assert_equal %w[ios], RubySpec::Phone::TEMPORARY_FAILURES.keys
+    temporary = RubySpec::Phone::TEMPORARY_FAILURES.fetch("ios")
+
+    assert phone_run(report(temporary), held: 2)
+  end
+
+  SET_SOURCES = {
+    "outfit-build-tools" => { "revision" => "5bd945b210c2", "url" => "https://github.com/outfit-rb/build-tools/archive/5bd945b210c2.tar.gz", "sha256" => "ab" * 32 },
+  }.freeze
+
+  def test_the_set_is_the_archive_of_the_pinned_commit_of_outfits_builder
+    set = RubySpec::OutfitSet.for(sources: SET_SOURCES)
+
+    assert_equal ["https://github.com/outfit-rb/build-tools/archive/5bd945b210c2.tar.gz", "ab" * 32, "5bd945b210c2"], [set.url, set.sha256, set.revision]
+    assert_equal ["https://codeload.github.com/outfit-rb/build-tools/tar.gz/5bd945b210c2"], set.mirrors
+    assert_equal YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).dig("outfit-build-tools", "url"), RubySpec::OutfitSet.for.url
+  end
+
+  # What an unpacked archive of the builder holds that the reader needs:
+  # tasks/ruby_spec.rb with the two lists, which ends as the real one
+  # does, requiring a file of a submodule the archive lacks.
+  def builder(folder, failing: '{ "ios" => { "core: A#a fails" => "why" }, "android" => { "core: B#b fails" => "why" }, "x86_64-linux-musl" => {} }',
+    left_out: '{ "ios" => [LeftOut.new("r", %w[core/a_spec.rb], ["an example"])], "android" => [LeftOut.new("r", [], ["another"])] }', tail: 'require_relative "../patches/lib/series"'
+  )
+    FileUtils.mkdir_p(File.join(folder, "tasks"))
+    File.write(File.join(folder, "tasks", "ruby_spec.rb"), <<~RUBY)
+      module RubySpec
+        module Phone
+          LeftOut = Struct.new(:reason, :files, :examples)
+          LEFT_OUT = #{left_out}
+        end
+        FAILING = #{failing}
+      end
+      #{tail}
+    RUBY
+    folder
+  end
+
+  def test_the_lists_are_read_from_the_builders_own_file_in_a_ruby_of_its_own
+    Dir.mktmpdir do |folder|
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder))
+
+      assert_equal %w[ios android], lists.keys
+      assert_equal [["core: A#a fails"], %w[core/a_spec.rb], ["an example"]], lists.fetch("ios").to_h.values
+      assert_equal [["core: B#b fails"], [], ["another"]], lists.fetch("android").to_h.values
+    end
+  end
+
+  def test_a_builder_whose_file_defines_no_lists_is_an_error_that_says_where_loading_stopped
+    Dir.mktmpdir do |folder|
+      FileUtils.mkdir_p(File.join(folder, "tasks"))
+      File.write(File.join(folder, "tasks", "ruby_spec.rb"), "require_relative '../patches/lib/series'\n")
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(folder) }
+
+      assert_includes error.message, "reading Outfit's set at build-tools 5bd945b210c2 failed"
+      assert_includes error.message, "loading stopped at: cannot load such file"
+    end
+  end
+
+  def test_a_phone_with_no_example_that_may_fail_or_nothing_left_out_is_an_error
+    set = RubySpec::OutfitSet.for(sources: SET_SOURCES)
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RuntimeError) { set.lists(builder(folder, failing: '{ "ios" => { "x" => "y" }, "android" => {} }')) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no examples that may fail on android", error.message
+    end
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RuntimeError) { set.lists(builder(folder, left_out: '{ "ios" => [LeftOut.new("r", ["f"], [])], "android" => [] }')) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 leaves nothing out on android", error.message
+    end
   end
 end

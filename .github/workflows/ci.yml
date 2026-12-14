@@ -1066,7 +1066,7 @@ jobs:
 
       # ruby/spec in a phone app (tasks/ruby_spec/phone.rb), built with
       # fledge ios project and run in the iOS Simulator on an iPhone and an
-      # iPad: any failure that RubySpec::JUSTIFIED doesn't list fails the leg.
+      # iPad: any failure that Outfit's set (RubySpec::OutfitSet) doesn't list fails the leg.
       - name: Run ruby/spec in the app in the iOS Simulator (ios)
         if: matrix.leg == 'macos' && steps.plan.outputs.ruby-spec == 'true'
         env:

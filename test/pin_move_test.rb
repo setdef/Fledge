@@ -723,7 +723,8 @@ class PinMoveTest < Minitest::Test
   # built from +revision+ of Ruby: its SHA256SUMS, its SBOM, and the
   # SHA-256 of that revision's archive.
   def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:), bundler: OUTFIT_NEW_BUNDLER,
-    build_tools: [OUTFIT_NEW_BUILD_TOOLS])
+    build_tools: [OUTFIT_NEW_BUILD_TOOLS]
+  )
     bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:),
       OUTFIT_WORKFLOW.sub("{version}", release) => outfit_workflow(*build_tools))
     Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32, "#{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_NEW_BUILD_TOOLS}.tar.gz" => "f6" * 32)

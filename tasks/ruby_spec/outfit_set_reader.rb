@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+# Prints, as JSON, the two lists of Outfit's set (RubySpec::OutfitSet) that
+# the unpacked archive of outfit-rb/build-tools in ARGV[0] holds, which its
+# tasks/ruby_spec.rb defines: RubySpec::FAILING, by platform, and
+# RubySpec::Phone::LEFT_OUT. It runs in a separate Ruby process, since it
+# loads the builder's code.
+#
+# That file ends by requiring files of a submodule that the archive lacks,
+# after it has defined both lists, so a LoadError is no reason to stop; a
+# list that is not defined is, and the message says where loading stopped.
+require "json"
+
+folder = ARGV.fetch(0)
+$LOAD_PATH.unshift(File.join(folder, "lib"))
+stopped = nil
+begin
+  require File.join(folder, "tasks", "ruby_spec")
+rescue LoadError => stopped
+  nil
+end
+
+begin
+  failing = RubySpec::FAILING.slice("ios", "android").transform_values(&:keys)
+  left_out = RubySpec::Phone::LEFT_OUT.transform_values do |entries|
+    { "files" => entries.flat_map(&:files), "examples" => entries.flat_map(&:examples) }
+  end
+rescue NameError => error
+  abort "#{error.message}#{" (loading stopped at: #{stopped.message})" if stopped}"
+end
+puts JSON.generate("failing" => failing, "left_out" => left_out)

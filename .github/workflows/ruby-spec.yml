@@ -1,7 +1,7 @@
 # ruby/spec in a built app, on a runner of its platform, from that
 # platform's runtime (tasks/ruby_spec.rb): any example that fails fails the
-# job. A phone's run fails any example that RubySpec::JUSTIFIED doesn't
-# list.
+# job. A phone's run fails any example that Outfit's set for it doesn't
+# list (RubySpec::OutfitSet).
 #
 # ci.yml's legs run the same comparisons themselves, each on the runtime
 # it built or took (tasks/ci_plan.rb says when). Run by hand, this runs
@@ -202,9 +202,9 @@ jobs:
   # The same in a phone app (tasks/ruby_spec/phone.rb): ruby/spec in an
   # app built with fledge ios project, and its Xcode project with
   # xcodebuild, run in the iOS Simulator on an iPhone and an iPad, its
-  # report read from the Simulator. What no phone can run is left out
-  # (RubySpec::Phone::EXCLUDED), and a failure fails the job unless
-  # RubySpec::JUSTIFIED lists it.
+  # report read from the Simulator. What Outfit's set leaves out is left
+  # out, and a failure fails the job unless that set lists it
+  # (RubySpec::OutfitSet).
   ios:
     name: ruby/spec (iOS Simulator, iPhone and iPad)
     needs: plan

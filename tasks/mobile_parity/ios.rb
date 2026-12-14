@@ -24,8 +24,8 @@ class MobileParity
     # How long an app may take, from launch to its status.
     TIMEOUT = 300
 
-    # The platform the Simulator's apps run on, as Parity::JUSTIFIED and
-    # RubySpec::JUSTIFIED name it.
+    # The platform the Simulator's apps run on, as Parity::JUSTIFIED names
+    # it.
     TARGET = "arm64-ios-simulator"
 
     # The UI test that types an app's item and presses Return, then

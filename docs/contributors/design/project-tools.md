@@ -139,6 +139,8 @@ The check can't see a macOS ruby that needs a newer macOS, or a phone's that nee
 
 A page gives the version on every line that names Bundler (`Bundler`, `bundle _4.1.2_`, `BUNDLED WITH`). The move rewrites the old version where a version on such a line equals it, and the test requires every version on such a line to be the recorded one, so a line that names Bundler beside a version of something else fails the test until it is reworded.
 
+**The builder of Outfit's release.** The ruby/spec check on a phone needs Outfit's set of examples that may fail, which Outfit's builder keeps per release (parity.md, "ruby/spec"). The `outfit-build-tools` pin is the builder's archive at the commit that the release's `.github/workflows/ci.yml` calls `rubies.yml` at, and a move of `outfit` writes that commit, its archive's URL, and the archive's SHA-256 into it (`build_tools` in `runtime/upstreams.yml`). The move reads the workflow of the release it moves to, at its tag in outfit-rb/builds, and stops when the workflow calls `rubies.yml` at no commit or at more than one.
+
 Rejected:
 
 - **Reading `lib/bundler/version.rb` from the source archive of the revision.** The move downloads that archive for its SHA-256, but reading a member of it needs gzip and tar code that the SBOM, which says what the built ruby holds, makes unnecessary.

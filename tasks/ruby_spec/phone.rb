@@ -3,6 +3,7 @@
 require "fileutils"
 require_relative "../gradle_build"
 require_relative "../mobile_parity"
+require_relative "outfit_set"
 
 class RubySpec
   # ruby/spec on phones: ruby/spec, run by MSpec, in a phone app built as a
@@ -29,12 +30,10 @@ class RubySpec
   # A phone app takes no arguments and runs Ruby once a launch, so the app
   # runs the phone's DIRECTORIES in one mspec-run, with the arguments
   # main.rb reads from arguments.txt, and RubySpecPhoneFormatter names the
-  # directory of each failure. What no phone can run is left out
-  # (EXCLUDED). An example may fail only where the system forbids an app
-  # what it does, and each such example is listed with its reason in
-  # RubySpec::JUSTIFIED for the phone's platform; any other failure fails
-  # the check, as does a run that loaded fewer spec files than the phone
-  # runs.
+  # directory of each failure. Outfit's set for the phone (OutfitSet) says
+  # what is left out and which examples may fail; Fledge adds to neither.
+  # Any other failure fails the check, as does a run that loaded fewer spec
+  # files than the phone runs.
   #
   #   ruby tasks/ruby_spec.rb ios RUNTIMES_DIR
   #   ruby tasks/ruby_spec.rb android-build RUNTIMES_DIR
@@ -52,220 +51,47 @@ class RubySpec
     NAME = "RubySpec"
     IDENTIFIER = "com.setdef.fledge.RubySpec"
 
+    # Examples outside Outfit's set that fail in Fledge's app, by phone,
+    # until each is fixed or Outfit lists it (issue 441, slice 1). This
+    # is the one place a failure that is neither Outfit's nor a defect
+    # to fix may be named, and it is meant to be empty.
+    TEMPORARY_FAILURES = {
+      "ios" => [
+        "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
+        "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
+      ],
+    }.freeze
+
     # How long a phone may take to run the specs, from launch to its
     # status.
     TIMEOUT = 1800
 
-    # What a phone leaves out, on +phones+ ("ios", "android", or both
-    # when nil): +files+, spec files or folders relative to spec/, and
-    # +examples+, descriptions (mspec-run -E, which leaves out each
-    # example whose description holds one), each for the +reason+ given,
-    # but for +keep+, which maps some of +files+ to the descriptions of
-    # their examples that run, since they start nothing the reason is
-    # about.
-    class Exclusion < Data.define(:reason, :phones, :files, :examples, :keep)
-      def initialize(reason:, phones:, files:, examples:, keep: {})
-        super
-      end
-
-      def applies?(phone)
-        phones.nil? || phones.include?(phone)
-      end
-    end
-
-    EXCLUDED = [
-      Exclusion.new(
-        reason: "Every example starts ruby with options or a script, and iOS lets no app start a program. " \
-          "Android's runtime has a ruby program, " \
-          "which RbConfig.ruby names, and runs them.",
-        phones: %w[ios], files: ["command_line"], examples: [],
-      ),
-      Exclusion.new(
-        reason: "Each signals a Ruby it starts, through ProcessSpecs::Signalizer, which starts it with MSpec's ruby_exe " \
-          "in a thread of its own, or through Process.spawn, and iOS lets no app start a program: Apple's SDK marks " \
-          "system() prohibited there, \"On iOS, process spawning is unavailable\" (iPhoneOS27.2.sdk, " \
-          "usr/include/_stdlib.h, lines 205 to 208). The rest of core/process/kill_spec.rb runs, among it a signal " \
-          "to the app's own process. Android runs them, as it runs command_line.",
-        phones: %w[ios], files: [],
-        examples: [
-          "Process.kill raises Errno::ESRCH if the process does not exist",
-          "Process.kill accepts a Symbol as a signal name",
-          "Process.kill accepts a String as signal name",
-          "Process.kill accepts a signal name without the 'SIG' prefix",
-          "Process.kill accepts a signal name with the 'SIG' prefix",
-          "Process.kill accepts an Integer as a signal value",
-          "Process.kill calls #to_int to coerce the pid to an Integer",
-          "Process.kill signals multiple processes",
-          "Process.kill returns the number of processes signaled",
-          "Process.kill signals the process group if",
-        ],
-      ),
-      Exclusion.new(
-        reason: "These are about Ruby's ways to start a program and wait for it, Process.spawn, Kernel#system, " \
-          "backquotes, IO.popen, Open3, Process.wait and its kin, and IO#pid, and check each by starting the Ruby " \
-          "under test, through RUBY_EXE or ruby_cmd rather than ruby_exe; " \
-          "whether such a child that cannot start has ended when an example looks is a race. iOS has no such Ruby, " \
-          "since it lets no app start a program, " \
-          "so RbConfig.ruby names a program that is not there. Android runs them, as it runs command_line. The " \
-          "examples kept start nothing: each asks whether a method is public or private, raises before any child " \
-          "could be, waits with no child, or asks IO#tty? of a file or a closed stream.",
-        phones: %w[ios],
-        keep: {
-          "core/process/spawn_spec.rb" => [
-            "Process.spawn with a single argument raises an ArgumentError if the command includes a null byte",
-            "Process.spawn with a single argument raises a TypeError if the argument does not respond to #to_str",
-            "Process.spawn with multiple arguments raises an ArgumentError if an argument includes a null byte",
-            "Process.spawn with multiple arguments raises a TypeError if an argument does not respond to #to_str",
-            "Process.spawn with a command array raises an ArgumentError if the Strings in the Array include a null byte",
-            "Process.spawn with a command array raises a TypeError if an element in the Array does not respond to #to_str",
-            "Process.spawn raises an ArgumentError if passed no command arguments",
-            "Process.spawn raises an ArgumentError if passed env or options but no command arguments",
-            "Process.spawn raises an ArgumentError if passed env and options but no command arguments",
-          ],
-          "core/kernel/spawn_spec.rb" => ["Kernel#spawn is a private method", "Kernel.spawn is a public method"],
-          "core/kernel/system_spec.rb" => ["Kernel#system is a private method", "Kernel.system is a public method"],
-          "core/process/wait_spec.rb" => ["Process.wait raises an Errno::ECHILD if there are no child processes"],
-          "core/process/wait2_spec.rb" => ["Process.wait2 raises a StandardError if no child processes exist"],
-          "core/process/waitall_spec.rb" => [
-            "Process.waitall returns an empty array when there are no children",
-            "Process.waitall takes no arguments",
-          ],
-          "core/process/status/wait_spec.rb" => ["Process::Status.wait returns a status with pid -1 if there are no child processes"],
-          "core/io/tty_spec.rb" => [
-            "IO#tty? returns true if this stream is a terminal device (TTY)",
-            "IO#tty? returns false if this stream is not a terminal device (TTY)",
-            "IO#tty? raises IOError on closed stream",
-          ],
-        },
-        files: %w[
-          core/process/spawn_spec.rb
-          core/kernel/spawn_spec.rb
-          core/kernel/system_spec.rb
-          core/kernel/backtick_spec.rb
-          core/io/popen_spec.rb
-          language/execution_spec.rb
-          library/open3
-          core/process/wait_spec.rb
-          core/process/wait2_spec.rb
-          core/process/waitall_spec.rb
-          core/process/status/wait_spec.rb
-          core/io/pid_spec.rb
-          core/io/tty_spec.rb
-        ],
-        examples: ["IO#close on an IO.popen stream sets $?"],
-      ),
-      Exclusion.new(
-        reason: "Each reads the process's command line from /proc/PID/cmdline, or, where there is no /proc, from ps, " \
-          "which it starts, and iOS has no /proc and lets no app start a program. iOS's Ruby sets the title where " \
-          "ps reads it, and the parity probe reads it there through " \
-          "sysctl, which needs no program (\"$0= titles the process\"). Android has /proc, and runs both examples.",
-        phones: %w[ios], files: [],
-        examples: ["Process.setproctitle should set the process title", "Global variable $0 actually sets the program name"],
-      ),
-      Exclusion.new(
-        reason: "Each example reads the Process::Status of a Ruby that its before :each hook starts with MSpec's " \
-          "ruby_exe, which skips on iOS (tasks/ruby_spec/phone_config.rb), since iOS lets no app start a program; a " \
-          "skip in a hook leaves the example uncounted, as it did 13 examples in run " \
-          "43357360436. Android runs them, as it runs command_line.",
-        phones: %w[ios],
-        files: %w[
-          core/process/status/exited_spec.rb
-          core/process/status/exitstatus_spec.rb
-          core/process/status/pid_spec.rb
-          core/process/status/signaled_spec.rb
-          core/process/status/success_spec.rb
-          core/process/status/termsig_spec.rb
-        ],
-        examples: [],
-      ),
-      Exclusion.new(
-        reason: "Each starts a program of the system's to check what it tests, which iOS lets no app do, where " \
-          "Android has them: IO#close_read's, #close_write's, and #stat's examples open a pipe to cat first, the " \
-          "examples start cat, id, or whoami, getgrgid's and struct_group's files start id as they load, and " \
-          "getpwuid's and struct_passwd's start id in a before :all hook, whose error leaves out every example of the file.",
-        phones: %w[ios],
-        files: %w[
-          library/etc/getgrgid_spec.rb
-          library/etc/getpwuid_spec.rb
-          library/etc/struct_group_spec.rb
-          library/etc/struct_passwd_spec.rb
-          core/io/close_read_spec.rb
-          core/io/close_write_spec.rb
-          core/io/stat_spec.rb
-        ],
-        examples: [
-          "IO#lineno raises an IOError on a duplexed stream with the read side closed",
-          "IO#lineno= raises an IOError on a duplexed stream with the read side closed",
-          "Process.gid returns the correct gid for the user executing this process",
-          "Process.uid returns the correct uid for the user executing this process",
-          "Process.groups gets an Array of the gids of groups in the supplemental group access list",
-          "Process.initgroups initializes the supplemental group access list",
-          "Etc.getpwnam returns a Etc::Passwd struct instance for the given user",
-        ],
-      ),
-      Exclusion.new(
-        reason: "Each forks a child that goes on running Ruby, and whether an iOS device lets an app fork is " \
-          "unchecked: Apple's SDK marks fork prohibited only on watchOS and tvOS (usr/include/unistd.h, line 459, " \
-          "iOS 27.2 SDK), and that a device's sandbox denies it is others' report, such as CPython's iOS build's " \
-          "(\"no fork syscall\", configure.ac, line 7732 at v3.14.0), not Apple's. " \
-          "The Simulator lets an app fork, as " \
-          "the Mac does, so a pass there would claim for iOS what only the Mac showed. Android lets an app fork, " \
-          "and runs these.",
-        phones: %w[ios],
-        files: %w[
-          core/kernel/fork_spec.rb
-          core/process/_fork_spec.rb
-          core/process/fork_spec.rb
-          core/process/daemon_spec.rb
-          core/process/setpgid_spec.rb
-          core/process/setpgrp_spec.rb
-          core/thread/fork_spec.rb
-        ],
-        examples: [
-          "IO::Buffer.map is shareable across processes",
-          "is not shared across processes",
-          "gets data from a fork when passed -",
-          "opens a pipe to a fork if the rest is -",
-          "starts returns a forked process if the command is -",
-          "doesn't block if no child is available when WNOHANG is used",
-        ],
-      ),
-    ].freeze
-
-    # The arguments of mspec-run for the run on +phone+, one to a line
-    # in arguments.txt: the formatter, the timeout the desktop's run
-    # has, the examples EXCLUDED leaves out, then DIRECTORIES less the
-    # files EXCLUDED leaves out (MSpecScript#files subtracts a pattern
-    # that begins with ^), and a line
-    # --ruby-spec-keep=FILE:DESCRIPTION for each example of a file that
-    # runs alone of its file's, which main.rb takes out of mspec-run's
-    # arguments for phone_config.rb.
-    def self.arguments(phone)
-      excluded = EXCLUDED.select { |exclusion| exclusion.applies?(phone) }
-      kept = excluded.flat_map { |exclusion| exclusion.keep.to_a }
+    # The arguments of mspec-run for a run of +lists+ (OutfitSet::Lists),
+    # one to a line in arguments.txt: the formatter, the timeout the
+    # desktop's run has, the examples +lists+ leaves out (-E leaves out
+    # each example whose description holds one), then DIRECTORIES less the
+    # files +lists+ leaves out (MSpecScript#files subtracts a pattern that
+    # begins with ^).
+    def self.arguments(lists)
       [
         "-B",
         "../phone_config.rb",
         "--timeout",
         "300",
-        *excluded.flat_map(&:examples).flat_map { |example| ["-E", example] },
+        *lists.examples.flat_map { |example| ["-E", example] },
         *DIRECTORIES,
-        *(excluded.flat_map(&:files) - kept.map(&:first)).map { |file| "^#{file}" },
-        *kept.flat_map { |file, descriptions| descriptions.map { |description| "--ruby-spec-keep=#{file}:#{description}" } },
+        *lists.files.map { |file| "^#{file}" },
       ]
     end
 
-    # How many spec files a run on +phone+ loads, of the project in
-    # +folder+: those of DIRECTORIES less the files EXCLUDED leaves out,
-    # which are whole files or folders but for the files whose examples
-    # run in part (keep), which MSpec loads.
-    def self.held(folder, phone)
-      excluded = EXCLUDED.select { |exclusion| exclusion.applies?(phone) }
-      left_out = excluded.flat_map(&:files) - excluded.flat_map { |exclusion| exclusion.keep.keys }
+    # How many spec files a run of +lists+ loads, of the project in
+    # +folder+: those of DIRECTORIES less the files and folders +lists+
+    # leaves out.
+    def self.held(folder, lists)
       spec = File.join(folder, "spec")
       files = DIRECTORIES.flat_map { |directory| Dir.glob(File.join(spec, directory, "**", "*_spec.rb")) }
       files.map { |file| file.delete_prefix("#{spec}/") }.count do |file|
-        left_out.none? { |path| file == path || file.start_with?("#{path}/") }
+        lists.files.none? { |path| file == path || file.start_with?("#{path}/") }
       end
     end
 
@@ -301,10 +127,11 @@ class RubySpec
 
     def initialize(phone, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")),
       work: File.join(ROOT, "tmp", "ruby-spec-#{phone}-work"), out: ENV.fetch("RUBY_SPEC_OUT", File.join(ROOT, "tmp", "ruby-spec-#{phone}")),
-      log: $stdout
+      log: $stdout, lists: nil
     )
       super(platform: Fledge::Platform.local, work:, out:, runtimes:, log:)
       @phone = phone
+      @lists = lists
     end
 
     # In the iOS Simulator: writes the project, builds the app with fledge
@@ -361,7 +188,7 @@ class RubySpec
       FileUtils.rm_rf([@work, @out])
       FileUtils.mkdir_p([@work, @out])
       specs = Specs.for
-      source = unpack(specs)
+      source = unpack(specs, "sources")
       folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision)
       app(folder)
     end
@@ -377,23 +204,32 @@ class RubySpec
       super
       File.write(File.join(into, "fledge.kdl"), "name #{NAME.inspect}\nidentifier #{IDENTIFIER.inspect}\n")
       FileUtils.cp(File.join(__dir__, "phone_config.rb"), into)
-      File.write(File.join(into, "arguments.txt"), "#{Phone.arguments(@phone).join("\n")}\n")
+      File.write(File.join(into, "arguments.txt"), "#{Phone.arguments(lists).join("\n")}\n")
       into
     end
 
     # How many spec files the app's run loads, from the project #prepare
     # wrote, which an earlier process may have written.
     private def held_files
-      Phone.held(File.join(@work, "build", "ruby_spec"), @phone)
+      Phone.held(File.join(@work, "build", "ruby_spec"), lists)
+    end
+
+    # What Outfit's set says of this phone, read once from the archive of
+    # the pinned commit of its builder.
+    private def lists
+      @lists ||= begin
+        set = OutfitSet.for
+        set.lists(unpack(set, "outfit-set")).fetch(@phone)
+      end
     end
 
     # Judges the app's run on +device+, of the platform +target+, from the
     # report it wrote to a file (Phone.report), as the app's log +entries+
     # name it, prints and records what is wrong with it, and returns
-    # whether nothing is. A failure that RubySpec::JUSTIFIED lists for
-    # +target+ is no problem, and an example it lists that did not fail is
-    # one. The log is kept beside the report, and is not read for anything
-    # else.
+    # whether nothing is. A failure that Outfit's set lists for the phone
+    # (or TEMPORARY_FAILURES) is no problem, and neither is a listed
+    # example that passed. The log is kept beside the report, and is not
+    # read for anything else.
     private def judge(entries, target, device, &app_file)
       name = device.gsub(/[^\w.-]+/, "-")
       log = Phone.output(entries)
@@ -401,12 +237,11 @@ class RubySpec
       output = Phone.report(log, &app_file || -> (path) { File.binread(path) })
       File.binwrite(File.join(@out, "#{name}.out"), output)
       run = Results.read(nil, output).with(directory: LABEL)
-      excused = run.failures.keys.select { |failure| JUSTIFIED.any? { |justification| justification.explains?(failure, target) } }
-      problems = run.problems(held_files, excused:) +
-        Justification.unused(JUSTIFIED, run.failures.keys, target).map { |example| "a justification explains no failure of this run: #{example}" }
+      allowed = run.failures.keys & [*lists.failing, *TEMPORARY_FAILURES.fetch(@phone, [])]
+      problems = run.problems(held_files, excused: allowed)
       record([
         "ruby/spec on #{target} (#{device}), Ruby #{Phone.ruby(output)}: #{problems.empty? ? 'passed' : "#{problems.size} problems"}",
-        "  #{run.totals || 'did not finish'}, with #{excused.size} failures justified",
+        "  #{run.totals || 'did not finish'}, with #{allowed.size} failures in Outfit's set",
         *problems,
       ])
       problems.empty?

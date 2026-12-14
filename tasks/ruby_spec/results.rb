@@ -23,8 +23,8 @@ class RubySpec
 
       # What is wrong with this run, as a line for a person each, given
       # +held+, how many spec files its directory holds, and +excused+, the
-      # names of the failures that are no problem (RubySpec::JUSTIFIED, for
-      # a phone). The run passes when it has none: it finished, it has no
+      # names of the failures that are no problem (Outfit's set, for a
+      # phone). The run passes when it has none: it finished, it has no
       # other failure and no error, and MSpec loaded every spec file the
       # directory holds, as a run that skipped a file or a folder would not
       # have.
@@ -114,31 +114,6 @@ class RubySpec
     # when nil, begins, or nil when it is not inside one.
     def self.inside(directory, path)
       path[%r{/spec/((?:#{directory ? Regexp.escape(directory) : DIRECTORIES.join('|')})/.+)\z}, 1]
-    end
-  end
-
-  # Examples that may fail in a phone's app, on +platforms+, and why that
-  # is right: each of +examples+ is an example's directory and
-  # description, or a Regexp for a family of them, and each must be among
-  # the failures of every run on its platforms (Justification.unused), so
-  # none outlives the failure it was written for or explains more than the
-  # runs show.
-  class Justification < Data.define(:examples, :platforms, :reason)
-    def explains?(name, platform)
-      platforms.include?(platform) && examples.any? { |example| Justification.names?(example, name) }
-    end
-
-    # Whether +example+, a name or a Regexp, names +name+.
-    def self.names?(example, name)
-      example.is_a?(Regexp) ? example.match?(name) : example == name
-    end
-
-    # The examples of each of +justifications+ on +platform+ that none of
-    # the +failures+ (names) is.
-    def self.unused(justifications, failures, platform)
-      justifications.select { |justification| justification.platforms.include?(platform) }.flat_map do |justification|
-        justification.examples.reject { |example| failures.any? { |name| names?(example, name) } }
-      end.map { |example| example.is_a?(Regexp) ? example.inspect : example }
     end
   end
 end

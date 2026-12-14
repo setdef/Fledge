@@ -325,8 +325,8 @@ class MobileParity
       File.write(summary, "#{line}\n\n", mode: "a") if summary
     end
 
-    # The platform of the running emulator, as Parity::JUSTIFIED and
-    # RubySpec::JUSTIFIED name it.
+    # The platform of the running emulator, as Parity::JUSTIFIED names
+    # it.
     def target
       "#{abi.sub('arm64-v8a', 'aarch64')}-linux-android"
     end

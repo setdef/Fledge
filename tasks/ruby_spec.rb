@@ -44,102 +44,6 @@ class RubySpec
   # C API compile extensions against the app's Ruby.
   DIRECTORIES = %w[language core library command_line security optional].freeze
 
-  # The platforms of the phones' runs, as the mobile parity check names
-  # them (MobileParity::IOS::TARGET, MobileParity::Android#target).
-  ANDROID = %w[x86_64-linux-android aarch64-linux-android].freeze
-  PHONES = ["arm64-ios-simulator", *ANDROID].freeze
-
-  JUSTIFIED = [
-    Justification.new(
-      examples: [
-        "core: File.setuid? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: File.setuid? returns true when the gid bit is set",
-        "core: File::Stat#setuid? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: FileTest.setuid? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: File.sticky? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: File.sticky? returns true if the file has sticky bit set",
-        "core: File::Stat#sticky? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-        "core: FileTest.sticky? accepts a path in a non-UTF-8, ASCII-compatible encoding containing non-ASCII characters",
-      ],
-      platforms: %w[arm64-ios-simulator],
-      reason: "Each example sets the bit by starting chmod (system \"chmod u+s ...\" or \"chmod +t ...\": " \
-        "core/file/setuid_spec.rb, line 29; core/file/sticky_spec.rb, line 29; shared/file/setuid.rb, line 10; " \
-        "shared/file/sticky.rb, line 32) and then reads it back, and iOS lets no app start a program: Apple's SDK marks " \
-        "system() prohibited there, \"On iOS, process spawning is unavailable\" (iPhoneOS27.2.sdk, " \
-        "usr/include/_stdlib.h, lines 205 to 208), so the bit is never set. The bits are the app's to set: in the " \
-        "Simulator, File.chmod with 04644, 02644, and 01755 set them on the app's own file and folder, and " \
-        "File.setuid?, File.setgid?, and File.sticky? read them back (run 43357360436).",
-    ),
-    Justification.new(
-      examples: [
-        "core: File.grpowned? takes non primary groups into account",
-        "core: File::Stat#grpowned? takes non primary groups into account",
-        "core: FileTest.grpowned? takes non primary groups into account",
-        "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid",
-      ],
-      platforms: %w[arm64-ios-simulator],
-      reason: "In the iOS Simulator an app runs as the Mac's user, 501 on CI's runner, and the Simulator's user " \
-        "database has no entry for it: Etc.getpwuid(501) raises \"can't find user for 501\" in the app, where stock " \
-        "Ruby on the same Mac finds the user runner (run 43357360436). Process.groups then raises EINVAL, since " \
-        "Darwin's getgroups, which Ruby is built to call, looks the user up with getpwuid and fails when it finds none " \
-        "(Libc, sys/getgroups.c, lines 35 to 58 at Libc-1752.120.2). These examples ask for the process's groups or " \
-        "its user's name, so any Ruby in the Simulator would fail them; a device runs an app as a user of its own, " \
-        "and no run has checked them there.",
-    ),
-    Justification.new(
-      examples: [
-        "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
-        "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
-      ],
-      platforms: %w[arm64-ios-simulator],
-      reason: "Each example sets RLIMIT_STACK to the limits Process.getrlimit gave (core/process/setrlimit_spec.rb, " \
-        "lines 73 and 153), and Darwin refuses that with EINVAL in a process whose executable asks for its main " \
-        "thread's stack with ld's -stack_size, which Fledge's iOS project does for the 64 MB Ruby runs with on the " \
-        "main thread: on a Mac, a C program that calls " \
-        "setrlimit with what getrlimit returned (cur 8372224, max 67092480) succeeds, and the same program linked " \
-        "with -Wl,-stack_size,0x4000000 gets EINVAL with the same limits. Without the flag Apple documents 1 MB for " \
-        "an iPhone's main thread, where Ruby recurses about a fifth as deep.",
-    ),
-    Justification.new(
-      examples: [
-        "library: Etc.getlogin returns the name associated with the current login activity",
-      ],
-      platforms: %w[arm64-ios-simulator],
-      reason: "The example's one expectation for a login name compares it with what logname or id -un prints, and an " \
-        "iOS app can start neither, so MSpec finds no expectation in it.",
-    ),
-    Justification.new(
-      examples: [
-        "library: RbConfig::CONFIG ['AR'] exists and can be executed",
-        "library: RbConfig::CONFIG ['STRIP'] exists and can be executed",
-      ],
-      platforms: ANDROID,
-      reason: "RbConfig names the NDK's archiver and strip the runtime was built with, on the computer that built " \
-        "it; a phone has no toolchain, and an app needs one only to compile, which Fledge does on the developer's " \
-        "computer.",
-    ),
-    Justification.new(
-      examples: [
-        "core: Dir.scan handles character devices",
-      ],
-      platforms: ANDROID,
-      reason: "The example lists /dev, which Android's SELinux policy forbids an app to read (EACCES).",
-    ),
-    Justification.new(
-      examples: [
-        "core: Process.spawn uses the passed env['PATH'] to search the executable",
-        "core: Kernel#system executes with `sh` if the command is executable but not binary and there is no shebang",
-      ],
-      platforms: ANDROID,
-      reason: "Each example writes a script into a temporary folder and runs it, and Android lets an app run no file " \
-        "it writes into its own folders: \"Untrusted apps that target Android 10 cannot invoke execve() directly on " \
-        "files within the app's home directory\" (developer.android.com, Android 10 behavior changes), so " \
-        "execve fails with EACCES, which Process.spawn raises and Kernel#system answers with nil, where Ruby would " \
-        "run the script, or hand one with no shebang to sh. The app's ruby program runs, since the package installer " \
-        "extracts it.",
-    ),
-  ].freeze
-
   attr_reader :platform
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "ruby-spec-work"),
@@ -160,7 +64,7 @@ class RubySpec
     FileUtils.rm_rf([@work, @out])
     FileUtils.mkdir_p([@work, @out])
     specs = Specs.for
-    source = unpack(specs)
+    source = unpack(specs, "sources")
     folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision)
     parity = Parity.new(platform:, work: File.join(@work, "parity"), runtimes: @runtimes, out: @log)
     FileUtils.mkdir_p(File.join(@work, "parity"))
@@ -171,15 +75,17 @@ class RubySpec
     problems.empty?
   end
 
-  # Downloads +specs+' source into the download cache, checked against its
-  # SHA-256, unpacks it into the work folder with the computer's own tar
-  # (Fledge::Archive), and returns its folder.
-  private def unpack(specs)
-    archive = @downloads.fetch(specs.url, specs.sha256, mirrors: specs.mirrors)
-    into = File.join(@work, "sources")
+  # Downloads +pin+'s archive (Specs, OutfitSet) into the download cache,
+  # checked against its SHA-256, unpacks it into a new folder +name+ of the
+  # work folder with the computer's own tar (Fledge::Archive), and returns
+  # its folder.
+  private def unpack(pin, name)
+    archive = @downloads.fetch(pin.url, pin.sha256, mirrors: pin.mirrors)
+    into = File.join(@work, name)
+    FileUtils.rm_rf(into)
     FileUtils.mkdir_p(into)
     Fledge::Archive.unpack(archive, into:)
-    specs.folder_in(into)
+    pin.folder_in(into)
   end
 
   # A project in the new folder +into+: main.rb, the revision of Ruby the

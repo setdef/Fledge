@@ -78,6 +78,9 @@ module Fledge
     # reads them, not the person who runs the app.
     EXTENSION = Archive::TAR_GZ
 
+    # Where a person reads Fledge's releases.
+    RELEASES_PAGE = "https://github.com/setdef/Fledge/releases"
+
     # The file of a release that lists the SHA-256 of each of its other
     # files, as +sha256sum+ writes it.
     SUMS = "SHA256SUMS"
@@ -307,7 +310,23 @@ module Fledge
       mirror = @env["FLEDGE_RUNTIME_MIRROR"].to_s.sub(%r{/+\z}, "")
       return from_mirror(mirror, name, destination, sha256) unless mirror.empty?
 
+      from_release(name, destination, sha256)
+    end
+
+    # Downloads +name+ from this version's release on GitHub.
+    private def from_release(name, destination, sha256)
       from(@releases, name, destination, sha256)
+    rescue Download::Missing => e
+      raise Error, no_longer_available(name, e)
+    end
+
+    # The message for a file that the release answers is not there:
+    # what the answer was, that the file is gone, and what a person can
+    # do. It claims nothing of why the file is gone, or of a newer
+    # version.
+    private def no_longer_available(name, error)
+      "#{error.message}. Fledge #{VERSION}'s #{name} is no longer available there. Upgrade Fledge: its releases are listed at #{RELEASES_PAGE}. " \
+        "To build on runtimes you built yourself (rake runtime), set FLEDGE_RUNTIME_DIR to a folder of them and FLEDGE_RUNTIME_DIR_UNCHECKED=1."
     end
 
     # Downloads +name+ from the mirror, where the release that holds it
@@ -368,8 +387,7 @@ module Fledge
       text = begin
         Download.read(url, waits: @waits, log: @log, env: @env)
       rescue Download::Missing => e
-        raise Error, "Fledge #{VERSION} has no release to take runtimes from: #{e.message}. Install Fledge from a release " \
-          "tag, or set FLEDGE_RUNTIME_DIR to a folder of runtimes you built (rake runtime) and FLEDGE_RUNTIME_DIR_UNCHECKED=1."
+        raise Error, no_longer_available(SUMS, e)
       end
       parse(text, url).tap { keep(text) }
     end

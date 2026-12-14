@@ -69,7 +69,8 @@ module Fledge
     # one it was given.
     class Refused < Unsuccessful; end
 
-    # A server that answered 404 or 410: it has no file at that address.
+    # A server that answered 404, 410, or 451 (a file withheld for legal
+    # reasons, RFC 7725): it has no file at that address.
     class Missing < Unsuccessful; end
 
     # A server that answered 408, 429, or a 5xx status: the same request
@@ -122,7 +123,7 @@ module Fledge
 
     # The body at +url+, as a String. Raises Fledge::Error when the
     # server does not answer with success, and Fledge::Download::Missing
-    # when it answers 404 or 410. A read that fails with
+    # when it answers 404, 410, or 451. A read that fails with
     # Fledge::Download::Unavailable or Fledge::Download::Unreachable is
     # tried again after each of +waits+, in seconds (by default none),
     # saying so on +log+ when one is given, as #save does. It connects
@@ -159,7 +160,7 @@ module Fledge
     # Basic authentication to the server at +url+, and to no other host a
     # redirect leads to. Raises Fledge::Download::Refused when the server
     # answers 401 or 403, and Fledge::Download::Missing when it answers
-    # 404 or 410.
+    # 404, 410, or 451.
     #
     # A download that fails with Fledge::Download::Unavailable or
     # Fledge::Download::Unreachable is tried again from its first byte
@@ -283,7 +284,7 @@ module Fledge
           when Net::HTTPRedirection then follow(uri, response["location"].to_s, redirects, credentials, pace, env, &block)
           when Net::HTTPUnauthorized, Net::HTTPForbidden
             raise Refused.new("could not download #{url}: #{response.code} #{response.message}", response.code.to_i)
-          when Net::HTTPNotFound, Net::HTTPGone
+          when Net::HTTPNotFound, Net::HTTPGone, Net::HTTPUnavailableForLegalReasons
             raise Missing.new("could not download #{url}: #{response.code} #{response.message}", response.code.to_i)
           else raise status_error(url, response)
           end

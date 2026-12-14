@@ -8,6 +8,8 @@ require "stringio"
 class RuntimesTest < Minitest::Test
   LINUX = Fledge::Platform.find("x86_64-linux")
   RELEASE = "/r/v#{Fledge::VERSION}".freeze
+  UPGRADE = "Upgrade Fledge: its releases are listed at https://github.com/setdef/Fledge/releases. To build on runtimes you built " \
+    "yourself (rake runtime), set FLEDGE_RUNTIME_DIR to a folder of them and FLEDGE_RUNTIME_DIR_UNCHECKED=1."
 
   def test_file_names_carry_the_version_and_platform
     assert_equal "fledge-runtime-#{Fledge::VERSION}-x86_64-linux.tar.gz", Fledge::Runtimes.file_name(LINUX)
@@ -396,16 +398,51 @@ class RuntimesTest < Minitest::Test
         runtimes = Fledge::Runtimes.new(env:, releases: server.url("/r"))
 
         error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
-        assert_equal "Fledge #{Fledge::VERSION} has no release to take runtimes from: could not download " \
-          "#{server.url("#{RELEASE}/SHA256SUMS")}: 404 X. Install Fledge from a release tag, or set " \
-          "FLEDGE_RUNTIME_DIR to a folder of runtimes you built (rake runtime) and FLEDGE_RUNTIME_DIR_UNCHECKED=1.",
-          error.message
+        assert_equal "could not download #{server.url("#{RELEASE}/SHA256SUMS")}: 404 X. Fledge #{Fledge::VERSION}'s SHA256SUMS " \
+          "is no longer available there. #{UPGRADE}", error.message
       end
       assert_equal ["#{RELEASE}/SHA256SUMS"] * 2, server.requests
       refute_path_exists File.join(home, ".cache/fledge/runtimes/v#{Fledge::VERSION}/SHA256SUMS")
     end
   ensure
     server&.stop
+  end
+
+  # A release, or a runtime in it, may be withdrawn, for a license
+  # among other reasons: each answer that says the file is gone
+  # recommends an upgrade, for a default runtime and an opt-in one.
+  def test_a_runtime_the_release_no_longer_has_recommends_an_upgrade
+    [404, 410, 451].product([false, true]).each do |status, opt_in|
+      name = Fledge::Runtimes.file_name(LINUX, opt_in:)
+      server = LoopbackServer.new("#{RELEASE}/#{name}" => [status, {}, "gone"])
+      Dir.mktmpdir do |home|
+        runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), sums: write_sums(home, name => "the runtime"), opt_in:)
+
+        error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
+        assert_equal "could not download #{server.url("#{RELEASE}/#{name}")}: #{status} X. Fledge #{Fledge::VERSION}'s #{name} " \
+          "is no longer available there. #{UPGRADE}", error.message
+      ensure
+        server.stop
+      end
+    end
+  end
+
+  # An answer that says nothing about the version, or a mirror that lacks
+  # the file, is no reason to upgrade.
+  def test_a_failure_that_says_nothing_about_the_version_recommends_no_upgrade
+    name = Fledge::Runtimes.file_name(LINUX)
+    [[403, "Forbidden"], [500, "Internal Server Error"]].each do |status, _|
+      server = LoopbackServer.new("#{RELEASE}/#{name}" => [status, {}, "no"])
+      Dir.mktmpdir do |home|
+        runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), sums: write_sums(home, name => "the runtime"), waits: [])
+
+        error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
+        refute_match(/Upgrade|no longer/, error.message)
+      ensure
+        server.stop
+      end
+    end
+    refute_match(/Upgrade|no longer/, unreachable_message(name))
   end
 
   def test_a_platform_the_release_has_no_runtime_for_fails_without_a_download
@@ -435,6 +472,13 @@ class RuntimesTest < Minitest::Test
     end
   ensure
     server&.stop
+  end
+
+  private def unreachable_message(name)
+    Dir.mktmpdir do |home|
+      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: "http://127.0.0.1:1/r", sums: write_sums(home, name => "the runtime"), waits: [])
+      assert_raises(Fledge::Error) { runtimes.archive(LINUX) }.message
+    end
   end
 
   private def sums_text(bodies)

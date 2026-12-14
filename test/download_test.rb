@@ -196,6 +196,19 @@ class DownloadTest < Minitest::Test
     assert_equal 6, @server.requests.size
   end
 
+  # RFC 7725: a server withholds a file for legal reasons with 451.
+  def test_a_file_withheld_for_legal_reasons_is_missing_too
+    Dir.mktmpdir do |dir|
+      server = LoopbackServer.new("/withheld" => [451, {}, "legal"])
+      error = assert_raises(Fledge::Download::Missing) { Fledge::Download.save(server.url("/withheld"), to: File.join(dir, "f"), sha256: SHA) }
+
+      assert_equal [451, "could not download #{server.url('/withheld')}: 451 X"], [error.status, error.message]
+      assert_equal 1, server.requests.size
+    ensure
+      server&.stop
+    end
+  end
+
   def test_a_missing_file_is_an_error
     Dir.mktmpdir do |dir|
       error = assert_raises(Fledge::Error) { Fledge::Download.save(@server.url("/nope"), to: File.join(dir, "f"), sha256: SHA) }

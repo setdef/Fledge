@@ -69,6 +69,23 @@ $ export FLEDGE_RUNTIME_DIR_UNCHECKED=1
 
 fledge says on standard error, each time, that it used a runtime unchecked. A Fledge that has no SHA-256 for its platform's runtime downloads none, and builds only from a runtime folder.
 
+## When the release no longer has the runtime
+
+A Fledge release may have to be withdrawn, or a runtime in it. When GitHub answers 404, 410, or 451 (the status for a file withheld for legal reasons) for a file of your Fledge's version, the build fails and tells you to upgrade:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ bundle exec fledge build
+fledge build: could not download https://github.com/setdef/Fledge/releases/download/v0.28.0/fledge-runtime-0.28.0-x86_64-linux.tar.gz: 404 Not Found. Fledge 0.28.0's fledge-runtime-0.28.0-x86_64-linux.tar.gz is no longer available there. Upgrade Fledge: its releases are listed at https://github.com/setdef/Fledge/releases. To build on runtimes you built yourself (rake runtime), set FLEDGE_RUNTIME_DIR to a folder of them and FLEDGE_RUNTIME_DIR_UNCHECKED=1.
+```
+<!-- SPDX-SnippetEnd -->
+
+The message says nothing of why the file is gone. A computer that has the runtime in its cache keeps building with it. No network, a timeout, a server's error, and a mirror that lacks the file don't say the file is gone, so none of them tells you to upgrade.
+
 ## Gems
 
 The runtime is one download; the gems are others. fledge takes each gem's `.gem` file from the project's `vendor/cache`, from RubyGems' caches, or from its own cache before it downloads it, so `bundle cache --all-platforms` on a connected computer readies a project for an offline one. See [Ship gems from private servers, git, and folders](gem-sources.md).

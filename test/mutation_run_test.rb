@@ -28,7 +28,7 @@ class MutationRunTest < Minitest::Test
     Mutation::Run.new(root: @dir, stryker: @stryker, out: @out, err: @err).call(selection, out: File.join(@dir, "tmp", "report.json"), **)
   end
 
-  def selection(*files, dropped: []) = Mutation::Scope::Selection.new(files:, dropped:)
+  def selection(*files, dropped: [], whole: false) = Mutation::Scope::Selection.new(files:, dropped:, whole:)
 
   def test_files_as_the_record_lists_them_pass_and_say_so
     record("lib/a.rb: {uncovered: 0, survived: 1}\n")
@@ -94,11 +94,19 @@ class MutationRunTest < Minitest::Test
     assert_equal "Wrote test/mutation_record.yml: 2 files of lib/ have changes that no test runs or that every test passes.\n", @out.string
   end
 
-  def test_recording_starts_a_record_where_there_is_none
-    status = run_over(selection("lib/a.rb"), record: true, json: MutationFakes.report("lib/a.rb" => [["NoCoverage"]]))
+  def test_recording_starts_a_record_where_there_is_none_from_all_of_lib
+    status = run_over(selection("lib/a.rb", whole: true), record: true, json: MutationFakes.report("lib/a.rb" => [["NoCoverage"]]))
 
     assert_equal 0, status
     assert_includes recorded, "lib/a.rb: {uncovered: 1, survived: 0}\n"
+  end
+
+  def test_the_first_record_from_a_part_of_lib_is_refused_since_the_files_it_leaves_out_would_be_held_to_zero
+    status = run_over(selection("lib/a.rb"), record: true, json: MutationFakes.report("lib/a.rb" => [["NoCoverage"]]))
+
+    assert_equal 1, status
+    assert_includes @err.string, "test/mutation_record.yml doesn't exist, and a first record from part of lib/ would hold every other file to zero: record from all of lib/ (--all)"
+    refute_path_exists File.join(@dir, Mutation::Record::PATH)
   end
 
   def test_recording_leaves_the_file_alone_when_the_run_finds_what_it_lists

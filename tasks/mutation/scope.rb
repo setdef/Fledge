@@ -13,9 +13,12 @@ module Mutation
     # A Ruby file of lib/.
     LIBRARY = %r{\Alib/.*\.rb\z}
 
-    # The files a run covers, and +dropped+, the files of lib/ that a
-    # change deleted, which the record must forget.
-    Selection = Data.define(:files, :dropped) do
+    # The files a run covers, +dropped+, the files of lib/ that a change
+    # deleted, which the record must forget, and whether the files are
+    # +whole+, every file of lib/.
+    Selection = Data.define(:files, :dropped, :whole) do
+      def initialize(files:, dropped:, whole: false) = super
+
       # Every path the selection names, sorted.
       def paths = (files + dropped).sort
     end
@@ -47,7 +50,7 @@ module Mutation
 
     # The Selection of every Ruby file of lib/.
     def all
-      Selection.new(files: library, dropped: [])
+      Selection.new(files: library, dropped: [], whole: true)
     end
 
     # The Selection of part +index+ of +count+ parts of every file of lib/,

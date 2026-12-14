@@ -29,10 +29,17 @@ module Mutation
     def call(selection, out:, record: false, reports: [], concurrency: nil)
       return nothing_to_try if selection.paths.empty?
 
+      return first_part_refused if record && !File.file?(record_path) && !selection.whole
+
       listed = record ? recorded : Record.read(record_path)
       report = reports.empty? ? mutate(selection, out:, concurrency:) : Report.read(*reports)
       check = Check.new(report:, record: listed)
       record ? write(check, selection, first: !File.file?(record_path)) : verdict(check, selection)
+    end
+
+    private def first_part_refused
+      @err.puts "#{Record::PATH} doesn't exist, and a first record from part of lib/ would hold every other file to zero: record from all of lib/ (--all)"
+      1
     end
 
     private def nothing_to_try

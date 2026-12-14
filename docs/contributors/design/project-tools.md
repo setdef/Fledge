@@ -77,7 +77,7 @@ The unit tests are what runs. A line that only an integration test runs counts a
 
 CI's check on x86_64 Linux covers the same set, from the files changed since the commit the plan compares with ([What a run is compared with](#what-a-run-is-compared-with)), and follows the plan as the other checks do: the plan lists the files (`mutation-files`), skips the check when none changed or when an earlier run for trunk passed it on the same files, and plans none while the repository has no record. A failed check uploads its report (`tmp/mutation/report.json`) with the other logs a failed leg leaves.
 
-`ruby tasks/mutation.rb` takes files named, or `--all`, or `--shard I/N` for part I of N of every file by the size of the files, and `--report FILE` in place of a run, once for each report of an earlier run; with `--record` it writes the record from those reports, which is how a record of all of `lib/` is made from runs in parts.
+`ruby tasks/mutation.rb` takes files named, or `--all`, or `--shard I/N` for part I of N of every file by the size of the files, and `--report FILE` in place of a run, once for each report of an earlier run; with `--record` it writes the record from those reports, which is how a record of all of `lib/` is made from runs in parts. The first record comes only from `--all`, since a record made from part of `lib/` would hold every other file to zero.
 
 `bin/check` does not run the check. Stryker runs every unit test once with no change before it tries any, which took 2 minutes 7 seconds to 2 minutes 34 seconds on an arm64 Mac under load, longer than the whole fast check, and the same wait would come before each change to a file.
 

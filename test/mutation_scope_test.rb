@@ -100,8 +100,11 @@ class MutationScopeTest < Minitest::Test
     assert_equal "test/archive_test.rb is no Ruby file of lib/", error.message
   end
 
-  def test_all_is_every_ruby_file_of_lib
+  def test_all_is_every_ruby_file_of_lib_and_is_the_whole_of_it
     assert_equal LIBRARY.sort, scope.all.files
+    assert scope.all.whole
+    refute scope.selection(%w[lib/fledge/archive.rb]).whole
+    refute scope.shard(1, 2).whole
   end
 
   def test_a_shard_is_a_part_of_all_of_lib_and_the_shards_are_all_of_it_once

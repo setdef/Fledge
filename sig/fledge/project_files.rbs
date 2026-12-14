@@ -2,20 +2,21 @@ module Fledge
   class ProjectFiles
     @app: App
     @ignored: IgnoredFiles
+    @skip: Array[String]
     @listed: Paths
     @note: Note
 
-    def initialize: (App app, ?ignored: IgnoredFiles) -> void
+    def initialize: (App app, ?ignored: IgnoredFiles, ?skip: Array[String]) -> void
 
     def ask: () -> self
 
     def left_out: (String path) -> String?
 
+    def never_ships?: (String path) -> bool
+
     def entries: (?skip: Array[String], ?needs: Array[String]) -> Array[Entry]
 
     def notes: () -> Array[String]
-
-    private def never_ships?: (String path, String full) -> bool
 
     private def leave_out?: (String path, String full, Paths needed) -> bool
 

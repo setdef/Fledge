@@ -26,8 +26,8 @@ class ProjectFilesTest < Minitest::Test
     full
   end
 
-  def files(*ignored)
-    Fledge::ProjectFiles.new(Fledge::App.at(File.join(@dir, "app"), home: File.join(@dir, "home")), ignored: Ignored.new(ignored))
+  def files(*ignored, skip: [])
+    Fledge::ProjectFiles.new(Fledge::App.at(File.join(@dir, "app"), home: File.join(@dir, "home")), ignored: Ignored.new(ignored), skip:)
   end
 
   def test_entries_leave_out_git_bundlers_own_folders_and_skipped_paths
@@ -126,6 +126,23 @@ class ProjectFilesTest < Minitest::Test
     assert_equal "#{File.join(@dir, 'app/fledge.kdl')}: ship-ignored lists out/assets and vendor/cache, which would not ship. " \
       "Nothing ships from .git, Bundler's folders (.bundle, vendor/bundle, vendor/cache), the folder the build writes to, or a folder " \
       "that holds a CACHEDIR.TAG. A path's capitals must be the folder's own, too.", error.message
+  end
+
+  # The folder this build goes to, a tagged folder, and the folders no app
+  # holds are the project's to name, whatever git ignores, so a part of a
+  # build that reads the project's files asks here and writes no list of
+  # its own.
+  def test_it_says_which_paths_it_never_ships_whatever_git_ignores
+    write("main.rb")
+    write("built/old/App.so")
+    write("tagged/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55\n")
+    write("notes/CACHEDIR.TAG", "not a tag\n")
+    write("gems/g/.git/HEAD")
+    write("vendor/bundle/x.rb")
+    project = files("tmp", skip: [File.join(@dir, "app/built")])
+
+    assert(%w[built tagged .bundle vendor/bundle vendor/cache gems/g/.git].all? { |path| project.never_ships?(path) })
+    refute(%w[main.rb notes notes/CACHEDIR.TAG tmp vendor].any? { |path| project.never_ships?(path) })
   end
 
   # Many gems ignore their Gemfile.lock. The app runs its programs with

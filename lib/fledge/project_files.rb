@@ -17,9 +17,10 @@ module Fledge
   # and the files git ignores, credentials among them.
   #
   # This class walks the folder and leaves those out: App::NEVER_SHIPPED,
-  # every repository's <tt>.git</tt>, the paths the build asks it to skip,
-  # each folder a Fledge::CacheTag marks, such as one an earlier build went
-  # to, and what git ignores (Fledge::IgnoredFiles). Three kinds of file
+  # every repository's <tt>.git</tt>, the folders it is told to skip, such
+  # as the one this build goes to, each folder a Fledge::CacheTag marks,
+  # such as one an earlier build went to, and what git ignores
+  # (Fledge::IgnoredFiles). Three kinds of file
   # ship though git ignores them: those <tt>fledge.kdl</tt> lists with
   # +ship-ignored+, each program with the Gemfile and its lockfile, and
   # what the build found the app needs. #notes says what the build left out
@@ -45,9 +46,12 @@ module Fledge
     #
     # [app] The Fledge::App whose project ships.
     # [ignored] What git ignores there, a Fledge::IgnoredFiles.
-    def initialize(app, ignored: IgnoredFiles.new(app.root))
+    # [skip] Absolute paths to leave out, such as the folder this build
+    #        goes to.
+    def initialize(app, ignored: IgnoredFiles.new(app.root), skip: [])
       @app = app
       @ignored = ignored
+      @skip = skip
       @listed = Paths.new(app.config.ship_ignored || [])
       @note = Note.new
     end
@@ -66,18 +70,41 @@ module Fledge
       @ignored.holder(path) unless @listed.cover?(path)
     end
 
+    # Whether the project never ships the file or folder at +path+,
+    # relative to its root, whatever git ignores and <tt>fledge.kdl</tt>
+    # lists: a folder it was told to skip, such as the one builds go to,
+    # one of App::NEVER_SHIPPED, a <tt>.git</tt>, or a folder that holds a
+    # Fledge::CacheTag. What lies below such a folder never ships either.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   project.never_ships?("dist") # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def never_ships?(path)
+      full = File.join(@app.root, path)
+      @skip.include?(full) || App::NEVER_SHIPPED.include?(path) || File.basename(path) == ".git" || (!File.symlink?(full) && CacheTag.tagged?(full))
+    end
+
     # The files, folders, and links that ship, each a Fledge::Entry with
     # its path relative to the project's root. Raises Fledge::Error when
     # <tt>fledge.kdl</tt> lists an ignored file that another rule leaves
     # out.
     #
-    # [skip] Absolute paths to leave out, such as the folder builds go to.
+    # [skip] More absolute paths to leave out, beside those the project
+    #        was made with.
     # [needs] Paths relative to the root that the build found the app needs,
     #         though git may ignore them.
     def entries(skip: [], needs: [])
       @note = Note.new
       needed = Paths.new([*@app.programs.map(&:entry), *@app.bundle_files, *needs])
-      found = Entry.walk(@app.root) { |path, full| skip.include?(full) || never_ships?(path, full) || leave_out?(path, full, needed) }
+      found = Entry.walk(@app.root) { |path, full| skip.include?(full) || never_ships?(path) || leave_out?(path, full, needed) }
       check(found)
       found
     end
@@ -87,10 +114,6 @@ module Fledge
     # that <tt>fledge.kdl</tt> does not list.
     def notes
       @note.lines
-    end
-
-    private def never_ships?(path, full)
-      App::NEVER_SHIPPED.include?(path) || File.basename(path) == ".git" || (!File.symlink?(full) && CacheTag.tagged?(full))
     end
 
     # Whether git's rules leave out +path+, which is at +full+, where no

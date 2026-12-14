@@ -401,10 +401,14 @@ components:
       - files: [tools/appimage-runtime]
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
-  # NSIS: zlib-licensed, but for its compressors' modules, bzip2's in
-  # makensis and LZMA's, under the Common Public License, in makensis and
-  # the stub every installer begins with. The CPL asks that a binary say
-  # where its source is; Fledge publishes NSIS's source (source).
+  # NSIS: zlib-licensed, but for its compressors' modules: bzip2's, in
+  # makensis and in the stub a default runtime's setup programs begin with,
+  # and LZMA's, under the Common Public License, in makensis and in the
+  # stub an opt-in runtime's setup programs begin with. makensis holds
+  # LZMA's compressor whichever stub the runtime has, so this component,
+  # which the default runtime holds, is under the CPL-1.0 too. The CPL
+  # asks that a binary say where its source is; Fledge publishes NSIS's
+  # source (source).
   - id: nsis
     name: NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program
     version: "3.13"
@@ -416,7 +420,7 @@ components:
     ships: tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["tools/nsis/**"]
-    binaries: ["tools/nsis/Bin/{makensis.exe,zlib1.dll}", "tools/nsis/Stubs/{lzma_solid,zlib}-x86-unicode", "tools/nsis/Plugins/x86-unicode/*.dll",
+    binaries: ["tools/nsis/Bin/{makensis.exe,zlib1.dll}", "tools/nsis/Stubs/{bzip2_solid,lzma_solid,zlib}-x86-unicode", "tools/nsis/Plugins/x86-unicode/*.dll",
       "tools/nsis/Contrib/UIs/*.exe"]
 
   - id: rcedit

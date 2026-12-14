@@ -17,11 +17,12 @@ module Fledge
       @files: Array[String]
       @folders: Array[String]
       @size: Integer
+    @compressor: String
       @signing: String?
       @visual_c_runtime: Array[String]
       @redistributable: String
 
-      def initialize: (identity: Identity, folder: String, to: String, files: Array[String], folders: Array[String], size: Integer, ?signing: String?, ?visual_c_runtime: Array[String], ?redistributable: String) -> void
+      def initialize: (identity: Identity, folder: String, to: String, files: Array[String], folders: Array[String], size: Integer, compressor: String, ?signing: String?, ?visual_c_runtime: Array[String], ?redistributable: String) -> void
 
       def text: (icon: String?, ?license: String?, ?sidebar: String?) -> String
 

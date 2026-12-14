@@ -107,10 +107,10 @@ class RuntimeBuilder
 
     # What of NSIS's release fledge build compiles an installer with:
     # its license; makensis, the release's own Windows
-    # program, and the zlib1.dll it loads; the stub of solid LZMA
-    # compression, NSIS's default and Tauri's, the zlib stub makensis
-    # loads as it starts, before a script chooses its compressor, and the
-    # uninstaller's icon;
+    # program, and the zlib1.dll it loads; the stub of solid bzip2
+    # compression, which a default runtime's setup programs use (Fledge::Nsis::COMPRESSOR),
+    # the zlib stub makensis loads as it starts, before a script chooses
+    # its compressor, and the uninstaller's icon;
     # the System plug-in, which sets the Start menu shortcut's
     # AppUserModelID, and nsDialogs, which Modern UI's pages use; the
     # script headers; and Modern UI 2 with its dialogs, graphics, and
@@ -120,7 +120,7 @@ class RuntimeBuilder
       "COPYING",
       "Bin/makensis.exe",
       "Bin/zlib1.dll",
-      "Stubs/lzma_solid-x86-unicode",
+      "Stubs/bzip2_solid-x86-unicode",
       "Stubs/zlib-x86-unicode",
       "Stubs/uninst",
       "Plugins/x86-unicode/System.dll",
@@ -132,6 +132,12 @@ class RuntimeBuilder
       "Contrib/Language files",
     ].freeze
 
+    # The stub of solid LZMA compression, which an opt-in runtime's setup
+    # programs use (Fledge::Nsis::OPT_IN_COMPRESSOR). Its LZMA module is
+    # under the CPL-1.0, which Outfit rules opt-in only, so a default
+    # runtime lacks it.
+    OPT_IN_NSIS = ["Stubs/lzma_solid-x86-unicode"].freeze
+
     private def copy_nsis(into)
       pin = @builder.sources.fetch("nsis").fetch("binary")
       archive = @builder.fetch(pin.fetch("url"), pin.fetch("sha256"))
@@ -140,7 +146,7 @@ class RuntimeBuilder
       FileUtils.mkdir_p(unpacked)
       extract_7z(archive, unpacked)
       release = File.join(unpacked, "nsis-#{@builder.sources.fetch('nsis').fetch('version')}")
-      NSIS.each do |path|
+      [*NSIS, *(OPT_IN_NSIS if @builder.opt_in?)].each do |path|
         target = File.join(into, path)
         FileUtils.mkdir_p(File.dirname(target))
         FileUtils.cp_r(File.join(release, path), target)

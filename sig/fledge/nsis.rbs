@@ -2,6 +2,8 @@ module Fledge
   class Nsis
     UNINSTALL_KEY: String
     UNINSTALLER: String
+    COMPRESSOR: String
+    OPT_IN_COMPRESSOR: String
     MAKENSIS: String
     BOM: String
     CONFIG: String
@@ -13,10 +15,11 @@ module Fledge
     @folder: String
     @to: String
     @signing: (WindowsSigning | SignCommand)?
+    @compressor: String
     @license: String?
     @redistributable: String
 
-    def initialize: (identity: Identity, folder: String, platform: Platform, to: String, ?signing: (WindowsSigning | SignCommand)?, ?license: String?, ?redistributable: String?) -> void
+    def initialize: (identity: Identity, folder: String, platform: Platform, to: String, ?compressor: String, ?signing: (WindowsSigning | SignCommand)?, ?license: String?, ?redistributable: String?) -> void
 
     def script: (icon: String?, ?license: String?, ?sidebar: String?) -> String
 

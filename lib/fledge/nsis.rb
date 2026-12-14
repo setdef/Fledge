@@ -35,9 +35,12 @@ module Fledge
   # A new version runs the old version's uninstaller first, as
   # electron-builder's do, so files a version no longer has do not linger;
   # the uninstaller deletes exactly the files and folders it installed,
-  # then the folder if it is empty. It compresses with LZMA, solid, NSIS's
-  # default and Tauri's; NSIS's LZMA module is under the Common Public
-  # License, whose request that a binary say where its source is
+  # then the folder if it is empty. A build on a default runtime compresses
+  # with bzip2, solid (COMPRESSOR), which gave the smallest setup program
+  # of NSIS's zlib and bzip2 modules, whose licenses Outfit rules "both". A
+  # build on an opt-in runtime compresses with LZMA, solid, NSIS's default
+  # and Tauri's (OPT_IN_COMPRESSOR); NSIS's LZMA module is under the Common
+  # Public License, whose request that a binary say where its source is
   # available Fledge meets by publishing NSIS's source beside each Windows
   # runtime and naming it in the app's notices, which the installer holds.
   #
@@ -65,6 +68,16 @@ module Fledge
     # makensis's path in the runtime's NSIS: the release's own Windows
     # program, in its Bin folder, beside the zlib1.dll it loads.
     MAKENSIS = File.join("Bin", "makensis.exe")
+
+    # How a build on a default runtime compresses its setup program: NSIS's
+    # bzip2 module, solid. Of the zlib and bzip2 modules, solid or not, it
+    # made the smallest setup program for an app with a whole runtime.
+    COMPRESSOR = "/SOLID bzip2"
+
+    # How a build on an opt-in runtime compresses its setup program: NSIS's
+    # LZMA module, solid, whose license (CPL-1.0) only an opt-in runtime
+    # may carry.
+    OPT_IN_COMPRESSOR = "/SOLID lzma"
 
     # The width, in pixels, of the bitmap Modern UI's welcome and finish
     # pages lay out down their left side: that of NSIS's own image, the
@@ -104,13 +117,18 @@ module Fledge
     #           +nil+.
     # [license] The app's license text, which a page shows before the
     #           install, or +nil+ for no such page.
+    # [compressor] How the setup program is compressed, as NSIS's
+    #              SetCompressor says: COMPRESSOR, or OPT_IN_COMPRESSOR
+    #              for a build on an opt-in runtime. The runtime's NSIS
+    #              holds the stub of the one that is meant.
     # [redistributable] Where the setup program downloads the Visual C++
     #                   Redistributable from, when the app's DLLs need
     #                   it: +nil+ for the platform's in REDISTRIBUTABLES,
     #                   which fledge build always gives; a test gives a
     #                   server of its own.
-    def initialize(identity:, folder:, platform:, to:, signing: nil, license: nil, redistributable: nil)
+    def initialize(identity:, folder:, platform:, to:, compressor: COMPRESSOR, signing: nil, license: nil, redistributable: nil)
       @identity = identity
+      @compressor = compressor
       @folder = folder
       @to = to
       @signing = signing
@@ -198,7 +216,7 @@ module Fledge
           size += File.size(full)
         end
       end
-      Script.new(identity: @identity, folder: @folder, to: @to, files:, folders:, size:, signing: @signing&.command_line,
+      Script.new(identity: @identity, folder: @folder, to: @to, files:, folders:, size:, compressor: @compressor, signing: @signing&.command_line,
         visual_c_runtime:, redistributable: @redistributable).text(icon:, license:, sidebar:)
     end
 

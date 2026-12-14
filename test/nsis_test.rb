@@ -33,6 +33,14 @@ class NsisTest < Minitest::Test
 
   def script(**) = setup_program(**).script(icon: nil)
 
+  def test_a_build_on_an_opt_in_runtime_compresses_with_lzma
+    text = Fledge::Nsis.new(identity:, folder: @folder, platform: Fledge::Platform.new("x64-mingw-ucrt"), to: "#{@folder}-setup.exe",
+      compressor: Fledge::Nsis::OPT_IN_COMPRESSOR).script(icon: nil)
+
+    assert_includes text.lines.map(&:chomp), "SetCompressor /SOLID lzma"
+    refute_includes text, "bzip2"
+  end
+
   # An app built with windows: { visual_c_runtime: central }, whose
   # fledge.cfg names the DLLs of Microsoft's Visual C++ runtime the
   # launcher looks for in System32.
@@ -162,7 +170,7 @@ class NsisTest < Minitest::Test
     assert_equal "Unicode true", lines.first
     assert_includes lines, "RequestExecutionLevel user"
     assert_includes lines, "InstallDir \"$LOCALAPPDATA\\Programs\\My App\""
-    assert_includes lines, "SetCompressor /SOLID lzma"
+    assert_includes lines, "SetCompressor /SOLID bzip2"
     assert_includes lines, "  File /r \"#{Fledge::Nsis.host_path(File.join(@folder, '*'))}\""
     assert_includes lines, "OutFile \"#{Fledge::Nsis.host_path("#{@folder}-setup.exe")}\""
   end

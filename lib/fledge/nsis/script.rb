@@ -34,14 +34,17 @@ module Fledge
       # whose contents are +size+ bytes. When the app's gems need the
       # Visual C++ runtime DLLs +visual_c_runtime+, which the app does not
       # carry, it installs Microsoft's Redistributable from
-      # +redistributable+ first, if the computer lacks one of them.
-      def initialize(identity:, folder:, to:, files:, folders:, size:, signing: nil, visual_c_runtime: [], redistributable: "")
+      # +redistributable+ first, if the computer lacks one of them. The
+      # setup program is compressed as +compressor+ says, in the words of
+      # NSIS's SetCompressor, such as <tt>/SOLID bzip2</tt>.
+      def initialize(identity:, folder:, to:, files:, folders:, size:, compressor:, signing: nil, visual_c_runtime: [], redistributable: "")
         @identity = identity
         @folder = folder
         @to = to
         @files = files
         @folders = folders
         @size = size
+        @compressor = compressor
         @signing = signing
         @visual_c_runtime = visual_c_runtime
         @redistributable = redistributable
@@ -139,7 +142,7 @@ module Fledge
         lines = [
           "Unicode true",
           "ManifestDPIAware true",
-          "SetCompressor /SOLID lzma",
+          "SetCompressor #{@compressor}",
           "RequestExecutionLevel user",
           "",
           "!include MUI2.nsh",

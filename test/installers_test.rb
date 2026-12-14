@@ -125,6 +125,22 @@ class InstallersTest < Minitest::Test
     end
   end
 
+  # Of NSIS's compression modules, only LZMA's license (CPL-1.0) is one
+  # Outfit rules opt-in only, so a build on a default runtime compresses
+  # with bzip2, and a build on an opt-in runtime with LZMA.
+  def test_a_setup_program_is_compressed_with_lzma_only_on_an_opt_in_runtime
+    [["", "SetCompressor /SOLID bzip2"], ["accept-additional-license-obligations #true\n", "SetCompressor /SOLID lzma"]].each do |opt_in, line|
+      Dir.mktmpdir do |dir|
+        windowed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\n#{opt_in}")
+        folder = File.join(dir, "out")
+        FileUtils.mkdir_p(folder)
+        setup = Fledge::Installers.__send__(:nsis, windowed, identity: windowed.identity, folder:, platform: WINDOWS, to: "#{folder}-setup.exe", signing: nil)
+
+        assert_includes setup.script(icon: nil).lines.map(&:chomp), line
+      end
+    end
+  end
+
   def test_a_console_app_gets_none
     Dir.mktmpdir do |dir|
       assert_empty Fledge::Installers.formats(Fledge::App.at(FakeApp.write(dir)), MACOS)

@@ -356,9 +356,9 @@ These platforms have an opt-in runtime, which contains these components that ask
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
 | Linux with glibc, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
-| Windows, on x64 and ARM64 | NSIS | builds and runs an app's setup program | Zlib, bzip2-1.0.6, and CPL-1.0 | yes |
+| Windows, on x64 and ARM64 | NSIS's LZMA stub | the LZMA compression module in an app's setup program | CPL-1.0 | no |
 
-On Windows, the two runtimes contain the same components, so opting in changes neither what your app can do nor what its licenses ask of you.
+On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. Opting in changes nothing else your app can do. NSIS's `makensis`, which builds the setup program, is in the `tools` folder of both runtimes, and holds LZMA's compressor, so an app that sets [`build-tools`](#build-tools) carries it on either runtime.
 
 On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), since only the opt-in runtime contains AppImage's runtime and the sources that came with it. A default Linux build refuses `installers appimage`, and a windowed app with no `installers` node gets an AppImage among its default installers only when its project opts in.
 

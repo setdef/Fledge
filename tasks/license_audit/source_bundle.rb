@@ -205,8 +205,9 @@ class LicenseAudit
         this folder (SHA-256 #{source.fetch('sha256')}, from
         #{source.fetch('url')}).
 
-        Every setup program begins with NSIS's stub for solid LZMA compression,
-        whose LZMA module is under the Common Public License, version 1.0; its
+        A setup program built on an opt-in runtime begins with NSIS's stub for
+        solid LZMA compression, and makensis holds LZMA's compressor. NSIS's
+        LZMA module is under the Common Public License, version 1.0; its
         section 3 asks that a program distributed in object code say that its
         source is available and how to get it. This folder is that source.
       BUILD

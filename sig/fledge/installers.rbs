@@ -15,6 +15,8 @@ module Fledge
 
     def self.write: (String format, app: App, folder: String, platform: Platform, tools: String?, ?signing: Signing::signer?, ?glibc: String?) -> String
 
+    private def self.nsis: (App app, identity: Identity, folder: String, platform: Platform, to: String, signing: Signing::signer?) -> Nsis
+
     private def self.windows_signer: (Signing::signer? signing) -> (WindowsSigning | SignCommand)?
 
     private def self.deb: (App app, folder: String, platform: Platform, to: String, glibc: String) -> String

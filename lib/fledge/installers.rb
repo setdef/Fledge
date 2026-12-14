@@ -169,8 +169,15 @@ module Fledge
       when "appimage" then AppImage.write(identity:, folder:, tools:, to:)
       when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s)
       when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing)).write
-      else Nsis.new(identity:, folder:, platform:, to:, signing: windows_signer(signing), license: license(app)).write(tools)
+      else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools)
       end
+    end
+
+    # +app+'s setup program, compressed as its runtime allows: with LZMA
+    # only on an opt-in runtime (Nsis::OPT_IN_COMPRESSOR).
+    private_class_method def self.nsis(app, identity:, folder:, platform:, to:, signing:)
+      compressor = app.config.opt_in_runtime?(platform) ? Nsis::OPT_IN_COMPRESSOR : Nsis::COMPRESSOR
+      Nsis.new(identity:, folder:, platform:, to:, compressor:, signing: windows_signer(signing), license: license(app))
     end
 
     # The signer among +signing+ that signs a Windows installer: none for

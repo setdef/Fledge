@@ -207,6 +207,7 @@ aarch64-linux:
   prefix: ''
   abi: 4.1.0+8
   absent:
+  - glibc-start
   - blake3
   - appimage-runtime
   - libfuse
@@ -218,6 +219,7 @@ aarch64-linux:
   - gcc-runtime-alpine
   - appimage-runtime-source
   - libfuse-source
+  - fledge-programs-source
   files: {}
   embedded: {}
   gems:
@@ -308,6 +310,7 @@ x64-mingw-ucrt:
   abi: 4.1.0+8
   absent:
   - blake3
+  - nsis-source
   files: {}
   embedded: {}
   gems:
@@ -398,6 +401,7 @@ aarch64-mingw-ucrt:
   abi: 4.1.0+8
   absent:
   - blake3
+  - nsis-source
   files: {}
   embedded: {}
   gems:

@@ -735,6 +735,7 @@ class LicenseAuditTest < Minitest::Test
       assert_includes build, "launcher:  cc unix.o loaded_ruby.o"
       assert_includes build, "section 6(a)"
       assert_includes build, "-DFLEDGE_LIBRUBY=\\\"LIBRUBY\\\""
+      assert_includes build, "-rpath,'$ORIGIN/../lib'"
     end
   end
 

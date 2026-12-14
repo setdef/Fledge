@@ -287,7 +287,7 @@ class LicenseAudit
         for bin/ruby's, and link them against the glibc you want with
 
           launcher:  cc #{launcher.split.map { |file| file.sub('.c', '.o') }.join(' ')} #{link} -static-libgcc -ldl -o launcher
-          bin/ruby:  cc #{ruby.split.map { |file| file.sub('.c', '.o') }.join(' ')} #{link} -static-libgcc -LRUBY/lib -Wl,-rpath-link,RUBY/lib -lruby -ldl -Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib -o bin/ruby
+          bin/ruby:  cc #{ruby.split.map { |file| file.sub('.c', '.o') }.join(' ')} #{link} -static-libgcc -LRUBY/lib -Wl,-rpath-link,RUBY/lib -lruby -ldl -Wl,--disable-new-dtags,-rpath,'$ORIGIN/../lib' -o bin/ruby
 
         and then strip --strip-unneeded each. Put them in the runtime, or in the
         app, in place of the programs they replace.

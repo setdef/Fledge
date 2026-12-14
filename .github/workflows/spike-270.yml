@@ -43,3 +43,6 @@ jobs:
             ls "u$kind"/*/notices/sources || true
             ls "u$kind"/*/notices/sources/fledge-programs || true
           done
+      - run: |
+          IMAGE=$(ruby -ryaml -e 'puts YAML.load_file("runtime/sources.yml").dig("manylinux","images","2.28","aarch64-linux")')
+          docker run --rm -v "$PWD/u-optin:/w/u-optin" -v "$PWD/.github/spike:/spike:ro" "$IMAGE" /spike/relink.sh

@@ -52,9 +52,9 @@ class RubySpec
     IDENTIFIER = "com.setdef.fledge.RubySpec"
 
     # Examples outside Outfit's set that fail in Fledge's app, by phone,
-    # until each is fixed or Outfit lists it (issue 441, slice 1); issue 468 decides them. This
-    # is the one place a failure that is neither Outfit's nor a defect
-    # to fix may be named, and it is meant to be empty.
+    # until each passes (issue 441, "The stack on iOS"). This is the one
+    # place a failure that is neither Outfit's nor a defect to fix may be
+    # named, and it is meant to be empty.
     TEMPORARY_FAILURES = {
       "ios" => [
         "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
@@ -237,11 +237,12 @@ class RubySpec
       output = Phone.report(log, &app_file || -> (path) { File.binread(path) })
       File.binwrite(File.join(@out, "#{name}.out"), output)
       run = Results.read(nil, output).with(directory: LABEL)
-      allowed = run.failures.keys & [*lists.failing, *TEMPORARY_FAILURES.fetch(@phone, [])]
-      problems = run.problems(held_files, excused: allowed)
+      in_set = run.failures.keys & lists.failing
+      temporary = run.failures.keys & TEMPORARY_FAILURES.fetch(@phone, [])
+      problems = run.problems(held_files, excused: in_set | temporary)
       record([
         "ruby/spec on #{target} (#{device}), Ruby #{Phone.ruby(output)}: #{problems.empty? ? 'passed' : "#{problems.size} problems"}",
-        "  #{run.totals || 'did not finish'}, with #{allowed.size} failures in Outfit's set",
+        "  #{run.totals || 'did not finish'}, with #{in_set.size} failures in Outfit's set and #{temporary.size} temporary",
         *problems,
       ])
       problems.empty?

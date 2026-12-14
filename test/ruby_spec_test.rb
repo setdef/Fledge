@@ -384,7 +384,7 @@ class RubySpecTest < Minitest::Test
   # An example of Outfit's set that passes in Fledge's app is no problem:
   # Outfit's harness and Fledge's differ.
   def test_a_phones_run_passes_when_an_example_of_outfits_set_passes
-    assert phone_run(report([]), held: 2) { |_, printed| assert_includes printed, "with 0 failures in Outfit's set" }
+    assert phone_run(report([]), held: 2) { |_, printed| assert_includes printed, "with 0 failures in Outfit's set and 0 temporary" }
   end
 
   def test_a_phones_run_fails_on_a_failure_outside_outfits_set_and_says_which
@@ -404,7 +404,7 @@ class RubySpecTest < Minitest::Test
     assert_equal %w[ios], RubySpec::Phone::TEMPORARY_FAILURES.keys
     temporary = RubySpec::Phone::TEMPORARY_FAILURES.fetch("ios")
 
-    assert phone_run(report(temporary), held: 2)
+    assert phone_run(report([*LISTS.failing, *temporary]), held: 2) { |_, printed| assert_includes printed, "with 1 failures in Outfit's set and #{temporary.size} temporary" }
   end
 
   SET_SOURCES = {

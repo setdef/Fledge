@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An app for ARM64 Linux (`aarch64-linux`) built on the opt-in runtime contains, in `notices/sources/fledge-programs/`, the source of its launcher and of `bin/ruby` with `BUILD.txt`, which says how to link them again with another glibc, and its notices list glibc 2.28's start code, which both programs contain and which has no exception for linking. Its source, which Outfit's ruby carries, is in `notices/outfit/sources/glibc/`.
+- The line `fledge build` prints for `opt-in-components` names each component of the opt-in runtime under a license that [Outfit rules](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) "opt-in only", which besides the LGPL and the CPL-1.0 are the MPL-2.0 and the CC-BY-2.5, where it named only the components under the LGPL and the CPL-1.0.
+- A default Windows runtime's `notices/sources/` no longer holds NSIS's source, so no default app contains it: it is under the CPL-1.0, which Outfit rules "opt-in only". The release still publishes it beside the runtime, and an app built on the opt-in runtime contains it.
+- `fledge build`, `fledge ios project`, and `fledge android project` print each path on standard output as an absolute path, where they printed it as `--out` was written, such as `dist/Pond-arm64-darwin.tar.gz`, which doesn't exist from where a script is when it changes folders after the build. Standard output still holds one path to a line and nothing else.
+- `fledge build` tells you to upgrade Fledge, and gives the address of its [releases](https://github.com/setdef/Fledge/releases), when GitHub answers 404, 410, or 451 (a file withheld for legal reasons) for a runtime or the `SHA256SUMS` of your version, where it said only that it could not download the file, or that your version has no release. A failure that says nothing about the version, such as no network, a timeout, a server's error, or a mirror that lacks the file, doesn't. The message also says how to build on runtimes you built yourself. See [When the release no longer has the runtime](docs/how-to/runtimes.md#when-the-release-no-longer-has-the-runtime).
+- `fledge ios project`, and so `fledge ios run`, writes an app's Xcode project with about a third fewer processor seconds, and in less time: `examples/hello` takes 5.2 processor seconds in place of 8.8. The Xcode tools that finish the app's frameworks, `install_name_tool` and `plutil`, start once for all of them, not once for each.
+
 ## [0.28.0] - 2026-12-14
 
 ### Changed

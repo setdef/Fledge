@@ -2,6 +2,7 @@
 
 # What the Android integration tests share
 # (test/integration/mobile_extensions_build_test.rb,
+# test/integration/mobile_extensions_project_test.rb,
 # test/integration/mobile_extension_symbols_test.rb, and
 # test/integration/mobile_default_gems_test.rb): on a computer without
 # the Android runtime rake runtime[android] writes, the NDK, CMake, Rust's

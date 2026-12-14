@@ -71,6 +71,7 @@ aarch64-linux:
   test/integration/mobile_default_gems_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 0.2
   test/integration/mobile_extensions_build_test.rb: 0.0
+  test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 0.5
   test/integration/mobile_linked_symbols_test.rb: 0.0
@@ -246,6 +247,7 @@ aarch64-mingw-ucrt:
   test/integration/mobile_default_gems_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 1.0
   test/integration/mobile_extensions_build_test.rb: 0.0
+  test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 0.0
   test/integration/mobile_linked_symbols_test.rb: 0.0
@@ -421,6 +423,7 @@ arm64-darwin:
   test/integration/mobile_default_gems_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 0.1
   test/integration/mobile_extensions_build_test.rb: 0.0
+  test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 1.1
   test/integration/mobile_linked_symbols_test.rb: 0.0
@@ -596,6 +599,7 @@ x64-mingw-ucrt:
   test/integration/mobile_default_gems_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 0.6
   test/integration/mobile_extensions_build_test.rb: 0.1
+  test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 0.0
   test/integration/mobile_linked_symbols_test.rb: 0.0
@@ -771,6 +775,7 @@ x86_64-linux:
   test/integration/mobile_default_gems_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 0.0
   test/integration/mobile_extensions_build_test.rb: 0.0
+  test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 0.4
   test/integration/mobile_linked_symbols_test.rb: 0.0

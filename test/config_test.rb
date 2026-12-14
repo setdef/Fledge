@@ -58,7 +58,7 @@ class ConfigTest < Minitest::Test
     KDL
     assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10",
       icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil), config
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
   end
@@ -155,7 +155,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, macos, windows, file-association, build-tools, and ship-ignored."
+    known = "It knows name, kind, identifier, version, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, macos, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl:1: this is not KDL 2: .* at column 6\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -189,7 +189,7 @@ class ConfigTest < Minitest::Test
       "long-description 1\n" => /: long-description takes a string/,
       "license-file \"../LICENSE\"\n" => %r{\Afledge\.kdl: license-file must name a file in the project, with / between folders, such as license-file "LICENSE\.txt", not "\.\./LICENSE"\z},
       "linux {\n    deb-changelog \"/CHANGELOG\"\n}\n" => %r{\Afledge\.kdl: linux: deb-changelog must name a file in the project, with / between folders, such as deb-changelog "CHANGELOG\.md", not "/CHANGELOG"\z},
-      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, deb-changelog, and copyleft-runtime\z/,
+      "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
       "macos \"42\"\n" => /\Afledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ build "42" \}\z/,
       "macos x=1\n" => /\Afledge\.kdl: macos takes no property x=\z/,
       "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl: macos: bulid is not a node macos takes; it takes build and carried-libraries\z/,
@@ -209,7 +209,7 @@ class ConfigTest < Minitest::Test
       "kind windowed\ninstallers msix\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "kind windowed\ninstallers msix\nwindows {\n}\n" => %r{\Afledge\.kdl: installers has msix, which needs the package's publisher, as windows \{ msix publisher="CN=Example" \}: Partner Center's Package/Identity/Publisher for the Microsoft Store, or the subject of the certificate you sign with\z},
       "windows \"CN=Example\"\n" => /\Afledge\.kdl: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
-      "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl: windows: publisher is not a node windows takes; it takes visual-c-runtime, msix, and copyleft-runtime\z/,
+      "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl: windows: publisher is not a node windows takes; it takes visual-c-runtime and msix\z/,
       "windows {\n    visual-c-runtime #true\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime takes a string, such as visual-c-runtime central, not #true\z/,
       "windows {\n    visual-c-runtime app\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime must be local, to copy Microsoft's Visual C\+\+ runtime from this computer into the app, or central, for computers that have the Visual C\+\+ Redistributable, not "app"\z/,
       "windows {\n    msix allow-unsigned=\"no thanks\"\n}\n" => /\Afledge\.kdl: windows: msix allow-unsigned= takes #true or #false, such as allow-unsigned=#true, not "no thanks"\z/,
@@ -277,7 +277,7 @@ class ConfigTest < Minitest::Test
 
     assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", icon: "art",
       publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, macos: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil), config.for_program(config.programs.to_a.first)
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil), config.for_program(config.programs.to_a.first)
   end
 
   # A refusal names the node by its path, and by its first value where
@@ -436,41 +436,40 @@ class ConfigTest < Minitest::Test
     assert_equal [], Fledge::Config.none.system_libraries("linux")
   end
 
-  # ADR 111: a project chooses its copyleft runtimes once for Linux and
-  # once for Windows, and every other system has none. #false means what
-  # leaving the node out does.
-  def test_a_project_chooses_the_copyleft_runtime_for_linux_and_windows_alone
-    chosen = -> (text) { load(text).then { |config| %w[linux windows darwin].map { |os| config.copyleft_runtime?(os) } } }
+  # ADR 111: a project opts in once, for every platform, and #false is no
+  # way to say it hasn't: a project that hasn't opted in writes nothing.
+  def test_a_project_opts_in_for_every_platform_with_one_node
+    opts_in = -> (text) { load(text).then { |config| Fledge::Platform.names.map { |name| config.opt_in_runtime?(Fledge::Platform.find(name)) } } }
 
-    assert_equal [true, false, false], chosen.call("linux {\n    copyleft-runtime #true\n}\n")
-    assert_equal [false, true, false], chosen.call("windows {\n    copyleft-runtime #true\n}\n")
-    assert_equal [false, false, false], chosen.call("linux {\n    copyleft-runtime #false\n}\nwindows {\n    copyleft-runtime #false\n}\n")
-    assert_equal [false, false, false], chosen.call("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\nwindows {\n}\n")
-    assert_equal [false, false, false], chosen.call(nil)
+    assert_equal [false, true, true, true, true], opts_in.call("accept-additional-license-obligations #true\n")
+    assert_equal [false] * 5, opts_in.call("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\n")
+    assert_equal [false] * 5, opts_in.call(nil)
+    assert_equal [false] * 2, Fledge::MobilePlatform.names.map { |name| load("accept-additional-license-obligations #true\n").opt_in_runtime?(Fledge::MobilePlatform.find(name)) }
+    assert load("accept-additional-license-obligations #true\n").accept_additional_license_obligations
+    assert_nil load("name x\n").accept_additional_license_obligations
   end
 
-  # A node written where no system takes it is refused whatever its value,
-  # and told from a misspelled one.
-  def test_refuses_a_copyleft_runtime_where_no_system_takes_it
-    %w[#true #false 1].each do |value|
-      assert_refusals({
-        "copyleft-runtime #{value}\n" =>
-          /\Afledge\.kdl: copyleft-runtime is chosen for each system; write it in that system's braces, such as linux \{ copyleft-runtime #true \}\z/,
-        "macos {\n    copyleft-runtime #{value}\n}\n" =>
-          /\Afledge\.kdl: macos: copyleft-runtime has no place here, since macOS has no copyleft runtime; leave it out\z/,
-        "ios {\n    copyleft-runtime #{value}\n}\n" => /\Afledge\.kdl: ios: copyleft-runtime has no place here, since iOS has no copyleft runtime; leave it out\z/,
-        "android {\n    copyleft-runtime #{value}\n}\n" =>
-          /\Afledge\.kdl: android: copyleft-runtime has no place here, since Android has no copyleft runtime; leave it out\z/,
-      })
-    end
-  end
-
-  def test_refuses_a_copyleft_runtime_that_is_not_true_or_false
+  def test_refuses_an_opt_in_that_is_not_true
     assert_refusals({
-      "linux {\n    copyleft-runtime lgpl\n}\n" =>
-        /\Afledge\.kdl: linux: copyleft-runtime takes #true or #false, such as copyleft-runtime #true, not "lgpl"\z/,
-      "windows {\n    copyleft-runtime #true\n    copyleft-runtime #false\n}\n" => /\Afledge\.kdl: windows: copyleft-runtime is given twice, and takes one value\z/,
+      "accept-additional-license-obligations #false\n" =>
+        /\Afledge\.kdl: accept-additional-license-obligations takes only #true; a project that hasn't opted in leaves the node out\z/,
+      "accept-additional-license-obligations yes\n" => /\Afledge\.kdl: accept-additional-license-obligations takes #true or #false, such as accept-additional-license-obligations #true, not "yes"\z/,
+      "accept-additional-license-obligations #true\naccept-additional-license-obligations #true\n" => /\Afledge\.kdl: accept-additional-license-obligations is given twice, and takes one value\z/,
     })
+  end
+
+  # The node that chose one system's runtime is refused wherever it is
+  # written, whatever its value, with the line to write instead.
+  def test_refuses_the_copyleft_runtime_node_and_says_what_to_write_instead
+    instead = "copyleft-runtime was replaced by accept-additional-license-obligations, which opts in every platform of the project. " \
+      "To opt in, write accept-additional-license-obligations #true at the top level of the file. Either way, delete this line"
+    %w[#true #false 1].each do |value|
+      refusals = { "copyleft-runtime #{value}\n" => "fledge.kdl: #{instead}" }
+      %w[linux windows macos ios android].each do |system|
+        refusals["#{system} {\n    copyleft-runtime #{value}\n}\n"] = "fledge.kdl: #{system}: #{instead}"
+      end
+      assert_refusals(refusals.transform_values { |message| /\A#{Regexp.escape(message)}\z/ })
+    end
   end
 
   # The relationships a .deb's Depends gains for what the app's Ruby
@@ -533,7 +532,7 @@ class ConfigTest < Minitest::Test
   def test_refuses_a_system_library_that_is_not_a_librarys_name
     assert_refusals(
       "linux \"libpng16.so.16\"\n" => /\Afledge\.kdl: linux takes no value; write its nodes in braces, such as linux \{ system-libraries "libgtk-3\.so\.0" \}\z/,
-      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, deb-changelog, and copyleft-runtime\z/,
+      "linux {\n    libraries \"libpng16.so.16\"\n}\n" => /\Afledge\.kdl: linux: libraries is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
       "linux {\n    system-libraries 3\n}\n" => /\Afledge\.kdl: linux: system-libraries takes strings/,
       "linux {\n    system-libraries \"/usr/lib/libpng16.so.16\"\n}\n" =>
         %r{\Afledge\.kdl: linux: system-libraries has "/usr/lib/libpng16\.so\.16", which is not a library's name as compiled files give it, with no folder; write them as system-libraries "libgtk-3\.so\.0"\z},

@@ -272,7 +272,7 @@ module Fledge
 "system-libraries" => (libraries unless libraries.empty?),
 "carried-libraries" => (carried unless carried.empty?),
 "visual-c-runtime" => config.windows&.visual_c_runtime,
-"copyleft-runtime" => config.copyleft_runtime?(@platform.os) && !@copyleft,
+"accept-additional-license-obligations" => config.opt_in_runtime?(@platform) && !@copyleft,
 "ios" => config.ios,
 "android" => config.android,
 }.find { |_, value| value }&.first
@@ -290,17 +290,14 @@ module Fledge
 
     # The +linux+ node of the new app, whose project's is +config+'s: the
     # libraries and typelibs this app's gems load, with the project's own
-    # typelibs, and the project's <tt>.deb</tt> and runtime, or +nil+ for
-    # none of them.
+    # typelibs and <tt>.deb</tt> settings, or +nil+ for none of them.
     private def linux(config)
       changelog = config.linux&.deb_changelog
       typelibs = (@system_typelibs + config.system_typelibs("linux")).uniq
       depends = config.deb_depends("linux")
-      copyleft = config.copyleft_runtime?("linux")
-      return nil if @system_libraries.empty? && typelibs.empty? && depends.empty? && changelog.nil? && !copyleft
+      return nil if @system_libraries.empty? && typelibs.empty? && depends.empty? && changelog.nil?
 
-      Config::Linux.new(system_libraries: @system_libraries, system_typelibs: typelibs, deb_depends: depends, deb_changelog: changelog,
-        copyleft_runtime: copyleft)
+      Config::Linux.new(system_libraries: @system_libraries, system_typelibs: typelibs, deb_depends: depends, deb_changelog: changelog)
     end
 
     # The entries of the built app's +app+ folder that set up its gems,
@@ -366,15 +363,16 @@ module Fledge
     end
 
     # Raises Fledge::Error when the app was built on its platform's
-    # copyleft runtime and +config+, the project's at +root+, doesn't
-    # choose it: the new app keeps the old one's runtime. A project that
-    # chooses it for an app built on the default runtime is refused with
-    # the nodes that change the runtime (#adopt).
+    # opt-in runtime and +config+, the project's at +root+, doesn't
+    # opt in: the new app keeps the old one's runtime. A project that
+    # opts in, for an app built on the default runtime of a platform that
+    # has an opt-in runtime, is refused with the nodes that change the
+    # runtime (#adopt).
     private def same_runtime(config, root)
-      return unless @copyleft && !config.copyleft_runtime?(@platform.os)
+      return unless @copyleft && !config.opt_in_runtime?(@platform)
 
-      raise Error, "--from #{@given} was built on #{@platform}'s copyleft runtime, which #{File.join(root, Config::FILE)} doesn't choose: " \
-        "write #{@platform.os} { copyleft-runtime #true } there, or build this project with fledge build."
+      raise Error, "--from #{@given} was built on #{@platform}'s opt-in runtime, which #{File.join(root, Config::FILE)} doesn't choose: " \
+        "write #{Config::AdditionalLicenseObligations::EXAMPLE} there, or build this project with fledge build."
     end
 
     # The app's own tools folder, which an app built with +build-tools+

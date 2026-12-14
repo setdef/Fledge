@@ -68,8 +68,8 @@ class RuntimesTest < Minitest::Test
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
       assert_equal "The v#{Fledge::VERSION} release's SHA256SUMS lists no #{Fledge::Runtimes.file_name(LINUX, copyleft: true)}, " \
-        "so Fledge #{Fledge::VERSION} has no copyleft runtime for x86_64-linux to download, and builds on no other " \
-        "runtime in its place. To build on its default runtime, take copyleft-runtime out of fledge.kdl.", error.message
+        "so Fledge #{Fledge::VERSION} has no opt-in runtime for x86_64-linux to download, and builds on no other " \
+        "runtime in its place. To build on its default runtime, take accept-additional-license-obligations out of fledge.kdl.", error.message
       assert_empty server.requests
     end
   ensure

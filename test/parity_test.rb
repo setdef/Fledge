@@ -512,7 +512,7 @@ class ParityTest < Minitest::Test
       copyleft = Parity.new(platform:, copyleft: true, work: dir, out: StringIO.new)
       %w[with without].each { |folder| copyleft.opt_in(File.join(dir, folder)) }
 
-      assert_equal [true, true], %w[with without].map { |folder| Fledge::Config.load(File.join(dir, folder)).copyleft_runtime?("linux") }
+      assert_equal [true, true], %w[with without].map { |folder| Fledge::Config.load(File.join(dir, folder)).opt_in_runtime?(platform) }
       assert_equal "BundledWith", Fledge::Config.load(File.join(dir, "with")).name
     end
   end
@@ -526,8 +526,8 @@ class ParityTest < Minitest::Test
 
       assert_equal File.join(dir, "copyleft", "parity"), copy
       assert_equal "Parity", Fledge::App.at(copy).name
-      assert Fledge::Config.load(copy).copyleft_runtime?("linux")
-      refute Fledge::Config.load(Parity::PROBE).copyleft_runtime?("linux")
+      assert Fledge::Config.load(copy).opt_in_runtime?(platform)
+      refute Fledge::Config.load(Parity::PROBE).opt_in_runtime?(platform)
     end
   end
 

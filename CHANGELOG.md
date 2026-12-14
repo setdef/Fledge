@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Breaking:** `accept-additional-license-obligations #true`, at the top level of `fledge.kdl`, opts the whole project in to the licenses of the [opt-in runtimes](docs/reference/fledge-kdl.md#accept-additional-license-obligations), on every platform, in place of `copyleft-runtime` in the `linux` and `windows` nodes. fledge refuses `copyleft-runtime` wherever it is written, with a message that gives the line to write instead. A project that wrote `copyleft-runtime #true` in one system's node writes `accept-additional-license-obligations #true` at the top level, and then builds on the opt-in runtime of every platform that has one, the other system's included. A project that wrote `copyleft-runtime #false` deletes the line, since the node takes only `#true`. A build for macOS, iOS, or Android, which have no opt-in runtime, builds a project that opts in on the default runtime, and says so on standard error.
+
 ## [0.26.0] - 2026-12-14
 
 ### Changed

@@ -49,8 +49,8 @@ require_relative "parity/windowed"
 # Run it as rake parity, after rake runtime or with FLEDGE_RUNTIME_DIR set.
 # On a platform that has a copyleft runtime (ADR 111), rake
 # "parity[PLATFORM,copyleft]" runs every check again on apps built on that
-# runtime: each app's project says copyleft-runtime #true for the platform's
-# system, and the reference is the Ruby the copyleft runtime came from, which
+# runtime: each app's project says accept-additional-license-obligations #true,
+# and the reference is the Ruby the copyleft runtime came from, which
 # Outfit's opt-in ruby is where the platform takes Outfit's rubies. A Linux
 # runtime's copyleft runtime has its own Ruby, so a difference on one runtime
 # says nothing of the other.
@@ -221,9 +221,9 @@ class Parity
     *MOBILE_JUSTIFIED,
   ].freeze
 
-  # What fledge.kdl says to build a Linux or Windows app on its platform's
-  # copyleft runtime (ADR 111).
-  COPYLEFT_RUNTIME = "copyleft-runtime #true"
+  # What fledge.kdl says to build an app on its platform's opt-in runtime
+  # (ADR 111), where the platform has one.
+  OPT_IN = "accept-additional-license-obligations #true"
 
   attr_reader :platform
 
@@ -397,7 +397,7 @@ class Parity
   def opt_in(folder)
     return folder unless @copyleft
 
-    File.write(File.join(folder, Fledge::Config::FILE), "#{platform.os} {\n    #{COPYLEFT_RUNTIME}\n}\n", mode: "a")
+    File.write(File.join(folder, Fledge::Config::FILE), "#{OPT_IN}\n", mode: "a")
     folder
   end
 

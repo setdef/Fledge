@@ -165,12 +165,13 @@ module Fledge
 
       private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, copyleft: app.config.copyleft_runtime?(platform.os))
+        say_default_runtime(app, platform)
+        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, copyleft: app.config.opt_in_runtime?(platform))
         work_folder do |work|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
           contents = same_ruby(RuntimeContents.read(runtime), platform)
-          name_copyleft(app, platform, contents)
+          name_opt_in(app, platform, contents)
           files = gems ? gems.for(platform, runtime: contents) : [] # : Array[Entry]
           gems&.carried_libraries&.each { |name, source| @err.puts "Carrying #{name} from #{source}" }
           gems&.notes&.each { |note| @err.puts note }
@@ -185,21 +186,32 @@ module Fledge
       # Builds +app+ from the built app +from+: with its runtime
       # and gems, downloading, installing, and compiling nothing.
       private def build_from(app, project, from, platform, out, signing)
-        name_copyleft(app, platform, from)
+        say_default_runtime(app, platform)
+        name_opt_in(app, platform, from)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir(app, out), files: from.files, signing:, from:, bundler: from.bundler,
           visual_c_runtime: from.visual_c_runtime, log: @err, project:), out)
       end
 
-      # Says, for an +app+ that builds on +platform+'s copyleft runtime,
-      # which copyleft components the app gets with it and under which
-      # licenses, since what those ask falls on whoever ships the app. The
-      # +holder+ of the runtime, its RuntimeContents or a BuiltApp, is
-      # asked for its bill of materials only then.
-      private def name_copyleft(app, platform, holder)
-        return unless app.config.copyleft_runtime?(platform.os)
+      # Says, for an +app+ that builds on +platform+'s opt-in runtime,
+      # which components of it ask more than a notice of whoever ships the
+      # app, and under which licenses. The +holder+ of the runtime, its
+      # RuntimeContents or a BuiltApp, is asked for its bill of materials
+      # only then.
+      private def name_opt_in(app, platform, holder)
+        return unless app.config.opt_in_runtime?(platform)
 
-        @err.puts "Building on #{platform}'s copyleft runtime, with #{Config::Node.sentence(holder.sbom.copyleft.map(&:to_s))}, " \
+        @err.puts "Building on #{platform}'s opt-in runtime, with #{Config::Node.sentence(holder.sbom.copyleft.map(&:to_s))}, " \
           "whose licenses and sources are in the app's notices folder"
+      end
+
+      # Says, for an +app+ whose project opts in but whose +platform+ has
+      # no opt-in runtime, that the build is on the platform's default
+      # runtime.
+      private def say_default_runtime(app, platform)
+        return unless app.config.accept_additional_license_obligations && !platform.opt_in_runtime?
+
+        @err.puts "Building on #{platform}'s default runtime, since #{platform} has no opt-in runtime and this project opts in with " \
+          "#{Config::AdditionalLicenseObligations::NODE}"
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum
@@ -224,6 +236,7 @@ module Fledge
       private def build_project(app, project, phone, host, out)
         phone.check_host(host)
         out_dir = out_dir(app, out)
+        say_default_runtime(app, phone)
 
         runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
         writer = MobileProject.for(phone)

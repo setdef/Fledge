@@ -39,7 +39,9 @@ A phone is the exception, because it builds nothing itself: Fledge writes the ph
 
 Fledge's CI builds each platform's runtime, checks what Fledge builds in it against Fledge's license policy, and publishes it with each release. A runtime's Ruby is the one [Outfit](https://github.com/outfit-rb) builds, which CI takes by its SHA-256, adds Fledge's launcher and tools to, and leaves to Outfit's license audit. `fledge build` downloads the one it needs once, checks its SHA-256, and caches it. So every app built with one version of Fledge carries the same runtime, byte for byte, and you need no toolchain to build a Ruby.
 
-Fledge builds its runtimes to a license policy: no GPL code, and LGPL libraries only as separate files a person may replace, with their source published beside the runtime. Each app carries the runtime's notices. Your gems are yours to choose, and their licenses yours to comply with: Fledge judges no gem by its license.
+Fledge builds its runtimes to a license policy: no GPL code, and LGPL code only as a separate file a person may replace, or linked into a program that isn't Fledge's own, such as AppImage's runtime, with the source of both published beside the runtime. Each app carries the runtime's notices.
+
+Linux and Windows have two runtimes each. The default runtime is the one every project builds on. The opt-in runtime adds components under licenses that ask more of you than keeping notices, such as libxcrypt, which gives `String#crypt` more hash formats. A project builds on the opt-in runtime when its [`fledge.kdl`](../reference/fledge-kdl.md#accept-additional-license-obligations) says `accept-additional-license-obligations #true`, and a build then names each component whose license asks more of you. Your gems are yours to choose, and their licenses yours to comply with: Fledge judges no gem by its license.
 
 ## Fledge checks before it ships
 

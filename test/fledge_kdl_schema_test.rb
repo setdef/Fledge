@@ -70,9 +70,11 @@ class FledgeKdlSchemaTest < Minitest::Test
   end
 
   # The names under +definition+, as the reference writes them: each node,
-  # each property with its =, and each choice of a value.
+  # each property with its =, and each choice of a value, which a boolean
+  # choice writes as KDL does.
   def names(definition)
-    own = [*definition.props.keys.map { |key| "#{key}=" }, *definition.values&.check&.choices, *definition.props.values.flat_map { |prop| prop.check.choices.to_a }]
+    choices = [*definition.values&.check&.choices, *definition.props.values.flat_map { |prop| prop.check.choices.to_a }].map { |choice| (choice == true) ? "#true" : choice }
+    own = [*definition.props.keys.map { |key| "#{key}=" }, *choices]
     own + (definition.children || {}).values.flat_map { |child| [child.name, *names(child)] }
   end
 

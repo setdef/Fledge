@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "../error"
-require_relative "copyleft_runtime"
 
 module Fledge
   class Config
@@ -45,8 +44,7 @@ module Fledge
     # namespace and its version as libgirepository names a typelib
     # (such as <tt>Gtk-4.0</tt>), its +deb-depends+, each a package
     # and, if it has them, its version and alternatives, once each, its
-    # +deb-changelog+, a file in the project, and its +copyleft-runtime+
-    # (Config::CopyleftRuntime).
+    # +deb-changelog+, a file in the project.
     #
     # Use it through Fledge::Config#linux.
     #
@@ -70,7 +68,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    class Linux < Data.define(:system_libraries, :system_typelibs, :deb_depends, :deb_changelog, :copyleft_runtime)
+    class Linux < Data.define(:system_libraries, :system_typelibs, :deb_depends, :deb_changelog)
       ##
       # :attr_reader: system_libraries
       # The names of the libraries the project's gems load from the
@@ -86,19 +84,8 @@ module Fledge
       # The relationships a <tt>.deb</tt> adds to its +Depends+, each a
       # package, as Debian Policy 7.1 writes one, or none.
 
-      ##
-      # :attr_reader: copyleft_runtime
-      # Whether every build for Linux, on every platform of it, builds on
-      # that platform's copyleft runtime (Fledge::Runtimes) and on no
-      # other; +false+ for its default runtime.
-
-      # A Linux with +copyleft_runtime+ +false+ unless it is given.
-      def initialize(copyleft_runtime: false, **values)
-        super
-      end
-
       # The nodes the node's braces may hold.
-      NODES = %w[system-libraries system-typelibs deb-depends deb-changelog copyleft-runtime].freeze
+      NODES = %w[system-libraries system-typelibs deb-depends deb-changelog].freeze
 
       # How a +deb-changelog+ node is written.
       CHANGELOG = 'deb-changelog "CHANGELOG.md"'
@@ -166,8 +153,7 @@ module Fledge
           system_typelibs: nodes.matching("system-typelibs", TYPELIB, 'system-typelibs "Gtk-4.0"',
             "a namespace and its version, as its typelib file is named less .typelib") || [],
           deb_depends: dependencies(nodes),
-          deb_changelog: changelog && Config.file(changelog.text(CHANGELOG), changelog, CHANGELOG),
-          copyleft_runtime: CopyleftRuntime.chosen?(nodes)
+          deb_changelog: changelog && Config.file(changelog.text(CHANGELOG), changelog, CHANGELOG)
         )
       end
 

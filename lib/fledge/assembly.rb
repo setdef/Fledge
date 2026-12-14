@@ -245,7 +245,7 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, copyleft: @app.config.copyleft_runtime?(@platform.os))
+        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, copyleft: @app.config.opt_in_runtime?(@platform))
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>

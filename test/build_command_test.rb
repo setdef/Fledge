@@ -49,18 +49,18 @@ class BuildCommandTest < Minitest::Test
     end
   end
 
-  # ADR 111: the choice is the project's, and every build for the system
-  # takes the platform's copyleft runtime, says what it holds on standard
+  # ADR 111: the choice is the project's, and every build for a platform
+  # that has one takes its opt-in runtime, says what it holds on standard
   # error, and prints what any build does on standard output.
-  def test_a_project_that_chooses_the_copyleft_runtime_builds_on_it_and_is_told_what_it_holds
+  def test_a_project_that_opts_in_builds_on_the_opt_in_runtime_and_is_told_what_it_holds
     %w[x86_64-linux aarch64-linux].each do |name|
       copyleft_runtime(Fledge::Platform.find(name), "zlib" => "Zlib", "libfuse, which mounts" => "LGPL-2.1-only", "libxcrypt, which backs" => "LGPL-2.1-or-later")
-      File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #true\n}\n")
+      File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
 
       out, err, status = build("hello", host: Gem::Platform.new(name))
 
       assert_equal [0, "dist/Hello-#{name}.tar.gz\n"], [status, out]
-      assert_equal "Building on #{name}'s copyleft runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
+      assert_equal "Building on #{name}'s opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
         "whose licenses and sources are in the app's notices folder\n", err
       folder = File.join(@dir, "dist/Hello-#{name}")
       assert_path_exists File.join(folder, "notices/sbom.spdx.json"), "the app holds the copyleft runtime's files"
@@ -72,25 +72,25 @@ class BuildCommandTest < Minitest::Test
   # runtime's bill lists what Fledge adds, such as libfuse, and refers to
   # Outfit's bill for the ruby's, such as libxcrypt: the build names
   # every copyleft component the app gets.
-  def test_a_build_on_a_copyleft_runtime_of_outfits_ruby_names_outfits_copyleft_components_too
+  def test_a_build_on_an_opt_in_runtime_of_outfits_ruby_names_outfits_components_too
     platform = Fledge::Platform.find("x86_64-linux")
     Dir.mktmpdir do |dir|
       bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
       FileUtils.cp(FakeRuntime.write(dir, platform, extra: bills), File.join(@runtimes, Fledge::Runtimes.file_name(platform, copyleft: true)))
     end
-    File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #true\n}\n")
+    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
 
     out, err, status = build("hello")
 
     assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n"], [status, out]
-    assert_equal "Building on x86_64-linux's copyleft runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
+    assert_equal "Building on x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
       "whose licenses and sources are in the app's notices folder\n", err
     assert_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices/outfit/sbom.spdx.json")
   end
 
-  def test_a_project_that_declines_the_copyleft_runtime_builds_on_the_default_one_without_a_word
+  def test_a_project_that_does_not_opt_in_builds_on_the_default_runtime_without_a_word
     copyleft_runtime(Fledge::Platform.find("x86_64-linux"), "libxcrypt" => "LGPL-2.1-or-later")
-    File.write(File.join(@app, "fledge.kdl"), "linux {\n    copyleft-runtime #false\n}\nwindows {\n    copyleft-runtime #true\n}\n")
+    File.write(File.join(@app, "fledge.kdl"), "linux {\n    system-libraries \"libgtk-3.so.0\"\n}\n")
 
     out, err, status = build("hello")
 
@@ -98,18 +98,31 @@ class BuildCommandTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the copyleft fake runtime holds notices"
   end
 
-  # Windows has no copyleft runtime in every release, and a build never
-  # falls back to the default one.
-  def test_a_platform_with_no_copyleft_runtime_fails_and_writes_nothing
-    File.write(File.join(@app, "fledge.kdl"), "windows {\n    copyleft-runtime #true\n}\n")
+  # A release may lack a platform's opt-in runtime, and a build never falls
+  # back to the default one for a platform that has one.
+  def test_a_platform_the_release_has_no_opt_in_runtime_for_fails_and_writes_nothing
+    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
 
     out, err, status = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") })
 
     file = Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), copyleft: true)
-    message = "fledge build: The v#{Fledge::VERSION} release's SHA256SUMS lists no #{file}, so Fledge #{Fledge::VERSION} has no copyleft runtime for x64-mingw-ucrt " \
-      "to download, and builds on no other runtime in its place. To build on its default runtime, take copyleft-runtime out of fledge.kdl.\n"
+    message = "fledge build: The v#{Fledge::VERSION} release's SHA256SUMS lists no #{file}, so Fledge #{Fledge::VERSION} has no opt-in runtime for x64-mingw-ucrt " \
+      "to download, and builds on no other runtime in its place. To build on its default runtime, take accept-additional-license-obligations out of fledge.kdl.\n"
     assert_equal [1, "", message], [status, out, err]
     refute_path_exists File.join(@dir, "dist")
+  end
+
+  # ADR 111: a platform with no opt-in runtime builds a project that opts in
+  # on its default runtime, and says so, for a build and for a build from an
+  # app.
+  def test_a_platform_with_no_opt_in_runtime_builds_a_project_that_opts_in_on_the_default_runtime_and_says_so
+    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
+
+    out, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"))
+
+    assert_equal [0, "dist/Hello-arm64-darwin.tar.gz\n"], [status, out]
+    assert_equal "Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations\n", err
+    refute_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::COPYLEFT
   end
 
   # musl Linux has no runtime, so a build there says so, as on any other

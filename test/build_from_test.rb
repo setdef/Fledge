@@ -218,7 +218,7 @@ class BuildFromTest < Minitest::Test
       "program \"main.rb\"\n" => "program nodes",
       "linux {\n    system-libraries \"libz.so.1\"\n}\n" => "system-libraries",
       "windows {\n    visual-c-runtime central\n}\n" => "visual-c-runtime",
-      "linux {\n    copyleft-runtime #true\n}\n" => "copyleft-runtime",
+      "accept-additional-license-obligations #true\n" => "accept-additional-license-obligations",
       "macos {\n    carried-libraries \"libSDL3.0.dylib\"\n}\n" => "carried-libraries",
     }.each do |config, key|
       FileUtils.rm_rf(File.join(@dir, "game"))
@@ -235,7 +235,7 @@ class BuildFromTest < Minitest::Test
   end
 
   # ADR 111: an app keeps the runtime it was built on, so --from refuses a
-  # project that chooses the other one for the app's system.
+  # project that chooses the other one.
   def test_a_project_must_choose_the_runtime_the_old_app_was_built_on
     from = built_player
     config = File.join(from, "fledge.cfg")
@@ -244,36 +244,35 @@ class BuildFromTest < Minitest::Test
 
     out, err, status = build("--from", from, "game")
 
-    message = "fledge build: --from #{from} was built on x86_64-linux's copyleft runtime, which #{File.join(@dir, 'game', 'fledge.kdl')} " \
-      "doesn't choose: write linux { copyleft-runtime #true } there, or build this project with fledge build.\n"
+    message = "fledge build: --from #{from} was built on x86_64-linux's opt-in runtime, which #{File.join(@dir, 'game', 'fledge.kdl')} " \
+      "doesn't choose: write accept-additional-license-obligations #true there, or build this project with fledge build.\n"
     assert_equal [1, "", message], [status, out, err]
 
     app = Fledge::App.at(File.join(@dir, "game"))
-    linux = Fledge::Config::Linux.new(system_libraries: [], system_typelibs: [], deb_depends: [], deb_changelog: nil, copyleft_runtime: true)
-    choosing = app.with(config: app.config.with(linux:))
+    choosing = app.with(config: app.config.with(accept_additional_license_obligations: true))
     runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })
-    assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.copyleft_runtime?("linux")
+    assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.opt_in_runtime?(Fledge::Platform.find(LINUX))
 
     built = Fledge::BuiltApp.at(built_player, platform: Fledge::Platform.find(LINUX), runtimes:)
     error = assert_raises(Fledge::Error) { built.adopt(choosing) }
-    assert_equal "#{File.join(@dir, 'game', 'fledge.kdl')} has copyleft-runtime, which changes the runtime or the gems, and --from keeps " \
+    assert_equal "#{File.join(@dir, 'game', 'fledge.kdl')} has accept-additional-license-obligations, which changes the runtime or the gems, and --from keeps " \
       "#{built_player}'s. Build this project with fledge build.", error.message
   end
 
-  # An app built from one on the copyleft runtime keeps that runtime when
-  # its project chooses it, and the developer is told what it holds.
-  def test_a_project_that_chooses_the_copyleft_runtime_is_built_from_an_app_on_it
+  # An app built from one on the opt-in runtime keeps that runtime when
+  # its project opts in, and the developer is told what it holds.
+  def test_a_project_that_opts_in_is_built_from_an_app_on_the_opt_in_runtime
     from = built_player
     config = File.join(from, "fledge.cfg")
     File.write(config, File.read(config).sub("\n", "\n# Built on its platform's copyleft runtime.\n"))
     FileUtils.mkdir_p(File.join(from, "notices"))
     File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom("libxcrypt, which backs" => "LGPL-2.1-or-later").content)
-    game("linux {\n    copyleft-runtime #true\n}\n")
+    game("accept-additional-license-obligations #true\n")
 
     out, err, status = build("--from", from, "game")
 
     assert_equal [0, "dist/Game-x86_64-linux.tar.gz\n"], [status, out]
-    assert_equal "Building on x86_64-linux's copyleft runtime, with libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder\n", err
+    assert_equal "Building on x86_64-linux's opt-in runtime, with libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder\n", err
     built = File.join(@dir, "dist", "Game-x86_64-linux")
     assert_path_exists File.join(built, "notices", "sbom.spdx.json")
     assert_includes File.readlines(File.join(built, "fledge.cfg"), chomp: true), "# Built on its platform's copyleft runtime."
@@ -308,12 +307,10 @@ class BuildFromTest < Minitest::Test
     File.write(File.join(from, "fledge.cfg"), "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n" \
       "# Built on its platform's copyleft runtime.\nentry = main.rb\n")
     app = Fledge::App.at(game)
-    choice = Fledge::Config::Windows.new(msix_name: nil, msix_publisher: nil, msix_allow_unsigned: true, msix_dependencies: [], visual_c_runtime: nil,
-      copyleft_runtime: true)
     cache = File.join(@dir, "cache")
     built = Fledge::BuiltApp.at(from, platform: windows, runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => cache }))
 
-    built.adopt(app.with(config: app.config.with(windows: choice)))
+    built.adopt(app.with(config: app.config.with(accept_additional_license_obligations: true)))
     error = assert_raises(Fledge::Error) { built.unpack(app_names: ["Game"], work: File.join(@dir, "work")) }
     assert_includes error.message, "put #{Fledge::Runtimes.file_name(windows, copyleft: true)} in FLEDGE_RUNTIME_DIR"
   end

@@ -1,0 +1,14 @@
+module Fledge
+  class Config
+    module AdditionalLicenseObligations
+      NODE: String
+      EXAMPLE: String
+      REPLACED: String
+      SYSTEMS: Array[String]
+
+      def self.accepted: (Config::Nodes nodes) -> true?
+
+      def self.refuse_replaced: (Config::Nodes nodes) -> void
+    end
+  end
+end

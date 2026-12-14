@@ -111,21 +111,21 @@ A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is 
 A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Three kinds of accessor shape how other parts read it:
 
 - **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`, `carried_libraries(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
-- **`copyleft_runtime?(os)`** answers for the platform's system too, so that the build, the `fledge.cfg` it writes, and `--from` all ask one question, and no part looks for the node.
+- **`opt_in_runtime?(platform)`** answers whether a build for the platform is on its opt-in runtime, so that the build, the `fledge.cfg` it writes, and `--from` all ask one question, and no part looks for the node.
 - **`for_program`** narrows a project's `Config` to one listed program, with that program's identity in the top-level places, for a build of that program alone.
 
-### Why copyleft-runtime is a node of each system
+### Why accept-additional-license-obligations is one top-level node
 
-`copyleft-runtime` ([Copyleft runtimes](../../reference/fledge-kdl.md#copyleft-runtimes)) is the only way to choose a platform's copyleft runtime (ADR 111). The options weighed in #270, and why each other one lost:
+`accept-additional-license-obligations` ([accept-additional-license-obligations](../../reference/fledge-kdl.md#accept-additional-license-obligations)) is the only way to choose a platform's opt-in runtime (ADR 111). The options weighed in #270, and why each other one lost:
 
-- **A boolean node in `linux` and one in `windows`,** chosen.
+- **A boolean node at the top level that takes only `#true`,** chosen. The choice is the project's, and it covers every platform, so a project doesn't need to know which of its platforms have an opt-in runtime. A project that hasn't opted in writes nothing, and `#false` would be a second spelling of that.
+- **A boolean node in `linux` and one in `windows`** (`copyleft-runtime`, which Fledge read before): a project would write one for each system that has an opt-in runtime and learn from a refusal that macOS, iOS, and Android have none. Each system that gains one would need the node in `macos`, `ios`, or `android`, whose braces hold nothing like it. `Config::AdditionalLicenseObligations` refuses the old node wherever it is written, and its message gives the line to write instead.
 - **A flag of `fledge build`:** a flag is for one run, and a CI job that forgot it would build an app on another runtime. A node and a flag would be two spellings to maintain, and a flag can be added later without breaking a project.
 - **An environment variable:** it varies with the computer and not with the project, and an older Fledge would ignore it, where it refuses a node it doesn't know.
-- **One top-level node:** a project that accepts a license for its Linux app would accept others for its Windows app too.
-- **One node for each component:** CI builds one copyleft runtime for a platform, whole.
-- **A choice of `copyleft` or `permissive`:** every runtime holds the CA bundle that comes in Outfit's ruby, under CDLA-Permissive-2.0, which asks that the agreement's text go with it, so neither word would be true of the default one.
+- **One node for each component:** CI builds one opt-in runtime for a platform, whole.
+- **A choice of `copyleft` or `permissive`:** Outfit's rulings sort licenses into "both" and "opt-in only", which isn't the line between those words. Outfit rules CC-BY-2.5, the license of rdoc's icons, "opt-in only" (outfit-rb/build-tools' `docs/contributors/licensing.md`, read on 2026-12-13), and a default runtime holds libfuse, under the LGPL, since Fledge links it into AppImage's runtime (#420). So neither word is true of either runtime.
 
-`Config::CopyleftRuntime` refuses the node at the top level and for a system with no copyleft runtime before `Nodes#known` sees it, so that the message says why, where an unknown node's would read as a misspelling. A platform of `linux` or `windows` that has no copyleft runtime is `Runtimes`' to refuse, since which platforms have one is a fact of the release and not of the file. The line that names the components reads them from the runtime's SBOM (`Sbom`), and from the SBOM of the ruby Outfit built that the runtime's refers to, where it has one, and `lib/` has no list of its own.
+`Config::AdditionalLicenseObligations` refuses the old node before `Nodes#known` sees it, so that the message says what to write, where an unknown node's would read as a misspelling. Which platforms have an opt-in runtime is one list, `Platform::OPT_IN_SYSTEMS`: a build for a platform of any other system takes its default runtime and says so (`CLI::Build#say_default_runtime`), so a system that gains an opt-in runtime is added to that list, and to the runtime builder's. A platform that is on the list and whose release has no opt-in runtime to download is `Runtimes`' to refuse, since which files a release holds is a fact of the release and not of the file. The line that names the components reads them from the runtime's SBOM (`Sbom`), and from the SBOM of the ruby Outfit built that the runtime's refers to, where it has one, and `lib/` has no list of its own.
 
 ## Resolving a project
 

@@ -888,7 +888,7 @@ jobs:
       # with libxcrypt rebuilt with only its strong hashes from the source
       # the app carries, and with musl's crypt in its place, must load each
       # and behave as each does (.github/scripts/replace-libcrypt.sh). The
-      # runtime that contains libxcrypt is the copyleft one (ADR 111), which
+      # runtime that contains libxcrypt is the opt-in one (ADR 111), which
       # keeps the source in Outfit's notices.
       - name: Replace libcrypt in hello, and run it with each replacement (${{ matrix.platform }})
         if: matrix.system == 'Linux' && steps.plan.outputs[format('audit-{0}', matrix.leg)] == 'true'
@@ -898,7 +898,7 @@ jobs:
         run: |
           project="$RUNNER_TEMP/hello"
           cp -R test/fixtures/hello "$project"
-          printf '\nlinux {\n    copyleft-runtime #true\n}\n' >> "$project/fledge.kdl"
+          printf '\naccept-additional-license-obligations #true\n' >> "$project/fledge.kdl"
           sources=notices/outfit/sources/libxcrypt
           bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/crypt" "$project"
           tar -xzf "$RUNNER_TEMP/crypt/Hello-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"

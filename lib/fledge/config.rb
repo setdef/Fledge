@@ -37,7 +37,10 @@ module Fledge
   # the tools <tt>fledge build --from</tt> needs. Nor can it know which of
   # the files git ignores the app needs, such as assets a tool built: list
   # them in +ship-ignored+, and they ship, where the rest stay out
-  # (Fledge::ProjectFiles).
+  # (Fledge::ProjectFiles). Nor can it know whether the project accepts
+  # the licenses of the opt-in runtimes: set
+  # +accept-additional-license-obligations+, and each platform that has one
+  # builds on it (Config::AdditionalLicenseObligations).
   #
   # This class reads <tt>fledge.kdl</tt> from the project's root, a
   # {KDL 2}[https://kdl.dev] document (Config::Document), checks each
@@ -69,7 +72,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Config < Data.define(:name, :kind, :identifier, :version, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored)
+  class Config < Data.define(:name, :kind, :identifier, :version, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :macos, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations)
     ##
     # :attr_reader: name
     # The app's name, or +nil+ for the one Fledge makes.
@@ -173,6 +176,12 @@ module Fledge
     # the app ships though git ignores them (Fledge::ProjectFiles), or
     # +nil+ for none.
 
+    ##
+    # :attr_reader: accept_additional_license_obligations
+    # +true+ when the project opts in, on every platform, to the licenses
+    # of its platforms' opt-in runtimes (Config::AdditionalLicenseObligations),
+    # or +nil+ for the default runtimes alone.
+
     # The file's name, in the project's root.
     FILE = "fledge.kdl"
 
@@ -205,6 +214,7 @@ module Fledge
       file-association
       build-tools
       ship-ignored
+      accept-additional-license-obligations
     ].freeze
 
     # The nodes that, beside +program+ nodes, belong to each program
@@ -259,7 +269,7 @@ module Fledge
     #++
     def self.none
       new(name: nil, kind: nil, identifier: nil, version: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
-        android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil)
+        android: nil, linux: nil, macos: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil)
     end
 
     # The configuration in +root+/fledge.kdl, or Config.none when there is
@@ -291,7 +301,7 @@ module Fledge
     end
 
     private_class_method def self.from(nodes, path) # :nodoc:
-      CopyleftRuntime.refuse_misplaced(nodes)
+      AdditionalLicenseObligations.refuse_replaced(nodes)
       nodes.known(NODES)
       programs = programs(nodes, path)
       kind = text(nodes, "kind", "kind windowed") { |value, node| kind(value, node) }
@@ -318,7 +328,8 @@ module Fledge
         windows:,
         file_associations: file_associations(nodes, windowed),
         build_tools: nodes.flag("build-tools", "build-tools #true"),
-        ship_ignored: ship_ignored(nodes)
+        ship_ignored: ship_ignored(nodes),
+        accept_additional_license_obligations: AdditionalLicenseObligations.accepted(nodes)
       )
     end
 
@@ -436,11 +447,12 @@ module Fledge
       macos&.carried_libraries || []
     end
 
-    # Whether the project's builds for +os+ (Fledge::Platform#os) build on
-    # each platform's copyleft runtime (ADR 111): on +linux+ and
-    # +windows+, as that system's node says (Config::Linux,
-    # Config::Windows), and never elsewhere, since no other system has
-    # one.
+    # Whether the project's build for +platform+ (Fledge::Platform or
+    # Fledge::MobilePlatform) is on its opt-in runtime (ADR 111): when the
+    # project opts in (Config::AdditionalLicenseObligations) and the
+    # platform has one (Fledge::Platform#opt_in_runtime?). A project that
+    # opts in builds on the default runtime of a platform that has no
+    # opt-in runtime.
     #
     # === Example
     #
@@ -449,14 +461,14 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.kdl: linux { copyleft-runtime #true }
-    #   config.copyleft_runtime?("linux")   # => true
-    #   config.copyleft_runtime?("windows") # => false
+    #   # fledge.kdl: accept-additional-license-obligations #true
+    #   config.opt_in_runtime?(Fledge::Platform.find("x86_64-linux")) # => true
+    #   config.opt_in_runtime?(Fledge::Platform.find("arm64-darwin")) # => false
     #--
     # SPDX-SnippetEnd
     #++
-    def copyleft_runtime?(os)
-      { "linux" => linux, "windows" => windows }[os]&.copyleft_runtime || false
+    def opt_in_runtime?(platform)
+      accept_additional_license_obligations == true && platform.opt_in_runtime?
     end
 
     # The programs the +program+ nodes describe, or +nil+ for none:
@@ -633,7 +645,7 @@ module Fledge
   end
 end
 
-require_relative "config/copyleft_runtime"
+require_relative "config/additional_license_obligations"
 require_relative "config/document"
 require_relative "config/file_association"
 require_relative "config/linux"

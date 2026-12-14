@@ -35,8 +35,9 @@ module Fledge
     attr_reader file_associations: Array[Config::FileAssociation]?
     attr_reader build_tools: bool?
     attr_reader ship_ignored: Array[String]?
+    attr_reader accept_additional_license_obligations: true?
 
-    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?) -> instance
+    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: true?) -> instance
 
     def self.none: () -> Config
 
@@ -54,7 +55,7 @@ module Fledge
 
     def carried_libraries: (String os) -> Array[String]
 
-    def copyleft_runtime?: (String os) -> bool
+    def opt_in_runtime?: (Platform | MobilePlatform platform) -> bool
 
     private def self.programs: (Config::Nodes nodes, String path) -> Array[Config::Program]?
 

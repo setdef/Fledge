@@ -8,7 +8,7 @@ It states facts and cites the sections of each license they come from. It is not
 
 Each app carries the same facts in `notices/NOTICES.txt` (each component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). On a desktop, the ruby is Outfit's, and Outfit's own `notices/outfit/NOTICES.txt` and `notices/outfit/sbom.spdx.json` say the same of it, so Fledge's two list what Fledge adds to it. Each [release](https://github.com/setdef/Fledge/releases) publishes Fledge's two for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
 
-Each platform's section lists its default runtime's components. A project chooses a platform's [copyleft runtime](fledge-kdl.md#copyleft-runtimes) with `copyleft-runtime #true`; that page's table lists the copyleft components each copyleft runtime contains, and a copyleft runtime's files in the release have `-copyleft` after the platform's name.
+Each platform's section lists its default runtime's components. A project chooses a platform's [copyleft runtime](fledge-kdl.md#accept-additional-license-obligations) with `accept-additional-license-obligations #true`; that page's table lists the copyleft components each copyleft runtime contains, and a copyleft runtime's files in the release have `-copyleft` after the platform's name.
 
 ## On every platform
 
@@ -229,7 +229,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 ## Libraries under the LGPL
 
-Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and a copyleft runtime ([Copyleft runtimes](fledge-kdl.md#copyleft-runtimes)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
+Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and a copyleft runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
 
 | Platform | Runtime | Library | License | Where the app holds it | Source in the app |
 |---|---|---|---|---|---|

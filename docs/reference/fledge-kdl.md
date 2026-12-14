@@ -1,6 +1,6 @@
 # fledge.kdl
 
-`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, and which of the files git ignores it ships. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
+`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and whether it opts in to the licenses of the opt-in runtimes. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
 
 This page is the complete list of nodes. For a walk through the common ones, see the [tutorial](../tutorial.md) and [Make a windowed app](../how-to/windowed-app.md).
 
@@ -259,7 +259,7 @@ For each carried library, fledge copies the file into the app's `lib/carried` fo
 
 ## linux
 
-What a build for Linux needs to know of the computers the app goes to, and which runtime it builds on. Other builds ignore it.
+What a build for Linux needs to know of the computers the app goes to. Other builds ignore it.
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -282,7 +282,6 @@ linux {
 | `system-typelibs` | the GObject introspection data the gems load from the distribution while the app runs, each a namespace and its version as its typelib file is named, less `.typelib`, such as `Gtk-4.0` |
 | `deb-depends` | the packages a `.deb` depends on for what the app's Ruby code opens, such as a library it opens with Fiddle or FFI, which appears in no compiled file, each a Debian Policy relationship, such as `"libadwaita-1-0 (>= 1.4)"` or `"libfoo1t64 \| libfoo1"` |
 | `deb-changelog` | the app's changelog, a file in the project, which fledge puts in a `.deb` compressed, for `dpkg` to install as `/usr/share/doc/PACKAGE/changelog.gz` |
-| `copyleft-runtime` | `#true` to build every app for Linux, on every platform of it, on that platform's copyleft runtime, or `#false`, the default, for its default runtime; see [Copyleft runtimes](#copyleft-runtimes) |
 
 - **`system-libraries`:** fledge accepts a gem whose compiled file needs a listed library, and refuses a listed library that no gem's compiled file needs from the system. A `.deb` depends on the packages that provide them, as `dpkg-shlibdeps` finds them on the building computer. The app checks for each one when it starts, before Ruby does, and names the one a computer lacks.
 - **`system-typelibs`:** the app checks for each one when it starts, and names the one a computer lacks. A `.deb` depends on its package, `gir1.2-gtk-4.0` for `Gtk-4.0`.
@@ -292,7 +291,7 @@ A library every Linux distribution has, such as `libc.so.6`, `libm.so.6`, `libst
 
 ## windows
 
-The package identity of an MSIX package, how the app comes by Microsoft's Visual C++ runtime, and which runtime a build uses. Other builds ignore it.
+The package identity of an MSIX package, and how the app comes by Microsoft's Visual C++ runtime. Other builds ignore it.
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -321,10 +320,6 @@ How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp1
 | `local` | fledge copies the DLLs the gems need, and the DLLs those need, from this computer's System32 into the app. Microsoft allows that only to licensed Visual Studio users. |
 | `central` | the app carries none. It checks at start for each DLL in System32, and, when one is missing, names it and says where to download the Visual C++ Redistributable. The setup program downloads and runs the Redistributable when a DLL is missing, and an MSIX package depends on Microsoft's framework package for it. |
 
-### copyleft-runtime
-
-`#true` builds every app for Windows, on every platform of it, on that platform's copyleft runtime; `#false`, the default, on its default runtime. See [Copyleft runtimes](#copyleft-runtimes).
-
 ### msix
 
 The package identity an `msix` installer needs. Only an `msix` installer reads it.
@@ -340,9 +335,9 @@ The node takes no value: fledge refuses one, as it refuses a property it doesn't
 
 Set `allow-unsigned=#false` for a package you sign after the build, or that the Microsoft Store signs, so that its publisher stays exactly `publisher`. A package that `fledge build --sign` or `--sign-command` signs never carries the attribute. A `dependency` of the name fledge would write for the Visual C++ runtime replaces fledge's.
 
-## Copyleft runtimes
+## accept-additional-license-obligations
 
-Some platforms have a second runtime, the platform's copyleft runtime, for a project that accepts components under a copyleft license, such as the LGPL. A project opts in once for each system, in that system's node. This project opts in for Linux, and builds on the default runtimes for Windows, as it would with no `copyleft-runtime` there:
+`#true` opts the whole project in to the licenses of its platforms' opt-in runtimes. Linux and Windows have two runtimes each: the default runtime, and an opt-in runtime that holds components under licenses that ask more of you than keeping notices, such as the LGPL. A project that opts in builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime. Only you can opt in, since you know what your app shows its users and what its terms allow, so the node takes `#true` and no other value: a project that hasn't opted in leaves it out.
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -350,16 +345,11 @@ Some platforms have a second runtime, the platform's copyleft runtime, for a pro
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-linux {
-    copyleft-runtime #true
-}
-windows {
-    copyleft-runtime #false
-}
+accept-additional-license-obligations #true
 ```
 <!-- SPDX-SnippetEnd -->
 
-These platforms have one, which contains these copyleft components:
+These platforms have an opt-in runtime, which contains these components that ask more than a notice:
 
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
@@ -370,7 +360,7 @@ These platforms have one, which contains these copyleft components:
 On Windows, the two runtimes contain the same components, so opting in changes neither what your app can do nor what its licenses ask of you.
 
 > [!WARNING]
-> On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in for `linux` if your app uses those methods through `String#crypt`.
+> On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux.
 
 fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, for each component your app's runtime contains:
 
@@ -379,7 +369,7 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 
-A build on a copyleft runtime names the platform and the components on standard error, and prints the same paths on standard output as any build:
+A build on an opt-in runtime names the platform and the components on standard error, and prints the same paths on standard output as any build:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -387,14 +377,26 @@ A build on a copyleft runtime names the platform and the components on standard 
   SPDX-License-Identifier: MIT-0
 -->
 ```
-Building on x86_64-linux's copyleft runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder
+Building on x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder
 ```
 <!-- SPDX-SnippetEnd -->
 
-- fledge never builds on the default runtime in place of a copyleft one. With `#true`, a build on a platform that has no copyleft runtime fails.
-- `fledge build --from` keeps the old app's runtime, and refuses a project whose `copyleft-runtime` chooses the other one.
-- fledge refuses `copyleft-runtime` at the top level of the file, and in `macos`, `ios`, and `android`, which have no copyleft runtime, whatever its value.
-- There is no flag and no environment variable for it: the choice is the project's.
+A platform that has no opt-in runtime, which is macOS, iOS, and Android, builds an opted-in project on its default runtime, and says so on standard error:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```
+Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations
+```
+<!-- SPDX-SnippetEnd -->
+
+- **A platform that has an opt-in runtime never falls back to the default one.** When that platform's release has no opt-in runtime to download, the build fails. Take the node out of `fledge.kdl` to build on the default runtime.
+- **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one.
+- **The `copyleft-runtime` node of `linux` and `windows`,** which chose one system's runtime, is refused wherever it is written, with the line to write instead.
+- **There is no flag and no environment variable for it:** the choice is the project's.
 
 ## ios
 
@@ -627,7 +629,7 @@ build-tools #true
 
 `#true` puts in the app the tools that `fledge build --from` runs and a system lacks, so that an app with Fledge in its `Gemfile`, as an ordinary gem, can build a new app from itself on a computer with no Ruby and no runtime. On Windows, the app's `tools` folder gets the runtime's launchers, rcedit, and NSIS; on Linux, the AppImage runtime; on macOS, nothing, since macOS has its tools. The default is `#false`. An app that `fledge build --from` writes keeps the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
 
-`fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `carried-libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose `copyleft-runtime` chooses another runtime than the old app's (see [Copyleft runtimes](#copyleft-runtimes)).
+`fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `carried-libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose opt-in chooses another runtime than the old app's (see [accept-additional-license-obligations](#accept-additional-license-obligations)).
 
 ## Examples
 

@@ -79,7 +79,7 @@ Each system takes the numbers it can hold from `version`, so one `version` serve
 | MSIX | `2.10.3.0` |
 | `.deb` | `2.10.3~beta.1`, so a prerelease sorts before its release |
 | Android | `versionName` `2.10.3-beta.1`, and `versionCode` `2010003`: the major version times 1,000,000, plus the minor times 1,000, plus the patch |
-| iOS | `2.10.3` |
+| iOS | `2.10.3` (`MARKETING_VERSION`, and `CURRENT_PROJECT_VERSION` unless [`build`](#how-each-system-reads-the-build) is given) |
 
 For Android's `versionCode`, the minor and the patch may be at most 999, and the code at most 2,100,000,000; fledge refuses a version that does not fit.
 
@@ -90,7 +90,8 @@ For Android's `versionCode`, the minor and the patch may be at most 999, and the
 | System | What `build` is |
 | - | - |
 | macOS | the bundle's `CFBundleVersion`. `CFBundleShortVersionString` stays `version`'s numbers. |
-| iOS, Android, Windows, Linux | ignored |
+| iOS | the Xcode project's `CURRENT_PROJECT_VERSION`, which Xcode writes into the app's `Info.plist` as `CFBundleVersion`. `MARKETING_VERSION`, which becomes `CFBundleShortVersionString`, stays `version`'s numbers. |
+| Android, Windows, Linux | ignored |
 
 ### Icon files
 

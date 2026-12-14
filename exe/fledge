@@ -282,8 +282,8 @@
 #                        build: the build number a store or an updater
 #                          compares, one to three whole numbers between
 #                          periods, quoted, such as "1.2.417": a windowed
-#                          Mac app's CFBundleVersion, where the
-#                          version's numbers stay its
+#                          Mac app's and an iOS app's CFBundleVersion,
+#                          where the version's numbers stay its
 #                          CFBundleShortVersionString (default: the
 #                          version's first three numbers). Other builds
 #                          ignore it. A macos node fails the build, and

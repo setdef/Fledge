@@ -18,7 +18,7 @@ module Fledge
     #
     # The project is XcodeGen's, as Tauri's iOS projects are: Fledge writes
     # XcodeGen's spec of its part of the project, SPEC, from its template,
-    # with the app's name, identifier, and version, and a
+    # with the app's name, identifier, version, and build number, and a
     # <tt>project.yml</tt> that includes it, and XcodeGen writes
     # <tt>NAME.xcodeproj</tt> from them, so Fledge writes no Xcode project
     # file of its own. A host's <tt>project.yml</tt> includes SPEC too,
@@ -132,6 +132,7 @@ module Fledge
 "NAME" => @app.name,
 "IDENTIFIER" => identifier,
 "VERSION" => version,
+"BUILD" => @app.identity.build || version,
 "APP_ICON" => icon,
 "LDFLAGS" => ["$(inherited)", *main_thread_flags],
 "RUBY_EMBED" => ruby_extensions.dynamic?,

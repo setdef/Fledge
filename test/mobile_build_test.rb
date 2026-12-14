@@ -260,6 +260,20 @@ class MobileBuildTest < Minitest::Test
     assert_includes copy, "ditto \"$PROJECT_DIR/OutfittedRuby.xcframework/$slice/include\" \"$root/include\"\n", "mkmf finds Ruby's headers"
   end
 
+  # CURRENT_PROJECT_VERSION is the app's CFBundleVersion, which the App
+  # Store compares: the project's build, or else the version's numbers,
+  # while MARKETING_VERSION, which a person sees, stays the version's.
+  def test_an_ios_apps_build_number_is_its_current_project_version
+    needs_xcodegen
+    root = script_app(%(identifier "com.example.MyApp"\nversion "1.2.3"\nbuild "1.2.417"\n))
+
+    _, err, status = build("ios", root, host: "arm64-darwin-24")
+
+    assert_equal 0, status, err
+    settings = YAML.safe_load_file(File.join(@dir, "dist", "Hello-ios", "fledge-spec.yml")).dig("targets", "Hello", "settings", "base")
+    assert_equal %w[1.2.3 1.2.417], settings.values_at("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")
+  end
+
   # Every app's Ruby runs on the main thread, whatever its kind, as under
   # ruby main.rb, so every app's main thread has the 64 MB stack Ruby
   # had on a thread of its own, and the project switches nothing by kind.

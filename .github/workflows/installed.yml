@@ -309,6 +309,42 @@ jobs:
           grep -F "${FLEDGE_RUNTIME_MIRROR:-https://github.com/setdef/Fledge/releases/download}/$TAG" "$RUNNER_TEMP/build.err"
           ls -l "$XDG_CACHE_HOME/fledge/runtimes" "$RUNNER_TEMP/dist"
 
+      # The same windowed app on the default runtime: windowed_app opts in,
+      # so a copy that doesn't, and lists the installers a default app
+      # gets, gives CI a setup program of each kind from a default runtime
+      # as well as from an opt-in one (ADR 111). It writes no AppImage.
+      - name: Build Hello Window on the default runtime
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          unset FLEDGE_RUNTIME_DIR
+          export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          default="$RUNNER_TEMP/default-window"
+          rm -rf "$default"
+          cp -R "$GITHUB_WORKSPACE/test/fixtures/windowed_app" "$default"
+          sed -e 's/^installers .*/installers dmg nsis deb msix/' -e '/^accept-additional-license-obligations/d' "$default/fledge.kdl" > "$default/fledge.kdl.default"
+          mv "$default/fledge.kdl.default" "$default/fledge.kdl"
+          if grep -E 'appimage|accept-additional' "$default/fledge.kdl"; then
+            echo "::error::the default copy of windowed_app still opts in"
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/project"
+          bundle exec fledge build -o "$RUNNER_TEMP/dist-default" "$default" 2> "$RUNNER_TEMP/default.err" || {
+            cat "$RUNNER_TEMP/default.err"
+            exit 1
+          }
+          cat "$RUNNER_TEMP/default.err"
+          if grep -F "opt-in" "$RUNNER_TEMP/default.err"; then
+            echo "::error::a default build named an opt-in component"
+            exit 1
+          fi
+          for image in "$RUNNER_TEMP/dist-default"/*.AppImage; do
+            if [ -e "$image" ]; then
+              echo "::error::a default build wrote an AppImage"
+              exit 1
+            fi
+          done
+
       # Compiling a gem needs nothing but the runtime, which the
       # step before downloaded into the same cache, so this step downloads
       # nothing of Fledge's: my_cool_app's ledger compiles from source,
@@ -355,9 +391,17 @@ jobs:
         if: runner.os != 'Windows'
         run: .github/scripts/deliver-windowed.sh "$RUNNER_TEMP/dist/Hello Window-${{ matrix.platform }}.tar.gz"
 
+      - name: Start Hello Window as the desktop would, built on the default runtime
+        if: runner.os != 'Windows'
+        run: .github/scripts/deliver-windowed.sh "$RUNNER_TEMP/dist-default/Hello Window-${{ matrix.platform }}.tar.gz"
+
       - name: Install Hello Window from its disk image as a person would
         if: runner.os == 'macOS'
         run: .github/scripts/deliver-dmg.sh "$RUNNER_TEMP/dist/Hello Window-${{ matrix.platform }}.dmg"
+
+      - name: Install Hello Window from its disk image as a person would, built on the default runtime
+        if: runner.os == 'macOS'
+        run: .github/scripts/deliver-dmg.sh "$RUNNER_TEMP/dist-default/Hello Window-${{ matrix.platform }}.dmg"
 
       - name: Install FUSE
         if: runner.os == 'Linux'
@@ -371,6 +415,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: pwsh -NoProfile -File .github/scripts/deliver-installer.ps1 -Installer "$env:RUNNER_TEMP/dist/Hello Window-${{ matrix.platform }}-setup.exe"
+
+      - name: Install Hello Window with its setup program, built on the default runtime, run it from the Start menu, and uninstall it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/scripts/deliver-installer.ps1 -Installer "$env:RUNNER_TEMP/dist-default/Hello Window-${{ matrix.platform }}-setup.exe"
 
       - name: Start Hello Window.exe as Explorer would
         if: runner.os == 'Windows'

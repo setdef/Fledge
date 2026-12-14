@@ -101,6 +101,18 @@ class RuntimeComparisonTest < Minitest::Test
     compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64").sub("XFWK", "FMWK")), default) { |comparison| assert_equal [path], comparison.differences.map(&:path) }
   end
 
+  # An iOS runtime keeps a copy of Xcode's index for each extension's
+  # XCFramework, which is as much in no fixed order.
+  def test_the_copies_of_an_index_an_ios_runtime_keeps_for_its_extensions_are_read_the_same_way
+    path = "FledgeRuby.xcframework/fledge.xcframeworks/etc.plist"
+    default = FILES.merge(path => format(PLIST, "ios-arm64", "ios-arm64-simulator"))
+
+    compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64")), default) { |comparison| assert_predicate comparison, :same? }
+    compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64").sub("XFWK", "FMWK")), default) { |comparison| assert_equal [path], comparison.differences.map(&:path) }
+    other = "FledgeRuby.xcframework/fledge.xcframeworks/etc.txt"
+    compare(FILES.merge(other => format(PLIST, "ios-arm64-simulator", "ios-arm64")), FILES.merge(other => format(PLIST, "ios-arm64", "ios-arm64-simulator"))) { |comparison| assert_equal [other], comparison.differences.map(&:path) }
+  end
+
   def test_an_index_that_lists_no_libraries_is_left_as_it_is
     assert_equal "<plist/>", RuntimeComparison.canonical_index("<plist/>")
   end

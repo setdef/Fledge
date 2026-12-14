@@ -23,8 +23,9 @@ require_relative "../lib/fledge/archive"
 # are its own. A file counts by its bytes, its being a link and where it
 # points, and whether anyone may run it. Two builds of one input differ
 # in one way that means nothing, which this knows exactly and no more:
-# the order of AvailableLibraries in an XCFramework's Info.plist, which
-# Xcode writes in no fixed order.
+# the order of AvailableLibraries in an XCFramework's Info.plist, and in
+# the copies of such an index that an iOS runtime keeps for each extension,
+# which Xcode writes in no fixed order.
 class RuntimeComparison
   # One file that the two runtimes don't hold alike: its path in the
   # runtime, and what differs about it (+:default+ and +:opt_in+ say which
@@ -39,8 +40,9 @@ class RuntimeComparison
   # leaves out.
   NOTICES = "notices"
 
-  # An XCFramework's Info.plist.
-  INDEX = %r{\.xcframework/Info\.plist\z}
+  # An XCFramework's Info.plist, or a copy of one that a phone's runtime
+  # keeps in its fledge.xcframeworks folder, one for each extension.
+  INDEX = %r{(?:\.xcframework/Info|\.xcframeworks/[^/]+)\.plist\z}
 
   # The libraries an XCFramework's index lists, which Xcode writes in any
   # order.

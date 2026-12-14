@@ -457,12 +457,40 @@ class ParityTest < Minitest::Test
   end
 
   # The gem-shaped checks install the Bundler their lockfiles name from
-  # the .gem file Fledge's setup installed it from: the Bundler running
-  # these tests, which Fledge's own Gemfile.lock locks.
-  def test_the_bundler_gem_is_the_one_fledges_bundle_runs
+  # the .gem file Fledge's setup left in a cache of RubyGems' path: the
+  # Bundler Fledge's own Gemfile.lock locks, which is the one running
+  # these tests under bundle exec, and not the one a process that sets
+  # the bundle up with the Ruby's own Bundler runs, as Stryker's does.
+  def test_the_bundler_gem_is_the_one_fledges_gemfile_lock_locks
     path = Parity.bundler_gem
+    locked = File.read(File.join(Parity::ROOT, "Gemfile.lock"))[/^BUNDLED WITH\n\s+(\S+)$/, 1]
 
-    assert_equal ["bundler-#{Bundler::VERSION}.gem", Bundler::VERSION], [File.basename(path), Gem::Package.new(path).spec.version.to_s]
+    assert_equal ["bundler-#{locked}.gem", locked], [File.basename(path), Gem::Package.new(path).spec.version.to_s]
+  end
+
+  def test_the_bundler_gem_is_found_in_the_first_cache_of_the_path_that_holds_it
+    Dir.mktmpdir do |dir|
+      lockfile = File.join(dir, "Gemfile.lock")
+      File.write(lockfile, "GEM\n\nBUNDLED WITH\n   9.8.7\n")
+      [%w[a 9.8.6], %w[b 9.8.7], %w[c 9.8.7]].each do |folder, version|
+        FileUtils.mkdir_p(File.join(dir, folder, "cache"))
+        File.write(File.join(dir, folder, "cache", "bundler-#{version}.gem"), folder)
+      end
+      path = %w[a b c].map { |folder| File.join(dir, folder) }
+
+      assert_equal File.join(dir, "b", "cache", "bundler-9.8.7.gem"), Parity.bundler_gem(lockfile:, path:)
+    end
+  end
+
+  def test_a_bundler_gem_no_cache_holds_is_an_error_that_says_to_run_setup
+    Dir.mktmpdir do |dir|
+      lockfile = File.join(dir, "Gemfile.lock")
+      File.write(lockfile, "BUNDLED WITH\n   9.8.7\n")
+
+      error = assert_raises(RuntimeError) { Parity.bundler_gem(lockfile:, path: [dir]) }
+
+      assert_equal "no bundler-9.8.7.gem in a cache of RubyGems' path, where Fledge's setup leaves the Bundler Gemfile.lock locks; run bin/setup", error.message
+    end
   end
 
   # The reference is Outfit's ruby as its release publishes it, not the

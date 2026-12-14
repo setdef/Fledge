@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "bundler"
 require "fileutils"
 require "json"
 require "open3"
@@ -331,12 +332,17 @@ class Parity
       "install", "--local", "--no-document", "--quiet", Parity.bundler_gem, unsetenv_others: true, exception: true)
   end
 
-  # The .gem file of the Bundler that runs Fledge's bundle, the one
-  # Fledge and every fixture lock (test/fixture_lockfiles_test.rb), in the
-  # cache of the gem folder Fledge's setup installed it into.
-  def self.bundler_gem
-    path = Gem.loaded_specs.fetch("bundler").cache_file
-    File.file?(path) ? path : raise("no #{File.basename(path)} where Fledge's setup installed Bundler; run bin/setup")
+  # The .gem file of the Bundler that +lockfile+ (Fledge's Gemfile.lock)
+  # locks, which every fixture locks too (test/fixture_lockfiles_test.rb),
+  # in the first cache of a folder of RubyGems' +path+ that holds it. It is
+  # the Bundler running Fledge's bundle under bundle exec, which starts
+  # the locked one; a process that sets the bundle up in itself runs the
+  # Ruby's own Bundler, whose .gem file may not exist, so the lockfile
+  # says which to look for.
+  def self.bundler_gem(lockfile: File.join(ROOT, "Gemfile.lock"), path: Gem.path)
+    name = "bundler-#{Bundler::LockfileParser.new(File.read(lockfile)).bundler_version}.gem"
+    path.map { |folder| File.join(folder, "cache", name) }.find { |file| File.file?(file) } or
+      raise "no #{name} in a cache of RubyGems' path, where Fledge's setup leaves the Bundler Gemfile.lock locks; run bin/setup"
   end
 
   # On Windows, whose variable names ignore case, the gem-shaped check

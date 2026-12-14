@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "stringio"
 require_relative "support/gems"
 
 # Native gems on phones: which extensions Fledge compiles, how the
@@ -498,6 +499,31 @@ class MobileExtensionsTest < Minitest::Test
     gem, package = native_gem(extensions: [], files: { "lib/pure.rb" => "" })
 
     assert_empty Fledge::MobileExtensions.problems(gem, package, ios, Fledge::Platform.find("arm64-darwin"))
+  end
+
+  # The runtime's Ruby that runs mkmf comes from the archive of this
+  # computer's runtime unpacked into the build's folder, or, when the
+  # caller unpacked one, from that folder, whose archive nothing reads.
+  def test_the_ruby_that_runs_a_build_is_in_the_runtime_unpacked_into_the_build_or_given
+    folder = File.join(@dir, "runtime", "fledge-runtime-arm64-darwin")
+    FileUtils.mkdir_p(File.join(folder, "bin"))
+    File.write(File.join(folder, "bin", "ruby"), "")
+    archive = Fledge::Archive.pack(folder, to: File.join(@dir, "runtime.tar.gz"))
+    runtimes = Object.new
+    runtimes.define_singleton_method(:archive) { |_host| archive }
+
+    unpacking = compiler(runtimes, work: File.join(@dir, "work"))
+    given = compiler(Object.new, work: File.join(@dir, "unused"), host_tree: folder)
+
+    assert_equal File.join(@dir, "work", "host", "fledge-runtime-arm64-darwin", "bin", "ruby"), unpacking.__send__(:ruby)
+    assert_path_exists unpacking.__send__(:ruby)
+    assert_equal File.join(folder, "bin", "ruby"), given.__send__(:ruby)
+    refute_path_exists File.join(@dir, "unused")
+  end
+
+  def compiler(runtimes, work:, host_tree: nil)
+    Fledge::MobileExtensions.new(platform: ios, packages: {}, build_args: {}, host: Fledge::Platform.find("arm64-darwin"), runtimes:, work:,
+      log: StringIO.new, gem_dir: "lib/ruby/gems/4.1.0+5", host_tree:)
   end
 
   # The Ruby that runs a gem's build is this computer's, which must load

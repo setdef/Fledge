@@ -377,11 +377,15 @@ module Fledge
     # [dependencies] The packages of the gems those gems depend on, by
     #                gem (default: none), whose code an extconf.rb may
     #                require, as rb-sys's is.
-    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {})
+    # [host_tree] The root of this computer's runtime, already unpacked,
+    #             which the build runs and never changes (default: the
+    #             runtime unpacked into +work+).
+    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil)
       @platform = platform
       @gem_dir = gem_dir
       @packages = packages
       @dependencies = dependencies
+      @host_tree = host_tree
       @build_args = build_args
       @host = host
       @runtimes = runtimes
@@ -585,11 +589,17 @@ module Fledge
       @ruby ||= begin
         raise Error, "Fledge compiles no extension for #{@platform} on Windows" if @host.windows?
 
-        host = File.join(@work, "host")
-        FileUtils.rm_rf(host)
-        Archive.unpack(@runtimes.archive(@host), into: host)
-        File.join(host, Dir.children(host).first.to_s, "bin", "ruby")
+        File.join(@host_tree || unpack_host, "bin", "ruby")
       end
+    end
+
+    # The root of this computer's runtime, unpacked into the build's
+    # folder.
+    private def unpack_host
+      host = File.join(@work, "host")
+      FileUtils.rm_rf(host)
+      Archive.unpack(@runtimes.archive(@host), into: host)
+      File.join(host, Dir.children(host).first.to_s)
     end
   end
 end

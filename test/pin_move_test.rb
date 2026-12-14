@@ -864,6 +864,14 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # YAML reads a run of digits as a number, and one in a hundred of Git's
+  # ten-digit revisions has no letter.
+  def test_a_revision_of_digits_alone_is_pinned_as_text
+    move_outfit(revision: "0123456701") do |move|
+      assert_equal "0123456701", YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit-ruby-source", "revision")
+    end
+  end
+
   # The pages that tell a developer to install Bundler give the version
   # the release's SBOMs list for the Ruby's default Bundler, which the pin
   # records.

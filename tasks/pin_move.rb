@@ -134,7 +134,8 @@ class PinMove
     values = { "bundler" => agreed_on("version of Bundler", bodies) { |body, url| rule.bundler.version(body, url) } }
     if revision != sources.dig(rule.pin, "revision")
       url = rule.archive_url(revision)
-      values.merge!("revision" => revision, "url" => url, "sha256" => @fetch.sha256(url))
+      # Quoted, since YAML reads a revision of digits alone as a number.
+      values.merge!("revision" => %("#{revision}"), "url" => url, "sha256" => @fetch.sha256(url))
     end
     lines = text.lines
     block(lines, [rule.pin]).each do |index|

@@ -90,12 +90,13 @@ class RuntimeBuilder
         indexes: File.join(xcframework, Fledge::MobileProject::IOSRubyExtensions::INDEXES))
       FileUtils.mkdir_p(extensions.indexes)
       Dir.mktmpdir("fledge-indexes") do |work|
-        extensions.frameworks.each do |name, files|
-          Fledge::MobileProject::IOSLibraries.xcframework(work, name, files, identifier: "org.setdef.fledge",
-            version: bundle_version(stage), manifests: extensions.manifests(name))
+        frameworks = extensions.frameworks
+        Fledge::MobileProject::IOSLibraries.xcframeworks(work,
+          frameworks.map { |name, files| Fledge::MobileProject::IOSLibraries::Framework.new(name, files, extensions.manifests(name), nil) },
+          identifier: "org.setdef.fledge", version: bundle_version(stage))
+        frameworks.each_key do |name|
           made = File.join(work, Fledge::MobileProject::IOSLibraries::FOLDER, "#{name}.xcframework")
           FileUtils.cp(File.join(made, "Info.plist"), File.join(extensions.indexes, "#{name}.plist"))
-          FileUtils.rm_rf(made)
         end
       end
     end

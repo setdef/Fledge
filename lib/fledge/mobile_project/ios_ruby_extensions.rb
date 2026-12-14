@@ -120,10 +120,9 @@ module Fledge
       # whose bundle identifier is +identifier+ and bundle version
       # +version+, and returns their names.
       def call(project, identifier:, version:)
-        frameworks.map do |name, files|
-          IOSLibraries.xcframework(project, name, files, identifier:, version:, manifests: manifests(name), index: index(name))
-          name
-        end
+        found = frameworks
+        IOSLibraries.xcframeworks(project, found.map { |name, files| xcframework(name, files) }, identifier:, version:)
+        found.keys
       end
 
       # Writes, in each slice, a link at each listed path to its
@@ -138,6 +137,12 @@ module Fledge
             end
           end
         end
+      end
+
+      # The IOSLibraries::Framework of the framework +name+, whose file in
+      # each slice is at the path +files+ gives.
+      private def xcframework(name, files)
+        IOSLibraries::Framework.new(name, files, manifests(name), index(name))
       end
 
       # The runtime's slices that hold Ruby.

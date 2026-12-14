@@ -7,6 +7,7 @@ require_relative "../binary"
 require_relative "../command"
 require_relative "../error"
 require_relative "../mobile_extensions"
+require_relative "ios_framework_tools"
 
 module Fledge
   class MobileProject
@@ -155,51 +156,75 @@ module Fledge
         }
       end
 
-      # Writes into +project+'s FOLDER the XCFramework of the framework
-      # +name+, whose binary for each slice in +slices+ is a copy of the
-      # dynamic library at its path there, with the install name
+      # An XCFramework for IOSLibraries.xcframeworks to write: the
+      # framework's +name+; +slices+, the path of its dynamic library in
+      # each slice; +manifests+, the path of the privacy manifest in each
+      # slice that has one; and +index+, the Info.plist
+      # <tt>xcodebuild -create-xcframework</tt> wrote for these slices of
+      # this framework when the runtime was built, or +nil+.
+      Framework = Data.define(:name, :slices, :manifests, :index)
+
+      # Writes into +project+'s FOLDER the XCFramework of each of
+      # +frameworks+ (Framework), whose binary for each slice is a copy of
+      # the dynamic library at its path there, with the install name
       # <tt>@rpath/NAME.framework/NAME</tt> and the Info.plist #info gives
       # for an app whose bundle identifier is +identifier+ and bundle
-      # version +version+, and for each slice in +manifests+ that privacy
+      # version +version+, and for each slice in the manifests that privacy
       # manifest as its PrivacyInfo.xcprivacy.
       #
-      # Given +index+, the Info.plist <tt>xcodebuild -create-xcframework</tt>
-      # wrote for these slices of this framework when the runtime was
-      # built, it puts each slice's framework at the path that index
-      # names, and the index beside them, as that command copies them, so
-      # an app with a hundred of Ruby's extensions does not start Xcode's
-      # build tool a hundred times.
-      def self.xcframework(project, name, slices, identifier:, version:, manifests: {}, index: nil)
-        output = File.join(project, FOLDER, "#{name}.xcframework")
+      # A framework with an +index+ has each slice's framework put at the
+      # path that index names, and the index beside them, as
+      # <tt>xcodebuild -create-xcframework</tt> copies them, so an app with
+      # a hundred of Ruby's extensions does not start Xcode's build tool a
+      # hundred times.
+      #
+      # The frameworks are written together, so that the tools that finish
+      # them run once for all and not once for each (IOSFrameworkTools).
+      # Raises Fledge::Error, naming the framework, when a tool fails.
+      def self.xcframeworks(project, frameworks, identifier:, version:)
         Dir.mktmpdir("fledge-framework") do |work|
-          made = slices.map do |slice, path|
-            folder = File.join(index ? output : work, slice, "#{name}.framework")
-            framework(folder, name, path, manifests[slice], json: File.join(work, "#{slice}.json"),
-              info: info(name, identifier:, version:, platform: PLATFORMS.fetch(slice)))
-            folder
-          end
-          if index
-            FileUtils.cp(index, File.join(output, "Info.plist"))
-          else
-            Command.run("xcodebuild", "-create-xcframework", *made.flat_map { |folder| ["-framework", folder] }, "-output", output,
-              install: MobileExtensions::INSTALL_XCODE)
-          end
+          folders = frameworks.to_h { |framework| [framework, lay_out(project, work, framework, identifier:, version:)] }
+          tools = IOSFrameworkTools.new
+          tools.install_names(folders.flat_map { |framework, list| list.map { |folder| edit(framework.name, folder) } })
+          tools.convert_plists(folders.values.flatten.map { |folder| File.join(folder, "Info.plist") })
+          folders.each { |framework, list| pack(project, framework, list) }
         end
       end
 
-      # Writes at +folder+ the framework +name+: a copy of the dynamic
-      # library at +path+ as its binary, with the install name
-      # <tt>@rpath/NAME.framework/NAME</tt>, the privacy manifest at
-      # +manifest+ if there is one, and +info+ as its Info.plist, by way
-      # of the file +json+.
-      private_class_method def self.framework(folder, name, path, manifest, json:, info:)
-        FileUtils.mkdir_p(folder)
-        binary = File.join(folder, name)
-        FileUtils.cp(path, binary)
-        FileUtils.cp(manifest, File.join(folder, "PrivacyInfo.xcprivacy")) if manifest
-        Command.run("xcrun", "install_name_tool", "-id", "@rpath/#{name}.framework/#{name}", binary, install: MobileExtensions::INSTALL_XCODE)
-        File.write(json, JSON.generate(info))
-        Command.run("plutil", "-convert", "xml1", "-o", File.join(folder, "Info.plist"), json, install: MobileExtensions::INSTALL_XCODE)
+      # Writes the frameworks of +framework+, one for each slice, under
+      # +work+ or, for a framework with an index, in its XCFramework in
+      # +project+: a copy of the dynamic library as its binary, the
+      # privacy manifest if there is one, and the Info.plist as JSON, which
+      # IOSFrameworkTools#convert_plists makes XML. Returns their folders.
+      private_class_method def self.lay_out(project, work, framework, identifier:, version:)
+        output = File.join(project, FOLDER, "#{framework.name}.xcframework")
+        framework.slices.map do |slice, path|
+          folder = File.join(framework.index ? output : File.join(work, framework.name), slice, "#{framework.name}.framework")
+          FileUtils.mkdir_p(folder)
+          FileUtils.cp(path, File.join(folder, framework.name))
+          manifest = framework.manifests[slice]
+          FileUtils.cp(manifest, File.join(folder, "PrivacyInfo.xcprivacy")) if manifest
+          File.write(File.join(folder, "Info.plist"),
+            JSON.generate(info(framework.name, identifier:, version:, platform: PLATFORMS.fetch(slice))))
+          folder
+        end
+      end
+
+      # The edit that gives the binary of the framework +name+ in +folder+
+      # its install name, <tt>@rpath/NAME.framework/NAME</tt>.
+      private_class_method def self.edit(name, folder)
+        IOSFrameworkTools::Edit.new(name, File.join(folder, name), "@rpath/#{name}.framework/#{name}")
+      end
+
+      # Makes the XCFramework of +framework+ in +project+ of its +folders+
+      # that are written, with <tt>xcodebuild -create-xcframework</tt>, or
+      # from its index.
+      private_class_method def self.pack(project, framework, folders)
+        output = File.join(project, FOLDER, "#{framework.name}.xcframework")
+        return FileUtils.cp(framework.index, File.join(output, "Info.plist")) if framework.index
+
+        Command.run("xcodebuild", "-create-xcframework", *folders.flat_map { |folder| ["-framework", folder] }, "-output", output,
+          install: MobileExtensions::INSTALL_XCODE)
       end
 
       # [built] The MobileExtensions::Built whose libraries the app
@@ -237,10 +262,9 @@ module Fledge
       # Writes each framework's XCFramework into +project+'s FOLDER, and
       # returns their names.
       def call(project)
-        frameworks.map do |name, slices|
-          IOSLibraries.xcframework(project, name, slices.transform_values(&:path), identifier: @identifier, version: @version)
-          name
-        end
+        IOSLibraries.xcframeworks(project, frameworks.map { |name, slices| Framework.new(name, slices.transform_values(&:path), {}, nil) },
+          identifier: @identifier, version: @version)
+        frameworks.keys
       end
 
       # Writes in +ruby_root+ a link at each path of each library to its

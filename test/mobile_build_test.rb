@@ -1062,13 +1062,16 @@ class MobileBuildTest < Minitest::Test
     end, ndk: nil, left: [], apart: {})
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("ios")))
     run = Fledge::Command.method(:run)
+    read = Fledge::Command.method(:read)
     Fledge::Command.define_singleton_method(:run) do |*command, **options|
       (command.first == Fledge::Archive.tar) ? run.call(*command, **options) : ""
     end
+    Fledge::Command.define_singleton_method(:read) { |*, **| "install_name_tool" }
     project = begin
       Fledge::MobileProject::IOS.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built)).call
     ensure
       Fledge::Command.define_singleton_method(:run, run)
+      Fledge::Command.define_singleton_method(:read, read)
     end
 
     name = "fledgeext.adder.adder.bundle"

@@ -11,6 +11,7 @@ This part writes a phone's app as a project its platform's tools build: an Xcode
 | `MobileProject::Android` | places the runtime's AAR and Ruby's tree, places the gems' extensions as native libraries under `jniLibs`, and checks the result |
 | `MobileProject::Host`, `MobileProject::GemHost` | the files an app has in place of Fledge's, in a folder of the project or of a gem the app locks: whether the folder may be used, what a message calls it, and the copy over the project |
 | `IOSRubyExtensions`, `IOSLibraries` | the iOS runtime's own extensions, and the gems' extensions built as files and libraries for FFI, each as a framework the app embeds, with links from the paths Ruby loads them by |
+| `IOSFrameworkTools` | runs the Xcode tools that finish every framework of a project together: one search for `install_name_tool`, its edits several at a time, and one `plutil` for all the Info.plist files |
 | `AndroidLibraries`, `AndroidLinkage`, `AndroidPackaging` | Android's native libraries and the links Ruby reads to find them; their needs judged against what Android, the runtime, the app, and the host provide; and the Gradle setting that makes Android install them as files |
 | `MobileExtensions` | compiles every gem's extensions for every target of the phone, and returns the file each came to, by target |
 | `MobileExtensions::Targets` | each target's toolchain: the two iOS slices with Xcode's compilers, the two Android ABIs with the NDK's, with CMake toolchain files and Rust's variables |

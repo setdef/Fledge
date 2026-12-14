@@ -33,7 +33,8 @@ echo COMPILED
 cd /tmp/out/obj/l
 eval "${launcher_link/-o launcher/-o /tmp/out/launcher}"
 cd /tmp/out/obj/r
-l=${ruby_link//-LRUBY/-L$R}
+l=${ruby_link//\$ORIGIN/\'\$ORIGIN\'}
+l=${l//-LRUBY/-L$R}
 l=${l//-Wl,-rpath-link,RUBY/-Wl,-rpath-link,$R}
 eval "${l/-o bin\/ruby/-o /tmp/out/bin/ruby}"
 echo "RUNPATH literal:"; readelf -d /tmp/out/bin/ruby | grep -i -E "runpath|rpath" || echo NONE

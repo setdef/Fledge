@@ -345,7 +345,7 @@ accept-additional-license-obligations {
 
 | Choice | Value | What it puts in the app |
 | - | - | - |
-| `opt-in-components` | none | the opt-in runtime of every platform that has one, and whatever fledge adds only with it, such as AppImages |
+| `opt-in-components` | none | the opt-in runtime of every platform, and whatever fledge adds only with it, such as AppImages |
 | `libraries` | file names, each in quotes | the libraries a build copies from this computer into a macOS app |
 | `visual-c-runtime` | none | Microsoft's Visual C++ DLLs, copied from this computer into a Windows app |
 
@@ -355,9 +355,9 @@ On standard error, a build lists what the app or its installers contain because 
 
 ### opt-in-components
 
-Linux and Windows have two runtimes each: the default runtime, and an opt-in runtime that holds components under licenses that ask more of you than keeping notices, such as the LGPL. A project that chooses `opt-in-components` builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime.
+Every platform has two runtimes: the default runtime, and an opt-in runtime that may hold components under licenses that ask more of you than keeping notices, such as the LGPL. A project that chooses `opt-in-components` builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime.
 
-These platforms have an opt-in runtime, which contains these components that ask more than a notice:
+These opt-in runtimes contain these components that ask more than a notice:
 
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
@@ -383,9 +383,9 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 
-A platform that has no opt-in runtime, which is macOS, iOS, and Android, builds a project that chooses `opt-in-components` on its default runtime, and says so in [what the build says](#what-a-build-says).
+The opt-in runtimes of macOS, iOS, and Android contain no component that asks more than a notice, so on those platforms opting in changes what an app contains by its notices alone, and [the build says so](#what-a-build-says).
 
-- **A platform that has an opt-in runtime never falls back to the default one.** When that platform's release has no opt-in runtime to download, the build fails. Take the choice out of `fledge.kdl` to build on the default runtime.
+- **A build never falls back to the default runtime.** When the release has no opt-in runtime for the platform to download, the build fails. Take the choice out of `fledge.kdl` to build on the default runtime.
 - **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one. An app that an earlier fledge built on a copyleft runtime, the name it gave the opt-in runtime, counts as opted in.
 
 ### libraries
@@ -417,7 +417,7 @@ fledge.kdl's accept-additional-license-obligations puts this in the app or its i
 ```
 <!-- SPDX-SnippetEnd -->
 
-A platform with no opt-in runtime says `opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime`.
+A build on an opt-in runtime that contains no component under a license that asks more than a notice says `opt-in-components: arm64-darwin's opt-in runtime, which holds no component under a license Outfit rules "opt-in only"`.
 
 ## ios
 

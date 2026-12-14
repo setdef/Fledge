@@ -60,6 +60,15 @@ class WorkflowParityTest < Minitest::Test
 
   def compare_step = steps.find { |step| step["id"] == "compare" }
 
+  # A pair of runtimes that differ is checked, never a reason to stop the
+  # run: a release of Outfit whose rubies differ must be tested with nobody
+  # in the path.
+  def test_no_step_stops_the_run_because_two_runtimes_differ
+    stopping = steps.select { |step| step["if"].to_s.match?(/steps\.compare[-\w]*\.outputs\.differs/) && step["run"].to_s.match?(/\bexit\s+[1-9]|::error::/) }
+
+    assert_empty stopping.map { |step| step["name"] }
+  end
+
   def test_the_comparison_comes_after_the_runtime_is_given_to_the_run_and_before_the_check_on_the_opt_in_runtime
     names = steps.map { |step| step["name"].to_s }
 

@@ -470,8 +470,8 @@ jobs:
       # its compiler, linker, and patchelf, so that what the builder
       # compiles doesn't need a newer glibc than the floor; on macOS with
       # the pinned Xcode; on Windows with the llvm-mingw runtime/sources.yml
-      # pins, which the builder unpacks. On glibc Linux, macOS, and Windows,
-      # the platform's opt-in runtime (ADR 111) after it
+      # pins, which the builder unpacks. On every platform, the
+      # platform's opt-in runtime (ADR 111) after it
       # (RuntimeBuilder.released).
       - name: Build the ${{ matrix.platform }} runtime
         if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
@@ -1393,7 +1393,8 @@ jobs:
       # publishes, which trunk's copy may lag behind: the release
       # publishes this page, and licensing-record.yml pushes this record
       # to trunk once the run has passed. The step fails only for a
-      # runtime that breaks the license policy, or a page it can't write.
+      # runtime that breaks Outfit's licensing rulings, or a page it can't
+      # write.
       - name: Write the licensing page from the runtimes
         run: ruby tasks/licensing_page.rb "$RUNNER_TEMP/runtimes"
 

@@ -32,15 +32,17 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-android")
   end
 
-  # ADR 111: a phone has no opt-in runtime, so a project that opts in builds
-  # a phone's project on the phone's one runtime, and says so.
-  def test_a_phone_project_that_opts_in_is_built_on_the_phones_only_runtime_and_says_so
+  # ADR 111: a project that opts in builds a phone's project on the phone's
+  # opt-in runtime, and the build says what it holds.
+  def test_a_phone_project_that_opts_in_is_built_on_the_phones_opt_in_runtime_and_says_so
+    FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("android"), opt_in: true, extra: [FakeRuntime.sbom("zlib" => "Zlib", "libfoo, which does" => "MPL-2.0")])
     script_app("accept-additional-license-obligations { opt-in-components }\nidentifier \"com.example.Hello\"\n")
 
     out, err, status = build("android", "hello")
 
     assert_equal [0, "#{absolute('dist/Hello-android')}\n"], [status, out]
-    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: nothing, since android has no opt-in runtime and the app is on its default runtime\n", err
+    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: android's opt-in runtime, with libfoo (MPL-2.0), " \
+      "whose licenses and sources are in the app's notices folder\n", err
   end
 
   def test_an_android_project_holds_the_runtime_the_app_and_its_identity

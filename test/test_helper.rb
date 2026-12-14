@@ -65,8 +65,8 @@ module FakeRuntime
   end
 
   # The file name of +platform+'s runtime as fledge build looks it up.
-  def self.archive_name(platform)
-    Fledge::Runtimes.file_name(platform)
+  def self.archive_name(platform, opt_in: false)
+    Fledge::Runtimes.file_name(platform, opt_in:)
   end
 
   # Writes the runtime for +platform+ into +directory+, named as
@@ -153,8 +153,8 @@ module FakeRuntime
   # and notices. An iOS runtime
   # whose Ruby is +dynamic+ holds OutfittedRuby.framework in each slice, and
   # lists no extensions, whose frameworks only Xcode's tools could make.
-  def self.write_mobile(directory, phone, links: true, dynamic: false, more_links: "")
-    name = archive_name(phone)
+  def self.write_mobile(directory, phone, links: true, dynamic: false, more_links: "", opt_in: false, extra: [])
+    name = archive_name(phone, opt_in:)
     top = File.basename(name, Fledge::Runtimes::EXTENSION)
     path = File.join(directory, name)
     rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}/" } : [""]
@@ -177,6 +177,7 @@ module FakeRuntime
       *((phone.name == "ios") ? [] : [Fledge::Entry.file("bin/rake", "#!/bin/sh\n# rake's wrapper\n", mode: 0o755)]),
       *((phone.name == "ios" || !links) ? [] : [Fledge::Entry.file("outfit.links", ANDROID_LINKS + more_links)]),
       Fledge::Entry.file("notices/NOTICES.txt", "Fledge's runtime for #{phone}\n"),
+      *extra,
     ])
   end
 

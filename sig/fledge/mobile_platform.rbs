@@ -22,7 +22,6 @@ module Fledge
 
     def windows?: () -> bool
 
-    def opt_in_runtime?: () -> bool
 
     def lockfile_names: () -> Array[String]
 

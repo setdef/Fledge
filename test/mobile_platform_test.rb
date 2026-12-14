@@ -26,12 +26,6 @@ class MobilePlatformTest < Minitest::Test
     refute_predicate Fledge::Platform.find("arm64-darwin"), :force_ruby_platform?
   end
 
-  # Outfit builds no opt-in ruby that Fledge's phone runtimes take yet, so a
-  # project that opts in builds a phone's app on its only runtime.
-  def test_a_phone_has_no_opt_in_runtime
-    Fledge::MobilePlatform.names.each { |name| refute_predicate Fledge::MobilePlatform.find(name), :opt_in_runtime?, name }
-  end
-
   def test_each_phone_is_built_where_its_tools_run
     {
       "ios" => %w[arm64-darwin],

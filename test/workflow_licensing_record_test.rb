@@ -5,7 +5,7 @@ require "yaml"
 
 # How trunk's licensing record keeps up with the runtimes: each run of
 # ci.yml writes it from the runtimes it built or took, and fails only when
-# a runtime breaks the license policy or the page can't be written, never
+# a runtime breaks Outfit's licensing rulings or the page can't be written, never
 # because trunk's copy is behind; once a run on trunk passed,
 # licensing-record.yml pushes what that run wrote.
 class WorkflowLicensingRecordTest < Minitest::Test

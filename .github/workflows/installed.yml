@@ -578,6 +578,30 @@ jobs:
           grep -F "${FLEDGE_RUNTIME_MIRROR:-https://github.com/setdef/Fledge/releases/download}/$TAG" "$RUNNER_TEMP/build.err"
           ls -l "$XDG_CACHE_HOME/fledge/runtimes" "$RUNNER_TEMP/dist"
 
+      # The same phone project on the opt-in runtime: mobile_app's copy asks
+      # for it, and the runtime must come from the release too (ADR 111).
+      - name: Write mobile_app's project on the opt-in runtime from the release
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          PHONE: ${{ matrix.phone }}
+        run: |
+          unset FLEDGE_RUNTIME_DIR
+          export XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          words=$("$GITHUB_WORKSPACE/checks/.github/scripts/phone-project-command.sh" "$TAG" "$PHONE") || exit
+          read -ra project <<< "$words"
+          opt_in="$RUNNER_TEMP/opt-in/mobile_app"
+          mkdir -p "$RUNNER_TEMP/opt-in"
+          cp -R "$GITHUB_WORKSPACE/test/fixtures/mobile_app" "$opt_in"
+          printf 'accept-additional-license-obligations { opt-in-components }\n' >> "$opt_in/fledge.kdl"
+          cd "$RUNNER_TEMP/project"
+          bundle exec fledge "${project[@]}" -o "$RUNNER_TEMP/dist-opt-in" "$opt_in" 2> "$RUNNER_TEMP/opt-in.err" || {
+            cat "$RUNNER_TEMP/opt-in.err"
+            exit 1
+          }
+          cat "$RUNNER_TEMP/opt-in.err"
+          grep -F "Downloading fledge-runtime-" "$RUNNER_TEMP/opt-in.err" | grep -F -- "-$PHONE-optin.tar.gz"
+          grep -F "opt-in-components: $PHONE's opt-in runtime" "$RUNNER_TEMP/opt-in.err"
+
       - name: Build each Xcode project for the iOS Simulator and, unsigned, for devices
         if: matrix.phone == 'ios'
         run: |

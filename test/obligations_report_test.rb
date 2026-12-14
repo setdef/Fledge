@@ -29,9 +29,11 @@ class ObligationsReportTest < Minitest::Test
       Fledge::ObligationsReport.new(config: config(:opt_in), platform: LINUX, holder:).lines
   end
 
-  def test_a_platform_with_no_opt_in_runtime_says_it_is_on_its_default_one
-    assert_equal [HEADER, "  opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime"],
-      Fledge::ObligationsReport.new(config: config(:opt_in), platform: MAC).lines
+  def test_an_opt_in_runtime_with_no_component_under_an_opt_in_only_license_says_so
+    holder = Holder.new(Bill.new([]))
+
+    assert_equal [HEADER, "  opt-in-components: arm64-darwin's opt-in runtime, which holds no component under a license Outfit rules \"opt-in only\""],
+      Fledge::ObligationsReport.new(config: config(:opt_in), platform: MAC, holder:).lines
   end
 
   def test_what_is_copied_from_the_computer_names_its_source_and_leaves_the_license_to_the_developer

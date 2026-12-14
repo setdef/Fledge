@@ -4,7 +4,7 @@ require_relative "../error"
 
 module Fledge
   class Config
-    # The choice of the opt-in runtime on every platform that has one, and
+    # The choice of the opt-in runtime on every platform, and
     # of whatever Fledge adds only with it, such as AppImages (ADR 111):
     # the +opt-in-components+ node in braces of
     # <tt>accept-additional-license-obligations</tt>

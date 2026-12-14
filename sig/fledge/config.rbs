@@ -60,8 +60,6 @@ module Fledge
 
     def opt_in_components?: () -> bool
 
-    def opt_in_runtime?: (Platform | MobilePlatform platform) -> bool
-
     private def self.programs: (Config::Nodes nodes, String path) -> Array[Config::Program]?
 
     private def self.ship_ignored: (Config::Nodes nodes) -> Array[String]?

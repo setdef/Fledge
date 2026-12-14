@@ -34,8 +34,7 @@ module Fledge
     # [holder] What holds the runtime's bill of materials: its
     #          Fledge::RuntimeContents or a Fledge::BuiltApp, which is
     #          asked for it only when the project chose
-    #          +opt-in-components+ on a platform that has an opt-in
-    #          runtime, or +nil+.
+    #          +opt-in-components+, or +nil+.
     # [libraries] Where on this computer each library the app ships came
     #             from, by its file name.
     # [dlls] The same for Microsoft's Visual C++ DLLs.
@@ -57,11 +56,12 @@ module Fledge
 
     private def opt_in
       return [] unless @config.opt_in_components?
-      return ["opt-in-components: nothing, since #{@platform} has no opt-in runtime and the app is on its default runtime"] unless @platform.opt_in_runtime?
 
       holder = @holder or return []
-      components = Config::Node.sentence(holder.sbom.opt_in_only.map(&:to_s))
-      ["opt-in-components: #{@platform}'s opt-in runtime, with #{components}, whose licenses and sources are in the app's notices folder"]
+      held = holder.sbom.opt_in_only.map(&:to_s)
+      return ["opt-in-components: #{@platform}'s opt-in runtime, which holds no component under a license Outfit rules \"opt-in only\""] if held.empty?
+
+      ["opt-in-components: #{@platform}'s opt-in runtime, with #{Config::Node.sentence(held)}, whose licenses and sources are in the app's notices folder"]
     end
 
     private def copied(choice, sources)

@@ -168,7 +168,7 @@ module Fledge
 
       private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, opt_in: app.config.opt_in_runtime?(platform))
+        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, opt_in: app.config.opt_in_components?)
         work_folder do |work|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
@@ -208,7 +208,7 @@ module Fledge
       # out, and the line that would put it there.
       private def say_tools_left_out(app, platform)
         return unless app.config.build_tools
-        return if Assembly::BuildTools.unless_opt_in(platform, app.config.opt_in_runtime?(platform)).empty?
+        return if Assembly::BuildTools.unless_opt_in(platform, app.config.opt_in_components?).empty?
 
         @err.puts "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
           "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
@@ -238,14 +238,14 @@ module Fledge
       private def build_project(app, project, phone, host, out)
         phone.check_host(host)
         out_dir = out_dir(app, out)
-        say_obligations(app, phone)
 
-        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
+        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, opt_in: app.config.opt_in_components?)
         writer = MobileProject.for(phone)
         work_folder do |work|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(phone)
           contents = same_ruby(RuntimeContents.read(runtime, under: writer.ruby_under), phone)
+          say_obligations(app, phone, contents)
           files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
           gems&.notes&.each { |note| @err.puts note }
           app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]

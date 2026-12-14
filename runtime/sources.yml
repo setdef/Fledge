@@ -8,8 +8,8 @@
 
 # Every desktop platform's, and each phone's, ruby is Outfit's (ADR 110),
 # from the release in the outfit pin below, which the
-# runtime takes whole, Outfit's default ruby in the default runtime and,
-# on Linux and Windows, its opt-in ruby in the opt-in runtime
+# runtime takes whole, Outfit's default ruby in the default runtime and
+# its opt-in ruby in the opt-in runtime
 # (RuntimeBuilder::OutfitArchive). Outfit's macOS ruby declares macOS 26.0
 # in its files, Fledge::Platform::MACOS_MINIMUM, which the build sets for
 # the launcher and bin/ruby. Its Ruby is the one Outfit's release built:

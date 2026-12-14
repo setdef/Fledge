@@ -427,7 +427,7 @@ document {
         max 1
         tag { pattern "(?!)"; }
         children {
-            node opt-in-components description="The opt-in runtime on every platform that has one, and what Fledge adds only with it" {
+            node opt-in-components description="The opt-in runtime on every platform, and what Fledge adds only with it" {
                 max 1
                 tag { pattern "(?!)"; }
             }

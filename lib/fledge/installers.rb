@@ -98,7 +98,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.check(app, platform)
-      return if app.config.opt_in_runtime?(platform)
+      return if app.config.opt_in_components?
 
       needing = formats(app, platform) & Config::OPT_IN_INSTALLERS
       return if needing.empty?
@@ -112,7 +112,7 @@ module Fledge
     # The installers a windowed app gets for +platform+ when its
     # <tt>fledge.kdl</tt> lists none.
     private_class_method def self.defaults(config, platform)
-      config.opt_in_runtime?(platform) ? Config::DEFAULT_INSTALLERS + Config::OPT_IN_INSTALLERS : Config::DEFAULT_INSTALLERS
+      config.opt_in_components? ? Config::DEFAULT_INSTALLERS + Config::OPT_IN_INSTALLERS : Config::DEFAULT_INSTALLERS
     end
 
     # The file name of the +format+ installer of the archive whose base
@@ -176,7 +176,7 @@ module Fledge
     # +app+'s setup program, compressed as its runtime allows: with LZMA
     # only on an opt-in runtime (Nsis::OPT_IN_COMPRESSOR).
     private_class_method def self.nsis(app, identity:, folder:, platform:, to:, signing:)
-      compressor = app.config.opt_in_runtime?(platform) ? Nsis::OPT_IN_COMPRESSOR : Nsis::COMPRESSOR
+      compressor = app.config.opt_in_components? ? Nsis::OPT_IN_COMPRESSOR : Nsis::COMPRESSOR
       Nsis.new(identity:, folder:, platform:, to:, compressor:, signing: windows_signer(signing), license: license(app))
     end
 

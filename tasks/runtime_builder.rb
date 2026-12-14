@@ -53,10 +53,9 @@ require_relative "../lib/fledge/version"
 # stay, since require "mkmf" reads them. Size matters less than that
 # rule. A ruby Outfit built keeps every file its release has.
 #
-# A Linux or Windows platform also has an opt-in runtime (ADR 111),
-# which Fledge::Runtimes finds under a name of its own, and which a
-# builder made with +opt_in+ builds and audits whole, in a work folder
-# of its own.
+# Every platform also has an opt-in runtime (ADR 111), which
+# Fledge::Runtimes finds under a name of its own, and which a builder made
+# with +opt_in+ builds and audits whole, in a work folder of its own.
 #
 # Run it as rake runtime (or rake "runtime[x64-mingw-ucrt]", and
 # rake "runtime[x64-mingw-ucrt,optin]" for its opt-in runtime), or
@@ -91,25 +90,13 @@ class RuntimeBuilder
     -Wsign-conversion
   ].freeze
 
-  # The platforms whose opt-in runtime is built and published before a
-  # project can choose it (#377): macOS's, Android's, and iOS's, until the
-  # release holds them. A platform is among them for no longer than it
-  # takes to publish its runtime, and this list goes when every platform's
-  # can be chosen.
-  PUBLISHED_BEFORE_CHOSEN = %w[arm64-darwin android ios].freeze
-
   attr_reader :platform, :host, :sources, :downloads
 
   # A builder of +platform+'s runtime, or with +opt_in+ of its opt-in
-  # runtime, which only a platform with one (Fledge::Platform#opt_in_runtime?)
-  # has: any other's raises Fledge::UsageError.
+  # runtime.
   def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
     downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), opt_in: false
   )
-    if opt_in && !self.class.opt_in_runtime?(platform)
-      raise Fledge::UsageError, "#{platform} has no opt-in runtime: only the platforms of #{Fledge::Platform::OPT_IN_SYSTEMS.join(' and ')} have one"
-    end
-
     @platform = platform
     @opt_in = opt_in
     @host = host
@@ -130,20 +117,12 @@ class RuntimeBuilder
     raise Fledge::UsageError, "#{word} is not a kind of runtime: write optin for the platform's opt-in runtime, or nothing for its default runtime"
   end
 
-  # Whether a release publishes an opt-in runtime for +platform+: it has
-  # one (Fledge::Platform#opt_in_runtime?), or is among
-  # PUBLISHED_BEFORE_CHOSEN.
-  def self.opt_in_runtime?(platform)
-    platform.opt_in_runtime? || PUBLISHED_BEFORE_CHOSEN.include?(platform.name)
-  end
-
   # A builder of each runtime a release publishes for the platform named
-  # +name+: its default runtime, and on a platform with an opt-in runtime
-  # (RuntimeBuilder.opt_in_runtime?) that too, which travels in the same artifact of a CI run,
-  # since one file pins the inputs of both.
+  # +name+: its default runtime and its opt-in runtime, which travel in
+  # the same artifact of a CI run, since one file pins the inputs of both.
   def self.released(name)
     platform = platform(name)
-    [new(platform:), *(new(platform:, opt_in: true) if opt_in_runtime?(platform))]
+    [new(platform:), new(platform:, opt_in: true)]
   end
 
   # Whether this builder builds its platform's opt-in runtime.

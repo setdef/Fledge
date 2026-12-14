@@ -119,17 +119,17 @@ class BuildCommandTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist")
   end
 
-  # ADR 111: a platform with no opt-in runtime builds a project that opts in
-  # on its default runtime, and says so, for a build and for a build from an
-  # app.
-  def test_a_platform_with_no_opt_in_runtime_builds_a_project_that_opts_in_on_the_default_runtime_and_says_so
+  # ADR 111: a platform whose opt-in runtime holds no component under a
+  # license Outfit rules "opt-in only" says so plainly.
+  def test_an_opt_in_runtime_with_no_opt_in_only_component_says_so_plainly
+    opt_in_runtime(Fledge::Platform.find("arm64-darwin"), "zlib" => "Zlib")
     File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"))
 
     assert_equal [0, "#{absolute('dist/Hello-arm64-darwin.tar.gz')}\n"], [status, out]
-    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime\n", err
-    refute_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
+    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: arm64-darwin's opt-in runtime, which holds no component under a license Outfit rules \"opt-in only\"\n", err
+    assert_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
   end
 
   # musl Linux has no runtime, so a build there says so, as on any other

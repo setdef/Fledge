@@ -466,12 +466,9 @@ class ConfigTest < Minitest::Test
   # ADR 111: a project opts in once, for every platform, and #false is no
   # way to say it hasn't: a project that hasn't opted in writes nothing.
   def test_a_project_opts_in_for_every_platform_with_one_node
-    opts_in = -> (text) { load(text).then { |config| Fledge::Platform.names.map { |name| config.opt_in_runtime?(Fledge::Platform.find(name)) } } }
-
-    assert_equal [false, true, true, true, true], opts_in.call("accept-additional-license-obligations { opt-in-components }\n")
-    assert_equal [false] * 5, opts_in.call("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\n")
-    assert_equal [false] * 5, opts_in.call(nil)
-    assert_equal [false] * 2, Fledge::MobilePlatform.names.map { |name| load("accept-additional-license-obligations { opt-in-components }\n").opt_in_runtime?(Fledge::MobilePlatform.find(name)) }
+    assert load("accept-additional-license-obligations { opt-in-components }\n").opt_in_components?
+    refute load("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\n").opt_in_components?
+    refute load(nil).opt_in_components?
     assert load("accept-additional-license-obligations { opt-in-components }\n").accept_additional_license_obligations
     assert_nil load("name x\n").accept_additional_license_obligations
   end

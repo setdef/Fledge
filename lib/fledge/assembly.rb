@@ -250,7 +250,7 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, opt_in: @app.config.opt_in_runtime?(@platform))
+        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?)
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
@@ -265,7 +265,7 @@ module Fledge
       return @glibc if defined?(@glibc)
 
       from = @from
-      floor = from ? from.glibc : @platform.linux_floor(opt_in: @app.config.opt_in_runtime?(@platform))&.glibc
+      floor = from ? from.glibc : @platform.linux_floor(opt_in: @app.config.opt_in_components?)&.glibc
       @glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : @files)], @platform, floor:)
     end
 
@@ -424,7 +424,7 @@ module Fledge
         @files.each { |entry| add(contents, entry) }
         tools = runtime.tools
         finish(bundle, runtime, tools)
-        BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_runtime?(@platform)).copy_into(contents) if @app.config.build_tools
+        BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
         @installers = Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:)
         notarize(bundle)
         Archive.pack(folder, to: archive)

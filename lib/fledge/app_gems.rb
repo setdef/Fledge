@@ -461,7 +461,7 @@ module Fledge
       return package.warnings if package.is_a?(CompiledGem)
 
       entries = shipped(package.gem_files).map { |path, content| Entry.file(path, content) }
-      NativeBuild::Floors.warnings(gem, entries, platform, floor: platform.linux_floor(opt_in: @app.config.opt_in_runtime?(platform)), precompiled: true)
+      NativeBuild::Floors.warnings(gem, entries, platform, floor: platform.linux_floor(opt_in: @app.config.opt_in_components?), precompiled: true)
     end
 
     # What keeps each gem from running on a desktop +platform+'s runtime:

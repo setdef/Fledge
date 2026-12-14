@@ -68,13 +68,6 @@ module Fledge
       "aarch64-linux" => { default: LinuxFloor::MANYLINUX_2_39, optin: LinuxFloor::MANYLINUX_2_28 },
     }.freeze
 
-    # The operating systems (#os) whose platforms have an opt-in runtime
-    # (ADR 111). It is the one list of them: a build on a platform of any
-    # other system builds a project that opts in on the platform's default
-    # runtime, and a platform's opt-in runtime is built and published only
-    # where this says it has one.
-    OPT_IN_SYSTEMS = %w[linux windows].freeze
-
     ##
     # :attr_reader: name
     # The RubyGems platform name, such as <tt>"x86_64-linux"</tt>.
@@ -192,25 +185,6 @@ module Fledge
       return "windows" if windows?
 
       name.end_with?("-darwin") ? "darwin" : "linux"
-    end
-
-    # Whether the platform has an opt-in runtime (ADR 111), as its #os is
-    # one of OPT_IN_SYSTEMS.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Platform.find("x86_64-linux").opt_in_runtime?  # => true
-    #   Fledge::Platform.find("arm64-darwin").opt_in_runtime?  # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def opt_in_runtime?
-      OPT_IN_SYSTEMS.include?(os)
     end
 
     # The processor the platform's apps run on, as Fledge::Binary names

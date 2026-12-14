@@ -274,7 +274,7 @@ module Fledge
 "system-libraries" => (libraries unless libraries.empty?),
 "libraries" => (shipped unless shipped.empty?),
 "visual-c-runtime" => config.visual_c_runtime,
-"opt-in-components" => config.opt_in_runtime?(@platform) && !@opt_in,
+"opt-in-components" => config.opt_in_components? && !@opt_in,
 "ios" => config.ios,
 "android" => config.android,
 }.find { |_, value| value }&.first
@@ -367,11 +367,10 @@ module Fledge
     # Raises Fledge::Error when the app was built on its platform's
     # opt-in runtime and +config+, the project's at +root+, doesn't
     # opt in: the new app keeps the old one's runtime. A project that
-    # opts in, for an app built on the default runtime of a platform that
-    # has an opt-in runtime, is refused with the nodes that change the
-    # runtime (#adopt).
+    # opts in, for an app built on the default runtime, is refused with
+    # the nodes that change the runtime (#adopt).
     private def same_runtime(config, root)
-      return unless @opt_in && !config.opt_in_runtime?(@platform)
+      return unless @opt_in && !config.opt_in_components?
 
       raise Error, "--from #{@given} was built on #{@platform}'s opt-in runtime, which #{File.join(root, Config::FILE)} doesn't choose: " \
         "write #{Config::AdditionalLicenseObligations::EXAMPLE} there, or build this project with fledge build."

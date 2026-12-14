@@ -100,7 +100,7 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
 
-  # ADR 111: a Linux or Windows platform's opt-in runtime is built
+  # ADR 111: a platform's opt-in runtime is built
   # whole, in a folder of its own, and published beside the default
   # runtime under names of its own, which Fledge::Runtimes downloads.
   def test_a_opt_in_runtime_is_built_apart_and_named_for_its_platform_and_marked_opt_in
@@ -133,8 +133,8 @@ class RuntimeBuilderTest < Minitest::Test
 
   # A Linux opt-in runtime ships an LGPL library, and Windows NSIS, whose
   # license asks for its source, so their releases carry the source; a
-  # default Linux runtime and macOS ship neither. The mobile runtimes carry three each
-  # (test/mobile_runtime_test.rb).
+  # default Linux runtime and macOS ship neither, nor does any opt-in runtime but those. The mobile
+  # runtimes have three files each (test/mobile_runtime_test.rb).
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
@@ -153,14 +153,10 @@ class RuntimeBuilderTest < Minitest::Test
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin-lgpl-sources.tar.gz"
   end
 
-  # ADR 111's opt-in runtime of each Linux and Windows platform is
-  # published beside its default runtime.
-  def test_a_release_publishes_a_linux_or_windows_platforms_opt_in_runtime_beside_its_default
-    %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
-    end
-    assert_equal [["arm64-darwin", false], ["arm64-darwin", true]], RuntimeBuilder.released("arm64-darwin").map { |each| [each.platform.name, each.opt_in?] }
-    %w[ios android].each do |name|
+  # ADR 111's opt-in runtime of every platform is published beside its
+  # default runtime.
+  def test_a_release_publishes_every_platforms_opt_in_runtime_beside_its_default
+    [*Fledge::Platform.names, *RuntimeBuilder::Mobile::PLATFORMS.keys].each do |name|
       assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
   end

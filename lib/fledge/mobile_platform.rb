@@ -167,24 +167,6 @@ module Fledge
       false
     end
 
-    # Never: a phone has no opt-in runtime yet (ADR 111). Fledge::Platform
-    # answers the same question for a desktop.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::MobilePlatform.find("android").opt_in_runtime? # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def opt_in_runtime?
-      false
-    end
-
     # The names a Gemfile.lock's PLATFORMS section gives this system: only
     # +ruby+, since the app's Bundler resolves its lockfile with
     # <tt>force_ruby_platform</tt>, as on a computer no gem has a build

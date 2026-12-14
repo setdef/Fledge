@@ -254,7 +254,7 @@ class BuildFromTest < Minitest::Test
     app = Fledge::App.at(File.join(@dir, "game"))
     choosing = app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN))
     runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })
-    assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.opt_in_runtime?(Fledge::Platform.find(LINUX))
+    assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.opt_in_components?
 
     built = Fledge::BuiltApp.at(built_player, platform: Fledge::Platform.find(LINUX), runtimes:)
     error = assert_raises(Fledge::Error) { built.adopt(choosing) }

@@ -3,7 +3,6 @@ module Fledge
     NAMES: Array[String]
     MACOS_MINIMUM: String
     LINUX_FLOORS: Hash[String, Hash[Symbol, LinuxFloor]]
-    OPT_IN_SYSTEMS: Array[String]
 
     attr_reader name: String
 
@@ -22,7 +21,6 @@ module Fledge
 
     def os: () -> String
 
-    def opt_in_runtime?: () -> bool
 
     def cpu: () -> String
 

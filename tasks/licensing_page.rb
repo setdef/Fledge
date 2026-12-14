@@ -499,13 +499,11 @@ class LicensingPage
     CHOICES
   end
 
-  # What the opt-in runtime of each platform that has one contains that
+  # What the opt-in runtime of each platform contains that
   # its default runtime doesn't and that asks more than a notice, as a
   # sentence.
   private def opt_in_components(reports)
     sentences = reports.filter_map do |platform, summary|
-      next unless Fledge::Platform.names.include?(platform) && Fledge::Platform.find(platform).opt_in_runtime?
-
       libraries = libraries(platform, summary)
       added = libraries.fetch("opt-in") - libraries.fetch("default")
       tools = summary.components.select(&:tool_only).map { |row| "#{row.name.sub(/,.*/, '')} (#{row.license})" }

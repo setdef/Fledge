@@ -40,8 +40,8 @@ module Fledge
   # them in +ship-ignored+, and they ship, where the rest stay out
   # (Fledge::ProjectFiles). Nor can it know whether the project accepts
   # the licenses of the opt-in runtimes: set
-  # +accept-additional-license-obligations+, and each platform that has one
-  # builds on it (Config::AdditionalLicenseObligations).
+  # +accept-additional-license-obligations+, and each platform builds on its
+  # opt-in runtime (Config::AdditionalLicenseObligations).
   #
   # This class reads <tt>fledge.kdl</tt> from the project's root, a
   # {KDL 2}[https://kdl.dev] document (Config::Document), checks each
@@ -482,7 +482,8 @@ module Fledge
     end
 
     # Whether the project chose the opt-in runtimes
-    # (Config::OptInComponents), whether or not a platform has one.
+    # (Config::OptInComponents), which every platform has: its builds are
+    # on each platform's opt-in runtime (ADR 111).
     #
     # === Example
     #
@@ -498,30 +499,6 @@ module Fledge
     #++
     def opt_in_components?
       accept_additional_license_obligations&.opt_in_components == true
-    end
-
-    # Whether the project's build for +platform+ (Fledge::Platform or
-    # Fledge::MobilePlatform) is on its opt-in runtime (ADR 111): when the
-    # project opts in (Config::AdditionalLicenseObligations) and the
-    # platform has one (Fledge::Platform#opt_in_runtime?). A project that
-    # opts in builds on the default runtime of a platform that has no
-    # opt-in runtime.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   # fledge.kdl: accept-additional-license-obligations { opt-in-components }
-    #   config.opt_in_runtime?(Fledge::Platform.find("x86_64-linux")) # => true
-    #   config.opt_in_runtime?(Fledge::Platform.find("arm64-darwin")) # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def opt_in_runtime?(platform)
-      opt_in_components? && platform.opt_in_runtime?
     end
 
     # The programs the +program+ nodes describe, or +nil+ for none:

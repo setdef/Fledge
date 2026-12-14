@@ -48,7 +48,7 @@ require_relative "parity/windowed"
 # launch of a desktop entry on Linux (Parity::Windowed).
 #
 # Run it as rake parity, after rake runtime or with FLEDGE_RUNTIME_DIR set.
-# On a platform that has an opt-in runtime (ADR 111), rake
+# On any platform (every one has an opt-in runtime, ADR 111), rake
 # "parity[PLATFORM,optin]" runs every check again on apps built on that
 # runtime: each app's project says accept-additional-license-obligations { opt-in-components },
 # and the reference is the Ruby the opt-in runtime came from, which is

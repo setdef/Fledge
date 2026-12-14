@@ -63,9 +63,9 @@ class AppGemsTest < Minitest::Test
     Fledge::PathGem.new(name: "greeter", version: "1.0", folder: File.expand_path(folder, @root), app_path: folder, glob: "{,*,*/*}.gemspec", inside: true)
   end
 
-  def gems(gem, *ignored, compiler: Nothing)
+  def gems(gem, *ignored, compiler: Nothing, skip: [])
     app = Fledge::App.new(root: @root, name: "App", gemfile: nil, config: Fledge::Config.none, programs: [])
-    @project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored))
+    @project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored), skip:)
     project = @project
     Fledge::AppGems.new(app:, bundle: Locked.new(gem), fetcher: nil, checkouts: nil, compiler:, project:)
   end
@@ -181,5 +181,25 @@ class AppGemsTest < Minitest::Test
 
     refute(entries.any? { |entry| entry.path.start_with?("app/dist/", "app/build/") && entry.type == :file && entry.path.end_with?(".so") })
     assert_includes entries.map(&:path), "app/lib/greeter.so"
+  end
+
+  # The folder this build goes to and a folder a CACHEDIR.TAG marks hold
+  # the files of earlier builds, which the app doesn't have, so neither
+  # their libraries nor their run paths are anything to the build.
+  def test_a_compiled_file_the_project_never_ships_is_not_read_cleaned_or_judged
+    TestReaders.need(self, :elf)
+    gem = greeter(".", %w[libc.so.6])
+    cleaned = Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib")
+    judged = Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])
+    write("dist/MyApp/app/lib/greeter.so", cleaned)
+    write("dist/MyApp/app/lib/judged.so", judged)
+    write("built/out.so", judged)
+    write("tmp/tagged/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55\n")
+    write("tmp/tagged/left.so", judged)
+    gems = gems(gem, skip: [File.join(@root, "dist"), File.join(@root, "built")])
+
+    assert_empty gems.for(LINUX, runtime: contents)
+
+    assert_equal ["lib/greeter.so"], gems.replacements.keys
   end
 end

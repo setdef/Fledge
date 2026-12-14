@@ -32,6 +32,28 @@ class GemFolderTest < Minitest::Test
     assert_equal ["alpha.rb", nil], [folder.link("lib/latest.rb"), folder.link("lib/alpha.rb")]
   end
 
+  # A folder the project never ships, such as the one its builds go to,
+  # holds files the app doesn't have: the walk leaves them out, so that
+  # nothing asks for them, with what is below them.
+  def test_the_walk_leaves_out_what_its_owner_does_not_want
+    write("dist/App/app/lib/alpha.so", "an earlier build")
+    write("vendor/engine/dist/x.so", "a file below a folder in a folder")
+
+    folder = Fledge::GemFolder.new(@dir, leave_out: -> (path) { %w[dist vendor/engine].include?(path) })
+
+    assert_equal ["lib/alpha.rb", "lib/latest.rb"], folder.paths
+    assert_equal ["lib/alpha.rb"], folder.files
+  end
+
+  def test_the_compiled_files_are_those_whose_first_bytes_say_so_that_are_not_left_out
+    write("lib/alpha.so", "\x7FELF....")
+    write("lib/ignored.so", "\x7FELF....")
+    write("lib/not.so", "text")
+    folder = Fledge::GemFolder.new(@dir)
+
+    assert_equal ["lib/alpha.so"], folder.compiled_files(-> (path) { path == "lib/ignored.so" }) { |head| head.start_with?("\x7FELF") }
+  end
+
   # What a build wrote into a copy is told without reading a file: one
   # the copy holds at the folder's size and time, or a link that leads
   # where the folder's does, was not written since the copy was made.

@@ -24,7 +24,10 @@ module Fledge
   # ship though git ignores them: those <tt>fledge.kdl</tt> lists with
   # +ship-ignored+, each program with the Gemfile and its lockfile, and
   # what the build found the app needs. #notes says what the build left out
-  # on git's account, and what it ships that nobody listed.
+  # on git's account, and what it ships that nobody listed. Every part of
+  # a build that reads a file of the project asks this class whether the
+  # app ships it (#never_ships?, #left_out), so that none reads, cleans, or
+  # judges a file the app doesn't have.
   #
   # Use it where a build copies the project (Fledge::Assembly.app_entries).
   #

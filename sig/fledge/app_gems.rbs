@@ -16,6 +16,7 @@ module Fledge
     @replacing: Set[String]
     @libraries: Hash[locked_gem, Array[String]]
     @packages: Hash[locked_gem, uncompiled]
+    @project_folders: Hash[PathGem, GemFolder]
     @extension_packages: Hash[locked_gem, package]
     @extension_dependencies: Hash[locked_gem, package]
     @bundler: String?
@@ -101,6 +102,11 @@ module Fledge
     private def package_for: (locked_gem gem) -> uncompiled
 
     private def path_package: (PathGem gem) -> PathPackage
+
+    private def project_folder: (PathGem gem) -> GemFolder
+
+    private def left_out_of: (PathGem gem) -> ^(String) -> String?
+
 
     private def compile: (Hash[locked_gem, package] packages) -> Hash[locked_gem, package]
   end

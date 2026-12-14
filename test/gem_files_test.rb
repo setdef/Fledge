@@ -191,6 +191,23 @@ class GemFilesTest < Minitest::Test
     assert_equal [%w[README.md lib/alpha/ test/ vendor/], %w[alpha.gemspec lib/alpha.rb]], shipped.call(files: ["lib/alpha.rb"], require_paths: ["."])
   end
 
+  # A gem inside the project ships what its project's rules let ship, so
+  # a file they leave out is not read: not for the check of the gem's
+  # libraries, and not to clean it.
+  def test_a_path_gem_inside_the_project_reads_no_file_the_project_leaves_out
+    folder = write(File.join(@dir, "alpha"), files: [])
+    reads = []
+    files = Fledge::GemFolder.new(folder)
+    files.define_singleton_method(:read) { |path| super(path).tap { reads << path } }
+    left_out = -> (path) { "lib/alpha" if path.start_with?("lib/alpha/") }
+    gem = Fledge::PathGem.new(name: "alpha", version: "1.0", folder:, app_path: "gems/alpha", glob: "{,*,*/*}.gemspec", inside: true)
+    package = Fledge::PathPackage.new(gem, left_out:, files:)
+
+    assert_equal %w[lib/alpha.rb], package.gem_files.keys
+    assert_equal %w[lib/alpha.rb], package.compiled_files { |head| head.start_with?("# alpha") }.keys
+    assert_equal %w[lib/alpha.rb], reads.uniq
+  end
+
   # A compiled file of the gem loads a library by the name it gives, and the
   # app carries the file the name leads to, through each link on the way.
   def test_the_library_entries_of_a_folder_are_the_files_asked_for_and_what_their_links_lead_to

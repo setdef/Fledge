@@ -20,8 +20,11 @@ module Fledge
   # entering a <tt>.git</tt> folder or taking a submodule's <tt>.git</tt>
   # file, and without what App::NEVER_SHIPPED lists at its top, which no
   # gem's Ruby reads under <tt>bundle exec</tt> and an app leaves out of a
-  # project too. It notes each file and link without reading it, and reads a
-  # file's bytes when they are first asked for, and keeps them.
+  # project too, nor a folder its owner says to leave out, such as the one a
+  # project's builds go to (Fledge::ProjectFiles#never_ships?), whose files
+  # no part of a build may read, clean, or judge. It notes each file and
+  # link without reading it, and reads a file's bytes when they are first
+  # asked for, and keeps them.
   #
   # Use it for the folder of a Fledge::GitPackage or Fledge::PathPackage.
   #
@@ -51,9 +54,12 @@ module Fledge
     # The folder, on this computer.
     attr_reader :root
 
-    # Notes +root+, which is walked when first asked about.
-    def initialize(root)
+    # Notes +root+, which is walked when first asked about, without a
+    # path (relative to the folder) for which +leave_out+ is true, or what
+    # lies below it.
+    def initialize(root, leave_out: -> (_path) { false })
       @root = root
+      @leave_out = leave_out
       @read = {} # : Hash[String, String]
     end
 
@@ -120,6 +126,25 @@ module Fledge
         name = File.basename(file)
         File.join(folder, "") if folder != "." && (name == BUILD_TREE || (name == CacheTag::FILE && CacheTag.tagged?(File.join(root, folder))))
       end
+    end
+
+    # The paths of the files of #files that +left_out+ (a test of a path)
+    # does not leave out, and whose first eight bytes +compiled+ says are
+    # compiled code, which it reads without keeping the files.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   folder.compiled_files(-> (path) { false }) { |head| head.start_with?("\x7FELF") } # => ["lib/greeter/greeter.so"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def compiled_files(left_out, &compiled)
+      files.reject { |path| left_out.call(path) }.select { |path| compiled.call(head(path)) }
     end
 
     # The first eight bytes of the file at +path+, which say what format
@@ -297,7 +322,7 @@ module Fledge
     private def walk(relative, kinds)
       Dir.children(File.join(root, relative)).sort.each do |name|
         path = relative.empty? ? name : "#{relative}/#{name}"
-        next if name == GIT || App::NEVER_SHIPPED.include?(path)
+        next if name == GIT || App::NEVER_SHIPPED.include?(path) || @leave_out.call(path)
 
         kinds[path] = kind(File.join(root, path))
         walk(path, kinds) if kinds[path] == :directory

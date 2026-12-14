@@ -60,13 +60,14 @@ module Fledge
     # the folder holds no gemspec of that name, or one of another version
     # than the lockfile's. +left_out+ gives, for a path in the folder that
     # git's rules keep out of the app, what git ignores there that is the
-    # path or holds it, and +nil+ for any other path.
-    def initialize(gem, left_out: -> (_path) {})
+    # path or holds it, and +nil+ for any other path. +files+ is the
+    # gem's folder, when a part of the build has walked it already.
+    def initialize(gem, left_out: -> (_path) {}, files: GemFolder.new(gem.folder))
       @gem = gem
       @left_out = left_out
       @checkout = gem.folder
       @folder = "."
-      @files = GemFolder.new(checkout)
+      @files = files
       found = Dir.glob(gem.glob, base: gem.folder).sort.filter_map do |relative|
         spec = Evaluation.to_stderr { Bundler.load_gemspec(File.join(gem.folder, relative)) }
         [relative, spec] if spec&.name == gem.name
@@ -148,10 +149,13 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def contents
-      @contents ||= begin
-        folders = spec.require_paths.map { |path| (path == ".") ? "" : File.join(path, "") }
-        @files.files.select { |path| folders.any? { |folder| path.start_with?(folder) } }.to_h { |path| [path, @files.read(path)] }
-      end
+      @contents ||= required.to_h { |path| [path, @files.read(path)] }
+    end
+
+    # The files of #contents, without reading them.
+    private def required
+      folders = spec.require_paths.map { |path| (path == ".") ? "" : File.join(path, "") }
+      @files.files.select { |path| folders.any? { |folder| path.start_with?(folder) } }
     end
 
     # Where the gem is in a built app whose gem folder is +gem_dir+: nowhere.
@@ -190,8 +194,9 @@ module Fledge
     #++
     def gem_files
       listed = spec.files.reject { |path| File.absolute_path?(path) }.select { |path| File.file?(File.join(checkout, path)) }
-      files = GemFiles.of(spec, listed.to_h { |path| [path, @files.read(path)] }.merge(contents))
-      @gem.inside ? files.reject { |path, _| @left_out.call(path) } : files
+      paths = [*listed, *required].uniq
+      paths = paths.reject { |path| @left_out.call(path) } if @gem.inside
+      GemFiles.of(spec, paths.to_h { |path| [path, @files.read(path)] })
     end
 
     # The entries that install the gem in the runtime's gem folder +gem_dir+:
@@ -474,7 +479,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def compiled_files(&compiled)
-      @files.files.reject { |path| @left_out.call(path) }.select { |path| compiled.call(@files.head(path)) }.to_h { |path| [path, @files.read(path)] }
+      @files.compiled_files(@left_out, &compiled).to_h { |path| [path, @files.read(path)] }
     end
 
     # Each gemspec the glob finds, by its path in the folder, evaluated as

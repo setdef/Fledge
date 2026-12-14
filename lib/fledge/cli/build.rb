@@ -129,7 +129,7 @@ module Fledge
         gone(options.path) unless phone
         app = App.at(options.path)
         signing = phone ? nil : signing(options, host)
-        project = ProjectFiles.new(app).ask
+        project = ProjectFiles.new(app, skip: [out_dir(app, options.out)]).ask
         if from then build_from(from.adopt(app), project, from, host, options.out, signing)
         # A phone's app runs one program: App#main.
         elsif phone then build_project(app.with(programs: [app.main]), project, phone, host, options.out)

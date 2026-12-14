@@ -7,6 +7,7 @@ require_relative "carried_libraries"
 require_relative "carried_libraries/app_files"
 require_relative "entry"
 require_relative "error"
+require_relative "gem_folder"
 require_relative "gem_package"
 require_relative "gem_wrapper"
 require_relative "git_checkout"
@@ -103,6 +104,7 @@ module Fledge
       @visual_c_runtime = [] # : Array[String]
       @warnings = [] # : Array[String]
       @gem_folders = {} # : Hash[String, String]
+      @project_folders = {} # : Hash[PathGem, GemFolder]
       @libraries = {} # : Hash[locked_gem, Array[String]]
       @packages = {} # : Hash[locked_gem, uncompiled]
       @run_paths = RunPaths.new(readers: Binary::Readers.local(Platform.local.os), os: Platform.local.os)
@@ -652,10 +654,23 @@ module Fledge
     # out of one inside the project, and git, asked in the folder, of any
     # other.
     private def path_package(gem)
-      return PathPackage.new(gem, left_out: -> (path) { @project.left_out(gem.in_project(path)) }) if gem.inside
+      return PathPackage.new(gem, left_out: left_out_of(gem), files: project_folder(gem)) if gem.inside
 
       ignored = IgnoredFiles.new(gem.folder).ask
       PathPackage.new(gem, left_out: -> (path) { ignored.holder(path) })
+    end
+
+    # The folder of +gem+, a path gem inside the project, as the project's
+    # rules (Fledge::ProjectFiles) leave it: without the folders the app
+    # never has, so that nothing reads, cleans, or judges a file of one.
+    private def project_folder(gem)
+      @project_folders[gem] ||= GemFolder.new(gem.folder, leave_out: -> (path) { @project.never_ships?(gem.in_project(path)) })
+    end
+
+    # What git ignores in the folder of +gem+, a path gem inside the
+    # project, as the project's rules have it.
+    private def left_out_of(gem)
+      -> (path) { @project.left_out(gem.in_project(path)) }
     end
 
     # The packages, with each one that has an extension compiled.

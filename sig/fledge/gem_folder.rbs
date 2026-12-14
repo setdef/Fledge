@@ -6,13 +6,14 @@ module Fledge
 
     BUILD_TREE: String
 
+    @leave_out: ^(String path) -> boolish
     @read: Hash[String, String]
     @found: Hash[String, kind]?
     @build_trees: Array[String]?
 
     attr_reader root: String
 
-    def initialize: (String root) -> void
+    def initialize: (String root, ?leave_out: ^(String path) -> boolish) -> void
 
     def paths: () -> Array[String]
 
@@ -21,6 +22,8 @@ module Fledge
     def build_tree?: (String path) -> bool
 
     private def build_trees: () -> Array[String]
+
+    def compiled_files: (^(String path) -> boolish left_out) { (String head) -> bool } -> Array[String]
 
     def head: (String path) -> String
 

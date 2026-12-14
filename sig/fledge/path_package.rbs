@@ -13,7 +13,7 @@ module Fledge
     attr_reader gemspec: String
     attr_reader folder: String
 
-    def initialize: (PathGem gem, ?left_out: ^(String) -> String?) -> void
+    def initialize: (PathGem gem, ?left_out: ^(String) -> String?, ?files: GemFolder) -> void
 
     def scope: () -> String
 
@@ -22,6 +22,8 @@ module Fledge
     def extensions?: () -> bool
 
     def contents: () -> Hash[String, String]
+
+    private def required: () -> Array[String]
 
     def gem_files: () -> Hash[String, String]
 

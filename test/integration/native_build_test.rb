@@ -691,13 +691,19 @@ class NativeBuildTest < Minitest::Test
     end
   end
 
-  # The project is itself the gem its Gemfile names, so its folder is a
-  # gem's, and the folder the build goes to, inside it and not ignored by
-  # git, holds the first build's compiled files. Cleaning changes the
-  # bytes of files the app ships anyway, and adds none: the second
-  # app has the files of the first, whichever folder the builds go to.
-  def test_a_second_build_of_a_gem_shaped_project_ships_the_files_of_the_first
+  # The project is itself the gem its Gemfile names, and the gem has a C
+  # extension, so its folder is a gem's whose compiled files are cleaned,
+  # and the folder the build goes to, inside it and not ignored by git,
+  # holds the first build's compiled files. Cleaning changes the bytes of
+  # files the app ships anyway, and adds none: the second app has the
+  # files of the first, whichever folder the builds go to.
+  def test_a_second_build_of_a_gem_shaped_project_with_an_extension_ships_the_files_of_the_first
     root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], remote: @server.url("/"))
+    FileUtils.mkdir_p(File.join(root, "ext/my_app"))
+    File.write(File.join(root, "ext/my_app/extconf.rb"), "require \"mkmf\"\ncreate_makefile(\"my_app/my_app\")\n")
+    File.write(File.join(root, "ext/my_app/my_app.c"), "#include <ruby.h>\n\nvoid Init_my_app(void) {}\n")
+    gemspec = File.join(root, "my_app.gemspec")
+    File.write(gemspec, File.read(gemspec).sub("  spec.executables", "  spec.extensions = [\"ext/my_app/extconf.rb\"]\n  spec.executables"))
     FileUtils.rm_rf(File.join(@dir, ".git"))
     FakeRepo.git(root, "init", "--quiet", "--initial-branch=trunk")
     ["dist", "built apps"].each do |out|

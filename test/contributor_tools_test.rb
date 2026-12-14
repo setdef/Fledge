@@ -51,6 +51,31 @@ class ContributorToolsTest < Minitest::Test
     assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
   end
 
+  # pym's release is a gem for each system it has a build for, and the
+  # URL of each names the release's version and that gem's platform, which
+  # no Intel Mac has. FLEDGE_PYM names the file mise leaves
+  # (Pym::Tool).
+  def test_mise_installs_pyms_gem_for_each_system_that_has_one
+    version = mise_toml[%r{^\[tools\."http:pym"\]\nversion = "(\d+\.\d+\.\d+)"\nos = \["linux", "macos/arm64", "windows"\]\n}, 1]
+    gems = mise_toml.lines.grep(%r{\Aplatforms\.\S+ = \{ url = "[^"]*/setdef/PokaYokeMutation/releases/})
+    platforms = {
+"linux-x64" => "x86_64-linux",
+"linux-arm64" => "aarch64-linux",
+"macos-arm64" => "arm64-darwin",
+"windows-x64" => "x64-mingw-ucrt",
+"windows-arm64" => "aarch64-mingw-ucrt",
+}
+
+    refute_nil version
+    assert_equal platforms.keys.sort, gems.map { |line| line[/platforms\.(\S+)/, 1] }.sort
+    gems.each do |line|
+      mise = line[/platforms\.(\S+)/, 1]
+
+      assert_includes line, %(url = "https://github.com/setdef/PokaYokeMutation/releases/download/v#{version}/pym-#{version}-#{platforms.fetch(mise)}.gem")
+    end
+    assert_includes mise_toml, %(FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"].path }}/pym{% endif %}', tools = true })
+  end
+
   # No runtime's Ruby comes from RubyInstaller: on Windows mise installs
   # RubyInstaller's head build from RubyInstaller's own URL, which serves
   # each day's build in place of the last, so nothing of Fledge's pins it.

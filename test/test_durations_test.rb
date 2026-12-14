@@ -23,9 +23,17 @@ class TestDurationsTest < Minitest::Test
     assert_equal "test/test_durations_test.rb", TestDurations.classes(File.expand_path("..", __dir__)).fetch("TestDurationsTest")
   end
 
-  def test_every_test_file_has_seconds_on_some_platform
-    seconds = YAML.safe_load_file(File.expand_path("durations.yml", __dir__)).values.flat_map(&:keys).uniq
+  ROOT = File.expand_path("..", __dir__)
 
-    assert_operator seconds.size, :>=, 200
+  def with_seconds = YAML.safe_load_file(File.join(__dir__, "durations.yml")).values.flat_map(&:keys).uniq
+
+  def test_every_file_with_seconds_is_a_test_file_that_exists
+    assert_empty with_seconds.reject { |path| File.file?(File.join(ROOT, path)) }
+  end
+
+  def test_most_test_files_have_seconds_on_some_platform
+    files = Dir.glob("test/**/*_test.rb", base: ROOT)
+
+    assert_operator with_seconds.size, :>=, files.size / 2
   end
 end

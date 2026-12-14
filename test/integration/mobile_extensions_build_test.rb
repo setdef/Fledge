@@ -6,6 +6,7 @@ require "open3"
 require "stringio"
 require_relative "../support/android"
 require_relative "../support/ios"
+require_relative "../support/unpacked_runtimes"
 
 # Native gems on phones, compiled for real: a gem's extension for
 # every target of a phone, with the real mobile runtimes and tools
@@ -28,8 +29,12 @@ class MobileExtensionsBuildTest < Minitest::Test
     @dir = Fledge::LongPath.of(Dir.mktmpdir)
   end
 
+  # A test that read a runtime from the tree the tests share fails if it
+  # changed that tree (UnpackedRuntimes).
   def teardown
     FileUtils.rm_rf(@dir)
+    changed = (@shared || []).flat_map(&:changes)
+    assert_empty changed, "this test changed the runtime that the tests share"
   end
 
   def ios = Fledge::MobilePlatform.find("ios")
@@ -1084,17 +1089,35 @@ class MobileExtensionsBuildTest < Minitest::Test
     built.targets.transform_values { |target| target.libraries.flat_map(&:flags) }
   end
 
+  # Compiles +packages+ for +phone+ against its runtime in +runtimes_dir+.
+  # With a block, the runtime is a copy of this test's own, which the block
+  # is given the root of to change; without one, it is the copy that every
+  # test of the process shares, which no test may change (#teardown).
   def compile(runtimes_dir, phone, packages, build_args: {}, dependencies: {})
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes_dir)
     runtimes = Fledge::Runtimes.new(env:)
-    tree = File.join(@dir, "tree")
-    Fledge::Archive.unpack(runtimes.archive(phone), into: tree)
-    root = File.join(tree, Dir.children(tree).first)
-    yield root if block_given?
+    root = block_given? ? changeable_runtime(runtimes, phone) { |own| yield own } : shared_runtime(runtimes, phone)
     log = StringIO.new
     Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host: Fledge::Platform.local, runtimes:,
       work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:).call(root)
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"
+  end
+
+  # The root of the runtime of +phone+ unpacked for the whole process.
+  private def shared_runtime(runtimes, phone)
+    tree = UnpackedRuntimes.current.tree(runtimes.archive(phone))
+    (@shared ||= []) << tree
+    tree.root
+  end
+
+  # The root of the runtime of +phone+ unpacked for this test alone, which
+  # the block changes.
+  private def changeable_runtime(runtimes, phone)
+    tree = File.join(@dir, "tree")
+    Fledge::Archive.unpack(runtimes.archive(phone), into: tree)
+    root = File.join(tree, Dir.children(tree).first)
+    yield root
+    root
   end
 end

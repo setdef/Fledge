@@ -11,6 +11,8 @@ require "open3"
 # test/integration/build_from_tools_test.rb covers what the tools of a
 # Mac or Windows add.
 class BuildFromTest < Minitest::Test
+  OPTING_IN = Fledge::Config::AdditionalLicenseObligations.new(opt_in_components: true, libraries: nil, visual_c_runtime: nil)
+
   include BuildFromHelpers
 
   # The new app is the old one copied: the runtime and the gems Bundler
@@ -210,7 +212,7 @@ class BuildFromTest < Minitest::Test
     end
   end
 
-  # program nodes, system-libraries, visual-c-runtime, carried-libraries,
+  # program nodes, system-libraries, visual-c-runtime, libraries, opt-in-components,
   # ios, and android change the runtime or the gems.
   def test_fledge_kdl_nodes_that_change_the_runtime_or_gems_fail
     from = built_player
@@ -218,8 +220,9 @@ class BuildFromTest < Minitest::Test
       "program \"main.rb\"\n" => "program nodes",
       "linux {\n    system-libraries \"libz.so.1\"\n}\n" => "system-libraries",
       "windows {\n    visual-c-runtime central\n}\n" => "visual-c-runtime",
-      "accept-additional-license-obligations #true\n" => "accept-additional-license-obligations",
-      "macos {\n    carried-libraries \"libSDL3.0.dylib\"\n}\n" => "carried-libraries",
+      "accept-additional-license-obligations { opt-in-components }\n" => "opt-in-components",
+      "accept-additional-license-obligations {\n    libraries \"libSDL3.0.dylib\"\n}\n" => "libraries",
+      "accept-additional-license-obligations { visual-c-runtime }\n" => "visual-c-runtime",
     }.each do |config, key|
       FileUtils.rm_rf(File.join(@dir, "game"))
       game(config)
@@ -245,17 +248,17 @@ class BuildFromTest < Minitest::Test
     out, err, status = build("--from", from, "game")
 
     message = "fledge build: --from #{from} was built on x86_64-linux's opt-in runtime, which #{File.join(@dir, 'game', 'fledge.kdl')} " \
-      "doesn't choose: write accept-additional-license-obligations #true there, or build this project with fledge build.\n"
+      "doesn't choose: write accept-additional-license-obligations { opt-in-components } there, or build this project with fledge build.\n"
     assert_equal [1, "", message], [status, out, err]
 
     app = Fledge::App.at(File.join(@dir, "game"))
-    choosing = app.with(config: app.config.with(accept_additional_license_obligations: true))
+    choosing = app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN))
     runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })
     assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.opt_in_runtime?(Fledge::Platform.find(LINUX))
 
     built = Fledge::BuiltApp.at(built_player, platform: Fledge::Platform.find(LINUX), runtimes:)
     error = assert_raises(Fledge::Error) { built.adopt(choosing) }
-    assert_equal "#{File.join(@dir, 'game', 'fledge.kdl')} has accept-additional-license-obligations, which changes the runtime or the gems, and --from keeps " \
+    assert_equal "#{File.join(@dir, 'game', 'fledge.kdl')} has opt-in-components, which changes the runtime or the gems, and --from keeps " \
       "#{built_player}'s. Build this project with fledge build.", error.message
   end
 
@@ -267,7 +270,7 @@ class BuildFromTest < Minitest::Test
     File.write(config, File.read(config).sub("\n", "\n# Built on its platform's opt-in runtime.\n"))
     FileUtils.mkdir_p(File.join(from, "notices"))
     File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom("libxcrypt, which backs" => "LGPL-2.1-or-later").content)
-    game("accept-additional-license-obligations #true\n")
+    game("accept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("--from", from, "game")
 
@@ -310,7 +313,7 @@ class BuildFromTest < Minitest::Test
     cache = File.join(@dir, "cache")
     built = Fledge::BuiltApp.at(from, platform: windows, runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => cache }))
 
-    built.adopt(app.with(config: app.config.with(accept_additional_license_obligations: true)))
+    built.adopt(app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN)))
     error = assert_raises(Fledge::Error) { built.unpack(app_names: ["Game"], work: File.join(@dir, "work")) }
     assert_includes error.message, "put #{Fledge::Runtimes.file_name(windows, opt_in: true)} in FLEDGE_RUNTIME_DIR"
   end

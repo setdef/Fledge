@@ -210,10 +210,10 @@ module Fledge
       # no opt-in runtime, that the build is on the platform's default
       # runtime.
       private def say_default_runtime(app, platform)
-        return unless app.config.accept_additional_license_obligations && !platform.opt_in_runtime?
+        return unless app.config.opt_in_components? && !platform.opt_in_runtime?
 
         @err.puts "Building on #{platform}'s default runtime, since #{platform} has no opt-in runtime and this project opts in with " \
-          "#{Config::AdditionalLicenseObligations::NODE}"
+          "#{Config::AdditionalLicenseObligations::EXAMPLE}"
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum

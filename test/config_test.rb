@@ -70,16 +70,50 @@ class ConfigTest < Minitest::Test
     assert_nil load("name A\n").macos
   end
 
-  # The libraries from the developer's computer that a macOS app carries,
+  # The libraries from the developer's computer that a macOS app ships,
   # by the file names its gems' compiled files give them, once each, from
-  # every carried-libraries node.
-  def test_reads_the_libraries_a_mac_app_carries
-    config = load(%(macos {\n    carried-libraries "libSDL3.0.dylib" "libc++.1.dylib"\n    carried-libraries "libSDL3.0.dylib"\n}\n))
-    assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.macos&.shipped_libraries
+  # every libraries node in the obligations node.
+  def test_reads_the_libraries_a_mac_app_ships
+    config = load(%(accept-additional-license-obligations {\n    libraries "libSDL3.0.dylib" "libc++.1.dylib"\n    libraries "libSDL3.0.dylib"\n}\n))
+    assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.accept_additional_license_obligations.libraries
     assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.shipped_libraries("darwin")
     assert_empty config.shipped_libraries("linux")
-    assert_empty load(%(macos {\n    build "4"\n}\n)).shipped_libraries("darwin")
+    assert_empty load(%(accept-additional-license-obligations {\n    opt-in-components\n}\n)).shipped_libraries("darwin")
     assert_empty load("name A\n").shipped_libraries("darwin")
+  end
+
+  # Every choice is its own, and none implies another.
+  def test_each_choice_is_made_by_writing_it_and_none_implies_another
+    config = load("accept-additional-license-obligations {\n    libraries \"libz.1.dylib\"\n    visual-c-runtime\n}\n")
+    assert_equal [false, "local", ["libz.1.dylib"]], [config.opt_in_components?, config.visual_c_runtime, config.shipped_libraries("darwin")]
+    assert_equal [true, nil], [load("accept-additional-license-obligations { opt-in-components }\n").opt_in_components?, load("name A\n").visual_c_runtime]
+    assert_equal "central", load("windows {\n    visual-c-runtime central\n}\n").visual_c_runtime
+  end
+
+  def test_refuses_what_the_obligations_node_cannot_take
+    assert_refusals({
+      "accept-additional-license-obligations\n" => /\Afledge\.kdl: accept-additional-license-obligations takes at least one choice: opt-in-components, libraries, and visual-c-runtime; to opt in, write accept-additional-license-obligations \{ opt-in-components \}\z/,
+      "accept-additional-license-obligations {\n}\n" => /takes at least one choice/,
+      "accept-additional-license-obligations {\n    copyleft #true\n}\n" => /\Afledge\.kdl: accept-additional-license-obligations: copyleft is not a node accept-additional-license-obligations takes; it takes opt-in-components, libraries, and visual-c-runtime\z/,
+      "accept-additional-license-obligations {\n    opt-in-components #true\n}\n" => /: opt-in-components takes no value, such as opt-in-components\z/,
+      "accept-additional-license-obligations {\n    libraries 3\n}\n" => /: libraries takes strings, such as libraries "libSDL3\.0\.dylib", not 3\z/,
+      "accept-additional-license-obligations {\n    libraries \"/opt/homebrew/lib/libSDL3.0.dylib\"\n}\n" => %r{: libraries has "/opt/homebrew/lib/libSDL3\.0\.dylib", which is not a macOS library's name as compiled files give it, with no folder; write them as libraries "libSDL3\.0\.dylib"\z},
+      "accept-additional-license-obligations {\n    libraries \"vcruntime140.dll\"\n}\n" => /: libraries has "vcruntime140\.dll", a Windows DLL, and libraries takes macOS's alone\. .*visual-c-runtime/,
+      "accept-additional-license-obligations {\n    libraries \"libz.so.1\"\n}\n" => /: libraries has "libz\.so\.1", a Linux shared library, and libraries takes macOS's alone\. .*linux \{ system-libraries "libz\.so\.1" \}\z/,
+      "accept-additional-license-obligations {\n    visual-c-runtime local\n}\n" => /: visual-c-runtime takes no value, such as visual-c-runtime\z/,
+      "accept-additional-license-obligations {\n    visual-c-runtime\n}\nwindows {\n    visual-c-runtime central\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime is written beside visual-c-runtime in accept-additional-license-obligations.*Write only one of them\z/,
+    })
+  end
+
+  # The older forms are refused with the lines to write instead.
+  def test_refuses_the_older_forms_and_says_what_to_write_instead
+    assert_refusals({
+      "accept-additional-license-obligations #true\n" => /\Afledge\.kdl: accept-additional-license-obligations takes its choices in braces and not a value; to opt in, write accept-additional-license-obligations \{ opt-in-components \}\z/,
+      "macos {\n    carried-libraries \"libSDL3.0.dylib\" \"libz.1.dylib\"\n}\n" =>
+        /\Afledge\.kdl: macos: carried-libraries was replaced by accept-additional-license-obligations, .*Write accept-additional-license-obligations \{ libraries "libSDL3\.0\.dylib" "libz\.1\.dylib" \} at the top level of the file, and delete this line\z/,
+      "windows {\n    visual-c-runtime local\n}\n" =>
+        /\Afledge\.kdl: windows: visual-c-runtime local was replaced by accept-additional-license-obligations, .*write accept-additional-license-obligations \{ visual-c-runtime \} at the top level of the file, and delete this line\z/,
+    })
   end
 
   # What an app says about itself: a line, paragraphs, and a web page,
@@ -121,7 +155,6 @@ class ConfigTest < Minitest::Test
     refute load("windows {\n    msix allow-unsigned=#false\n}\n").windows.msix_allow_unsigned
     assert load("windows {\n    msix allow-unsigned=#true\n}\n").windows.msix_allow_unsigned
     assert_nil load(%(windows {\n    msix publisher="CN=Example, O=Example, C=US"\n}\n)).windows.msix_name
-    assert_equal "local", load("windows {\n    visual-c-runtime local\n}\n").windows.visual_c_runtime
     assert_equal "central", load("windows {\n    visual-c-runtime central\n}\n").windows.visual_c_runtime
     assert_equal [nil, true], [load("windows {\n}\n").windows.msix_publisher, load("windows {\n}\n").windows.msix_allow_unsigned]
     assert_nil load("kind windowed\n").windows
@@ -192,12 +225,8 @@ class ConfigTest < Minitest::Test
       "linux {\n    changelog CHANGELOG\n}\n" => /\Afledge\.kdl: linux: changelog is not a node linux takes; it takes system-libraries, system-typelibs, deb-depends, and deb-changelog\z/,
       "macos \"42\"\n" => /\Afledge\.kdl: macos takes no value; write its nodes in braces, such as macos \{ build "42" \}\z/,
       "macos x=1\n" => /\Afledge\.kdl: macos takes no property x=\z/,
-      "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl: macos: bulid is not a node macos takes; it takes build and carried-libraries\z/,
+      "macos {\n    bulid \"42\"\n}\n" => /\Afledge\.kdl: macos: bulid is not a node macos takes; it takes build\z/,
       "macos {\n}\nmacos {\n}\n" => /\Afledge\.kdl: macos is given twice, and takes one value\z/,
-      "macos {\n    carried-libraries 3\n}\n" => /\Afledge\.kdl: macos: carried-libraries takes strings, such as carried-libraries "libSDL3\.0\.dylib", not 3\z/,
-      "macos {\n    carried-libraries \"/opt/homebrew/lib/libSDL3.0.dylib\"\n}\n" =>
-        %r{\Afledge\.kdl: macos: carried-libraries has "/opt/homebrew/lib/libSDL3\.0\.dylib", which is not a library's name as compiled files give it, with no folder; write them as carried-libraries "libSDL3\.0\.dylib"\z},
-      "macos {\n    carried-libraries \"SDL3.framework\"\n}\n" => /: carried-libraries has "SDL3\.framework", which is not a library's name/,
       "macos {\n    build 42\n}\n" => /\Afledge\.kdl: macos: build takes a string; quote it, as in build "42"\z/,
       "macos {\n    build \"1.2.3.4\"\n}\n" => /\Afledge\.kdl: macos: build must be one to three whole numbers between periods, as Apple's CFBundleVersion is, .* not "1\.2\.3\.4"\z/,
       "macos {\n    build \"1.0b2\"\n}\n" => /: build must be one to three whole numbers between periods/,
@@ -211,7 +240,7 @@ class ConfigTest < Minitest::Test
       "windows \"CN=Example\"\n" => /\Afledge\.kdl: windows takes no value; write its nodes in braces, such as windows \{ visual-c-runtime central \}\z/,
       "windows {\n    publisher CN=Example\n}\n" => /\Afledge\.kdl: windows: publisher is not a node windows takes; it takes visual-c-runtime and msix\z/,
       "windows {\n    visual-c-runtime #true\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime takes a string, such as visual-c-runtime central, not #true\z/,
-      "windows {\n    visual-c-runtime app\n}\n" => /\Afledge\.kdl: windows: visual-c-runtime must be local, to copy Microsoft's Visual C\+\+ runtime from this computer into the app, or central, for computers that have the Visual C\+\+ Redistributable, not "app"\z/,
+      "windows {\n    visual-c-runtime app\n}\n" => /: visual-c-runtime must be central, for computers that have the Visual C\+\+ Redistributable, not "app"; to copy Microsoft's DLLs from this computer into the app, write accept-additional-license-obligations \{ visual-c-runtime \}\z/,
       "windows {\n    msix allow-unsigned=\"no thanks\"\n}\n" => /\Afledge\.kdl: windows: msix allow-unsigned= takes #true or #false, such as allow-unsigned=#true, not "no thanks"\z/,
       "windows {\n    msix 1 2 publisher=\"CN=Example\"\n}\n" => /\Afledge\.kdl: windows: msix takes no value; write its properties and nodes after it, such as msix publisher="CN=Example"\z/,
       "windows {\n    msix nmae=x\n}\n" => /\Afledge\.kdl: windows: msix takes no property nmae=; it takes name=, publisher=, and allow-unsigned=\z/,
@@ -441,20 +470,18 @@ class ConfigTest < Minitest::Test
   def test_a_project_opts_in_for_every_platform_with_one_node
     opts_in = -> (text) { load(text).then { |config| Fledge::Platform.names.map { |name| config.opt_in_runtime?(Fledge::Platform.find(name)) } } }
 
-    assert_equal [false, true, true, true, true], opts_in.call("accept-additional-license-obligations #true\n")
+    assert_equal [false, true, true, true, true], opts_in.call("accept-additional-license-obligations { opt-in-components }\n")
     assert_equal [false] * 5, opts_in.call("linux {\n    system-libraries \"libgtk-3.so.0\"\n}\n")
     assert_equal [false] * 5, opts_in.call(nil)
-    assert_equal [false] * 2, Fledge::MobilePlatform.names.map { |name| load("accept-additional-license-obligations #true\n").opt_in_runtime?(Fledge::MobilePlatform.find(name)) }
-    assert load("accept-additional-license-obligations #true\n").accept_additional_license_obligations
+    assert_equal [false] * 2, Fledge::MobilePlatform.names.map { |name| load("accept-additional-license-obligations { opt-in-components }\n").opt_in_runtime?(Fledge::MobilePlatform.find(name)) }
+    assert load("accept-additional-license-obligations { opt-in-components }\n").accept_additional_license_obligations
     assert_nil load("name x\n").accept_additional_license_obligations
   end
 
-  def test_refuses_an_opt_in_that_is_not_true
+  def test_refuses_an_opt_in_given_twice
     assert_refusals({
-      "accept-additional-license-obligations #false\n" =>
-        /\Afledge\.kdl: accept-additional-license-obligations takes only #true; a project that hasn't opted in leaves the node out\z/,
-      "accept-additional-license-obligations yes\n" => /\Afledge\.kdl: accept-additional-license-obligations takes #true or #false, such as accept-additional-license-obligations #true, not "yes"\z/,
-      "accept-additional-license-obligations #true\naccept-additional-license-obligations #true\n" => /\Afledge\.kdl: accept-additional-license-obligations is given twice, and takes one value\z/,
+      "accept-additional-license-obligations { opt-in-components }\naccept-additional-license-obligations { opt-in-components }\n" =>
+        /\Afledge\.kdl: accept-additional-license-obligations is given twice, and takes one value\z/,
     })
   end
 
@@ -462,7 +489,7 @@ class ConfigTest < Minitest::Test
   # written, whatever its value, with the line to write instead.
   def test_refuses_the_opt_in_runtime_node_and_says_what_to_write_instead
     instead = "copyleft-runtime was replaced by accept-additional-license-obligations, which opts in every platform of the project. " \
-      "To opt in, write accept-additional-license-obligations #true at the top level of the file. Either way, delete this line"
+      "To opt in, write accept-additional-license-obligations { opt-in-components } at the top level of the file. Either way, delete this line"
     %w[#true #false 1].each do |value|
       refusals = { "copyleft-runtime #{value}\n" => "fledge.kdl: #{instead}" }
       %w[linux windows macos ios android].each do |system|

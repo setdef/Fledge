@@ -178,9 +178,8 @@ module Fledge
 
     ##
     # :attr_reader: accept_additional_license_obligations
-    # +true+ when the project opts in, on every platform, to the licenses
-    # of its platforms' opt-in runtimes (Config::AdditionalLicenseObligations),
-    # or +nil+ for the default runtimes alone.
+    # What the project accepts that adds to what its developer owes
+    # (Config::AdditionalLicenseObligations), or +nil+ for nothing.
 
     # The file's name, in the project's root.
     FILE = "fledge.kdl"
@@ -309,7 +308,7 @@ module Fledge
     end
 
     private_class_method def self.from(nodes, path) # :nodoc:
-      AdditionalLicenseObligations.refuse_replaced(nodes)
+      obligations = AdditionalLicenseObligations.from(nodes)
       nodes.known(NODES)
       programs = programs(nodes, path)
       kind = text(nodes, "kind", "kind windowed") { |value, node| kind(value, node) }
@@ -337,7 +336,7 @@ module Fledge
         file_associations: file_associations(nodes, windowed),
         build_tools: nodes.flag("build-tools", "build-tools #true"),
         ship_ignored: ship_ignored(nodes),
-        accept_additional_license_obligations: AdditionalLicenseObligations.accepted(nodes)
+        accept_additional_license_obligations: obligations
       )
     end
 
@@ -452,7 +451,49 @@ module Fledge
     def shipped_libraries(os)
       return [] unless os == "darwin"
 
-      macos&.shipped_libraries || []
+      accept_additional_license_obligations&.libraries || []
+    end
+
+    # How the app comes by Microsoft's Visual C++ DLLs: +"local"+ when
+    # the project ships them from this computer
+    # (Config::VisualCRuntime), +"central"+ when the setup program
+    # downloads them (Config::Windows), or +nil+ for neither.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   # fledge.kdl: accept-additional-license-obligations { visual-c-runtime }
+    #   config.visual_c_runtime # => "local"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def visual_c_runtime
+      return "local" if accept_additional_license_obligations&.visual_c_runtime
+
+      windows&.visual_c_runtime
+    end
+
+    # Whether the project chose the opt-in runtimes
+    # (Config::OptInComponents), whether or not a platform has one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   # fledge.kdl: accept-additional-license-obligations { opt-in-components }
+    #   config.opt_in_components? # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def opt_in_components?
+      accept_additional_license_obligations&.opt_in_components == true
     end
 
     # Whether the project's build for +platform+ (Fledge::Platform or
@@ -469,14 +510,14 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   # fledge.kdl: accept-additional-license-obligations #true
+    #   # fledge.kdl: accept-additional-license-obligations { opt-in-components }
     #   config.opt_in_runtime?(Fledge::Platform.find("x86_64-linux")) # => true
     #   config.opt_in_runtime?(Fledge::Platform.find("arm64-darwin")) # => false
     #--
     # SPDX-SnippetEnd
     #++
     def opt_in_runtime?(platform)
-      accept_additional_license_obligations == true && platform.opt_in_runtime?
+      opt_in_components? && platform.opt_in_runtime?
     end
 
     # The programs the +program+ nodes describe, or +nil+ for none:

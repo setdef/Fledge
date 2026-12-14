@@ -1,12 +1,55 @@
 module Fledge
   class Config
-    module AdditionalLicenseObligations
+    class AdditionalLicenseObligations < Data
+      NODE: String
+      CHOICES: Array[String]
+      EXAMPLE: String
+      BLOCK_VISUAL_C: String
+
+      attr_reader opt_in_components: true?
+      attr_reader libraries: Array[String]?
+      attr_reader visual_c_runtime: true?
+
+      def self.new: (opt_in_components: true?, libraries: Array[String]?, visual_c_runtime: true?) -> instance
+
+      def self.block: (String choice) -> String
+
+      def self.from: (Config::Nodes nodes) -> AdditionalLicenseObligations?
+    end
+
+    module OptInComponents
       NODE: String
       EXAMPLE: String
       REPLACED: String
       SYSTEMS: Array[String]
 
-      def self.accepted: (Config::Nodes nodes) -> true?
+      def self.from: (Config::Nodes children) -> true?
+
+      def self.refuse_replaced: (Config::Nodes nodes, String name, String block) -> void
+    end
+
+    module Libraries
+      NODE: String
+      EXAMPLE: String
+      MACOS: Regexp
+      WINDOWS: Regexp
+      LINUX: Regexp
+      REPLACED: String
+
+      def self.from: (Config::Nodes children) -> Array[String]?
+
+      def self.refuse_replaced: (Config::Nodes nodes) -> void
+
+      private def self.check: (String name, Config::Node node) -> void
+
+      private def self.refusal: (String name) -> String
+    end
+
+    module VisualCRuntime
+      NODE: String
+      EXAMPLE: String
+
+      def self.from: (Config::Nodes children, Config::Nodes nodes) -> true?
 
       def self.refuse_replaced: (Config::Nodes nodes) -> void
     end

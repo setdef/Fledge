@@ -246,7 +246,7 @@ class LinkageTest < Minitest::Test
     assert_equal [
 "linked 1.0.0's lib/ext.bundle needs @rpath/libffi.dylib, which neither darwin, nor Fledge's runtime, nor the gem " \
   "itself provides, so the app could not load it on another computer. Build the gem so that it carries the library, or " \
-  "links it statically, or, if you may distribute it, list it in fledge.kdl as macos { carried-libraries \"libffi.dylib\" } " \
+  "links it statically, or, if you may distribute it, list it in fledge.kdl as accept-additional-license-obligations { libraries \"libffi.dylib\" } " \
   "to have the app ship it from this computer.",
 ], refused
 
@@ -328,8 +328,8 @@ class LinkageTest < Minitest::Test
     found = problems("windows", { "vendor/libui.x64.dll" => dll })
     assert_equal 1, found.size
     assert_equal "linked 1.0.0's vendor/libui.x64.dll needs MSVCP140.dll, VCRUNTIME140.dll, and VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which Windows does " \
-      "not include, so the app could not load them on a computer without the Visual C++ Redistributable. Write windows " \
-      "{ visual-c-runtime local } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
+      "not include, so the app could not load them on a computer without the Visual C++ Redistributable. Write " \
+      "accept-additional-license-obligations { visual-c-runtime } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
       "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
       "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT).",
       found.first

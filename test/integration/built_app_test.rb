@@ -1141,7 +1141,7 @@ class BuiltAppTest < Minitest::Test
   end
 
   # test/fixtures/visual_c_runtime's gem imports MSVCP140.dll, and its
-  # fledge.kdl says windows { visual-c-runtime local }: fledge build copies
+  # fledge.kdl says accept-additional-license-obligations { visual-c-runtime }: fledge build copies
   # it, and each DLL of the runtime it imports in turn, from the building
   # computer's System32 into the app's ruby\bin, and Windows
   # loads those copies and no other DLL of the runtime, as it would on a

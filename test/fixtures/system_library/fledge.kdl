@@ -16,7 +16,7 @@ version "1.0.0"
 publisher setdef
 installers appimage deb
 // The AppImage needs the opt-in runtime.
-accept-additional-license-obligations #true
+accept-additional-license-obligations { opt-in-components }
 linux {
     system-libraries "libpng16.so.16"
 }

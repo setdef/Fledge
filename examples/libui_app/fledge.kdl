@@ -37,9 +37,9 @@ linux {
     system-libraries "libgtk-3.so.0" "libgdk-3.so.0" "libpangocairo-1.0.so.0" "libpango-1.0.so.0" "libcairo.so.2"
 }
 // On Windows, LibUI's DLL needs Microsoft's Visual C++ runtime, which
-// Windows does not include. With local, the app carries the copies the
+// Windows does not include. Accepting visual-c-runtime has the app ship the copies the
 // building computer has, which you may distribute only if you hold the
 // rights to.
-windows {
-    visual-c-runtime local
+accept-additional-license-obligations {
+    visual-c-runtime
 }

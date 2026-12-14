@@ -8,7 +8,7 @@ It states facts and cites the sections of each license they come from. It is not
 
 Each app carries the same facts in `notices/NOTICES.txt` (each component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). On a desktop, the ruby is Outfit's, and Outfit's own `notices/outfit/NOTICES.txt` and `notices/outfit/sbom.spdx.json` say the same of it, so Fledge's two list what Fledge adds to it. Each [release](https://github.com/setdef/Fledge/releases) publishes Fledge's two for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
 
-Each platform's section lists its default runtime's components. A project chooses a platform's [opt-in runtime](fledge-kdl.md#accept-additional-license-obligations) with `accept-additional-license-obligations #true`; that page's table lists the components each opt-in runtime contains that ask more than a notice, and an opt-in runtime's files in the release have `-optin` after the platform's name.
+Each platform's section lists its default runtime's components. A project chooses a platform's [opt-in runtime](fledge-kdl.md#accept-additional-license-obligations) with `accept-additional-license-obligations { opt-in-components }`; that page's table lists the components each opt-in runtime contains that ask more than a notice, and an opt-in runtime's files in the release have `-optin` after the platform's name.
 
 ## On every platform
 

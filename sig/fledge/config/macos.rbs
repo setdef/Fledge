@@ -2,13 +2,11 @@ module Fledge
   class Config
     class Macos < Data
       NODES: Array[String]
-      LIBRARY: Regexp
       BUILD: Regexp
 
       attr_reader build: String?
-      attr_reader shipped_libraries: Array[String]
 
-      def self.new: (build: String?, shipped_libraries: Array[String]) -> instance
+      def self.new: (build: String?) -> instance
 
       def self.from: (Config::Node? node) -> Macos?
 

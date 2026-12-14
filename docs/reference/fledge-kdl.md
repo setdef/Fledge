@@ -113,11 +113,11 @@ installers dmg nsis appimage deb
 | - | - | - | - |
 | `dmg` | macOS | `NAME-PLATFORM.dmg` | a disk image of the app's bundle beside a link to Applications |
 | `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
-| `appimage` | Linux, in a project that [opts in](#accept-additional-license-obligations) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
+| `appimage` | Linux, in a project that [opts in](#opt-in-components) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
 | `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer |
 
-- **Default:** `dmg nsis`, and `appimage` in a project that opts in with [`accept-additional-license-obligations`](#accept-additional-license-obligations).
+- **Default:** `dmg nsis`, and `appimage` in a project that opts in with [`accept-additional-license-obligations`](#opt-in-components).
 - **None:** write `installers` with no values.
 - Each build makes only the installers for its system, so one `installers` line serves every platform.
 - A console app gets no installers; fledge refuses `installers` with values for one.
@@ -233,7 +233,7 @@ The program gets the paths of the files and folders it is opened with, or that a
 
 ## macos
 
-What a build for macOS writes in place of what it derives, and the libraries it ships from the computer that builds it. Other builds ignore it.
+What a build for macOS writes in place of what it derives. Other builds ignore it. The libraries a Mac app ships from the computer that builds it are listed in [`accept-additional-license-obligations`](#opt-in-components).
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -243,7 +243,6 @@ What a build for macOS writes in place of what it derives, and the libraries it 
 ```kdl
 macos {
     build "417"
-    carried-libraries "libSDL3.0.dylib"
 }
 ```
 <!-- SPDX-SnippetEnd -->
@@ -251,12 +250,6 @@ macos {
 | Node | Value | Default |
 | - | - | - |
 | `build` | the build number, `CFBundleVersion`, which the App Store and updaters compare: one to three whole numbers between periods, quoted, such as `"417"` or `"1.2.417"` | the version's first three numbers |
-| `carried-libraries` | the libraries from this computer that the app ships, such as one Homebrew installed, by the names that appear in the gems' compiled files | none |
-
-For each shipped library, fledge copies the file into the app's `lib/shipped` folder, points each file that loads it at the copy, and signs the changed files again. fledge refuses a gem that needs a library not listed, a listed library nothing needs, a library this computer does not have where macOS's loader would look, one with no code for the app's processor, and one that needs a newer macOS than the app's minimum. When a shipped library needs another, list both: fledge names every library the list lacks at once.
-
-> [!WARNING]
-> You distribute each shipped library with your app, so you need the right to distribute it: read its license before you list it.
 
 ## linux
 
@@ -313,13 +306,12 @@ windows {
 
 ### visual-c-runtime
 
-How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`, and the rest) when a gem's DLL needs it. Windows does not include it.
+How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`, and the rest) when a gem's DLL needs it. Windows does not include it. To copy the DLLs from this computer into the app, write `visual-c-runtime` in [`accept-additional-license-obligations`](#opt-in-components) instead: `windows { visual-c-runtime local }` is refused with that line, and so is a project that writes `visual-c-runtime` in both places.
 
 | Value | What happens |
 | - | - |
-| none (the default) | fledge refuses a gem whose DLL needs the Visual C++ runtime, and says which DLL and what to set. |
-| `local` | fledge copies the DLLs the gems need, and the DLLs those need, from this computer's System32 into the app. Microsoft allows that only to licensed Visual Studio users. |
-| `central` | the app carries none. It checks at start for each DLL in System32, and, when one is missing, names it and says where to download the Visual C++ Redistributable. The setup program downloads and runs the Redistributable when a DLL is missing, and an MSIX package depends on Microsoft's framework package for it. |
+| none (the default) | fledge refuses a gem whose DLL needs the Visual C++ runtime, and says which DLL and what to write. |
+| `central` | the app contains none. It checks at start for each DLL in System32, and, when one is missing, names it and says where to download the Visual C++ Redistributable. The setup program downloads and runs the Redistributable when a DLL is missing, and an MSIX package depends on Microsoft's framework package for it. |
 
 ### msix
 
@@ -338,7 +330,7 @@ Set `allow-unsigned=#false` for a package you sign after the build, or that the 
 
 ## accept-additional-license-obligations
 
-`#true` opts the whole project in to the licenses of its platforms' opt-in runtimes. Linux and Windows have two runtimes each: the default runtime, and an opt-in runtime that holds components under licenses that ask more of you than keeping notices, such as the LGPL. A project that opts in builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime. Only you can opt in, since you know what your app shows its users and what its terms allow, so the node takes `#true` and no other value: a project that hasn't opted in leaves it out.
+One node holds every choice that adds to what you owe. Whatever is in an app and asks more of you than keeping a notice is there only because your project chose it here, and you answer for it. The node takes its choices in braces. None implies another, and a project writes only the ones it accepts:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -346,9 +338,27 @@ Set `allow-unsigned=#false` for a package you sign after the build, or that the 
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-accept-additional-license-obligations #true
+accept-additional-license-obligations {
+    opt-in-components
+    libraries "libSDL3.0.dylib" "libvorbis.0.dylib"
+    visual-c-runtime
+}
 ```
 <!-- SPDX-SnippetEnd -->
+
+| Choice | Value | What it puts in the app |
+| - | - | - |
+| `opt-in-components` | none | the opt-in runtime of every platform that has one, and whatever fledge adds only with it, such as AppImages |
+| `libraries` | file names, each in quotes | the libraries a build copies from this computer into a macOS app |
+| `visual-c-runtime` | none | Microsoft's Visual C++ DLLs, copied from this computer into a Windows app |
+
+fledge refuses a node with no choice, a choice it doesn't know, and each older form of a choice, with the lines to write instead: `accept-additional-license-obligations #true`, the `copyleft-runtime` node of any system, `macos { carried-libraries }`, and `windows { visual-c-runtime local }`. Only you can accept these, since you know what your app shows its users and what its terms allow: there is no flag and no environment variable for any of them, and a project that accepts none leaves the node out.
+
+A refusal that one of these choices would lift gives the line to write.
+
+### opt-in-components
+
+Linux and Windows have two runtimes each: the default runtime, and an opt-in runtime that holds components under licenses that ask more of you than keeping notices, such as the LGPL. A project that chooses `opt-in-components` builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime.
 
 These platforms have an opt-in runtime, which contains these components that ask more than a notice:
 
@@ -359,7 +369,7 @@ These platforms have an opt-in runtime, which contains these components that ask
 | Linux with glibc, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
 | Windows, on x64 and ARM64 | NSIS's LZMA stub | the LZMA compression module in an app's setup program | CPL-1.0 | no |
 
-On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. Opting in changes nothing else your app can do. NSIS's `makensis`, which builds the setup program, is in the `tools` folder of both runtimes, and holds LZMA's compressor, so an app that sets [`build-tools`](#build-tools) carries it on either runtime.
+On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. Opting in changes nothing else your app can do. NSIS's `makensis`, which builds the setup program, holds LZMA's compressor, so it is in the `tools` folder of an app that sets [`build-tools`](#build-tools) only when the project chooses `opt-in-components`.
 
 On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), since only the opt-in runtime contains AppImage's runtime and the sources that came with it. A default Linux build refuses `installers appimage`, and a windowed app with no `installers` node gets an AppImage among its default installers only when its project opts in.
 
@@ -376,7 +386,7 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 
-A build on an opt-in runtime names the platform and the components on standard error, and prints the same paths on standard output as any build:
+A platform that has no opt-in runtime, which is macOS, iOS, and Android, builds a project that chooses `opt-in-components` on its default runtime, and says so on standard error:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -384,26 +394,24 @@ A build on an opt-in runtime names the platform and the components on standard e
   SPDX-License-Identifier: MIT-0
 -->
 ```
-Building on x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder
+Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations { opt-in-components }
 ```
 <!-- SPDX-SnippetEnd -->
 
-A platform that has no opt-in runtime, which is macOS, iOS, and Android, builds an opted-in project on its default runtime, and says so on standard error:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```
-Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations
-```
-<!-- SPDX-SnippetEnd -->
-
-- **A platform that has an opt-in runtime never falls back to the default one.** When that platform's release has no opt-in runtime to download, the build fails. Take the node out of `fledge.kdl` to build on the default runtime.
+- **A platform that has an opt-in runtime never falls back to the default one.** When that platform's release has no opt-in runtime to download, the build fails. Take the choice out of `fledge.kdl` to build on the default runtime.
 - **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one. An app that an earlier fledge built on a copyleft runtime, the name it gave the opt-in runtime, counts as opted in.
-- **The `copyleft-runtime` node of `linux` and `windows`,** which chose one system's runtime, is refused wherever it is written, with the line to write instead.
-- **There is no flag and no environment variable for it:** the choice is the project's.
+
+### libraries
+
+The libraries a build copies from this computer into a macOS app: a gem's compiled file may link a library you installed, such as Homebrew's SDL for gosu, which no Mac has from Apple. fledge refuses it until you list the library, by the name that appears in the gems' compiled files. You distribute each library with your app, so you need the right to distribute it, and its license is yours to check.
+
+fledge copies each listed file into the app's `lib/shipped` folder, points each file that loads it at the copy, and signs the changed files again. It refuses a gem that needs a library not listed, a listed library nothing needs, a library this computer does not have where macOS's loader would look, one with no code for the app's processor, and one that needs a newer macOS than the app's minimum. When a shipped library needs another, list both: fledge names every library the list lacks at once.
+
+A library's file name says which system it is for, and only macOS's are taken. fledge refuses a Windows DLL or a Linux shared library here, and says how to ship the gem on that system: build the gem so that its folder holds the library or links it statically, or, on Linux, list it in [`linux { system-libraries }`](#linux) when every computer the app goes to has it from its distribution.
+
+### visual-c-runtime
+
+Microsoft's Visual C++ DLLs (`vcruntime140.dll`, `msvcp140.dll`, and the rest), copied from this computer's System32 into the app, for a gem's DLL that needs them. Microsoft allows that only to licensed Visual Studio users, which is why you choose it. Having the setup program download them from Microsoft, with `windows { visual-c-runtime central }`, ships none of them and stays in [`windows`](#windows).
 
 ## ios
 
@@ -636,7 +644,7 @@ build-tools #true
 
 `#true` puts in the app the tools that `fledge build --from` runs and a system lacks, so that an app with Fledge in its `Gemfile`, as an ordinary gem, can build a new app from itself on a computer with no Ruby and no runtime. On Windows, the app's `tools` folder gets the runtime's launchers, rcedit, and NSIS; on Linux, the AppImage runtime; on macOS, nothing, since macOS has its tools. The default is `#false`. An app that `fledge build --from` writes keeps the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
 
-`fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `carried-libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose opt-in chooses another runtime than the old app's (see [accept-additional-license-obligations](#accept-additional-license-obligations)).
+`fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose opt-in chooses another runtime than the old app's (see [accept-additional-license-obligations](#opt-in-components)).
 
 ## Examples
 

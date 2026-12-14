@@ -7,6 +7,6 @@ name "Shipped Libraries Probe"
 kind windowed
 identifier "com.setdef.fledge.ShippedLibrariesProbe"
 installers dmg
-macos {
-    carried-libraries "libgreet.1.dylib" "libpunct.1.dylib"
+accept-additional-license-obligations {
+    libraries "libgreet.1.dylib" "libpunct.1.dylib"
 }

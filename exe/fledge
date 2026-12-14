@@ -56,7 +56,7 @@
 #     notifications, and, when fledge.kdl asks for them, a .deb for
 #     Debian and Ubuntu and an MSIX package for Windows, which the
 #     Microsoft Store takes and signs itself. A project that opts in
-#     with accept-additional-license-obligations #true gets an
+#     with accept-additional-license-obligations { opt-in-components } gets an
 #     AppImage for Linux too.
 #
 #     An app Fledge built already holds a runtime and its gems, each
@@ -131,7 +131,7 @@
 #                        PATH's project may have no Gemfile, gems.rb,
 #                        or gemspec, nor a file where APP keeps one
 #                        Bundler needs, and its fledge.kdl no program
-#                        nodes, system-libraries, carried-libraries,
+#                        nodes, system-libraries, libraries,
 #                        visual-c-runtime,
 #                        ios, or android, which change the runtime or
 #                        the gems. An APP
@@ -370,16 +370,7 @@
 #                          updaters compare: one to three whole numbers
 #                          between periods, quoted, such as "42"
 #                          (default: the version's first three
-#                          numbers). It may also hold
-#                          carried-libraries, the libraries from this
-#                          computer the app ships, by the names
-#                          compiled files give them, such as
-#                          "libSDL3.0.dylib": the build copies each
-#                          into lib/shipped and points the files that
-#                          need it there, and fails on one a shipped
-#                          library needs and the list leaves out, and
-#                          on one that none needs. You distribute
-#                          them. Other builds ignore it.
+#                          numbers). Other builds ignore it.
 #                        windows: in braces, msix, the MSIX package's
 #                          identity: publisher=, a distinguished name
 #                          such as "CN=Example": Partner Center's
@@ -397,11 +388,9 @@
 #                          with publisher= and min-version=. The
 #                          package's version is the version's first
 #                          three numbers and a 0. And visual-c-runtime,
-#                          how the app comes by Microsoft's Visual C++
-#                          runtime when a gem's DLL needs it: local
-#                          copies it from this computer's System32 into
-#                          the app, which Microsoft limits to licensed
-#                          Visual Studio users; central ships none, for
+#                          central, how the app comes by Microsoft's
+#                          Visual C++ runtime when a gem's DLL needs
+#                          it: it ships none, for
 #                          computers that have the Visual C++
 #                          Redistributable, and the app started on one
 #                          without it names the Redistributable and
@@ -445,24 +434,40 @@
 #                          ship-ignored "public/assets" "lib/build.txt":
 #                          paths, not patterns. The build fails on one
 #                          ROOT does not have.
-#                        build-tools: #true to carry, in the app's tools
+#                        build-tools: #true to put, in the app's tools
 #                          folder, what fledge build --from needs that
 #                          a system lacks, so that an app with Fledge
 #                          in its Gemfile builds from itself where no
 #                          runtime is: on Windows the runtime's
 #                          launchers, rcedit, and NSIS, on Linux the
 #                          AppImage runtime, and on macOS nothing
-#                          (default: #false). An app built --from
-#                          carries them only if it sets build-tools too.
-#                        accept-additional-license-obligations: #true
-#                          to build on each platform's opt-in runtime,
-#                          which holds components under licenses that
-#                          ask more of you than keeping notices, such
-#                          as the LGPL; the build names them. Linux and
-#                          Windows have one, and a platform that has
-#                          none builds on its default runtime and says
-#                          so. Only #true is taken: a project that has
-#                          not opted in leaves the node out.
+#                          (default: #false). NSIS is there only when
+#                          the project also chooses opt-in-components.
+#                          An app built --from has them only if it
+#                          sets build-tools too.
+#                        accept-additional-license-obligations: in
+#                          braces, every choice that adds to what you
+#                          owe, each chosen by writing it, and none
+#                          implied by another:
+#                          opt-in-components builds on each platform's
+#                          opt-in runtime, which holds components under
+#                          licenses that ask more of you than keeping
+#                          notices, such as the LGPL, and the AppImages
+#                          that come only with it; a platform with no
+#                          opt-in runtime builds on its default one and
+#                          says so. libraries lists the macOS libraries
+#                          the build copies from this computer into the
+#                          app, by the names compiled files give them,
+#                          such as "libSDL3.0.dylib": it copies each
+#                          into lib/shipped, points the files that need
+#                          it there, and fails on one a shipped library
+#                          needs and the list leaves out, and on one
+#                          that none needs. visual-c-runtime copies
+#                          Microsoft's Visual C++ DLLs from this
+#                          computer into a Windows app. You distribute
+#                          what you choose. A node with no choice is
+#                          refused, and so are the older forms of a
+#                          choice, with the lines to write instead.
 #     DIR/NAME-PLATFORM/ The built app, ready to run where it lands.
 #                        PLATFORM is this computer's: arm64-darwin,
 #                        x86_64-linux, aarch64-linux, x64-mingw-ucrt,

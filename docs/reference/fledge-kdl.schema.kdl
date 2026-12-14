@@ -240,7 +240,7 @@ document {
             }
         }
     }
-    node macos description="What a build for macOS writes in place of what it derives, and the libraries the app ships" {
+    node macos description="What a build for macOS writes in place of what it derives" {
         max 1
         tag { pattern "(?!)"; }
         children {
@@ -253,14 +253,6 @@ document {
                     type string
                     tag { pattern "(?!)"; }
                     pattern #"^[0-9]+(\.[0-9]+){0,2}$"#
-                }
-            }
-            node carried-libraries description="The libraries from the building computer that the app ships" {
-                tag { pattern "(?!)"; }
-                value {
-                    type string
-                    tag { pattern "(?!)"; }
-                    pattern #"^[A-Za-z0-9_+-][A-Za-z0-9._+-]*\.dylib$"#
                 }
             }
         }
@@ -310,7 +302,7 @@ document {
         max 1
         tag { pattern "(?!)"; }
         children {
-            node visual-c-runtime description="local, copied from this computer, or central, the Visual C++ Redistributable" {
+            node visual-c-runtime description="central, the Visual C++ Redistributable the computer or the setup program provides" {
                 max 1
                 tag { pattern "(?!)"; }
                 value {
@@ -318,7 +310,7 @@ document {
                     max 1
                     type string
                     tag { pattern "(?!)"; }
-                    enum local central
+                    enum central
                 }
             }
             node msix description="The package identity an msix installer needs" {
@@ -437,15 +429,26 @@ document {
             tag { pattern "(?!)"; }
         }
     }
-    node accept-additional-license-obligations description="#true opts the whole project in to the licenses of its platforms' opt-in runtimes" {
+    node accept-additional-license-obligations description="Every choice that adds to what the developer owes, each chosen by writing it" {
         max 1
         tag { pattern "(?!)"; }
-        value {
-            min 1
-            max 1
-            type boolean
-            tag { pattern "(?!)"; }
-            enum #true
+        children {
+            node opt-in-components description="The opt-in runtime on every platform that has one, and what Fledge adds only with it" {
+                max 1
+                tag { pattern "(?!)"; }
+            }
+            node libraries description="The macOS libraries a build copies from this computer into the app" {
+                tag { pattern "(?!)"; }
+                value {
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9_+-][A-Za-z0-9._+-]*\.dylib$"#
+                }
+            }
+            node visual-c-runtime description="Microsoft's Visual C++ DLLs, copied from this computer into the app" {
+                max 1
+                tag { pattern "(?!)"; }
+            }
         }
     }
 }

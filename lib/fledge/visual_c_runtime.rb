@@ -5,9 +5,10 @@ require_relative "entry"
 require_relative "linkage"
 
 module Fledge
-  # The DLLs of Microsoft's Visual C++ runtime a Windows app carries when
-  # its project asks for <tt>windows { visual-c-runtime local }</tt>
-  # (Config::Windows), copied from the building computer.
+  # The DLLs of Microsoft's Visual C++ runtime a Windows app ships when
+  # its project asks for <tt>accept-additional-license-obligations
+  # { visual-c-runtime }</tt> (Config::VisualCRuntime), copied from the
+  # building computer.
   #
   # A gem's DLL built with Visual Studio needs the runtime, which Windows
   # does not include. Microsoft calls copying it into the app's folder
@@ -57,11 +58,11 @@ module Fledge
       gather(names)
     end
 
-    # Why the app cannot carry the runtime, one sentence for each DLL the
+    # Why the app cannot ship the runtime, one sentence for each DLL the
     # folder lacks, or none.
     def problems
       @missing.map do |name|
-        "#{name}, of Microsoft's Visual C++ runtime, which windows { visual-c-runtime local } copies into the app from " \
+        "#{name}, of Microsoft's Visual C++ runtime, which accept-additional-license-obligations { visual-c-runtime } copies into the app from " \
           "#{@folder}, is not there. Install Microsoft's Visual C++ Redistributable on this computer, which puts it there."
       end
     end

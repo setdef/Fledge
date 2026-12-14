@@ -67,7 +67,7 @@ What each desktop gets:
 | - | - | - |
 | macOS | `Cool App.app`, a bundle whose `Info.plist` holds the name, identifier, version, copyright, and icon, signed ad hoc unless you [sign it](signing.md) | `Cool App-arm64-darwin.dmg`, a disk image of the bundle beside a link to Applications |
 | Windows | `Cool App.exe`, a Windows GUI program, so no console window opens with it, carrying the icon, version, publisher, copyright, and description as its file properties | `Cool App-x64-mingw-ucrt-setup.exe`, a setup program that installs for the person who runs it, with no administrator, adds a Start menu shortcut, offers a desktop shortcut, and registers an uninstaller in Settings |
-| Linux | the program, with `com.example.CoolApp.desktop` and its icons beside it, in the folder | none, or with [`accept-additional-license-obligations #true`](../reference/fledge-kdl.md#accept-additional-license-obligations), `Cool App-x86_64-linux.AppImage`, one file that runs the app on a computer with FUSE 3 (see [Run the AppImage without FUSE](#run-the-appimage-without-fuse)) |
+| Linux | the program, with `com.example.CoolApp.desktop` and its icons beside it, in the folder | none, or with [`opt-in-components`](../reference/fledge-kdl.md#opt-in-components), `Cool App-x86_64-linux.AppImage`, one file that runs the app on a computer with FUSE 3 (see [Run the AppImage without FUSE](#run-the-appimage-without-fuse)) |
 
 To run the app from a terminal while you work on it, run its launcher there, and your program's output appears in the terminal. On a Mac the launcher is inside the bundle:
 
@@ -121,7 +121,7 @@ Each start unpacks the whole app again. For people whose computers lack FUSE 3, 
 
 ## Choose the installers
 
-A windowed app gets `dmg` and `nsis` unless `fledge.kdl` says otherwise, and `appimage` too when its project opts in with `accept-additional-license-obligations #true`. Each build makes only those for its system, so one list serves every platform:
+A windowed app gets `dmg` and `nsis` unless `fledge.kdl` says otherwise, and `appimage` too when its project opts in with `opt-in-components` in [`accept-additional-license-obligations`](../reference/fledge-kdl.md#opt-in-components). Each build makes only those for its system, so one list serves every platform:
 
 <!-- SPDX-SnippetBegin -->
 <!--

@@ -49,7 +49,7 @@ require_relative "parity/windowed"
 # Run it as rake parity, after rake runtime or with FLEDGE_RUNTIME_DIR set.
 # On a platform that has an opt-in runtime (ADR 111), rake
 # "parity[PLATFORM,optin]" runs every check again on apps built on that
-# runtime: each app's project says accept-additional-license-obligations #true,
+# runtime: each app's project says accept-additional-license-obligations { opt-in-components },
 # and the reference is the Ruby the opt-in runtime came from, which is
 # Outfit's opt-in ruby. A platform's opt-in runtime has its own Ruby, so a
 # difference on one runtime says nothing of the other.
@@ -222,7 +222,7 @@ class Parity
 
   # What fledge.kdl says to build an app on its platform's opt-in runtime
   # (ADR 111), where the platform has one.
-  OPT_IN = "accept-additional-license-obligations #true"
+  OPT_IN = "accept-additional-license-obligations { opt-in-components }"
 
   attr_reader :platform
 

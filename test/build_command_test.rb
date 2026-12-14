@@ -55,7 +55,7 @@ class BuildCommandTest < Minitest::Test
   def test_a_project_that_opts_in_builds_on_the_opt_in_runtime_and_is_told_what_it_holds
     %w[x86_64-linux aarch64-linux].each do |name|
       opt_in_runtime(Fledge::Platform.find(name), "zlib" => "Zlib", "libfuse, which mounts" => "LGPL-2.1-only", "libxcrypt, which backs" => "LGPL-2.1-or-later")
-      File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
+      File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations { opt-in-components }\n")
 
       out, err, status = build("hello", host: Gem::Platform.new(name))
 
@@ -78,7 +78,7 @@ class BuildCommandTest < Minitest::Test
       bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
       FileUtils.cp(FakeRuntime.write(dir, platform, extra: bills), File.join(@runtimes, Fledge::Runtimes.file_name(platform, opt_in: true)))
     end
-    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
+    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("hello")
 
@@ -101,7 +101,7 @@ class BuildCommandTest < Minitest::Test
   # A release may lack a platform's opt-in runtime, and a build never falls
   # back to the default one for a platform that has one.
   def test_a_platform_the_release_has_no_opt_in_runtime_for_fails_and_writes_nothing
-    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
+    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") })
 
@@ -116,12 +116,12 @@ class BuildCommandTest < Minitest::Test
   # on its default runtime, and says so, for a build and for a build from an
   # app.
   def test_a_platform_with_no_opt_in_runtime_builds_a_project_that_opts_in_on_the_default_runtime_and_says_so
-    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations #true\n")
+    File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"))
 
     assert_equal [0, "dist/Hello-arm64-darwin.tar.gz\n"], [status, out]
-    assert_equal "Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations\n", err
+    assert_equal "Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations { opt-in-components }\n", err
     refute_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
   end
 
@@ -392,7 +392,7 @@ class BuildCommandTest < Minitest::Test
     linux = Fledge::Platform.find("x86_64-linux")
     opt_in_runtime(linux, { "libfuse, which mounts" => "LGPL-2.1-only" }, [Fledge::Entry.file("tools/appimage-runtime", "\x7FELF", mode: 0o755)])
     File.write(File.join(@app, "fledge.kdl"),
-      "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\naccept-additional-license-obligations #true\n")
+      "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\naccept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("hello")
 
@@ -415,7 +415,7 @@ class BuildCommandTest < Minitest::Test
     assert_equal [
       "fledge build: #{File.join(File.realpath(@app), 'fledge.kdl')}: installers has appimage, which only a build on the opt-in runtime writes, " \
         "since AppImage's runtime links libfuse, which is under the LGPL-2.1.",
-      "fledge build: To build on the opt-in runtime, write accept-additional-license-obligations #true at the top level of fledge.kdl. " \
+      "fledge build: To build on the opt-in runtime, write accept-additional-license-obligations { opt-in-components } at the top level of fledge.kdl. " \
         "Otherwise, take appimage out of installers.",
 ], err.lines(chomp: true)
     refute_path_exists File.join(@dir, "dist")

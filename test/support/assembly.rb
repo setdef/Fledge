@@ -19,7 +19,7 @@ module AssemblyHelpers
       root = FakeApp.write(dir, "window")
       File.write(File.join(root, "fledge.kdl"),
         "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\nicon art\n#{"installers #{installers}\n" if installers}" \
-          "#{"accept-additional-license-obligations #true\n" if opt_in}")
+          "#{"accept-additional-license-obligations { opt-in-components }\n" if opt_in}")
       FakeRuntime.icons(root, "art")
       root
     end

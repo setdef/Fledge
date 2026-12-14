@@ -28,7 +28,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
   def test_a_computer_whose_glibc_is_older_than_the_runtimes_floor_is_told_what_to_do
     assert_equal "the runtime's Ruby, which compiles the app's gems and writes their executables, needs glibc 2.39 or newer, and this computer has glibc 2.36. " \
       "Build on a newer Linux, such as AlmaLinux 10, or opt in to the licenses of aarch64-linux's opt-in runtime, which needs glibc 2.28, with " \
-      "accept-additional-license-obligations #true in fledge.kdl.", refusal("aarch64-linux", "2.36")
+      "accept-additional-license-obligations { opt-in-components } in fledge.kdl.", refusal("aarch64-linux", "2.36")
     assert_match(/has glibc 2\.17\. Build on a newer Linux, such as AlmaLinux 8\.\z/, refusal("x86_64-linux", "2.17"))
   end
 

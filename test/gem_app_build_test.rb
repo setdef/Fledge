@@ -151,18 +151,18 @@ class GemAppBuildTest < Minitest::Test
     assert_equal 1, status
     assert_includes err, "sdlish 1.0.0 (arm64-darwin)'s lib/sdlish.bundle needs #{library}, which neither darwin, nor Fledge's runtime, " \
       "nor the gem itself provides, so the app could not load it on another computer. Build the gem so that it carries " \
-      "the library, or links it statically, or, if you may distribute it, list it in fledge.kdl as macos { " \
-      "carried-libraries \"libffi.dylib\" } to have the app ship it from this computer.\n"
+      "the library, or links it statically, or, if you may distribute it, list it in fledge.kdl as accept-additional-license-obligations { " \
+      "libraries \"libffi.dylib\" } to have the app ship it from this computer.\n"
 
-    File.write(File.join(root, "fledge.kdl"), "macos {\n    carried-libraries \"libffi.dylib\" \"libunused.dylib\"\n}\n")
+    File.write(File.join(root, "fledge.kdl"), "accept-additional-license-obligations {\n    libraries \"libffi.dylib\" \"libunused.dylib\"\n}\n")
     out, err, status = build(root, host: "arm64-darwin-23")
     assert_equal [1, ""], [status, out]
     assert_equal [
       "fledge build: MyApp can't ship for arm64-darwin:",
-      "fledge build:   #{bundle} needs #{library}, which fledge.kdl's macos carried-libraries has the app ship, but none of the run " \
+      "fledge build:   #{bundle} needs #{library}, which fledge.kdl's accept-additional-license-obligations libraries has the app ship, but none of the run " \
         "paths dyld would search for it on this computer (it has none) leads to a file, so there is nothing to copy. Install it, or " \
         "build the gem so that it names the library where it is.",
-      "fledge build:   fledge.kdl's macos carried-libraries lists libunused.dylib, which none of the gems' compiled files, nor the " \
+      "fledge build:   fledge.kdl's accept-additional-license-obligations libraries lists libunused.dylib, which none of the gems' compiled files, nor the " \
         "libraries the app ships, needs. Remove it.",
     ], err.lines.map(&:chomp).grep_v(/\ADownloading /)
     assert_empty Dir.glob(File.join(@dir, "dist", "*"))

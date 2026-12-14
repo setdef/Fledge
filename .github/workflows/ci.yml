@@ -900,7 +900,7 @@ jobs:
         run: |
           project="$RUNNER_TEMP/hello"
           cp -R test/fixtures/hello "$project"
-          printf '\naccept-additional-license-obligations #true\n' >> "$project/fledge.kdl"
+          printf '\naccept-additional-license-obligations { opt-in-components }\n' >> "$project/fledge.kdl"
           sources=notices/outfit/sources/libxcrypt
           bundle exec ruby -I lib exe/fledge build -o "$RUNNER_TEMP/crypt" "$project"
           tar -xzf "$RUNNER_TEMP/crypt/Hello-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"

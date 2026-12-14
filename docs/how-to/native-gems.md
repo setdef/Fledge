@@ -48,7 +48,7 @@ In a desktop app, for every compiled file of every gem that is in the format its
 
 On Linux, a file left with none lists `$ORIGIN`, its own folder. On macOS, fledge deletes the entries with `install_name_tool` and signs the file ad hoc again, as Apple Silicon runs only signed code. Each part of a universal file keeps only its own run paths that are relative to the file, whichever run paths the other parts list. fledge tells a file's format by its first bytes, so a file that only begins like a Mach-O file, such as a Java class file, ships as it is. A file with nothing to take out ships byte for byte as its gem has it, and so does a file for another system, such as a macOS file in a gem that a Linux app carries. A Windows app's files have no run paths to take out. The compiled files of your project that no gem's folder holds ship as you have them, and so does the `.gem` file in the app's `cache` folder.
 
-On macOS, fledge looks for the libraries you list in `carried-libraries` on your computer with the run paths the gems' files came with, so a library in a folder that only an absolute run path leads to is found. Every step after that search uses the files as they ship: the check that each library a file needs is where the app loads it, and the files written into the app. A gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. Build the gem so that its files reach the library through a run path relative to the file, such as `@loader_path/../vendor`.
+On macOS, fledge looks for the libraries you list in `libraries` of `accept-additional-license-obligations` on your computer with the run paths the gems' files came with, so a library in a folder that only an absolute run path leads to is found. Every step after that search uses the files as they ship: the check that each library a file needs is where the app loads it, and the files written into the app. A gem whose library only a run path that goes could reach is refused, and the message says which run path was taken out. Build the gem so that its files reach the library through a run path relative to the file, such as `@loader_path/../vendor`.
 
 ## Linux: the glibc an app needs
 
@@ -138,7 +138,7 @@ Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACO
 
 ## macOS: libraries from this computer
 
-A gem compiled on your Mac may link a library you installed, such as one from Homebrew. fledge refuses it until you list the library, and then the app contains a copy:
+A gem compiled on your Mac may link a library you installed, such as one from Homebrew. fledge refuses it until you accept shipping the library, and then the app contains a copy:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -146,13 +146,13 @@ A gem compiled on your Mac may link a library you installed, such as one from Ho
   SPDX-License-Identifier: MIT-0
 -->
 ```kdl
-macos {
-    carried-libraries "libSDL3.0.dylib"
+accept-additional-license-obligations {
+    libraries "libSDL3.0.dylib"
 }
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge copies each listed library into the app's `lib/shipped`, and points every file that loads it at the copy. When a shipped library loads another one, fledge names it, and you list it too.
+fledge copies each listed library into the app's `lib/shipped`, and points every file that loads it at the copy. When a shipped library loads another one, fledge names it, and you list it too. A Windows DLL or a Linux shared library is refused there, since `libraries` takes macOS's alone.
 
 > [!WARNING]
 > You distribute each shipped library with your app, so you need the right to distribute it. Read its license first.
@@ -179,7 +179,7 @@ fledge refuses a gem that it compiled when the gem's build links those DLLs anyw
 
 ## Windows: Microsoft's Visual C++ runtime
 
-A gem's DLL built with Microsoft's compiler may need the Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`), which Windows does not include. fledge refuses such a gem until `fledge.kdl` says how the app comes by the runtime:
+A gem's DLL built with Microsoft's compiler may need the Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`), which Windows does not include. fledge refuses such a gem until `fledge.kdl` says how the app comes by the runtime. To have the setup program download it:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -193,8 +193,23 @@ windows {
 ```
 <!-- SPDX-SnippetEnd -->
 
-- `central` ships none. The app checks for each DLL at start, and when one is missing, names it and says where to download Microsoft's Visual C++ Redistributable. The setup program installs the Redistributable when it is missing.
-- `local` copies the DLLs from your computer's System32 into the app. Microsoft allows that only to licensed Visual Studio users.
+`central` ships none. The app checks for each DLL at start, and when one is missing, names it and says where to download Microsoft's Visual C++ Redistributable. The setup program installs the Redistributable when it is missing.
+
+To copy the DLLs from your computer's System32 into the app instead, accept it. Microsoft allows that only to licensed Visual Studio users:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+accept-additional-license-obligations {
+    visual-c-runtime
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+Writing both is refused.
 
 A gem built so that it links the runtime statically (`/MT`) needs neither.
 

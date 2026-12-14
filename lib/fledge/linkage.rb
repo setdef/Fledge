@@ -25,7 +25,7 @@ module Fledge
   # also what the project lists as its gems' to load from the
   # distribution (Config::Linux), which a desktop library's
   # wrapper needs; on macOS also what the project has the app ship from
-  # the developer's computer (Config::Macos), which
+  # the developer's computer (Config::Libraries), which
   # Fledge::ShippedLibraries copies in and judges. On macOS a
   # library the gem carries must also be where its name leads: a file that
   # names <tt>@rpath/libfoo.dylib</tt> or
@@ -155,7 +155,7 @@ module Fledge
     #                    #visual_c_libraries names it.
     # [shipped] On macOS, the file names of the libraries the project
     #           has the app ship from this computer
-    #           (Config::Macos#shipped_libraries): a need of one, by any
+    #           (Config::Libraries): a need of one, by any
     #           path, is no gem's problem, since Fledge::ShippedLibraries
     #           copies it in and makes the file load the copy.
     def initialize(os:, cpu: nil, provided: [], system: [], readers: Binary::Readers.local(os), visual_c_runtime: nil, shipped: [])
@@ -392,7 +392,7 @@ module Fledge
     # How the file would fail to load +library+, which nothing provides:
     # the name of the method that words the refusal and the library, or
     # +nil+ when the project listed it as the Linux distribution's
-    # (Config::Linux), as one the macOS app ships (Config::Macos), or
+    # (Config::Linux), as one the macOS app ships (Config::Libraries), or
     # as a library of the Visual C++ runtime whose way into the app the
     # project chose, which #visual_c_libraries then names.
     private def unprovided(library, compiled)
@@ -434,8 +434,8 @@ module Fledge
         "#{problem}, or, when every computer the app goes to has #{them} from its Linux distribution, list " \
           "#{them} in fledge.kdl as linux { system-libraries #{libraries.map(&:inspect).join(' ')} }."
       when :macho
-        "#{problem}, or, if you may distribute #{them}, list #{them} in fledge.kdl as macos " \
-          "{ carried-libraries #{libraries.map { |library| File.basename(library).inspect }.join(' ')} } to have the app ship " \
+        "#{problem}, or, if you may distribute #{them}, list #{them} in fledge.kdl as " \
+          "#{Config::AdditionalLicenseObligations.block("libraries #{libraries.map { |library| File.basename(library).inspect }.join(' ')}")} to have the app ship " \
           "#{them} from this computer."
       else "#{problem}."
       end
@@ -465,8 +465,8 @@ module Fledge
     # come by them.
     private def refuse_visual_c(label, path, libraries)
       "#{label}'s #{path} needs #{list(libraries)}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
-        "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Write windows " \
-        "{ visual-c-runtime local } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
+        "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Write " \
+        "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
         "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
         "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
     end

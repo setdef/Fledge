@@ -35,12 +35,12 @@ class MobileBuildTest < Minitest::Test
   # ADR 111: a phone has no opt-in runtime, so a project that opts in builds
   # a phone's project on the phone's one runtime, and says so.
   def test_a_phone_project_that_opts_in_is_built_on_the_phones_only_runtime_and_says_so
-    script_app("accept-additional-license-obligations #true\nidentifier \"com.example.Hello\"\n")
+    script_app("accept-additional-license-obligations { opt-in-components }\nidentifier \"com.example.Hello\"\n")
 
     out, err, status = build("android", "hello")
 
     assert_equal [0, "dist/Hello-android\n"], [status, out]
-    assert_equal "Building on android's default runtime, since android has no opt-in runtime and this project opts in with accept-additional-license-obligations\n", err
+    assert_equal "Building on android's default runtime, since android has no opt-in runtime and this project opts in with accept-additional-license-obligations { opt-in-components }\n", err
   end
 
   def test_an_android_project_holds_the_runtime_the_app_and_its_identity

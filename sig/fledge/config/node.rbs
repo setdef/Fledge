@@ -36,6 +36,8 @@ module Fledge
 
       def flag: (String example) -> bool
 
+      def bare: (String example) -> true
+
       def block: (String example) -> Config::Nodes
 
       def text_property: (String key, String example) -> String?

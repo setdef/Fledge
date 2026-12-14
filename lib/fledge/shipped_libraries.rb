@@ -8,8 +8,8 @@ require_relative "run_paths"
 
 module Fledge
   # The libraries from the developer's computer that a macOS app ships,
-  # when its project lists them in <tt>macos { carried-libraries }</tt>
-  # (Config::Macos).
+  # when its project lists them in <tt>accept-additional-license-obligations { libraries }</tt>
+  # (Config::Libraries).
   #
   # A gem's compiled file may link a library the developer installed with
   # a package manager, such as Homebrew's SDL for gosu, which no Mac has
@@ -66,7 +66,7 @@ module Fledge
 
     # Plans what the app ships.
     #
-    # [names] The file names the project lists (Config::Macos#shipped_libraries).
+    # [names] The file names the project lists (Config::Libraries).
     # [files] The gems' files as the app holds them, by path in the app's
     #         folder (a console app's, or a bundle's
     #         <tt>Contents/Resources</tt>), and their bytes.
@@ -104,7 +104,7 @@ module Fledge
       unlisted = @unlisted.map do |holder, source, need, found|
         where = found ? ", which is #{found} on this computer and" : ", which this computer does not have where dyld would look, and"
         "#{holder}, which the app ships from #{source}, needs #{need}#{where} which neither macOS nor Fledge's runtime provides. " \
-          "If you may distribute it too, list it in fledge.kdl as macos { carried-libraries #{all_names.map(&:inspect).join(' ')} }."
+          "If you may distribute it too, list it in fledge.kdl as #{Config::AdditionalLicenseObligations.block("libraries #{all_names.map(&:inspect).join(' ')}")}."
       end
       [*@problems, *unlisted, *unused]
     end
@@ -223,14 +223,14 @@ module Fledge
       else
         "this computer has no file there"
       end
-      @problems << "#{needer} needs #{need}, which fledge.kdl's macos carried-libraries has the app ship, but #{where}, so there is " \
+      @problems << "#{needer} needs #{need}, which fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} libraries has the app ship, but #{where}, so there is " \
         "nothing to copy. Install it, or build the gem so that it names the library where it is."
     end
 
     # One sentence for each listed library nothing needs.
     private def unused
       (@names - @seen).map do |name|
-        "fledge.kdl's macos carried-libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
+        "fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} libraries lists #{name}, which none of the gems' compiled files, nor the libraries the app " \
           "ships, needs. Remove it."
       end
     end

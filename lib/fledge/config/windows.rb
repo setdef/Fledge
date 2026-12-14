@@ -28,9 +28,12 @@ module Fledge
     # Visual Studio users distribute, a right Fledge cannot check that a
     # developer holds. So Fledge ships it only when the developer says
     # how, in Microsoft's own words for the two ways
-    # (Fledge::Linkage::VISUAL_C_RUNTIME): +local+, copied from the
-    # building computer into the app, and +central+, the Visual C++
-    # Redistributable installed on each computer the app goes to.
+    # (Fledge::Linkage::VISUAL_C_RUNTIME): +central+, the Visual C++
+    # Redistributable installed on each computer the app goes to, which
+    # ships none of it and is written here; and +local+, copied from the
+    # building computer into the app, which is a choice that adds to what
+    # the developer owes and is written in
+    # +accept-additional-license-obligations+ (Config::VisualCRuntime).
     #
     # An app whose Ruby draws with a framework Microsoft ships as a
     # framework package, such as the Windows App Runtime that WinUI 3
@@ -46,8 +49,8 @@ module Fledge
     # the framework only if the computer already has it, and its Ruby
     # decides what to do without it.
     #
-    # This class reads the node's braces: its +visual-c-runtime+, one of
-    # VISUAL_C_RUNTIME, and its +msix+ node, with its <tt>name=</tt>,
+    # This class reads the node's braces: its +visual-c-runtime+, which is
+    # +central+, and its +msix+ node, with its <tt>name=</tt>,
     # three to fifty letters, digits, periods, and hyphens, its
     # <tt>publisher=</tt>, its <tt>allow-unsigned=</tt>, which is
     # <tt>#true</tt> unless the package is signed after the build or by
@@ -65,7 +68,7 @@ module Fledge
     #++
     #   # fledge.kdl:
     #   #   windows {
-    #   #       visual-c-runtime local
+    #   #       visual-c-runtime central
     #   #       msix name="12345Example.CoolApp" publisher="CN=1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D" {
     #   #           dependency "Microsoft.WindowsAppRuntime.2" \
     #   #               publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" \
@@ -74,7 +77,7 @@ module Fledge
     #   #   }
     #   Fledge::Config.load("path/to/project").windows.msix_name # => "12345Example.CoolApp"
     #   Fledge::Config.load("path/to/project").windows.msix_dependencies.first.min_version # => "2.7.0.0"
-    #   Fledge::Config.load("path/to/project").windows.visual_c_runtime # => "local"
+    #   Fledge::Config.load("path/to/project").windows.visual_c_runtime # => "central"
     #--
     # SPDX-SnippetEnd
     #++
@@ -103,9 +106,10 @@ module Fledge
 
       ##
       # :attr_reader: visual_c_runtime
-      # How the app comes by Microsoft's Visual C++ runtime when a gem's
-      # DLL needs it, one of VISUAL_C_RUNTIME, or +nil+ for not at all, so
-      # that fledge build refuses such a gem.
+      # +"central"+ when the app leaves Microsoft's Visual C++ runtime to
+      # the computer or the setup program, or +nil+ for not at all, so
+      # that fledge build refuses a gem whose DLL needs it. Shipping the
+      # DLLs from this computer is Config::VisualCRuntime's.
 
       # The nodes the node's braces may hold.
       NODES = %w[visual-c-runtime msix].freeze
@@ -139,14 +143,12 @@ module Fledge
         VERSION = /\A(?<part>0|[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])(?:\.\g<part>){3}\z/
       end
 
-      # The ways an app may come by the Visual C++ runtime, as Microsoft's
-      # "Deployment in Visual C++" names them: +local+, "library files
-      # are installed in your application folder together with the
-      # executable file", copied from this computer; and +central+,
+      # The way a +windows+ node may give for the Visual C++ runtime, as
+      # Microsoft's "Deployment in Visual C++" names it: +central+,
       # "library DLL files are installed in the Windows\System32
       # directory" by the Visual C++ Redistributable, which each computer
       # the app goes to has.
-      VISUAL_C_RUNTIME = %w[local central].freeze
+      VISUAL_C_RUNTIME = %w[central].freeze
 
       # A package's name, as the package manifest's schema allows one
       # (ST_PackageName): three to fifty letters, digits, periods, and
@@ -283,8 +285,8 @@ module Fledge
         value = node&.text("visual-c-runtime central")
         return value if value.nil? || VISUAL_C_RUNTIME.include?(value)
 
-        node&.refuse("must be local, to copy Microsoft's Visual C++ runtime from this computer into " \
-          "the app, or central, for computers that have the Visual C++ Redistributable, not #{value.inspect}")
+        node&.refuse("must be central, for computers that have the Visual C++ Redistributable, not #{value.inspect}; " \
+          "to copy Microsoft's DLLs from this computer into the app, write #{AdditionalLicenseObligations::BLOCK_VISUAL_C}")
       end
     end
   end

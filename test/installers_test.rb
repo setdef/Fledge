@@ -25,7 +25,7 @@ class InstallersTest < Minitest::Test
 
   def test_a_windowed_app_that_opts_in_gets_an_appimage_too
     Dir.mktmpdir do |dir|
-      opted = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\naccept-additional-license-obligations #true\n")
+      opted = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\naccept-additional-license-obligations { opt-in-components }\n")
 
       assert_equal [["dmg"], ["appimage"], ["nsis"]], [MACOS, LINUX, WINDOWS].map { |platform| Fledge::Installers.formats(opted, platform) }
     end
@@ -39,7 +39,7 @@ class InstallersTest < Minitest::Test
 
       assert_equal "#{File.join(listed.root, 'fledge.kdl')}: installers has appimage, which only a build on the opt-in runtime writes, " \
         "since AppImage's runtime links libfuse, which is under the LGPL-2.1.\n" \
-        "To build on the opt-in runtime, write accept-additional-license-obligations #true at the top level of fledge.kdl. " \
+        "To build on the opt-in runtime, write accept-additional-license-obligations { opt-in-components } at the top level of fledge.kdl. " \
         "Otherwise, take appimage out of installers.", error.message
     end
   end
@@ -53,7 +53,7 @@ class InstallersTest < Minitest::Test
       [MACOS, WINDOWS].each { |platform| assert_nil Fledge::Installers.check(listed, platform) }
     end
     Dir.mktmpdir do |dir|
-      opted = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers appimage\naccept-additional-license-obligations #true\n")
+      opted = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers appimage\naccept-additional-license-obligations { opt-in-components }\n")
       assert_nil Fledge::Installers.check(opted, LINUX)
     end
     Dir.mktmpdir do |dir|
@@ -129,7 +129,7 @@ class InstallersTest < Minitest::Test
   # Outfit rules opt-in only, so a build on a default runtime compresses
   # with bzip2, and a build on an opt-in runtime with LZMA.
   def test_a_setup_program_is_compressed_with_lzma_only_on_an_opt_in_runtime
-    [["", "SetCompressor /SOLID bzip2"], ["accept-additional-license-obligations #true\n", "SetCompressor /SOLID lzma"]].each do |opt_in, line|
+    [["", "SetCompressor /SOLID bzip2"], ["accept-additional-license-obligations { opt-in-components }\n", "SetCompressor /SOLID lzma"]].each do |opt_in, line|
       Dir.mktmpdir do |dir|
         windowed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\n#{opt_in}")
         folder = File.join(dir, "out")

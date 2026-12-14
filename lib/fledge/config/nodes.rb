@@ -96,6 +96,12 @@ module Fledge
         one(name)&.flag(example)
       end
 
+      # +true+ when there is a node named +name+ that is written alone
+      # (Config::Node#bare), or +nil+ when there is no such node.
+      def bare(name, example)
+        one(name)&.bare(example)
+      end
+
       private def unknown_message(names, owner)
         return "is not a node Fledge knows. It knows #{Node.sentence(names)}." unless owner
         return "has no place here; #{owner} takes no nodes in braces" if names.empty?

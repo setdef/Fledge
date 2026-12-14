@@ -5,8 +5,7 @@ require_relative "../error"
 module Fledge
   class Config
     # What a project's <tt>fledge.kdl</tt> says in its +macos+ node: the
-    # build number of its macOS app, and the libraries from the
-    # developer's computer that the app carries.
+    # build number of its macOS app.
     #
     # A macOS app has two versions in its <tt>Info.plist</tt>:
     # +CFBundleShortVersionString+, the one people see, and
@@ -16,18 +15,10 @@ module Fledge
     # so two builds of one version cannot differ; +build+ sets the second,
     # as Tauri's <tt>bundleVersion</tt> and Briefcase's +build+ do.
     #
-    # A gem's compiled file may link a library the developer installed
-    # with a package manager, such as Homebrew's SDL, which no Mac has
-    # from Apple. +carried-libraries+ names each library the app is to
-    # carry from this computer, by the file name the compiled files give
-    # it, as the +linux+ node's +system-libraries+ names the
-    # distribution's: the developer chooses every library the app
-    # distributes, and its license is the developer's to honor
-    # (Fledge::ShippedLibraries).
-    #
     # This class reads the node's braces: its +build+, one to three whole
-    # numbers between periods, Apple's rule for +CFBundleVersion+, and
-    # its +carried-libraries+, file names that end in <tt>.dylib</tt>.
+    # numbers between periods, Apple's rule for +CFBundleVersion+. The
+    # libraries a Mac app ships from the developer's computer are no
+    # longer written here (Config::Libraries).
     #
     # Use it through Fledge::Config#macos.
     #
@@ -41,30 +32,19 @@ module Fledge
     #   # fledge.kdl:
     #   #   macos {
     #   #       build "1.2.3"
-    #   #       carried-libraries "libSDL3.0.dylib"
     #   #   }
     #   Fledge::Config.load("path/to/project").macos.build             # => "1.2.3"
-    #   Fledge::Config.load("path/to/project").macos.shipped_libraries # => ["libSDL3.0.dylib"]
     #--
     # SPDX-SnippetEnd
     #++
-    class Macos < Data.define(:build, :shipped_libraries)
+    class Macos < Data.define(:build)
       ##
       # :attr_reader: build
       # The app's +CFBundleVersion+, or +nil+ for the one Fledge derives
       # from its version.
 
-      ##
-      # :attr_reader: shipped_libraries
-      # The file names of the libraries the app carries from this
-      # computer, or none.
-
       # The nodes the node's braces may hold.
-      NODES = %w[build carried-libraries].freeze
-
-      # A library's file name as a Mach-O file names it, less its folder:
-      # letters, digits, and <tt>. _ + -</tt>, ending in <tt>.dylib</tt>.
-      LIBRARY = /\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\.dylib\z/
+      NODES = %w[build].freeze
 
       # A +CFBundleVersion+: one to three whole numbers between periods,
       # as Apple's Information Property List reference requires.
@@ -84,11 +64,9 @@ module Fledge
       #   # fledge.kdl:
       #   #   macos {
       #   #       build "42"
-      #   #       carried-libraries "libSDL3.0.dylib"
       #   #   }
       #   node = Fledge::Config::Document.read("path/to/project/fledge.kdl").one("macos")
       #   Fledge::Config::Macos.from(node).build             # => "42"
-      #   Fledge::Config::Macos.from(node).shipped_libraries # => ["libSDL3.0.dylib"]
       #--
       # SPDX-SnippetEnd
       #++
@@ -96,9 +74,7 @@ module Fledge
         return nil if node.nil?
 
         nodes = node.only(children: NODES).block('macos { build "42" }')
-        new(build: build(nodes.one("build")),
-          shipped_libraries: nodes.matching("carried-libraries", LIBRARY, 'carried-libraries "libSDL3.0.dylib"',
-            "a library's name as compiled files give it, with no folder") || [])
+        new(build: build(nodes.one("build")))
       end
 
       # The build at +node+: a string of BUILD's form, or +nil+ when there

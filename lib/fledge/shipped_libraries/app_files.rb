@@ -6,7 +6,7 @@ require_relative "../error"
 module Fledge
   class ShippedLibraries
     # A desktop app's files with the libraries its project lists in
-    # <tt>macos { carried-libraries }</tt> (Config::Macos): the gems'
+    # <tt>accept-additional-license-obligations { libraries }</tt> (Config::Libraries): the gems'
     # files as Fledge::AppGems has them, as Fledge::Entry values, the
     # project's path gems' files among them, as a ShippedLibraries plan
     # over them changes them. The plan searches

@@ -82,7 +82,7 @@ module Fledge
     #            platform Fledge runs on, which is the one it builds for.
     # [system32] On Windows, the folder a Windows app copies Microsoft's
     #            Visual C++ runtime from when its project asks for
-    #            <tt>windows { visual-c-runtime local }</tt>
+    #            <tt>accept-additional-license-obligations { visual-c-runtime }</tt>
     #            (Fledge::VisualCRuntime.system32).
     # [project] The Fledge::ProjectFiles that says what of the project
     #           ships, its gems' folders with it.
@@ -469,7 +469,7 @@ module Fledge
     # launcher and the runtime's ruby.exe search for every DLL loaded
     # later.
     private def desktop_problems(packages, platform, runtime)
-      way = @app.config.windows&.visual_c_runtime if platform.windows?
+      way = @app.config.visual_c_runtime if platform.windows?
       readers(platform, runtime) do |readers|
         linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
           visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))

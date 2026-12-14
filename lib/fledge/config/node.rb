@@ -124,7 +124,7 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::Config::Node.sentence(%w[build carried-libraries]) # => "build and carried-libraries"
+      #   Fledge::Config::Node.sentence(%w[build msix]) # => "build and msix"
       #--
       # SPDX-SnippetEnd
       #++
@@ -201,6 +201,16 @@ module Fledge
         return value if value.is_a?(TrueClass) || value.is_a?(FalseClass)
 
         refuse("takes #true or #false, such as #{example}, not #{Node.shown(value)}")
+      end
+
+      # +true+, for a node that has no value, property, or child, such as
+      # a choice that is made by being written. Raises Fledge::Error,
+      # suggesting +example+, for anything else.
+      def bare(example)
+        only
+        return true if values.empty?
+
+        refuse("takes no value, such as #{example}")
       end
 
       # The node's children, for a node with no value, which holds its

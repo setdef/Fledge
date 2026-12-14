@@ -75,7 +75,7 @@ class ShippedLibrariesTest < Minitest::Test
     assert_equal [
       "libxml2.2.dylib, which the app ships from #{LIBXML2}, needs @loader_path/libraylib.600.dylib, which is " \
         "/opt/homebrew/opt/libxml2/lib/libraylib.600.dylib on this computer and which neither macOS nor Fledge's runtime provides. " \
-        "If you may distribute it too, list it in fledge.kdl as macos { carried-libraries \"libxml2.2.dylib\" \"libraylib.600.dylib\" }.",
+        "If you may distribute it too, list it in fledge.kdl as accept-additional-license-obligations { libraries \"libxml2.2.dylib\" \"libraylib.600.dylib\" }.",
     ], shipped(["libxml2.2.dylib"], files).problems
 
     both = shipped(["libxml2.2.dylib", "libraylib.600.dylib"], files)
@@ -87,13 +87,13 @@ class ShippedLibrariesTest < Minitest::Test
 
   def test_a_listed_library_this_computer_lacks_where_dyld_would_look_is_refused
     assert_equal [
-      "lib/xml/xml.bundle needs #{LIBXML2}, which fledge.kdl's macos carried-libraries has the app ship, but this computer has no " \
+      "lib/xml/xml.bundle needs #{LIBXML2}, which fledge.kdl's accept-additional-license-obligations libraries has the app ship, but this computer has no " \
         "file there, so there is nothing to copy. Install it, or build the gem so that it names the library where it is.",
     ], shipped(["libxml2.2.dylib"], { "lib/xml/xml.bundle" => gem_file }).problems
 
     rpath = shipped(["libffi.dylib"], { "lib/ffi/ffi_c.bundle" => Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib @rpath/libffi.dylib]) })
     assert_equal [
-      "lib/ffi/ffi_c.bundle needs @rpath/libffi.dylib, which fledge.kdl's macos carried-libraries has the app ship, but none of " \
+      "lib/ffi/ffi_c.bundle needs @rpath/libffi.dylib, which fledge.kdl's accept-additional-license-obligations libraries has the app ship, but none of " \
         "the run paths dyld would search for it on this computer (it has none) leads to a file, so there is nothing to copy. Install " \
         "it, or build the gem so that it names the library where it is.",
     ], rpath.problems
@@ -116,7 +116,7 @@ class ShippedLibrariesTest < Minitest::Test
   def test_a_listed_library_nothing_needs_is_refused
     place(LIBXML2, Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib]))
     assert_equal [
-      "fledge.kdl's macos carried-libraries lists libextra.dylib, which none of the gems' compiled files, nor the libraries the " \
+      "fledge.kdl's accept-additional-license-obligations libraries lists libextra.dylib, which none of the gems' compiled files, nor the libraries the " \
         "app ships, needs. Remove it.",
     ], shipped(["libxml2.2.dylib", "libextra.dylib"], { "lib/xml/xml.bundle" => gem_file }).problems
   end

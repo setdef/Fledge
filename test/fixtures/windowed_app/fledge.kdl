@@ -38,7 +38,7 @@ icon "icons/icon"
 installers dmg nsis appimage deb msix
 // The AppImage needs the opt-in runtime, so this app opts in, and CI builds
 // it on each platform's opt-in runtime.
-accept-additional-license-obligations #true
+accept-additional-license-obligations { opt-in-components }
 linux {
     deb-changelog "CHANGES.txt"
 }

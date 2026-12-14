@@ -270,9 +270,9 @@ module Fledge
       key = {
 "program nodes" => config.programs,
 "system-libraries" => (libraries unless libraries.empty?),
-"carried-libraries" => (shipped unless shipped.empty?),
-"visual-c-runtime" => config.windows&.visual_c_runtime,
-"accept-additional-license-obligations" => config.opt_in_runtime?(@platform) && !@opt_in,
+"libraries" => (shipped unless shipped.empty?),
+"visual-c-runtime" => config.visual_c_runtime,
+"opt-in-components" => config.opt_in_runtime?(@platform) && !@opt_in,
 "ios" => config.ios,
 "android" => config.android,
 }.find { |_, value| value }&.first

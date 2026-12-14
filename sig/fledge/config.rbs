@@ -36,9 +36,9 @@ module Fledge
     attr_reader file_associations: Array[Config::FileAssociation]?
     attr_reader build_tools: bool?
     attr_reader ship_ignored: Array[String]?
-    attr_reader accept_additional_license_obligations: true?
+    attr_reader accept_additional_license_obligations: AdditionalLicenseObligations?
 
-    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: true?) -> instance
+    def self.new: (name: String?, kind: String?, identifier: String?, version: String?, icon: String?, publisher: String?, copyright: String?, description: String?, long_description: String?, homepage: String?, license_file: String?, installers: Array[String]?, programs: Array[Config::Program]?, ios: Config::Phone?, android: Config::Phone?, linux: Config::Linux?, macos: Config::Macos?, windows: Config::Windows?, file_associations: Array[Config::FileAssociation]?, build_tools: bool?, ship_ignored: Array[String]?, accept_additional_license_obligations: AdditionalLicenseObligations?) -> instance
 
     def self.none: () -> Config
 
@@ -55,6 +55,10 @@ module Fledge
     def deb_depends: (String os) -> Array[String]
 
     def shipped_libraries: (String os) -> Array[String]
+
+    def visual_c_runtime: () -> String?
+
+    def opt_in_components?: () -> bool
 
     def opt_in_runtime?: (Platform | MobilePlatform platform) -> bool
 

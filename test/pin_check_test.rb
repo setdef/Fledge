@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/binaries"
 require_relative "../tasks/pin_check"
 
 # The checks the pin watch makes of a move before it commits it.
@@ -78,6 +79,66 @@ class PinCheckTest < Minitest::Test
     assert_equal ["#{url} is not the file whose SHA-256 the pin records as #{'c' * 64}: the SHA-256 of #{url} is not #{'c' * 64}"],
       PinCheck.new(before:, after:, entry: { "pins" => ["debs"], "suites" => ["jammy"] }, cache:).problems("2026-12-09")
     assert_equal [url], cache.asked
+  end
+
+  # The runtime/sources.yml that pins, in the folder +dir+, an archive of
+  # each ruby of +rubies+, by [platform, kind], with its files.
+  def outfit_sources(dir, rubies)
+    platforms = rubies.each_with_object({}) do |((platform, kind), files), pins|
+      folder = File.join(dir, "ruby-#{platform}-#{kind}")
+      files.each do |path, bytes|
+        FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
+        File.binwrite(File.join(folder, path), bytes)
+      end
+      Fledge::Archive.pack(folder, to: "#{folder}.tar.gz")
+      (pins[platform] ||= {})[kind] = { "url" => "#{folder}.tar.gz", "sha256" => "#{platform} #{kind}" }
+    end
+    YAML.dump("outfit" => { "platforms" => platforms })
+  end
+
+  # The problems of a move from +before+ to +after+, each as rubies of
+  # #outfit_sources, with a cache that finds each archive where its URL says.
+  def check_rubies(after, before: {})
+    Dir.mktmpdir do |dir|
+      cache = Object.new.tap { |files| files.define_singleton_method(:fetch) { |url, _sha256| url } }
+      texts = [before, after].map { |rubies| { "runtime/sources.yml" => outfit_sources(dir, rubies), "runtime/licenses.yml" => licenses("1") } }
+      PinCheck.new(before: texts.first, after: texts.last, entry: { "pins" => ["outfit"] }, cache:, readers: TestReaders.all).problems("0.2.6")
+        .map { |problem| problem.delete_prefix("#{dir}/") }
+    end
+  end
+
+  # A release says nowhere in its listing that its rubies need a newer
+  # glibc, and a runtime built from one fails only in CI, so each Linux
+  # ruby is held to its runtime's floor before the move is committed.
+  def test_a_linux_ruby_that_needs_a_newer_glibc_than_its_runtimes_floor_fails_naming_its_files
+    TestReaders.need(self, :elf)
+    late = Binaries.elf(cpu: "aarch64", needed: %w[libc.so.6], versions: %w[GLIBC_2.17 GLIBC_2.41])
+    old = Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17])
+    found = check_rubies({
+      ["aarch64-linux", "default"] => { "lib/libruby.so.4.1.0" => late, "bin/ruby" => old, "lib/ruby/set.rb" => "class Set; end\n" },
+      ["aarch64-linux", "optin"] => { "lib/libruby.so.4.1.0" => old },
+      ["arm64-darwin", "default"] => { "lib/libruby.4.1.dylib" => "never read" },
+    })
+    floor = Fledge::Platform.find("aarch64-linux").linux_floor(opt_in: false).glibc
+
+    assert_equal [
+"ruby-aarch64-linux-default.tar.gz needs a newer glibc than #{floor}, the floor of aarch64-linux's default runtime " \
+  "(Fledge::Platform::LINUX_FLOORS): ruby-aarch64-linux-default/lib/libruby.so.4.1.0 (2.41). A higher floor is a breaking change, " \
+  "which a person makes, with its image in runtime/sources.yml's manylinux pin, before this move",
+], found
+  end
+
+  def test_a_linux_ruby_the_move_leaves_as_it_was_is_not_read_again
+    rubies = { ["x86_64-linux", "optin"] => { "bin/ruby" => "not read" } }
+
+    assert_empty check_rubies(rubies, before: rubies)
+  end
+
+  # objdump says nothing of a file for a processor it wasn't built for,
+  # which would pass for a ruby that needs no glibc.
+  def test_a_linux_ruby_none_of_whose_files_could_be_read_fails
+    assert_equal ["ruby-x86_64-linux-default.tar.gz has no ELF file that could be read, so nothing shows which glibc it needs"],
+      check_rubies({ ["x86_64-linux", "default"] => { "bin/ruby" => "#!/bin/sh\n" } })
   end
 
   # The NDK's entries name the release its pins carry beside the

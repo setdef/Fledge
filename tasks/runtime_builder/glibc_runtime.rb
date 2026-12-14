@@ -38,20 +38,23 @@ class RuntimeBuilder
     def finish(stage)
       copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime"))
       floor = @builder.linux_floor.glibc
-      late = GlibcRuntime.above_floor(stage, floor, readers: Fledge::Binary::Readers.local("linux"))
+      late = GlibcRuntime.above_floor(GlibcRuntime.needing_glibc(stage, readers: Fledge::Binary::Readers.local("linux")), floor)
       raise "these need a glibc newer than #{floor}, the floor of apps on #{@builder.top}: #{late.join(', ')}" unless late.empty?
     end
 
-    # Each ELF file in +stage+ that needs a newer glibc than +floor+, as
-    # "PATH (VERSION)", PATH relative to +stage+: the newest GLIBC_
-    # symbol version it references, as Fledge::NativeBuild::Floors reads
-    # a compiled gem's.
-    def self.above_floor(stage, floor, readers:)
-      files = Dir.glob("**/*", base: stage).sort.map { |path| File.join(stage, path) }
-      Fledge::Binary.read(files, readers:).filter_map do |path, binary|
-        found = binary.glibc_minimum
-        "#{path.delete_prefix("#{stage}/")} (#{found})" if found && Gem::Version.new(found) > Gem::Version.new(floor)
-      end
+    # The glibc that each ELF file in +folder+ needs, by the file's path
+    # in it: the newest GLIBC_ symbol version it references, as
+    # Fledge::NativeBuild::Floors reads a compiled gem's. A file that
+    # references none, or that +readers+ can't read, is left out.
+    def self.needing_glibc(folder, readers:)
+      files = Dir.glob("**/*", base: folder).sort.map { |path| File.join(folder, path) }
+      Fledge::Binary.read(files, readers:).filter_map { |path, binary| [path.delete_prefix("#{folder}/"), binary.glibc_minimum] if binary.glibc_minimum }.to_h
+    end
+
+    # Each file of +needing+ (GlibcRuntime.needing_glibc) that needs a
+    # newer glibc than +floor+, as "PATH (VERSION)".
+    def self.above_floor(needing, floor)
+      needing.filter_map { |path, found| "#{path} (#{found})" if Gem::Version.new(found) > Gem::Version.new(floor) }
     end
 
     # AppImage's type 2 runtime, the program at the front of every

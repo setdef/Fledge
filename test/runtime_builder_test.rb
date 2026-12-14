@@ -362,7 +362,7 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # A glibc runtime's every ELF file is held to the platform's glibc
+  # A glibc runtime's every ELF file is held to the runtime's glibc
   # floor, the programs the builder compiles as much as the Ruby's own
   # extensions, so a build machine's newer glibc cannot raise it unseen.
   def test_a_glibc_runtime_names_each_file_that_needs_a_newer_glibc_than_its_floor
@@ -380,10 +380,12 @@ class RuntimeBuilderTest < Minitest::Test
         File.binwrite(File.join(stage, path), bytes)
       end
 
+      needing = RuntimeBuilder::GlibcRuntime.needing_glibc(stage, readers: TestReaders.all)
+
+      assert_equal({ "bin/ruby" => "2.34", "launcher" => "2.34", "lib/ruby/4.1.0+5/x86_64-linux/socket.so" => "2.41" }, needing)
       assert_equal ["bin/ruby (2.34)", "launcher (2.34)", "lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
-        RuntimeBuilder::GlibcRuntime.above_floor(stage, "2.17", readers: TestReaders.all)
-      assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"],
-        RuntimeBuilder::GlibcRuntime.above_floor(stage, "2.34", readers: TestReaders.all)
+        RuntimeBuilder::GlibcRuntime.above_floor(needing, "2.17")
+      assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"], RuntimeBuilder::GlibcRuntime.above_floor(needing, "2.34")
     end
   end
 

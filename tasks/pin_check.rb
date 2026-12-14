@@ -4,8 +4,12 @@ require "json"
 require "open3"
 require "tmpdir"
 require "yaml"
+require_relative "../lib/fledge/archive"
+require_relative "../lib/fledge/binary"
+require_relative "../lib/fledge/platform"
 require_relative "download_cache"
 require_relative "pin_watch"
+require_relative "runtime_builder/glibc_runtime"
 
 # The checks of a pin's move that need no run of CI, made before the
 # pin watch commits the move to trunk, where trunk's next full run of CI
@@ -19,26 +23,33 @@ require_relative "pin_watch"
 # each entry of runtime/licenses.yml that runtime/upstreams.yml names for
 # the pin (licenses, and release's licenses) has to name the release the
 # pin moved to, as the license audit of every runtime built from it will
-# require.
+# require. And no file of a Linux ruby of Outfit's that the move pins may
+# need a newer glibc than the floor of the runtime that takes it
+# (Fledge::Platform::LINUX_FLOORS), which the runtime's build refuses: a
+# release says nowhere in its listing that it raised one, so only its
+# files show it.
 #
 #   PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(dir)).problems("3.8.1")
 #   # => [] when the move passes
 class PinCheck
   # The texts of runtime/sources.yml and runtime/licenses.yml before the
   # move and after it, as hashes of path to text; the pin's entry of
-  # runtime/upstreams.yml; and a cache to download with
-  # (DownloadCache#fetch).
-  def initialize(before:, after:, entry:, cache:)
+  # runtime/upstreams.yml; a cache to download with
+  # (DownloadCache#fetch); and the tools that read a Linux ruby's compiled
+  # files.
+  def initialize(before:, after:, entry:, cache:, readers: Fledge::Binary::Readers.local("linux"))
     @before = before
     @after = after
     @entry = entry
     @cache = cache
+    @readers = readers
   end
 
   # What is wrong with the move to +to+, as sentences; none when it
   # passes.
   def problems(to)
-    downloads + licenses(to).compact + verifications(to)
+    refused = downloads
+    refused + (refused.empty? ? floors : []) + licenses(to).compact + verifications(to)
   end
 
   # Each component the entry's verified names that a verification
@@ -56,12 +67,53 @@ class PinCheck
 
   # Each file new to runtime/sources.yml, downloaded and checked.
   private def downloads
-    old = pinned(YAML.safe_load(@before.fetch("runtime/sources.yml")))
-    (pinned(YAML.safe_load(@after.fetch("runtime/sources.yml"))) - old).uniq.filter_map do |url, sha256|
+    moved.filter_map do |url, sha256|
       @cache.fetch(url, sha256)
       nil
     rescue Fledge::Error => e
       "#{url} is not the file whose SHA-256 the pin records as #{sha256}: #{e.message}"
+    end
+  end
+
+  # Every URL and SHA-256 that the move put in runtime/sources.yml.
+  private def moved
+    @moved ||= (pinned(sources(@after)) - pinned(sources(@before))).uniq
+  end
+
+  private def sources(texts)
+    YAML.safe_load(texts.fetch("runtime/sources.yml"))
+  end
+
+  # What keeps each Linux ruby of Outfit's that the move pins from its
+  # runtime: a file that needs a newer glibc than the runtime's floor, for
+  # which the build of the runtime would fail (RuntimeBuilder::GlibcRuntime).
+  private def floors
+    Fledge::Platform::LINUX_FLOORS.flat_map do |platform, kinds|
+      kinds.filter_map do |kind, floor|
+        url, sha256 = sources(@after).dig("outfit", "platforms", platform, kind.to_s)&.values_at("url", "sha256")
+        past_floor(url, needing_glibc(@cache.fetch(url, sha256)), "#{platform}'s #{kind} runtime", floor.glibc) if moved.include?([url, sha256])
+      end
+    end
+  end
+
+  # Why the ruby at +url+, whose files need the glibc that +needing+ says,
+  # can't be in +runtime+, whose floor is +floor+; nil when it can. A tool
+  # that reads none of the files, as one that refuses another processor's
+  # would, proves nothing.
+  private def past_floor(url, needing, runtime, floor)
+    return "#{url} has no ELF file that could be read, so nothing shows which glibc it needs" if needing.empty?
+
+    late = RuntimeBuilder::GlibcRuntime.above_floor(needing, floor)
+    return if late.empty?
+
+    "#{url} needs a newer glibc than #{floor}, the floor of #{runtime} (Fledge::Platform::LINUX_FLOORS): #{late.join(', ')}. " \
+      "A higher floor is a breaking change, which a person makes, with its image in runtime/sources.yml's manylinux pin, before this move"
+  end
+
+  # The glibc each file of the ruby in +archive+ needs.
+  private def needing_glibc(archive)
+    Dir.mktmpdir("pin-floor") do |folder|
+      RuntimeBuilder::GlibcRuntime.needing_glibc(Fledge::Archive.unpack(archive, into: folder), readers: @readers)
     end
   end
 

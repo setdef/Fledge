@@ -52,7 +52,7 @@ class RubySpec
     IDENTIFIER = "com.setdef.fledge.RubySpec"
 
     # Examples outside Outfit's set that fail in Fledge's app, by phone,
-    # until each is fixed or Outfit lists it (issue 441, slice 1). This
+    # until each is fixed or Outfit lists it (issue 441, slice 1); issue 468 decides them. This
     # is the one place a failure that is neither Outfit's nor a defect
     # to fix may be named, and it is meant to be empty.
     TEMPORARY_FAILURES = {

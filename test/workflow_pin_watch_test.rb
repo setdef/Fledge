@@ -46,6 +46,15 @@ class WorkflowPinWatchTest < Minitest::Test
     assert_equal "${{ !cancelled() }}", step("watch", "moves").fetch("if")
   end
 
+  # A move that fails the gate is left out, and its output is the only
+  # record of why.
+  def test_the_watch_job_keeps_the_whole_output_of_each_gate_that_failed
+    artifact = job("watch").fetch("steps").find { |each| each.dig("with", "name") == "pin-watch" }
+
+    assert_equal ["tmp/pin-watch.json", "tmp/pin-gates-failed"], artifact.dig("with", "path").lines(chomp: true)
+    assert_equal "always()", artifact.fetch("if")
+  end
+
   def test_the_push_job_runs_no_code_from_the_repository_or_an_upstream
     assert_no_code_from_the_repository job("push"), PUSH_ACTIONS
   end

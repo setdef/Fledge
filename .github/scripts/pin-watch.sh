@@ -65,6 +65,20 @@ shown() {
   } >>"$summary"
 }
 
+# What failed in the gate's output $1, so that it shows above the lines
+# that follow it, which can be more than the end of the output holds:
+# the line bin/check ends with when a step failed, and each failure or
+# error Minitest reports, with its test's name and message, up to the
+# blank line that ends it. Rake's own "rake aborted!" is listed the same
+# way.
+failures() {
+  awk '
+    /^Failed: / { print; next }
+    /^ *[0-9]+\) (Failure|Error):$/ || /^rake aborted!$/ { block = 12 }
+    block > 0 { if ($0 == "") { block = 0; print ""; next } print; block-- }
+  ' "$1"
+}
+
 # Passes the commit just made, $1, through the gate a person's push
 # passes (CONTRIBUTING.md): bin/check of that commit, then bundle exec
 # rake, which may change no file, both without the step's tokens, which
@@ -77,9 +91,14 @@ gate() {
     say "$1 passed bin/check and bundle exec rake."
     return 0
   fi
-  tail -n 80 tmp/pin-gate.txt >tmp/pin-gate-end.txt
+  local kept="tmp/pin-gates-failed/${1// /-}.txt"
+  mkdir -p tmp/pin-gates-failed
+  cp tmp/pin-gate.txt "$kept"
+  failures tmp/pin-gate.txt >tmp/pin-gate-end.txt
+  echo "The end of the gate's output:" >>tmp/pin-gate-end.txt
+  tail -n 80 tmp/pin-gate.txt >>tmp/pin-gate-end.txt
   shown tmp/pin-gate-end.txt
-  echo "::error::$1 failed the gate before a push, or bundle exec rake changed a file; the end of its output is above"
+  echo "::error::$1 failed the gate before a push, or bundle exec rake changed a file; each failed test and the end of its output are above, and all of it is in the artifact pin-watch as $kept"
   git reset --quiet --hard HEAD~1
   git clean --quiet -fd
   return 1

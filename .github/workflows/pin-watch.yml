@@ -110,7 +110,9 @@ jobs:
         if: always()
         with:
           name: pin-watch
-          path: tmp/pin-watch.json
+          path: |
+            tmp/pin-watch.json
+            tmp/pin-gates-failed
           retention-days: 30
           if-no-files-found: ignore
 

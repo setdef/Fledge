@@ -151,6 +151,8 @@ The token may write contents and nothing else, so it can't push a change to a wo
 
 - **The push job's steps stay inline.** A step that runs a script from the checkout, or Ruby, Bundler, `rake`, or mise, puts code from the repository beside the token. `test/workflow_pin_watch_test.rb` refuses one.
 - **A rebased move wasn't gated on the new tip.** The watch starts over when `trunk` moved before it hands the moves on, so only the minutes between the two jobs go unchecked, and the run of CI the push starts proves the rebased commits.
+- **The gate's tests inherit the job's environment.** The watch runs `bin/check` and `rake` with the environment the job gives it, and the tests that run `pin-watch.sh` start it from that environment, so `test/integration/pin_watch_script_test.rb` clears the variables the script reads (`PIN_WATCH_PUSH`, `GITHUB_STEP_SUMMARY`). A run with `push: false` sets the first, and every test that expects a hand-off fails under it.
+- **A failed gate's output outlasts the job's log.** The gate's output ends with the integration tests' lines for each file whose tests skipped, after the failures, so its last 80 lines can hold no failure. The script prints each failed step and each Minitest failure or error first, keeps the whole output in `tmp/pin-gates-failed`, and the job uploads that folder with `pin-watch.json`.
 - **The issues can run ahead of `trunk`.** The watch job opens and closes them from the moves it hands on, so when the push fails, an issue may name a hold that `trunk` doesn't have yet, until the next day's run.
 
 #### What the push job doesn't check

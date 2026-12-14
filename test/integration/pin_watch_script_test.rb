@@ -51,6 +51,7 @@ class PinWatchScriptTest < Minitest::Test
   CHECK = <<~RUBY
     moved = File.exist?("runtime/pins.txt") ? File.readlines("runtime/pins.txt").last.strip : "nothing"
     File.write("DIR/check.log", "\#{ARGV.join(' ')} \#{ENV.key?('GH_TOKEN') || ENV.key?('GITHUB_TOKEN') ? 'token' : 'no token'}\\n", mode: "a")
+    puts File.read("DIR/gate.output") if File.exist?("DIR/gate.output")
     abort "bin/check failed on \#{moved}" if File.exist?("DIR/fail.gate.\#{moved}")
   RUBY
 
@@ -175,6 +176,53 @@ class PinWatchScriptTest < Minitest::Test
     assert_includes File.read(File.join(@dir, "bundle.log")), "exec rake\n"
   end
 
+  # Minitest prints each failure before the lines of the integration
+  # tests that skipped, which can be more than the 80 lines the job shows
+  # of the gate's end, so the job says each failed test and its message
+  # itself, and keeps the gate's whole output for a person to read.
+  def test_a_move_that_fails_the_gate_shows_each_failed_test_and_message_and_keeps_the_whole_output
+    report("zlib" => "newer")
+    FileUtils.touch(File.join(@dir, "fail.gate.zlib"))
+    File.write(File.join(@dir, "gate.output"), <<~OUTPUT)
+      the first line of the gate's output
+      Finished in 9.0s, 0.2 runs/s, 1.0 assertions/s.
+
+        1) Failure:
+      WidgetTest#test_it_widgets [test/widget_test.rb:12]:
+      Expected: 1
+        Actual: 2
+
+        2) Error:
+      GadgetTest#test_it_gadgets:
+      NoMethodError: undefined method 'gadget' for nil
+          test/gadget_test.rb:7:in 'GadgetTest#test_it_gadgets'
+
+      2 runs, 2 assertions, 1 failures, 1 errors, 0 skips
+
+      #{(1..100).map { |number| "test/file_#{number}_test.rb: 1 of 1 tests skipped, so only CI runs them: no runtime" }.join("\n")}
+    OUTPUT
+
+    out, status = watch
+
+    assert_equal 1, status.exitstatus, out
+    ["1) Failure:", "WidgetTest#test_it_widgets [test/widget_test.rb:12]:", "Expected: 1", "2) Error:", "GadgetTest#test_it_gadgets:", "undefined method 'gadget' for nil"].each do |line|
+      assert_includes out, line
+    end
+    kept = Dir.glob(File.join(@work, "tmp", "pin-gates-failed", "*"))
+
+    assert_equal ["The-move-of-zlib.txt"], kept.map { |path| File.basename(path) }
+    assert_includes File.read(kept.first), "the first line of the gate's output"
+  end
+
+  def test_a_move_that_passes_the_gate_keeps_no_output_of_it
+    report("libffi" => "newer")
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_empty Dir.glob(File.join(@work, "tmp", "pin-gates-failed", "*"))
+  end
+
   def test_a_move_whose_rake_changes_a_file_is_left
     report("libffi" => "newer")
     FileUtils.touch(File.join(@dir, "rake.changes"))
@@ -218,6 +266,20 @@ class PinWatchScriptTest < Minitest::Test
     assert_equal ["base"], subjects
   end
 
+  # A run of the workflow that pushes nothing sets PIN_WATCH_PUSH in the
+  # environment of the gate, which runs this test (#459).
+  def test_the_setting_of_the_run_that_runs_it_does_not_change_what_it_hands_on
+    report("libffi" => "newer")
+    ENV["PIN_WATCH_PUSH"] = "false"
+
+    out, status = watch
+
+    assert_predicate status, :success?, out
+    assert_includes out, "Handed on for the push to trunk:"
+  ensure
+    ENV.delete("PIN_WATCH_PUSH")
+  end
+
   def test_asked_not_to_push_it_moves_and_checks_and_pushes_nothing
     report("libffi" => "newer")
 
@@ -258,9 +320,12 @@ class PinWatchScriptTest < Minitest::Test
     File.write(File.join(@dir, "report.json"), JSON.generate(statuses.map { |name, status| { "name" => name, "status" => status } }))
   end
 
+  # The script as the daily run starts it. A run of the workflow that
+  # pushes nothing sets PIN_WATCH_PUSH for the gate, which passes it on
+  # to this test, so the script's own inputs are cleared first.
   private def watch(env = {})
     env = GIT_ENV.merge("PATH" => "#{File.join(@dir, 'bin')}:#{ENV.fetch('PATH')}", "GITHUB_REPOSITORY" => "setdef/Fledge",
-      "GITHUB_SERVER_URL" => "https://github.com").merge(env)
+      "GITHUB_SERVER_URL" => "https://github.com", "PIN_WATCH_PUSH" => nil, "GITHUB_STEP_SUMMARY" => nil).merge(env)
     Open3.capture2e(env, "bash", SCRIPT, chdir: @work)
   end
 

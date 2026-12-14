@@ -246,7 +246,7 @@ class RuntimeBuilderTest < Minitest::Test
 
       error = assert_raises(LicenseAudit::Failure) { RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources:).license(stage) }
       assert_includes error.message, "static-copyleft: bin/ruby: holds libxcrypt's code"
-      assert_includes error.message, "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow"
+      assert_includes error.message, "gem-copyleft-1.0.0 is GPL-3.0-only, which Outfit has no ruling on"
       refute_path_exists File.join(stage, "notices/NOTICES.txt")
     end
   end

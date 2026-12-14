@@ -1,10 +1,20 @@
 # License audit
 
-Every app carries a runtime, so a runtime's licenses are every app developer's. The license audit's policy, `LicensePolicy`, refuses GPL and AGPL code in a runtime, and admits LGPL code only linked into a program that isn't Fledge's, with the program's source and the library's published beside the runtime, so that a person can build the program again with another copy of the library. The audit enforces that on each runtime as it is built, and writes the notices and the SBOM the release publishes. It never judges an app's gems, which are the developer's choice.
+Every app carries a runtime, so a runtime's licenses are every app developer's. Under ADR 111, Outfit's licensing rulings decide what Fledge may put in a runtime. The audit holds each runtime to them as it is built, and writes the notices and the SBOM the release publishes. It never judges an app's gems, which are the developer's choice.
 
 ## What licenses Fledge may ship
 
-Under ADR 111, Outfit's licensing rulings determine what Fledge puts in an app or its installers, and the developer's choices stay outside them. The audit doesn't enforce that: `LicensePolicy` is a policy of Fledge's, one for a platform's two runtimes, and it admits code under licenses that Outfit rules "opt-in only" or hasn't ruled on, such as the LGPL, the MPL-2.0, and the CPL-1.0, with their source where the license asks for it (#270).
+`Fledge::LicensePolicy` is Outfit's ruling on an SPDX license expression: "both", "opt-in only", or none. Its tables hold the licenses Outfit's [`licensing.md`](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) rules on, as the commit named in `LicensePolicy::RULINGS_COMMIT` has them. Fledge makes no rulings of its own, so a license that Outfit hasn't ruled on has none, and Fledge adds nothing under it.
+
+The audit judges each component Fledge adds by that ruling and by the runtime it is in:
+
+| Ruling | A default runtime | An opt-in runtime |
+| - | - | - |
+| both | may hold it | may hold it |
+| opt-in only | may not, but for a tool that only makes an app | may hold it, with its source in the runtime or published |
+| none | may not | may not |
+
+An `OR` takes the most permissive alternative, an `AND` the strictest part, and a `WITH` counts its exception only where Outfit rules on it: the GCC runtime library exception for any license, LLVM's exception for Apache-2.0, and Bison's for GPL-3.0-or-later. A gem's licenses are alternatives, as RubyGems lists them.
 
 ## The pieces
 
@@ -12,19 +22,19 @@ Under ADR 111, Outfit's licensing rulings determine what Fledge puts in an app o
 | - | - |
 | `runtime/licenses.yml` | the license map: each component of every runtime, the files that belong to it, its SPDX license expression, its notice text, and how it is linked; plus each platform's system libraries and the byte signatures that find a component compiled into another file |
 | `runtime/audited.yml` | what the audit found in each platform's runtime, generated: each gem's license, the files it accounted for, and what it found embedded |
-| `LicenseAudit` | audits one runtime tree for a platform: owns every file by its most specific component, reads compiled files' needs, and applies the policy |
+| `LicenseAudit` | audits one runtime tree for a platform: owns every file by its most specific component, reads compiled files' needs, and applies Outfit's rulings |
 | `LicenseAudit::Inventory`, `::Component`, `::Binaries` | the files and their owners; one component; what each compiled file needs and what is compiled into it |
-| `LicenseAudit::Policy`, `Fledge::LicensePolicy` | categorizes an SPDX expression, taking the least restrictive alternative of an `OR` and the most restrictive part of an `AND`, and says what each category requires |
+| `LicenseAudit::Policy`, `Fledge::LicensePolicy` | Outfit's ruling on an SPDX expression, and what the audit does with each ruling in each kind of runtime |
 | `LicenseAudit::OutfitRuby` | the files of a runtime's ruby that the audit leaves to Outfit's, by Outfit's SBOM, and Outfit's notices and SBOM, which Fledge's refer to |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
 | `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle` | write the runtime's `NOTICES`, its SPDX SBOM accounting for every file and link, and the bundle of LGPL components' sources and build instructions |
-| `LicenseAudit::Report`, `::Violation`, `::Failure`, `::CLI` | the result, each breach of the policy, and the command CI runs |
+| `LicenseAudit::Report`, `::Violation`, `::Failure`, `::CLI` | the result, each breach of the rulings, and the command CI runs |
 | `LicensingPage` | writes `docs/reference/licensing.md` and `runtime/audited.yml` from every platform's runtime |
 | `.github/workflows/licensing-record.yml` | once a run of CI on trunk passes, pushes the `audited.yml` that run wrote, and the page written from it, when trunk's differ (`.github/scripts/licensing-record.sh`) |
 
 ## Outfit's ruby
 
-Every runtime holds Outfit's ruby whole, and Fledge relies on Outfit's audit for it (ADR 110, ADR 111). Outfit's audit holds that ruby to Outfit's rulings and writes its notices and SBOM, which the runtime keeps in `notices/outfit/`. Fledge's audit judges the rest by Fledge's policy: the launchers, the runtime's `bin/ruby`, the RubyGems defaults, the tools, and any file of Outfit's that the build changed. Fledge's `NOTICES.txt` lists those, and names Outfit's notices as the ones for the ruby. Fledge's SBOM lists them too, and refers to Outfit's as an external document, which holds the ruby that the runtime CONTAINS and the libraries that Fledge's files DYNAMIC_LINK.
+Every runtime holds Outfit's ruby whole, and Fledge relies on Outfit's audit for it (ADR 110, ADR 111). Outfit's audit holds that ruby to Outfit's rulings and writes its notices and SBOM, which the runtime keeps in `notices/outfit/`. Fledge's audit judges the rest by Outfit's rulings: the launchers, the runtime's `bin/ruby`, the RubyGems defaults, the tools, and any file of Outfit's that the build changed. Fledge's `NOTICES.txt` lists those, and names Outfit's notices as the ones for the ruby. Fledge's SBOM lists them too, and refers to Outfit's as an external document, which holds the ruby that the runtime CONTAINS and the libraries that Fledge's files DYNAMIC_LINK.
 
 The audit takes a file as Outfit's only when Outfit's SBOM lists its path in the ruby, which a Windows runtime keeps in `ruby/`, with its SHA-256 (for a file in an Android runtime's `OutfittedRuby.aar`, the audit reads it inside the AAR, and takes the extensions that `outfit.links` lists as the files at the paths it lists, where Outfit's SBOM names them; an iOS runtime's `OutfittedRuby.xcframework` keeps its two slices at the runtime's top, where the SBOM names them, so for iOS the audit takes Outfit's files from the top and not from each slice's prefix), and only when that SBOM has the SHA-256 that Outfit's release lists in its `SHA256SUMS`, which the pin lists too. So nothing in the tree alone makes the audit take a file as Outfit's, and a file Fledge replaced, such as `bin/ruby`, is Fledge's to account for.
 
@@ -34,33 +44,30 @@ Two other ways were weighed. Merging Outfit's notices and SBOM into Fledge's wou
 
 ## Components that only an opt-in runtime has
 
-`runtime/licenses.yml` marks a component `optin_only` when ADR 111 puts it in a platform's opt-in runtime alone: AppImage's runtime, each library linked into it (libfuse among them), and their sources. `LicenseAudit` fails a default runtime that holds an `optin_only` component, by any file it owns or any file it is compiled into, with the rule `optin-only`, whatever the component's license. `SourceBundle` leaves such a component out of a default runtime's bundle, so a default Linux runtime has no `-lgpl-sources` bundle and no `notices/sources/`. The page and `runtime/audited.yml` read these components from the map, since no default runtime holds them.
+A component whose license Outfit rules "opt-in only" needs no mark in `runtime/licenses.yml`: the audit fails a default runtime that holds one, with rule `policy`. libfuse, linked into AppImage's runtime, and NSIS's source are such components. `optin_only` marks a component that Outfit's ruling doesn't reach, because its own license is ruled "both", and that is part of one that is opt-in only: AppImage's runtime itself, each other library linked into it, and its source. A default runtime that holds any of its files, or has it compiled into one, fails with the rule `optin-only`. `SourceBundle` leaves both kinds out of a default runtime's `notices/sources/`, which every app copies, so a default Linux runtime has no `-lgpl-sources` bundle and no `notices/sources/`. The page and `runtime/audited.yml` read these components from the map, since no default runtime holds them.
 
-## The categories
+### A tool that only makes an app
 
-`LicensePolicy` puts every license in one of five categories, from least to most restrictive:
+NSIS's `makensis.exe` contains NSIS's LZMA encoder, under the CPL-1.0, whichever compressor a setup script names, and Outfit rules the CPL "opt-in only". A default Windows runtime still holds NSIS, since `fledge build` runs `makensis.exe` to make a setup program, and no default app contains it: `Assembly::BuildTools` leaves `tools/nsis` out of a default app's tools folder, and a default app's setup program holds NSIS's bzip2 stub, which the CPL doesn't reach. The map says so for that component, with `tool_only` and the reason. A test of `BuildTools` fails when a default app could contain a tool the map marks so, and the SBOM of a default runtime says in such a package's comment that it is one, so that `Fledge::Sbom#opt_in_only` doesn't name it. The runtime's archive does contain `makensis.exe`, and the CPL asks that a program distributed in object code say that its source is available, so the release publishes NSIS's source beside a default Windows runtime, and the runtime's notices name it. The runtime's `notices/sources/` holds no NSIS source, since an app copies that folder.
 
-| Category | Licenses | What a runtime may do with it |
-| - | - | - |
-| notice only | MIT, BSD, Apache-2.0, ISC, Zlib, Ruby, PSF-2.0, the Unicode licenses, and the rest of `NOTICE_ONLY` | anything, keeping its notice |
-| file level | MPL-2.0, EPL-2.0 | ship its files unmodified, with its notice |
-| source offer | CPL-1.0 | ship it with its source published |
-| shared library | the LGPL versions | ship it only linked into a program that isn't Fledge's, with that program's source and its own, so that the program can be built with another copy |
-| forbidden | everything else, GPL and AGPL included, and any expression the policy can't read | nothing: the audit fails |
+### glibc's start code on ARM64 Linux
 
-A license `WITH` an exception the policy lists (the GCC runtime exception, Bison's, LLVM's) is notice only.
+GCC links glibc's start code into every program. glibc 2.28's, for ARM64, has no exception for linking and is under the LGPL-2.1-or-later. ARM64's opt-in runtime is built against glibc 2.28, so its launcher and `bin/ruby` contain it, and its map entry, `glibc-start`, says they do. Its default runtime is built against 2.39, whose start code has the exception, and the entry's `only: opt-in` leaves it out of that runtime's audit, so the default runtime's files are not checked for the version of the start code they hold. Nothing in the code says which glibc it is from, so the entry has no evidence string, and the runtime's floor ([Runtimes](runtimes.md#the-floor-of-a-linux-runtime)) is what holds the opt-in runtime's files to glibc 2.28.
+
+LGPL-2.1, section 6(a), asks for the library's source and for what is needed to link the program again with a modified library. The audit fails an opt-in runtime unless both folders of `source_in_runtime` hold a file: Outfit's glibc source, which Outfit's ruby has in `notices/outfit/sources/glibc/`, and the source of Fledge's launcher and `bin/ruby` with `BUILD.txt`, in `notices/sources/fledge-programs/`. `SourceBundle` writes the second into every opt-in runtime of a platform whose map entry says `own_source`, and into that platform's release bundle. It copies `runtime/launcher/` whole, and `BUILD.txt` names the files each program is compiled from (`RuntimeBuilder::OutfitLinux::LAUNCHER_FILES`, `RUBY_FILES`), so that the build and the text can't differ.
 
 ## What the audit refuses
 
 - A file no component owns, or a compiled file its component doesn't list.
 - A library a compiled file needs that neither the system nor the runtime provides.
-- LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into `bin/ruby`, say), or an LGPL library linked into the launcher or any binary whose source isn't published.
-- A component whose license asks for its source, without the source published.
-- A gem in the runtime under a forbidden license, one that declares none, or a cached gem holding copyleft text nobody reviewed.
+- LGPL code inside another file, found by its byte signatures (`libxcrypt` linked into `bin/ruby`, say), unless the map says it is linked into that file.
+- A component under a license Outfit hasn't ruled on, or one it rules "opt-in only" in a default runtime, but for a tool that only makes an app.
+- A component under a license Outfit rules "opt-in only" whose source is neither published nor in the runtime, and an LGPL library linked into a file whose own source is neither.
+- A gem in the runtime under a license Outfit hasn't ruled on or rules "opt-in only" in a default runtime, one that declares none, or a cached gem holding copyleft text nobody reviewed.
 - A file whose SHA-256 isn't the one its entry pins (rcedit's and llvm-readobj's), and a component whose version changed from the pin.
 - On macOS, a Mach-O file that needs a newer macOS than the floor, or declares none.
 
-The audit runs inside every runtime build, so a runtime that breaks the policy is never archived, and runs again on each platform's archive when `docs/reference/licensing.md` is regenerated.
+The audit runs inside every runtime build, so a runtime that breaks the rulings is never archived, and runs again on each platform's archive when `docs/reference/licensing.md` is regenerated.
 
 ## Traps
 

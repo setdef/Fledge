@@ -8,7 +8,7 @@ require "fledge/obligations_report"
 # contains and whose license it is.
 class ObligationsReportTest < Minitest::Test
   Holder = Struct.new(:sbom)
-  Bill = Struct.new(:copyleft)
+  Bill = Struct.new(:opt_in_only)
   LINUX = Fledge::Platform.find("x86_64-linux")
   MAC = Fledge::Platform.find("arm64-darwin")
   HEADER = "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:"

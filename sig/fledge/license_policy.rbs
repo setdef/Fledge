@@ -1,41 +1,39 @@
 module Fledge
   module LicensePolicy
-    type category = :notice_only | :file_level | :source_offer | :shared_library | :forbidden
+    type ruling = :both | :opt_in_only
 
-    NOTICE_ONLY: Array[String]
-    FILE_LEVEL: Array[String]
-    SHARED_LIBRARY: Array[String]
-    SOURCE_OFFER: Array[String]
-    EXCEPTIONS: Array[String]
+    RULINGS_COMMIT: String
+    BOTH: Array[String]
+    OPT_IN_ONLY: Array[String]
+    EXCEPTIONS: Hash[String, Array[String]?]
+    RULINGS: Array[ruling]
     ALIASES: Hash[String, String]
-    CATEGORIES: Array[category]
 
-    def self.category: (String expression) -> category
-
-    def self.notice_only?: (String expression) -> bool
+    def self.ruling: (String expression) -> ruling?
 
     def self.gem_license: (Array[String] licenses) -> String
 
     class Expression
       @tokens: Array[String]
+      @malformed: bool
 
       def initialize: (String text) -> void
 
-      def category: () -> category
+      def ruling: () -> ruling?
 
-      private def disjunction: () -> category
+      private def disjunction: () -> ruling?
 
-      private def conjunction: () -> category
+      private def conjunction: () -> ruling?
 
-      private def operands: (String operator) { () -> category } -> Array[category]
+      private def operands: (String operator) { () -> ruling? } -> Array[ruling?]
 
-      private def rank: (category category) -> Integer
+      private def rank: (ruling? ruling) -> Integer
 
-      private def exception: () -> category
+      private def exception: () -> ruling?
 
-      private def atom: () -> category
+      private def atom: () -> ruling?
 
-      private def classify: (String id) -> category
+      private def classify: (String id) -> ruling?
     end
   end
 end

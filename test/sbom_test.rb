@@ -16,9 +16,9 @@ class SbomTest < Minitest::Test
     Fledge::Sbom.new(JSON.generate("packages" => rows(packages)), "the runtime")
   end
 
-  # The licenses that ask for source, the LGPL and the CPL, count; a
-  # notice-only one, an exception's, the runtime itself, and the CA
-  # bundle's file-level one, which every runtime has, don't.
+  # The licenses Outfit rules "opt-in only" count, the MPL-2.0 and CPL-1.0
+  # with the LGPL; one it rules "both", an exception's, a license it has
+  # no ruling on, the runtime itself, and a published source don't.
   def test_names_each_opt_in_component_with_its_license
     held = sbom(
       ["runtime", "fledge-runtime-x86_64-linux-optin", "NOASSERTION"],
@@ -28,9 +28,28 @@ class SbomTest < Minitest::Test
       ["libxcrypt", "libxcrypt, which backs String#crypt", "LGPL-2.1-or-later"],
       ["nsis", "NSIS, whose makensis makes an app's setup program", "Zlib AND bzip2-1.0.6 AND CPL-1.0"],
       ["libxcrypt-source", "libxcrypt's source code, as its authors released it", "LGPL-2.1-or-later"],
-    ).copyleft
+      ["unruled", "something under a license Outfit has not ruled on", "GPL-2.0-only"],
+    ).opt_in_only
 
-    assert_equal ["libxcrypt (LGPL-2.1-or-later)", "NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0)"], held.map(&:to_s)
+    assert_equal ["Mozilla's CA certificates (MPL-2.0)", "libxcrypt (LGPL-2.1-or-later)", "NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0)"],
+      held.map(&:to_s)
+  end
+
+  # A default runtime holds NSIS for fledge build to run, and no app built
+  # on it contains NSIS (runtime/licenses.yml's tool_only), so its bill
+  # says so and the app's opt-in components don't name it.
+  def test_leaves_out_a_tool_that_only_makes_an_app
+    nsis = {
+"SPDXID" => "SPDXRef-Package-nsis",
+"name" => "NSIS, whose makensis makes",
+"licenseConcluded" => "Zlib AND bzip2-1.0.6 AND CPL-1.0",
+"comment" => "Ships as: tools/nsis/. It is #{Fledge::Sbom::TOOL_ONLY}, which no app built on this runtime contains",
+}
+    other = rows([["libxcrypt", "libxcrypt, which backs String#crypt", "LGPL-2.1-or-later"]])
+
+    held = Fledge::Sbom.new(JSON.generate("packages" => [nsis, *other]), "the runtime").opt_in_only
+
+    assert_equal ["libxcrypt (LGPL-2.1-or-later)"], held.map(&:to_s)
   end
 
   # A runtime on a ruby Outfit built keeps Outfit's bill of materials
@@ -44,7 +63,7 @@ class SbomTest < Minitest::Test
       ["libxcrypt-source", "libxcrypt's source code", "LGPL-2.1-or-later"],
     ])
 
-    held = Fledge::Sbom.new(JSON.generate(own), "the runtime", referred: JSON.generate("packages" => outfit)).copyleft
+    held = Fledge::Sbom.new(JSON.generate(own), "the runtime", referred: JSON.generate("packages" => outfit)).opt_in_only
 
     assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], held.map(&:to_s)
   end

@@ -4,6 +4,7 @@
 #   spike/permissive branch (58edf27d27912d062ccfa5c4960533a220c9eb24).
 require "digest"
 require "time"
+require_relative "../../lib/fledge/sbom"
 
 class LicenseAudit
   # An SPDX 2.3 software bill of materials for a runtime, as a Hash ready
@@ -86,6 +87,7 @@ class LicenseAudit
         "copyrightText" => "NOASSERTION",
         "comment" => "Ships as: #{component.ships}",
       }
+      package = package.merge("comment" => "#{package.fetch('comment')}. It is #{Fledge::Sbom::TOOL_ONLY}, which no app built on this runtime contains") if component.tool_only && !@report.opt_in
       return package if owned.empty?
 
       package.merge("licenseInfoFromFiles" => ["NOASSERTION"],

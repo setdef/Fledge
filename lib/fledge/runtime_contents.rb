@@ -260,7 +260,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   contents.sbom.copyleft.map(&:name) # => ["libfuse", "libxcrypt"]
+    #   contents.sbom.opt_in_only.map(&:name) # => ["libfuse", "libxcrypt"]
     #--
     # SPDX-SnippetEnd
     #++

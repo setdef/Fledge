@@ -14,7 +14,7 @@ require_relative "../lib/fledge/license_policy"
 require_relative "../lib/fledge/platform"
 
 # Accounts for everything in a runtime tree and checks it against
-# Fledge's license policy (Fledge::LicensePolicy) and the map of what
+# Outfit's licensing rulings (Fledge::LicensePolicy) and the map of what
 # ships (runtime/licenses.yml).
 #
 # A Fledge runtime is copied whole into every app built with it, so
@@ -129,8 +129,12 @@ class LicenseAudit
     report
   end
 
-  # A default runtime holds none of the components the map says only an
-  # opt-in runtime has (ADR 111), whatever their licenses.
+  # A default runtime holds none of the components the map says belong
+  # to an opt-in runtime alone (ADR 111), whatever their own licenses:
+  # those whose licenses Outfit rules "both" and that are part of a
+  # component it rules "opt-in only" (AppImage's runtime and what it
+  # links). A component whose own license is ruled "opt-in only" needs no
+  # such mark, since the policy refuses it in a default runtime.
   private def check_optin_only(report)
     return if opt_in
 
@@ -153,11 +157,11 @@ class LicenseAudit
     report.violations.map(&:to_s) + notices.missing.map { |id| "missing-notice: #{id} has no license text in runtime/notices/ or its gem" }
   end
 
-  # The license policy's verdict on an SPDX license expression
-  # (Fledge::LicensePolicy): one of :notice_only, :file_level,
-  # :source_offer, :shared_library, or :forbidden.
-  def self.category(expression)
-    Fledge::LicensePolicy.category(expression)
+  # Outfit's ruling on an SPDX license expression
+  # (Fledge::LicensePolicy): :both, :opt_in_only, or nil, which is no
+  # ruling.
+  def self.ruling(expression)
+    Fledge::LicensePolicy.ruling(expression)
   end
 
   # Where each of Ruby's own trees in the runtime starts: ruby/ in a
@@ -426,6 +430,8 @@ class LicenseAudit
     embeds = Hash.new { |hash, key| hash[key] = [] }
     components.each do |component|
       component.embedded.each do |entry|
+        next if entry["only"] == "opt-in" && !opt_in
+
         files.select { |path| entry.fetch("files").any? { |pattern| matches?(pattern, path) } }.each do |path|
           evidence = entry["evidence"]
           if evidence && !bytes(path).include?(evidence.b)

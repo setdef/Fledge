@@ -1,25 +1,22 @@
 # frozen_string_literal: true
 
 module Fledge
-  # Which licenses may ship inside a Fledge runtime.
+  # What Outfit rules of a license, which decides what Fledge may put in
+  # an app (ADR 111).
   #
-  # Everything Fledge itself copies into an app, its runtime, the app's
-  # developer gives to whoever receives the app. The rule is
-  # that a developer must be able to ship an app with no copyleft
-  # obligation beyond keeping notices: permissive licenses ship
-  # freely, Fledge's own files among them, which are MIT; the LGPL ships only as
-  # a separate shared library whose source Fledge publishes; and the GPL and the
-  # AGPL do not ship at all. The rule is for what Fledge puts in an app, not for
-  # the app's own gems, whose licenses are the developer's choice and
-  # responsibility.
+  # Outfit rules each license it has considered "both", which a default
+  # ruby may contain, or "opt-in only", which only an opt-in ruby may
+  # (https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md,
+  # read at RULINGS_COMMIT). Fledge adds nothing under a license that
+  # has no ruling there, since Fledge makes no rulings of its own, so
+  # this module answers with Outfit's ruling on an SPDX license
+  # expression, and with none for what Outfit hasn't ruled on.
   #
-  # This module holds that policy and judges an SPDX license expression
-  # against it, as SPDX 2.3, annex D, reads one: +OR+ takes the least
-  # restrictive alternative, +AND+ the most restrictive part, and +WITH+
-  # an allowed exception makes the license it follows notice-only. The
-  # license audit judges every runtime with it.
+  # An expression is read as SPDX 2.3, annex D, reads one: +OR+ takes the
+  # most permissive alternative, +AND+ the strictest part, and
+  # an exception counts only where Outfit rules on it.
   #
-  # Use it to ask whether a license may ship.
+  # Use it to ask what Outfit rules of a license.
   #
   # === Examples
   #
@@ -28,121 +25,82 @@ module Fledge
   # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
   # SPDX-License-Identifier: MIT-0
   #++
-  #   Fledge::LicensePolicy.category("MIT")                      # => :notice_only
-  #   Fledge::LicensePolicy.category("Ruby OR BSD-2-Clause")     # => :notice_only
-  #   Fledge::LicensePolicy.category("LGPL-2.1-or-later")        # => :shared_library
-  #   Fledge::LicensePolicy.category("GPL-3.0-only")             # => :forbidden
-  #   Fledge::LicensePolicy.gem_license(["MIT", "GPL-2.0-only"]) # => "MIT OR GPL-2.0-only"
+  #   Fledge::LicensePolicy.ruling("MIT")                         # => :both
+  #   Fledge::LicensePolicy.ruling("Ruby OR BSD-2-Clause")        # => :both
+  #   Fledge::LicensePolicy.ruling("LGPL-2.1-or-later")           # => :opt_in_only
+  #   Fledge::LicensePolicy.ruling("GPL-3.0-only")                # => nil
+  #   Fledge::LicensePolicy.gem_license(["MIT", "GPL-2.0-only"])  # => "MIT OR GPL-2.0-only"
   #--
   # SPDX-SnippetEnd
   #++
   module LicensePolicy
-    # Licenses whose only obligation, for an unmodified copy shipped in a
-    # proprietary app, is to keep their notices. Artistic-1.0-Perl is the
-    # license Ruby's LEGAL offers for win32/win32.c and win32ole.c beside
-    # the GPL; unmodified, it asks for its notice and directions to the
-    # standard version (section 4a). OFL-1.1 lets fonts ship inside any
-    # software; only the fonts stay OFL. blessing is SQLite's dedication
-    # to the public domain, which asks nothing at all. LicenseRef-krb5 is
-    # MIT Kerberos's NOTICE, whose parts are all BSD, MIT, ISC, and
-    # OpenLDAP terms that ask for their notices (krb5's NOTICE at
-    # krb5-1.22.2-final), and which no single SPDX identifier names.
-    # Unicode-3.0 and Unicode-DFS-2016, the Unicode data licenses that
-    # ICU4X's Rust crates and unicode-ident carry, ask that the copyright
-    # and permission notice go with every copy, and nothing more. WTFPL,
-    # the terminfo crate's, asks nothing at all. bzip2-1.0.6, the license
-    # of the bzip2 module in NSIS's makensis, asks that a binary
-    # reproduce its notice, and nothing more.
-    NOTICE_ONLY = %w[
-      0BSD
+    # The commit of outfit-rb/build-tools whose docs/contributors/licensing.md
+    # the tables below were read from.
+    RULINGS_COMMIT = "41c47cbf49b6786614a40a9e991de54a1d4e2950"
+
+    # The licenses Outfit rules "both", by the SPDX identifier of each
+    # license its rulings name. Outfit rules Ruby's license "both, as
+    # BSD-2-Clause", and its MinGW-w64 runtime license by that name,
+    # which runtime/licenses.yml writes LicenseRef-MinGW-w64-runtime.
+    BOTH = %w[
       Apache-2.0
       Artistic-1.0-Perl
       BSD-2-Clause
       BSD-3-Clause
       BSL-1.0
       bzip2-1.0.6
-      CC-BY-2.5
       CC0-1.0
+      CDLA-Permissive-2.0
+      ICU
       ISC
       LicenseRef-MinGW-w64-runtime
-      LicenseRef-krb5
       MIT
       MIT-0
       OFL-1.1
       PSF-2.0
-      PostgreSQL
       Ruby
       Unicode-3.0
-      Unicode-DFS-2016
-      Unlicense
-      WTFPL
       Zlib
-      blessing
+      dtoa
     ].freeze
 
-    # Licenses whose copyleft reaches only the files they cover: allowed
-    # for runtime components that ship as unmodified files, such as the CA
-    # bundle, whose source form is the file itself.
-    FILE_LEVEL = %w[EPL-2.0 MPL-2.0].freeze
+    # The licenses Outfit rules "opt-in only". Outfit rules LGPL-2.1 and
+    # LGPL-3.0, and GPL-1.0-or-later and GPL-2.0-or-later, which SPDX
+    # names -only and -or-later for the LGPL.
+    OPT_IN_ONLY = %w[
+      CC-BY-2.5
+      CPL-1.0
+      GPL-1.0-or-later
+      GPL-2.0-or-later
+      LGPL-2.1
+      LGPL-2.1-only
+      LGPL-2.1-or-later
+      LGPL-3.0
+      LGPL-3.0-only
+      LGPL-3.0-or-later
+      MPL-2.0
+    ].freeze
 
-    # Allowed only for a runtime component that ships as its own shared
-    # library, with its source published, or that is linked into another
-    # component whose source Fledge publishes too.
-    SHARED_LIBRARY = %w[LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later].freeze
-    # Licenses that ask whoever distributes a binary to say where its
-    # source is: allowed for a runtime component whose source Fledge
-    # publishes beside the runtime and names in its notices, as NSIS's
-    # LZMA module's Common Public License asks (CPL-1.0, section 3).
-    SOURCE_OFFER = %w[CPL-1.0].freeze
+    # The exceptions Outfit rules "both", each with the licenses it is
+    # ruled for, or nil for any license: the GCC runtime library exception
+    # and GCC-exception-2.0 stand alone, while LLVM's is ruled with
+    # Apache-2.0 and Bison's with GPL-3.0-or-later. An exception not listed
+    # counts for nothing, so what it follows is judged as if without it.
+    EXCEPTIONS = {
+      "GCC-exception-2.0" => nil,
+      "GCC-exception-2.0-note" => nil,
+      "GCC-exception-3.1" => nil,
+      "LLVM-exception" => %w[Apache-2.0],
+      "Bison-exception-2.2" => %w[GPL-3.0-or-later],
+    }.freeze
 
-    # Exceptions that make a GPL runtime library's code notice-only, or
-    # less, inside a program compiled with it.
-    EXCEPTIONS = %w[Bison-exception-2.2 GCC-exception-3.1 LLVM-exception].freeze
+    # The rulings, from the most permissive to the least: nil, for no
+    # ruling, comes last.
+    RULINGS = %i[both opt_in_only].freeze
 
     # Names gemspecs use that are not SPDX identifiers, and the SPDX
     # identifiers they mean.
     ALIASES = { "BSDL" => "BSD-2-Clause", "PSFL" => "PSF-2.0" }.freeze
-
-    # The verdicts, from least restrictive to most.
-    CATEGORIES = %i[notice_only file_level source_offer shared_library forbidden].freeze
-
-    # The verdict on the SPDX expression +expression+: one of CATEGORIES.
-    # A copyleft license not listed above is forbidden, and so are an
-    # empty or malformed expression, an unknown license, and NOASSERTION.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::LicensePolicy.category("GPL-3.0-or-later WITH GCC-exception-3.1") # => :notice_only
-    #   Fledge::LicensePolicy.category("MIT AND MPL-2.0")                         # => :file_level
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.category(expression)
-      Expression.new(expression).category
-    end
-
-    # Whether +expression+ asks nothing beyond keeping notices.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::LicensePolicy.notice_only?("BSD-3-Clause") # => true
-    #   Fledge::LicensePolicy.notice_only?("LGPL-3.0-only") # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.notice_only?(expression)
-      category(expression) == :notice_only
-    end
 
     # The SPDX expression a gem's specification declares through its
     # +licenses+: each name mapped through ALIASES, alternatives joined by
@@ -167,16 +125,10 @@ module Fledge
       licenses.map { |license| ALIASES.fetch(license, license) }.uniq.join(" OR ")
     end
 
-    # One SPDX license expression, parsed as it is judged.
-    #
-    # An expression is a small grammar (SPDX 2.3, annex D), and a verdict
-    # needs all of it: a license chosen from alternatives, a license that
-    # holds only with another, and a GPL lifted by an exception.
-    #
-    # This class reads the expression's tokens once, by recursive descent,
-    # and judges each license as it reads it.
-    #
-    # Use it through LicensePolicy.category.
+    # Outfit's ruling on the SPDX expression +expression+: :both,
+    # :opt_in_only, or nil when Outfit has no ruling on it, which an empty
+    # or malformed expression, an unlisted license, and NOASSERTION all
+    # are.
     #
     # === Example
     #
@@ -185,8 +137,35 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::LicensePolicy::Expression.new("(MIT OR LGPL-2.1-or-later) AND Apache-2.0").category
-    #   # => :notice_only
+    #   Fledge::LicensePolicy.ruling("GPL-3.0-or-later WITH GCC-exception-3.1") # => :both
+    #   Fledge::LicensePolicy.ruling("MIT AND MPL-2.0")                         # => :opt_in_only
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.ruling(expression)
+      Expression.new(expression).ruling
+    end
+
+    # One SPDX license expression, parsed as it is judged.
+    #
+    # An expression is a small grammar (SPDX 2.3, annex D), and a ruling
+    # needs all of it: a license chosen from alternatives, a license that
+    # holds only with another, and an exception Outfit rules on.
+    #
+    # This class reads the expression's tokens once, by recursive descent,
+    # and rules on each license as it reads it.
+    #
+    # Use it through LicensePolicy.ruling.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::LicensePolicy::Expression.new("(MIT OR LGPL-2.1-or-later) AND Apache-2.0").ruling
+    #   # => :both
     #--
     # SPDX-SnippetEnd
     #++
@@ -194,9 +173,10 @@ module Fledge
       # Parses +text+.
       def initialize(text)
         @tokens = text.to_s.scan(/\(|\)|[A-Za-z0-9.+:-]+/)
+        @malformed = false
       end
 
-      # The verdict: one of LicensePolicy::CATEGORIES.
+      # The ruling: one of LicensePolicy::RULINGS, or nil.
       #
       # === Example
       #
@@ -205,65 +185,70 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::LicensePolicy::Expression.new("(MIT").category # => :forbidden
+      #   Fledge::LicensePolicy::Expression.new("(MIT").ruling # => nil
       #--
       # SPDX-SnippetEnd
       #++
-      def category
-        return :forbidden if @tokens.empty?
+      def ruling
+        return nil if @tokens.empty?
 
         result = disjunction
-        @tokens.empty? ? result : :forbidden
+        (@tokens.empty? && !@malformed) ? result : nil
       end
 
       # Licenses joined by OR: whoever ships may choose any, so the most
-      # permissive decides.
+      # permissive ruling decides.
       private def disjunction
-        operands("OR") { conjunction }.min_by { |category| rank(category) } || :forbidden
+        operands("OR") { conjunction }.min_by { |ruling| rank(ruling) }
       end
 
-      # Licenses joined by AND: each must hold, so the strictest decides.
+      # Licenses joined by AND: each must hold, so the strictest ruling
+      # decides.
       private def conjunction
-        operands("AND") { exception }.max_by { |category| rank(category) } || :forbidden
+        operands("AND") { exception }.max_by { |ruling| rank(ruling) }
       end
 
-      # The verdict on each operand the block reads, for as long as
+      # The ruling on each operand the block reads, for as long as
       # +operator+ joins another.
       private def operands(operator)
-        categories = [yield]
-        categories << yield while @tokens.first == operator && @tokens.shift
-        categories
+        rulings = [yield]
+        rulings << yield while @tokens.first == operator && @tokens.shift
+        rulings
       end
 
-      # Where +category+ is in CATEGORIES, from most permissive to least.
-      private def rank(category)
-        CATEGORIES.index(category) || CATEGORIES.size
+      # Where +ruling+ is in RULINGS, from most permissive to least.
+      private def rank(ruling)
+        RULINGS.index(ruling) || RULINGS.size
       end
 
+      # A license followed by +WITH+ an exception: :both when Outfit rules
+      # on the exception for that license, and else the license's own
+      # ruling.
       private def exception
-        license = atom
-        return license unless @tokens.first == "WITH"
+        base = @tokens.first
+        ruling = atom
+        return ruling unless @tokens.first == "WITH"
 
         @tokens.shift
-        EXCEPTIONS.include?(@tokens.shift) ? :notice_only : :forbidden
+        ruled_for = EXCEPTIONS.fetch(@tokens.shift.to_s, [])
+        (ruled_for.nil? || ruled_for.include?(ALIASES.fetch(base.to_s, base.to_s))) ? :both : ruling
       end
 
       private def atom
         token = @tokens.shift
+        @malformed = true if token.nil?
         return classify(token.to_s) unless token == "("
 
         inner = disjunction
-        (@tokens.shift == ")") ? inner : :forbidden
+        @malformed = true unless @tokens.shift == ")"
+        inner
       end
 
       private def classify(id)
         id = ALIASES.fetch(id, id)
-        return :notice_only if NOTICE_ONLY.include?(id)
-        return :file_level if FILE_LEVEL.include?(id)
-        return :source_offer if SOURCE_OFFER.include?(id)
-        return :shared_library if SHARED_LIBRARY.include?(id)
+        return :both if BOTH.include?(id)
 
-        :forbidden
+        :opt_in_only if OPT_IN_ONLY.include?(id)
       end
     end
   end

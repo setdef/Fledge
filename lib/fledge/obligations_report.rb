@@ -60,7 +60,7 @@ module Fledge
       return ["opt-in-components: nothing, since #{@platform} has no opt-in runtime and the app is on its default runtime"] unless @platform.opt_in_runtime?
 
       holder = @holder or return []
-      components = Config::Node.sentence(holder.sbom.copyleft.map(&:to_s))
+      components = Config::Node.sentence(holder.sbom.opt_in_only.map(&:to_s))
       ["opt-in-components: #{@platform}'s opt-in runtime, with #{components}, whose licenses and sources are in the app's notices folder"]
     end
 

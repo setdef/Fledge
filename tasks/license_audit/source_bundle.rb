@@ -10,11 +10,19 @@ require_relative "../download_cache"
 
 class LicenseAudit
   # The complete corresponding source of a platform's LGPL libraries, of
-  # the program an LGPL library is linked into (the AppImage runtime),
-  # and of a component whose license asks that its source be
-  # available (NSIS), in the runtime's own notices/sources/, which every
-  # app copies, and as one .tar.gz that each release publishes beside
-  # that platform's runtime. The runtime's NOTICES names both.
+  # the programs an LGPL library is linked into (the AppImage runtime, and
+  # Fledge's launcher and bin/ruby, which hold glibc's start code on ARM64
+  # Linux's opt-in runtime), and of a component whose license asks that its
+  # source be available (NSIS), in the runtime's own notices/sources/,
+  # which every app copies, and as one .tar.gz that each release publishes
+  # beside that platform's runtime. The runtime's NOTICES names both.
+  #
+  # A component Outfit rules "opt-in only" is in an opt-in runtime's
+  # folder and bundle. A default runtime has no such component in its
+  # folder, since an app copies the folder, but its bundle holds the source
+  # of a tool that only makes an app (NSIS), which the runtime holds for
+  # fledge build to run and whose license asks that its source be
+  # available.
   #
   # For each component of runtime/licenses.yml that has a source pin and
   # ships on the platform, a folder holds the pinned source exactly as
@@ -43,22 +51,34 @@ class LicenseAudit
     end
 
     # The components that ship in the runtime with a source pin: those
-    # the map says only an opt-in runtime has ship in that one alone.
+    # the map says only an opt-in runtime has, and those Outfit rules
+    # "opt-in only", ship in that one alone, but for a tool that only
+    # makes an app.
     def components
       LicenseAudit.entries(@map, @platform).select do |entry|
-        entry["source"] && entry.fetch("kind") != "source" && (@opt_in || !entry["optin_only"])
+        entry["source"] && entry.fetch("kind") != "source" && in_runtime?(entry)
       end
+    end
+
+    # The sources of Fledge's own programs the runtime carries (the map's
+    # own_source), which an opt-in runtime has.
+    def own_sources
+      LicenseAudit.entries(@map, @platform).select { |entry| entry["own_source"] && @opt_in }
     end
 
     # Writes each component's folder into the runtime folder +runtime+,
     # under FOLDER, and returns FOLDER's path there, or nil when the
-    # platform ships nothing whose source Fledge publishes.
+    # platform ships nothing whose source Fledge publishes. A default
+    # runtime's apps hold nothing Outfit rules "opt-in only", so its folder
+    # lacks the source of a tool that only makes an app.
     def copy_into(runtime)
-      return nil if components.empty?
+      carried = components.select { |entry| @opt_in || LicenseAudit.ruling(entry.fetch("license")) == :both }
+      return nil if carried.empty? && own_sources.empty?
 
       folder = File.join(runtime, FOLDER)
       FileUtils.mkdir_p(folder)
-      components.each { |entry| add_component(folder, entry) }
+      carried.each { |entry| add_component(folder, entry) }
+      own_sources.each { |entry| add_own(folder, entry) }
       folder
     end
 
@@ -67,7 +87,7 @@ class LicenseAudit
     # platform ships nothing whose source Fledge publishes. +version+
     # names the file, a release asset, and nothing in it.
     def write(directory, version:)
-      return nil if components.empty?
+      return nil if components.empty? && own_sources.empty?
 
       name = Notices.source_bundle(version, @platform, opt_in: @opt_in)
       top = "#{LicenseAudit.runtime_name(@platform, opt_in: @opt_in)}-lgpl-sources"
@@ -78,6 +98,7 @@ class LicenseAudit
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "README.txt"), readme)
         components.each { |entry| add_component(folder, entry) }
+        own_sources.each { |entry| add_own(folder, entry) }
         Fledge::Archive.pack(folder, to: path)
       end
       path
@@ -91,6 +112,26 @@ class LicenseAudit
       FileUtils.cp(fetch(source.fetch("url"), source.fetch("sha256")), folder)
       FileUtils.cp(Dir.glob(File.join(Notices::NOTICES, entry.fetch("notice"), "*")), folder)
       File.write(File.join(folder, "BUILD.txt"), build_text(entry, pin))
+    end
+
+    # Whether the runtime holds +entry+'s component: an opt-in runtime
+    # holds every one; a default runtime holds none the map marks
+    # +optin_only+ and none Outfit rules "opt-in only", but for a tool that
+    # only makes an app.
+    private def in_runtime?(entry)
+      @opt_in || (!entry["optin_only"] && (entry["tool_only"] || LicenseAudit.ruling(entry.fetch("license")) == :both))
+    end
+
+    # Fledge's own source, which no pin names: the folder of the repository
+    # the entry's own_source names, with Fledge's license and Ruby's, and
+    # BUILD.txt.
+    private def add_own(top, entry)
+      folder = File.join(top, "fledge-programs")
+      FileUtils.mkdir_p(folder)
+      FileUtils.cp_r(File.join(ROOT, entry.fetch("own_source")), File.join(folder, File.basename(entry.fetch("own_source"))))
+      FileUtils.cp(File.join(ROOT, "LICENSE"), folder)
+      FileUtils.cp(Dir.glob(File.join(Notices::NOTICES, "ruby", "*")), folder)
+      File.write(File.join(folder, "BUILD.txt"), programs_text)
     end
 
     private def fetch(url, sha256)
@@ -122,6 +163,7 @@ class LicenseAudit
       when "appimage-runtime" then appimage_runtime_text(pin)
       when "libfuse" then libfuse_text(pin)
       when "nsis" then nsis_text(pin)
+      when "glibc" then raise "glibc's source is Outfit's, in notices/outfit/sources/glibc/, and no pin of Fledge's"
       else raise "no build instructions for #{entry.fetch('source')}"
       end
     end
@@ -210,6 +252,49 @@ class LicenseAudit
         LZMA module is under the Common Public License, version 1.0; its
         section 3 asks that a program distributed in object code say that its
         source is available and how to get it. This folder is that source.
+      BUILD
+    end
+
+    # How Fledge's launcher and bin/ruby were built, which is how to link
+    # them again with another glibc (LGPL-2.1, section 6(a)).
+    private def programs_text
+      require_relative "../runtime_builder"
+      launcher = RuntimeBuilder::OutfitLinux::LAUNCHER_FILES.join(" ")
+      ruby = RuntimeBuilder::OutfitLinux::RUBY_FILES.join(" ")
+      compile = [*RuntimeBuilder::WARNINGS, *RuntimeBuilder::Hardening::COMPILE.fetch(:glibc)].join(" ")
+      link = RuntimeBuilder::Hardening::LINK.fetch(:glibc).join(" ")
+      <<~BUILD
+        The launcher and bin/ruby in Fledge's #{@platform} opt-in runtime are programs Fledge
+        compiled from the files of launcher/ in this folder, which are the
+        files of runtime/launcher/ at Fledge commit #{commit}
+        (https://github.com/setdef/Fledge/tree/#{commit}), with the GCC of the
+        manylinux_2_28 image that runtime/sources.yml pins, and glibc 2.28.
+        Each holds glibc's start code, sysdeps/aarch64/start.S, linked in by
+        GCC, which is under the GNU Lesser General Public License, version 2.1
+        (or later), and which glibc 2.28's source, in ../../outfit/sources/glibc/,
+        holds. LGPL-2.1, section 6(a), asks that whoever receives these programs
+        can link them again with a modified glibc, so this folder and that one
+        are what it asks for.
+
+        With RUBY the runtime's own folder, whose include/ has Ruby's headers
+        (ARCH is the folder of them that holds ruby/config.h), and LIBRUBY the
+        file name of the library in RUBY/lib, which Ruby's LIBRUBY_SONAME names,
+        compile each file in launcher/ with
+
+          cc -std=gnu11 -O2 #{compile} -isystem ARCH -isystem RUBY/include/ruby-* -I launcher FLAGS -c FILE -o FILE.o
+
+        where FLAGS is -DFLEDGE_LIBRUBY=\\"LIBRUBY\\" for the launcher's files and none
+        for bin/ruby's, and link them against the glibc you want with
+
+          launcher:  cc #{launcher.split.map { |file| file.sub('.c', '.o') }.join(' ')} #{link} -static-libgcc -ldl -o launcher
+          bin/ruby:  cc #{ruby.split.map { |file| file.sub('.c', '.o') }.join(' ')} #{link} -static-libgcc -LRUBY/lib -Wl,-rpath-link,RUBY/lib -lruby -ldl -Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib -o bin/ruby
+
+        and then strip --strip-unneeded each. Put them in the runtime, or in the
+        app, in place of the programs they replace.
+
+        The launcher's own files are Fledge's, under the MIT License, in this
+        folder's LICENSE; its rb_main, and bin/ruby, are Ruby's main.c with
+        Fledge's code in it, under Ruby's license, in COPYING and BSDL here.
       BUILD
     end
 

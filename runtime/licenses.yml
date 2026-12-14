@@ -19,20 +19,24 @@
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
 #   - a default runtime holds no component marked optin_only;
-#   - and every component's license meets the policy, which
-#     lib/fledge/license_policy.rb holds (Fledge::LicensePolicy).
+#   - and every component's license meets Outfit's rulings
+#     (Fledge::LicensePolicy, ADR 111): "both" in either runtime, "opt-in
+#     only" in an opt-in runtime alone, and no ruling in none; a component
+#     ruled "opt-in only" must also have its source in the runtime or
+#     published.
 #
-# The rule: an
-# app's developer must owe nothing beyond notices for what Fledge copies
-# into the app, Fledge's own MIT files among them, except for LGPL libraries.
-# Those may ship only linked into a program that isn't Fledge's and whose
-# source Fledge publishes (libfuse, in AppImage's runtime), with their source
-# (never the app's) in each runtime's notices/sources/, so in every app
-# built on that runtime, and published beside it. libfuse and AppImage's
-# runtime are in an opt-in runtime alone. An Outfit ruby is Outfit's to judge,
-# and the audit leaves its files to Outfit's audit: its notices are in
-# notices/outfit/, and the source of its LGPL libraries in
-# notices/outfit/sources/, which Outfit's release publishes.
+# The rule: what Fledge adds to an app is under licenses Outfit rules
+# "both" in a default runtime, and also under those it rules "opt-in only"
+# in an opt-in one. A tool that only makes an app (tool_only below) may be
+# in a default runtime, since no default app contains it. A component
+# ruled "opt-in only" ships with its source in the runtime's
+# notices/sources/ (libfuse, linked into AppImage's runtime, with the
+# runtime's own source, so a person can build the runtime again with
+# another libfuse) or, for a ruby that is Outfit's, in notices/outfit/. An
+# Outfit ruby is Outfit's to judge, and the audit leaves its files to
+# Outfit's audit: its notices are in notices/outfit/, and the source of its
+# LGPL libraries in notices/outfit/sources/, which Outfit's release
+# publishes.
 # RuntimeBuilder runs the audit on every runtime it builds and
 # refuses to archive one that fails.
 #
@@ -146,9 +150,27 @@ outfit_lgpl:
 #   source:    the runtime/sources.yml pin of its source, for LGPL code
 #   notice:    the folder of runtime/notices/ that holds its license
 #              text, or a list of folders when it carries more than one
-#   optin_only: true  the component is in the platform's opt-in runtime
-#              alone (ADR 111), so a default runtime that holds any of
-#              its files, or has it compiled into one, fails the audit
+#   optin_only: true  the component belongs to one that is in the
+#              platform's opt-in runtime alone (ADR 111), though its own
+#              license is one Outfit rules "both", so a default runtime
+#              that holds any of its files, or has it compiled into one,
+#              fails the audit. A component whose license Outfit rules
+#              "opt-in only" needs no such mark, since the audit refuses
+#              it in a default runtime by that ruling
+#   tool_only: the reason a default runtime may hold a component whose
+#              license Outfit rules "opt-in only": a tool that only makes
+#              an app, and that no default app contains. The test of
+#              Fledge::Assembly::BuildTools fails when a default app could
+#              hold the tool
+#   own_source: (of a kind: source component) the folder of Fledge's own
+#              repository that holds the source, which SourceBundle copies,
+#              where no source pin of runtime/sources.yml names it
+#   source_in_runtime: the folders of the runtime that hold the source of
+#              a component under such a license, and of what it is linked
+#              into; the audit fails when one is missing or holds no file
+#   only: opt-in   (in an embedded entry) the entry describes the platform's
+#              opt-in runtime alone, so a default runtime's audit leaves
+#              it out
 #   first_party: Fledge's own work, which NOTICES.txt and
 # docs/reference/licensing.md              name as Fledge's, and into which no
 # LGPL library may be              linked
@@ -241,6 +263,31 @@ components:
       - files: [launcher, bin/ruby]
         evidence: "GCC: ("
 
+  # glibc's start code, which GCC links into every program: on ARM64 it is
+  # glibc 2.28's, in the programs Fledge links for the opt-in runtime,
+  # which has no exception for linking (glibc's sysdeps/aarch64/start.S at
+  # 2.28; 2.39's has one, and builds the default runtime). Its license
+  # asks that a recipient can link the program again with another glibc
+  # (LGPL-2.1, section 6(a)): glibc's source is in Outfit's ruby, which
+  # the runtime keeps in notices/outfit/sources/glibc/, and Fledge's
+  # launcher and bin/ruby, with how to build them, are in
+  # notices/sources/fledge-programs/. No string of the code says its
+  # version, so no evidence: the opt-in runtime's floor, glibc 2.28, is
+  # what the build holds its files to (Fledge::Platform::LINUX_FLOORS).
+  - id: glibc-start
+    name: glibc's start code (sysdeps/aarch64/start.S), linked into the launcher and bin/ruby
+    version: "2.28"
+    license: LGPL-2.1-or-later
+    kind: program
+    download: https://ftp.gnu.org/gnu/glibc/glibc-2.28.tar.xz
+    notice: glibc
+    ships: compiled into the launcher and bin/ruby, whose source is in notices/sources/fledge-programs/; glibc's is in notices/outfit/sources/glibc/
+    platforms: [aarch64-linux]
+    source_in_runtime: [notices/outfit/sources/glibc, notices/sources/fledge-programs]
+    embedded:
+      - files: [launcher, bin/ruby]
+        only: opt-in
+
   - id: mingw-w64-runtime
     name: The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL
     version: "14.0.0"
@@ -315,7 +362,6 @@ components:
     version: 3.18.3
     license: LGPL-2.1-only
     kind: program
-    optin_only: true
     download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
     notice: libfuse
     source: libfuse
@@ -413,9 +459,11 @@ components:
   # and LZMA's, under the Common Public License, in makensis and in the
   # stub an opt-in runtime's setup programs begin with. makensis holds
   # LZMA's compressor whichever stub the runtime has, so this component,
-  # which the default runtime holds, is under the CPL-1.0 too. The CPL
-  # asks that a binary say where its source is; Fledge publishes NSIS's
-  # source (source).
+  # which the default runtime holds for fledge build to run, is under the
+  # CPL-1.0 too, and Outfit rules the CPL "opt-in only". No default app
+  # contains it (tool_only). The CPL asks that a binary say where its
+  # source is; Fledge publishes NSIS's source (source), and an opt-in
+  # runtime carries it.
   - id: nsis
     name: NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program
     version: "3.13"
@@ -424,7 +472,13 @@ components:
     download: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
     notice: nsis
     source: nsis
-    ships: tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools
+    tool_only: >-
+      makensis.exe holds NSIS's LZMA encoder, under the CPL-1.0, whichever
+      compressor a script names, and only an app built on an opt-in runtime
+      has it: Fledge::Assembly::BuildTools leaves tools/nsis out of a
+      default app, and a default app's setup program holds NSIS's bzip2 or
+      zlib stub, which the CPL doesn't reach
+    ships: tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools and opts in
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["tools/nsis/**"]
     binaries: ["tools/nsis/Bin/{makensis.exe,zlib1.dll}", "tools/nsis/Stubs/{bzip2_solid,lzma_solid,zlib}-x86-unicode", "tools/nsis/Plugins/x86-unicode/*.dll",
@@ -528,7 +582,7 @@ components:
     download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
     notice: appimage-runtime
     source: appimage-runtime
-    ships: notices/sources/appimage-runtime/, in every app
+    ships: notices/sources/appimage-runtime/, in every app on an opt-in runtime
     platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/appimage-runtime/**"]
 
@@ -537,11 +591,10 @@ components:
     version: 3.18.3
     license: LGPL-2.1-only
     kind: source
-    optin_only: true
     download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
     notice: libfuse
     source: libfuse
-    ships: notices/sources/libfuse/, in every app
+    ships: notices/sources/libfuse/, in every app on an opt-in runtime
     platforms: [x86_64-linux, aarch64-linux]
     files: ["notices/sources/libfuse/**"]
 
@@ -553,9 +606,30 @@ components:
     download: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
     notice: nsis
     source: nsis
-    ships: notices/sources/nsis/, in every app
+    ships: notices/sources/nsis/, in every app on an opt-in runtime
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
     files: ["notices/sources/nsis/**"]
+
+  # The source of Fledge's launcher and bin/ruby, which glibc's start code
+  # is linked into in ARM64's opt-in runtime, so that a recipient can link
+  # them again with another glibc (LGPL-2.1, section 6(a)): the files they
+  # are compiled from, and how (LicenseAudit::SourceBundle). Their
+  # license is Fledge's MIT, and Ruby's main.c's Ruby OR BSD-2-Clause,
+  # which both are ruled "both"; it is in the runtime because a program
+  # that holds glibc's start code is.
+  - id: fledge-programs-source
+    name: The source of Fledge's launcher and bin/ruby, and how to link them again
+    version: "{fledge}"
+    license: MIT AND (Ruby OR BSD-2-Clause)
+    kind: source
+    optin_only: true
+    supplier: "Organization: setdef"
+    download: https://github.com/setdef/Fledge
+    notice: [fledge, ruby]
+    own_source: runtime/launcher
+    ships: notices/sources/fledge-programs/, in every app on ARM64 Linux's opt-in runtime
+    platforms: [aarch64-linux]
+    files: ["notices/sources/fledge-programs/**"]
 
   # Ruby's code that Fledge compiles into a runtime whose ruby is
   # Outfit's: the launcher's rb_main and the runtime's bin/ruby, both

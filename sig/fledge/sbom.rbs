@@ -5,7 +5,7 @@ module Fledge
 
     PATH: String
     REFERRED: String
-    COPYLEFT: Array[LicensePolicy::category]
+    TOOL_ONLY: String
     SOURCE: String
 
     @packages: Array[package]
@@ -23,6 +23,8 @@ module Fledge
 
     def self.document: (String text, String file, String writer) -> bill
 
-    def copyleft: () -> Array[Component]
+    def opt_in_only: () -> Array[Component]
+
+    private def tool_only?: (package package) -> bool
   end
 end

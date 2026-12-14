@@ -11,15 +11,17 @@ module Fledge
   #
   # A developer whose project builds on a platform's opt-in runtime
   # (ADR 111) takes on what its components' licenses ask, so
-  # <tt>fledge build</tt> names the components whose licenses ask more
-  # than a notice each time. The runtime says which it holds, in this
-  # file, which every app built on it holds too, so Fledge keeps no
-  # second list of them that could differ.
+  # <tt>fledge build</tt> names the components Outfit rules "opt-in only"
+  # each time. The runtime says which it holds, in this file, which every
+  # app built on it holds too, so Fledge keeps no second list of them
+  # that could differ.
   #
   # This class reads the file, an SPDX 2.3 document in JSON, and picks
-  # the components whose licenses ask for more than a notice and an
-  # unmodified file (Fledge::LicensePolicy), which it calls copyleft. A component's published
-  # source is a package of its own there, which it leaves out.
+  # the components whose licenses Outfit rules "opt-in only"
+  # (Fledge::LicensePolicy). A component's published source is a package
+  # of its own there, which it leaves out, and so is a tool that only
+  # makes an app, which no app built on a default runtime contains
+  # (TOOL_ONLY).
   #
   # A runtime on a ruby that Outfit built keeps Outfit's bill of
   # materials for that ruby (REFERRED), and its own bill lists what Fledge
@@ -36,7 +38,7 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   sbom = Fledge::Sbom.new(File.read("dist/Hello-x86_64-linux/notices/sbom.spdx.json"), "dist/Hello-x86_64-linux")
-  #   sbom.copyleft.map(&:name) # => ["libfuse", "libxcrypt"]
+  #   sbom.opt_in_only.map(&:name) # => ["libfuse", "libxcrypt"]
   #--
   # SPDX-SnippetEnd
   #++
@@ -49,11 +51,11 @@ module Fledge
     # keeps it.
     REFERRED = "notices/outfit/sbom.spdx.json"
 
-    # The categories of LicensePolicy whose licenses ask for a
-    # component's source, or for a way to replace it. A file-level
-    # license, such as the CA bundle's, asks neither of a file that ships
-    # unmodified in its source form, and every runtime holds that bundle.
-    COPYLEFT = %i[source_offer shared_library].freeze
+    # The words a package's comment holds when it is a tool that only makes
+    # an app, which a default runtime holds, though its license is one
+    # Outfit rules "opt-in only", and no app built on that runtime contains
+    # (runtime/licenses.yml's tool_only).
+    TOOL_ONLY = "a tool that only makes an app"
 
     # How the SPDX identifier of a component's published source ends, as
     # runtime/licenses.yml names each component of the kind +source+.
@@ -105,7 +107,7 @@ module Fledge
       raise Error, "#{file} is damaged: it is not the software bill of materials #{writer} wrote"
     end
 
-    # The components under a copyleft license (COPYLEFT), each a
+    # The components under a license Outfit rules "opt-in only", each a
     # Component, in the bill's order.
     #
     # === Example
@@ -115,14 +117,18 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   sbom.copyleft.join(" and ") # => "libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later)"
+    #   sbom.opt_in_only.join(" and ") # => "libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later)"
     #--
     # SPDX-SnippetEnd
     #++
-    def copyleft
-      held = @packages.reject { |package| package.fetch("SPDXID").end_with?(SOURCE) }
+    def opt_in_only
+      held = @packages.reject { |package| package.fetch("SPDXID").end_with?(SOURCE) || tool_only?(package) }
       components = held.map { |package| Component.new(name: package.fetch("name").sub(/,.*/, ""), license: package.fetch("licenseConcluded")) }
-      components.select { |component| COPYLEFT.include?(LicensePolicy.category(component.license)) }
+      components.select { |component| LicensePolicy.ruling(component.license) == :opt_in_only }
+    end
+
+    private def tool_only?(package)
+      package.fetch("comment", "").include?(TOOL_ONLY)
     end
   end
 end

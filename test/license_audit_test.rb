@@ -84,8 +84,25 @@ class LicenseAuditTest < Minitest::Test
     write("lib/ruby/gems/4.1.0+5/cache/#{name}-#{version}.gem", gem.string)
   end
 
-  def audit(opt_in: false)
-    LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", opt_in:).call
+  def audit(opt_in: false, map: LicenseAudit::MAP)
+    LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", opt_in:, map:).call
+  end
+
+  # Adds a component of x86_64-linux with +fields+ to a copy of the map,
+  # which @map_path then names.
+  def add_component(id, fields)
+    map = YAML.safe_load_file(@map_path || LicenseAudit::MAP)
+    map.fetch("components") << {
+"id" => id,
+"name" => id,
+"version" => "1",
+"kind" => "program",
+"download" => "https://example.invalid/#{id}",
+"ships" => "tools/#{id}",
+"platforms" => ["x86_64-linux"],
+}.merge(fields)
+    @map_path = File.join(@pins, "map.yml")
+    File.write(@map_path, map.to_yaml)
   end
 
   def rules(report)
@@ -168,16 +185,19 @@ class LicenseAuditTest < Minitest::Test
   end
 
   # ADR 111: the map says AppImage's runtime, and each library linked
-  # into it, is in an opt-in runtime alone, so a default runtime that
-  # holds the program fails, whatever its licenses.
+  # into it that Outfit rules "both", is in an opt-in runtime alone, so a
+  # default runtime that holds the program fails, whatever their licenses;
+  # libfuse fails by Outfit's ruling on the LGPL.
   def test_a_default_runtime_that_holds_appimages_runtime_fails_by_the_map
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
     optin_only = audit.violations.select { |violation| violation.rule == "optin-only" }
 
-    assert_equal %w[appimage-runtime gcc-runtime-alpine libfuse mimalloc musl squashfuse zlib-appimage zstd],
+    assert_equal %w[appimage-runtime gcc-runtime-alpine mimalloc musl squashfuse zlib-appimage zstd],
       optin_only.map { |violation| violation.message[/\A\S+/] }.sort
     assert_equal ["tools/appimage-runtime"], optin_only.map(&:path).uniq
     assert_includes optin_only.first.message, "only in the platform's opt-in runtime"
+    assert_includes audit.violations.map(&:to_s),
+      "policy: tools/appimage-runtime: libfuse is LGPL-2.1-only, which Outfit rules opt-in only, and this is a default runtime"
   end
 
   def test_a_default_runtime_without_appimages_runtime_has_no_optin_only_violation
@@ -207,31 +227,46 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_f(path) if path
   end
 
-  # An LGPL library is allowed only linked into another component whose
-  # source Fledge publishes: one that no file holds linked in is refused.
-  def test_an_lgpl_library_linked_into_no_file_fails
-    map = YAML.safe_load_file(LicenseAudit::MAP)
-    map.fetch("components") << {
-"id" => "lone",
-"name" => "lone",
-"version" => "1",
-"license" => "LGPL-2.1-only",
-"kind" => "program",
-"download" => "https://example.invalid/lone",
-"ships" => "tools/lone",
-"platforms" => ["x86_64-linux"],
-"files" => ["tools/lone"],
-"binaries" => ["tools/lone"],
-"source" => "libfuse",
-}
-    path = File.join(@tree, "..", "#{File.basename(@tree)}-map.yml")
-    File.write(path, map.to_yaml)
+  # A component Outfit rules "opt-in only" is refused in an opt-in runtime
+  # unless its source is published or in the runtime.
+  def test_an_opt_in_only_component_whose_source_is_nowhere_fails
+    add_component("lone", "license" => "LGPL-2.1-only", "files" => ["tools/lone"], "binaries" => ["tools/lone"])
     write("tools/lone", Binaries.elf(payload: "lone"))
+    optin_outfit
 
-    report = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, map: path, fledge: "0.0.0").call
-    assert_includes report.violations.map(&:to_s), "policy: tools/lone: lone is LGPL-2.1-only, allowed only linked into a component whose source Fledge publishes, but it is linked into none"
-  ensure
-    FileUtils.rm_f(path) if path
+    report = audit(opt_in: true, map: @map_path)
+
+    assert_includes report.violations.map(&:to_s), "policy: tools/lone: lone is LGPL-2.1-only, which asks for its source, and needs a source pin in runtime/sources.yml or a folder of it in the runtime"
+  end
+
+  # What Outfit has not ruled on is allowed in no runtime, an opt-in one
+  # included, and what it rules "opt-in only" in no default one, but for a
+  # tool that only makes an app.
+  def test_a_license_outfit_has_no_ruling_on_is_refused_in_every_runtime
+    add_component("odd", "license" => "GPL-2.0-only", "files" => ["tools/odd"], "binaries" => ["tools/odd"], "source" => "libfuse")
+    write("tools/odd", Binaries.elf(payload: "odd"))
+    optin_outfit
+
+    [audit(map: @map_path), audit(opt_in: true, map: @map_path)].each do |report|
+      assert_includes report.violations.map(&:to_s), "policy: tools/odd: odd is GPL-2.0-only, which Outfit has no ruling on, and Fledge adds nothing under such a license"
+    end
+  end
+
+  def test_a_tool_that_only_makes_an_app_may_be_in_a_default_runtime
+    add_component("maker", "license" => "CPL-1.0", "files" => ["tools/maker"], "binaries" => ["tools/maker"], "source" => "libfuse", "tool_only" => "no app has it")
+    add_component("keeper", "license" => "CPL-1.0", "files" => ["tools/keeper"], "binaries" => ["tools/keeper"], "source" => "libfuse")
+    write("tools/maker", Binaries.elf(payload: "maker"))
+    write("tools/keeper", Binaries.elf(payload: "keeper"))
+
+    report = audit(map: @map_path)
+    messages = report.violations.map(&:to_s)
+    package = -> (sbom, name) { sbom.fetch("packages").find { |entry| entry.fetch("name") == name } }
+    sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
+
+    assert_includes messages, "policy: tools/keeper: keeper is CPL-1.0, which Outfit rules opt-in only, and this is a default runtime"
+    refute(messages.any? { |message| message.include?("maker") }, messages.grep(/maker/).inspect)
+    assert_includes package.call(sbom, "maker").fetch("comment"), Fledge::Sbom::TOOL_ONLY
+    refute_includes package.call(sbom, "keeper").fetch("comment"), Fledge::Sbom::TOOL_ONLY
   end
 
   # NSIS's LZMA module is under the Common Public License, which asks that
@@ -349,12 +384,12 @@ class LicenseAuditTest < Minitest::Test
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/borrowed.rb"]
   end
 
-  # The audit judges every component of a runtime by
-  # Fledge::LicensePolicy (test/license_policy_test.rb).
-  def test_the_audit_judges_licenses_by_fledges_policy
-    assert_equal :notice_only, LicenseAudit.category("Ruby OR BSD-2-Clause")
-    assert_equal :notice_only, LicenseAudit.category("MIT")
-    assert_equal :forbidden, LicenseAudit.category("AGPL-3.0-or-later")
+  # The audit judges every component of a runtime by Outfit's rulings
+  # (Fledge::LicensePolicy, test/license_policy_test.rb).
+  def test_the_audit_judges_licenses_by_outfits_rulings
+    assert_equal :both, LicenseAudit.ruling("Ruby OR BSD-2-Clause")
+    assert_equal :opt_in_only, LicenseAudit.ruling("Zlib AND CPL-1.0")
+    assert_nil LicenseAudit.ruling("AGPL-3.0-or-later")
   end
 
   # The macOS floor: every Mach-O in a macOS runtime, the launcher and bin/ruby
@@ -595,7 +630,7 @@ class LicenseAuditTest < Minitest::Test
     Dir.mktmpdir do |directory|
       bundle = linux_bundle(directory)
 
-      assert_empty bundle.components
+      assert_empty bundle.components.map { |entry| entry.fetch("id") }
       assert_nil bundle.write(directory, version: "0.0.0")
       assert_nil bundle.copy_into(File.join(directory, "runtime"))
     end
@@ -642,12 +677,100 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "libfuse-source", owners.fetch("notices/sources/libfuse/LGPL2.txt")
     sbom = LicenseAudit::Spdx.new(report, commit: "5d14416a", created: Time.utc(2026, 11, 4)).to_h
     assert_includes sbom.fetch("files").map { |file| file.fetch("fileName") }, "./notices/sources/libfuse/fuse-3.15.0.tar.xz"
-    assert_equal ["libfuse (LGPL-2.1-only)"], Fledge::Sbom.new(JSON.generate(sbom), "the runtime", referred: File.read(File.join(@tree, "notices/outfit/sbom.spdx.json"))).copyleft.map(&:to_s)
+    assert_equal ["libfuse (LGPL-2.1-only)"], Fledge::Sbom.new(JSON.generate(sbom), "the runtime", referred: File.read(File.join(@tree, "notices/outfit/sbom.spdx.json"))).opt_in_only.map(&:to_s)
     text = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map).text
     published = text[/^SOURCE THAT FLEDGE PUBLISHES.*?(?=^LICENSE TEXTS)/m].to_s
     assert_includes published, "  notices/sources/appimage-runtime/\n"
     assert_includes published, "  notices/sources/libfuse/\n"
     refute_includes published, "source code, as"
+  end
+
+  # ARM64 Linux's opt-in runtime links glibc 2.28's start code, which has no
+  # exception for linking, into the launcher and bin/ruby, so it holds the
+  # source of both beside glibc's, which Outfit's ruby has, for a recipient
+  # to link them again (LGPL-2.1, section 6(a)).
+  def test_glibcs_start_code_in_an_opt_in_arm64_runtime_needs_the_source_of_the_programs_and_of_glibc
+    arm_tree(opt_in: true)
+
+    complete = audit_arm(opt_in: true)
+    assert_empty complete.violations.map(&:to_s)
+    assert_includes complete.present.map(&:id), "glibc-start"
+    assert_equal %w[bin/ruby launcher], complete.embedded_in(complete.components.find { |component| component.id == "glibc-start" })
+
+    FileUtils.rm_rf(File.join(@tree, "notices/sources/fledge-programs"))
+    assert_includes audit_arm(opt_in: true).violations.map(&:to_s),
+      "policy: bin/ruby: glibc-start is LGPL-2.1-or-later, which asks for its source, and needs a source pin in runtime/sources.yml or a folder of it in the runtime"
+
+    arm_tree(opt_in: true)
+    FileUtils.rm_rf(File.join(@tree, "notices/outfit/sources/glibc"))
+    assert_includes audit_arm(opt_in: true).violations.map(&:rule), "policy"
+  end
+
+  # The default runtime builds against glibc 2.39, whose start code has the
+  # exception, so the map's component describes the opt-in runtime alone.
+  def test_a_default_arm64_runtime_has_no_glibc_start_code_to_account_for
+    arm_tree(opt_in: false)
+
+    report = audit_arm(opt_in: false)
+
+    assert_empty report.violations.map(&:to_s)
+    refute_includes report.present.map(&:id), "glibc-start"
+  end
+
+  # ARM64's opt-in runtime carries the source of Fledge's launcher and
+  # bin/ruby and how to build them again, and says so in the bundle.
+  def test_the_opt_in_arm64_source_bundle_holds_the_launchers_source_and_how_to_link_it_again
+    Dir.mktmpdir do |directory|
+      linux_bundle(directory)
+      bundle = LicenseAudit::SourceBundle.new(platform: "aarch64-linux", sources: File.join(directory, "sources.yml"),
+        downloads: File.join(directory, "downloads"), opt_in: true)
+      runtime = File.join(directory, "runtime")
+      bundle.copy_into(runtime)
+      programs = File.join(runtime, "notices/sources/fledge-programs")
+      build = File.read(File.join(programs, "BUILD.txt"))
+
+      assert_path_exists File.join(programs, "launcher/linux.c")
+      assert_path_exists File.join(programs, "LICENSE")
+      assert_path_exists File.join(programs, "COPYING")
+      assert_includes build, "launcher:  cc unix.o loaded_ruby.o"
+      assert_includes build, "section 6(a)"
+      assert_includes build, "-DFLEDGE_LIBRUBY=\\\"LIBRUBY\\\""
+    end
+  end
+
+  # No default runtime holds what only an opt-in one has: the source of
+  # the launcher goes in the opt-in runtime's folder alone.
+  def test_the_default_arm64_runtime_carries_no_launcher_source
+    Dir.mktmpdir do |directory|
+      sources = File.join(directory, "sources.yml")
+      linux_bundle(directory)
+      bundle = LicenseAudit::SourceBundle.new(platform: "aarch64-linux", sources:, downloads: File.join(directory, "downloads"))
+
+      assert_empty bundle.own_sources
+    end
+  end
+
+  # An ARM64 runtime's tree: the launcher, and bin/ruby which Fledge
+  # replaces, and in an opt-in runtime Outfit's glibc source and the
+  # source of both, which the build copies in.
+  private def arm_tree(opt_in:)
+    FileUtils.rm_rf(@tree)
+    FileUtils.mkdir_p(@tree)
+    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "GCC: (GNU) 14.4.1"))
+    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby: could not run GCC: (GNU) 14.4.1"))
+    write("lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
+    write_gem("csv", "3.3.5", ["Ruby", "BSD-2-Clause"])
+    outfit(opt_in ? OUTFIT.merge("notices/sources/libxcrypt/BUILD.txt" => "x\n", "notices/sources/glibc/BUILD.txt" => "y\n") : OUTFIT)
+    return unless opt_in
+
+    write("notices/sources/fledge-programs/BUILD.txt", "how to link them again\n")
+    write("notices/sources/fledge-programs/launcher/linux.c", "int main;\n")
+    write("notices/sources/fledge-programs/LICENSE", "MIT\n")
+    write("notices/sources/fledge-programs/COPYING", "Ruby\n")
+  end
+
+  private def audit_arm(opt_in:)
+    LicenseAudit.new(platform: "aarch64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", opt_in:).call
   end
 
   DESCRIPTION = "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)\n"

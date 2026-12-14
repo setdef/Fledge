@@ -106,7 +106,7 @@ class RuntimeContentsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       linux = Fledge::Platform.find("x86_64-linux")
       runtime = FakeRuntime.write(dir, linux, extra: [FakeRuntime.sbom("libxcrypt, which backs String#crypt" => "LGPL-2.1-or-later")])
-      assert_equal ["libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.copyleft.map(&:to_s)
+      assert_equal ["libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.opt_in_only.map(&:to_s)
 
       bare = FakeRuntime.write(dir, linux)
       error = assert_raises(Fledge::Error) { Fledge::RuntimeContents.read(bare).sbom }
@@ -121,7 +121,7 @@ class RuntimeContentsTest < Minitest::Test
       bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
       runtime = FakeRuntime.write(dir, Fledge::Platform.find("x86_64-linux"), extra: bills)
 
-      assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.copyleft.map(&:to_s)
+      assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.opt_in_only.map(&:to_s)
     end
   end
 

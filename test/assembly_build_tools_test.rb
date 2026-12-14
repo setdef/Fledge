@@ -45,4 +45,21 @@ class AssemblyBuildToolsTest < Minitest::Test
     assert_empty Fledge::Assembly::BuildTools.unless_opt_in(Fledge::Platform.find("x64-mingw-ucrt"), true)
     assert_empty Fledge::Assembly::BuildTools.unless_opt_in(Fledge::Platform.find("x86_64-linux"), false)
   end
+
+  # A tool that only makes an app may be under a license Outfit rules
+  # "opt-in only" in a default runtime (runtime/licenses.yml's tool_only),
+  # because no default app contains it, so no default app may.
+  def test_a_default_app_leaves_out_every_tool_the_map_says_only_makes_an_app
+    map = YAML.safe_load_file(File.expand_path("../runtime/licenses.yml", __dir__))
+    tools = map.fetch("components").select { |entry| entry["tool_only"] }
+
+    refute_empty tools
+    tools.each do |entry|
+      folders = Array(entry.fetch("files")).map { |pattern| pattern[%r{\Atools/([^/*]+)}, 1] }
+      entry.fetch("platforms").each do |name|
+        left = Fledge::Assembly::BuildTools.unless_opt_in(Fledge::Platform.find(name), false) + Fledge::Assembly::BuildTools::LEFT_OUT
+        assert_empty folders - left, "#{entry.fetch('id')} is a tool only for fledge build, so a default app on #{name} must leave out #{folders - left}"
+      end
+    end
+  end
 end

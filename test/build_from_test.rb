@@ -100,7 +100,8 @@ class BuildFromTest < Minitest::Test
     File.binwrite(File.join(@dir, "player", "vendor", "greeter", "lib", "greeter.so"),
       Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34]))
     _, err, status = build("-o", "players", "player")
-    assert_equal [0, ""], [status, err]
+    assert_equal 0, status
+    assert_includes err, "greeter 1.0's lib/greeter.so needs glibc 2.34, so the app for x86_64-linux runs only on Linux with glibc 2.34 or newer"
     from = File.join(@dir, "players", "Player-x86_64-linux")
     game("kind windowed\ninstallers deb\nidentifier \"com.example.Game\"\n")
     bin = File.join(@dir, "bin")

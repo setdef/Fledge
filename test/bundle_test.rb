@@ -463,6 +463,20 @@ class BundleTest < Minitest::Test
     assert_nil reached.call(FakeProject.write(@dir, name: "other", dependencies: { "native" => ">= 0" }, locked: [@linux]), "native"), "a gem server"
   end
 
+  # A gem in a folder of the project that gives Fledge nothing to build or
+  # write ships with the project's files, unless one of them is compiled:
+  # then it goes through the steps the others do, and the part of the build
+  # that sees the project's files says so.
+  def test_every_path_gem_inside_the_project_the_app_gets_is_listed_though_gems_for_leaves_it_out
+    inside = bundle_at(path_project(path: "gems/elsewhere", folder: "my_app/gems/elsewhere"))
+
+    assert_empty gems(inside, LINUX)
+    assert_equal [".", "gems/elsewhere"], inside.project_gems.map(&:app_path).sort, "the project is a gem too"
+    reached = -> (root) { bundle_at(root).tap { |bundle| gems(bundle, LINUX) }.project_gems.map(&:app_path) }
+    assert_equal ["."], reached.call(path_project), "a folder outside the project"
+    assert_equal ["."], reached.call(git_project), "a checkout"
+  end
+
   # Bundler never compiles a path gem's extension; bundle exec loads what
   # the developer last compiled there, for their own Ruby.
   def test_a_path_gem_with_an_extension_is_compiled_for_the_runtimes_ruby_wherever_it_is

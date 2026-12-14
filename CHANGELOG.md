@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `fledge build` takes every run path that isn't relative to the file out of the compiled files of a gem in a folder of the project that has no extension and no executable, such as a file its developer compiled into `lib`, as it does for every other gem, and out of the libraries they load. It had shipped them with the run paths of the computer that built them. See [Run paths](docs/how-to/native-gems.md#run-paths).
+- `fledge build` refuses a gem in a folder of the project that has no extension and no executable when a compiled file of it needs a library that the computers the app goes to may lack, as it refuses any other gem. It shipped such a gem before, and the app couldn't load the file on a computer that lacked the library. The message gives the line of `fledge.kdl` that allows the library, where one could. It also warns, as it does for every gem, when such a file needs a newer glibc than the runtime's.
 - `fledge build` no longer reads, cleans, or refuses a compiled file in a gem in a folder of the project that the app doesn't ship: one in the folder the build goes to, such as the compiled files of an earlier build, or in a folder that holds a `CACHEDIR.TAG`.
 
 ## [0.25.0] - 2026-12-14

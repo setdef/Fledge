@@ -39,7 +39,7 @@ Run it on any computer, commit the lockfile, and build again. fledge picks the b
 
 A compiled file's run paths (RUNPATH or RPATH in a Linux file, `LC_RPATH` in a macOS file) list the folders where the loader looks first for the libraries the file needs. A build puts folders of the computer that builds there: Ruby's build tools list the runtime's library folder, and a precompiled gem can list its author's Ruby. Those folders differ on every computer the app goes to.
 
-In a desktop app, for every compiled file of every gem that is in the format its system loads (ELF on Linux, Mach-O on macOS), whoever compiled it and wherever the gem is (a gem server, git, or a folder inside or outside your project), and for every library the app carries, fledge keeps each run path that is relative to the file, in order, and takes out every other:
+In a desktop app, for every compiled file of every gem that is in the format its system loads (ELF on Linux, Mach-O on macOS), whoever compiled it and wherever the gem is (a gem server, git, or a folder inside or outside your project, with or without an extension), and for every library the app carries, fledge keeps each run path that is relative to the file, in order, and takes out every other:
 
 | Platform | Run paths that stay | Run paths that go |
 | - | - | - |

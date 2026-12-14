@@ -182,11 +182,12 @@ module Fledge
       bundler = locked_bundler(runtime, running)
       @bundler = bundler&.version
       @desktop = !platform.is_a?(MobilePlatform)
+      @run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os), os: platform.os) unless platform.is_a?(MobilePlatform)
       locked = @bundle.gems_for(platform, ruby_version: runtime.ruby_version, patchlevel: runtime.patchlevel, bundler: @bundler || running,
         arch: runtime.arch) { |gem| required_ruby(gem) }
         .reject { |gem| !gem.is_a?(PathGem) && runtime.gems.include?(gem.full_name) }
       locked << bundler if bundler
-      @packages = locked.to_h { |gem| [gem, package_for(gem)] }
+      @packages = locked.to_h { |gem| [gem, package_for(gem)] }.merge(compiled_project_gems(locked, platform))
       packages = @packages # : Hash[locked_gem, package]
       stubs = [] # : Array[Entry]
       problems = case platform
@@ -194,7 +195,6 @@ module Fledge
         stubs = phone_executables(packages, runtime, platform)
         mobile_problems(packages, platform, runtime)
       else
-        @run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os), os: platform.os)
         packages = compile(packages)
         @warnings = packages.flat_map { |gem, package| warnings_for(gem, package, platform) }
         stubs = executables(packages, runtime)
@@ -671,6 +671,21 @@ module Fledge
     # project, as the project's rules have it.
     private def left_out_of(gem)
       -> (path) { @project.left_out(gem.in_project(path)) }
+    end
+
+    # The packages of the gems in folders of the project that hold a
+    # compiled file the app ships (the project's copy has it, and its
+    # system loads it), though they have no extension or executable that
+    # gives Fledge something to build or write for them, such as a file
+    # compiled into <tt>lib</tt>: such a gem goes through the same steps
+    # as any other that has one. +locked+ are the gems #for has already;
+    # a phone's gems are compiled for the phone, so it has none.
+    private def compiled_project_gems(locked, platform)
+      return {} if platform.is_a?(MobilePlatform)
+
+      others = @bundle.project_gems - locked
+      holding = others.select { |gem| project_folder(gem).compiled_files(left_out_of(gem)) { |head| @run_paths.loaded?(head) }.any? }
+      holding.to_h { |gem| [gem, path_package(gem)] }
     end
 
     # The packages, with each one that has an extension compiled.

@@ -594,6 +594,26 @@ module Fledge
       sources.project_gem(spec) if spec && @reached.include?(name)
     end
 
+    # The gems that the lockfile takes from a folder in the project and
+    # the last #gems_for reached, each a Fledge::PathGem, whether #gems_for
+    # returned it or left it out because its files ship with the project's
+    # and Fledge has nothing to build or write for it. Ask after #gems_for.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   bundle.project_gems.map(&:app_path) # => ["gems/greeter", "."]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def project_gems
+      @reached.filter_map { |name| project_gem(name) }.uniq
+    end
+
     private def own_folders
       @definition.locked_gems.specs.filter_map { |spec| sources.own_folder(spec) }.uniq
     end

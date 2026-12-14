@@ -107,6 +107,7 @@ module Fledge
 
     private def left_out_of: (PathGem gem) -> ^(String) -> String?
 
+    private def compiled_project_gems: (Array[locked_gem] locked, target platform) -> Hash[PathGem, PathPackage]
 
     private def compile: (Hash[locked_gem, package] packages) -> Hash[locked_gem, package]
   end

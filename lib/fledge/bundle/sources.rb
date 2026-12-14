@@ -24,7 +24,9 @@ module Fledge
 
       # What Fledge ships for +spec+ on +platform+: a gem from a gem
       # server, a gem from git, a gem from a folder that needs more than the
-      # project's files, or +nil+ for one that ships with the project.
+      # project's files, or +nil+ for one that ships with the project, though
+      # it may hold a compiled file (Fledge::Bundle#project_gems lists it, for
+      # the part of the build that knows which files ship).
       def gem_for(spec, platform)
         source = spec.source
         case source

@@ -691,6 +691,46 @@ class NativeBuildTest < Minitest::Test
     end
   end
 
+  # A shared library as a C compiler makes it, with a run path that is a
+  # folder of the computer that built it.
+  def compile_with_run_path(path)
+    source = "#{path}.c"
+    File.write(source, "int pre(void) { return 1; }\n")
+    flags = (@platform.os == "darwin") ? %W[-bundle -mmacosx-version-min=#{@platform.macos_minimum}] : %w[-shared -fPIC]
+    out, status = Open3.capture2e("cc", *flags, "-Wl,-rpath,/opt/builder/lib", "-o", path, source)
+    assert_predicate status, :success?, out
+  ensure
+    FileUtils.rm_f(source)
+  end
+
+  # A gem in a folder of the project, with no extension and no executable,
+  # whose only compiled file its developer made: it gives Fledge nothing
+  # to build or write, and its file ships with the project's, so the gem
+  # goes through the steps of every gem with a compiled file to ship it
+  # as the how-to says.
+  def test_a_gem_in_the_project_with_only_a_compiled_file_ships_it_without_the_run_paths_of_this_computer
+    skip "a Windows app's compiled files have no run paths" if @platform.windows?
+    folder = File.join(@dir, "my_app/gems/pre")
+    FileUtils.mkdir_p(File.join(folder, "lib"))
+    File.write(File.join(folder, "lib/pre.rb"), "")
+    File.write(File.join(folder, "pre.gemspec"), "Gem::Specification.new { |s| s.name = \"pre\"; s.version = \"1.0\"; s.summary = \"x\"; s.authors = [\"Fledge\"] }\n")
+    compile_with_run_path(File.join(folder, "lib/pre.#{RbConfig::CONFIG['DLEXT']}"))
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [], remote: @server.url("/"),
+      gemfile: "gem \"pre\", path: \"gems/pre\"\n", lock_dependencies: %w[pre!])
+    lock = File.join(root, "Gemfile.lock")
+    File.write(lock, "PATH\n  remote: gems/pre\n  specs:\n    pre (1.0)\n\n#{File.read(lock).sub("CHECKSUMS\n", "CHECKSUMS\n  pre (1.0)\n")}")
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    compiled = Dir.glob(File.join(@dir, "dist", "MyApp-#{@platform}", "**", "pre.#{RbConfig::CONFIG['DLEXT']}"))
+    refute_empty compiled
+    Fledge::Binary.read(compiled, readers: Fledge::Binary::Readers.local(@platform.os)).each do |path, binary|
+      refute_includes binary.rpaths, "/opt/builder/lib", path
+      assert_empty binary.rpaths.grep_v(%r{\A(?:\$ORIGIN|\$\{ORIGIN\}|@loader_path)(?:/|\z)}), "#{path} has a folder outside the app in its run paths"
+    end
+  end
+
   # The project is itself the gem its Gemfile names, and the gem has a C
   # extension, so its folder is a gem's whose compiled files are cleaned,
   # and the folder the build goes to, inside it and not ignored by git,

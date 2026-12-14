@@ -18,6 +18,18 @@ class AppGemsTest < Minitest::Test
   # with nothing to compile.
   Locked = Struct.new(:gem) do
     def gems_for(*, **) = [gem]
+    def project_gems = [gem]
+    def bundler_for(*, **) = nil
+    def app_files(**) = {}
+    def build_args(_name) = []
+  end
+
+  # A Fledge::Bundle whose +gem+ comes from a folder of the project and has
+  # no extension or executable, so that it gives Fledge nothing to build
+  # or write: #gems_for leaves it out, and #project_gems has it.
+  Plain = Struct.new(:gem) do
+    def gems_for(*, **) = []
+    def project_gems = [gem]
     def bundler_for(*, **) = nil
     def app_files(**) = {}
     def build_args(_name) = []
@@ -63,11 +75,11 @@ class AppGemsTest < Minitest::Test
     Fledge::PathGem.new(name: "greeter", version: "1.0", folder: File.expand_path(folder, @root), app_path: folder, glob: "{,*,*/*}.gemspec", inside: true)
   end
 
-  def gems(gem, *ignored, compiler: Nothing, skip: [])
+  def gems(gem, *ignored, compiler: Nothing, bundle: Locked, skip: [])
     app = Fledge::App.new(root: @root, name: "App", gemfile: nil, config: Fledge::Config.none, programs: [])
     @project = Fledge::ProjectFiles.new(app, ignored: Ignored.new(ignored), skip:)
     project = @project
-    Fledge::AppGems.new(app:, bundle: Locked.new(gem), fetcher: nil, checkouts: nil, compiler:, project:)
+    Fledge::AppGems.new(app:, bundle: bundle.new(gem), fetcher: nil, checkouts: nil, compiler:, project:)
   end
 
   # The run paths of the ELF file +content+.
@@ -183,6 +195,48 @@ class AppGemsTest < Minitest::Test
     assert_includes entries.map(&:path), "app/lib/greeter.so"
   end
 
+  # A gem in the project that has no extension or executable gives Fledge
+  # nothing to build or write, but a compiled file in it, say one the
+  # developer compiled in lib, ships in the app with the run paths of
+  # their computer unless the gem goes through the steps every other
+  # gem's compiled files go through.
+  def test_a_gem_in_the_project_that_holds_only_a_compiled_file_ships_it_with_only_the_run_paths_relative_to_it
+    TestReaders.need(self, :elf)
+    ["gems/greeter", "."].each do |folder|
+      FileUtils.rm_rf(File.join(@root, "gems"))
+      gem = greeter(folder, %w[libc.so.6])
+      top = (folder == ".") ? "" : "#{folder}/"
+      write("#{top}lib/greeter.so", Binaries.elf(needed: %w[libc.so.6], runpath: "/opt/xml/lib:${ORIGIN}/../lib"))
+      gems = gems(gem, bundle: Plain)
+
+      assert_empty gems.for(LINUX, runtime: contents)
+
+      assert_equal ["${ORIGIN}/../lib"], run_paths(gems.replacements.fetch("#{top}lib/greeter.so")), folder
+    end
+  end
+
+  def test_the_libraries_a_compiled_file_of_a_gem_in_the_project_needs_are_judged_though_the_gem_has_no_extension
+    TestReaders.need(self, :elf)
+    gem = greeter("gems/greeter", %w[libc.so.6 libxml2.so.2])
+
+    error = assert_raises(Fledge::Error) { gems(gem, bundle: Plain).for(LINUX, runtime: contents) }
+
+    assert_includes error.message, "lib/greeter.so needs libxml2.so.2"
+  end
+
+  def test_a_gem_in_the_project_with_no_compiled_file_the_app_ships_goes_through_no_step
+    TestReaders.need(self, :elf)
+    gem = greeter("gems/greeter", %w[libc.so.6])
+    write("gems/greeter/greeter.gemspec", "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.required_ruby_version = '< 1' }\n")
+    write("gems/greeter/tmp/ignored.so", Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
+    FileUtils.rm(File.join(@root, "gems/greeter/lib/greeter.so"))
+    write("gems/greeter/lib/greeter.rb", "")
+    gems = gems(gem, "gems/greeter/tmp", bundle: Plain)
+
+    assert_empty gems.for(LINUX, runtime: contents)
+    assert_empty gems.replacements
+  end
+
   # The folder this build goes to and a folder a CACHEDIR.TAG marks hold
   # the files of earlier builds, which the app doesn't have, so neither
   # their libraries nor their run paths are anything to the build.
@@ -201,5 +255,20 @@ class AppGemsTest < Minitest::Test
     assert_empty gems.for(LINUX, runtime: contents)
 
     assert_equal ["lib/greeter.so"], gems.replacements.keys
+  end
+
+  # A phone's project is compiled for the phone, so this computer's
+  # format in a gem of the project is no concern of the app's.
+  def test_a_gem_in_the_project_that_holds_only_a_compiled_file_goes_through_no_step_for_a_phone
+    TestReaders.need(self, :elf)
+    gem = greeter("gems/greeter", %w[libc.so.6])
+    write("gems/greeter/lib/greeter.so", Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]))
+    android = Fledge::MobilePlatform.find("android")
+
+    gems = gems(gem, bundle: Plain)
+
+    gems.for(android, runtime: Fledge::RuntimeContents.read(FakeRuntime.write(@dir, android)))
+
+    assert_empty gems.replacements
   end
 end

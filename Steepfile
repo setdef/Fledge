@@ -6,5 +6,5 @@ require_relative "tasks/lint_files"
 target :lib do
   signature(*LintFiles.tracked(__dir__, "sig").grep(/\.rbs\z/))
   check(*LintFiles.tracked(__dir__, "lib").grep(/\.rb\z/))
-  library "digest", "fileutils", "json", "net-http", "open3", "openssl", "pathname", "shellwords", "stringio", "tempfile", "tmpdir", "uri", "yaml", "zlib"
+  library "digest", "etc", "fileutils", "json", "net-http", "open3", "openssl", "pathname", "shellwords", "stringio", "tempfile", "tmpdir", "uri", "yaml", "zlib"
 end

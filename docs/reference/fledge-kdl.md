@@ -354,10 +354,13 @@ These platforms have an opt-in runtime, which contains these components that ask
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
+| Linux with glibc, on ARM64 | glibc's start code | starts the app's programs on glibc 2.28 and later | LGPL-2.1-or-later | no |
 | Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only | yes |
 | Windows, on x64 and ARM64 | NSIS | builds and runs an app's setup program | Zlib, bzip2-1.0.6, and CPL-1.0 | yes |
 
 On Windows, the two runtimes contain the same components, so opting in changes neither what your app can do nor what its licenses ask of you.
+
+On ARM64 Linux, the runtime you choose also sets the oldest system your app runs on: glibc 2.39 on the default runtime, such as Debian 13's and Ubuntu 24.04's, and glibc 2.28 on the opt-in runtime. [The oldest Linux an app runs on](platforms.md#the-oldest-linux-an-app-runs-on) lists both.
 
 > [!WARNING]
 > On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux.
@@ -366,6 +369,7 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 - **For each of them:** ship the `notices` folder with the app.
 - **For libxcrypt:** if your app displays copyright notices while it runs, include libxcrypt's among them, with a reference to the license. Leave `lib/libcrypt.so.2` a file of its own. Have your app's terms, if it has any, permit a customer to modify the app for their own use, and to reverse engineer it to debug those changes.
+- **For glibc's start code, on ARM64:** do the same for glibc's copyright notice and for your app's terms. Whoever receives the app may also ask for what it takes to link its launcher and `bin/ruby` again with a modified glibc. The app contains glibc's source, and the source of those two programs is Fledge's, at the commit the app's `notices/NOTICES.txt` lists.
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 

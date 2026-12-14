@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Checks a Linux app against what its own runtime says it contains: the
-# libraries under the LGPL that the runtime's software bill of materials
+# code under the LGPL that the runtime's software bill of materials
 # lists, and the source the bill lists for them. Nothing here names a
 # library, a platform, or a release, so a runtime that gains or loses one
 # needs no change to this script.
@@ -15,8 +15,10 @@
 #
 #   - every source folder the bill lists is in the app, with the archive
 #     that its BUILD.txt names, and its NOTICES.txt names the folder;
-#   - every component under the LGPL has a source folder in its bill, and
-#     its NOTICES.txt says where the release publishes the source;
+#   - every component under the LGPL with no exception (glibc's start
+#     files have one for linking) has a source folder in its bill, the one
+#     of the same download, and its NOTICES.txt says where the release
+#     publishes the source;
 #   - every file such a component ships as a library is in the app, and
 #     its NOTICES.txt says the file may be replaced;
 #   - each program that loads such a library at its start, as ldd shows,
@@ -45,15 +47,17 @@ trap 'rm -rf "$work"' EXIT
 tab=$(printf '\t')
 
 # packages BILL: one line for each package of an SPDX bill, written as
-# the license audit writes it (its keys on lines of their own, and a
-# comment after the license): ID, the license, and the comment, apart by tabs.
+# the license audit writes it (its keys on lines of their own, the license
+# after the download and a comment after the license): ID, the download,
+# the license, and the comment, apart by tabs.
 packages() {
   awk '
     function value(line) { sub(/^[^:]*: "/, "", line); sub(/",?$/, "", line); return line }
-    /^    \{/ { id = ""; license = "" }
+    /^    \{/ { id = ""; license = ""; download = "NONE" }
     /^      "SPDXID": "SPDXRef-Package-/ { id = value($0); sub(/^SPDXRef-Package-/, "", id) }
+    /^      "downloadLocation": / { download = value($0) }
     /^      "licenseConcluded": / { license = value($0) }
-    /^      "comment": / && id != "" { print id "\t" license "\t" value($0); id = "" }
+    /^      "comment": / && id != "" { print id "\t" download "\t" license "\t" value($0); id = "" }
   ' "$1"
 }
 
@@ -71,11 +75,12 @@ check_bill() {
   cp "$work/packages" "$work/listed"
 
   lgpl=0
-  while IFS=$tab read -r id license comment; do
+  while IFS=$tab read -r id download license comment; do
     case "$id" in *-source) continue ;; esac
-    case "$license" in *LGPL*) ;; *) continue ;; esac
+    case "$license" in *"LGPL"*" WITH "*) continue ;; *LGPL*) ;; *) continue ;; esac
     lgpl=1
-    grep -q "^$id-source$tab" "$work/listed" || fail "${bill#"$root"/} lists $id under $license, and no package for its source, $id-source"
+    awk -F "$tab" -v download="$download" '$1 ~ /-source$/ && $2 == download { found = 1 } END { exit !found }' "$work/listed" ||
+      fail "${bill#"$root"/} lists $id under $license, and no package for its source, from $download"
     file=$(printf '%s\n' "$comment" | sed -n 's/^Ships as: \(lib\/[^ ,]*\),.*/\1/p')
     [ -n "$file" ] || continue
     [ -e "$root/$file" ] || fail "the app has no $file, which ${bill#"$root"/} lists as $id's file"
@@ -84,10 +89,10 @@ check_bill() {
     echo "ok: the app holds $file, which ${bill#"$root"/} lists for $id"
   done <"$work/packages"
   if [ "$lgpl" = 1 ]; then
-    grep -q 'lgpl-sources\.tar\.gz$' "$notices" || fail "${notices#"$root"/} does not say where the source of its LGPL libraries is published"
+    grep -q '[.-]sources\.tar\.gz$' "$notices" || fail "${notices#"$root"/} does not say where the source of its LGPL libraries is published"
   fi
 
-  while IFS=$tab read -r id _ comment; do
+  while IFS=$tab read -r id _ _ comment; do
     case "$id" in *-source) ;; *) continue ;; esac
     listed=$(printf '%s\n' "$comment" | sed -n 's/^Ships as: \(notices\/sources\/[^\/ ,]*\)\/.*/\1/p')
     [ -n "$listed" ] || fail "${bill#"$root"/} lists $id with no folder of source: $comment"
@@ -96,7 +101,7 @@ check_bill() {
     grep -qx "  $listed/" "$notices" || fail "${notices#"$root"/} does not say the app holds $listed/"
     found=
     for file in "$root/$folder"/*; do
-      [ "$(basename "$file")" = BUILD.txt ] && continue
+      [ -f "$file" ] && [ "$(basename "$file")" != BUILD.txt ] || continue
       sum=$(sha256sum "$file" | cut -d ' ' -f 1)
       if grep -q "$sum" "$root/$folder/BUILD.txt"; then found=$file; fi
     done

@@ -52,11 +52,11 @@ On macOS, fledge looks for the libraries you list in `carried-libraries` on your
 
 ## Linux: the glibc an app needs
 
-A compiled file needs the glibc it was compiled against, or a newer one. Fledge's Linux runtime runs on glibc 2.28 and later, and `fledge build` records in the app's `fledge.cfg` the newest glibc any compiled file needs. When a gem raises that floor, fledge warns, and the app runs only where glibc is that new.
+A compiled file needs the glibc it was compiled against, or a newer one. The runtime your app is built on runs on glibc 2.28 and later, or on ARM64, unless your project opts in, on 2.39 and later ([The oldest Linux an app runs on](../reference/platforms.md#the-oldest-linux-an-app-runs-on)). `fledge build` records in the app's `fledge.cfg` the newest glibc any compiled file needs. When a gem needs a newer glibc than the runtime, fledge warns, and the app runs only where glibc is that new.
 
 To keep an app running on older distributions:
 
-- For a gem compiled from source, build on a Linux with an older glibc, such as AlmaLinux 8, whose glibc is 2.28.
+- For a gem compiled from source, build on a Linux with an older glibc, such as AlmaLinux 8, whose glibc is 2.28. For the default runtime on ARM64, the oldest is AlmaLinux 10, whose glibc is 2.39, since the runtime's Ruby compiles the gem and doesn't start on an older one.
 - For a precompiled gem, lock a build for an older glibc if the gem has one, or compile it from source on an old-glibc Linux, with `force_ruby_platform: true` on its line in the `Gemfile`.
 
 A `.deb` depends on the glibc the build recorded.
@@ -65,7 +65,7 @@ A `.deb` depends on the glibc the build recorded.
 
 A gem with a C++ extension needs the C++ standard library, `libstdc++.so.6`, of the computer where the app runs. Every Linux has it, so `fledge.kdl` need not list it. Its version differs. A compiled file needs the `GLIBCXX` and `CXXABI` symbol versions of the libstdc++ symbols it uses, and the code and the GCC that compiled it decide which those are: a file that uses `std::map` and `std::string` needs `GLIBCXX_3.4.21` when GCC 8.5 compiles it, and when GCC 13.3 does. A file that calls `std::to_chars` on a `double` needs `GLIBCXX_3.4.29` when GCC 13.3 or 15.2 compiles it.
 
-A Linux with glibc 2.28 can have a libstdc++ no newer than `GLIBCXX_3.4.24` and `CXXABI_1.3.11` (openEuler 20.03's, from GCC 7.3; Debian 10 and AlmaLinux 8 have `GLIBCXX_3.4.25`). When a compiled file needs a newer one, fledge warns, naming the gem, the file, and the version. A gem can need it with no newer glibc, so this warning can come alone. This extension calls `std::to_chars` on a `double`:
+A Linux with glibc 2.28 can have a libstdc++ no newer than `GLIBCXX_3.4.24` and `CXXABI_1.3.11` (openEuler 20.03's, from GCC 7.3; Debian 10 and AlmaLinux 8 have `GLIBCXX_3.4.25`). One with glibc 2.39, the oldest for the default runtime on ARM64, has `GLIBCXX_3.4.33` and `CXXABI_1.3.15`. When a compiled file needs a newer one, fledge warns, naming the gem, the file, and the version. A gem can need it with no newer glibc, so this warning can come alone. This extension calls `std::to_chars` on a `double`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -80,7 +80,7 @@ fledge build: warning: census 1.0.0's lib/census/census.so needs GLIBCXX_3.4.29 
 
 On a Linux whose libstdc++ is older, the app fails when its Ruby requires the gem, with `version 'GLIBCXX_3.4.29' not found`.
 
-To keep an app running there, build it on AlmaLinux 8 with the compiler of one of its gcc-toolsets. AlmaLinux 8's own GCC is 8.5, which compiles no `std::to_chars` for a `double` (`no matching function for call to 'to_chars(char [64], char*, double)'`), so install a toolset's and enable it before the build:
+To keep an app running there, on x86-64 or on ARM64's opt-in runtime, build it on AlmaLinux 8 with the compiler of one of its gcc-toolsets. AlmaLinux 8's own GCC is 8.5, which compiles no `std::to_chars` for a `double` (`no matching function for call to 'to_chars(char [64], char*, double)'`), so install a toolset's and enable it before the build:
 
 <!-- SPDX-SnippetBegin -->
 <!--

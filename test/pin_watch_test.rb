@@ -49,12 +49,8 @@ class PinWatchTest < Minitest::Test
     PinWatch.new(sources:, upstreams: upstreams.map { |name, entry| PinWatch::Upstream.from(name, entry) }, unwatched: {})
   end
 
-  # An upstream's entry, without the hold a person puts on outfit for a
-  # reason of the day and clears, so that what these tests say of its
-  # releases doesn't depend on it.
   def entry(name)
-    found = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name) { UpstreamEntries::ALL.fetch(name) }
-    (name == "outfit") ? found.except("hold") : found
+    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name) { UpstreamEntries::ALL.fetch(name) }
   end
 
   def finding(sources, name, upstream = entry(name), answers = Answers.new)
@@ -445,7 +441,7 @@ class PinWatchTest < Minitest::Test
       "a pin nobody holds is the move's, however long it has been behind"
   end
 
-  OUTFIT = "https://github.com/outfit-rb/builds-dev/releases/download"
+  OUTFIT = "https://github.com/outfit-rb/builds/releases/download"
 
   # The files Outfit's releases hold for each platform the pin names, as
   # a pin holds them: the ruby, its notices, and its SBOM.
@@ -462,7 +458,7 @@ end,
 }
   end
 
-  # outfit-rb/builds-dev's listing, of the releases +tags+ give, each
+  # outfit-rb/builds' listing, of the releases +tags+ give, each
   # with the platforms it built.
   def outfit_releases(**built)
     JSON.generate(built.map do |tag, platforms|
@@ -523,15 +519,18 @@ end,
     assert_equal [:overdue, 1], [overdue.status, PinWatch.exit_status([overdue])]
   end
 
-  # test/fixtures/pin_watch/api.github.com_repos_outfit_rb_builds_dev_releases_per_page_100
-  # is builds-dev's listing of 2026-12-13, cut down to each release's tag,
-  # day, and the names of its files. Its v0.1.1 has no
-  # ruby-4.1.0-dev.macos_optin.spdx.json, which v0.1.0 and v0.1.2 have.
+  # test/fixtures/pin_watch/api.github.com_repos_outfit_rb_builds_releases_per_page_100
+  # is builds' listing of 2026-12-14, cut down to each release's tag, day,
+  # and the names of its files.
   def test_the_pin_is_behind_the_newest_release_of_the_listing
     found = finding(outfit_pin("x86_64_linux", "macos"), "outfit")
 
-    assert_equal [:newer, "0.1.0", "0.2.1"], [found.status, found.current, found.newer]
+    assert_equal [:newer, "0.1.0", "0.3.1"], [found.status, found.current, found.newer]
   end
+
+  # The listing of outfit-rb/builds-dev, of 2026-12-13, cut down as builds'
+  # is. Its v0.1.1 has no ruby-4.1.0-dev.macos_optin.spdx.json, which
+  # v0.1.0 and v0.1.2 have.
 
   def test_the_listings_release_that_lacks_a_file_is_withheld_for_the_pin_that_holds_it
     listing = JSON.parse(File.read(File.join(ANSWERS, "api.github.com_repos_outfit_rb_builds_dev_releases_per_page_100")))

@@ -3,8 +3,8 @@
 require_relative "test_helper"
 require_relative "../tasks/pin_watch"
 
-# The files of a release that a pin takes whole, as outfit-rb/builds-dev
-# names them (ruby-4.1.0-dev.x86_64_linux.tar.gz), and what a move of the
+# The files of a release that a pin takes whole, as outfit-rb/builds
+# names them (ruby-4.1.0.x86_64_linux.tar.gz), and what a move of the
 # pin to another release does to the Ruby they hold.
 class PinWatchFileSetTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)

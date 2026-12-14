@@ -118,14 +118,16 @@ class PlatformTest < Minitest::Test
   end
 
   # The floor is a fact of the platform and of which of its runtimes the
-  # app is built on.
+  # app is built on: glibc 2.28's start code for ARM64 has no linking
+  # exception, so only ARM64's opt-in runtime may contain it.
   def test_each_linux_runtime_has_a_floor
     floors = %w[x86_64-linux aarch64-linux].to_h do |name|
       [name, [false, true].map { |opt_in| Fledge::Platform.find(name).linux_floor(opt_in:).glibc }]
     end
 
-    assert_equal({ "x86_64-linux" => %w[2.28 2.28], "aarch64-linux" => %w[2.28 2.28] }, floors)
+    assert_equal({ "x86_64-linux" => %w[2.28 2.28], "aarch64-linux" => %w[2.39 2.28] }, floors)
     assert_equal({ "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }, Fledge::Platform.find("x86_64-linux").linux_floor(opt_in: false).libstdcxx)
+    assert_equal({ "GLIBCXX" => "3.4.33", "CXXABI" => "1.3.15" }, Fledge::Platform.find("aarch64-linux").linux_floor(opt_in: false).libstdcxx)
   end
 
   def test_each_platform_names_the_system_whose_libraries_a_gem_may_assume

@@ -181,15 +181,20 @@ watched:
     named: [docs/contributors/adr/110.md]
     also:
       mise.toml: ['^ruby = \{ version = "(?<version>[^"]+)"']
-  # Outfit's rubies (ADR 110), from outfit-rb/builds-dev's releases. A
+  # Outfit's rubies (ADR 110), from outfit-rb/builds' releases, each of
+  # which holds Ruby's newest release, previews and release candidates
+  # included, so the pin reaches 4.1.0 and each release after it with no
+  # other change. A
   # release holds a ruby, its notices, and its SBOM for each platform and
   # each kind of runtime (ADR 111) that built on the day Outfit made it, and
-  # a SHA256SUMS. A file's name holds its Ruby (ruby-4.1.0-dev.macos.tar.gz),
+  # a SHA256SUMS. A file's name holds its Ruby (ruby-4.1.0.macos.tar.gz),
   # so a release of another minor version of Ruby is a breaking move, which
-  # the watch makes with a breaking entry.
+  # the watch makes with a breaking entry. A release whose Linux rubies
+  # need a newer glibc than their runtimes' floors is one the move's check
+  # refuses (tasks/pin_check.rb).
   outfit:
     pins: [outfit, outfit-ruby-source]
-    github: outfit-rb/builds-dev
+    github: outfit-rb/builds
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
     files: '\Aruby-(?<ruby>\d+\.\d+\.\d+[^.]*)\.(?<role>.+)\z'
     keep: [notices, sbom]
@@ -203,23 +208,22 @@ watched:
         package: '\Abundler \(default gem\)\z'
         pages: [README.md, README.rdoc, docs/tutorial.md]
     names: [Outfit's rubies]
-    hold: The default ruby of Outfit's v0.2.6 for aarch64 Linux needs glibc 2.38 symbols (libruby, openssl.so, and socket.so), and Outfit's changelog says it needs glibc 2.39 or later, while Fledge's floor is 2.28 (Platform::GLIBC_MINIMUM) and a runtime that needs more is refused (RuntimeBuilder::GlibcRuntime). A person moves the pin once a release of Outfit's rubies runs on glibc 2.28 again.
     breaking:
       capture: ruby
       line: 2
       reason: A new minor version of Ruby can change what an app's code and gems do, and a gem may support no version of it yet.
-  # PyPA's manylinux_2_28 image, which the glibc Linux runtimes build
-  # in, from quay.io's listing of its tags, newest first (the first page
-  # of 100 holds the newest). Each processor's image has its own
-  # repository with the same tags; the x86_64 one is asked, and the move
-  # takes each repository's digest of the new tag from the same API.
+  # PyPA's manylinux images, which the glibc Linux runtimes build in, from
+  # quay.io's listing of their tags, newest first (the first page of 100
+  # holds the newest). Each glibc's image for each processor has a
+  # repository with the same tags; manylinux_2_28's for x86_64 is asked, and
+  # the move takes each repository's digest of the new tag from the same API.
   manylinux:
     pins: [manylinux]
     page: https://quay.io/api/v1/repository/pypa/manylinux_2_28_x86_64/tag/?onlyActiveTags=true&limit=100
     pattern: '"name": ?"(?<version>\d{4}\.\d{2}\.\d{2}-\d+)"'
-    names: [manylinux_2_28]
+    names: [PyPA's manylinux images, manylinux_2_28, manylinux_2_39]
     advisories:
-      none: An image, whose packages only the image itself lists; and OSV matches a pinned build of AlmaLinux 8 to the records of every module stream, not only its own.
+      none: An image, whose packages only the image itself lists; and OSV matches a pinned build of AlmaLinux to the records of every module stream, not only its own.
   # The Docker Hub images CI runs in. A tag that names a release moves in
   # its line, from Docker Hub's list of the repository's tags, newest
   # first; a tag that names none is the same tag pushed again, so its

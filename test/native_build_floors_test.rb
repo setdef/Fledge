@@ -98,7 +98,23 @@ class NativeBuildFloorsTest < Minitest::Test
     arm = Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17])
 
     assert_empty warnings("x86_64-linux", { "lib/libfoo.aarch64.so" => arm })
-    assert_equal 1, warnings("aarch64-linux", { "lib/libfoo.aarch64.so" => arm }).size
+    assert_equal 1, warnings("aarch64-linux", { "lib/libfoo.aarch64.so" => arm }, opt_in: true).size
+  end
+
+  # ARM64's default runtime runs on no Linux older than glibc 2.39's, which
+  # has GLIBCXX_3.4.29, so a file that needs it is a warning only on the
+  # opt-in runtime, and one that needs more is told of a Linux of 2.39.
+  def test_arm64s_files_are_judged_by_the_floor_of_the_runtime_the_app_is_built_on
+    TestReaders.need(self, :elf)
+    libstdcxx = { "lib/libfoo.so" => Binaries.elf(cpu: "aarch64", needed: %w[libstdc++.so.6 libc.so.6], versions: %w[GLIBCXX_3.4.29 GLIBC_2.17]) }
+    glibc = { "lib/libfoo.so" => Binaries.elf(cpu: "aarch64", needed: ["libc.so.6"], versions: %w[GLIBC_2.17 GLIBC_2.41]) }
+
+    assert_empty warnings("aarch64-linux", libstdcxx)
+    assert_includes warnings("aarch64-linux", libstdcxx, opt_in: true).join, "on a Linux with glibc 2.28, "
+    default = warnings("aarch64-linux", glibc).join
+    assert_includes default, "where Fledge's runtime runs on glibc 2.39 and later."
+    assert_includes default, "with an older glibc, such as AlmaLinux 10, to lower that."
+    assert_includes warnings("aarch64-linux", glibc, opt_in: true).join, "runs on glibc 2.28 and later."
   end
 
   # An extconf.rb's Makefile installs the extension into the gem's require

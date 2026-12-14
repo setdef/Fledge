@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "etc"
+
 module Fledge
   # The oldest Linux that apps on a runtime run on, as PyPA's manylinux
   # policies describe one: by its glibc. Everything Fledge compiles into
@@ -59,5 +61,50 @@ module Fledge
     # 8.3.0 and AlmaLinux 8's 8.5.0 have GLIBCXX_3.4.25.
     MANYLINUX_2_28 = new(glibc: "2.28", libstdcxx: { "GLIBCXX" => "3.4.24", "CXXABI" => "1.3.11" }.freeze, distribution: "AlmaLinux 8",
       compiler: "gcc-toolset compiler, such as gcc-toolset-14-gcc-c++")
+
+    # manylinux_2_39's, AlmaLinux 10, whose GCC 14 has the libstdc++ that
+    # the policy's versions come from.
+    MANYLINUX_2_39 = new(glibc: "2.39", libstdcxx: { "GLIBCXX" => "3.4.33", "CXXABI" => "1.3.15" }.freeze, distribution: "AlmaLinux 10",
+      compiler: "GCC, gcc-c++")
+
+    # Etc's constant for the question confstr answers with the glibc's
+    # version, which Etc has only on a computer with glibc.
+    GNU_LIBC_VERSION = :CS_GNU_LIBC_VERSION
+
+    # The version of this computer's glibc, such as <tt>"2.39"</tt>, or
+    # +nil+ on a computer with none.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::LinuxFloor.local_glibc # => "2.39"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.local_glibc
+      Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\d+(?:\.\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)
+    end
+
+    # Whether a runtime with this floor runs on a Linux whose glibc is
+    # +version+.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::LinuxFloor::MANYLINUX_2_39.runs_on?("2.36") # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def runs_on?(version)
+      Gem::Version.new(version) >= Gem::Version.new(glibc)
+    end
   end
 end

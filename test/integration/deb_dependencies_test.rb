@@ -45,8 +45,8 @@ class DebDependenciesTest < Minitest::Test
       depends = field(build(File.join(dir, "listed").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:, system_libraries: ["libz.so.1"]), "Depends")
       plain = field(build(File.join(dir, "plain").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:), "Depends")
 
-      assert_match(/\Alibc6 \(>= 2\.28\), zlib1g \(>= [^)]+\)\z/, depends)
-      assert_equal "libc6 (>= 2.28)", plain
+      assert_match(/\A#{Regexp.escape(plain)}, zlib1g \(>= [^)]+\)\z/, depends)
+      assert_equal "libc6 (>= #{HOST.linux_floor(opt_in: false).glibc})", plain
     end
   end
 
@@ -79,7 +79,8 @@ class DebDependenciesTest < Minitest::Test
   # A gem's extension compiled on a Linux whose glibc is newer than the
   # runtime's floor needs that glibc where it calls a function glibc
   # added since, here arc4random, from glibc 2.36: the package depends
-  # on the glibc the file needs, so apt refuses an older system.
+  # on the glibc the file needs, so apt refuses an older system. The
+  # floor is the opt-in runtime's, which is older than that everywhere.
   def test_a_file_compiled_against_a_newer_glibc_raises_the_packages_glibc
     need_dpkg_deb
     Dir.mktmpdir do |dir|
@@ -91,7 +92,7 @@ class DebDependenciesTest < Minitest::Test
       needs = Fledge::Binary.read([path], readers: Fledge::Binary::Readers.local("linux")).fetch(path).glibc_minimum.to_s
       assert_operator Gem::Version.new(needs), :>=, Gem::Version.new("2.36"), "the premise: the file needs a glibc newer than the floor"
 
-      assert_equal "libc6 (>= #{needs})", field(build(dir, platform: HOST, extension: path), "Depends")
+      assert_equal "libc6 (>= #{needs})", field(build(dir, platform: HOST, extension: path, opt_in: true), "Depends")
     end
   end
 

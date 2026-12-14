@@ -57,8 +57,12 @@ deb=$(cd "$(dirname "$deb")" && pwd)/$(basename "$deb")
 
 expect Package "$(dpkg-deb --field "$deb" Package)" "$package"
 expect Version "$(dpkg-deb --field "$deb" Version)" "$version"
+case "$(dpkg --print-architecture)" in
+  arm64) glibc=2.39 ;;
+  *) glibc=2.28 ;;
+esac
 expect Architecture "$(dpkg-deb --field "$deb" Architecture)" "$(dpkg --print-architecture)"
-expect Depends "$(dpkg-deb --field "$deb" Depends)" "libc6 (>= 2.28)"
+expect Depends "$(dpkg-deb --field "$deb" Depends)" "libc6 (>= $glibc)"
 expect Homepage "$(dpkg-deb --field "$deb" Homepage)" "https://github.com/setdef/Fledge"
 expect Description "$(dpkg-deb --field "$deb" Description)" "Says hello from a window
  Hello Window is the windowed app that tests Fledge, which ships a Ruby

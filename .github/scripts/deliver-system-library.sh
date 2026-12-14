@@ -84,8 +84,9 @@ chmod +x "$image"
 
 depends=$(dpkg-deb --field "$folder/$name-$platform.deb" Depends)
 echo "Depends: $depends"
-# glibc's version is the floor, 2.28, or the newer one the gem's file,
-# compiled on this runner, needs.
+# glibc's version is the default runtime's floor, 2.28 on x86-64 and 2.39
+# on ARM64, or the newer one the gem's file, compiled on this runner,
+# needs.
 printf '%s' "$depends" | grep -Eq "^libc6 \(>= 2\.(2[89]|[3-9][0-9])\), libpng16-16t64 \(>= [^)]+\)$" || fail "the .deb depends on '$depends'"
 echo "ok: the .deb depends on libc6 and libpng16-16t64"
 

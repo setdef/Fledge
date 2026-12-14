@@ -98,7 +98,7 @@ signatures:
   - component: libfuse
     bytes: ["fuse: unsupported protocol version: ", "fuse: failed to allocate fuse object"]
 
-# The LGPL libraries in Outfit's rubies (ADR 110, 111), by platform and by
+# The LGPL code in Outfit's rubies (ADR 110, 111), by platform and by
 # ruby: default, the one a default runtime takes, and optin, the one a
 # opt-in runtime takes. Fledge's audit leaves Outfit's files to Outfit's
 # audit, so no component below lists these, and docs/reference/licensing.md
@@ -121,6 +121,13 @@ outfit_lgpl:
         license: LGPL-2.1-or-later
         file: lib/libcrypt.so.2
         source: notices/sources/libxcrypt/
+      # glibc 2.28's start code for ARM64, which has no linking exception.
+      # Every program linked against that glibc holds it: Outfit's bin/ruby,
+      # and in a runtime Fledge's in its place, and the launcher.
+      - name: glibc's start code
+        license: LGPL-2.1-or-later
+        file: bin/ruby
+        source: notices/sources/glibc/
 
 # Components, in the order that decides which owns a file two of them
 # match. Gems come from the tree's own specifications and are placed
@@ -219,7 +226,7 @@ components:
 
   - id: gcc-runtime
     name: GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc)
-    version: 14.2.1
+    version: 14.2.1, and 14.4.1 in ARM64's default runtime
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
     download: https://gcc.gnu.org/

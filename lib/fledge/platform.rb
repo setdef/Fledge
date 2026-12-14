@@ -57,9 +57,15 @@ module Fledge
     # file of the runtime, the warnings about a gem's compiled files, the
     # glibc <tt>fledge.cfg</tt> and a <tt>.deb</tt> record, and the
     # documents follow it.
+    #
+    # A default runtime may hold no code under the LGPL without a linking
+    # exception (ADR 111), and every program holds the start code of the
+    # glibc it was linked against. In glibc 2.28 that code has the
+    # exception for x86-64 and not for ARM64. In 2.39, the oldest after it
+    # that a maintained image has, it has the exception for both.
     LINUX_FLOORS = {
       "x86_64-linux" => { default: LinuxFloor::MANYLINUX_2_28, optin: LinuxFloor::MANYLINUX_2_28 },
-      "aarch64-linux" => { default: LinuxFloor::MANYLINUX_2_28, optin: LinuxFloor::MANYLINUX_2_28 },
+      "aarch64-linux" => { default: LinuxFloor::MANYLINUX_2_39, optin: LinuxFloor::MANYLINUX_2_28 },
     }.freeze
 
     # The operating systems (#os) whose platforms have an opt-in runtime

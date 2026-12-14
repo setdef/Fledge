@@ -42,9 +42,10 @@ module DebHelpers
   # by its name, beside it, and each Fledge::Entry of +shipped+ elsewhere
   # in the app, as the runtime's <tt>lib/libruby.so.4.1.0</tt> is, for an app that
   # needs +glibc+, or else the glibc read from those files, as
-  # Fledge::Assembly reads it.
+  # Fledge::Assembly reads it for an app on +platform+'s default runtime,
+  # or with +opt_in+ its opt-in one.
   def build(dir, identity: self.identity, platform: X86, system_libraries: [], system_typelibs: [], deb_depends: [], extension: nil, files: {},
-    shipped: [], glibc: nil
+    shipped: [], glibc: nil, opt_in: false
   )
     folder = folder(dir, identity)
     shipped.each { |entry| entry.write_into(folder) }
@@ -57,7 +58,7 @@ module DebHelpers
     added = files.map { |name, content| Fledge::Entry.file("#{gem}/#{name}", content) }
     added.each { |entry| entry.write_into(folder) }
     added << Fledge::Entry.file("#{gem}/wrapper.so", File.binread(extension)) if extension
-    glibc ||= Fledge::NativeBuild::Floors.glibc(added, platform, floor: platform.linux_floor(opt_in: false).glibc)
+    glibc ||= Fledge::NativeBuild::Floors.glibc(added, platform, floor: platform.linux_floor(opt_in:).glibc)
     Fledge::Deb.write(identity:, folder:, platform:, to: File.join(dir, "My App-#{platform.name}.deb"), glibc:, system_libraries:, system_typelibs:, deb_depends:)
   end
 

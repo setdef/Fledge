@@ -1,11 +1,17 @@
 module Fledge
   class LinuxFloor < Data
     MANYLINUX_2_28: LinuxFloor
+    MANYLINUX_2_39: LinuxFloor
+    GNU_LIBC_VERSION: Symbol
 
     attr_reader glibc: String
     attr_reader libstdcxx: Hash[String, String]
     attr_reader distribution: String
     attr_reader compiler: String
+
+    def self.local_glibc: () -> String?
+
+    def runs_on?: (String version) -> bool
 
     def self.new: (glibc: String, libstdcxx: Hash[String, String], distribution: String, compiler: String) -> instance
   end

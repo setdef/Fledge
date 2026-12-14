@@ -92,12 +92,17 @@ class Setup
   # names none: naming one makes mise 2026.10.11 install every entry of
   # it whatever its os says. Later commands, such as bundle exec rake,
   # find the workspace's gems through .bundle/config, which git ignores.
+  # The last step leaves the locked Bundler's .gem file where RubyGems'
+  # path reads it, which the bundle's install doesn't when the Ruby, which
+  # every workspace shares, already holds that Bundler
+  # (tasks/bundler_gem.rb).
   private def install
     missing = +""
     step(%w[mise ls --missing], show: :failure) { |line| missing << line } or return false
     (missing.strip.empty? || step(%w[mise install])) &&
       (workspace_bundle.nil? || step(["mise", "x", "--", "bundle", "config", "set", "--local", "path", workspace_bundle], announce: true)) &&
-      install_gems
+      install_gems &&
+      step(%w[mise x -- bundle exec ruby tasks/bundler_gem.rb], show: :failure)
   end
 
   # Installs the gems when bundle check answers no, and stops when it

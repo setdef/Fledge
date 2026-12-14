@@ -424,7 +424,7 @@ module Fledge
         @files.each { |entry| add(contents, entry) }
         tools = runtime.tools
         finish(bundle, runtime, tools)
-        BuildTools.new(runtime, platform: @platform).copy_into(contents) if @app.config.build_tools
+        BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_runtime?(@platform)).copy_into(contents) if @app.config.build_tools
         @installers = Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:)
         notarize(bundle)
         Archive.pack(folder, to: archive)

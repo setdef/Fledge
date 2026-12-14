@@ -94,11 +94,12 @@ module BuildFromHelpers
     root
   end
 
-  # Builds Player for +host+ and returns its folder.
-  def built_player(config = "", host: LINUX)
+  # Builds Player for +host+, which says +says+ on standard error, and
+  # returns its folder.
+  def built_player(config = "", host: LINUX, says: "")
     player(config)
     _, err, status = build("-o", "players", "player", host:)
-    assert_equal [0, ""], [status, err]
+    assert_equal [0, says], [status, err]
     File.join(@dir, "players", "Player-#{Fledge::Platform.local(Gem::Platform.new(host))}")
   end
 

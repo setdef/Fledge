@@ -41,6 +41,8 @@ module Fledge
 
     def unpack: (app_names: Array[String], work: String) -> Tree
 
+    private def check_setup_program: (App app) -> void
+
     private def same_runtime: (Config config, String root) -> void
 
     private def linux: (Config config) -> Config::Linux?

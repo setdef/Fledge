@@ -8,7 +8,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | - | - |
 | `Assembly` | builds one app: the folder, `fledge.cfg`, the launchers, signing, installers, notarizing, and the archive, removing everything it wrote if any step fails |
 | `Assembly::RuntimeFolder` | an unpacked runtime: its launchers, its tools folder, and the files that move into the app, less what the runtime holds only for compiling gems |
-| `Assembly::BuildTools` | copies the runtime's build tools into the app, for `build-tools` |
+| `Assembly::BuildTools` | copies the runtime's build tools into the app, for `build-tools`, but leaves NSIS out of a default app: `makensis` holds LZMA's compressor (CPL-1.0, ruled "opt-in only"), which a default app may not contain, so `BuiltApp` refuses a setup program from an app whose tools lack it |
 | `BuiltApp`, `BuiltApp::Tree` | an app fledge built, read for `--from`: its `fledge.cfg`, kept gems and lockfile, and launchers, standing in for a runtime folder |
 | `MacBundle` | a windowed Mac app's bundle: `Info.plist`, links in `Contents/MacOS`, the icon, and the signature |
 | `DesktopEntry`, `SharedMimeInfo` | a windowed Linux app's desktop entry and icons, and the definitions of the file types it defines |

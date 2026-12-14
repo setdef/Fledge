@@ -47,7 +47,7 @@ The old app must have been built by this same version of Fledge, for this platfo
 
 ## From inside an app, on a computer with no Ruby
 
-An app that carries Fledge as one of its gems can run `fledge build --from` itself, with the Ruby it carries, to build new apps from itself on a computer with no Ruby installed. Two systems need tools that a computer may lack: Windows needs the runtime's launchers, rcedit, and NSIS, and Linux needs the AppImage runtime for an AppImage, which only an app built on the opt-in runtime has. Have the app carry them:
+An app that carries Fledge as one of its gems can run `fledge build --from` itself, with the Ruby it carries, to build new apps from itself on a computer with no Ruby installed. Two systems need tools that a computer may lack: Windows needs the runtime's launchers, rcedit, and NSIS for a setup program, and Linux needs the AppImage runtime for an AppImage. Only an app built on the opt-in runtime holds NSIS or AppImage's runtime, so a Windows app that is to write setup programs, and a Linux app that is to write AppImages, choose `opt-in-components` in [`accept-additional-license-obligations`](../reference/fledge-kdl.md#opt-in-components) too. Have the app hold the tools:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -61,7 +61,9 @@ build-tools #true
 
 The app then holds them in its `tools` folder, and `fledge build --from` uses them in place of the runtime it would otherwise look for. macOS has its tools already. A Windows app built without `build-tools` can still be built from, when this computer has this Fledge's Windows runtime in its cache or in `FLEDGE_RUNTIME_DIR`.
 
-An app built with `--from` carries the tools only when its own `fledge.kdl` sets `build-tools` too.
+An app built with `--from` holds the tools only when its own `fledge.kdl` sets `build-tools` too.
+
+A Windows app built on the default runtime leaves NSIS out of its `tools` folder, and the build says so. `fledge build --from` such an app refuses to write a setup program, and gives the line that would have put NSIS there: `accept-additional-license-obligations { opt-in-components }` in the `fledge.kdl` of the project that built the app. The new project may instead leave `nsis` out of its `installers`.
 
 ## On macOS
 

@@ -651,7 +651,7 @@ build-tools #true
 ```
 <!-- SPDX-SnippetEnd -->
 
-`#true` puts in the app the tools that `fledge build --from` runs and a system lacks, so that an app with Fledge in its `Gemfile`, as an ordinary gem, can build a new app from itself on a computer with no Ruby and no runtime. On Windows, the app's `tools` folder gets the runtime's launchers, rcedit, and NSIS; on Linux, the AppImage runtime; on macOS, nothing, since macOS has its tools. The default is `#false`. An app that `fledge build --from` writes keeps the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
+`#true` puts in the app the tools that `fledge build --from` runs and a system lacks, so that an app with Fledge in its `Gemfile`, as an ordinary gem, can build a new app from itself on a computer with no Ruby and no runtime. On Windows, the app's `tools` folder gets the runtime's launchers and rcedit, and NSIS only when the project chooses [`opt-in-components`](#opt-in-components); on Linux, the AppImage runtime, which only an opt-in runtime has; on macOS, nothing, since macOS has its tools. A build that leaves NSIS out says so, and `fledge build --from` such an app refuses to write a setup program and gives the line to write. The default is `#false`. An app that `fledge build --from` writes keeps the tools only when the `fledge.kdl` of the project it is built from sets `build-tools`.
 
 `fledge build --from` refuses a `fledge.kdl` with `program` nodes, `system-libraries`, `libraries`, `visual-c-runtime`, `ios`, or `android`, since each changes the runtime or the gems, and `--from` keeps the old app's. It also refuses one whose opt-in chooses another runtime than the old app's (see [accept-additional-license-obligations](#opt-in-components)).
 

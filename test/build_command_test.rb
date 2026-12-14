@@ -223,6 +223,21 @@ class BuildCommandTest < Minitest::Test
     assert_equal "a=b %1", Fledge::CLI::Build::Options.parse(["--sign-command=a=b %1"]).sign_command
   end
 
+  # ADR 111: a Windows app on a default runtime leaves NSIS out of the
+  # tools build-tools puts in it, and the build says which line would put
+  # it there; an app on the opt-in runtime says nothing.
+  def test_build_tools_says_it_leaves_nsis_out_of_a_default_windows_app
+    windows = Fledge::Platform.find("x64-mingw-ucrt")
+    FakeRuntime.write(@runtimes, windows, extra: [Fledge::Entry.file("tools/rcedit.exe", "MZ"), Fledge::Entry.file("tools/nsis/Bin/makensis.exe", "MZ")])
+    File.write(File.join(@app, "fledge.kdl"), "build-tools #true\n")
+
+    _, err, = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"))
+
+    assert_includes err, "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
+      "the opt-in runtime may contain. To have it there, write accept-additional-license-obligations { opt-in-components } in fledge.kdl. " \
+      "fledge build --from the app then writes no setup program.\n"
+  end
+
   # A command that signs runs only for Windows, and notarization is
   # Apple's, for macOS; Apple notarizes no ad hoc signature.
   def test_signing_a_build_for_the_wrong_system_fails

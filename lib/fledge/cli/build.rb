@@ -179,6 +179,7 @@ module Fledge
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           replacements = gems ? gems.replacements : {} # : Hash[String, String]
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
+          say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out)
         end
@@ -199,6 +200,18 @@ module Fledge
       private def say_obligations(app, platform, holder = nil, libraries: nil, dlls: nil)
         report = ObligationsReport.new(config: app.config, platform:, holder:, libraries: libraries || {}, dlls: dlls || {})
         report.lines.each { |line| @err.puts line }
+      end
+
+      # Says, for an +app+ that sets build-tools on a +platform+ whose
+      # opt-in runtime it isn't on, which tool its tools folder leaves
+      # out, and the line that would put it there.
+      private def say_tools_left_out(app, platform)
+        return unless app.config.build_tools
+        return if Assembly::BuildTools.unless_opt_in(platform, app.config.opt_in_runtime?(platform)).empty?
+
+        @err.puts "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
+          "the opt-in runtime may contain. To have it there, write #{Config::AdditionalLicenseObligations::EXAMPLE} in fledge.kdl. " \
+          "fledge build --from the app then writes no setup program."
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum

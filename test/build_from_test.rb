@@ -458,4 +458,31 @@ class BuildFromTest < Minitest::Test
       "put #{FakeRuntime.archive_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
     refute_path_exists File.join(@dir, "dist", "Game-x64-mingw-ucrt")
   end
+
+  # ADR 111: build-tools puts NSIS in an app only when its project chose
+  # opt-in-components, since NSIS's makensis holds LZMA's compressor, so
+  # --from an app that lacks it writes no setup program, and says which
+  # line would have put NSIS there.
+  def test_from_an_app_whose_tools_have_no_nsis_writes_no_setup_program
+    from = File.join(@dir, "Player-x64-mingw-ucrt")
+    FileUtils.mkdir_p([File.join(from, "app"), File.join(from, "tools")])
+    File.write(File.join(from, "Player.exe"), "MZ")
+    File.write(File.join(from, "fledge.cfg"),
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\nentry = main.rb\n")
+    game("kind windowed\nidentifier \"com.example.Game\"\n")
+    env = { "XDG_CACHE_HOME" => File.join(@dir, "cache") }
+
+    out, err, status = build("--from", from, "game", host: "x64-mingw-ucrt", env:)
+
+    assert_equal [1, ""], [status, out]
+    assert_equal "fledge build: --from #{from} can't write a setup program: its tools folder has no NSIS, which build-tools puts in an app only when the project " \
+      "that built it chose opt-in-components, since NSIS's makensis holds LZMA's compressor, under the CPL-1.0. " \
+      "To have --from write one, build #{from} with accept-additional-license-obligations { opt-in-components } in its fledge.kdl, " \
+      "or leave nsis out of installers in #{File.join(@dir, 'game', 'fledge.kdl')}.\n", err
+
+    FileUtils.mkdir_p(File.join(from, "tools", "nsis", "Bin"))
+    File.write(File.join(from, "tools", "nsis", "Bin", "makensis.exe"), "MZ")
+    _, err, = build("--from", from, "game", host: "x64-mingw-ucrt", env:)
+    refute_includes err, "can't write a setup program"
+  end
 end

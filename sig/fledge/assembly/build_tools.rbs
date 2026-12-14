@@ -2,11 +2,17 @@ module Fledge
   class Assembly
     class BuildTools
       LEFT_OUT: Array[String]
+      OPT_IN_ONLY: Array[String]
 
       @runtime: Assembly::_RuntimeTree
       @platform: Platform
+      @opt_in: bool
 
-      def initialize: (Assembly::_RuntimeTree runtime, platform: Platform) -> void
+      def initialize: (Assembly::_RuntimeTree runtime, platform: Platform, ?opt_in: bool) -> void
+
+      def self.unless_opt_in: (Platform platform, bool opt_in) -> Array[String]
+
+      private def left_for_default: () -> Array[String]
 
       def copy_into: (String folder) -> void
 

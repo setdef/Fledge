@@ -18,15 +18,38 @@ module Fledge
     # into the app's own TOOLS folder, but llvm-readobj, which reads the
     # DLLs compiled gems import, and <tt>--from</tt> compiles none.
     # Fledge::BuiltApp finds them there.
+    #
+    # NSIS is in the app only when the project chose
+    # +opt-in-components+ (ADR 111): its +makensis+ holds LZMA's
+    # compressor, under the CPL-1.0, which Outfit rules "opt-in only", so
+    # a default app leaves it out, and <tt>--from</tt> such an app writes
+    # no setup program.
     class BuildTools # :nodoc:
       # What the app leaves out of the runtime's tools folder.
       LEFT_OUT = %w[llvm-readobj.exe].freeze
 
+      # What the app leaves out of it too unless it is on an opt-in
+      # runtime.
+      OPT_IN_ONLY = %w[nsis].freeze
+
       # The tools of +runtime+ (an Assembly::RuntimeFolder, or what
-      # Fledge::BuiltApp gives in its place) for an app on +platform+.
-      def initialize(runtime, platform:)
+      # Fledge::BuiltApp gives in its place) for an app on +platform+,
+      # and NSIS too when +opt_in+ says the app is on an opt-in runtime.
+      def initialize(runtime, platform:, opt_in: false)
         @runtime = runtime
         @platform = platform
+        @opt_in = opt_in
+      end
+
+      # The names of the tools an app on +platform+ leaves out because it
+      # is not on an opt-in runtime (+opt_in+), in the runtime's tools
+      # folder: NSIS on Windows.
+      def self.unless_opt_in(platform, opt_in)
+        (opt_in || !platform.windows?) ? [] : OPT_IN_ONLY
+      end
+
+      private def left_for_default
+        BuildTools.unless_opt_in(@platform, @opt_in)
       end
 
       # Copies the tools into <tt>FOLDER/tools</tt>, when the platform
@@ -44,7 +67,7 @@ module Fledge
       # tools folder's contents but LEFT_OUT.
       private def files
         tools = @runtime.tools
-        held = tools ? (Dir.children(tools).sort - LEFT_OUT).map { |name| File.join(tools, name) } : [] # : Array[String]
+        held = tools ? (Dir.children(tools).sort - LEFT_OUT - left_for_default).map { |name| File.join(tools, name) } : [] # : Array[String]
         return held unless @platform.windows?
 
         [LAUNCHER, WINDOWED_LAUNCHER].map { |name| @runtime.launcher(name) } + held

@@ -50,13 +50,17 @@ class BuildFromToolsTest < Minitest::Test
     refute_includes info, "com.example.Player"
   end
 
-  # On Windows the app carries the runtime's launchers, rcedit, and NSIS,
-  # but not llvm-readobj, which reads compiled gems, and --from builds
-  # none; with them, a Windows app is built from it with no runtime.
+  # On Windows the app has the runtime's launchers and rcedit, and NSIS
+  # only on an opt-in runtime (the build says it leaves NSIS out of this
+  # one's), but not llvm-readobj, which reads compiled gems, and --from
+  # builds none; with them, a Windows app is built from it with no runtime.
   def test_on_windows_an_app_with_build_tools_is_built_from_with_no_runtime
     skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless Gem.win_platform? && FakeRuntime.windows
     host = Fledge::Platform.local.name
-    from = built_player("build-tools #true\n", host:)
+    left_out = "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
+      "the opt-in runtime may contain. To have it there, write accept-additional-license-obligations { opt-in-components } in fledge.kdl. " \
+      "fledge build --from the app then writes no setup program.\n"
+    from = built_player("build-tools #true\n", host:, says: left_out)
     assert_equal %w[launcher.exe launcherw.exe rcedit.exe], Dir.children(File.join(from, "tools")).sort
     game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 

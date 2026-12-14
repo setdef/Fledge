@@ -7,6 +7,7 @@ require_relative "command"
 require_relative "config"
 require_relative "entry"
 require_relative "error"
+require_relative "installers"
 require_relative "mac_bundle"
 require_relative "platform"
 require_relative "runtimes"
@@ -265,6 +266,7 @@ module Fledge
 
       config = app.config
       same_runtime(config, root)
+      check_setup_program(app)
       libraries = config.system_libraries("linux")
       shipped = config.shipped_libraries("darwin")
       key = {
@@ -373,6 +375,23 @@ module Fledge
 
       raise Error, "--from #{@given} was built on #{@platform}'s opt-in runtime, which #{File.join(root, Config::FILE)} doesn't choose: " \
         "write #{Config::AdditionalLicenseObligations::EXAMPLE} there, or build this project with fledge build."
+    end
+
+    # Raises Fledge::Error when +app+, the project, gets a setup program
+    # on Windows and the tools folder of this app, built with
+    # +build-tools+, has no NSIS: <tt>build-tools</tt> puts NSIS in an
+    # app only when its project chose +opt-in-components+, so an app
+    # built on the default runtime can't write one.
+    private def check_setup_program(app)
+      folder = File.join(@contents, Assembly::TOOLS)
+      return unless File.directory?(folder) && @platform.windows?
+      return unless Installers.formats(app, @platform).include?("nsis")
+      return if File.file?(File.join(folder, "nsis", Nsis::MAKENSIS))
+
+      raise Error, "--from #{@given} can't write a setup program: its tools folder has no NSIS, which build-tools puts in an app only when the project " \
+        "that built it chose opt-in-components, since NSIS's makensis holds LZMA's compressor, under the CPL-1.0. " \
+        "To have --from write one, build #{@given} with #{Config::AdditionalLicenseObligations::EXAMPLE} in its fledge.kdl, " \
+        "or leave nsis out of installers in #{File.join(app.root, Config::FILE)}."
     end
 
     # The app's own tools folder, which an app built with +build-tools+

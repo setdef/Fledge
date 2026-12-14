@@ -5,6 +5,8 @@
 /pkg/
 /tmp/
 /dist/
+# What Stryker (for Ruby) writes (tasks/mutation.rb).
+/reports/
 
 # Native build artifacts
 *.so

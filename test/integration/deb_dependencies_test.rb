@@ -15,6 +15,10 @@ class DebDependenciesTest < Minitest::Test
   # so that a check of the package's processor judges them.
   HOST = (RbConfig::CONFIG["host_cpu"] == "aarch64") ? ARM : X86
 
+  # The dependency of an app on that platform's default runtime whose files
+  # need no newer glibc than the runtime.
+  GLIBC = "libc6 (>= #{HOST.linux_floor(opt_in: false).glibc})"
+
   # A gem's extension, compiled here, that needs zlib from the
   # distribution, as a wrapper of a desktop library needs that library.
   # Every Debian and Ubuntu has zlib1g; only its library is needed, not
@@ -45,8 +49,8 @@ class DebDependenciesTest < Minitest::Test
       depends = field(build(File.join(dir, "listed").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:, system_libraries: ["libz.so.1"]), "Depends")
       plain = field(build(File.join(dir, "plain").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:), "Depends")
 
-      assert_match(/\A#{Regexp.escape(plain)}, zlib1g \(>= [^)]+\)\z/, depends)
-      assert_equal "libc6 (>= #{HOST.linux_floor(opt_in: false).glibc})", plain
+      assert_match(/\A#{Regexp.escape(GLIBC)}, zlib1g \(>= [^)]+\)\z/, depends)
+      assert_equal GLIBC, plain
     end
   end
 
@@ -72,7 +76,7 @@ class DebDependenciesTest < Minitest::Test
       shipped = [Fledge::Entry.file("lib/libshipped.so.1.0", File.binread(library)), Fledge::Entry.symlink("lib/libshipped.so.1", "libshipped.so.1.0")]
       depends = field(build(File.join(dir, "app").tap { |d| FileUtils.mkdir_p(d) }, platform: HOST, extension:, shipped:, system_libraries: ["libz.so.1"]), "Depends")
 
-      assert_match(/\Alibc6 \(>= 2\.28\), zlib1g \(>= [^)]+\)\z/, depends)
+      assert_match(/\A#{Regexp.escape(GLIBC)}, zlib1g \(>= [^)]+\)\z/, depends)
     end
   end
 
@@ -108,7 +112,7 @@ class DebDependenciesTest < Minitest::Test
       other = (HOST == ARM) ? Binaries.elf(needed: %w[libz.so.1 libstdc++.so.6 ld-linux-x86-64.so.2]) : Binaries.elf(cpu: "aarch64", needed: %w[libz.so.1 libc.so.6])
       depends = field(build(dir, platform: HOST, extension:, files: { "libwrapper.other.so" => other }, system_libraries: ["libz.so.1"]), "Depends")
 
-      assert_match(/\Alibc6 \(>= 2\.28\), zlib1g \(>= [^)]+\)\z/, depends)
+      assert_match(/\A#{Regexp.escape(GLIBC)}, zlib1g \(>= [^)]+\)\z/, depends)
     end
   end
 
@@ -124,7 +128,7 @@ class DebDependenciesTest < Minitest::Test
       others = { "libwrapper.arm64.dylib" => Binaries.macho, "wrapper.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }
       depends = field(build(dir, platform: HOST, extension:, files: others, system_libraries: ["libz.so.1"]), "Depends")
 
-      assert_match(/\Alibc6 \(>= 2\.28\), zlib1g \(>= [^)]+\)\z/, depends)
+      assert_match(/\A#{Regexp.escape(GLIBC)}, zlib1g \(>= [^)]+\)\z/, depends)
     end
   end
 

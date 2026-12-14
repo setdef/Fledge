@@ -94,6 +94,8 @@ class StepInputs
   # app, its files under /usr and what dpkg reads of it.
   DEB_INSTALL = %w[
     lib/fledge/deb.rb
+    lib/fledge/linux_floor.rb
+    lib/fledge/platform.rb
     lib/fledge/desktop_entry.rb
     lib/fledge/shared_mime_info.rb
     lib/fledge/installers.rb
@@ -114,6 +116,8 @@ class StepInputs
   # for a .deb.
   SYSTEM_LIBRARY_INSTALL = %w[
     lib/fledge/deb.rb
+    lib/fledge/linux_floor.rb
+    lib/fledge/platform.rb
     lib/fledge/app_image.rb
     lib/fledge/installers.rb
     lib/fledge/linkage.rb

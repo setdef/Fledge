@@ -369,7 +369,7 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 - **For each of them:** ship the `notices` folder with the app.
 - **For libxcrypt:** if your app displays copyright notices while it runs, include libxcrypt's among them, with a reference to the license. Leave `lib/libcrypt.so.2` a file of its own. Have your app's terms, if it has any, permit a customer to modify the app for their own use, and to reverse engineer it to debug those changes.
-- **For glibc's start code, on ARM64:** do the same for glibc's copyright notice and for your app's terms. Whoever receives the app may also ask for what it takes to link its launcher and `bin/ruby` again with a modified glibc. The app contains glibc's source, and the source of those two programs is Fledge's, at the commit the app's `notices/NOTICES.txt` lists.
+- **For glibc's start code, on ARM64:** do the same for glibc's copyright notice and for your app's terms. The license also asks that whoever receives the app can link its launcher and `bin/ruby` again with a modified glibc. The app contains glibc's source; the source of those two programs is in Fledge's repository, at the commit the app's `notices/NOTICES.txt` lists.
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 

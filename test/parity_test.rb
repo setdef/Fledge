@@ -468,11 +468,13 @@ class ParityTest < Minitest::Test
   # The reference is Outfit's ruby as its release publishes it, not the
   # runtime, whose bin/ruby is Fledge's, and a Parity that no desktop
   # check has run, which the mobile check asks for the reference, unpacks
-  # it once.
+  # it once. The sources in a ruby's notices can hold a bin/ruby too, the
+  # folder of object files that aarch64 Linux's opt-in ruby has there.
   def test_the_reference_of_a_runtime_is_outfits_ruby
     platform = Fledge::Platform.local
     Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "outfit", "ruby-x86_64_linux", "bin"))
+      relinked = File.join("notices", "sources", "glibc", "relink", "bin", platform.executable("ruby"))
+      FileUtils.mkdir_p(["bin", relinked].map { |path| File.join(dir, "outfit", "ruby-x86_64_linux", path) })
       File.write(File.join(dir, "outfit", "ruby-x86_64_linux", "bin", platform.executable("ruby")), "")
       archive = File.join(dir, "ruby-4.1.0-dev.x86_64_linux.tar.gz")
       system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "outfit"), "ruby-x86_64_linux", chdir: dir, exception: true)

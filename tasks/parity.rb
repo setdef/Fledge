@@ -527,7 +527,9 @@ class Parity
     # as the name of a remote host.
     system("tar", "-xzf", File.basename(archive), "-C", File.expand_path(into), chdir: File.dirname(archive), exception: true)
     FileUtils.rm_f(Dir.glob(File.join(into, "**", "rubygems", "defaults", "operating_system.rb")))
-    rubies = Dir.glob(File.join(into, "**", "bin", platform.executable("ruby")))
+    # In the archive's top folder alone, since the sources that a ruby's
+    # notices hold can have a bin/ruby too.
+    rubies = Dir.glob(File.join(into, "*", "bin", platform.executable("ruby")))
     raise "#{archive} holds no single ruby: #{rubies}" unless rubies.size == 1
 
     rubies.first.to_s

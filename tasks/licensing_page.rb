@@ -433,9 +433,9 @@ class LicensingPage
 
       Every Linux program contains a few instructions of the glibc it was linked against, which run before the program does. The programs of the opt-in runtime for ARM64, your app's launcher and `bin/ruby`, contain glibc 2.28's, so that the app runs on glibc 2.28. That code has no exception for linking on ARM64. The default runtime contains glibc 2.39's, whose exception lets anyone link it into a program and distribute the program without conditions from it, so this section doesn't concern an app on the default runtime, or on x86-64.
 
-      - A prominent notice, and a copy of the license (LGPL-2.1, section 6). Outfit's `notices/outfit/NOTICES.txt`, which the app contains, does this for its ruby, whose `bin/ruby` Fledge replaces with one linked against the same glibc.
+      - A prominent notice, and a copy of the license (LGPL-2.1, section 6). Outfit's `notices/outfit/NOTICES.txt`, which the app contains, does this for its ruby, whose `bin/ruby` Fledge replaces with one linked against glibc 2.28 too.
       - If your app displays copyright notices while it runs, include glibc's among them, with a reference to the license (section 6).
-      - The library's source, and the program linked with it as source or object code, so that whoever receives the app can link the program again with a modified library (section 6(a)). The app contains glibc's source, in the folder the table above gives. It doesn't contain the source of the launcher and `bin/ruby`, which is in Fledge's repository, under the MIT License, at the commit `notices/NOTICES.txt` lists.
+      - The library's source, and the program linked with it as source or object code, so that whoever receives the app can link the program again with a modified library (section 6(a)). The app contains the source of AlmaLinux 8's glibc 2.28, in the folder the table above gives. It doesn't contain the source of the launcher and `bin/ruby`, which is in Fledge's repository, under the MIT License, at the commit `notices/NOTICES.txt` lists.
       - Your app's terms must permit modification of the work for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph), as for libxcrypt.
 
       ### libfuse (LGPL-2.1-only), in a Linux app's AppImage

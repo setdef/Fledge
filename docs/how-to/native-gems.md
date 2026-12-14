@@ -52,7 +52,7 @@ On macOS, fledge looks for the libraries you list in `carried-libraries` on your
 
 ## Linux: the glibc an app needs
 
-A compiled file needs the glibc it was compiled against, or a newer one. The runtime your app is built on runs on glibc 2.28 and later, or on ARM64, unless your project opts in, on 2.39 and later ([The oldest Linux an app runs on](../reference/platforms.md#the-oldest-linux-an-app-runs-on)). `fledge build` records in the app's `fledge.cfg` the newest glibc any compiled file needs. When a gem needs a newer glibc than the runtime, fledge warns, and the app runs only where glibc is that new.
+A compiled file needs the glibc it was compiled against, or a newer one. Fledge's Linux runtimes run on glibc 2.28 and later, except the default runtime for ARM64, which needs 2.39 ([The oldest Linux an app runs on](../reference/platforms.md#the-oldest-linux-an-app-runs-on)). `fledge build` records in the app's `fledge.cfg` the newest glibc any compiled file needs. When a gem needs a newer glibc than the runtime, fledge warns, and the app runs only where glibc is that new.
 
 To keep an app running on older distributions:
 

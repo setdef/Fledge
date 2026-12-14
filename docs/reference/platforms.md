@@ -22,7 +22,7 @@ The oldest Linux an app runs on depends on its platform and on the [runtime](fle
 | `aarch64-linux` | default | 2.39 | `GLIBCXX_3.4.33` and `CXXABI_1.3.15` | Debian 13, Ubuntu 24.04, AlmaLinux 10 |
 | `aarch64-linux` | opt-in | 2.28 | `GLIBCXX_3.4.24` and `CXXABI_1.3.11` | Debian 10, Ubuntu 20.04, AlmaLinux 8 |
 
-On ARM64, an app on the default runtime doesn't start on Debian 12, Ubuntu 22.04, AlmaLinux 9, or anything older: the system's loader says that `GLIBC_2.38` isn't found. Every program contains a few instructions of the glibc it was linked against, and on ARM64 those of glibc 2.36 and older are under the LGPL with no exception for linking, which a default runtime must not contain. To ship to those systems, write [`accept-additional-license-obligations #true`](fledge-kdl.md#accept-additional-license-obligations) in `fledge.kdl`, and read there what its licenses ask of you.
+On ARM64, an app on the default runtime doesn't start on Debian 12, Ubuntu 22.04, AlmaLinux 9, or anything older, and its message says which version of glibc isn't found, such as `GLIBC_2.38`. Every program contains a few instructions of the glibc it was linked against, and on ARM64 those of glibc 2.36 and older are under the LGPL with no exception for linking, which a default runtime must not contain. To ship to those systems, write [`accept-additional-license-obligations #true`](fledge-kdl.md#accept-additional-license-obligations) in `fledge.kdl`, and read there what its licenses ask of you.
 
 A gem's compiled file can need a newer glibc or libstdc++ than its runtime does. `fledge build` then warns, and the app needs the newer one: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-glibc-an-app-needs).
 

@@ -29,11 +29,11 @@ class LicenseAudit
 
     # Outfit's ruby in the runtime tree at +tree+, by the pin of
     # +sources+ (runtime/sources.yml) for +platform+'s default ruby, or
-    # with +copyleft+ its opt-in ruby, in the tree's folder +folder+
+    # with +opt_in+ its opt-in ruby, in the tree's folder +folder+
     # (OutfitRuby.app_path).
-    def self.in(tree, sources:, platform:, copyleft:, folder: "")
-      new(tree, sources.dig("outfit", "platforms", platform, copyleft ? "optin" : "default") ||
-        raise(ArgumentError, "runtime/sources.yml's outfit pin has no #{copyleft ? 'optin' : 'default'} ruby for #{platform}"), folder:)
+    def self.in(tree, sources:, platform:, opt_in:, folder: "")
+      new(tree, sources.dig("outfit", "platforms", platform, opt_in ? "optin" : "default") ||
+        raise(ArgumentError, "runtime/sources.yml's outfit pin has no #{opt_in ? 'optin' : 'default'} ruby for #{platform}"), folder:)
     end
 
     # The path in a runtime of the file at +path+ in Outfit's ruby: what

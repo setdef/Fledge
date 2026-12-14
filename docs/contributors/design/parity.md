@@ -6,7 +6,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 
 | Piece | Role |
 | - | - |
-| `tasks/parity.rb`, `rake parity` | on a desktop: builds the probe, a gem-shaped app, and the time zone app, runs each built and as a reference, and compares the reports. `rake "parity[PLATFORM,copyleft]"` does the same for apps built on the platform's copyleft runtime |
+| `tasks/parity.rb`, `rake parity` | on a desktop: builds the probe, a gem-shaped app, and the time zone app, runs each built and as a reference, and compares the reports. `rake "parity[PLATFORM,optin]"` does the same for apps built on the platform's opt-in runtime |
 | `Parity::Reports`, `::Difference` | reads a report (the last marked line of output), normalizes paths so the two runs compare, and lists what differs, element by element |
 | `Parity::Justification`, and the lists of them for desktops and for phones (`Parity::MOBILE_JUSTIFIED`) | the differences that are right, each with its reason and the platforms it holds on |
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
@@ -17,7 +17,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 
 The probe reports facts a program could observe, such as its environment and what requiring `openssl` adds to it, its locale, which gems load (a development gem must, and a file the gemspec requires must), the gem folders RubyGems searches, what a child Ruby sees inside and outside the bundle, and, on a phone, whether `Thread.main` is the thread the process started on. A hash's order doesn't count in a comparison, and an array's does. The reference runs the same probe with the runtime's ruby, which is Outfit's as its release publishes it, from a person's plain environment, with the first UTF-8 locale the computer has. Its `bin/ruby` is Outfit's and not the runtime's, so the check sees what a plain `ruby` does where the runtime's `bin/ruby` differs, as with no locale set.
 
-An app built on a platform's copyleft runtime (ADR 111) is checked in the same way, with each project asking for that runtime in its `fledge.kdl` and the reference unpacked from the ruby that runtime came from, Outfit's opt-in ruby. The default and copyleft runtimes of a platform take different rubies, so a difference on one says nothing of the other, and each is checked against its own. CI runs the check on both runtimes of each glibc Linux and Windows platform, the platforms it builds a copyleft runtime for. The same justifications apply to both runtimes.
+An app built on a platform's opt-in runtime (ADR 111) is checked in the same way, with each project asking for that runtime in its `fledge.kdl` and the reference unpacked from the ruby that runtime came from, Outfit's opt-in ruby. The default and opt-in runtimes of a platform take different rubies, so a difference on one says nothing of the other, and each is checked against its own. CI runs the check on both runtimes of each glibc Linux and Windows platform, the platforms it builds a opt-in runtime for. The same justifications apply to both runtimes.
 
 A phone's reference is as it is for a desktop app: the desktop's runtime's reference, which is Outfit's desktop ruby of the same release, whose revision of Ruby is the phone's, so that the probe's `RUBY_DESCRIPTION` compares the same revision of Ruby on both sides.
 

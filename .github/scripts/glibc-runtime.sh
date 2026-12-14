@@ -5,12 +5,12 @@
 # what the builder compiles there (the launcher and bin/ruby) needs no
 # newer glibc than that.
 #
-#   .github/scripts/glibc-runtime.sh PLATFORM [copyleft]
+#   .github/scripts/glibc-runtime.sh PLATFORM [optin]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
 # (x86_64-linux or aarch64-linux), and leaves the runtime where rake
 # runtime leaves it, in tmp/runtime/: PLATFORM's default runtime, or with
-# copyleft its copyleft runtime (ADR 111). It runs the
+# optin its opt-in runtime (ADR 111). It runs the
 # image with docker, as CI's runners have it, or else with rootless podman,
 # which runs without root. On a computer with neither, it unpacks the image
 # with crane (go-containerregistry's, which mise.toml pins on Linux) and
@@ -31,7 +31,7 @@
 #
 # is what runs in the image: it checks ARCHIVE, that Ruby as the image
 # sees it, by its SHA-256 again, and runs the builder with that Ruby,
-# for the runtime KIND names, default or copyleft. It is for this image
+# for the runtime KIND names, default or optin. It is for this image
 # only.
 #
 # The image is PyPA's, pinned by digest in runtime/sources.yml
@@ -46,8 +46,8 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: glibc-runtime.sh x86_64-linux|aarch64-linux [copyleft]" >&2
-  echo "       glibc-runtime.sh --in-image x86_64-linux|aarch64-linux default|copyleft ARCHIVE" >&2
+  echo "usage: glibc-runtime.sh x86_64-linux|aarch64-linux [optin]" >&2
+  echo "       glibc-runtime.sh --in-image x86_64-linux|aarch64-linux default|optin ARCHIVE" >&2
   exit 2
 }
 
@@ -61,12 +61,12 @@ architecture() {
 }
 
 # Sets runtime, the words after tasks/runtime_builder.rb that build the
-# runtime KIND names: the platform's default runtime, or its copyleft
+# runtime KIND names: the platform's default runtime, or its opt-in
 # runtime.
 runtime_kind() {
   case $1 in
     default) runtime=("$platform") ;;
-    copyleft) runtime=("$platform" copyleft) ;;
+    optin) runtime=("$platform" optin) ;;
     *) usage ;;
   esac
 }
@@ -247,7 +247,7 @@ else
   [ "$#" -le 2 ] || usage
   platform=${1:-}
   kind=${2:-default}
-  [ "$kind" = copyleft ] || [ "$#" -le 1 ] || usage
+  [ "$kind" = optin ] || [ "$#" -le 1 ] || usage
   architecture "$platform"
   runtime_kind "$kind"
   on_host

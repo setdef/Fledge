@@ -460,7 +460,7 @@ class ConfigTest < Minitest::Test
 
   # The node that chose one system's runtime is refused wherever it is
   # written, whatever its value, with the line to write instead.
-  def test_refuses_the_copyleft_runtime_node_and_says_what_to_write_instead
+  def test_refuses_the_opt_in_runtime_node_and_says_what_to_write_instead
     instead = "copyleft-runtime was replaced by accept-additional-license-obligations, which opts in every platform of the project. " \
       "To opt in, write accept-additional-license-obligations #true at the top level of the file. Either way, delete this line"
     %w[#true #false 1].each do |value|

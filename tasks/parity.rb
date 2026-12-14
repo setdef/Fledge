@@ -47,13 +47,12 @@ require_relative "parity/windowed"
 # launch of a desktop entry on Linux (Parity::Windowed).
 #
 # Run it as rake parity, after rake runtime or with FLEDGE_RUNTIME_DIR set.
-# On a platform that has a copyleft runtime (ADR 111), rake
-# "parity[PLATFORM,copyleft]" runs every check again on apps built on that
+# On a platform that has an opt-in runtime (ADR 111), rake
+# "parity[PLATFORM,optin]" runs every check again on apps built on that
 # runtime: each app's project says accept-additional-license-obligations #true,
-# and the reference is the Ruby the copyleft runtime came from, which
-# Outfit's opt-in ruby is where the platform takes Outfit's rubies. A Linux
-# runtime's copyleft runtime has its own Ruby, so a difference on one runtime
-# says nothing of the other.
+# and the reference is the Ruby the opt-in runtime came from, which is
+# Outfit's opt-in ruby. A platform's opt-in runtime has its own Ruby, so a
+# difference on one runtime says nothing of the other.
 class Parity
   ROOT = File.expand_path("..", __dir__)
   PROBE = File.join(ROOT, "test", "fixtures", "parity")
@@ -228,11 +227,11 @@ class Parity
   attr_reader :platform
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "parity"),
-    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, copyleft: false,
-    builder: RuntimeBuilder.new(platform:, copyleft:)
+    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), out: $stdout, opt_in: false,
+    builder: RuntimeBuilder.new(platform:, opt_in:)
   )
     @platform = platform
-    @copyleft = copyleft
+    @opt_in = opt_in
     @work = File.expand_path(work)
     @runtimes = runtimes
     @out = out
@@ -378,24 +377,24 @@ class Parity
     project
   end
 
-  # The project to build at +path+: +path+ itself, or on the copyleft
+  # The project to build at +path+: +path+ itself, or on the opt-in
   # runtime, a copy of it in the work folder that asks for that runtime,
   # since the fixtures are Fledge's and ask for none. The copy keeps the
   # folder's name, which names an app whose fledge.kdl doesn't.
   def project_for(path)
-    return path unless @copyleft
+    return path unless @opt_in
 
-    copy = File.join(@work, "copyleft", File.basename(path))
+    copy = File.join(@work, "optin", File.basename(path))
     FileUtils.mkdir_p(File.dirname(copy))
     FileUtils.cp_r(path, copy)
     opt_in(copy)
   end
 
-  # Makes the project in +folder+ ask for its platform's copyleft runtime,
+  # Makes the project in +folder+ ask for its platform's opt-in runtime,
   # when this check is of apps built on one, and returns +folder+. The
   # setting goes in the project's fledge.kdl, after what it says already.
   def opt_in(folder)
-    return folder unless @copyleft
+    return folder unless @opt_in
 
     File.write(File.join(folder, Fledge::Config::FILE), "#{OPT_IN}\n", mode: "a")
     folder
@@ -446,7 +445,7 @@ class Parity
 
   private def report(label, env, differences)
     lines = [
-      "Parity on #{@copyleft ? "#{platform}'s copyleft runtime" : platform}#{label}: #{differences.count(&:justified?)} justified, " \
+      "Parity on #{@opt_in ? "#{platform}'s opt-in runtime" : platform}#{label}: #{differences.count(&:justified?)} justified, " \
         "#{differences.count { |difference| !difference.justified? }} unjustified differences",
       "Both ran with the caller's #{env.size - PERSON.size - 1} variables, less their Ruby settings, " \
         "an empty HOME, and #{PERSON.join(', ')}",
@@ -546,5 +545,5 @@ end
 
 if $PROGRAM_NAME == __FILE__
   platform = ARGV.first ? Fledge::Platform.find(ARGV.first) : Fledge::Platform.local
-  exit Parity.new(platform:, copyleft: RuntimeBuilder.copyleft?(ARGV[1])).call
+  exit Parity.new(platform:, opt_in: RuntimeBuilder.opt_in?(ARGV[1])).call
 end

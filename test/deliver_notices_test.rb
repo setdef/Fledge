@@ -32,7 +32,7 @@ class DeliverNoticesTest < Minitest::Test
   # What Outfit's release publishes for the libraries of its opt-in ruby.
   OUTFIT_BUNDLE = "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-4.1.0.x86_64_linux_optin.lgpl-sources.tar.gz"
 
-  # Each Linux runtime: its default runtime, and its copyleft runtime.
+  # Each Linux runtime: its default runtime, and its opt-in runtime.
   APPS = PLATFORMS.flat_map { |platform| [[platform, false], [platform, true]] }.freeze
 
   def setup
@@ -44,21 +44,21 @@ class DeliverNoticesTest < Minitest::Test
   end
 
   def test_an_app_holds_what_its_runtimes_bills_list
-    APPS.each do |platform, copyleft|
-      root = app(platform, copyleft)
-      out, err, status = deliver(root, loading: libraries(platform, copyleft).map { |file| File.basename(file) })
+    APPS.each do |platform, opt_in|
+      root = app(platform, opt_in)
+      out, err, status = deliver(root, loading: libraries(platform, opt_in).map { |file| File.basename(file) })
 
-      assert_predicate status, :success?, "#{[platform, copyleft]}: #{err}"
+      assert_predicate status, :success?, "#{[platform, opt_in]}: #{err}"
     end
   end
 
-  def test_a_copyleft_runtime_on_outfits_ruby_holds_libraries_and_sources_the_default_runtime_does_not
+  def test_a_opt_in_runtime_on_outfits_ruby_holds_libraries_and_sources_the_default_runtime_does_not
     PLATFORMS.each do |platform|
       default = libraries(platform, false)
-      copyleft = libraries(platform, true)
+      opt_in = libraries(platform, true)
 
       assert_empty default, "#{platform}: the map says the default runtime contains an LGPL library"
-      refute_empty copyleft, "#{platform}: the map says the copyleft runtime contains none"
+      refute_empty opt_in, "#{platform}: the map says the opt-in runtime contains none"
     end
   end
 
@@ -73,9 +73,9 @@ class DeliverNoticesTest < Minitest::Test
   end
 
   def test_an_app_that_lacks_a_library_its_bill_lists_is_refused
-    APPS.each do |platform, copyleft|
-      libraries(platform, copyleft).each do |file|
-        root = app(platform, copyleft)
+    APPS.each do |platform, opt_in|
+      libraries(platform, opt_in).each do |file|
+        root = app(platform, opt_in)
         FileUtils.rm(File.join(root, file))
 
         assert_refused root, "the app has no #{file}", loading: [File.basename(file)]
@@ -84,12 +84,12 @@ class DeliverNoticesTest < Minitest::Test
   end
 
   def test_an_app_that_lacks_a_source_folder_its_bill_lists_is_refused
-    APPS.each do |platform, copyleft|
-      sources(platform, copyleft).each do |folder|
-        root = app(platform, copyleft)
+    APPS.each do |platform, opt_in|
+      sources(platform, opt_in).each do |folder|
+        root = app(platform, opt_in)
         FileUtils.rm_rf(File.join(root, folder))
 
-        assert_refused root, "the app has no #{folder}/BUILD.txt", loading: libraries(platform, copyleft).map { |file| File.basename(file) }
+        assert_refused root, "the app has no #{folder}/BUILD.txt", loading: libraries(platform, opt_in).map { |file| File.basename(file) }
       end
     end
   end
@@ -175,14 +175,14 @@ class DeliverNoticesTest < Minitest::Test
 
   # The libraries a runtime's bills list as files the app holds, as
   # paths in the app: what outfit_lgpl says of Outfit's ruby.
-  private def libraries(platform, copyleft)
-    outfit_libraries(platform, copyleft).map { |library| library.fetch("file") }
+  private def libraries(platform, opt_in)
+    outfit_libraries(platform, opt_in).map { |library| library.fetch("file") }
   end
 
   # The folders of source an app holds, as paths in the app.
-  private def sources(platform, copyleft)
+  private def sources(platform, opt_in)
     fledge = entries(platform).select { |entry| entry.fetch("kind") == "source" }.map { |entry| entry.fetch("ships")[%r{\A(notices/sources/[^/]+)/}, 1] }
-    outfit = outfit_libraries(platform, copyleft).map { |library| LicenseAudit::OutfitRuby.app_path(library.fetch("source")).chomp("/") }
+    outfit = outfit_libraries(platform, opt_in).map { |library| LicenseAudit::OutfitRuby.app_path(library.fetch("source")).chomp("/") }
     fledge + outfit
   end
 
@@ -199,21 +199,21 @@ class DeliverNoticesTest < Minitest::Test
     LicenseAudit.entries(MAP, platform)
   end
 
-  private def outfit_libraries(platform, copyleft)
-    MAP.fetch("outfit_lgpl").fetch(platform).fetch(copyleft ? "optin" : "default")
+  private def outfit_libraries(platform, opt_in)
+    MAP.fetch("outfit_lgpl").fetch(platform).fetch(opt_in ? "optin" : "default")
   end
 
   # An app folder as a runtime's build leaves it, for the given runtime.
-  private def app(platform, copyleft)
-    root = File.join(@dir, "#{platform}-#{copyleft}", "Hello-#{platform}")
-    outfit = outfit_libraries(platform, copyleft)
-    bundle = "https://github.com/setdef/Fledge/releases/download/vVERSION/#{LicenseAudit::Notices.source_bundle('VERSION', platform, copyleft:)}"
+  private def app(platform, opt_in)
+    root = File.join(@dir, "#{platform}-#{opt_in}", "Hello-#{platform}")
+    outfit = outfit_libraries(platform, opt_in)
+    bundle = "https://github.com/setdef/Fledge/releases/download/vVERSION/#{LicenseAudit::Notices.source_bundle('VERSION', platform, opt_in:)}"
     write(root, "notices/sbom.spdx.json", bill(bill_entries(platform).map { |entry| package(entry) }, refers: true))
     write(root, "notices/NOTICES.txt", notices(libraries(platform, false), sources(platform, false), bundle))
     write(root, "notices/outfit/sbom.spdx.json", bill([OUTFIT_RUBY, *outfit.flat_map { |library| outfit_packages(library) }]))
     write(root, "notices/outfit/NOTICES.txt", notices(outfit.map { |library| library.fetch("file") }, outfit.map { |library| library.fetch("source").chomp("/") }, (OUTFIT_BUNDLE unless outfit.empty?)))
-    (libraries(platform, copyleft) + ["launcher", "bin/ruby", "lib/libruby.so.4.1.0"]).each { |file| write(root, file, "x\n") }
-    sources(platform, copyleft).each { |folder| source_folder(root, folder) }
+    (libraries(platform, opt_in) + ["launcher", "bin/ruby", "lib/libruby.so.4.1.0"]).each { |file| write(root, file, "x\n") }
+    sources(platform, opt_in).each { |folder| source_folder(root, folder) }
     root
   end
 

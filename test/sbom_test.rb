@@ -19,9 +19,9 @@ class SbomTest < Minitest::Test
   # The licenses that ask for source, the LGPL and the CPL, count; a
   # notice-only one, an exception's, the runtime itself, and the CA
   # bundle's file-level one, which every runtime has, don't.
-  def test_names_each_copyleft_component_with_its_license
+  def test_names_each_opt_in_component_with_its_license
     held = sbom(
-      ["runtime", "fledge-runtime-x86_64-linux-copyleft", "NOASSERTION"],
+      ["runtime", "fledge-runtime-x86_64-linux-optin", "NOASSERTION"],
       ["zlib", "zlib, compiled into Ruby's zlib extension", "Zlib"],
       ["gcc-runtime", "GCC's runtime library (libgcc)", "GPL-3.0-or-later WITH GCC-exception-3.1"],
       ["ca-certificates", "Mozilla's CA certificates, as curl publishes them", "MPL-2.0"],
@@ -36,7 +36,7 @@ class SbomTest < Minitest::Test
   # A runtime on a ruby Outfit built keeps Outfit's bill of materials
   # for that ruby, which its own refers to, so the copyleft components
   # of both are what the app gets.
-  def test_names_the_copyleft_components_of_the_bill_it_refers_to_after_its_own
+  def test_names_the_opt_in_components_of_the_bill_it_refers_to_after_its_own
     own = { "externalDocumentRefs" => [{ "externalDocumentId" => "DocumentRef-outfit-ruby" }], "packages" => rows([["libfuse", "libfuse, which mounts", "LGPL-2.1-only"]]) }
     outfit = rows([
       ["ruby", "ruby-x86_64_linux_optin", "NOASSERTION"],

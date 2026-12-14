@@ -53,17 +53,17 @@ class LicenseAudit
   # The largest file whose words the audit reads.
   TEXT_LIMIT = 4_000_000
 
-  attr_reader :platform, :tree, :map, :copyleft
+  attr_reader :platform, :tree, :map, :opt_in
 
-  # With +copyleft+, +tree+ is the platform's copyleft runtime (ADR 111),
+  # With +opt_in+, +tree+ is the platform's opt-in runtime (ADR 111),
   # which its notices and SBOM name (LicenseAudit.runtime_name).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
   # runtime/licenses.yml whose version is {fledge}: by default the commit
   # that builds (LicenseAudit.commit).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, copyleft: false)
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, opt_in: false)
     @platform = platform
-    @copyleft = copyleft
+    @opt_in = opt_in
     @readers = readers
     @tree = File.expand_path(tree)
     @map = YAML.safe_load_file(map)
@@ -101,7 +101,7 @@ class LicenseAudit
   # Outfit's.
   def call
     files = walk
-    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: outfit_folder)
+    outfit = OutfitRuby.in(tree, sources: @sources, platform:, opt_in:, folder: outfit_folder)
     outfit.problems.each { |rule, path, message| violate(rule, path, message) }
     outfit.library_problems(outfit_libraries).each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit.vouched(files, archived: @archived)
@@ -121,7 +121,7 @@ class LicenseAudit
     texts = CopyleftText.new(self, method(:violate))
     texts.check_files(audited, owners, binaries)
     texts.check_gem_archives(audited, owners)
-    report = Report.new(platform:, copyleft:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
+    report = Report.new(platform:, opt_in:, tree:, components: ordered, owners:, binaries:, links:, embeds:, violations: @violations,
       archived: @archived, outfit:, vouched:)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
@@ -131,7 +131,7 @@ class LicenseAudit
   # The LGPL libraries the map lists in the Outfit ruby this tree holds
   # (runtime/licenses.yml's outfit_lgpl).
   private def outfit_libraries
-    @map.fetch("outfit_lgpl", {}).fetch(platform, {}).fetch(copyleft ? "optin" : "default", [])
+    @map.fetch("outfit_lgpl", {}).fetch(platform, {}).fetch(opt_in ? "optin" : "default", [])
   end
 
   # Everything that keeps the audited tree from shipping, as lines: each
@@ -219,10 +219,10 @@ class LicenseAudit
 
   # The name of +platform+'s runtime, which no version of Fledge's is
   # part of: its archive's top folder and its SBOM's name. With
-  # +copyleft+, the name of the platform's copyleft runtime (ADR 111),
+  # +opt_in+, the name of the platform's opt-in runtime (ADR 111),
   # which a release publishes beside the default one.
-  def self.runtime_name(platform, copyleft: false)
-    "fledge-runtime-#{platform}#{'-copyleft' if copyleft}"
+  def self.runtime_name(platform, opt_in: false)
+    "fledge-runtime-#{platform}#{'-optin' if opt_in}"
   end
 
   # The entries of +map+'s components that describe +platform+'s

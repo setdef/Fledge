@@ -126,8 +126,8 @@ class LicensingPageTest < Minitest::Test
     assert_equal %w[Platform Runtime Library License Where\ the\ app\ holds\ it Source\ in\ the\ app], rows.first
     %w[x86_64-linux aarch64-linux].each do |name|
       title = LicensingPage::TITLES.fetch(name)
-      assert_includes rows, [title, "copyleft", "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/outfit/sources/libxcrypt/`"]
-      assert_includes rows, [title, "copyleft", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
+      assert_includes rows, [title, "opt-in", "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/outfit/sources/libxcrypt/`"]
+      assert_includes rows, [title, "opt-in", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
       assert_includes rows, [title, "default", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
       refute rows.any? { |row| row.first(3) == [title, "default", "libxcrypt"] }, "#{name}'s default runtime contains no libxcrypt"
     end
@@ -147,8 +147,8 @@ class LicensingPageTest < Minitest::Test
       section = section(text, LicensingPage::TITLES.fetch(name))
 
       assert_includes section, "The default runtime contains libfuse (linked into AppImage's runtime); " \
-        "the copyleft runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
-      assert_includes section, "`fledge-runtime-VERSION-#{name}-copyleft-lgpl-sources.tar.gz`"
+        "the opt-in runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+      assert_includes section, "`fledge-runtime-VERSION-#{name}-optin-lgpl-sources.tar.gz`"
     end
     assert_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "no LGPL library ships on this platform"
   end
@@ -160,7 +160,7 @@ class LicensingPageTest < Minitest::Test
 
     assert_includes lgpl_table(text), [
       LicensingPage::TITLES.fetch("x86_64-linux"),
-      "copyleft",
+      "opt-in",
       "libxcrypt",
       "`LGPL-2.1-or-later`",
       "`lib/libcrypt.so.2`",

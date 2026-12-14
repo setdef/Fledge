@@ -16,15 +16,15 @@ module Fledge
     @log: CLI::_Output?
     @sums: String?
     @waits: Array[Integer]
-    @copyleft: bool
+    @opt_in: bool
     @checked: Hash[String, String]
     @released: Hash[String, String]?
 
-    def self.file_name: (target platform, ?version: String, ?copyleft: bool) -> String
+    def self.file_name: (target platform, ?version: String, ?opt_in: bool) -> String
 
-    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?copyleft: bool) -> void
+    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool) -> void
 
-    def with: (copyleft: bool) -> Runtimes
+    def with: (opt_in: bool) -> Runtimes
 
     def archive: (target platform) -> String
 

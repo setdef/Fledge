@@ -12,7 +12,8 @@ module Fledge
     WINDOWED_LAUNCHER: String
     TOOLS: String
     CONFIG: String
-    COPYLEFT: String
+    OPT_IN: String
+    EARLIER_OPT_IN: String
 
     @app: App
     @platform: Platform
@@ -42,7 +43,7 @@ module Fledge
 
     def launch_config: () -> String
 
-    def self.launch_config: (App app, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?visual_c_runtime: Array[String], ?built: String?, ?writer: String, ?bundler: String?, ?glibc: String?, ?copyleft: bool) -> String
+    def self.launch_config: (App app, ?system_libraries: Array[String], ?system_typelibs: Array[String], ?visual_c_runtime: Array[String], ?built: String?, ?writer: String, ?bundler: String?, ?glibc: String?, ?opt_in: bool) -> String
 
     private def self.single_config: (App app, Array[String] shared, String? bundler) -> String
 

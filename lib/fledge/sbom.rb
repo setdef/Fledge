@@ -9,15 +9,16 @@ module Fledge
   # each with its license, as the license audit found them when Fledge's
   # CI built the runtime.
   #
-  # A developer whose project builds on a platform's copyleft runtime
-  # (ADR 111) takes on what its copyleft components' licenses ask, so
-  # <tt>fledge build</tt> names those components each time. The runtime
-  # says which it holds, in this file, which every app built on it holds
-  # too, so Fledge keeps no second list of them that could differ.
+  # A developer whose project builds on a platform's opt-in runtime
+  # (ADR 111) takes on what its components' licenses ask, so
+  # <tt>fledge build</tt> names the components whose licenses ask more
+  # than a notice each time. The runtime says which it holds, in this
+  # file, which every app built on it holds too, so Fledge keeps no
+  # second list of them that could differ.
   #
   # This class reads the file, an SPDX 2.3 document in JSON, and picks
   # the components whose licenses ask for more than a notice and an
-  # unmodified file (Fledge::LicensePolicy). A component's published
+  # unmodified file (Fledge::LicensePolicy), which it calls copyleft. A component's published
   # source is a package of its own there, which it leaves out.
   #
   # A runtime on a ruby that Outfit built keeps Outfit's bill of

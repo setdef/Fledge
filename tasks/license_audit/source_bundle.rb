@@ -32,11 +32,11 @@ class LicenseAudit
     # What a runtime carries names no version of Fledge's, so that every
     # release whose runtime is built from the same files publishes it
     # unchanged: the bundle takes none until #write names its file. With
-    # +copyleft+, the bundle is the platform's copyleft runtime's (ADR
+    # +opt_in+, the bundle is the platform's opt-in runtime's (ADR
     # 111), and named for it.
-    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, copyleft: false)
+    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, opt_in: false)
       @platform = platform
-      @copyleft = copyleft
+      @opt_in = opt_in
       @map = YAML.safe_load_file(map)
       @sources = YAML.safe_load_file(sources)
       @downloads = downloads
@@ -66,8 +66,8 @@ class LicenseAudit
     def write(directory, version:)
       return nil if components.empty?
 
-      name = Notices.source_bundle(version, @platform, copyleft: @copyleft)
-      top = "#{LicenseAudit.runtime_name(@platform, copyleft: @copyleft)}-lgpl-sources"
+      name = Notices.source_bundle(version, @platform, opt_in: @opt_in)
+      top = "#{LicenseAudit.runtime_name(@platform, opt_in: @opt_in)}-lgpl-sources"
       path = File.join(directory, name)
       FileUtils.mkdir_p(directory)
       Dir.mktmpdir("source-bundle") do |stage|
@@ -97,7 +97,7 @@ class LicenseAudit
     private def readme
       <<~README
         The complete corresponding source code of what Fledge's
-        #{@platform}#{' copyleft' if @copyleft} runtime ships, and so every app or installer built with it,
+        #{@platform}#{' opt-in' if @opt_in} runtime ships, and so every app or installer built with it,
         under a license that asks for its source: its libraries under the GNU
         Lesser General Public License, any program it ships that such a
         library is linked into, and any component under a license that asks

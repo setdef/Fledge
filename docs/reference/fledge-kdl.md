@@ -394,7 +394,7 @@ Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in run
 <!-- SPDX-SnippetEnd -->
 
 - **A platform that has an opt-in runtime never falls back to the default one.** When that platform's release has no opt-in runtime to download, the build fails. Take the node out of `fledge.kdl` to build on the default runtime.
-- **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one.
+- **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one. An app that an earlier fledge built on a copyleft runtime, the name it gave the opt-in runtime, counts as opted in.
 - **The `copyleft-runtime` node of `linux` and `windows`,** which chose one system's runtime, is refused wherever it is written, with the line to write instead.
 - **There is no flag and no environment variable for it:** the choice is the project's.
 

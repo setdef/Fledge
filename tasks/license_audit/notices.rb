@@ -60,10 +60,10 @@ class LicenseAudit
     end
 
     # The file name of the LGPL source bundle for +platform+'s runtime at
-    # +version+, or its copyleft runtime's with +copyleft+, a release
+    # +version+, or its opt-in runtime's with +opt_in+, a release
     # asset beside the runtime.
-    def self.source_bundle(version, platform, copyleft: false)
-      "fledge-runtime-#{version}-#{platform}#{'-copyleft' if copyleft}-lgpl-sources.tar.gz"
+    def self.source_bundle(version, platform, opt_in: false)
+      "fledge-runtime-#{version}-#{platform}#{'-optin' if opt_in}-lgpl-sources.tar.gz"
     end
 
     private def header(present)
@@ -192,7 +192,7 @@ class LicenseAudit
     # bundle, with VERSION for the release's version, which the header
     # says how to read.
     private def release_bundle
-      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, copyleft: @report.copyleft)}"
+      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, opt_in: @report.opt_in)}"
     end
 
     # Where +component+'s complete source is, and how this copy was built

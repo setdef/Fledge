@@ -28,7 +28,7 @@ class WorkflowArtifactsTest < Minitest::Test
   # A runtime build leaves the record of its key beside its archive
   # (RuntimeBuilder#key_path), which the build reuses and no release
   # publishes. The upload's patterns take, of each platform's work folder,
-  # exactly the files a release publishes for it, its copyleft runtime's
+  # exactly the files a release publishes for it, its opt-in runtime's
   # among them where it has one (RuntimeBuilder.released).
   def test_a_runtime_upload_takes_the_releases_files_of_its_platform_and_not_its_key_record
     named = uploads("ci.yml").select { |upload| upload.fetch("name").start_with?("runtime-") }

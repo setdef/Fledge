@@ -15,7 +15,7 @@ module Fledge
     @system_libraries: Array[String]
     @system_typelibs: Array[String]
     @glibc: String?
-    @copyleft: bool
+    @opt_in: bool
     @identifiers: Array[String]
     @programs: Array[String]
 

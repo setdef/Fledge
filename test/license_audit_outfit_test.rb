@@ -111,7 +111,7 @@ class LicenseAuditOutfitTest < Minitest::Test
   # The licensing page's section for a platform on Outfit's ruby, written
   # from the audit of such a runtime: its table lists only what Fledge
   # adds, and libxcrypt, which is Outfit's to list, is in the table of
-  # neither runtime, and the section says only the copyleft runtime
+  # neither runtime, and the section says only the opt-in runtime
   # contains it.
   def test_the_licensing_page_lists_only_what_fledge_adds_to_outfits_ruby
     run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
@@ -127,18 +127,18 @@ class LicenseAuditOutfitTest < Minitest::Test
     ]
     assert_equal rows, section.scan(/^\| ([^|]+?) \| \S/).flatten - ["Component"]
     assert_includes section, "is [Outfit](https://github.com/outfit-rb)'s"
-    assert_includes section, "The default runtime contains none; the copyleft runtime contains libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes section, "The default runtime contains none; the opt-in runtime contains libxcrypt (`lib/libcrypt.so.2`)."
   end
 
-  # The copyleft runtime holds Outfit's opt-in ruby, whose notices and SBOM
+  # The opt-in runtime holds Outfit's opt-in ruby, whose notices and SBOM
   # the pin lists apart from the default ruby's, so the command is told
   # which runtime a tree is.
-  def test_the_command_judges_a_copyleft_runtime_by_the_opt_in_ruby
+  def test_the_command_judges_a_opt_in_runtime_by_the_opt_in_ruby
     pins = sources
     pins["outfit"]["platforms"]["x86_64-linux"] = { "optin" => outfit_pin }
     File.write(@sources, YAML.dump(pins))
     out = StringIO.new
-    arguments = %w[--platform x86_64-linux --version 0.0.0 --copyleft --tree] << @tree
+    arguments = %w[--platform x86_64-linux --version 0.0.0 --opt-in --tree] << @tree
 
     assert_equal 0, LicenseAudit::CLI.new(arguments, out:, pins: @sources).call, out.string
   end
@@ -177,13 +177,13 @@ class LicenseAuditOutfitTest < Minitest::Test
   # runtime contains and where its app holds their source, from
   # runtime/licenses.yml's outfit_lgpl, so the audit of that runtime fails
   # when its ruby doesn't hold them there.
-  def test_the_audit_of_a_copyleft_runtime_fails_when_it_lacks_a_library_or_the_folder_of_its_source_that_the_map_lists
+  def test_the_audit_of_a_opt_in_runtime_fails_when_it_lacks_a_library_or_the_folder_of_its_source_that_the_map_lists
     pins = sources
     pins["outfit"]["platforms"]["x86_64-linux"]["optin"] = outfit_pin
     File.write(@sources, YAML.dump(pins))
     FileUtils.rm(File.join(@tree, "lib/libcrypt.so.2"))
     FileUtils.rm_rf(File.join(@tree, "notices/outfit/sources"))
-    lacking = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources, copyleft: true).call
+    lacking = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources, opt_in: true).call
     problems = lacking.violations.select { |violation| violation.rule == "outfit-library" }.map(&:path)
 
     assert_equal %w[lib/libcrypt.so.2 notices/outfit/sources/libxcrypt], problems.map { |path| path.delete_suffix("/") }

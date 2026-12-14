@@ -6,7 +6,7 @@ require_relative "unix"
 class RuntimeBuilder
   # A runtime on Outfit's ruby (ADR 110): Outfit's ruby as its release
   # publishes it, Outfit's default ruby in a default runtime and its
-  # opt-in ruby in a copyleft runtime, with Fledge's launcher, which
+  # opt-in ruby in an opt-in runtime, with Fledge's launcher, which
   # loads the ruby's shared libruby when it starts
   # (runtime/launcher/loaded_ruby.c); Fledge's bin/ruby in place of
   # Outfit's, linked against that libruby; and Fledge's RubyGems

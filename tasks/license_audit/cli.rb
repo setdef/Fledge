@@ -10,15 +10,15 @@ require "yaml"
 class LicenseAudit
   # The command line:
   #
-  #   ruby tasks/license_audit.rb --platform PLATFORM --tree DIR [--copyleft] [--out DIR] [--write] [--expect FILE]
+  #   ruby tasks/license_audit.rb --platform PLATFORM --tree DIR [--opt-in] [--out DIR] [--write] [--expect FILE]
   #   ruby tasks/license_audit.rb --platform PLATFORM --sources DIR
   #
   # The first audits the tree, prints what it found, writes the SBOM and
   # NOTICES into --out (and with --write into the tree's notices/), and
   # exits 1 on any violation, or, with --expect, on any difference from
   # the violations that file lists. The second writes the platform's LGPL
-  # source bundle into DIR. With --copyleft, the tree is the platform's
-  # copyleft runtime (ADR 111), whose ruby is Outfit's opt-in one.
+  # source bundle into DIR. With --opt-in, the tree is the platform's
+  # opt-in runtime (ADR 111), whose ruby is Outfit's opt-in one.
   class CLI
     def initialize(arguments, out: $stdout, pins: SOURCES)
       @arguments = arguments.dup
@@ -38,7 +38,7 @@ class LicenseAudit
       OptionParser.new do |parser|
         parser.on("--platform NAME") { |value| @options[:platform] = value }
         parser.on("--tree DIR") { |value| @options[:tree] = value }
-        parser.on("--copyleft") { @options[:copyleft] = true }
+        parser.on("--opt-in") { @options[:opt_in] = true }
         parser.on("--out DIR") { |value| @options[:out] = value }
         parser.on("--write") { @options[:write] = true }
         parser.on("--expect FILE") { |value| @options[:expect] = value }
@@ -61,7 +61,7 @@ class LicenseAudit
     private def audit
       tree = @options.fetch(:tree) { raise OptionParser::MissingArgument, "--tree" }
       commit = LicenseAudit.commit
-      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, fledge: commit, copyleft: @options.fetch(:copyleft, false), sources: @pins)
+      audit = LicenseAudit.new(platform: @options.fetch(:platform), tree:, fledge: commit, opt_in: @options.fetch(:opt_in, false), sources: @pins)
       report = audit.call
       notices = Notices.new(report, commit:, map: audit.map)
       outputs = { "sbom.spdx.json" => "#{JSON.pretty_generate(Spdx.new(report, commit:).to_h)}\n", "NOTICES.txt" => notices.text }

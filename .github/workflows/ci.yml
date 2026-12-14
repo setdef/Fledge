@@ -470,7 +470,7 @@ jobs:
       # builder compiles needs no newer glibc than the image's 2.28; on
       # macOS with the pinned Xcode; on Windows with the llvm-mingw
       # runtime/sources.yml pins, which the builder unpacks. On glibc Linux
-      # and Windows, the platform's copyleft runtime (ADR 111) after it (RuntimeBuilder.released).
+      # and Windows, the platform's opt-in runtime (ADR 111) after it (RuntimeBuilder.released).
       - name: Build the ${{ matrix.platform }} runtime
         if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
         run: |
@@ -479,11 +479,11 @@ jobs:
           case "$PLATFORM" in
             *-linux)
               .github/scripts/glibc-runtime.sh "$PLATFORM"
-              .github/scripts/glibc-runtime.sh "$PLATFORM" copyleft
+              .github/scripts/glibc-runtime.sh "$PLATFORM" optin
               ;;
             *-mingw-ucrt)
               ruby tasks/runtime_builder.rb "$PLATFORM"
-              ruby tasks/runtime_builder.rb "$PLATFORM" copyleft
+              ruby tasks/runtime_builder.rb "$PLATFORM" optin
               ;;
             *) ruby tasks/runtime_builder.rb "$PLATFORM" ;;
           esac
@@ -652,17 +652,17 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
         run: bundle exec rake parity
 
-      # The same check of apps built on this platform's copyleft runtime
+      # The same check of apps built on this platform's opt-in runtime
       # (ADR 111), which CI builds on each glibc Linux platform and on each
       # Windows, and gives the run beside its default runtime. Its reference
       # is Outfit's opt-in ruby, which that runtime came from. An unjustified difference fails the leg.
-      - name: Check parity with ruby main.rb and bundle exec on the copyleft runtime (${{ matrix.platform }})
+      - name: Check parity with ruby main.rb and bundle exec on the opt-in runtime (${{ matrix.platform }})
         if: (matrix.system == 'Linux' || matrix.system == 'Windows') && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
         timeout-minutes: 10
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
-        run: bundle exec rake "parity[$PLATFORM,copyleft]"
+        run: bundle exec rake "parity[$PLATFORM,optin]"
 
       - if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true'
         name: Record that the tests passed (${{ matrix.platform }})

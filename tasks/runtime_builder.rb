@@ -53,14 +53,14 @@ require_relative "../lib/fledge/version"
 # stay, since require "mkmf" reads them. Size matters less than that
 # rule. A ruby Outfit built keeps every file its release has.
 #
-# A Linux or Windows platform also has a copyleft runtime (ADR 111),
+# A Linux or Windows platform also has an opt-in runtime (ADR 111),
 # which Fledge::Runtimes finds under a name of its own, and which a
-# builder made with +copyleft+ builds and audits whole, in a work folder
+# builder made with +opt_in+ builds and audits whole, in a work folder
 # of its own.
 #
 # Run it as rake runtime (or rake "runtime[x64-mingw-ucrt]", and
-# rake "runtime[x64-mingw-ucrt,copyleft]" for its copyleft runtime), or
-# as ruby tasks/runtime_builder.rb [PLATFORM [copyleft]] in a container
+# rake "runtime[x64-mingw-ucrt,optin]" for its opt-in runtime), or
+# as ruby tasks/runtime_builder.rb [PLATFORM [optin]] in a container
 # that has a C toolchain and any Ruby. ruby tasks/runtime_builder.rb name PLATFORM
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
 # (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime
@@ -91,18 +91,18 @@ class RuntimeBuilder
 
   attr_reader :platform, :host, :sources, :downloads
 
-  # A builder of +platform+'s runtime, or with +copyleft+ of its copyleft
+  # A builder of +platform+'s runtime, or with +opt_in+ of its opt-in
   # runtime, which only a platform with one (Fledge::Platform#opt_in_runtime?)
   # has: any other's raises Fledge::UsageError.
   def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
-    downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), copyleft: false
+    downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), opt_in: false
   )
-    if copyleft && !platform.opt_in_runtime?
-      raise Fledge::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{Fledge::Platform::OPT_IN_SYSTEMS.join(' and ')} have one"
+    if opt_in && !platform.opt_in_runtime?
+      raise Fledge::UsageError, "#{platform} has no opt-in runtime: only the platforms of #{Fledge::Platform::OPT_IN_SYSTEMS.join(' and ')} have one"
     end
 
     @platform = platform
-    @copyleft = copyleft
+    @opt_in = opt_in
     @host = host
     @work = work
     @downloads = downloads
@@ -111,36 +111,36 @@ class RuntimeBuilder
   end
 
   # Whether +word+, the word after a platform's name in the task's
-  # arguments, asks for the platform's copyleft runtime: +copyleft+ does,
+  # arguments, asks for the platform's opt-in runtime: +optin+ does,
   # and no word asks for its default runtime. Raises Fledge::UsageError
   # for any other word.
-  def self.copyleft?(word)
+  def self.opt_in?(word)
     return false if word.nil?
-    return true if word == "copyleft"
+    return true if word == "optin"
 
-    raise Fledge::UsageError, "#{word} is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime"
+    raise Fledge::UsageError, "#{word} is not a kind of runtime: write optin for the platform's opt-in runtime, or nothing for its default runtime"
   end
 
   # A builder of each runtime a release publishes for the platform named
   # +name+: its default runtime, and on a platform with one
-  # (Fledge::Platform#opt_in_runtime?) its copyleft runtime too, which travels in the same artifact of a CI run,
+  # (Fledge::Platform#opt_in_runtime?) its opt-in runtime too, which travels in the same artifact of a CI run,
   # since one file pins the inputs of both.
   def self.released(name)
     platform = platform(name)
-    [new(platform:), *(new(platform:, copyleft: true) if platform.opt_in_runtime?)]
+    [new(platform:), *(new(platform:, opt_in: true) if platform.opt_in_runtime?)]
   end
 
-  # Whether this builder builds its platform's copyleft runtime.
-  def copyleft?
-    @copyleft
+  # Whether this builder builds its platform's opt-in runtime.
+  def opt_in?
+    @opt_in
   end
 
   # The pin of runtime/sources.yml's outfit for the ruby of Outfit's
-  # (ADR 110) this runtime takes: its platform's default ruby, or for a
-  # copyleft runtime its opt-in ruby (ADR 111).
+  # (ADR 110) this runtime takes: its platform's default ruby, or for an
+  # opt-in runtime its opt-in ruby (ADR 111).
   def outfit_pin
-    sources.dig("outfit", "platforms", platform.name, @copyleft ? "optin" : "default") or
-      raise "runtime/sources.yml's outfit pin has no #{@copyleft ? 'optin' : 'default'} ruby for #{platform}"
+    sources.dig("outfit", "platforms", platform.name, @opt_in ? "optin" : "default") or
+      raise "runtime/sources.yml's outfit pin has no #{@opt_in ? 'optin' : 'default'} ruby for #{platform}"
   end
 
   # The names of the platforms whose computers can build this runtime
@@ -184,7 +184,7 @@ class RuntimeBuilder
 
   # What this runtime is built from (Key).
   def key
-    Key.new(root: ROOT, describing: "#{@copyleft ? "#{platform.name}'s copyleft runtime" : platform.name} on #{host.name}", toolchain:)
+    Key.new(root: ROOT, describing: "#{@opt_in ? "#{platform.name}'s opt-in runtime" : platform.name} on #{host.name}", toolchain:)
   end
 
   # The versions of the compilers this runtime's build runs (Key.toolchain).
@@ -211,7 +211,7 @@ class RuntimeBuilder
 
   # The archive's path in the work folder.
   def archive_path
-    File.join(@work, Fledge::Runtimes.file_name(platform, copyleft: @copyleft))
+    File.join(@work, Fledge::Runtimes.file_name(platform, opt_in: @opt_in))
   end
 
   # The runtime named +name+: a desktop platform's (Fledge::Platform), or
@@ -240,12 +240,12 @@ class RuntimeBuilder
   # SBOM and NOTICES (the same files as the archive's notices/), and the
   # source bundle of its LGPL libraries, if it ships any.
   def assets(version: Fledge::VERSION)
-    archive = Fledge::Runtimes.file_name(platform, version:, copyleft: @copyleft)
+    archive = Fledge::Runtimes.file_name(platform, version:, opt_in: @opt_in)
     base = File.basename(archive, Fledge::Runtimes::EXTENSION)
     described = { runtime: archive, sbom: "#{base}.spdx.json", notices: "#{base}-NOTICES.txt" }
     return described if mobile?
 
-    described.merge(sources: LicenseAudit::Notices.source_bundle(version, platform.name, copyleft: @copyleft))
+    described.merge(sources: LicenseAudit::Notices.source_bundle(version, platform.name, opt_in: @opt_in))
   end
 
   # Every asset a release of +version+ publishes but SHA256SUMS, sorted:
@@ -286,7 +286,7 @@ class RuntimeBuilder
   # runtime is ever archived. Returns the audit's Report.
   def license(stage, readers: LicenseAudit.readers)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, copyleft: @copyleft, sources: @sources_file)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, opt_in: @opt_in, sources: @sources_file)
     report = audit.call
     notices = LicenseAudit::Notices.new(report, commit:, map: audit.map)
     problems = LicenseAudit.problems(report, notices)
@@ -311,13 +311,13 @@ class RuntimeBuilder
   # The source of this runtime's components whose licenses ask for it
   # (LicenseAudit::SourceBundle).
   private def source_bundle
-    LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads, copyleft: @copyleft)
+    LicenseAudit::SourceBundle.new(platform: platform.name, downloads: @downloads, opt_in: @opt_in)
   end
 
   # What the build's output calls this runtime: its platform, or its
-  # platform's copyleft runtime.
+  # platform's opt-in runtime.
   private def label
-    @copyleft ? "#{platform}'s copyleft runtime" : platform.to_s
+    @opt_in ? "#{platform}'s opt-in runtime" : platform.to_s
   end
 
   # The folder that becomes the runtime archive's top folder.
@@ -331,13 +331,13 @@ class RuntimeBuilder
   # none, so that every release whose runtime is built from the same
   # files publishes it unchanged (issue 300).
   def top
-    LicenseAudit.runtime_name(platform, copyleft: @copyleft)
+    LicenseAudit.runtime_name(platform, opt_in: @opt_in)
   end
 
   # The folder this runtime is built in, which a platform's default and
-  # copyleft runtimes each have to themselves.
+  # opt-in runtimes each have to themselves.
   def build_dir
-    File.join(@work, @copyleft ? "#{platform.name}-copyleft" : platform.name)
+    File.join(@work, @opt_in ? "#{platform.name}-optin" : platform.name)
   end
 
   # Downloads +url+ into the download cache, checked against +sha256+,
@@ -501,5 +501,5 @@ if $PROGRAM_NAME == __FILE__
     exit
   end
   platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Fledge::Platform.local
-  puts RuntimeBuilder.new(platform:, copyleft: RuntimeBuilder.copyleft?(ARGV[1])).call
+  puts RuntimeBuilder.new(platform:, opt_in: RuntimeBuilder.opt_in?(ARGV[1])).call
 end

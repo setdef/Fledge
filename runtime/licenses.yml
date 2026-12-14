@@ -100,7 +100,7 @@ signatures:
 
 # The LGPL libraries in Outfit's rubies (ADR 110, 111), by platform and by
 # ruby: default, the one a default runtime takes, and optin, the one a
-# copyleft runtime takes. Fledge's audit leaves Outfit's files to Outfit's
+# opt-in runtime takes. Fledge's audit leaves Outfit's files to Outfit's
 # audit, so no component below lists these, and docs/reference/licensing.md
 # reads them here. Outfit's notices (notices/outfit/NOTICES.txt in the
 # runtime) say what each ruby contains. source is the folder of Outfit's

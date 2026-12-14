@@ -6,7 +6,7 @@ require "tmpdir"
 require "yaml"
 
 # How ci.yml's legs run the parity check (tasks/parity.rb): on apps built
-# on each platform's default runtime, and where CI builds a copyleft runtime
+# on each platform's default runtime, and where CI builds an opt-in runtime
 # for the platform (ADR 111), on apps built on that too.
 class WorkflowParityTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
@@ -16,7 +16,7 @@ class WorkflowParityTest < Minitest::Test
   def legs = CI.dig("jobs", "check", "strategy", "matrix", "include")
   def parity_steps = steps.select { |step| step["run"].to_s.match?(/\brake\b.*\bparity\b/) }
   def default_step = parity_steps.find { |step| step["name"].start_with?("Check parity with ruby main.rb and bundle exec (") }
-  def copyleft_step = parity_steps.find { |step| step["name"].include?("on the copyleft runtime") }
+  def copyleft_step = parity_steps.find { |step| step["name"].include?("on the opt-in runtime") }
 
   def test_each_runtime_has_a_step_that_runs_the_check_and_no_other_step_does
     assert_equal [default_step, copyleft_step].map { |step| step.fetch("name") }.sort, parity_steps.map { |step| step.fetch("name") }.sort
@@ -26,14 +26,14 @@ class WorkflowParityTest < Minitest::Test
     assert_equal "bundle exec rake parity", default_step.fetch("run")
   end
 
-  def test_the_copyleft_runtimes_run_names_the_platform_and_asks_for_the_copyleft_runtime
-    assert_equal 'bundle exec rake "parity[$PLATFORM,copyleft]"', copyleft_step.fetch("run")
+  def test_the_opt_in_runtimes_run_names_the_platform_and_asks_for_the_opt_in_runtime
+    assert_equal 'bundle exec rake "parity[$PLATFORM,optin]"', copyleft_step.fetch("run")
     assert_equal "${{ matrix.platform }}", CI.dig("jobs", "check", "env", "PLATFORM")
   end
 
   # The step's script as YAML parsed it, with a bundle that logs how it
   # was asked, for a leg of +platform+.
-  def test_the_copyleft_runtimes_run_hands_the_platform_to_rake
+  def test_the_opt_in_runtimes_run_hands_the_platform_to_rake
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "bundle"), "#!/bin/sh\necho \"$@\"\n")
       File.chmod(0o755, File.join(dir, "bundle"))
@@ -41,15 +41,15 @@ class WorkflowParityTest < Minitest::Test
       out, result = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c", copyleft_step.fetch("run"))
 
       assert_predicate result, :success?, out
-      assert_equal "exec rake parity[aarch64-linux,copyleft]\n", out
+      assert_equal "exec rake parity[aarch64-linux,optin]\n", out
     end
   end
 
-  # The legs whose platforms the build step builds a copyleft runtime for
+  # The legs whose platforms the build step builds an opt-in runtime for
   # run the check on it, and no others do.
-  def test_the_copyleft_runtimes_run_is_on_the_legs_that_build_a_copyleft_runtime
+  def test_the_opt_in_runtimes_run_is_on_the_legs_that_build_a_opt_in_runtime
     script = steps.find { |step| step["name"].to_s.start_with?("Build the ${{ matrix.platform }} runtime") }.fetch("run")
-    patterns = script.scan(/^\s*(\S+)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).filter_map { |pattern, body| pattern if body.include?("copyleft") }
+    patterns = script.scan(/^\s*(\S+)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).filter_map { |pattern, body| pattern if body.include?("optin") }
     built = legs.select { |leg| patterns.any? { |pattern| File.fnmatch(pattern, leg.fetch("platform")) } }
     chosen = copyleft_step.fetch("if")[/\A\((.+?)\) && /, 1].split(" || ").map { |term| term.match(/\Amatrix\.(\w+) == '([^']+)'\z/).captures }
     checked = legs.select { |leg| chosen.any? { |key, value| leg.fetch(key) == value } }
@@ -59,8 +59,8 @@ class WorkflowParityTest < Minitest::Test
   end
 
   # Whenever the default runtime's run happens on one of those legs, so
-  # does the copyleft runtime's, with the same runtimes to run on.
-  def test_the_copyleft_runtimes_run_happens_whenever_the_default_runtimes_does
+  # does the opt-in runtime's, with the same runtimes to run on.
+  def test_the_opt_in_runtimes_run_happens_whenever_the_default_runtimes_does
     outputs = default_step.fetch("if").scan(/steps\.plan\.outputs\[format\('[a-z]+-\{0\}', matrix\.platform\)\] == 'true'/)
 
     assert_equal 2, outputs.size
@@ -69,7 +69,7 @@ class WorkflowParityTest < Minitest::Test
     assert_equal default_step.fetch("timeout-minutes"), copyleft_step.fetch("timeout-minutes")
   end
 
-  def test_the_copyleft_runtimes_run_comes_after_the_runtime_is_given_to_the_run
+  def test_the_opt_in_runtimes_run_comes_after_the_runtime_is_given_to_the_run
     names = steps.map { |step| step["name"].to_s }
 
     assert_operator names.index { |name| name.start_with?("Give the run the ${{ matrix.platform }} runtime") }, :<, names.index(copyleft_step.fetch("name"))

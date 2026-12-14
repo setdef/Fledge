@@ -100,43 +100,43 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
 
-  # ADR 111: a Linux or Windows platform's copyleft runtime is built
+  # ADR 111: a Linux or Windows platform's opt-in runtime is built
   # whole, in a folder of its own, and published beside the default
   # runtime under names of its own, which Fledge::Runtimes downloads.
-  def test_a_copyleft_runtime_is_built_apart_and_named_for_its_platform_and_marked_copyleft
+  def test_a_opt_in_runtime_is_built_apart_and_named_for_its_platform_and_marked_opt_in
     linux = Fledge::Platform.find("x86_64-linux")
-    copyleft = RuntimeBuilder.new(platform: linux, copyleft: true)
+    copyleft = RuntimeBuilder.new(platform: linux, opt_in: true)
     default = builder("x86_64-linux")
 
     assert_equal({
-      runtime: "fledge-runtime-1.2.3-x86_64-linux-copyleft.tar.gz",
-      sbom: "fledge-runtime-1.2.3-x86_64-linux-copyleft.spdx.json",
-      notices: "fledge-runtime-1.2.3-x86_64-linux-copyleft-NOTICES.txt",
-      sources: "fledge-runtime-1.2.3-x86_64-linux-copyleft-lgpl-sources.tar.gz",
+      runtime: "fledge-runtime-1.2.3-x86_64-linux-optin.tar.gz",
+      sbom: "fledge-runtime-1.2.3-x86_64-linux-optin.spdx.json",
+      notices: "fledge-runtime-1.2.3-x86_64-linux-optin-NOTICES.txt",
+      sources: "fledge-runtime-1.2.3-x86_64-linux-optin-lgpl-sources.tar.gz",
     }, copyleft.assets(version: "1.2.3"))
-    assert_equal Fledge::Runtimes.file_name(linux, copyleft: true), File.basename(copyleft.archive_path)
-    assert_equal ["fledge-runtime-x86_64-linux-copyleft", "fledge-runtime-x86_64-linux"], [copyleft.top, default.top]
-    assert_equal "#{default.build_dir}-copyleft", copyleft.build_dir
+    assert_equal Fledge::Runtimes.file_name(linux, opt_in: true), File.basename(copyleft.archive_path)
+    assert_equal ["fledge-runtime-x86_64-linux-optin", "fledge-runtime-x86_64-linux"], [copyleft.top, default.top]
+    assert_equal "#{default.build_dir}-optin", copyleft.build_dir
     refute_equal default.key_path, copyleft.key_path
-    windows = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), copyleft: true)
-    assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-copyleft.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
+    windows = RuntimeBuilder.new(platform: Fledge::Platform.find("aarch64-mingw-ucrt"), opt_in: true)
+    assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-optin.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
   end
 
-  # Only the platforms of Linux and Windows have a copyleft runtime.
-  def test_a_platform_with_no_copyleft_runtime_has_none_to_build
+  # Only the platforms of Linux and Windows have an opt-in runtime.
+  def test_a_platform_with_no_opt_in_runtime_has_none_to_build
     [Fledge::Platform.find("arm64-darwin"), RuntimeBuilder.platform("ios")].each do |platform|
-      error = assert_raises(Fledge::UsageError) { RuntimeBuilder.new(platform:, copyleft: true) }
-      assert_equal "#{platform} has no copyleft runtime: only the platforms of linux and windows have one", error.message
+      error = assert_raises(Fledge::UsageError) { RuntimeBuilder.new(platform:, opt_in: true) }
+      assert_equal "#{platform} has no opt-in runtime: only the platforms of linux and windows have one", error.message
     end
   end
 
-  # rake "runtime[PLATFORM,copyleft]" and ruby tasks/runtime_builder.rb
-  # PLATFORM copyleft build the copyleft runtime, and nothing after the
+  # rake "runtime[PLATFORM,optin]" and ruby tasks/runtime_builder.rb
+  # PLATFORM optin build the opt-in runtime, and nothing after the
   # platform its default one.
-  def test_the_word_after_the_platform_chooses_the_copyleft_runtime
-    assert_equal [true, false], [RuntimeBuilder.copyleft?("copyleft"), RuntimeBuilder.copyleft?(nil)]
-    error = assert_raises(Fledge::UsageError) { RuntimeBuilder.copyleft?("gpl") }
-    assert_equal "gpl is not a kind of runtime: write copyleft for the platform's copyleft runtime, or nothing for its default runtime", error.message
+  def test_the_word_after_the_platform_chooses_the_opt_in_runtime
+    assert_equal [true, false], [RuntimeBuilder.opt_in?("optin"), RuntimeBuilder.opt_in?(nil)]
+    error = assert_raises(Fledge::UsageError) { RuntimeBuilder.opt_in?("gpl") }
+    assert_equal "gpl is not a kind of runtime: write optin for the platform's opt-in runtime, or nothing for its default runtime", error.message
   end
 
   # Linux ships an LGPL library, and Windows NSIS, whose
@@ -155,20 +155,20 @@ class RuntimeBuilderTest < Minitest::Test
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
     %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft.tar.gz"
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}-copyleft-lgpl-sources.tar.gz"
+      assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.tar.gz"
+      assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin-lgpl-sources.tar.gz"
     end
-    refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-copyleft.tar.gz"
+    refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin.tar.gz"
   end
 
-  # ADR 111's copyleft runtime of each Linux and Windows platform is
+  # ADR 111's opt-in runtime of each Linux and Windows platform is
   # published beside its default runtime.
-  def test_a_release_publishes_a_linux_or_windows_platforms_copyleft_runtime_beside_its_default
+  def test_a_release_publishes_a_linux_or_windows_platforms_opt_in_runtime_beside_its_default
     %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
+      assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
     %w[arm64-darwin ios].each do |name|
-      assert_equal [[name, false]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.copyleft?] }
+      assert_equal [[name, false]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
   end
 
@@ -218,20 +218,20 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # A copyleft runtime's notices send its recipient to its own source
+  # An opt-in runtime's notices send its recipient to its own source
   # bundle, and its SBOM names it, not the default runtime beside it.
-  def test_license_names_the_copyleft_runtime_in_its_notices_and_sbom
+  def test_license_names_the_opt_in_runtime_in_its_notices_and_sbom
     Dir.mktmpdir do |stage|
       sources = linux_stage(stage, Dir.mktmpdir)
       FileUtils.mkdir_p(File.join(stage, "tools"))
       File.binwrite(File.join(stage, "tools/appimage-runtime"), Binaries.elf(payload: LicenseEvidence.appimage_runtime))
-      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), copyleft: true, sources:)
+      copyleft = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), opt_in: true, sources:)
       capture_io { copyleft.license(stage) }
 
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
-      assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-copyleft-lgpl-sources.tar.gz"
+      assert_includes notices, "fledge-runtime-VERSION-x86_64-linux-optin-lgpl-sources.tar.gz"
       refute_includes notices, "fledge-runtime-VERSION-x86_64-linux-lgpl-sources.tar.gz"
-      assert_equal "fledge-runtime-x86_64-linux-copyleft", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
+      assert_equal "fledge-runtime-x86_64-linux-optin", JSON.parse(File.read(File.join(stage, "notices/sbom.spdx.json"))).fetch("name")
     end
   end
 
@@ -316,9 +316,9 @@ class RuntimeBuilderTest < Minitest::Test
     end
   end
 
-  # A platform's copyleft runtime travels in its default runtime's
+  # A platform's opt-in runtime travels in its default runtime's
   # artifact, so the run that takes one names both for its version.
-  def test_a_copyleft_runtime_built_at_another_version_is_named_for_this_one_with_its_default
+  def test_a_opt_in_runtime_built_at_another_version_is_named_for_this_one_with_its_default
     Dir.mktmpdir do |folder|
       released = RuntimeBuilder.released("aarch64-linux")
       released.flat_map { |each| each.assets(version: "0.17.0").values }.each { |name| File.write(File.join(folder, name), name) }
@@ -327,7 +327,7 @@ class RuntimeBuilderTest < Minitest::Test
 
       assert_equal released.flat_map { |each| each.assets(version: "0.18.1").values }.sort, named.sort
       assert_equal named.sort, Dir.children(folder).sort
-      assert_equal "fledge-runtime-0.17.0-aarch64-linux-copyleft.tar.gz", File.read(File.join(folder, "fledge-runtime-0.18.1-aarch64-linux-copyleft.tar.gz"))
+      assert_equal "fledge-runtime-0.17.0-aarch64-linux-optin.tar.gz", File.read(File.join(folder, "fledge-runtime-0.18.1-aarch64-linux-optin.tar.gz"))
     end
   end
 

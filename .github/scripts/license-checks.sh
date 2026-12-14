@@ -7,11 +7,11 @@
 # archive agrees with the build's; that the audit still fails when a
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
-# platform's default runtime, and its copyleft runtime (ADR 111) too when
+# platform's default runtime, and its opt-in runtime (ADR 111) too when
 # RUNTIMES holds one, as a glibc Linux platform's artifact does
 # (RuntimeBuilder.released).
 # It unpacks each runtime into RUNNER_TEMP/audit-PLATFORM, or
-# RUNNER_TEMP/audit-PLATFORM-copyleft, and reads compiled files with the
+# RUNNER_TEMP/audit-PLATFORM-optin, and reads compiled files with the
 # LLVM tools FLEDGE_LLVM names.
 #
 #   license-checks.sh PLATFORM RUNTIMES
@@ -21,14 +21,14 @@ runtimes=${2:?usage: license-checks.sh PLATFORM RUNTIMES}
 
 # check NAME: the checks of the runtime whose assets are named
 # fledge-runtime-VERSION-NAME, NAME being the platform's, or with
-# -copyleft after it, its copyleft runtime's.
+# -optin after it, its opt-in runtime's.
 check() {
   name=$1
   work="$RUNNER_TEMP/audit-$name"
-  # The copyleft runtime holds Outfit's opt-in ruby, which the audit takes
+  # The opt-in runtime holds Outfit's opt-in ruby, which the audit takes
   # as Outfit's only when told which runtime the tree is.
   case "$name" in
-    *-copyleft) set -- --copyleft ;;
+    *-optin) set -- --opt-in ;;
     *) set -- ;;
   esac
   rm -rf "$work" "$work-bundle"
@@ -69,6 +69,6 @@ check() {
 }
 
 check "$platform"
-for archive in "$runtimes"/fledge-runtime-*-"$platform"-copyleft.tar.gz; do
-  if [ -e "$archive" ]; then check "$platform-copyleft"; fi
+for archive in "$runtimes"/fledge-runtime-*-"$platform"-optin.tar.gz; do
+  if [ -e "$archive" ]; then check "$platform-optin"; fi
 done

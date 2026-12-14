@@ -491,10 +491,10 @@ class ParityTest < Minitest::Test
 
   # A platform takes the opt-in one of Outfit's rubies for its copyleft
   # runtime, and the check compares the app with that ruby.
-  def test_the_reference_of_a_copyleft_runtime_is_outfits_opt_in_ruby
+  def test_the_reference_of_a_opt_in_runtime_is_outfits_opt_in_ruby
     platform = Fledge::Platform.find("x86_64-linux")
-    pins = [false, true].map do |copyleft|
-      Parity.new(platform:, copyleft:, work: "/tmp/work", runtimes: "/tmp/runtimes", out: StringIO.new)
+    pins = [false, true].map do |opt_in|
+      Parity.new(platform:, opt_in:, work: "/tmp/work", runtimes: "/tmp/runtimes", out: StringIO.new)
         .instance_variable_get(:@builder).outfit_pin.fetch("url")
     end
 
@@ -502,14 +502,14 @@ class ParityTest < Minitest::Test
     assert_match(/\.x86_64_linux_optin\.tar\.gz\z/, pins.last)
   end
 
-  # The fixtures ask for no copyleft runtime, so a check of apps built on
+  # The fixtures ask for no opt-in runtime, so a check of apps built on
   # one makes each project ask, after what its fledge.kdl says already.
-  def test_a_copyleft_check_makes_a_project_ask_for_the_copyleft_runtime
+  def test_an_opt_in_check_makes_a_project_ask_for_the_opt_in_runtime
     platform = Fledge::Platform.find("x86_64-linux")
     Dir.mktmpdir do |dir|
       FileUtils.cp_r(Parity::BUNDLED_WITH_APP, File.join(dir, "with"))
       FileUtils.mkdir_p(File.join(dir, "without"))
-      copyleft = Parity.new(platform:, copyleft: true, work: dir, out: StringIO.new)
+      copyleft = Parity.new(platform:, opt_in: true, work: dir, out: StringIO.new)
       %w[with without].each { |folder| copyleft.opt_in(File.join(dir, folder)) }
 
       assert_equal [true, true], %w[with without].map { |folder| Fledge::Config.load(File.join(dir, folder)).opt_in_runtime?(platform) }
@@ -519,12 +519,12 @@ class ParityTest < Minitest::Test
 
   # An app takes its name from its folder when its fledge.kdl names none, and
   # the check finds the built app by that name.
-  def test_a_copyleft_check_builds_a_copy_of_a_fixture_in_a_folder_of_the_same_name
+  def test_an_opt_in_check_builds_a_copy_of_a_fixture_in_a_folder_of_the_same_name
     platform = Fledge::Platform.find("x86_64-linux")
     Dir.mktmpdir do |dir|
-      copy = Parity.new(platform:, copyleft: true, work: dir, out: StringIO.new).project_for(Parity::PROBE)
+      copy = Parity.new(platform:, opt_in: true, work: dir, out: StringIO.new).project_for(Parity::PROBE)
 
-      assert_equal File.join(dir, "copyleft", "parity"), copy
+      assert_equal File.join(dir, "optin", "parity"), copy
       assert_equal "Parity", Fledge::App.at(copy).name
       assert Fledge::Config.load(copy).opt_in_runtime?(platform)
       refute Fledge::Config.load(Parity::PROBE).opt_in_runtime?(platform)
@@ -545,12 +545,12 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # rake parity[PLATFORM,copyleft] passes both to the task, which refuses
+  # rake parity[PLATFORM,KIND] passes both to the task, which refuses
   # a word that names no kind of runtime before it builds anything.
   def test_the_rake_task_passes_the_kind_of_runtime_to_the_check
-    out, status = Open3.capture2e("bundle", "exec", "rake", "parity[x86_64-linux,optin]", chdir: File.expand_path("..", __dir__))
+    out, status = Open3.capture2e("bundle", "exec", "rake", "parity[x86_64-linux,copyleft]", chdir: File.expand_path("..", __dir__))
 
     refute_predicate status, :success?
-    assert_includes out, "optin is not a kind of runtime"
+    assert_includes out, "copyleft is not a kind of runtime"
   end
 end

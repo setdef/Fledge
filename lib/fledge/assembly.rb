@@ -97,10 +97,15 @@ module Fledge
     # 405): lines of <tt>key = value</tt>.
     CONFIG = "fledge.cfg"
 
-    # The comment in CONFIG of an app built on its platform's copyleft
+    # The comment in CONFIG of an app built on its platform's opt-in
     # runtime (ADR 111), which <tt>fledge build --from</tt> reads
     # (Fledge::BuiltApp), so that an app built from it keeps that runtime.
-    COPYLEFT = "# Built on its platform's copyleft runtime."
+    OPT_IN = "# Built on its platform's opt-in runtime."
+
+    # The comment that an earlier Fledge wrote for OPT_IN, when it called
+    # the opt-in runtime the copyleft runtime. <tt>fledge build --from</tt>
+    # reads it as OPT_IN, so that an app built then counts as opted in.
+    EARLIER_OPT_IN = "# Built on its platform's copyleft runtime."
 
     # Creates the assembly.
     #
@@ -245,7 +250,7 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, copyleft: @app.config.opt_in_runtime?(@platform))
+        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, opt_in: @app.config.opt_in_runtime?(@platform))
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
@@ -282,8 +287,8 @@ module Fledge
     # a version, its second line, a comment too, says the app needs that
     # glibc or a newer one: the launcher refuses a key it does not know,
     # and skips a comment, so an app's runtime need not know the line.
-    # Given +copyleft+, a comment after those, COPYLEFT, says the app was
-    # built on its platform's copyleft runtime.
+    # Given +opt_in+, a comment after those, OPT_IN, says the app was
+    # built on its platform's opt-in runtime.
     # Raises
     # Fledge::Error for a program or Gemfile whose name the file cannot
     # hold.
@@ -321,10 +326,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil,
-      copyleft: false
+      opt_in: false
     )
       by = built ? "#{writer} #{built}" : writer
-      notes = [("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (COPYLEFT if copyleft)]
+      notes = [("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in)]
       needs = notes.compact.map { |note| "#{note}\n" }.join
       programs = app.programs
       shared = library_config(system_libraries, system_typelibs, visual_c_runtime)

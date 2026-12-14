@@ -120,8 +120,8 @@ module Fledge
       @bundle = bundle
       @platform = platform
       check(config[HEADER, 1], config[HEADER, 2])
-      @copyleft = config.lines(chomp: true).include?(Assembly::COPYLEFT)
-      @runtimes = runtimes.with(copyleft: @copyleft)
+      @opt_in = config.lines(chomp: true).intersect?([Assembly::OPT_IN, Assembly::EARLIER_OPT_IN])
+      @runtimes = runtimes.with(opt_in: @opt_in)
       @gemfile = config[/^gemfile = (.+)$/, 1]
       @bundler = config[/^bundler = (.+)$/, 1]
       @system_libraries = config[/^system_libraries = (.+)$/, 1].to_s.split
@@ -272,7 +272,7 @@ module Fledge
 "system-libraries" => (libraries unless libraries.empty?),
 "carried-libraries" => (carried unless carried.empty?),
 "visual-c-runtime" => config.windows&.visual_c_runtime,
-"accept-additional-license-obligations" => config.opt_in_runtime?(@platform) && !@copyleft,
+"accept-additional-license-obligations" => config.opt_in_runtime?(@platform) && !@opt_in,
 "ios" => config.ios,
 "android" => config.android,
 }.find { |_, value| value }&.first
@@ -351,7 +351,7 @@ module Fledge
       if archive.nil? && @platform.windows?
         raise Error, "--from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
           "which #{@given} has not, or else from Fledge #{VERSION}'s runtime for #{@platform}, which this computer has not: " \
-          "put #{Runtimes.file_name(@platform, copyleft: @copyleft)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
+          "put #{Runtimes.file_name(@platform, opt_in: @opt_in)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
       end
 
       only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]
@@ -369,7 +369,7 @@ module Fledge
     # has an opt-in runtime, is refused with the nodes that change the
     # runtime (#adopt).
     private def same_runtime(config, root)
-      return unless @copyleft && !config.opt_in_runtime?(@platform)
+      return unless @opt_in && !config.opt_in_runtime?(@platform)
 
       raise Error, "--from #{@given} was built on #{@platform}'s opt-in runtime, which #{File.join(root, Config::FILE)} doesn't choose: " \
         "write #{Config::AdditionalLicenseObligations::EXAMPLE} there, or build this project with fledge build."

@@ -118,7 +118,7 @@ class LicensingPage
   class Library < Data.define(:name, :license, :held, :source); end
 
   # The two runtimes a platform with an LGPL library has.
-  RUNTIMES = %w[default copyleft].freeze
+  RUNTIMES = %w[default opt-in].freeze
 
   # Whether the page names the files +component+ owns on +platform+: an
   # LGPL library's, whose obligations name them, and Fledge's own, on
@@ -265,7 +265,7 @@ class LicensingPage
 
       Each app carries the same facts in `notices/NOTICES.txt` (each component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). On a desktop, the ruby is Outfit's, and Outfit's own `notices/outfit/NOTICES.txt` and `notices/outfit/sbom.spdx.json` say the same of it, so Fledge's two list what Fledge adds to it. Each [release](#{RELEASES}) publishes Fledge's two for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
 
-      Each platform's section lists its default runtime's components. A project chooses a platform's [copyleft runtime](fledge-kdl.md#accept-additional-license-obligations) with `accept-additional-license-obligations #true`; that page's table lists the copyleft components each copyleft runtime contains, and a copyleft runtime's files in the release have `-copyleft` after the platform's name.
+      Each platform's section lists its default runtime's components. A project chooses a platform's [opt-in runtime](fledge-kdl.md#accept-additional-license-obligations) with `accept-additional-license-obligations #true`; that page's table lists the components each opt-in runtime contains that ask more than a notice, and an opt-in runtime's files in the release have `-optin` after the platform's name.
     HEADER
   end
 
@@ -367,7 +367,7 @@ class LicensingPage
 
   private def obligation(platform, summary)
     runtimes = libraries(platform, summary)
-    bundles = RUNTIMES.map { |runtime| "`#{LicenseAudit::Notices.source_bundle(NAMED, platform, copyleft: runtime == 'copyleft')}` for the #{runtime} runtime" }
+    bundles = RUNTIMES.map { |runtime| "`#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in: runtime == 'opt-in')}` for the #{runtime} runtime" }
     "keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. " \
       "#{contents(runtimes)} The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, " \
       "and Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as #{bundles.join(' and ')}."
@@ -377,9 +377,9 @@ class LicensingPage
   # sentence.
   private def contents(runtimes)
     listed = runtimes.transform_values { |libraries| libraries.empty? ? "none" : libraries.map { |library| "#{library.name} (#{library.held})" }.join(" and ") }
-    return "Both of its runtimes contain #{listed['default']}." if listed["default"] == listed["copyleft"]
+    return "Both of its runtimes contain #{listed['default']}." if listed["default"] == listed["opt-in"]
 
-    "The default runtime contains #{listed['default']}; the copyleft runtime contains #{listed['copyleft']}."
+    "The default runtime contains #{listed['default']}; the opt-in runtime contains #{listed['opt-in']}."
   end
 
   # The LGPL libraries of each of +platform+'s runtimes, by runtime: what
@@ -393,7 +393,7 @@ class LicensingPage
         held: row.files.empty? ? "linked into AppImage's runtime" : row.files.map { |file| "`#{file}`" }.join(", "))
     end
     outfit = outfit_libraries(platform)
-    { "default" => found + outfit.fetch("default"), "copyleft" => found + outfit.fetch("optin") }
+    { "default" => found + outfit.fetch("default"), "opt-in" => found + outfit.fetch("optin") }
   end
 
   # The libraries of each of Outfit's rubies for +platform+, by ruby, as
@@ -412,7 +412,7 @@ class LicensingPage
     <<~LGPL
       ## Libraries under the LGPL
 
-      Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and a copyleft runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
+      Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and an opt-in runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
 
       | Platform | Runtime | Library | License | Where the app holds it | Source in the app |
       |---|---|---|---|---|---|
@@ -433,7 +433,7 @@ class LicensingPage
       libfuse is linked into AppImage's runtime (MIT), a program of its own that is not your app and not Fledge's launcher; the app inside the AppImage is started by it, and links nothing of libfuse. The LGPL's terms for a work linked with the library apply to that runtime, and Fledge meets the ones that ask for source:
 
       - A prominent notice that the library is used and is covered by the LGPL, and a copy of the license (LGPL-2.1, section 6). Fledge's `notices/NOTICES.txt`, which the AppImage holds, does this, and so does the runtime's own `--appimage-help`.
-      - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every Linux app, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit Fledge built it from, with its build scripts and its patch to libfuse, and how Fledge built it) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` beside each Linux platform's default runtime, and in `fledge-runtime-VERSION-PLATFORM-copyleft-lgpl-sources.tar.gz` beside its copyleft runtime.
+      - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every Linux app, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit Fledge built it from, with its build scripts and its patch to libfuse, and how Fledge built it) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` beside each Linux platform's default runtime, and in `fledge-runtime-VERSION-PLATFORM-optin-lgpl-sources.tar.gz` beside its opt-in runtime.
       - Terms that permit modification of the runtime for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph) concern the runtime, which is MIT and permits both; your app's own terms need say nothing of it.
     LGPL
   end

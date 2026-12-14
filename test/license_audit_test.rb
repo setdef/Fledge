@@ -282,7 +282,7 @@ class LicenseAuditTest < Minitest::Test
 
   # A gem's .gem in the cache ships too, and can hold files Ruby did not
   # install into the gem's folder.
-  def test_copyleft_text_inside_a_cached_gem_fails_unless_reviewed
+  def test_opt_in_text_inside_a_cached_gem_fails_unless_reviewed
     write_cached_gem("csv", "3.3.5", "lib/csv.rb" => "class CSV; end\n", "lib/borrowed.rb" => "# GNU General Public License\n")
 
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/cache/csv-3.3.5.gem!lib/borrowed.rb"]
@@ -319,7 +319,7 @@ class LicenseAuditTest < Minitest::Test
     assert(audit.violations.any? { |violation| violation.message.include?("gem-mystery-1.0.0 is NOASSERTION") })
   end
 
-  def test_text_that_names_a_copyleft_license_must_have_been_reviewed
+  def test_text_that_names_a_opt_in_license_must_have_been_reviewed
     write("lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/borrowed.rb", "# Licensed under the GNU General Public License, version 3.\n")
 
     assert_includes rules(audit), ["copyleft-text", "lib/ruby/gems/4.1.0+5/gems/csv-3.3.5/lib/borrowed.rb"]
@@ -551,21 +551,21 @@ class LicenseAuditTest < Minitest::Test
   # A sources.yml in +directory+ that pins AppImage's runtime and libfuse
   # to small files already in its download cache, and the SourceBundle for
   # x86_64-linux that reads it.
-  # A copyleft runtime's source bundle (ADR 111) is named for that
+  # An opt-in runtime's source bundle (ADR 111) is named for that
   # runtime, beside the default runtime's.
-  def test_a_copyleft_runtimes_source_bundle_is_named_for_it
+  def test_a_opt_in_runtimes_source_bundle_is_named_for_it
     Dir.mktmpdir do |directory|
-      path = linux_bundle(directory, copyleft: true).write(directory, version: "0.0.0")
+      path = linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0")
 
-      assert_equal "fledge-runtime-0.0.0-x86_64-linux-copyleft-lgpl-sources.tar.gz", File.basename(path)
+      assert_equal "fledge-runtime-0.0.0-x86_64-linux-optin-lgpl-sources.tar.gz", File.basename(path)
       unpacked = Fledge::Archive.unpack(path, into: File.join(directory, "unpacked"))
-      assert_equal ["fledge-runtime-x86_64-linux-copyleft-lgpl-sources"], Dir.children(unpacked)
-      readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-copyleft-lgpl-sources", "README.txt"))
-      assert_includes readme, "Fledge's\nx86_64-linux copyleft runtime ships"
+      assert_equal ["fledge-runtime-x86_64-linux-optin-lgpl-sources"], Dir.children(unpacked)
+      readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-optin-lgpl-sources", "README.txt"))
+      assert_includes readme, "Fledge's\nx86_64-linux opt-in runtime ships"
     end
   end
 
-  def linux_bundle(directory, copyleft: false)
+  def linux_bundle(directory, opt_in: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -583,7 +583,7 @@ class LicenseAuditTest < Minitest::Test
       "appimage-zlib" => { "version" => "9.9", "url" => "https://example.com/zlib-9.9.tar.gz", "sha256" => "2" * 64 },
       "alpine-packages" => %w[gcc musl-dev zstd-static mimalloc2-dev meson samurai].to_h { |name| [name, "1.0-r0"] },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, copyleft:)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, opt_in:)
   end
 
   # The app carries the source of each component whose license asks for

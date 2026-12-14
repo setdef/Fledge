@@ -239,7 +239,7 @@ class BuildFromTest < Minitest::Test
   def test_a_project_must_choose_the_runtime_the_old_app_was_built_on
     from = built_player
     config = File.join(from, "fledge.cfg")
-    File.write(config, File.read(config).sub("\n", "\n# Built on its platform's copyleft runtime.\n"))
+    File.write(config, File.read(config).sub("\n", "\n# Built on its platform's opt-in runtime.\n"))
     game
 
     out, err, status = build("--from", from, "game")
@@ -264,7 +264,7 @@ class BuildFromTest < Minitest::Test
   def test_a_project_that_opts_in_is_built_from_an_app_on_the_opt_in_runtime
     from = built_player
     config = File.join(from, "fledge.cfg")
-    File.write(config, File.read(config).sub("\n", "\n# Built on its platform's copyleft runtime.\n"))
+    File.write(config, File.read(config).sub("\n", "\n# Built on its platform's opt-in runtime.\n"))
     FileUtils.mkdir_p(File.join(from, "notices"))
     File.write(File.join(from, "notices", "sbom.spdx.json"), FakeRuntime.sbom("libxcrypt, which backs" => "LGPL-2.1-or-later").content)
     game("accept-additional-license-obligations #true\n")
@@ -275,7 +275,7 @@ class BuildFromTest < Minitest::Test
     assert_equal "Building on x86_64-linux's opt-in runtime, with libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder\n", err
     built = File.join(@dir, "dist", "Game-x86_64-linux")
     assert_path_exists File.join(built, "notices", "sbom.spdx.json")
-    assert_includes File.readlines(File.join(built, "fledge.cfg"), chomp: true), "# Built on its platform's copyleft runtime."
+    assert_includes File.readlines(File.join(built, "fledge.cfg"), chomp: true), "# Built on its platform's opt-in runtime."
   end
 
   # The bill of materials of the runtime a new app keeps is the old
@@ -297,22 +297,22 @@ class BuildFromTest < Minitest::Test
     assert_equal ["libfuse (LGPL-2.1-only)", "libxcrypt (LGPL-2.1-or-later)"], read.call.copyleft.map(&:to_s), "with Outfit's bill, which the app's refers to"
   end
 
-  # A Windows app built on the copyleft runtime takes its launchers from
+  # A Windows app built on the opt-in runtime takes its launchers from
   # that runtime, and from no other.
-  def test_an_app_built_on_the_copyleft_runtime_takes_its_launchers_from_it
+  def test_an_app_built_on_the_opt_in_runtime_takes_its_launchers_from_it
     windows = Fledge::Platform.find("x64-mingw-ucrt")
     from = File.join(@dir, "Player-x64-mingw-ucrt")
     FileUtils.mkdir_p(File.join(from, "app"))
     File.write(File.join(from, "Player.exe"), "MZ")
     File.write(File.join(from, "fledge.cfg"), "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n" \
-      "# Built on its platform's copyleft runtime.\nentry = main.rb\n")
+      "# Built on its platform's opt-in runtime.\nentry = main.rb\n")
     app = Fledge::App.at(game)
     cache = File.join(@dir, "cache")
     built = Fledge::BuiltApp.at(from, platform: windows, runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => cache }))
 
     built.adopt(app.with(config: app.config.with(accept_additional_license_obligations: true)))
     error = assert_raises(Fledge::Error) { built.unpack(app_names: ["Game"], work: File.join(@dir, "work")) }
-    assert_includes error.message, "put #{Fledge::Runtimes.file_name(windows, copyleft: true)} in FLEDGE_RUNTIME_DIR"
+    assert_includes error.message, "put #{Fledge::Runtimes.file_name(windows, opt_in: true)} in FLEDGE_RUNTIME_DIR"
   end
 
   # An app whose own project is a gem (Gemfile's gemspec) has no project

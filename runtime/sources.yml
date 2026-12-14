@@ -9,7 +9,7 @@
 # Every desktop platform's, and each phone's, ruby is Outfit's (ADR 110),
 # from the release in the outfit pin below, which the
 # runtime takes whole, Outfit's default ruby in the default runtime and,
-# on Linux and Windows, its opt-in ruby in the copyleft runtime
+# on Linux and Windows, its opt-in ruby in the opt-in runtime
 # (RuntimeBuilder::OutfitArchive). Outfit's macOS ruby declares macOS 26.0
 # in its files, Fledge::Platform::MACOS_MINIMUM, which the build sets for
 # the launcher and bin/ruby. Its Ruby is the revision of Ruby's master that
@@ -25,7 +25,7 @@ ruby:
 
 # Outfit's rubies (ADR 110), from one release of outfit-rb/builds-dev,
 # for each platform: default, the ruby
-# a default runtime takes, and optin, the one a copyleft runtime takes
+# a default runtime takes, and optin, the one an opt-in runtime takes
 # (ADR 111). Each pin is a ruby's archive, and the notices and SBOM that
 # Outfit's license audit wrote for it, which the archive contains too
 # and the release publishes beside it; the SHA-256s are those the release's

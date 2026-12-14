@@ -37,7 +37,7 @@ class LicenseAudit
     end
 
     def to_h
-      name = LicenseAudit.runtime_name(@report.platform, copyleft: @report.copyleft)
+      name = LicenseAudit.runtime_name(@report.platform, opt_in: @report.opt_in)
       present = @report.present
       {
         "spdxVersion" => "SPDX-2.3",

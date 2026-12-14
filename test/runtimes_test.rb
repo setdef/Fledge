@@ -15,31 +15,31 @@ class RuntimesTest < Minitest::Test
       Fledge::Runtimes.file_name(Fledge::Platform.find("arm64-darwin"), version: "1.2.3")
   end
 
-  # ADR 111: a platform's copyleft runtime is published beside its
+  # ADR 111: a platform's opt-in runtime is published beside its
   # default runtime, under a name of its own.
-  def test_a_copyleft_runtime_is_named_for_its_platform_and_marked_copyleft
-    assert_equal "fledge-runtime-#{Fledge::VERSION}-x86_64-linux-copyleft.tar.gz", Fledge::Runtimes.file_name(LINUX, copyleft: true)
-    assert_equal "fledge-runtime-1.2.3-x64-mingw-ucrt-copyleft.tar.gz",
-      Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), version: "1.2.3", copyleft: true)
+  def test_a_opt_in_runtime_is_named_for_its_platform_and_marked_opt_in
+    assert_equal "fledge-runtime-#{Fledge::VERSION}-x86_64-linux-optin.tar.gz", Fledge::Runtimes.file_name(LINUX, opt_in: true)
+    assert_equal "fledge-runtime-1.2.3-x64-mingw-ucrt-optin.tar.gz",
+      Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), version: "1.2.3", opt_in: true)
   end
 
-  # A finder asked for copyleft runtimes takes each platform's copyleft
+  # A finder asked for opt-in runtimes takes each platform's copyleft
   # runtime, checked as any other, and never the default one beside it.
-  def test_a_finder_for_copyleft_runtimes_takes_only_the_copyleft_runtime
+  def test_a_finder_for_opt_in_runtimes_takes_only_the_opt_in_runtime
     Dir.mktmpdir do |dir|
       default = FakeRuntime.write(dir, LINUX)
-      copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, copyleft: true))
+      copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, opt_in: true))
       FileUtils.cp(default, copyleft)
       File.binwrite(copyleft, "#{File.binread(copyleft)}copyleft")
       sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(copyleft) => File.binread(copyleft))
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, copyleft: true)
+      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true)
 
       assert_equal copyleft, runtimes.archive(LINUX)
       assert_equal copyleft, runtimes.at_hand(LINUX)
       File.delete(copyleft)
-      error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, copyleft: true).archive(LINUX) }
+      error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true).archive(LINUX) }
       assert_equal "FLEDGE_RUNTIME_DIR is #{dir}, which has no #{File.basename(copyleft)}", error.message
-      assert_nil Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, copyleft: true).at_hand(LINUX)
+      assert_nil Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true).at_hand(LINUX)
     end
   end
 
@@ -48,26 +48,26 @@ class RuntimesTest < Minitest::Test
   def test_a_finder_made_from_another_takes_the_runtimes_it_is_told_to
     Dir.mktmpdir do |dir|
       default = FakeRuntime.write(dir, LINUX)
-      copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, copyleft: true))
+      copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, opt_in: true))
       File.binwrite(copyleft, "#{File.binread(default)}copyleft")
       sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(copyleft) => File.binread(copyleft))
       runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:)
 
-      assert_equal [copyleft, default], [runtimes.with(copyleft: true).at_hand(LINUX), runtimes.with(copyleft: true).with(copyleft: false).at_hand(LINUX)]
+      assert_equal [copyleft, default], [runtimes.with(opt_in: true).at_hand(LINUX), runtimes.with(opt_in: true).with(opt_in: false).at_hand(LINUX)]
     end
   end
 
-  # A release with no copyleft runtime for a platform builds nothing for
+  # A release with no opt-in runtime for a platform builds nothing for
   # a project that asks for one: the default runtime differs from it.
-  def test_a_platform_the_release_has_no_copyleft_runtime_for_fails_without_a_download
+  def test_a_platform_the_release_has_no_opt_in_runtime_for_fails_without_a_download
     server = LoopbackServer.new
     Dir.mktmpdir do |home|
       default = Fledge::Runtimes.file_name(LINUX)
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), copyleft: true,
+      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), opt_in: true,
         sums: write_sums(home, default => "the default runtime"))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
-      assert_equal "The v#{Fledge::VERSION} release's SHA256SUMS lists no #{Fledge::Runtimes.file_name(LINUX, copyleft: true)}, " \
+      assert_equal "The v#{Fledge::VERSION} release's SHA256SUMS lists no #{Fledge::Runtimes.file_name(LINUX, opt_in: true)}, " \
         "so Fledge #{Fledge::VERSION} has no opt-in runtime for x86_64-linux to download, and builds on no other " \
         "runtime in its place. To build on its default runtime, take accept-additional-license-obligations out of fledge.kdl.", error.message
       assert_empty server.requests

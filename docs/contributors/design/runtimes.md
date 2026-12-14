@@ -10,7 +10,7 @@ A runtime is the part of an app Fledge doesn't build per app: a relocatable CRub
 2. **The cache,** `XDG_CACHE_HOME/fledge/runtimes` or `~/.cache/fledge/runtimes`, when its copy's SHA-256 matches. One that doesn't is downloaded again.
 3. **A download,** from `FLEDGE_RUNTIME_MIRROR/vVERSION` when set, or else from the release, where VERSION is the one the name carries, into the cache, through `Download.save`: locked against a second process downloading the same file, retried on transient failures, given up when it stalls, and kept only once its SHA-256 matches.
 
-A platform's copyleft runtime (ADR 111) is `fledge-runtime-VERSION-PLATFORM-copyleft.tar.gz`, found the same way by a `Runtimes` made with `copyleft: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
+A platform's opt-in runtime (ADR 111) is `fledge-runtime-VERSION-PLATFORM-optin.tar.gz`, found the same way by a `Runtimes` made with `opt_in: true`, which never takes the default runtime in its place: the two hold different components, and an app's Ruby would behave otherwise than its developer chose.
 
 A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_hand` is the no-network form, for `--from`, which must not download.
 
@@ -32,7 +32,7 @@ A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_
 
 `runtime/sources.yml` pins every input by version and SHA-256, and lists the release of Outfit's ruby that each platform takes.
 
-Every platform takes Outfit's ruby (ADR 110), from the release that `sources.yml`'s `outfit` pin lists, which the pin watch moves to each newer release ([Project tools](project-tools.md#a-pin-that-takes-a-releases-files-whole)): Outfit's default ruby for its default runtime, and its opt-in ruby for its copyleft runtime (ADR 111). `RuntimeBuilder::OutfitArchive` unpacks it whole, on Windows into the runtime's `ruby/`, moves Outfit's notices and SBOM to `notices/outfit/`, and adds the RubyGems defaults. Each system's recipe then adds what else only Fledge uses: the launcher, compiled with the name of the ruby's shared libruby or DLL ([The launcher](launcher.md)), and a `bin/ruby` (on Windows, `ruby.exe` and `rubyw.exe`) of Fledge's in place of Outfit's, linked against that library. `OutfitLinux` adds AppImage's runtime, `OutfitDarwin` signs the two programs ad hoc, as every macOS runtime's are, and `Windows` adds rcedit, NSIS, and `llvm-readobj`. No recipe strips, prunes, or relocates any other file of Outfit's, since the license audit leaves Outfit's files to Outfit's only while they are as Outfit's SBOM lists them ([License audit](license-audit.md#outfits-ruby)). Each phone's runtime takes Outfit's ruby the same way, its AAR or XCFramework and files as released, and adds Fledge's own library, an AAR with the ruby program built with the NDK on Android and an XCFramework built with Xcode on iOS ([Phone runtimes](phone-runtimes.md)). The parity check compares an app with Outfit's ruby as it comes, `bin/ruby` included ([Parity](parity.md)).
+Every platform takes Outfit's ruby (ADR 110), from the release that `sources.yml`'s `outfit` pin lists, which the pin watch moves to each newer release ([Project tools](project-tools.md#a-pin-that-takes-a-releases-files-whole)): Outfit's default ruby for its default runtime, and its opt-in ruby for its opt-in runtime (ADR 111). `RuntimeBuilder::OutfitArchive` unpacks it whole, on Windows into the runtime's `ruby/`, moves Outfit's notices and SBOM to `notices/outfit/`, and adds the RubyGems defaults. Each system's recipe then adds what else only Fledge uses: the launcher, compiled with the name of the ruby's shared libruby or DLL ([The launcher](launcher.md)), and a `bin/ruby` (on Windows, `ruby.exe` and `rubyw.exe`) of Fledge's in place of Outfit's, linked against that library. `OutfitLinux` adds AppImage's runtime, `OutfitDarwin` signs the two programs ad hoc, as every macOS runtime's are, and `Windows` adds rcedit, NSIS, and `llvm-readobj`. No recipe strips, prunes, or relocates any other file of Outfit's, since the license audit leaves Outfit's files to Outfit's only while they are as Outfit's SBOM lists them ([License audit](license-audit.md#outfits-ruby)). Each phone's runtime takes Outfit's ruby the same way, its AAR or XCFramework and files as released, and adds Fledge's own library, an AAR with the ruby program built with the NDK on Android and an XCFramework built with Xcode on iOS ([Phone runtimes](phone-runtimes.md)). The parity check compares an app with Outfit's ruby as it comes, `bin/ruby` included ([Parity](parity.md)).
 
 An object the recipes share unpacks the ruby, since they share nothing else: a Unix recipe compiles with the system's compiler and asks the ruby it unpacked for its library's name, and the Windows one cross-compiles with llvm-mingw and runs no file of the ruby. A Windows recipe that inherited from `RuntimeBuilder::Outfit` would inherit methods it can't use.
 
@@ -40,9 +40,9 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 
-A `RuntimeBuilder` made with `copyleft: true` builds a Linux or Windows platform's copyleft runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-copyleft` after the platform's name, and its notices send a recipient to its own source bundle.
+A `RuntimeBuilder` made with `opt_in: true` builds a Linux or Windows platform's opt-in runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-optin` after the platform's name, and its notices send a recipient to its own source bundle.
 
-CI builds the copyleft runtime of each glibc Linux and Windows platform right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). Each of those legs runs the parity check on both runtimes ([Parity](parity.md)).
+CI builds the opt-in runtime of each glibc Linux and Windows platform right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). Each of those legs runs the parity check on both runtimes ([Parity](parity.md)).
 
 ## Where AppImage's runtime comes from
 
@@ -52,7 +52,7 @@ It links musl statically, so it builds in Alpine. The glibc image has no musl, s
 
 ### Reusing the program
 
-Installing Alpine's packages takes minutes and linking the program takes seconds, so the script decides on the computer, before it starts any container, whether the program has to be built. `ruby tasks/runtime_builder.rb appimage-runtime-check` reads the record beside the program (`tmp/appimage-runtime/runtime-ARCHITECTURE.key.json`) through `RuntimeBuilder::Key`, as a runtime's build reads its own, and exits 0, saying the program is reused, or exits 1, saying which inputs changed. The script starts Alpine only after an exit of 1, so the copyleft runtime's build, which follows the default one's, doesn't start an Alpine container.
+Installing Alpine's packages takes minutes and linking the program takes seconds, so the script decides on the computer, before it starts any container, whether the program has to be built. `ruby tasks/runtime_builder.rb appimage-runtime-check` reads the record beside the program (`tmp/appimage-runtime/runtime-ARCHITECTURE.key.json`) through `RuntimeBuilder::Key`, as a runtime's build reads its own, and exits 0, saying the program is reused, or exits 1, saying which inputs changed. The script starts Alpine only after an exit of 1, so the opt-in runtime's build, which follows the default one's, doesn't start an Alpine container.
 
 The record holds a digest for each input, and the program's SHA-256:
 
@@ -93,7 +93,7 @@ A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's 
 | Task | What it does |
 | - | - |
 | `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
-| `rake runtime[PLATFORM,copyleft]` | builds PLATFORM's copyleft runtime into `tmp/runtime`, for a Linux or Windows platform |
+| `rake runtime[PLATFORM,optin]` | builds PLATFORM's opt-in runtime into `tmp/runtime`, for a Linux or Windows platform |
 | `rake runtime:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
 
 ## Traps

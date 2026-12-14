@@ -4,8 +4,12 @@
 // What iOS and Android show of the app, and know it by: a name
 // with a space in it, its identifier, and its icon, as Briefcase names
 // the files: icons/app-1024.png for iOS, icons/app-48.png to
-// icons/app-192.png for Android, and the desktop's beside them. The
-// version is the gemspec's.
+// icons/app-192.png for Android, and the desktop's beside them. Its
+// version is the gemspec's, said here too, and its build differs from
+// it, so that the phone checks read each number back from what Xcode
+// and Gradle built and tell the one from the other (tasks/mobile_parity/versions.rb).
 name "Mobile App"
 identifier "com.setdef.fledge.MobileApp"
 icon "icons/app"
+version "1.2.3"
+build "417"

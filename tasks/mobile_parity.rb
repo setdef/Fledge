@@ -190,6 +190,11 @@ class MobileParity
   class Logged < Data.define(:entries, :output)
   end
 
+  # The app of APPS whose path is +path+.
+  def self.app(path)
+    APPS.find { |app| app.path == path } or raise "#{path} is no app of the mobile check"
+  end
+
   # The apps of APPS that run on +phone+, of those whose paths +only+
   # lists, comma-separated, when it is given.
   def self.apps(phone, only: ENV.fetch("APPS", nil))
@@ -555,6 +560,7 @@ class MobileParity
   end
 end
 
+require_relative "mobile_parity/versions"
 require_relative "mobile_parity/https"
 require_relative "mobile_parity/ios"
 require_relative "mobile_parity/android"

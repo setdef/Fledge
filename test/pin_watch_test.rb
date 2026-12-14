@@ -90,14 +90,6 @@ class PinWatchTest < Minitest::Test
     assert_equal [["rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
   end
 
-  # Stryker (for Ruby) is published only as GitHub releases, whose tags
-  # start with a v.
-  def test_stryker_is_watched_by_the_tags_of_its_github_releases
-    stryker = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "stryker" }
-
-    assert_equal [["stryker"], "0.4.6"], [stryker&.pins, stryker&.newer || stryker&.current]
-  end
-
   # Xcode is chosen by version on GitHub's macos-26 runners, so the
   # watch reads the versions GitHub lists as installed on that image, and
   # takes only one for which the image build downloads an iOS Simulator

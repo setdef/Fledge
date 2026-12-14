@@ -153,7 +153,6 @@ class StepInputs
   KINDS = {
     "runtime" => RUNTIME,
     "tests" => TESTS,
-    "mutation" => TESTS,
     "ios-tests" => TESTS,
     "android-tests" => TESTS,
     "android-project" => ANDROID_PROJECT,
@@ -173,7 +172,6 @@ class StepInputs
   STEPS = {
     "runtime" => "runtime-",
     "tests" => "tests-",
-    "mutation" => "mutation-",
     "ios-tests" => "ios-tests",
     "android-tests" => "android-tests",
     "android-project" => "android-project-",

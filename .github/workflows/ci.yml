@@ -15,9 +15,6 @@
 #   Linux, arm64 macOS, and x64 Windows on every push; those of aarch64
 #   Linux and ARM64 Windows, in a releasing run, whose commit Cutter
 #   would release, or one that moves the Ruby Fledge releases with;
-# - the mutation check, on x86_64 Linux, of the files of lib/ that the
-#   push changed and those whose own unit tests changed
-#   (tasks/mutation.rb, once test/mutation_record.yml exists);
 # - an app's build, and its run in the Simulator or an emulator, for an
 #   app whose files changed, and hello in a breaking release's
 #   run, but never an example that locks a third party's gem;
@@ -467,27 +464,6 @@ jobs:
             echo "::error::bundle exec rake changed files; run it locally and commit what it changes"
             exit 1
           fi
-
-      # Stryker (for Ruby) tries each change to the files of lib/ that the
-      # push changed, and those whose own unit tests changed, against the
-      # unit tests, and the files are held to test/mutation_record.yml: no
-      # more changes that no test runs or that every test passes than it
-      # lists, and no fewer (tasks/mutation.rb). Its gem is the pin of
-      # runtime/sources.yml, from the downloads restored above.
-      - name: Try each change to the files of lib/ that the push changed (x86_64-linux)
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.mutation-x86_64-linux == 'true'
-        timeout-minutes: 45
-        env:
-          FILES: ${{ steps.plan.outputs.mutation-files }}
-        run: |
-          read -r -a files <<< "$FILES"
-          bundle exec ruby tasks/mutation.rb "${files[@]}"
-
-      - if: matrix.leg == 'linux-x64' && steps.plan.outputs.mutation-x86_64-linux == 'true'
-        name: Record that the mutation check passed (x86_64-linux)
-        uses: ./.github/actions/passed
-        with:
-          marker: ${{ steps.plan.outputs.mutation-x86_64-linux-marker }}
 
       # This leg's own runtime: on glibc Linux in the pinned manylinux image
       # of the runtime's glibc floor (Fledge::Platform::LINUX_FLOORS), with
@@ -1301,7 +1277,6 @@ jobs:
             tmp/mobile-parity/ios/*.ips
             tmp/mobile-parity/android/logcat-*.txt
             tmp/mobile-parity/android/gradle-*.log
-            tmp/mutation/report.json
           if-no-files-found: ignore
           retention-days: 14
 

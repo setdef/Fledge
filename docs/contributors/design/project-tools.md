@@ -51,69 +51,13 @@ Rejected:
 
 Each integration test file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
 
-## Mutation testing
-
-[Stryker (for Ruby)](https://github.com/setdef/stryker_for_ruby) makes one change to the code in `lib/` at a time, such as `>=` in place of `>`, and runs the unit tests against each change. A change that no test runs is code without coverage, and a change that every test passes is code whose tests prove too little. It is the repository's one tool for both, and it gives one measure: `test/mutation_record.yml` records, for each file, how far the file is from the 100% that CONTRIBUTING.md asks for, and a check stops a change that moves a file away from it.
-
-| File | Role |
-| - | - |
-| `mutation.rb` (`rake mutation`, `rake mutation:record`), `mutation/cli.rb`, `mutation/run.rb` | one run of the check over a set of files: the command line, then Stryker, then the verdict or the record |
-| `mutation/stryker.rb` | downloads the gem that `runtime/sources.yml` pins as `stryker` into the download cache, unpacks it under `tmp/stryker`, and runs it with the Ruby that runs the task, over the unit tests, with a JSON report |
-| `mutation/report.rb`, `mutation/record.rb`, `mutation/check.rb` | read the report; read and write the record; hold the report to the record, per file |
-| `mutation/scope.rb` | which files of `lib/` a run covers |
-| `mutation/comments.rb` | finds a `# Stryker disable` comment with no reason |
-| `.github/workflows/mutation.yml` | the same check over every file of `lib/`, in 12 parts at once, started by hand |
-
-### What a file is held to
-
-The record lists, for each file of `lib/` that isn't at zero, how many changes no test runs (`uncovered`, Stryker's `NoCoverage`) and how many every test passes (`survived`). A file the record lacks has neither. Counts are compared for each file, and a file fails when a count differs in either direction. A file that does worse fails, and so does a file that does better, so the record changes in the push that improves the file and never trails the code. The task (`rake mutation:record`) alone writes the record, from a run, and it never writes a file that is worse than the record lists.
-
-A file that is new is held to zero of both. A change that no test can tell from the code, an equivalent mutant, is switched off beside the code with its reason, in a Stryker comment: `# Stryker disable next-line EqualityOperator: at 100 both branches give 10`. The check fails a comment with no reason, and `test/mutation_comments_test.rb` finds one in `lib/` before a run does. A change whose run ends in an error leaves the tests' verdict unknown, so a file with one has no count, and the check asks for another run.
-
-The unit tests are what runs. A line that only an integration test runs counts as run by no test, and stays in the record until the tool that runs it is passed in: the integration tier builds runtimes and apps and takes seconds to minutes for each test, which Stryker would multiply by every change.
-
-### Which files a run covers
-
-`rake mutation` covers the files of `lib/` that the commits since the base and the working tree change, and the files that a changed unit test is named for. A test is named for a file when its name is `NAME_test.rb` or `NAME_*_test.rb`, where NAME is the file's path under `lib/fledge` with slashes as underscores; when it is the file's name alone (`ios_host_spec_test.rb` for `mobile_project/ios_host_spec.rb`); or when it is the name of a folder the file is in (`bundle_test.rb` for `bundle/selection.rb`). A name is a link between a test and a file that needs no run to find. By it, 25 of 137 files have no test, such as the files of `mobile_project/` that `mobile_build_test.rb` runs, and a change to such a test covers nothing. A change to a file covers it, and so does deleting one, so that the record forgets it.
-
-CI's check on x86_64 Linux covers the same set, from the files changed since the commit the plan compares with ([What a run is compared with](#what-a-run-is-compared-with)), and follows the plan as the other checks do: the plan lists the files (`mutation-files`), skips the check when none changed or when an earlier run for trunk passed it on the same files, and plans none while the repository has no record. A failed check uploads its report (`tmp/mutation/report.json`) with the other logs a failed leg leaves. `mutation.yml` covers every file, which reaches what the naming above misses; each part uploads its report, and `--report` writes the record again from all of them.
-
-`ruby tasks/mutation.rb` takes files named, or `--all`, or `--shard I/N` for part I of N of every file by the size of the files, and `--report FILE` in place of a run, once for each report of an earlier run; with `--record` it writes the record from those reports, which is how a record of all of `lib/` is made from runs in parts. The first record comes only from `--all`, since a record made from part of `lib/` would hold every other file to zero.
-
-`bin/check` does not run the check. Stryker runs every unit test once with no change before it tries any, which took 2 minutes 7 seconds to 2 minutes 34 seconds on an arm64 Mac under load, longer than the whole fast check, and the same wait would come before each change to a file.
-
-### Measured
-
-On an arm64 Mac with a load average of 12 to 20, with the pinned Ruby and the pinned Stryker, two runs at once, on 2026-12-14:
-
-- the dry run of the unit tests (2,081 to 2,179 tests in 189 to 198 files) took 2 minutes 7 seconds to 2 minutes 34 seconds;
-- `lib/fledge/checksum.rb`, with 4 changes, took 169 and 162 seconds, nearly all in the dry run;
-- `lib/fledge/gem_folder.rb`, with 140 changes, of which 127 were killed and 13 survived, took 375 seconds: 150 for the dry run and 225 for the changes, 1.6 seconds for each.
-
-`lib/` has 12,661 changes to try, over 135 files that have any. At 1.6 seconds for a change with two runs at once, all of `lib/` takes 5.6 hours of two processors, or 11 processor hours. The three files that [issue 192](https://github.com/setdef/Fledge/issues/192) measured took 1.2 to 2.2 seconds a change, which is 4 to 8 hours of two processors. Of the last 200 commits of `trunk`, 65 changed a file of `lib/`: the median such commit changed 3 files with 364 changes, the 90th percentile 1,106, and the most 2,473. In batches of five commits, the size of a run of CI that follows several pushes, the median is 4 files with 637 changes, the 90th percentile 1,589, and the most 3,234.
-
-### Traps
-
-- **The dry run is a unit test run, and it must pass.** One failing unit test, or one that fails only in a process that Stryker starts, stops every check with "The dry run failed". `Parity.bundler_gem` was one: it looked for the .gem file of the Bundler that is running, which in Stryker's processes is the one Ruby installs with itself, since they set the bundle up inside the process, and not the Bundler that `Gemfile.lock` locks, which `bundle exec` starts. It reads the lockfile. `test/ruby_warnings_test.rb` runs in Stryker's processes as it is.
-- **Stryker's report lists a file only when the file has a change.** A file the report lacks is at zero, and a file the run doesn't cover stays as the record lists it.
-- **The gem is unpacked, never installed.** `gem install` would put it where every Ruby of the computer finds it, and a Stryker the computer already has could then run in its place.
-
-### Rejected
-
-- **Ruby's `Coverage` beside Stryker.** It counted 90.63% of the lines of `lib/` (6,152 of 6,788) and 80.13% of its branches (1,855 of 2,315) on 2026-12-14, and calls a line covered that a test runs and never checks. Two tools would give two numbers that disagree.
-- **A score for all of `lib/`, with `thresholds.break`.** One number lets a file get worse while another gets better, and moves when code is added. Counts for each file say which file to fix.
-- **A record of each change by line.** Lines move in every edit of a file, so each push that touches a file would change its record. Counts change only when the file's result does.
-- **Leaving `test/parity_test.rb` and `test/ruby_warnings_test.rb` out of the tests that run.** A list of tests left out keeps its members from being fixed, and hides a new fault in them. `parity_test.rb` had a fault, which is fixed, and `ruby_warnings_test.rb` has none.
-- **Running the check in `bin/check`,** for the time above.
-- **Choosing the tests that run by the files changed.** Stryker's dry run runs every test and records which tests reach each change, so each change runs only those, and the dry run is the part a smaller list of tests would not shorten.
-
 ## Planning a run of CI
 
 A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each of five kinds of runner, one matrix. A leg with nothing to do runs on Linux instead of on its own kind of runner, since all it does is hand on the runtimes earlier runs built. GitHub chooses a job's runner before the job's steps run, so the planning is a separate job.
 
 | File | Role |
 | - | - |
-| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; the files of `lib/` the mutation check covers; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
+| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |

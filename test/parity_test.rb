@@ -460,7 +460,7 @@ class ParityTest < Minitest::Test
   # the .gem file Fledge's setup left in a cache of RubyGems' path: the
   # Bundler Fledge's own Gemfile.lock locks, which is the one running
   # these tests under bundle exec, and not the one a process that sets
-  # the bundle up with the Ruby's own Bundler runs, as Stryker's does.
+  # the bundle up with the Ruby's own Bundler runs.
   def test_the_bundler_gem_is_the_one_fledges_gemfile_lock_locks
     path = Parity.bundler_gem
     locked = File.read(File.join(Parity::ROOT, "Gemfile.lock"))[/^BUNDLED WITH\n\s+(\S+)$/, 1]

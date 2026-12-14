@@ -494,13 +494,6 @@ watched:
     github: google/bundletool
     tag: '\A(?<version>\d+\.\d+\.\d+)\z'
     ships: false
-  stryker:
-    pins: [stryker]
-    github: setdef/stryker_for_ruby
-    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    ships: false
-    advisories:
-      none: Nothing of it ships, and OSV has no ecosystem for GitHub releases of a gem.
 
 # Components that are not watched on their own, each with the reason.
 unwatched:

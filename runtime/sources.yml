@@ -590,6 +590,17 @@ mobile:
 rust:
   version: 1.100.1
 
+# Stryker (for Ruby), which tries one change to lib/ at a time and runs
+# the unit tests against it (tasks/mutation.rb). It runs on a
+# contributor's computer and on CI's, and nothing of it ships. It is
+# published only as GitHub releases, each with a gem file and a SHA256SUMS
+# that lists the gem's SHA-256, so Fledge downloads the gem by this pin
+# into its download cache and unpacks it, in place of installing it.
+stryker:
+  version: 0.4.6
+  url: https://github.com/setdef/stryker_for_ruby/releases/download/v0.4.6/stryker_for_ruby-0.4.6.gem
+  sha256: a33d5bb0fe91e8f3dec8672a94811c5a48265ad1abceb798f9cabeaf7a7d263f
+
 # What each runtime ships, under which license, and with which notice,
 # is runtime/licenses.yml's: the license audit derives it from each built
 # runtime and writes its notices/NOTICES.txt and SBOM.

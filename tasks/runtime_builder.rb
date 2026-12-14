@@ -89,19 +89,16 @@ class RuntimeBuilder
     -Wsign-conversion
   ].freeze
 
-  # The systems whose platforms have a copyleft runtime (ADR 111).
-  COPYLEFT_SYSTEMS = %w[linux windows].freeze
-
   attr_reader :platform, :host, :sources, :downloads
 
   # A builder of +platform+'s runtime, or with +copyleft+ of its copyleft
-  # runtime, which only the platforms of COPYLEFT_SYSTEMS have: any
-  # other's raises Fledge::UsageError.
+  # runtime, which only a platform with one (Fledge::Platform#opt_in_runtime?)
+  # has: any other's raises Fledge::UsageError.
   def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
     downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), copyleft: false
   )
-    if copyleft && !(platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os))
-      raise Fledge::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{COPYLEFT_SYSTEMS.join(' and ')} have one"
+    if copyleft && !platform.opt_in_runtime?
+      raise Fledge::UsageError, "#{platform} has no copyleft runtime: only the platforms of #{Fledge::Platform::OPT_IN_SYSTEMS.join(' and ')} have one"
     end
 
     @platform = platform
@@ -125,13 +122,12 @@ class RuntimeBuilder
   end
 
   # A builder of each runtime a release publishes for the platform named
-  # +name+: its default runtime, and on a platform of COPYLEFT_SYSTEMS its
-  # copyleft runtime too, which travels in the same artifact of a CI run,
+  # +name+: its default runtime, and on a platform with one
+  # (Fledge::Platform#opt_in_runtime?) its copyleft runtime too, which travels in the same artifact of a CI run,
   # since one file pins the inputs of both.
   def self.released(name)
     platform = platform(name)
-    copyleft = platform.is_a?(Fledge::Platform) && COPYLEFT_SYSTEMS.include?(platform.os)
-    [new(platform:), *(new(platform:, copyleft: true) if copyleft)]
+    [new(platform:), *(new(platform:, copyleft: true) if platform.opt_in_runtime?)]
   end
 
   # Whether this builder builds its platform's copyleft runtime.

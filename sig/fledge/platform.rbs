@@ -4,6 +4,7 @@ module Fledge
     MACOS_MINIMUM: String
     GLIBC_MINIMUM: String
     LIBSTDCXX_MINIMUM: Hash[String, String]
+    OPT_IN_SYSTEMS: Array[String]
 
     attr_reader name: String
 
@@ -21,6 +22,8 @@ module Fledge
     def windows?: () -> bool
 
     def os: () -> String
+
+    def opt_in_runtime?: () -> bool
 
     def cpu: () -> String
 

@@ -27,6 +27,10 @@ class RuntimeBuilder
         false
       end
 
+      def opt_in_runtime?
+        false
+      end
+
       def to_s
         name
       end

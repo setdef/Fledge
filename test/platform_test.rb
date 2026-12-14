@@ -8,6 +8,13 @@ class PlatformTest < Minitest::Test
     assert_predicate Fledge::Platform.names, :frozen?
   end
 
+  # The one list of the systems that have an opt-in runtime (ADR 111): a
+  # platform of any other builds an opted-in project on its default runtime.
+  def test_a_linux_or_windows_platform_has_an_opt_in_runtime_and_a_mac_has_none
+    assert_equal %w[linux windows], Fledge::Platform::OPT_IN_SYSTEMS
+    assert_equal %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt], Fledge::Platform.names.select { |name| Fledge::Platform.find(name).opt_in_runtime? }
+  end
+
   def test_find_returns_a_known_platform
     Fledge::Platform.names.each do |name|
       platform = Fledge::Platform.find(name)

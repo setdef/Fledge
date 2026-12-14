@@ -784,14 +784,16 @@ class MobileExtensionsBuildTest < Minitest::Test
   # Compiles +packages+ for +phone+ against its runtime in +runtimes_dir+.
   # With a block, the runtime is a copy of this test's own, which the block
   # is given the root of to change; without one, it is the copy that every
-  # test of the process shares, which no test may change (#teardown).
+  # test of the process shares, which no test may change (#teardown). This
+  # computer's runtime, whose Ruby runs mkmf, is that shared copy too.
   def compile(runtimes_dir, phone, packages, build_args: {}, dependencies: {})
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes_dir)
     runtimes = Fledge::Runtimes.new(env:)
     root = block_given? ? changeable_runtime(runtimes, phone) { |own| yield own } : shared_runtime(runtimes, phone)
+    host = Fledge::Platform.local
     log = StringIO.new
-    Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host: Fledge::Platform.local, runtimes:,
-      work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:).call(root)
+    Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host:, runtimes:, work: File.join(@dir, "work"), log:,
+      gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:, host_tree: shared_runtime(runtimes, host)).call(root)
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"
   end

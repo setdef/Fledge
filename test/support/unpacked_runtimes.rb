@@ -4,10 +4,10 @@ require "fileutils"
 require "tmpdir"
 require_relative "../../lib/fledge/archive"
 
-# A phone's runtime, unpacked once for every test of a process that only
-# reads it. Unpacking the iOS runtime took longer than most of
-# test/integration/mobile_extensions_build_test.rb's tests do, and each of
-# them did it for itself (issue 435). A test that changes the tree it
+# A phone's runtime, or this computer's, unpacked once for every test of a
+# process that only reads it. Unpacking the iOS runtime took longer than
+# most of test/integration/mobile_extensions_build_test.rb's tests do, and
+# each of them did it for itself (issue 435). A test that changes the tree it
 # works on unpacks a copy for itself.
 #
 # A test that wrote into the shared tree would change what every test

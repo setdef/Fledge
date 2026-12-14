@@ -2,13 +2,14 @@
 # The license audit's own checks on one platform's runtimes, as ci.yml's
 # x86_64 Linux leg runs them for each runtime its run built: that the
 # release assets beside the archive in RUNTIMES are the very notices the
-# runtime carries, and its notices/sources/ the release's source bundle
-# byte for byte, but its README; that a second audit of the unpacked
+# runtime carries, and an opt-in runtime's notices/sources/ the release's
+# source bundle byte for byte, but its README (a default Windows runtime
+# has the bundle, of NSIS's source, and no notices/sources/); that a second audit of the unpacked
 # archive agrees with the build's; that the audit still fails when a
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
 # platform's default runtime, and its opt-in runtime (ADR 111) too when
-# RUNTIMES holds one, as a glibc Linux platform's artifact does
+# RUNTIMES holds one, as every platform's artifact but the phones' does
 # (RuntimeBuilder.released).
 # It unpacks each runtime into RUNNER_TEMP/audit-PLATFORM, or
 # RUNNER_TEMP/audit-PLATFORM-optin, and reads compiled files with the
@@ -38,15 +39,24 @@ check() {
   cmp "$tree/notices/sbom.spdx.json" "$runtimes"/fledge-runtime-*-"$name".spdx.json
   cmp "$tree/notices/NOTICES.txt" "$runtimes"/fledge-runtime-*-"$name"-NOTICES.txt
   # A source bundle comes with a runtime that ships a component whose
-  # license asks for its source: every Windows runtime, and a Linux
-  # opt-in runtime, since only that one has AppImage's runtime and libfuse.
+  # license asks for its source: a Linux opt-in runtime (libfuse), a
+  # Windows opt-in runtime, and a default Windows runtime (NSIS, whose
+  # source the release publishes for the runtime's archive, which holds
+  # makensis.exe). Only an opt-in runtime's notices/sources/ holds the
+  # bundle's files, since an app copies that folder and a default app
+  # contains none of them.
   case "$platform:$name" in
-    *-mingw-ucrt:* | *-linux:*-optin)
+    *-mingw-ucrt:*-optin | *-linux:*-optin)
       mkdir -p "$work-bundle"
       tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
       bundle=$(echo "$work-bundle"/fledge-runtime-*-lgpl-sources)
       rm "$bundle/README.txt"
       diff -r "$bundle" "$tree/notices/sources"
+      ;;
+    *-mingw-ucrt:*)
+      mkdir -p "$work-bundle"
+      tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
+      if [ -e "$tree/notices/sources" ]; then echo "::error::$name's runtime holds notices/sources/, which no default app may contain"; exit 1; fi
       ;;
     *)
       if ls "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz 2>/dev/null; then echo "::error::$name ships no component whose license asks for its source"; exit 1; fi
@@ -67,7 +77,7 @@ check() {
   # (Outfit's files are vouched for, and the planted one is not), so the
   # audit refuses it as unaccounted instead of as an unlisted binary.
   grep -F -e "VIOLATION: unlisted-binary: $extension:" -e "VIOLATION: unaccounted: $extension:" "$work/tampered.txt"
-  grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which the policy does not allow" "$work/tampered.txt"
+  grep -F "gem-copyleft-1.0.0 is GPL-3.0-only, which Outfit has no ruling on" "$work/tampered.txt"
   pipx run --spec spdx-tools==0.8.3 pyspdxtools -i "$tree/notices/sbom.spdx.json"
 }
 

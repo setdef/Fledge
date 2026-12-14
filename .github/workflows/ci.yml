@@ -1045,8 +1045,8 @@ jobs:
           export BUNDLETOOL
           bundle exec ruby -I lib exe/fledge android project -o dist test/fixtures/mobile_app
           ruby .github/scripts/gradle.rb "dist/Mobile App-android" assembleDebug bundleRelease
-          ruby tasks/mobile_parity.rb android-check "dist/Mobile App-android/build/outputs/apk/debug/Mobile App-debug.apk"
-          ruby tasks/mobile_parity.rb android-bundle "dist/Mobile App-android/build/outputs/bundle/release/Mobile App-release.aab"
+          ruby tasks/mobile_parity.rb android-check "dist/Mobile App-android/build/outputs/apk/debug/Mobile App-debug.apk" test/fixtures/mobile_app
+          ruby tasks/mobile_parity.rb android-bundle "dist/Mobile App-android/build/outputs/bundle/release/Mobile App-release.aab" test/fixtures/mobile_app
 
       - if: matrix.system != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
         name: Record that test/fixtures/mobile_app's Android project passed (${{ matrix.platform }})

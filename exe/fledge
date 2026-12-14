@@ -114,8 +114,8 @@
 #                        computer's runtime, with the gems it needs,
 #                        then archive the result, and for a windowed
 #                        app write its installer, each with its
-#                        checksum file. Prints the path of the archive
-#                        and installer it writes, one per line.
+#                        checksum file. Prints the absolute path of the
+#                        archive and installer it writes, one per line.
 #                        A folder means the one executable its gemspec
 #                        names, or else its main.rb; when fledge.kdl
 #                        names programs, every one of them, and a file
@@ -141,15 +141,16 @@
 #     ios project        Write an Xcode project for the app, for iPhone
 #                        and iPad (iOS 15 and later, arm64), which
 #                        builds for devices and the Simulator, and print
-#                        its path. Run it on a Mac with Apple silicon,
-#                        with Xcode and XcodeGen (brew install
+#                        its absolute path. Run it on a Mac with Apple
+#                        silicon, with Xcode and XcodeGen (brew install
 #                        xcodegen), which writes the project.
 #     android project    Write a Gradle project for the app, for Android
 #                        8.0 (API 26) and later, targeting API 36, with
 #                        Gradle's wrapper (./gradlew assembleDebug), and
-#                        print its path. Run it on a Mac with Apple
-#                        silicon, x86-64 Linux, or x64 Windows; building
-#                        the project needs a JDK and the Android SDK.
+#                        print its absolute path. Run it on a Mac with
+#                        Apple silicon, x86-64 Linux, or x64 Windows;
+#                        building the project needs a JDK and the
+#                        Android SDK.
 #                        Each phone's command is named for it, today
 #                        ios and android, and so is each phone's a later
 #                        release adds.

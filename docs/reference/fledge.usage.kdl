@@ -128,8 +128,8 @@ cmd "build" effect="write" help="Build the app for this computer" {
     long_help """
         Builds the app for the platform of the computer you run it on: its folder, that
         folder packed as an archive (a .zip on Windows, a .tar.gz elsewhere), and, for a
-        windowed app, its installers. It prints the path of each archive and installer,
-        one per line, and writes each one's SHA-256 beside it, in a file named for it with
+        windowed app, its installers. It prints the absolute path of each archive and
+        installer, one per line, and writes each one's SHA-256 beside it, in a file named for it with
         .sha256 added.
 
         Run fledge with the Ruby the runtime has, Ruby 4.1. A project with a Gemfile
@@ -243,7 +243,8 @@ cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iP
     cmd "project" effect="write" help="Write the app's Xcode project" {
         long_help """
             Writes an Xcode project that holds the iOS runtime, the app's project, its gems,
-            and their extensions compiled for iPhone and the Simulator, and prints its folder.
+            and their extensions compiled for iPhone and the Simulator, and prints its folder's
+            absolute path.
             Open it in Xcode to run, sign, and archive the app.
 
             The app needs an identifier in fledge.kdl, its bundle identifier, and runs every
@@ -287,7 +288,7 @@ cmd "android" subcommand_required=#true help="Write or run the app for Android" 
         long_help """
             Writes a Gradle project that holds the Android runtime, the app's project, its
             gems, and their extensions compiled for arm64-v8a and x86_64, and prints its
-            folder. Build, sign, and bundle the app with its Gradle wrapper, or open it in
+            folder's absolute path. Build, sign, and bundle the app with its Gradle wrapper, or open it in
             Android Studio.
 
             The app needs an identifier in fledge.kdl, its applicationId, and runs every

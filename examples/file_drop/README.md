@@ -76,7 +76,7 @@ Compiling native gems for arm64-darwin with the runtime's Ruby
 Building native extensions. This could take a while...
 Building native extensions. This could take a while...
 Writing the gems' executables for arm64-darwin
-dist/Drop-arm64-darwin.tar.gz
+/Users/you/fledge-builder/dist/Drop-arm64-darwin.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 

@@ -49,7 +49,7 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
 ```console
 $ bundle exec fledge build ~/Fledge/examples/hello
 Downloading fledge-runtime-0.17.0-arm64-darwin.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
-dist/Hello-arm64-darwin.tar.gz
+/Users/you/fledge-builder/dist/Hello-arm64-darwin.tar.gz
 $ dist/Hello-arm64-darwin/Hello 3; echo $?
 Hello from Ruby 4.1.0 on arm64-darwin23
 3
@@ -70,10 +70,10 @@ A phone has a command of its own. On a Mac, `fledge ios project` writes an Xcode
 ```console
 $ bundle exec fledge ios project ~/Fledge/examples/hello
 Downloading fledge-runtime-0.17.0-ios.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
-dist/Hello-ios
+/Users/you/fledge-builder/dist/Hello-ios
 $ bundle exec fledge android project ~/Fledge/examples/hello
 Downloading fledge-runtime-0.17.0-android.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
-dist/Hello-android
+/Users/you/fledge-builder/dist/Hello-android
 ```
 <!-- SPDX-SnippetEnd -->
 

@@ -47,7 +47,7 @@ Each phone's project is written on a computer whose tools build it:
 -->
 ```console
 $ bundle exec fledge ios project
-dist/Basket-ios
+/Users/you/basket/dist/Basket-ios
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -58,7 +58,7 @@ dist/Basket-ios
 -->
 ```console
 $ bundle exec fledge android project
-dist/Basket-android
+/Users/you/basket/dist/Basket-android
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -193,7 +193,7 @@ fledge takes the host from the version of the gem that `Gemfile.lock` locks, and
 ```console
 $ bundle exec fledge android project
 cool_views's phone/android replaces Fledge's build.gradle, src/main/java/org/setdef/fledge/host/MainActivity.java
-dist/Basket-android
+/Users/you/basket/dist/Basket-android
 ```
 <!-- SPDX-SnippetEnd -->
 

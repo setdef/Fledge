@@ -30,7 +30,7 @@ module Fledge
 
       private def say_obligations: (App app, Platform | MobilePlatform platform, ?(RuntimeContents | BuiltApp)? holder, ?libraries: Hash[String, String]?, ?dlls: Hash[String, String]?) -> void
 
-      private def written: (Assembly assembly, String out) -> void
+      private def written: (Assembly assembly, String out_dir) -> void
 
       private def out_dir: (App app, String out) -> String
 

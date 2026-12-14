@@ -26,6 +26,11 @@ class GitGemBuildTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
+  # The absolute path of +path+, as a build run in @dir prints it.
+  def absolute(path)
+    Dir.chdir(@dir) { File.expand_path(path) }
+  end
+
   def build(*argv, host: "x86_64-linux", phone: nil)
     out = StringIO.new
     err = StringIO.new
@@ -100,7 +105,7 @@ class GitGemBuildTest < Minitest::Test
 
     out, err, status = build(root, phone: android)
 
-    assert_equal [0, "dist/MyApp-android\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-android')}\n"], [status, out], err
     assert_includes err, "alpha's phone/android replaces Fledge's src/main/res/values/strings.xml\n"
     assert_equal "<!-- locked -->\n", File.read(File.join(@dir, "dist/MyApp-android/src/main/res/values/strings.xml"))
   end

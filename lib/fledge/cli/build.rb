@@ -181,7 +181,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out_dir)
         end
       end
 
@@ -189,8 +189,9 @@ module Fledge
       # and gems, downloading, installing, and compiling nothing.
       private def build_from(app, project, from, platform, out, signing)
         say_obligations(app, platform, from)
-        written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir(app, out), files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:), out)
+        out_dir = out_dir(app, out)
+        written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:), out_dir)
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -215,11 +216,12 @@ module Fledge
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum
-      # file, and prints each one's path in the folder +out+.
-      private def written(assembly, out)
+      # file, and prints each one's path in the folder +out_dir+, which is
+      # absolute, since the person may use it from another folder than the build ran in.
+      private def written(assembly, out_dir)
         [assembly.call, *assembly.installers].each do |path|
           Checksum.write(path)
-          @out.puts File.join(out, File.basename(path))
+          @out.puts File.join(out_dir, File.basename(path))
         end
       end
 
@@ -250,7 +252,7 @@ module Fledge
           gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
           written = writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
             host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
-          @out.puts File.join(out, File.basename(written))
+          @out.puts File.join(out_dir, File.basename(written))
         end
       end
 

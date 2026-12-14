@@ -15,7 +15,7 @@ class GemAppBuildTest < Minitest::Test
     root, linux, = locked_gems_project
 
     out, err, status = build(File.join(root, "exe/my_app"))
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     assert_the_locked_gems_ship("dist/MyApp-x86_64-linux", "lib/ruby/gems/4.1.0+5", linux)
     assert_equal 1, err.scan("Downloading native-1.0.0-x86_64-linux-gnu.gem from #{@server.url('/')}").size
     assert_equal 1, @server.requests.count("/gems/foo-1.0.0.gem"), "a gem downloaded once is taken from the cache"
@@ -32,7 +32,7 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(File.join(root, "exe/my_app"))
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     gems = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5")
     assert_path_exists File.join(gems, "gems/rdoc-7.1.0/lib/rubygems_plugin.rb")
     assert_equal "require_relative '../gems/rdoc-7.0.4/lib/rubygems_plugin.rb'\n", File.read(File.join(gems, "plugins/rdoc_plugin.rb"))
@@ -54,7 +54,7 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(File.join(root, "exe/my_app"))
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     folder = File.join(@dir, "dist/MyApp-x86_64-linux")
     gems = File.join(folder, "lib/ruby/gems/4.1.0+5")
     assert_equal "# bundler\n", File.read(File.join(gems, "gems/bundler-4.0.19/lib/bundler.rb"))
@@ -94,7 +94,7 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(root)
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     gems = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5")
     assert_path_exists File.join(gems, "gems/lite-1.0.0/lib/lite.rb")
     refute_path_exists File.join(gems, "gems/lite-1.0.0-x86_64-linux-gnu")
@@ -222,7 +222,7 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(root)
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     assert_equal foreign, File.binread(File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/gems/rayish-1.0.0/lib/libray.aarch64.so"))
     _, err, status = build(root, host: "aarch64-linux")
     assert_equal 1, status
@@ -241,7 +241,7 @@ class GemAppBuildTest < Minitest::Test
     File.write(File.join(root, "fledge.kdl"), "linux {\n    system-libraries \"libxml2.so.2\"\n}\n")
 
     out, err, status = build(File.join(root, "exe/my_app"))
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     assert_includes File.read(File.join(@dir, "dist/MyApp-x86_64-linux/fledge.cfg")), "\nsystem_libraries = libxml2.so.2\n"
 
     File.write(File.join(root, "fledge.kdl"), "linux {\n    system-libraries \"libxml2.so.2\" \"libgtk-3.so.0\"\n}\n")
@@ -274,7 +274,7 @@ class GemAppBuildTest < Minitest::Test
     File.binwrite(File.join(folder, "tmp/lib/libxml2.so.2"), Binaries.elf(needed: %w[libc.so.6]))
 
     out, err, status = build(File.join(root, "exe/my_app"))
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
   end
 
   # Under bundle exec a path gem's Ruby can read any file of its folder,
@@ -308,7 +308,7 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(File.join(root, "exe/my_app"))
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     shipped = File.join(@dir, "dist/MyApp-x86_64-linux/app/vendor/cache/elsewhere")
     found = Dir.glob("**/*", File::FNM_DOTMATCH, base: shipped).reject { |path| File.basename(path) == "." || File.directory?(File.join(shipped, path)) }
     assert_equal %w[
@@ -414,7 +414,7 @@ class GemAppBuildTest < Minitest::Test
 
     out, err, status = build(File.join(root, "exe/my_app"))
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     shipped = Dir.glob("lib/builder/*.so", base: File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/gems/builder-1.0.0-x86_64-linux-gnu")).sort
     assert_equal %w[lib/builder/a.so lib/builder/b.so lib/builder/c.so], shipped
     gem_dir = File.join(@dir, "dist/MyApp-x86_64-linux/lib/ruby/gems/4.1.0+5/gems/builder-1.0.0-x86_64-linux-gnu")

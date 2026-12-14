@@ -30,6 +30,11 @@ module MobileBuild
 
   # Runs fledge PHONE project with +argv+, and returns its standard
   # output, standard error, and exit status.
+  # The absolute path of +path+, as a build run in @dir prints it.
+  def absolute(path)
+    Dir.chdir(@dir) { File.expand_path(path) }
+  end
+
   def build(phone, *argv, host: "x86_64-linux", ruby: RUBY_VERSION)
     out = StringIO.new
     err = StringIO.new

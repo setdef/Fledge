@@ -84,7 +84,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 ## Conventions every part follows
 
 - **Errors say what to change.** A failure the developer can fix raises `Fledge::Error` with a message that says which file and which value to change, and how; the CLI prints it prefixed with the command and exits 1. A mistake on the command line raises `UsageError`, which exits 2 with the usage. A backtrace is a bug.
-- **Standard output is the result.** Only the paths of the files a person would hand over go to standard output; progress, warnings, and anything a gemspec or Gemfile prints go to standard error (`Evaluation.to_stderr` holds standard output for that).
+- **Standard output is the result.** Only the absolute paths of the files a person would hand over go to standard output, so that they stay true when a script changes folders after the build; progress, warnings, and anything a gemspec or Gemfile prints go to standard error (`Evaluation.to_stderr` holds standard output for that).
 - **Subprocesses take arrays,** most through `Command.run` and `Command.read`, which name the tool to install when it can't run. No string reaches a shell, except a signing command the developer wrote for the shell.
 - **Values are `Data.define`,** with validation in their constructors, and entities are plain classes.
 - **Nothing a developer's Ruby sets reaches a build's Ruby.** A subprocess that runs a Ruby gets `RUBY*`, `GEM_*`, `BUNDLE_*`, `BUNDLER_*`, `GEMRC`, and `RI_FORCE_PATH_FOR_DLL` cleared (`NativeBuild::SCRUBBED`), as the launcher sets them aside for the app.

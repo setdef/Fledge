@@ -19,6 +19,11 @@ class BuildCommandTest < Minitest::Test
     FileUtils.rm_rf(@dir)
   end
 
+  # The absolute path of +path+, as a build run in @dir prints it.
+  def absolute(path)
+    Dir.chdir(@dir) { File.expand_path(path) }
+  end
+
   def build(*argv, host: Gem::Platform.new("x86_64-linux"), env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, ruby: RUBY_VERSION, sums: nil)
     out = StringIO.new
     err = StringIO.new
@@ -59,7 +64,7 @@ class BuildCommandTest < Minitest::Test
 
       out, err, status = build("hello", host: Gem::Platform.new(name))
 
-      assert_equal [0, "dist/Hello-#{name}.tar.gz\n"], [status, out]
+      assert_equal [0, "#{absolute("dist/Hello-#{name}.tar.gz")}\n"], [status, out]
       assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n" \
         "  opt-in-components: #{name}'s opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
         "whose licenses and sources are in the app's notices folder\n", err
@@ -83,7 +88,7 @@ class BuildCommandTest < Minitest::Test
 
     out, err, status = build("hello")
 
-    assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n"], [status, out]
+    assert_equal [0, "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, out]
     assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n" \
       "  opt-in-components: x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
       "whose licenses and sources are in the app's notices folder\n", err
@@ -96,7 +101,7 @@ class BuildCommandTest < Minitest::Test
 
     out, err, status = build("hello")
 
-    assert_equal [0, "", "dist/Hello-x86_64-linux.tar.gz\n"], [status, err, out]
+    assert_equal [0, "", "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, err, out]
     refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the copyleft fake runtime holds notices"
   end
 
@@ -122,7 +127,7 @@ class BuildCommandTest < Minitest::Test
 
     out, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"))
 
-    assert_equal [0, "dist/Hello-arm64-darwin.tar.gz\n"], [status, out]
+    assert_equal [0, "#{absolute('dist/Hello-arm64-darwin.tar.gz')}\n"], [status, out]
     assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime\n", err
     refute_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
   end
@@ -142,14 +147,14 @@ class BuildCommandTest < Minitest::Test
   def test_a_build_on_another_patch_of_the_runtimes_ruby_builds
     out, err, status = build("hello", ruby: "4.1.1")
 
-    assert_equal [0, "", "dist/Hello-x86_64-linux.tar.gz\n"], [status, err, out]
+    assert_equal [0, "", "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, err, out]
   end
 
   def test_the_build_is_for_this_computer_and_the_default_out_is_dist
     out, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"))
 
     assert_equal [0, ""], [status, err]
-    assert_equal "dist/Hello-arm64-darwin.tar.gz\n", out
+    assert_equal "#{absolute('dist/Hello-arm64-darwin.tar.gz')}\n", out
     assert_path_exists File.join(@dir, "dist/Hello-arm64-darwin/Hello")
   end
 
@@ -160,7 +165,7 @@ class BuildCommandTest < Minitest::Test
     out, err, status = build("hello")
 
     archive = File.join(@dir, "dist/Hello-x86_64-linux.tar.gz")
-    assert_equal [0, "", "dist/Hello-x86_64-linux.tar.gz\n"], [status, err, out]
+    assert_equal [0, "", "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, err, out]
     assert_equal "#{Digest::SHA256.file(archive).hexdigest}  Hello-x86_64-linux.tar.gz\n",
       File.binread("#{archive}.sha256")
   end
@@ -178,14 +183,28 @@ class BuildCommandTest < Minitest::Test
   def test_on_another_computer_the_build_is_for_that_computer
     out, err, status = build("hello", host: Gem::Platform.new("aarch64-linux"))
 
-    assert_equal [0, "", "dist/Hello-aarch64-linux.tar.gz\n"], [status, err, out]
+    assert_equal [0, "", "#{absolute('dist/Hello-aarch64-linux.tar.gz')}\n"], [status, err, out]
   end
 
   def test_out_and_path_take_their_equals_and_double_dash_forms
     out, _, status = build("--out=elsewhere", "--", "hello")
 
     assert_equal 0, status
-    assert_equal "elsewhere/Hello-x86_64-linux.tar.gz\n", out
+    assert_equal "#{absolute('elsewhere/Hello-x86_64-linux.tar.gz')}\n", out
+  end
+
+  # A person may use the paths from another folder than the build ran
+  # in, as a script that changes folders first does, whatever form --out
+  # was written in.
+  def test_the_paths_are_absolute_whatever_form_out_was_written_in
+    given = ["./dist/../here/there", File.join(@dir, "absolute"), "../#{File.basename(@dir)}/dotted"]
+    given.each do |folder|
+      out, _, status = build("-o", folder, "hello")
+
+      assert_equal 0, status
+      assert_equal "#{absolute(folder)}/Hello-x86_64-linux.tar.gz\n", out
+      assert_path_exists File.join(absolute(folder), "Hello-x86_64-linux.tar.gz")
+    end
   end
 
   # A separate value that starts with a dash is the next flag with its
@@ -264,7 +283,7 @@ class BuildCommandTest < Minitest::Test
   def test_the_signing_command_in_the_environment_is_only_windows
     out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_SIGN_COMMAND" => "false %1" })
 
-    assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n", ""], [status, out, err]
+    assert_equal [0, "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n", ""], [status, out, err]
   end
 
   def test_the_path_defaults_to_the_current_directory
@@ -275,7 +294,7 @@ class BuildCommandTest < Minitest::Test
     end
 
     assert_equal 0, status
-    assert_equal "../dist/Hello-x86_64-linux.tar.gz\n", out.string
+    assert_equal "#{Dir.chdir(@app) { File.expand_path('../dist/Hello-x86_64-linux.tar.gz') }}\n", out.string
   end
 
   # fledge build reads every operand as a path: a phone's project is
@@ -398,7 +417,7 @@ class BuildCommandTest < Minitest::Test
     FakeRuntime.write(@runtimes, Fledge::Platform.find("x86_64-linux"), extra: [Fledge::Entry.file("built-here", "")])
     out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, sums:)
 
-    assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n"], [status, out]
+    assert_equal [0, "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, out]
     assert_equal "#{File.basename(runtime)} in FLEDGE_RUNTIME_DIR (#{@runtimes}) is used unchecked, " \
       "since FLEDGE_RUNTIME_DIR_UNCHECKED is set\n", err
   end
@@ -415,7 +434,7 @@ class BuildCommandTest < Minitest::Test
 
     assert_equal [0, "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only), whose licenses and sources are in the app's notices folder\n"],
       [status, err]
-    assert_equal "dist/Hello Window-x86_64-linux.tar.gz\ndist/Hello Window-x86_64-linux.AppImage\n", out
+    assert_equal "#{absolute('dist/Hello Window-x86_64-linux.tar.gz')}\n#{absolute('dist/Hello Window-x86_64-linux.AppImage')}\n", out
     image = File.join(@dir, "dist/Hello Window-x86_64-linux.AppImage")
     assert_equal "#{Digest::SHA256.file(image).hexdigest}  Hello Window-x86_64-linux.AppImage\n", File.binread("#{image}.sha256")
   end

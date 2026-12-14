@@ -63,7 +63,7 @@ Fetching https://github.com/setdef/Fledge.git
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
-dist/greet-x86_64-linux.tar.gz
+/home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ ls dist
 CACHEDIR.TAG        greet-x86_64-linux.tar.gz
 greet-x86_64-linux  greet-x86_64-linux.tar.gz.sha256

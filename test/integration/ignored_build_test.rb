@@ -65,6 +65,11 @@ class IgnoredBuildTest < Minitest::Test
     end
   end
 
+  # The absolute path of +path+, as a build run in @root prints it.
+  def absolute(path)
+    Dir.chdir(@root) { File.expand_path(path) }
+  end
+
   def build(*argv, phone: nil)
     out = StringIO.new
     err = StringIO.new
@@ -84,7 +89,7 @@ class IgnoredBuildTest < Minitest::Test
   def test_a_build_leaves_out_what_git_ignores_and_says_so
     out, err, status = build("exe/my_app")
 
-    assert_equal [0, "dist/MyApp-x86_64-linux.tar.gz\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x86_64-linux.tar.gz')}\n"], [status, out], err
     assert_equal <<~ERR, err
       Shipping Gemfile.lock, which git ignores, because the app can't run without it
       Leaving out what git ignores: .env, log/, notes.txt, public/, and engine/.token. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"

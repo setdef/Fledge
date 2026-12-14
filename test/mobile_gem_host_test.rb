@@ -65,7 +65,7 @@ class MobileGemHostTest < Minitest::Test
 
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/MyApp-android\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-android')}\n"], [status, out], err
     assert_equal ["trellis's phone/android replaces Fledge's build.gradle, #{ACTIVITY}"], said(err)
     assert_equal "// the gem's own\n", read("dist/MyApp-android", ACTIVITY)
     assert_equal "// beside it\n", read("dist/MyApp-android/src/main/java/com/example/Canvas.java")
@@ -97,7 +97,7 @@ class MobileGemHostTest < Minitest::Test
 
     out, err, status = build("ios", root, host: "arm64-darwin-24")
 
-    assert_equal [0, "dist/MyApp-ios\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-ios')}\n"], [status, out], err
     assert_equal ["trellis's phone/ios replaces Fledge's Host/main.m, project.yml"], said(err)
     assert_equal "int main(void) { return 0; }\n", read("dist/MyApp-ios/Host/main.m")
     pbxproj = read("dist/MyApp-ios/MyApp.xcodeproj/project.pbxproj")
@@ -114,7 +114,7 @@ class MobileGemHostTest < Minitest::Test
 
       out, err, status = build("android", root)
 
-      assert_equal [0, "dist/MyApp-android\n"], [status, out], err
+      assert_equal [0, "#{absolute('dist/MyApp-android')}\n"], [status, out], err
       assert_equal ["trellis's phone/android replaces Fledge's build.gradle, #{ACTIVITY}"], said(err)
       assert_equal "// the gem's own\n", read("dist/MyApp-android", ACTIVITY)
       assert_equal "// the gem's own\n", read("dist/MyApp-android/fledge/app", app_path, "phone/android", ACTIVITY)

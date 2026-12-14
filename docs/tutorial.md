@@ -110,7 +110,7 @@ Fetching https://github.com/setdef/Fledge.git
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
-dist/Greet-x86_64-linux.tar.gz
+/home/you/greet/dist/Greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -118,7 +118,7 @@ The second line is the slow one. A Fledge runtime is a complete Ruby, built to r
 
 Next, fledge fetches Fledge's repository, since the app holds every gem `Gemfile.lock` locks, Fledge among them. Then it compiles `bigdecimal`, a gem with a C extension that Fledge depends on, for the runtime's Ruby, and does so again at every build.
 
-The last line is the only one on standard output: the path of each file fledge wrote that you would hand to someone. Everything else is on standard error, so a script can read the paths alone.
+The last line is the only one on standard output: the absolute path of each file fledge wrote that you would hand to someone. Everything else is on standard error, so a script can read the paths alone.
 
 Let's see what is in `dist`:
 
@@ -187,7 +187,7 @@ $ bundle exec fledge build
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
-dist/greet-x86_64-linux.tar.gz
+/home/you/greet/dist/greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -293,7 +293,7 @@ $ bundle exec fledge build
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
-dist/greet-x86_64-linux.tar.gz
+/home/you/greet/dist/greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 

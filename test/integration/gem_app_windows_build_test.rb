@@ -16,7 +16,7 @@ class GemAppWindowsBuildTest < Minitest::Test
 
     out, err, status = build(File.join(root, "exe/my_app"), host: "x64-mingw-ucrt")
 
-    assert_equal [0, "dist/MyApp-x64-mingw-ucrt.zip\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x64-mingw-ucrt.zip')}\n"], [status, out], err
     assert_the_locked_gems_ship("dist/MyApp-x64-mingw-ucrt", "ruby/lib/ruby/gems/4.1.0+5", windows)
   end
 
@@ -33,7 +33,7 @@ class GemAppWindowsBuildTest < Minitest::Test
 
     File.write(File.join(root, "fledge.kdl"), "windows {\n    visual-c-runtime central\n}\n")
     out, err, status = build(File.join(root, "exe/my_app"), host: "x64-mingw-ucrt")
-    assert_equal [0, "dist/MyApp-x64-mingw-ucrt.zip\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-x64-mingw-ucrt.zip')}\n"], [status, out], err
     assert_includes File.read(File.join(folder, "fledge.cfg")), "\nvisual_c_runtime = msvcp140.dll vcruntime140.dll vcruntime140_1.dll\n"
     assert_empty Dir.glob("ruby/bin/{msvcp,vcruntime}*", base: folder)
   end

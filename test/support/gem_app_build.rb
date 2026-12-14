@@ -36,6 +36,11 @@ module GemAppBuild
     FakeProject.write(@dir, dependencies:, locked:, remote: @server.url("/"), **)
   end
 
+  # The absolute path of +path+, as a build run in @dir prints it.
+  def absolute(path)
+    Dir.chdir(@dir) { File.expand_path(path) }
+  end
+
   def build(*argv, host: "x86_64-linux")
     out = StringIO.new
     err = StringIO.new

@@ -68,8 +68,8 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
 $ bundle exec fledge build ~/Fledge/examples/libui_app
 Downloading libui-0.2.5-arm64-darwin.gem from https://rubygems.org/
 Writing the gems' executables for arm64-darwin
-dist/Focus Timer-arm64-darwin.tar.gz
-dist/Focus Timer-arm64-darwin.dmg
+/Users/you/fledge-builder/dist/Focus Timer-arm64-darwin.tar.gz
+/Users/you/fledge-builder/dist/Focus Timer-arm64-darwin.dmg
 ```
 <!-- SPDX-SnippetEnd -->
 

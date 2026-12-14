@@ -24,7 +24,7 @@ Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 Leaving out what git ignores: .env and notes/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
-dist/greet-x86_64-linux.tar.gz
+/home/you/greet/dist/greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -72,7 +72,7 @@ Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
 Leaving out what git ignores: .env and notes/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
-dist/greet-x86_64-linux.tar.gz
+/home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ ls -A dist/greet-x86_64-linux/app
 .bundle
 .gitignore
@@ -122,7 +122,7 @@ $ bundle exec fledge build
 Compiling native gems for x86_64-linux with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for x86_64-linux
-dist/greet-x86_64-linux.tar.gz
+/home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ cd dist/greet-x86_64-linux/lib/ruby/gems/*/ && ls -d gems/bigdecimal-* gems/base64-* gems/kdl-* bundler/gems/Fledge-*
 bundler/gems/Fledge-e1e052e8f831
 gems/base64-0.2.0
@@ -186,7 +186,7 @@ To keep all of that out, give Fledge a separate bundle, in a folder inside the p
    $ cd build
    $ bundle install
    $ bundle exec fledge build ..
-   dist/greet-x86_64-linux.tar.gz
+   /home/you/greet/build/dist/greet-x86_64-linux.tar.gz
    ```
    <!-- SPDX-SnippetEnd -->
 

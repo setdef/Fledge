@@ -56,8 +56,8 @@ $ bundle exec fledge build
 Compiling native gems for arm64-darwin with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for arm64-darwin
-dist/Cool App-arm64-darwin.tar.gz
-dist/Cool App-arm64-darwin.dmg
+/Users/you/cool_app/dist/Cool App-arm64-darwin.tar.gz
+/Users/you/cool_app/dist/Cool App-arm64-darwin.dmg
 ```
 <!-- SPDX-SnippetEnd -->
 

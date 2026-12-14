@@ -39,7 +39,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("android", "hello")
 
-    assert_equal [0, "dist/Hello-android\n"], [status, out]
+    assert_equal [0, "#{absolute('dist/Hello-android')}\n"], [status, out]
     assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: nothing, since android has no opt-in runtime and the app is on its default runtime\n", err
   end
 
@@ -53,7 +53,8 @@ class MobileBuildTest < Minitest::Test
 
     (out, err, status), asked = copies_asked { build("android", root) }
 
-    assert_equal [0, "dist/Bob's & Co-android\n", ""], [status, out, err]
+    printed = absolute("dist/Bob's & Co-android")
+    assert_equal [0, "#{printed}\n", ""], [status, out, err]
     project = File.join(@dir, "dist", "Bob's & Co-android")
     assert_equal "# Written by fledge android project: what this app's program runs.\nentry = main.rb\nidentifier = com.example.BobsApp\n",
       File.read(File.join(project, "fledge/fledge.cfg"))
@@ -114,7 +115,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/MyApp-android\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-android')}\n"], [status, out], err
     root = File.join(@dir, "dist/MyApp-android/fledge")
     wrapper = File.read(File.join(root, "libexec/commands/tool"))
     assert wrapper.start_with?("#!/bin/sh\n# -*- ruby -*-\n"), wrapper
@@ -240,7 +241,7 @@ class MobileBuildTest < Minitest::Test
       return refute_path_exists(project)
     end
 
-    assert_equal [0, "dist/My App-ios\n", ""], [status, out, err]
+    assert_equal [0, "#{absolute('dist/My App-ios')}\n", ""], [status, out, err]
     assert_path_exists File.join(project, "My App.xcodeproj/project.pbxproj")
     assert_equal({ "include" => ["fledge-spec.yml"] }, YAML.safe_load_file(File.join(project, "project.yml")))
     spec = YAML.safe_load_file(File.join(project, "fledge-spec.yml"))
@@ -296,7 +297,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/MyApp-android\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/MyApp-android')}\n"], [status, out], err
     gems = File.join(@dir, "dist/MyApp-android/fledge/lib/ruby/gems/4.1.0+5")
     assert_path_exists File.join(gems, "gems/pure-1.0.0/lib/pure.rb")
     assert_path_exists File.join(gems, "gems/dual-2.0.0/lib/dual.rb"), "a gem with a build for Linux ships its ruby one"
@@ -380,7 +381,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/Hello-android\n", "host/android replaces Fledge's build.gradle, #{activity}\n"], [status, out, err]
+    assert_equal [0, "#{absolute('dist/Hello-android')}\n", "host/android replaces Fledge's build.gradle, #{activity}\n"], [status, out, err]
     assert_equal "// the host's own\n", read("dist/Hello-android", activity)
     assert_equal "// SDL's\n", read("dist/Hello-android/src/main/java/org/libsdl/app/SDLActivity.java")
     assert_equal "applicationId = 'com.example.Hello'\nuseLegacyPackaging = true\n", read("dist/Hello-android/build.gradle"),
@@ -409,7 +410,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/Hello-android\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/Hello-android')}\n"], [status, out], err
     assert_equal "host/android replaces Fledge's build.gradle, gradle, gradle.properties, gradlew, settings.gradle, src/main\n", err
     project = File.join(@dir, "dist/Hello-android")
     assert_equal ["host-build.gradle", "src", "nowhere"], %w[build.gradle gradle gradlew].map { |path| File.readlink(File.join(project, path)) }
@@ -426,7 +427,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/Hello-android\n", "host/android replaces Fledge's fledge/fledge.cfg\n"], [status, out, err]
+    assert_equal [0, "#{absolute('dist/Hello-android')}\n", "host/android replaces Fledge's fledge/fledge.cfg\n"], [status, out, err]
     assert_equal "entry = other.rb\n", read("dist/Hello-android/fledge/fledge.cfg")
     assert_equal "# added\n", read("dist/Hello-android/fledge/lib/ruby/added.rb")
     assert_path_exists File.join(@dir, "dist/Hello-android/fledge/app/main.rb")
@@ -568,7 +569,7 @@ class MobileBuildTest < Minitest::Test
 
     out, err, status = build("ios", root, host: "arm64-darwin-24")
 
-    assert_equal [0, "dist/Hello-ios\n", "host/ios replaces Fledge's Host/main.m, project.yml\n"], [status, out, err]
+    assert_equal [0, "#{absolute('dist/Hello-ios')}\n", "host/ios replaces Fledge's Host/main.m, project.yml\n"], [status, out, err]
     assert_equal "int main(void) { return 0; }\n", read("dist/Hello-ios/Host/main.m")
     pbxproj = read("dist/Hello-ios/Hello.xcodeproj/project.pbxproj")
     assert_includes pbxproj, "FLEDGE_HOST_TEST = YES;"
@@ -825,7 +826,7 @@ class MobileBuildTest < Minitest::Test
     FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("android"), links: false)
     out, err, status = build("android", root)
 
-    assert_equal [0, "dist/Hello-android\n"], [status, out], err
+    assert_equal [0, "#{absolute('dist/Hello-android')}\n"], [status, out], err
     assert_equal RAKE_LINKS, read("dist/Hello-android/fledge/fledge.links")
   end
 

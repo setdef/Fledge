@@ -25,6 +25,11 @@ module BuildFromHelpers
     FileUtils.rm_rf(@dir)
   end
 
+  # The absolute path of +path+, as a build run in @dir prints it.
+  def absolute(path)
+    Dir.chdir(@dir) { File.expand_path(path) }
+  end
+
   def build(*argv, host: LINUX, env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, sums: FakeRuntime.sums(env.fetch("FLEDGE_RUNTIME_DIR", @runtimes)))
     out = StringIO.new
     err = StringIO.new

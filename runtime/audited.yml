@@ -103,6 +103,16 @@ x86_64-linux:
   abi: 4.1.0+8
   absent:
   - blake3
+  - appimage-runtime
+  - libfuse
+  - squashfuse
+  - zstd
+  - zlib-appimage
+  - musl
+  - mimalloc
+  - gcc-runtime-alpine
+  - appimage-runtime-source
+  - libfuse-source
   files:
     fledge:
     - launcher
@@ -198,6 +208,16 @@ aarch64-linux:
   abi: 4.1.0+8
   absent:
   - blake3
+  - appimage-runtime
+  - libfuse
+  - squashfuse
+  - zstd
+  - zlib-appimage
+  - musl
+  - mimalloc
+  - gcc-runtime-alpine
+  - appimage-runtime-source
+  - libfuse-source
   files: {}
   embedded: {}
   gems:

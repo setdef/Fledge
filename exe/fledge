@@ -285,7 +285,11 @@
 #                          Mac app's and an iOS app's CFBundleVersion,
 #                          where the version's numbers stay its
 #                          CFBundleShortVersionString (default: the
-#                          version's first three numbers). Other builds
+#                          version's first three numbers), and an
+#                          Android app's versionCode: one number as it
+#                          is, and two or three made as a version's are,
+#                          so "1.2.417" is 1002417 (default: made from
+#                          the version). Windows and Linux builds
 #                          ignore it. A macos node fails the build, and
 #                          the message gives the build line to write.
 #                        icon: the icon's files without their

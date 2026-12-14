@@ -13,7 +13,9 @@ module Fledge
       ABI_FILES: String
       FILES: String
 
-      def self.version_code: (String version) -> Integer
+      def self.version_code: (String version, ?build: String?) -> Integer
+
+      private def self.build_code: (String build) -> Integer
 
       def self.ruby_under: () -> String
 

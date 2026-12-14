@@ -710,6 +710,46 @@ class MobileBuildTest < Minitest::Test
       "numbers, three digits each, and 1.1000.0 does not fit", error.message
   end
 
+  # A build of one number is the versionCode as it is; two or three are
+  # made into one as a version's are, so "1.2.417" is 1002417, with each
+  # number after the first below 1,000.
+  def test_the_version_code_is_the_build_when_the_project_gives_one
+    android = Fledge::MobileProject::Android
+    assert_equal [417, 1_002_417, 5_417_000, 2_100_000_000], %w[417 1.2.417 5.417 2100000000].map { |build| android.version_code("1.2.3", build:) }
+    assert_equal 1_002_003, android.version_code("1.2.3", build: nil)
+  end
+
+  def test_a_build_android_cannot_take_is_refused_with_the_reason
+    android = Fledge::MobileProject::Android
+    one = "fledge.kdl's build %s is no versionCode Android takes: a build of one number is the code as it is, and Android takes a whole number from 1 to 2100000000"
+    many = "fledge.kdl's build %s is no versionCode Android takes: Fledge makes the code of a build of two or three numbers from the major times 1,000,000, " \
+      "plus the minor times 1,000, plus the patch, so the minor and the patch are at most 999 and the code is from 1 to 2100000000"
+    {
+      "0" => one,
+      "000" => one,
+      "2100000001" => one,
+      "99999999999" => one,
+      "0.0" => many,
+      "0.0.0" => many,
+      "1.1000.0" => many,
+      "1.0.1000" => many,
+      "2100.0.1" => many,
+    }.each do |build, message|
+      error = assert_raises(Fledge::Error, build) { android.version_code("1.2.3", build:) }
+      assert_equal format(message, build.inspect), error.message
+    end
+  end
+
+  def test_an_android_project_takes_its_version_code_from_the_build
+    root = script_app(%(identifier "com.example.Hello"\nversion "1.2.3"\nbuild "417"\n))
+
+    _, err, status = build("android", root)
+
+    assert_equal 0, status, err
+    assert_includes read("dist/Hello-android/fledge.gradle"), "versionCode = 417\n"
+    assert_includes read("dist/Hello-android/fledge.gradle"), "versionName = '1.2.3'"
+  end
+
   # An Android extension built as a file goes to each ABI's jniLibs as
   # libfledgeext.FEATURE.so, and fledge.links names where a desktop has
   # its file. No library named libfledgeext.so is among them.

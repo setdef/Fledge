@@ -30,7 +30,8 @@ module Fledge
     # app's identifier is its <tt>applicationId</tt>, its name its
     # label, its version its
     # <tt>versionName</tt> and, as a number, its <tt>versionCode</tt>
-    # (#version_code); and when <tt>fledge.kdl</tt> names an icon,
+    # (.version_code), which the build number gives when the project
+    # has one; and when <tt>fledge.kdl</tt> names an icon,
     # <tt>ICON-48.png</tt> to <tt>ICON-192.png</tt> are its launcher icon
     # in each density's <tt>mipmap-</tt> folder.
     #
@@ -75,12 +76,17 @@ module Fledge
       # native libraries of Outfit's AAR: <tt>liboutfittedrubyext.PATH.so</tt>.
       RUNTIME_EXTENSION = "liboutfittedrubyext"
 
-      # The <tt>versionCode</tt> for +version+: each of its first three
+      # The <tt>versionCode</tt> for +build+, the project's build number,
+      # when it has one: a build of one number is the code as it is, and
+      # of two or three numbers it is made as a version's is, each of the
+      # first three numbers in three digits, so that "1.2.417" is 1002417.
+      # Otherwise the code is made from +version+: each of its first three
       # numbers in three digits, as Briefcase pads a version's parts into
       # one, so that each later version has a greater code, and 1 for
-      # 0.0.0, since Android takes no code below 1. Raises Fledge::Error for
-      # a version whose second or third number is above 999, or whose code
-      # would be above VERSION_CODE_MAX.
+      # 0.0.0, since Android takes no code below 1. Raises Fledge::Error
+      # for a build that is no code Android takes, and for a version whose
+      # second or third number is above 999, or whose code would be above
+      # VERSION_CODE_MAX.
       #
       # === Example
       #
@@ -89,13 +95,17 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileProject::Android.version_code("1.2.3")       # => 1002003
-      #   Fledge::MobileProject::Android.version_code("0.1.0.pre.1") # => 1000
-      #   Fledge::MobileProject::Android.version_code("0.0.0")       # => 1
+      #   Fledge::MobileProject::Android.version_code("1.2.3")                    # => 1002003
+      #   Fledge::MobileProject::Android.version_code("0.1.0.pre.1")              # => 1000
+      #   Fledge::MobileProject::Android.version_code("0.0.0")                    # => 1
+      #   Fledge::MobileProject::Android.version_code("1.2.3", build: "417")      # => 417
+      #   Fledge::MobileProject::Android.version_code("1.2.3", build: "1.2.417")  # => 1002417
       #--
       # SPDX-SnippetEnd
       #++
-      def self.version_code(version)
+      def self.version_code(version, build: nil)
+        return build_code(build) if build
+
         major, minor, patch = MacBundle.bundle_version(version).split(".").map(&:to_i)
         code = (major.to_i * 1_000_000) + (minor.to_i * 1000) + patch.to_i
         if minor.to_i > 999 || patch.to_i > 999 || code > VERSION_CODE_MAX
@@ -104,6 +114,22 @@ module Fledge
         end
 
         [code, 1].max
+      end
+
+      # The code for +build+, which is one to three whole numbers
+      # between periods (Config::Build).
+      private_class_method def self.build_code(build) # :nodoc:
+        major, minor, patch = numbers = build.split(".").map(&:to_i)
+        code = numbers.one? ? major.to_i : (major.to_i * 1_000_000) + (minor.to_i * 1000) + patch.to_i
+        return code if code.between?(1, VERSION_CODE_MAX) && numbers.drop(1).all? { |number| number <= 999 }
+
+        reason = if numbers.one?
+          "a build of one number is the code as it is, and Android takes a whole number from 1 to #{VERSION_CODE_MAX}"
+        else
+          "Fledge makes the code of a build of two or three numbers from the major times 1,000,000, plus the minor times 1,000, " \
+            "plus the patch, so the minor and the patch are at most 999 and the code is from 1 to #{VERSION_CODE_MAX}"
+        end
+        raise Error, "fledge.kdl's build #{build.inspect} is no versionCode Android takes: #{reason}"
       end
 
       # Where the runtime's Ruby is in its archive, for
@@ -154,7 +180,7 @@ module Fledge
           "AGP" => AGP,
           "PROJECT_NAME" => groovy(@app.name),
           "APPLICATION_ID" => application_id,
-          "VERSION_CODE" => Android.version_code(version).to_s,
+          "VERSION_CODE" => Android.version_code(version, build: @app.identity.build).to_s,
           "VERSION_NAME" => groovy(version),
           "NAME" => string_resource(@app.name),
           "ICON" => @app.identity.icon ? ' android:icon="@mipmap/ic_launcher"' : "",

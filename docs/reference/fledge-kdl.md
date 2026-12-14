@@ -78,10 +78,10 @@ Each system takes the numbers it can hold from `version`, so one `version` serve
 | Windows | `2.10.3.0` (each part at most 65535) |
 | MSIX | `2.10.3.0` |
 | `.deb` | `2.10.3~beta.1`, so a prerelease sorts before its release |
-| Android | `versionName` `2.10.3-beta.1`, and `versionCode` `2010003`: the major version times 1,000,000, plus the minor times 1,000, plus the patch |
+| Android | `versionName` `2.10.3-beta.1`, and `versionCode` `2010003`, unless [`build`](#how-each-system-reads-the-build) is given: the major version times 1,000,000, plus the minor times 1,000, plus the patch |
 | iOS | `2.10.3` (`MARKETING_VERSION`, and `CURRENT_PROJECT_VERSION` unless [`build`](#how-each-system-reads-the-build) is given) |
 
-For Android's `versionCode`, the minor and the patch may be at most 999, and the code at most 2,100,000,000; fledge refuses a version that does not fit.
+Without `build`, for Android's `versionCode`, the minor and the patch may be at most 999, and the code at most 2,100,000,000; fledge refuses a version that does not fit.
 
 ### How each system reads the build
 
@@ -91,7 +91,11 @@ For Android's `versionCode`, the minor and the patch may be at most 999, and the
 | - | - |
 | macOS | the bundle's `CFBundleVersion`. `CFBundleShortVersionString` stays `version`'s numbers. |
 | iOS | the Xcode project's `CURRENT_PROJECT_VERSION`, which Xcode writes into the app's `Info.plist` as `CFBundleVersion`. `MARKETING_VERSION`, which becomes `CFBundleShortVersionString`, stays `version`'s numbers. |
-| Android, Windows, Linux | ignored |
+| Android | the `versionCode`. A build of one number is the code as it is. A build of two or three numbers makes the code as a version does: the major times 1,000,000, plus the minor times 1,000, plus the patch, so `"1.2.417"` is `1002417`. fledge refuses a build whose code Android can't take, and says why: a code is from 1 to 2,100,000,000, and the minor and the patch are at most 999. `versionName` stays `version`. |
+| Windows, Linux | ignored |
+
+> [!WARNING]
+> Android refuses an update whose `versionCode` is lower than the installed one's, and Google Play takes no code it has taken for another version. A project that has shipped on Android without `build` has codes made from its versions, so its first `build` must give a greater code: after version `1.2.3`, whose code is `1002003`, `build "417"` gives `417`, and phones refuse the update. Going from a build with periods to a build of one number does the same, since `"1.2.417"` is `1002417` and `"417"` is `417`.
 
 ### Icon files
 

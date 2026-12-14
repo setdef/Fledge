@@ -42,9 +42,12 @@ class LicenseAudit
       @downloads = downloads
     end
 
-    # The components that ship on the platform with a source pin.
+    # The components that ship in the runtime with a source pin: those
+    # the map says only an opt-in runtime has ship in that one alone.
     def components
-      LicenseAudit.entries(@map, @platform).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
+      LicenseAudit.entries(@map, @platform).select do |entry|
+        entry["source"] && entry.fetch("kind") != "source" && (@opt_in || !entry["optin_only"])
+      end
     end
 
     # Writes each component's folder into the runtime folder +runtime+,

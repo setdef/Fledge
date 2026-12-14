@@ -18,6 +18,7 @@
 #     except one the map says it is linked into;
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
+#   - a default runtime holds no component marked optin_only;
 #   - and every component's license meets the policy, which
 #     lib/fledge/license_policy.rb holds (Fledge::LicensePolicy).
 #
@@ -26,8 +27,9 @@
 # into the app, Fledge's own MIT files among them, except for LGPL libraries.
 # Those may ship only linked into a program that isn't Fledge's and whose
 # source Fledge publishes (libfuse, in AppImage's runtime), with their source
-# (never the app's) in each runtime's notices/sources/, so in every app,
-# and published beside each runtime. An Outfit ruby is Outfit's to judge,
+# (never the app's) in each runtime's notices/sources/, so in every app
+# built on that runtime, and published beside it. libfuse and AppImage's
+# runtime are in an opt-in runtime alone. An Outfit ruby is Outfit's to judge,
 # and the audit leaves its files to Outfit's audit: its notices are in
 # notices/outfit/, and the source of its LGPL libraries in
 # notices/outfit/sources/, which Outfit's release publishes.
@@ -137,6 +139,9 @@ outfit_lgpl:
 #   source:    the runtime/sources.yml pin of its source, for LGPL code
 #   notice:    the folder of runtime/notices/ that holds its license
 #              text, or a list of folders when it carries more than one
+#   optin_only: true  the component is in the platform's opt-in runtime
+#              alone (ADR 111), so a default runtime that holds any of
+#              its files, or has it compiled into one, fails the audit
 #   first_party: Fledge's own work, which NOTICES.txt and
 # docs/reference/licensing.md              name as Fledge's, and into which no
 # LGPL library may be              linked
@@ -286,6 +291,7 @@ components:
     version: "20251108"
     license: MIT
     kind: program
+    optin_only: true
     download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
     notice: appimage-runtime
     source: appimage-runtime
@@ -302,6 +308,7 @@ components:
     version: 3.18.3
     license: LGPL-2.1-only
     kind: program
+    optin_only: true
     download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
     notice: libfuse
     source: libfuse
@@ -316,6 +323,7 @@ components:
     version: 0.6.5
     license: BSD-2-Clause
     kind: program
+    optin_only: true
     download: https://github.com/vasi/squashfuse/releases/download/0.6.5/squashfuse-0.6.5.tar.gz
     notice: squashfuse
     ships: linked into tools/appimage-runtime
@@ -329,6 +337,7 @@ components:
     version: 1.6.0
     license: BSD-3-Clause OR GPL-2.0-only
     kind: program
+    optin_only: true
     download: https://github.com/facebook/zstd/releases/tag/v1.6.0
     notice: zstd
     ships: linked into tools/appimage-runtime
@@ -342,6 +351,7 @@ components:
     version: 1.4
     license: Zlib
     kind: program
+    optin_only: true
     download: https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz
     notice: zlib
     ships: linked into tools/appimage-runtime
@@ -355,6 +365,7 @@ components:
     version: 1.2.6
     license: MIT
     kind: program
+    optin_only: true
     download: https://musl.libc.org/releases/musl-1.2.6.tar.gz
     notice: musl
     ships: linked into tools/appimage-runtime
@@ -368,6 +379,7 @@ components:
     version: 2.2.7
     license: MIT
     kind: program
+    optin_only: true
     download: https://github.com/microsoft/mimalloc/tree/v2.2.7
     notice: mimalloc
     ships: linked into tools/appimage-runtime
@@ -381,6 +393,7 @@ components:
     version: 15.2.0
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     kind: program
+    optin_only: true
     download: https://gcc.gnu.org/
     ships: linked into tools/appimage-runtime
     platforms: [x86_64-linux, aarch64-linux]
@@ -500,6 +513,7 @@ components:
     version: "20251108"
     license: MIT
     kind: source
+    optin_only: true
     download: https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
     notice: appimage-runtime
     source: appimage-runtime
@@ -512,6 +526,7 @@ components:
     version: 3.18.3
     license: LGPL-2.1-only
     kind: source
+    optin_only: true
     download: https://github.com/libfuse/libfuse/releases/download/fuse-3.18.3/fuse-3.18.3.tar.gz
     notice: libfuse
     source: libfuse

@@ -8,7 +8,8 @@ class RuntimeBuilder
   # Ruby the runtime carries: that each program it compiles loads only
   # glibc's libraries and those the runtime ships, from where its RPATH
   # leads; that no file of the runtime needs a newer glibc than its
-  # floor (RuntimeBuilder#linux_floor); and AppImage's runtime in tools/.
+  # floor (RuntimeBuilder#linux_floor); and, in an opt-in runtime,
+  # AppImage's runtime in tools/.
   class GlibcRuntime
     # The shared libraries of glibc's that any program may need.
     SYSTEM = /\A(?:libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|ld-linux[-\w.]*\.so\.\d)\z/
@@ -32,11 +33,12 @@ class RuntimeBuilder
       raise "#{output} needs libraries a runtime does not ship: #{foreign.join(', ')}" unless foreign.empty?
     end
 
-    # Puts AppImage's runtime into +stage+'s tools/, and raises, naming
+    # Puts AppImage's runtime into +stage+'s tools/ when the builder builds
+    # an opt-in runtime, the one that has it, and raises, naming
     # each, when a file of the runtime in +stage+ needs a newer glibc than
     # its floor, which every app built on the runtime would inherit.
     def finish(stage)
-      copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime"))
+      copy_appimage_runtime(File.join(stage, "tools", "appimage-runtime")) if @builder.opt_in?
       floor = @builder.linux_floor.glibc
       late = GlibcRuntime.above_floor(GlibcRuntime.needing_glibc(stage, readers: Fledge::Binary::Readers.local("linux")), floor)
       raise "these need a glibc newer than #{floor}, the floor of apps on #{@builder.top}: #{late.join(', ')}" unless late.empty?

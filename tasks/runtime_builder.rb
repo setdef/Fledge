@@ -272,8 +272,10 @@ class RuntimeBuilder
   # tasks/release_files.rb checks the release against it.
   def self.release_assets(version: Fledge::VERSION)
     [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
-      lgpl = !LicenseAudit::SourceBundle.new(platform: name).components.empty?
-      released(name).flat_map { |builder| builder.assets(version:).filter_map { |kind, file| file if kind != :sources || lgpl } }
+      released(name).flat_map do |builder|
+        sources = !LicenseAudit::SourceBundle.new(platform: name, opt_in: builder.opt_in?).components.empty?
+        builder.assets(version:).filter_map { |kind, file| file if kind != :sources || sources }
+      end
     end.sort
   end
 

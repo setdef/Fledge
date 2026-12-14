@@ -24,9 +24,10 @@
 # no Ruby of its own (runtime/sources.yml's manylinux-ruby), into the
 # folder Fledge's builds keep downloads in
 # ($XDG_CACHE_HOME/fledge/downloads), checked by its SHA-256, with
-# the computer's own Ruby. Before the image, it builds AppImage's
-# runtime, which links musl, in Alpine (appimage_runtime, below), the
-# same way.
+# the computer's own Ruby. For the opt-in runtime, the one that has
+# AppImage's runtime, it builds that program, which links musl, in Alpine
+# before the image (appimage_runtime, below), the same way; a default
+# runtime has none, and starts no Alpine container.
 #
 #   .github/scripts/glibc-runtime.sh --in-image PLATFORM KIND ARCHIVE
 #
@@ -162,7 +163,7 @@ on_host() {
   local image
   image=$(ruby tasks/runtime_builder.rb glibc-image "${runtime[@]}")
   container_runner
-  appimage_runtime "$root" "$cache"
+  if [ "$kind" = optin ]; then appimage_runtime "$root" "$cache"; fi
   set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}"
   # The runtime's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.

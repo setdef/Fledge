@@ -37,8 +37,11 @@ check() {
   tree=$(echo "$work"/fledge-runtime-*)
   cmp "$tree/notices/sbom.spdx.json" "$runtimes"/fledge-runtime-*-"$name".spdx.json
   cmp "$tree/notices/NOTICES.txt" "$runtimes"/fledge-runtime-*-"$name"-NOTICES.txt
-  case "$platform" in
-    *-linux | *-mingw-ucrt)
+  # A source bundle comes with a runtime that ships a component whose
+  # license asks for its source: every Windows runtime, and a Linux
+  # opt-in runtime, since only that one has AppImage's runtime and libfuse.
+  case "$platform:$name" in
+    *-mingw-ucrt:* | *-linux:*-optin)
       mkdir -p "$work-bundle"
       tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
       bundle=$(echo "$work-bundle"/fledge-runtime-*-lgpl-sources)
@@ -46,8 +49,8 @@ check() {
       diff -r "$bundle" "$tree/notices/sources"
       ;;
     *)
-      if ls "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz 2>/dev/null; then echo "::error::$platform ships no LGPL library"; exit 1; fi
-      if [ -e "$tree/notices/sources" ]; then echo "::error::$platform's runtime holds notices/sources/, but ships nothing that asks for its source"; exit 1; fi
+      if ls "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz 2>/dev/null; then echo "::error::$name ships no component whose license asks for its source"; exit 1; fi
+      if [ -e "$tree/notices/sources" ]; then echo "::error::$name's runtime holds notices/sources/, but ships nothing that asks for its source"; exit 1; fi
       ;;
   esac
   ruby tasks/license_audit.rb --platform "$platform" "$@" --tree "$tree"

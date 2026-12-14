@@ -47,7 +47,7 @@ The old app must have been built by this same version of Fledge, for this platfo
 
 ## From inside an app, on a computer with no Ruby
 
-An app that carries Fledge as one of its gems can run `fledge build --from` itself, with the Ruby it carries, to build new apps from itself on a computer with no Ruby installed. Two systems need tools that a computer may lack: Windows needs the runtime's launchers, rcedit, and NSIS, and Linux needs the AppImage runtime for an AppImage. Have the app carry them:
+An app that carries Fledge as one of its gems can run `fledge build --from` itself, with the Ruby it carries, to build new apps from itself on a computer with no Ruby installed. Two systems need tools that a computer may lack: Windows needs the runtime's launchers, rcedit, and NSIS, and Linux needs the AppImage runtime for an AppImage, which only an app built on the opt-in runtime has. Have the app carry them:
 
 <!-- SPDX-SnippetBegin -->
 <!--

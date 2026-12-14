@@ -96,7 +96,7 @@ class RuntimeBuilderTest < Minitest::Test
       sbom: "fledge-runtime-1.2.3-x86_64-linux.spdx.json",
       notices: "fledge-runtime-1.2.3-x86_64-linux-NOTICES.txt",
       sources: "fledge-runtime-1.2.3-x86_64-linux-lgpl-sources.tar.gz",
-    }, builder("x86_64-linux").assets(version: "1.2.3"))
+    }, builder("x86_64-linux").assets(version: "1.2.3"), "the names are the same whether or not a release publishes the bundle")
     assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
 
@@ -139,20 +139,19 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "gpl is not a kind of runtime: write optin for the platform's opt-in runtime, or nothing for its default runtime", error.message
   end
 
-  # Linux ships an LGPL library, and Windows NSIS, whose
-  # license asks for its source, so their releases carry the source; macOS
-  # ships neither. The mobile runtimes carry three each
+  # A Linux opt-in runtime ships an LGPL library, and Windows NSIS, whose
+  # license asks for its source, so their releases carry the source; a
+  # default Linux runtime and macOS ship neither. The mobile runtimes carry three each
   # (test/mobile_runtime_test.rb).
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 41, assets.size
+    assert_equal 39, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-mingw-ucrt-lgpl-sources.tar.gz"
-    assert_includes assets, "fledge-runtime-1.2.3-aarch64-linux-lgpl-sources.tar.gz"
-    refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-lgpl-sources.tar.gz"
+    %w[x86_64-linux aarch64-linux arm64-darwin].each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
     %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.tar.gz"

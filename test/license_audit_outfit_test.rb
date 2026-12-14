@@ -127,7 +127,7 @@ class LicenseAuditOutfitTest < Minitest::Test
     ]
     assert_equal rows, section.scan(/^\| ([^|]+?) \| \S/).flatten - ["Component"]
     assert_includes section, "is [Outfit](https://github.com/outfit-rb)'s"
-    assert_includes section, "The default runtime contains none; the opt-in runtime contains libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes section, "The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
   end
 
   # The opt-in runtime holds Outfit's opt-in ruby, whose notices and SBOM

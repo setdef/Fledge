@@ -22,7 +22,7 @@ A Fledge that has no SHA-256 for a runtime refuses to download it. `Runtimes#at_
 | - | - |
 | Ruby, its standard library, default gems, and bundled gems | `bin`, `lib`, `include`, `libexec` (on Windows, under `ruby`) |
 | the launchers | `launcher`, and on Windows `launcherw.exe` too |
-| build tools | `tools`: on Windows rcedit, NSIS, and `llvm-readobj.exe`; on Linux the AppImage runtime |
+| build tools | `tools`: on Windows rcedit, NSIS, and `llvm-readobj.exe`; in a Linux opt-in runtime, the AppImage runtime |
 | Ruby's description | `RUBY_DESCRIPTION`, which the build reads and the app doesn't carry |
 | notices | `notices`, with the sources of LGPL components, written by the [license audit](license-audit.md) |
 
@@ -46,13 +46,13 @@ CI builds the opt-in runtime of each glibc Linux and Windows platform right afte
 
 ## Where AppImage's runtime comes from
 
-Every Linux runtime's `tools/appimage-runtime` is AppImage's type 2 runtime, which `RuntimeBuilder::AppImageRuntime` builds from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves.
+A Linux opt-in runtime's `tools/appimage-runtime` is AppImage's type 2 runtime. A default Linux runtime has neither it nor the sources that came with it, since it links libfuse, under the LGPL-2.1, which Outfit rules opt-in only (ADR 111). `licenses.yml` marks the program and each library linked into it `optin_only`, so the audit fails a default runtime that holds one. `GlibcRuntime` copies the program into the opt-in runtime alone, and `glibc-runtime.sh` starts Alpine only to build that runtime. `RuntimeBuilder::AppImageRuntime` builds the program from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves.
 
 It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists. Alpine's platform, musl, is not one Fledge has a runtime for, so that build is told its platform by name (`RuntimeBuilder.appimage_runtime_builder`) and never asks the computer for it.
 
 ### Reusing the program
 
-Installing Alpine's packages takes minutes and linking the program takes seconds, so the script decides on the computer, before it starts any container, whether the program has to be built. `ruby tasks/runtime_builder.rb appimage-runtime-check` reads the record beside the program (`tmp/appimage-runtime/runtime-ARCHITECTURE.key.json`) through `RuntimeBuilder::Key`, as a runtime's build reads its own, and exits 0, saying the program is reused, or exits 1, saying which inputs changed. The script starts Alpine only after an exit of 1, so the opt-in runtime's build, which follows the default one's, doesn't start an Alpine container.
+Installing Alpine's packages takes minutes and linking the program takes seconds, so the script decides on the computer, before it starts any container, whether the program has to be built. `ruby tasks/runtime_builder.rb appimage-runtime-check` reads the record beside the program (`tmp/appimage-runtime/runtime-ARCHITECTURE.key.json`) through `RuntimeBuilder::Key`, as a runtime's build reads its own, and exits 0, saying the program is reused, or exits 1, saying which inputs changed. The script starts Alpine only after an exit of 1, so a rebuild of the opt-in runtime starts no Alpine container when its inputs are the ones the record describes.
 
 The record holds a digest for each input, and the program's SHA-256:
 

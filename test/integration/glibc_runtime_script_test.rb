@@ -143,13 +143,26 @@ class GlibcRuntimeScriptTest < Minitest::Test
     recipe
   end
 
-  def test_a_program_built_from_what_it_would_be_built_from_now_starts_no_alpine_container
+  # AppImage's runtime is in an opt-in runtime alone, so a default
+  # runtime's build runs the manylinux image only, and leaves no program in
+  # tmp/appimage-runtime.
+  def test_a_default_runtime_starts_no_alpine_container
     container_program("podman", version: "podman version 5.7.0", rootless: "true")
-    leave_appimage_runtime
     ran = build
 
     assert_equal 1, ran.size
     assert_includes ran.first, " #{manylinux} "
+    assert_includes ran.first, " --in-image #{platform} default "
+    refute_path_exists appimage_runtime
+  end
+
+  def test_a_program_built_from_what_it_would_be_built_from_now_starts_no_alpine_container
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    leave_appimage_runtime
+    ran = build("optin")
+
+    assert_equal 1, ran.size
+    assert_includes ran.first, " #{manylinux(opt_in: true)} "
     assert_includes @output, "reusing #{appimage_runtime}"
     assert_path_exists appimage_runtime
   end
@@ -159,7 +172,7 @@ class GlibcRuntimeScriptTest < Minitest::Test
     recipe = leave_appimage_runtime
     record = JSON.parse(File.read(recipe.record_path(appimage_runtime))).tap { |parts| parts.fetch("parts")["Alpine packages"] = "0" }
     File.write(recipe.record_path(appimage_runtime), JSON.generate(record))
-    ran = build
+    ran = build("optin")
 
     assert_equal 2, ran.size
     assert_includes @output, "building, because its Alpine packages changed since it was built"
@@ -170,7 +183,7 @@ class GlibcRuntimeScriptTest < Minitest::Test
   def test_docker_runs_both_images_and_hands_back_what_they_wrote
     container_program("docker", version: "Docker version 27.3.1, build ce12230")
     container_program("podman", version: "podman version 5.7.0", rootless: "true")
-    ran = build
+    ran = build("optin")
 
     assert_equal 2, ran.size
     ran.each do |command|
@@ -184,7 +197,7 @@ class GlibcRuntimeScriptTest < Minitest::Test
   # which inside a user namespace is another user's, would take it away.
   def test_rootless_podman_runs_both_images_and_leaves_the_ownership_of_what_they_wrote
     container_program("podman", version: "podman version 5.7.0", rootless: "true")
-    ran = build
+    ran = build("optin")
 
     assert_equal 2, ran.size
     ran.each do |command|
@@ -200,11 +213,11 @@ class GlibcRuntimeScriptTest < Minitest::Test
   def test_each_image_has_its_registry_and_is_the_one_sources_yml_pins
     container_program("podman", version: "podman version 5.7.0", rootless: "true")
     sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
-    alpine, glibc = build
+    alpine, glibc = build("optin")
 
     assert_includes alpine, " docker.io/library/#{sources.dig('images', 'alpine-ruby', 'image')} "
-    assert_includes glibc, " #{manylinux} "
-    assert_includes glibc, " --in-image #{platform} default "
+    assert_includes glibc, " #{manylinux(opt_in: true)} "
+    assert_includes glibc, " --in-image #{platform} optin "
   end
 
   # The opt-in runtime has a floor of its own, so its image is asked for
@@ -221,7 +234,7 @@ class GlibcRuntimeScriptTest < Minitest::Test
   # podman-docker installs podman's program under docker's name.
   def test_a_docker_command_that_is_rootless_podman_leaves_the_ownership_too
     container_program("docker", version: "podman version 5.7.0", rootless: "true")
-    ran = build
+    ran = build("optin")
 
     assert_equal 2, ran.size
     ran.each do |command|
@@ -234,14 +247,14 @@ class GlibcRuntimeScriptTest < Minitest::Test
   def test_rootful_podman_hands_back_what_it_wrote
     container_program("podman", version: "podman version 5.7.0", rootless: "false")
 
-    assert(build.all? { |command| command.include?(" -e FLEDGE_OWNER=#{Process.uid}:#{Process.gid} ") })
+    assert(build("optin").all? { |command| command.include?(" -e FLEDGE_OWNER=#{Process.uid}:#{Process.gid} ") })
   end
 
   # With no container program, bubblewrap enters each image, and nothing
   # hands back an owner, since its root is the account.
   def test_with_no_container_program_bubblewrap_enters_both_images
     fake_unprivileged_tools
-    ran = build
+    ran = build("optin")
 
     assert_equal 2, ran.size
     ran.each do |command|

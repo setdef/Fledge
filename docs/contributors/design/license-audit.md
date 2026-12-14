@@ -32,6 +32,10 @@ The map's components list none of Outfit's LGPL libraries, since the audit judge
 
 Two other ways were weighed. Merging Outfit's notices and SBOM into Fledge's would give one file of each, but would rewrite Outfit's documents, so nobody could check them against Outfit's release, and Fledge would carry code to merge SPDX documents. Auditing Outfit's files with Fledge's map again would need an entry for every component Outfit compiles in, a copy of what Outfit's audit already keeps.
 
+## Components that only an opt-in runtime has
+
+`runtime/licenses.yml` marks a component `optin_only` when ADR 111 puts it in a platform's opt-in runtime alone: AppImage's runtime, each library linked into it (libfuse among them), and their sources. `LicenseAudit` fails a default runtime that holds an `optin_only` component, by any file it owns or any file it is compiled into, with the rule `optin-only`, whatever the component's license. `SourceBundle` leaves such a component out of a default runtime's bundle, so a default Linux runtime has no `-lgpl-sources` bundle and no `notices/sources/`. The page and `runtime/audited.yml` read these components from the map, since no default runtime holds them.
+
 ## The categories
 
 `LicensePolicy` puts every license in one of five categories, from least to most restrictive:

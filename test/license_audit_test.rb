@@ -41,6 +41,12 @@ class LicenseAuditTest < Minitest::Test
     FileUtils.rm_rf([@tree, @pins].compact)
   end
 
+  # Outfit's opt-in ruby here, which keeps libxcrypt's source as the map
+  # lists it.
+  def optin_outfit
+    outfit(OUTFIT.merge("notices/sources/libxcrypt/BUILD.txt" => "how it was built\n"))
+  end
+
   # Gives Outfit's ruby in the tree the +files+, which are paths in it.
   def outfit(files)
     @outfit = OutfitTree.new(@tree, files)
@@ -78,8 +84,8 @@ class LicenseAuditTest < Minitest::Test
     write("lib/ruby/gems/4.1.0+5/cache/#{name}-#{version}.gem", gem.string)
   end
 
-  def audit
-    LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0").call
+  def audit(opt_in: false)
+    LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", opt_in:).call
   end
 
   def rules(report)
@@ -152,12 +158,30 @@ class LicenseAuditTest < Minitest::Test
   # own, because Fledge publishes the runtime's source and libfuse's;
   # the audit finds every library it says is linked in.
   def test_libfuse_linked_into_the_appimage_runtime_whose_source_is_published_passes
+    optin_outfit
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
 
-    report = audit
+    report = audit(opt_in: true)
     assert_empty report.violations.map(&:to_s)
     present = report.present.map(&:id)
     %w[appimage-runtime libfuse squashfuse zstd zlib-appimage musl mimalloc gcc-runtime-alpine].each { |id| assert_includes present, id }
+  end
+
+  # ADR 111: the map says AppImage's runtime, and each library linked
+  # into it, is in an opt-in runtime alone, so a default runtime that
+  # holds the program fails, whatever its licenses.
+  def test_a_default_runtime_that_holds_appimages_runtime_fails_by_the_map
+    write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
+    optin_only = audit.violations.select { |violation| violation.rule == "optin-only" }
+
+    assert_equal %w[appimage-runtime gcc-runtime-alpine libfuse mimalloc musl squashfuse zlib-appimage zstd],
+      optin_only.map { |violation| violation.message[/\A\S+/] }.sort
+    assert_equal ["tools/appimage-runtime"], optin_only.map(&:path).uniq
+    assert_includes optin_only.first.message, "only in the platform's opt-in runtime"
+  end
+
+  def test_a_default_runtime_without_appimages_runtime_has_no_optin_only_violation
+    assert_empty audit.violations.select { |violation| violation.rule == "optin-only" }
   end
 
   # The same code in the launcher, the program an app's developer ships
@@ -177,7 +201,7 @@ class LicenseAuditTest < Minitest::Test
     File.write(path, map.to_yaml)
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
 
-    report = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, map: path, fledge: "0.0.0").call
+    report = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, map: path, fledge: "0.0.0", opt_in: true).call
     assert_includes report.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/appimage-runtime"]
   ensure
     FileUtils.rm_f(path) if path
@@ -512,7 +536,7 @@ class LicenseAuditTest < Minitest::Test
   # asks for, and a phone project's fledge.cfg names no version.
   def test_only_notices_that_name_a_source_bundle_say_how_to_read_its_version
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
-    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "5d14416a")
+    audit_run = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "5d14416a", opt_in: true)
     linux = LicenseAudit::Notices.new(audit_run.call, commit: "5d14416a", map: audit_run.map).text
     Dir.mktmpdir do |tree|
       FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5/rubygems/defaults"))
@@ -537,7 +561,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  # Each Linux runtime's bundle holds, since libfuse is linked into
+  # Each Linux opt-in runtime's bundle holds, since libfuse is linked into
   # AppImage's runtime, the runtime's own source and libfuse's (LGPL-2.1,
   # section 6(a)), each with its license and how it was built.
   # Puts +content+ in the download cache +downloads+ as the file +name+,
@@ -562,6 +586,18 @@ class LicenseAuditTest < Minitest::Test
       assert_equal ["fledge-runtime-x86_64-linux-optin-lgpl-sources"], Dir.children(unpacked)
       readme = File.read(File.join(unpacked, "fledge-runtime-x86_64-linux-optin-lgpl-sources", "README.txt"))
       assert_includes readme, "Fledge's\nx86_64-linux opt-in runtime ships"
+    end
+  end
+
+  # A default runtime has no AppImage runtime, so no source to publish:
+  # its bundle has no components, and writes nothing.
+  def test_a_default_linux_runtime_has_no_source_bundle
+    Dir.mktmpdir do |directory|
+      bundle = linux_bundle(directory)
+
+      assert_empty bundle.components
+      assert_nil bundle.write(directory, version: "0.0.0")
+      assert_nil bundle.copy_into(File.join(directory, "runtime"))
     end
   end
 
@@ -593,10 +629,11 @@ class LicenseAuditTest < Minitest::Test
   # lists them, and NOTICES.txt says where they are.
   def test_the_runtime_carries_the_sources_in_its_notices_and_the_audit_accounts_for_them
     Dir.mktmpdir do |directory|
-      assert_equal File.join(@tree, "notices/sources"), linux_bundle(directory).copy_into(@tree)
+      assert_equal File.join(@tree, "notices/sources"), linux_bundle(directory, opt_in: true).copy_into(@tree)
     end
+    optin_outfit
     write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
-    run = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0")
+    run = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, fledge: "0.0.0", opt_in: true)
     report = run.call
     owners = report.owners.transform_values(&:id)
 
@@ -648,9 +685,9 @@ class LicenseAuditTest < Minitest::Test
 
   def test_the_source_bundle_holds_the_pinned_sources_their_licenses_and_how_they_were_built
     Dir.mktmpdir do |directory|
-      bundle = linux_bundle(directory)
+      bundle = linux_bundle(directory, opt_in: true)
       path = bundle.write(directory, version: "0.0.0")
-      top = File.join(Fledge::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-lgpl-sources")
+      top = File.join(Fledge::Archive.unpack(path, into: File.join(directory, "unpacked")), "fledge-runtime-x86_64-linux-optin-lgpl-sources")
       runtime = File.join(directory, "runtime")
       bundle.copy_into(runtime)
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
@@ -671,8 +708,8 @@ class LicenseAuditTest < Minitest::Test
   # /usr/bin.
   def test_the_source_bundle_builds_libfuse_as_its_authors_released_it
     Dir.mktmpdir do |directory|
-      top = File.join(Fledge::Archive.unpack(linux_bundle(directory).write(directory, version: "0.0.0"), into: File.join(directory, "unpacked")),
-        "fledge-runtime-x86_64-linux-lgpl-sources")
+      top = File.join(Fledge::Archive.unpack(linux_bundle(directory, opt_in: true).write(directory, version: "0.0.0"), into: File.join(directory, "unpacked")),
+        "fledge-runtime-x86_64-linux-optin-lgpl-sources")
       runtime = File.read(File.join(top, "appimage-runtime/BUILD.txt"))
       libfuse = File.read(File.join(top, "libfuse/BUILD.txt"))
 

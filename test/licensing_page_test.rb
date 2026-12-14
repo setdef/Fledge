@@ -63,7 +63,8 @@ class LicensingPageTest < Minitest::Test
 
     assert_includes text, "for Fledge 9.8.7, every third-party component"
     assert_equal 1, text.scan("9.8.7").size
-    assert_includes linux(text), "`fledge-runtime-VERSION-aarch64-linux-lgpl-sources.tar.gz`"
+    assert_includes linux(text), "`fledge-runtime-VERSION-aarch64-linux-optin-lgpl-sources.tar.gz`"
+    refute_includes linux(text), "`fledge-runtime-VERSION-aarch64-linux-lgpl-sources.tar.gz`"
     assert_match(/^\| Fledge launcher and RubyGems defaults \| VERSION \| `MIT` \|/, linux(text))
     refute_includes text, Fledge::VERSION
   end
@@ -128,7 +129,7 @@ class LicensingPageTest < Minitest::Test
       title = LicensingPage::TITLES.fetch(name)
       assert_includes rows, [title, "opt-in", "libxcrypt", "`LGPL-2.1-or-later`", "`lib/libcrypt.so.2`", "`notices/outfit/sources/libxcrypt/`"]
       assert_includes rows, [title, "opt-in", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
-      assert_includes rows, [title, "default", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
+      refute rows.any? { |row| row.first(3) == [title, "default", "libfuse"] }, "#{name}'s default runtime has no AppImage runtime, so no libfuse"
       refute rows.any? { |row| row.first(3) == [title, "default", "libxcrypt"] }, "#{name}'s default runtime contains no libxcrypt"
     end
     assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)"], rows.drop(1).map(&:first).uniq
@@ -146,8 +147,9 @@ class LicensingPageTest < Minitest::Test
     %w[x86_64-linux aarch64-linux].each do |name|
       section = section(text, LicensingPage::TITLES.fetch(name))
 
-      assert_includes section, "The default runtime contains libfuse (linked into AppImage's runtime); " \
+      assert_includes section, "The default runtime contains none; " \
         "the opt-in runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+      refute_includes section, "AppImage's type 2 runtime", "the table lists the default runtime's components, and AppImage's runtime is the opt-in runtime's"
       assert_includes section, "`fledge-runtime-VERSION-#{name}-optin-lgpl-sources.tar.gz`"
     end
     assert_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "no LGPL library ships on this platform"

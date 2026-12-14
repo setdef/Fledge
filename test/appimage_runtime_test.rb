@@ -194,6 +194,22 @@ class AppImageRuntimeTest < Minitest::Test
     assert_equal [[0o755, to]], asked
   end
 
+  # ADR 111: AppImage's runtime is in an opt-in runtime alone, so a default
+  # runtime's build neither needs the program nor puts it in tools/, and an
+  # opt-in runtime's build stops without it.
+  def test_only_an_opt_in_glibc_runtime_takes_the_appimage_runtime
+    stage = File.join(@dir, "stage")
+    FileUtils.mkdir_p(stage)
+    ENV.delete("FLEDGE_APPIMAGE_RUNTIME")
+
+    linux = Fledge::Platform.find("x86_64-linux")
+    RuntimeBuilder::GlibcRuntime.new(RuntimeBuilder.new(platform: linux)).finish(stage)
+    refute_path_exists File.join(stage, "tools")
+
+    error = assert_raises(RuntimeError) { RuntimeBuilder::GlibcRuntime.new(RuntimeBuilder.new(platform: linux, opt_in: true)).finish(stage) }
+    assert_includes error.message, "FLEDGE_APPIMAGE_RUNTIME"
+  end
+
   def test_the_glibc_runtime_refuses_to_build_without_an_appimage_runtime
     error = assert_raises(RuntimeError) do
       RuntimeBuilder::GlibcRuntime.new(@commands).copy_appimage_runtime(File.join(@dir, "tools"), nil)

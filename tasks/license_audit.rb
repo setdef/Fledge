@@ -125,7 +125,19 @@ class LicenseAudit
       archived: @archived, outfit:, vouched:)
     policy = Policy.new(@sources, method(:violate))
     report.present.each { |component| policy.check(component, report) }
+    check_optin_only(report)
     report
+  end
+
+  # A default runtime holds none of the components the map says only an
+  # opt-in runtime has (ADR 111), whatever their licenses.
+  private def check_optin_only(report)
+    return if opt_in
+
+    report.present.select(&:optin_only).each do |component|
+      where = (report.owned(component) + report.embedded_in(component)).first.to_s
+      violate("optin-only", where, "#{component.id} is only in the platform's opt-in runtime, and this is its default runtime")
+    end
   end
 
   # The LGPL libraries the map lists in the Outfit ruby this tree holds

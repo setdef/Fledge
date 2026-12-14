@@ -106,7 +106,10 @@ class LicensingPage
 
   # What the page needs of a platform: its components but gems, its
   # gems' names by license, and its LGPL libraries.
-  class Summary < Data.define(:components, :gems, :lgpl); end
+  # +lgpl+ is those the platform's default runtime holds, and +optin_lgpl+
+  # those that only its opt-in runtime does (runtime/licenses.yml's
+  # optin_only), which no default runtime's audit can find.
+  class Summary < Data.define(:components, :gems, :lgpl, :optin_lgpl); end
 
   # A component, as the page shows it. +source+ is the pin of its
   # published source, which a runtime keeps in notices/sources/.
@@ -124,7 +127,7 @@ class LicensingPage
   # LGPL library's, whose obligations name them, and Fledge's own, on
   # the platform the page names them from (OWN_FILES).
   def self.files?(platform, component)
-    lgpl?(component) || embedded?(platform, component)
+    !component.optin_only && (lgpl?(component) || embedded?(platform, component))
   end
 
   # Whether the page names the files +component+ is compiled into on
@@ -230,7 +233,8 @@ class LicensingPage
 
   private def summary(platform)
     found = @findings.fetch(platform) { raise stale("records no runtime for #{platform}") }
-    components = components(platform, found).reject { |component| found.absent.include?(component.id) }
+    all = components(platform, found)
+    components = all.reject { |component| component.optin_only || found.absent.include?(component.id) }
     components = components.sort_by { |component| [component.first_party ? 0 : 1, component.name.downcase] }
     row = lambda do |component|
       files = LicensingPage.files?(platform, component) ? found.files.fetch(component.id) { raise stale("names no files of #{component.id} on #{platform}") } : []
@@ -241,8 +245,10 @@ class LicensingPage
     corrections = @map.fetch("gems", {})
     gems = found.gems.group_by { |name, declared| corrections.fetch(name, {}).fetch("license", declared) }
     _sources, libraries = components.partition { |component| component.kind == "source" }
+    optin = all.select { |component| component.optin_only && LicensingPage.lgpl?(component) }
     Summary.new(components: components.map(&row), gems: gems.transform_values { |list| list.map(&:first).sort }.sort.to_h,
-      lgpl: libraries.select { |component| LicensingPage.lgpl?(component) }.map(&row))
+      lgpl: libraries.select { |component| LicensingPage.lgpl?(component) }.map(&row),
+      optin_lgpl: optin.map { |component| Row.new(name: component.name, version: component.version, license: component.license, ships: component.ships, files: [], embedded: [], first_party: false, source: component.source) })
   end
 
   # Why the findings cannot write the page: they come from runtimes
@@ -274,13 +280,13 @@ class LicensingPage
     <<~EVERYWHERE
       ## On every platform
 
-      **Your own code stays yours.** Nothing in a runtime asks for your app's source code or object files. The GPL appears in a runtime only with an exception that lifts its terms from programs compiled with the code (GCC's runtime library exception, LLVM's exception, Bison's exception) or beside a permissive license you may take instead (Perl's Artistic License, for Ruby's `win32/win32.c`); the LGPL appears only as a separate shared library, or linked into a program that is not Fledge's own and whose source Fledge publishes with the library's (AppImage's runtime, in a Linux app's AppImage). Fledge's license policy (`runtime/licenses.yml`) fails the build of any runtime that holds anything else, including an LGPL library linked into Fledge's launcher, the program your app's users run.
+      **Your own code stays yours.** Nothing in a runtime asks for your app's source code or object files. The GPL appears in a runtime only with an exception that lifts its terms from programs compiled with the code (GCC's runtime library exception, LLVM's exception, Bison's exception) or beside a permissive license you may take instead (Perl's Artistic License, for Ruby's `win32/win32.c`); the LGPL appears only as a separate shared library, or linked into a program that is not Fledge's own and whose source Fledge publishes with the library's (AppImage's runtime, in an opt-in Linux app's AppImage). Fledge's license policy (`runtime/licenses.yml`) fails the build of any runtime that holds anything else, including an LGPL library linked into Fledge's launcher, the program your app's users run.
 
       **Keep the notices.** The permissive licenses below ask that copies of the software keep their copyright notices and license texts: MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software"; BSD-2-Clause and BSD-3-Clause ask that a redistribution in binary form "reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution"; Apache-2.0, section 4, asks for a copy of the license and the attribution notices; Ruby is under Ruby's license or, at your choice, BSD-2-Clause. The app's `notices/NOTICES.txt` holds them, and on a desktop `notices/outfit/NOTICES.txt` holds those of Outfit's ruby; ship the app's folder with its `notices/` folder in it.
 
       #{certificates}
 
-      **A windowed app's installers** hold the app, its `notices/` with them, and on Windows and Linux more of the runtime's components, which its section lists as shipping in `tools/`: a Windows app's setup program is made of NSIS's stub and plug-ins (the zlib license, which asks nothing of a binary) and compressed with NSIS's LZMA module, which is under the Common Public License 1.0: its section 3 asks that a program distributed in object code say that its source is available and how to get it, and Fledge does both, putting NSIS's source in the app's `notices/sources/nsis/`, which the setup program installs with the app, publishing it in `fledge-runtime-VERSION-x64-mingw-ucrt-lgpl-sources.tar.gz` beside each Windows runtime, and saying so in the app's `notices/NOTICES.txt`; and a Linux app's AppImage begins with AppImage's runtime (MIT), which Fledge builds from AppImage's source, with libfuse (LGPL-2.1, as [below](#libraries-under-the-lgpl) says), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause), zlib, mimalloc, and musl (MIT) linked in. A macOS app's disk image holds nothing but the app. Each installer's notices are the app's `notices/`, which it holds: `NOTICES.txt`, and on Linux and Windows the sources in `notices/sources/`.
+      **A windowed app's installers** hold the app, its `notices/` with them, and on Windows and Linux more of the runtime's components, which its section lists as shipping in `tools/`: a Windows app's setup program is made of NSIS's stub and plug-ins (the zlib license, which asks nothing of a binary) and compressed with NSIS's LZMA module, which is under the Common Public License 1.0: its section 3 asks that a program distributed in object code say that its source is available and how to get it, and Fledge does both, putting NSIS's source in the app's `notices/sources/nsis/`, which the setup program installs with the app, publishing it in `fledge-runtime-VERSION-x64-mingw-ucrt-lgpl-sources.tar.gz` beside each Windows runtime, and saying so in the app's `notices/NOTICES.txt`; and an opt-in Linux app's AppImage begins with AppImage's runtime (MIT), which only the opt-in runtime contains and Fledge builds from AppImage's source, with libfuse (LGPL-2.1, as [below](#libraries-under-the-lgpl) says), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause), zlib, mimalloc, and musl (MIT) linked in. A macOS app's disk image holds nothing but the app. Each installer's notices are the app's `notices/`, which it holds: `NOTICES.txt`, and the sources in `notices/sources/` of an opt-in Linux app and of a Windows app.
 
       **Fledge's own files** in an app are #{own_files(ours)}. Fledge's code in them is Fledge's work, copyright 2026 setdef, under the MIT License, which asks only that its copyright notice and permission notice be included in all copies; `notices/NOTICES.txt` names those files and carries Fledge's license text, so keeping `notices/` meets it.
     EVERYWHERE
@@ -367,7 +373,12 @@ class LicensingPage
 
   private def obligation(platform, summary)
     runtimes = libraries(platform, summary)
-    bundles = RUNTIMES.map { |runtime| "`#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in: runtime == 'opt-in')}` for the #{runtime} runtime" }
+    bundles = RUNTIMES.filter_map do |runtime|
+      opt_in = runtime == "opt-in"
+      next if LicenseAudit::SourceBundle.new(platform:, opt_in:).components.empty?
+
+      "`#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in:)}` for the #{runtime} runtime"
+    end
     "keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. " \
       "#{contents(runtimes)} The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, " \
       "and Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as #{bundles.join(' and ')}."
@@ -388,12 +399,13 @@ class LicensingPage
   # leaves to Outfit's (runtime/licenses.yml's outfit_lgpl). The copyleft
   # runtime has all of the default runtime's.
   private def libraries(platform, summary)
-    found = summary.lgpl.map do |row|
+    library = lambda do |row|
       Library.new(name: row.name.sub(/,.*/, ""), license: row.license, source: "#{LicenseAudit::SourceBundle::FOLDER}/#{row.source}/",
         held: row.files.empty? ? "linked into AppImage's runtime" : row.files.map { |file| "`#{file}`" }.join(", "))
     end
+    found = summary.lgpl.map(&library)
     outfit = outfit_libraries(platform)
-    { "default" => found + outfit.fetch("default"), "opt-in" => found + outfit.fetch("optin") }
+    { "default" => found + outfit.fetch("default"), "opt-in" => found + summary.optin_lgpl.map(&library) + outfit.fetch("optin") }
   end
 
   # The libraries of each of Outfit's rubies for +platform+, by ruby, as
@@ -412,7 +424,7 @@ class LicensingPage
     <<~LGPL
       ## Libraries under the LGPL
 
-      Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of a Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and an opt-in runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
+      Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of an opt-in Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and an opt-in runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
 
       | Platform | Runtime | Library | License | Where the app holds it | Source in the app |
       |---|---|---|---|---|---|
@@ -428,12 +440,12 @@ class LicensingPage
       - Make the library's source available, in one of the ways section 6 lists: accompany the app with it (6(a)), offer access to it from the same place you offer the app (6(d)), or include a written offer, valid for at least three years, to give it (6(c)). Fledge puts the exact source, and how its copy was built, into every app whose runtime contains the library, in the folder the table above gives for the runtime, so an app that keeps its `notices/` folder is accompanied by the source wherever it goes, as section 6(a) describes, whatever becomes of any server. On Linux the library is in Outfit's ruby, so its source is in the folder where the runtime keeps Outfit's notices, which the table gives, and Outfit's release publishes it as well. Because the license is "or later", you may instead take LGPL-3.0's terms, which convey source by GNU GPL version 3, section 6; its section 6(d) allows the source to be "on a different server (operated by you or a third party)" with "clear directions next to the object code", while you "remain obligated to ensure that it is available for as long as needed".
       - Your app's terms must permit modification of the work for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph). This falls on your license agreement, if your app has one.
 
-      ### libfuse (LGPL-2.1-only), in a Linux app's AppImage
+      ### libfuse (LGPL-2.1-only), in an opt-in Linux app's AppImage
 
       libfuse is linked into AppImage's runtime (MIT), a program of its own that is not your app and not Fledge's launcher; the app inside the AppImage is started by it, and links nothing of libfuse. The LGPL's terms for a work linked with the library apply to that runtime, and Fledge meets the ones that ask for source:
 
       - A prominent notice that the library is used and is covered by the LGPL, and a copy of the license (LGPL-2.1, section 6). Fledge's `notices/NOTICES.txt`, which the AppImage holds, does this, and so does the runtime's own `--appimage-help`.
-      - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every Linux app, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit Fledge built it from, with its build scripts and its patch to libfuse, and how Fledge built it) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-lgpl-sources.tar.gz` beside each Linux platform's default runtime, and in `fledge-runtime-VERSION-PLATFORM-optin-lgpl-sources.tar.gz` beside its opt-in runtime.
+      - The complete machine-readable source of the library, and of the runtime it is linked into, so that whoever receives the AppImage can modify libfuse and relink the runtime with it (section 6(a)). Fledge puts both into every app built on a Linux opt-in runtime, and so into its AppImage, in `notices/sources/appimage-runtime/` (AppImage's runtime at the commit Fledge built it from, with its build scripts and its patch to libfuse, and how Fledge built it) and `notices/sources/libfuse/` (libfuse's release), which is section 6(a)'s way, and publishes the same folders in `fledge-runtime-VERSION-PLATFORM-optin-lgpl-sources.tar.gz` beside each Linux platform's opt-in runtime.
       - Terms that permit modification of the runtime for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph) concern the runtime, which is MIT and permits both; your app's own terms need say nothing of it.
     LGPL
   end

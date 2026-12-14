@@ -410,25 +410,8 @@ class PinMoveTest < Minitest::Test
   end
 
   RUST_SOURCES = <<~YAML
-    ruby-build:
-      rust:
-        version: 1.99.1
-        platforms:
-          arm64-darwin:
-            rustc:
-              url: https://static.rust-lang.org/dist/rustc-1.99.1-aarch64-apple-darwin.tar.xz
-              sha256: #{'a1' * 32}
-            rust-std:
-              url: https://static.rust-lang.org/dist/rust-std-1.99.1-aarch64-apple-darwin.tar.xz
-              sha256: #{'a2' * 32}
-  YAML
-
-  RUST_LICENSES = <<~YAML
-    components:
-      - id: rust-std-fledge
-        version: 1.99.1
-        download: https://github.com/rust-lang/rust/tree/1.99.1
-        evidence: /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/
+    rust:
+      version: 1.99.1
   YAML
 
   RUST_FILES = {
@@ -437,30 +420,17 @@ class PinMoveTest < Minitest::Test
       "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
   }.freeze
 
-  # Rust compiles YJIT and ZJIT into the runtimes' Ruby with its standard
-  # library, and mise.toml's Rust builds the Android runtime's, so the
-  # two move together, with the commit the license audit finds in the
-  # standard library's paths and the SHA-256 Rust publishes beside each
-  # tarball.
-  def test_rust_moves_with_mise_toml_s_rust_and_the_commit_its_paths_name
-    manifest = -> (version, commit) { "[pkg.rustc]\nversion = \"#{version} (#{commit[0, 9]} 2026-11-25)\"\ngit_commit_hash = \"#{commit}\"\n" }
-    dist = "https://static.rust-lang.org/dist"
-    answers = Answers.new(
-      "#{dist}/channel-rust-1.99.1.toml" => manifest.call("1.99.1", "58cf8f9c35b355199727627d07ae34a4e2846d67"),
-      "#{dist}/channel-rust-1.100.1.toml" => manifest.call("1.100.1", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
-      "#{dist}/rustc-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a3' * 32}  rustc-1.100.1-aarch64-apple-darwin.tar.xz\n",
-      "#{dist}/rust-std-1.100.1-aarch64-apple-darwin.tar.xz.sha256" => "#{'a4' * 32}  rust-std-1.100.1-aarch64-apple-darwin.tar.xz\n"
-    )
-    checkout(RUST_FILES.merge("runtime/sources.yml" => RUST_SOURCES, "runtime/licenses.yml" => RUST_LICENSES)) do |root|
-      move = PinMove.new(root, entries, answers)
+  # Rust compiles the Rust gems of the examples and fixtures, and no
+  # runtime or app carries it, so a move writes no entry in the
+  # changelog: mise.toml's Rust and the pin move together, nothing more.
+  def test_rust_moves_with_mise_toml_s_rust
+    checkout(RUST_FILES.merge("runtime/sources.yml" => RUST_SOURCES)) do |root|
+      move = PinMove.new(root, entries, Answers.new({}))
       changed = move.call(finding("rust", "1.99.1", "1.100.1"))
 
-      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1").sub("a1" * 32, "a3" * 32).sub("a2" * 32, "a4" * 32), move.read("runtime/sources.yml")
-      assert_equal RUST_LICENSES.gsub("1.99.1", "1.100.1").gsub("58cf8f9c35b355199727627d07ae34a4e2846d67", "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"),
-        move.read("runtime/licenses.yml")
+      assert_equal RUST_SOURCES.gsub("1.99.1", "1.100.1"), move.read("runtime/sources.yml")
       RUST_FILES.each { |path, text| assert_equal text.gsub("1.99.1", "1.100.1"), move.read(path), path }
-      assert_includes changed.fetch("CHANGELOG.md"), "- Rust 1.100.1, from 1.99.1.\n"
-      assert_empty answers.downloaded, "each SHA-256 is the one Rust publishes beside its tarball"
+      refute changed.key?("CHANGELOG.md")
     end
   end
 

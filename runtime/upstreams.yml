@@ -183,7 +183,7 @@ watched:
   # whose evidence is the short revision of the release's commit, which
   # GitHub's API names by the release's tag.
   ruby:
-    pins: [ruby, musl-ruby.ruby, ruby-build.ruby]
+    pins: [ruby, musl-ruby.ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true
@@ -269,20 +269,6 @@ watched:
     pins: [images.amazonlinux-2023]
     page: https://hub.docker.com/v2/namespaces/library/repositories/amazonlinux/tags/2023
     pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  ubuntu-jammy:
-    pins: [images.ubuntu-jammy]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/ubuntu/tags/22.04
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
-  # The Ubuntu 22.04 packages the Ruby archive's build installs, read
-  # from the Packages index of each suite and component below each
-  # platform's archive in runtime/sources.yml.
-  ubuntu-jammy-packages:
-    pins: [ubuntu-jammy-packages]
-    suites: [jammy-updates, jammy-security, jammy]
-    components: [main, universe]
-    names: [Ubuntu 22.04's packages]
     ships: false
   # The Ubuntu 24.04 packages the .deb install check installs, read from
   # the Packages index of each suite below each platform's archive in
@@ -382,26 +368,15 @@ watched:
       url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-{version}/llvm/utils/release/build_llvm_release.bat
       zlib-llvm-readobj: '^set zlib_version=(?<version>\S+)'
       zstd-llvm-readobj: '^set zstd_version=(?<version>\S+)'
-  # Rust, whose standard library YJIT and ZJIT compile into the Ruby
-  # archive's Ruby on macOS and glibc Linux and into the Android
-  # runtime's: ruby-build's Rust, and the one mise.toml installs, which
-  # builds the Android runtime and contributors' Rust gems, from the
-  # manifest of Rust's stable channel,
-  # which names only its newest release. Each tarball's SHA-256 is the
-  # .sha256 file beside it; the commit its paths name is in the
-  # release's own manifest.
+  # Rust, which mise.toml installs and compiles the Rust gems of the
+  # examples and fixtures with, from the manifest of Rust's stable
+  # channel, which names only its newest release.
   rust:
-    pins: [ruby-build.rust]
+    pins: [rust]
     page: https://static.rust-lang.org/dist/channel-rust-stable.toml
     pattern: '\[pkg\.rustc\]\nversion = "(?<version>\d+\.\d+\.\d+) \('
     names: [Rust]
-    checksum: beside
-    advisories:
-      git: https://github.com/rust-lang/rust
-    licenses: [rust-std-fledge]
-    evidence:
-      url: https://static.rust-lang.org/dist/channel-rust-{version}.toml
-      pattern: '\[pkg\.rustc\]\nversion = "[^"]*"\ngit_commit_hash = "(?<evidence>\h{40})"'
+    ships: false
     also:
       mise.toml: ['^rust = \{ version = "(?<version>[\d.]+)"', 'channel-rust-(?<version>[\d.]+)\.toml']
       mise.rust.toml: ['^  \{ version = "(?<version>[\d.]+)", profile', '^  \{ version = "(?<version>[\d.]+)-x86_64-pc-windows-gnu"']

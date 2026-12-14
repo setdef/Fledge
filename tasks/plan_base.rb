@@ -114,7 +114,7 @@ class PlanBase
 
   # The newest of Fledge's releases of a commit before HEAD, which isn't
   # the newest of all when the build cop runs CI again on an older commit,
-  # or CI runs again on a released one. Neither a draft nor a pre-release, as the archives of Ruby are, is one of them.
+  # or CI runs again on a released one. Neither a draft nor a pre-release is one of them.
   private def last_release
     @last_release ||= begin
       tag = releases.find { |name| before?(name) } or raise "none of GitHub's newest releases is of a commit before this one"

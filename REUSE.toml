@@ -129,12 +129,6 @@ SPDX-FileCopyrightText = "Mozilla Foundation"
 SPDX-License-Identifier = "MPL-2.0"
 
 [[annotations]]
-path = "runtime/notices/rust/**"
-precedence = "override"
-SPDX-FileCopyrightText = "The Rust Project Developers"
-SPDX-License-Identifier = "MIT OR Apache-2.0"
-
-[[annotations]]
 path = "runtime/notices/mingw-w64/COPYING.MinGW-w64-runtime.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2009-2013 the mingw-w64 project"

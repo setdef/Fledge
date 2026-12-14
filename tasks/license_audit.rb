@@ -53,21 +53,16 @@ class LicenseAudit
   # The largest file whose words the audit reads.
   TEXT_LIMIT = 4_000_000
 
-  attr_reader :platform, :tree, :map, :sources, :archive, :copyleft
+  attr_reader :platform, :tree, :map, :sources, :copyleft
 
-  # With +archive+, +tree+ is the Ruby prefix of Fledge's own Ruby archive
-  # (tasks/ruby_archive.rb), which the audit reads as that build of Ruby
-  # whatever the platform's Ruby pin names, and without the files only a
-  # runtime holds (LicenseAudit.entries). With +copyleft+, +tree+ is the
-  # platform's copyleft runtime (ADR 111), which its notices and SBOM name
-  # (LicenseAudit.runtime_name).
+  # With +copyleft+, +tree+ is the platform's copyleft runtime (ADR 111),
+  # which its notices and SBOM name (LicenseAudit.runtime_name).
   #
   # +fledge+ names the Fledge that built +tree+, for the entries of
   # runtime/licenses.yml whose version is {fledge}: by default the commit
   # that builds (LicenseAudit.commit).
-  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, archive: false, copyleft: false)
+  def initialize(platform:, tree:, map: MAP, sources: SOURCES, fledge: nil, readers: LicenseAudit.readers, copyleft: false)
     @platform = platform
-    @archive = archive
     @copyleft = copyleft
     @readers = readers
     @tree = File.expand_path(tree)
@@ -106,7 +101,7 @@ class LicenseAudit
   # one of Outfit's.
   def call
     files = walk
-    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: outfit_folder) unless archive
+    outfit = OutfitRuby.in(tree, sources: @sources, platform:, copyleft:, folder: outfit_folder)
     outfit&.problems&.each { |rule, path, message| violate(rule, path, message) }
     outfit&.library_problems(outfit_libraries)&.each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit ? outfit.vouched(files, archived: @archived) : {}
@@ -234,22 +229,19 @@ class LicenseAudit
   # runtime, given +sources+, the pins of runtime/sources.yml: those whose
   # platforms name it and whose ruby_build, if any, is or lists the
   # build of Ruby the platform's Ruby pin names (upstream, unless the pin
-  # says build: fledge), or, with +archive+, Fledge's own,
-  # without the entries marked archive: false, which describe what only
-  # a runtime holds (the launcher, AppImage). So a runtime must hold
-  # what its build of Ruby compiled in, by that build's own evidence, and
-  # a pin that moves from one build to another moves the audit with it.
+  # says build: fledge). So a runtime must hold what its build of Ruby
+  # compiled in, by that build's own evidence, and a pin that moves from
+  # one build to another moves the audit with it.
   # Each entry has an id of
   # its own, since a pin's move finds the entries it rewrites by id
   # (tasks/pin_move.rb): a map that gives two entries one id is refused.
-  def self.entries(map, sources, platform, archive: false)
+  def self.entries(map, sources, platform)
     shared = map.fetch("components").map { |entry| entry.fetch("id") }.tally.select { |_id, count| count > 1 }.keys
     raise ArgumentError, "runtime/licenses.yml gives more than one entry the id #{shared.join(', ')}" if shared.any?
 
-    build = archive ? "fledge" : (sources.dig("ruby", "platforms", platform, "build") || "upstream")
+    build = sources.dig("ruby", "platforms", platform, "build") || "upstream"
     map.fetch("components").select do |entry|
-      entry.fetch("platforms").include?(platform) && Array(entry.fetch("ruby_build", build)).include?(build) &&
-        !(archive && entry["archive"] == false)
+      entry.fetch("platforms").include?(platform) && Array(entry.fetch("ruby_build", build)).include?(build)
     end
   end
 

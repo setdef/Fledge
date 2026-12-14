@@ -63,9 +63,8 @@ class ContributorToolsTest < Minitest::Test
     assert_nil sources["rubyinstaller-head"]
   end
 
-  # Every file mise.toml names by URL, patchelf's among them, is pinned
-  # by SHA-256, but RubyInstaller's head build, whose URL serves a new
-  # file each day.
+  # Every file mise.toml names by URL is pinned by SHA-256, but
+  # RubyInstaller's head build, whose URL serves a new file each day.
   def test_every_download_mise_toml_names_is_pinned_by_sha256
     downloads = mise_toml.lines.grep(/\burl = "/).grep_v(%r{/rubyinstaller-head/})
 

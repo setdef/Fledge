@@ -43,7 +43,6 @@ class RuntimeProof
     runtime/sources.yml
     tasks/download_cache.rb
     tasks/release_archive.rb
-    tasks/ruby_archive.rb
     tasks/runtime_builder.rb
     tasks/runtime_builder/**/*
     tasks/runtime_proof.rb

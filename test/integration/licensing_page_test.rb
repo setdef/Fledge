@@ -11,11 +11,6 @@ require_relative "../../tasks/licensing_page"
 # license audit checks against the real runtime/licenses.yml. CI writes
 # the page from the nine real runtimes.
 class LicensingPageFromRuntimesTest < Minitest::Test
-  # The Rust that compiles YJIT and ZJIT in Fledge's own build of Ruby
-  # (runtime/sources.yml's ruby-build), by the path its standard
-  # library's code holds.
-  FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
-
   # runtime/sources.yml, but for the Ruby pins of the desktop platforms, which
   # name Fledge's build, as the runtimes here are shaped: no test can hold the
   # notices and SBOM of Outfit's release that its pin lists.
@@ -27,7 +22,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
 
   # A macOS runtime's launcher or bin/ruby, with +more+ in it.
   def darwin_binary(more)
-    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{FLEDGE_RUST}#{more}")
+    Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "#{RubySourcePin.revision} #{more}")
   end
 
   def runtime(directory, platform, files)
@@ -67,7 +62,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     Dir.mktmpdir do |directory|
       runtime(directory, "arm64-darwin", unix(method(:darwin_binary)))
       %w[x86_64-linux aarch64-linux].each do |platform|
-        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{FLEDGE_RUST} GCC: (#{more}") }
+        elf = -> (more) { Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} GCC: (#{more}") }
         runtime(directory, platform, unix(elf).merge(
           "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
           "notices/sources/libxcrypt/libxcrypt-4.5.2.tar.xz" => "pretend libxcrypt",

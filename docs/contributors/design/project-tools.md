@@ -218,7 +218,6 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 
 | File | Role |
 | - | - |
-| `ruby_archive.rb` | builds and publishes a Ruby archive of Fledge's as a pre-release, never overwriting one |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
 | `release_files.rb` | gathers what a release publishes from a run's runtimes, its gem, and its licensing page, and refuses a set that isn't exactly the release's |
 

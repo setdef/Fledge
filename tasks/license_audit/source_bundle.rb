@@ -34,9 +34,8 @@ class LicenseAudit
     # unchanged: the bundle takes none until #write names its file. With
     # +copyleft+, the bundle is the platform's copyleft runtime's (ADR
     # 111), and named for it.
-    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, archive: false, copyleft: false)
+    def initialize(platform:, map: MAP, sources: SOURCES, downloads: DownloadCache.folder, copyleft: false)
       @platform = platform
-      @archive = archive
       @copyleft = copyleft
       @map = YAML.safe_load_file(map)
       @sources = YAML.safe_load_file(sources)
@@ -45,7 +44,7 @@ class LicenseAudit
 
     # The components that ship on the platform with a source pin.
     def components
-      LicenseAudit.entries(@map, @sources, @platform, archive: @archive).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
+      LicenseAudit.entries(@map, @sources, @platform).select { |entry| entry["source"] && entry.fetch("kind") != "source" }
     end
 
     # Writes each component's folder into the runtime folder +runtime+,

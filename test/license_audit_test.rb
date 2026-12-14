@@ -16,7 +16,6 @@ require "stringio"
 class LicenseAuditTest < Minitest::Test
   # The Rust and the OpenSSL that Fledge's build of Ruby, which the glibc
   # Linux runtimes take, compiles in.
-  RUST = LicenseEvidence.of("rust-std-fledge")
 
   # The revision the license audit looks for in a Ruby Fledge built.
   REVISION = RubySourcePin.revision
@@ -37,7 +36,7 @@ class LicenseAuditTest < Minitest::Test
     TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit")
     write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libm.so.6 libc.so.6 ld-linux-x86-64.so.2],
-      payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0)"))
+      payload: "ruby 4.1.0preview1 (revision #{REVISION}) GCC: (Ubuntu 13.3.0)"))
     write("lib/libcrypt.so.2", Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"))
     write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{OPENSSL} /etc/pki/tls/certs/ca-bundle.crt"))
     write("lib/ruby/4.1.0+5/set.rb", "class Set; end\n")
@@ -92,7 +91,7 @@ class LicenseAuditTest < Minitest::Test
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    assert_equal %w[fledge gem-csv-3.3.5 libxcrypt openssl-fledge jdx-ruby-certificates ruby rust-std-fledge ca-certificates gcc-runtime].sort,
+    assert_equal %w[fledge gem-csv-3.3.5 libxcrypt openssl-fledge jdx-ruby-certificates ruby ca-certificates gcc-runtime].sort,
       report.present.map(&:id).sort
     assert_equal "lib/libcrypt.so.2", report.links.fetch("launcher").fetch("libcrypt.so.2")
     assert_equal :system, report.links.fetch("launcher").fetch("libc.so.6")
@@ -139,7 +138,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_libxcrypt_compiled_into_another_file_fails
-    write("bin/ruby", Binaries.elf(needed: %w[libc.so.6], payload: "#{RUST} yescrypt-ROMhash"))
+    write("bin/ruby", Binaries.elf(needed: %w[libc.so.6], payload: "yescrypt-ROMhash"))
 
     assert_includes rules(audit), ["static-copyleft", "bin/ruby"]
   end
@@ -166,7 +165,7 @@ class LicenseAuditTest < Minitest::Test
   # The same code in the launcher, the program an app's developer ships
   # as their own, fails.
   def test_libfuse_linked_into_the_launcher_fails
-    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{RUST} GCC: (Ubuntu 13.3.0) " \
+    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) GCC: (Ubuntu 13.3.0) " \
                                                                           "fuse: unsupported protocol version: "))
 
     assert_includes rules(audit), ["static-copyleft", "launcher"]
@@ -209,7 +208,7 @@ class LicenseAuditTest < Minitest::Test
   end
 
   def test_a_library_neither_the_system_nor_the_runtime_provides_fails
-    write("launcher", Binaries.elf(needed: %w[libreadline.so.8 libc.so.6], payload: "#{REVISION} #{RUST}"))
+    write("launcher", Binaries.elf(needed: %w[libreadline.so.8 libc.so.6], payload: REVISION))
 
     assert_includes rules(audit), ["unresolved", "launcher"]
   end
@@ -256,108 +255,6 @@ class LicenseAuditTest < Minitest::Test
     assert_includes asked.call, "libyaml-fledge"
     sources.dig("ruby", "platforms", "x86_64-linux").delete("build")
     refute_includes asked.call, "libyaml-fledge"
-  end
-
-  FLEDGE_RUST = LicenseEvidence.of("rust-std-fledge")
-
-  # Fledge's own Ruby archive (tasks/ruby_archive.rb) is a Ruby prefix:
-  # no launcher, no Fledge code in bin/ruby, no AppImage. The audit reads
-  # it as that build, whatever the platform's Ruby pin names.
-  def write_archive_tree
-    pins = YAML.safe_load_file(File.expand_path("../runtime/sources.yml", __dir__)).fetch("musl-ruby")
-    openssl = pins.dig("openssl", "version")
-    libyaml = pins.dig("libyaml", "version")
-    FileUtils.rm_f(File.join(@tree, "launcher"))
-    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby 4.1.0preview1 (revision #{REVISION}) #{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
-    write("#{ARCH}/openssl.so", Binaries.elf(needed: %w[libc.so.6], payload: "OpenSSL #{openssl} /etc/pki/tls/certs/ca-bundle.crt"))
-    write("#{ARCH}/psych.so", Binaries.elf(needed: %w[libc.so.6], payload: "#{libyaml}\0"))
-    write("libexec/cert.pem", CaBundles.curl)
-    FileUtils.ln_s("libcrypt.so.2", File.join(@tree, "lib/libcrypt.so"))
-    FileUtils.rm_f(File.join(@tree, "lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb"))
-  end
-
-  def archive_audit(**)
-    run = LicenseAudit.new(platform: "x86_64-linux", sources: FLEDGE_BUILT, tree: @tree, fledge: "0.0.0", archive: true, **)
-    [run, run.call]
-  end
-
-  def test_the_audit_of_fledges_ruby_archive_holds_its_build_and_none_of_a_runtimes_own_files
-    write_archive_tree
-    _run, report = archive_audit
-
-    assert_empty report.violations.map(&:to_s)
-    assert_equal %w[ca-certificates gcc-runtime gem-csv-3.3.5 jdx-ruby-certificates libxcrypt libyaml-fledge openssl-fledge ruby rust-std-fledge],
-      report.present.map(&:id).sort
-  end
-
-  # A symbolic link holds no code, so the LGPL library may own the one a
-  # gem's -lcrypt finds it by, as long as it points at the library's own
-  # file.
-  def test_an_lgpl_library_may_own_a_link_to_its_own_file_and_to_nothing_else
-    write_archive_tree
-    _run, report = archive_audit
-
-    assert_equal "libxcrypt", report.owners.fetch("lib/libcrypt.so").id
-    assert_empty report.violations.map(&:to_s)
-    FileUtils.rm_f(File.join(@tree, "lib/libcrypt.so"))
-    FileUtils.ln_s("../bin/ruby", File.join(@tree, "lib/libcrypt.so"))
-    _run, report = archive_audit
-
-    assert_includes rules(report), ["policy", "lib/libcrypt.so"]
-  end
-
-  # Ruby names its architecture folder for the Darwin of the Mac that
-  # built it (arm64-darwin25 for a Mac that runs macOS 25,
-  # arm64-darwin27 for one that runs macOS 27), so the audit of an
-  # archive reads the folder from the tree, as it reads the ABI's, and
-  # the map's extensions are found
-  # wherever the build ran.
-  def test_a_macs_archive_is_audited_by_the_architecture_folder_it_holds
-    TestReaders.need(self, :macho)
-    Dir.mktmpdir do |tree|
-      %w[zlib.bundle openssl.bundle].each do |name|
-        FileUtils.mkdir_p(File.join(tree, "lib/ruby/4.1.0+5/arm64-darwin27"))
-        File.binwrite(File.join(tree, "lib/ruby/4.1.0+5/arm64-darwin27", name), Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: "deflate #{ZLIB} "))
-      end
-      report = LicenseAudit.new(platform: "arm64-darwin", tree:, fledge: "0.0.0", archive: true).call
-
-      assert_includes report.present.map(&:id), "zlib-fledge"
-      assert_empty rules(report).select { |rule, _path| rule == "unlisted-binary" }
-    end
-  end
-
-  def test_the_audit_of_the_archive_refuses_a_runtimes_files
-    write_archive_tree
-    write("launcher", Binaries.elf(needed: %w[libc.so.6], payload: "#{FLEDGE_RUST} GCC: (Ubuntu 11.4.0)"))
-    write("tools/appimage-runtime", Binaries.elf(payload: APPIMAGE_RUNTIME))
-    _run, report = archive_audit
-
-    assert_includes rules(report), ["unaccounted", "launcher"]
-    assert_includes rules(report), ["unaccounted", "tools/appimage-runtime"]
-  end
-
-  # The notices of the archive speak of the archive, name no app and no
-  # Fledge file, and point at the source inside the archive alone: the
-  # pre-release that holds it carries no source bundle of a release.
-  def test_the_notices_of_the_archive_speak_of_the_archive_and_point_at_its_own_sources
-    write_archive_tree
-    Dir.mktmpdir do |directory|
-      linux_bundle(directory, archive: true).copy_into(@tree)
-    end
-    run, report = archive_audit
-    notices = LicenseAudit::Notices.new(report, commit: "5d14416a", map: run.map, archive: true)
-    text = notices.text
-
-    assert_empty report.violations.map(&:to_s)
-    assert_empty notices.missing
-    assert_equal "Fledge's own build of Ruby in this archive", text.lines.first.chomp
-    assert_includes text, "LIBRARIES UNDER THE GNU LESSER GENERAL PUBLIC LICENSE"
-    assert_includes text, "in this archive, in\n\n  notices/sources/libxcrypt/\n"
-    assert_includes text, "=== libxcrypt/COPYING.LIB"
-    refute_includes text, "FLEDGE'S OWN FILES"
-    refute_includes text, "This app"
-    refute_includes text, "lgpl-sources.tar.gz"
-    assert_equal %w[libxcrypt], Dir.children(File.join(@tree, "notices/sources"))
   end
 
   # An entry may describe several builds of Ruby but not every one, as
@@ -537,7 +434,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal report.owners.keys.sort.map { |path| "./#{path}" }, files.keys
     assert(files.each_value.all? { |file| file.fetch("checksums").map { |checksum| checksum.fetch("algorithm") } == %w[SHA1 SHA256] })
     assert_includes relationships, [launcher, "DYNAMIC_LINK", files.fetch("./lib/libcrypt.so.2").fetch("SPDXID")]
-    assert_includes relationships, [launcher, "STATIC_LINK", "SPDXRef-Package-rust-std-fledge"]
+    assert_includes relationships, [launcher, "STATIC_LINK", "SPDXRef-Package-gcc-runtime"]
     assert_equal "LGPL-2.1-or-later", sbom.fetch("packages").find { |package| package["name"].start_with?("libxcrypt") }.fetch("licenseConcluded")
   end
 
@@ -696,7 +593,7 @@ class LicenseAuditTest < Minitest::Test
     end
   end
 
-  def linux_bundle(directory, archive: false, copyleft: false)
+  def linux_bundle(directory, copyleft: false)
     downloads = File.join(directory, "downloads")
     pin = lambda do |name|
       in_download_cache(downloads, name, "pretend #{name}")
@@ -715,7 +612,7 @@ class LicenseAuditTest < Minitest::Test
       "musl-ruby" => { "zlib" => { "version" => "9.9", "url" => "https://example.com/zlib-9.9.tar.gz", "sha256" => "2" * 64 } },
       "alpine-packages" => %w[gcc musl-dev zstd-static mimalloc2-dev meson samurai].to_h { |name| [name, "1.0-r0"] },
     }.to_yaml)
-    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, archive:, copyleft:)
+    LicenseAudit::SourceBundle.new(platform: "x86_64-linux", sources:, downloads:, copyleft:)
   end
 
   # The app carries the source of each component whose license asks for

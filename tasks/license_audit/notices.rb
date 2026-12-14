@@ -22,12 +22,6 @@ class LicenseAudit
   # own folder, or, for a default gem, from Ruby's own COPYING and LEGAL.
   # #missing lists the components whose text none of these holds, which
   # RuntimeBuilder refuses to ship.
-  #
-  # With +archive+, the file is Fledge's own Ruby archive's
-  # (tasks/ruby_archive.rb): it speaks of the archive and no app, and
-  # names no release's source bundle, since the pre-release that holds
-  # the archive holds no other file; each LGPL library's source is in the
-  # archive's own notices/sources/.
   class Notices
     NOTICES = File.join(ROOT, "runtime", "notices")
     RELEASES = "https://github.com/setdef/Fledge/releases/download"
@@ -38,8 +32,7 @@ class LicenseAudit
     # among its binaries, the launcher too; a phone runtime has none.
     LAUNCHER = "fledge"
 
-    def initialize(report, commit:, map:, archive: false)
-      @archive = archive
+    def initialize(report, commit:, map:)
       @report = report
       @commit = commit
       @map = map
@@ -75,8 +68,6 @@ class LicenseAudit
     end
 
     private def header(present)
-      return archive_header if @archive
-
       listed = @report.outfit ? "every file Fledge added to the runtime" : "every file of the runtime"
       intro = <<~HEADER
         The Fledge runtime in this app
@@ -119,24 +110,6 @@ class LicenseAudit
         that ruby.
 
       OUTFIT
-    end
-
-    private def archive_header
-      <<~HEADER
-        Fledge's own build of Ruby in this archive
-
-        This archive holds a Ruby that Fledge (https://github.com/setdef/Fledge)
-        built at its commit #{@commit}. Ruby, and the libraries compiled into
-        it or shipped beside it, are the work of the people below, under the
-        licenses named. The full
-        text of each license is at the end of this file. notices/sbom.spdx.json,
-        an SPDX 2.3 software bill of materials, lists every file of the archive
-        with its checksums, and what each compiled file links.
-
-        The gems the archive's owner installs later are not listed here: their
-        licenses are for whoever installs them.
-
-      HEADER
     end
 
     private def entry(component)
@@ -231,9 +204,9 @@ class LicenseAudit
 
     # Where each release that publishes the runtime keeps its source
     # bundle, with VERSION for the release's version, which the header
-    # says how to read; an archive has none.
+    # says how to read.
     private def release_bundle
-      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, copyleft: @report.copyleft)}" unless @archive
+      "#{RELEASES}/vVERSION/#{Notices.source_bundle('VERSION', @report.platform, copyleft: @report.copyleft)}"
     end
 
     private def lgpl_entry(library, bundle)
@@ -241,13 +214,13 @@ class LicenseAudit
       <<~LGPL
         #{library.name}, version #{library.version}, is licensed under
         #{library.license}.
-        It is not part of #{@archive ? "Ruby's" : "this app's"} own code: it ships as its own shared
-        library, which #{@archive ? 'bin/ruby' : 'the app'} loads when it starts:
+        It is not part of this app's own code: it ships as its own shared
+        library, which the app loads when it starts:
 
         #{files}
 
         You may replace that file with another build of the library, including
-        one you modified, as long as it keeps the same interface, and #{@archive ? 'Ruby' : 'the app'}
+        one you modified, as long as it keeps the same interface, and the app
         will use it. #{where_source(library, bundle)}
         and its authors publish it at #{library.download}.
 
@@ -259,8 +232,6 @@ class LicenseAudit
     # carries it there (SourceBundle), and in each release's +bundle+.
     private def where_source(component, bundle)
       folder = in_app(component)
-      return in_archive(folder) if @archive
-
       return "Its complete source code, and how this copy was built from it,\nare in each Fledge release that publishes this runtime, at\n\n  #{bundle}\n" unless folder
 
       <<~WHERE
@@ -274,18 +245,6 @@ class LicenseAudit
         that publishes this runtime, at
 
           #{bundle}
-      WHERE
-    end
-
-    private def in_archive(folder)
-      <<~WHERE
-        Its complete source code, and how this copy was built from it,
-        are in this archive, in
-
-          #{folder}
-
-        which whoever passes this archive on passes on with it, as long as they
-        keep its notices/ folder whole;
       WHERE
     end
 

@@ -82,11 +82,11 @@ class PinWatchTest < Minitest::Test
   end
 
   # Rust's stable channel names its newest release, which the watch
-  # compares with ruby-build's Rust.
+  # compares with the Rust that mise.toml installs.
   def test_rust_is_watched_by_its_stable_channel
     rust = PinWatch.load(ROOT).run(Answers.new).find { |finding| finding.name == "rust" }
 
-    assert_equal [["ruby-build.rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
+    assert_equal [["rust"], "1.100.1"], [rust&.pins, rust&.newer || rust&.current]
   end
 
   # Xcode is chosen by version on GitHub's macos-26 runners, so the
@@ -332,12 +332,11 @@ class PinWatchTest < Minitest::Test
     sources = {
 "ruby" => { "version" => "4.1.0-preview2" },
 "musl-ruby" => { "ruby" => { "version" => "4.1.0-preview1" } },
-"ruby-build" => { "ruby" => { "version" => "4.1.0-preview2" } },
 }
     found = finding(sources, "ruby")
 
     assert_equal :error, found.status
-    assert_equal "ruby, musl-ruby.ruby, ruby-build.ruby hold different versions: 4.1.0-preview2, 4.1.0-preview1", found.error
+    assert_equal "ruby, musl-ruby.ruby hold different versions: 4.1.0-preview2, 4.1.0-preview1", found.error
   end
 
   def test_an_upstream_that_cannot_be_read_is_an_error_and_the_rest_are_still_asked

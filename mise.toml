@@ -79,7 +79,7 @@ jq = "1.8.2"
 # for each phone's targets, whose standard libraries rustup adds (the
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
 # rust_lengths' for the desktop. CI's x64 Windows leg reads its release
-# here, and the pin watch moves it with ruby-build's Rust
+# here, and the pin watch moves it with runtime/sources.yml's rust
 # (runtime/upstreams.yml, rust). mise
 # installs it with rustup, which checks every component it downloads
 # against the SHA-256 that release's manifest lists
@@ -113,17 +113,6 @@ linux-x64 = { asset_pattern = "alibi-x86_64-linux.tar.gz" }
 linux-arm64 = { asset_pattern = "alibi-aarch64-linux.tar.gz" }
 windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
-
-# patchelf sets bin/ruby's RPATH when the Ruby archive is built
-# (tasks/ruby_archive.rb). The same release as CI's Ubuntu package, 0.18.0, from
-# NixOS/patchelf's own static builds, by the SHA-256 of each asset as
-# downloaded when it was pinned; the release publishes no checksums. It
-# runs at build time only, and no runtime carries it.
-[tools."http:patchelf"]
-version = "0.18.0"
-os = ["linux"]
-platforms.linux-x64 = { url = "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz", checksum = "sha256:ce84f2447fb7a8679e58bc54a20dc2b01b37b5802e12c57eece772a6f14bf3f0", bin_path = "bin" }
-platforms.linux-arm64 = { url = "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-aarch64.tar.gz", checksum = "sha256:ae13e2effe077e829be759182396b931d8f85cfb9cfe9d49385516ea367ef7b2", bin_path = "bin" }
 
 # crane, go-containerregistry's, unpacks the image a glibc Linux runtime
 # is built in, by the digest runtime/sources.yml pins (manylinux), on a

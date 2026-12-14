@@ -85,15 +85,6 @@ class RuntimeBuilderTest < Minitest::Test
     assert_match(/\A\h{10}\z/, ruby.fetch("embedded").first.fetch("evidence"))
   end
 
-  # The Ruby that Fledge's own archives for macOS, glibc Linux, and
-  # Windows are built from is the release the libraries' pins name, so
-  # one revision of Ruby's source is in every runtime.
-  def test_macos_and_glibc_linux_build_the_release_the_library_pins_name
-    sources = builder("x86_64-linux").sources
-
-    assert_equal sources.dig("musl-ruby", "ruby"), sources.dig("ruby-build", "ruby")
-  end
-
   # llvm-mingw is pinned for each platform that builds the Windows
   # runtime, on Windows itself, and for each that reads a runtime's
   # compiled files with its tools.
@@ -249,10 +240,9 @@ class RuntimeBuilderTest < Minitest::Test
   # the one the Linux recipe stages, which a tool here must read.
   def linux_stage(root)
     TestReaders.need(self, :elf)
-    rust = LicenseEvidence.of("rust-std-fledge")
     {
-      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ("),
-      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} #{rust} GCC: ( ruby: could not run "),
+      "launcher" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} GCC: ("),
+      "bin/ruby" => Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "#{RubySourcePin.revision} GCC: ( ruby: could not run "),
       "lib/libcrypt.so.2" => Binaries.elf(needed: %w[libc.so.6], payload: "XCRYPT_4.4\0yescrypt-ROMhash"),
       "lib/ruby/4.0.0/set.rb" => "class Set; end\n",
       "libexec/cert.pem" => CaBundles.curl,
@@ -269,7 +259,7 @@ class RuntimeBuilderTest < Minitest::Test
       built = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), sources: FLEDGE_BUILT)
       out, = capture_io { report = built.license(linux_stage(stage)) }
 
-      assert_equal "x86_64-linux: 5 files in 6 components meet the license policy\n", out
+      assert_equal "x86_64-linux: 5 files in 5 components meet the license policy\n", out
       assert_empty report.violations
       assert_equal %w[NOTICES.txt sbom.spdx.json], Dir.children(File.join(stage, "notices")).sort
       notices = File.read(File.join(stage, "notices/NOTICES.txt"))
@@ -306,7 +296,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_license_refuses_a_runtime_with_libxcrypt_linked_into_bin_ruby_or_a_gpl_gem
     Dir.mktmpdir do |stage|
       linux_stage(stage)
-      File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "#{RubySourcePin.revision} /rustc/4eb161250e340c8f48f66e2b929ef4a5bed7c181/ GCC: ( yescrypt-ROMhash"))
+      File.binwrite(File.join(stage, "bin/ruby"), Binaries.elf(needed: %w[libc.so.6], payload: "#{RubySourcePin.revision} GCC: ( yescrypt-ROMhash"))
       gems = File.join(stage, "lib/ruby/gems/4.0.0")
       write_spec(gems, "copyleft", "1.0.0", licenses: ["GPL-3.0-only"])
       FileUtils.mkdir_p(File.join(gems, "gems/copyleft-1.0.0"))

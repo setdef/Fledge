@@ -290,14 +290,12 @@ class RuntimeBuilder
   # sbom.spdx.json, reading compiled files with +readers+
   # (Fledge::Binary::Readers). Raises LicenseAudit::Failure when the runtime breaks
   # the policy or a component's license text is nowhere, so that no such
-  # runtime is ever archived. Returns the audit's Report. With +archive+,
-  # +stage+ is the Ruby prefix of Fledge's own Ruby archive
-  # (RubyArchive), audited and described as that.
-  def license(stage, readers: LicenseAudit.readers, archive: false)
+  # runtime is ever archived. Returns the audit's Report.
+  def license(stage, readers: LicenseAudit.readers)
     commit = LicenseAudit.commit
-    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, archive:, copyleft: @copyleft, sources: @sources_file)
+    audit = LicenseAudit.new(platform: platform.name, tree: stage, fledge: commit, readers:, copyleft: @copyleft, sources: @sources_file)
     report = audit.call
-    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map, archive:)
+    notices = LicenseAudit::Notices.new(report, commit:, map: audit.map)
     problems = LicenseAudit.problems(report, notices)
     raise LicenseAudit::Failure.new(platform.name, problems) unless problems.empty?
 

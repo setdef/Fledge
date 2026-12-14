@@ -131,7 +131,7 @@ A `Config` holds what the file says, not defaults. Defaults that depend on more 
 
 ### Which options are in a system's node
 
-An option is in a system's node (`linux`, `windows`, `ios`, `android`) only when it describes something that only that system has, such as a `.deb`'s changelog or an MSIX package's publisher. Every other option is at the top level, and holds for every system it applies to, so that a developer says one thing once and finds each option in one place. `build` is at the top level, since every system that numbers its builds reads it (see [How each system reads the build](../../reference/fledge-kdl.md#how-each-system-reads-the-build)). `Config::Build` refuses a `macos` node with the `build` line to write.
+An option is in a system's node (`linux`, `windows`, `ios`, `android`) only when it describes something that only that system has, such as a `.deb`'s changelog or an MSIX package's publisher. Every other option is at the top level, and holds for every system it applies to, so that a developer says one thing once and finds each option in one place. `build` is at the top level, since every system that numbers its builds reads it (see [How each system reads the build](../../reference/fledge-kdl.md#how-each-system-reads-the-build)).
 
 These options stay in a system's node, each judged by that rule:
 

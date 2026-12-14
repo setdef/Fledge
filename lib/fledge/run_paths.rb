@@ -9,7 +9,7 @@ require_relative "install_name_tool"
 require_relative "universal_file"
 
 module Fledge
-  # The run paths of the compiled files an app's gems and carried
+  # The run paths of the compiled files an app's gems and shipped
   # libraries come with (RUNPATH and RPATH of an ELF file, LC_RPATH of a
   # Mach-O file), with every folder that isn't relative to the file taken
   # out.

@@ -210,8 +210,8 @@ module Fledge
         return if Assembly::BuildTools.unless_opt_in(platform, app.config.opt_in_runtime?(platform)).empty?
 
         @err.puts "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
-          "the opt-in runtime may contain. To have it there, write #{Config::AdditionalLicenseObligations::EXAMPLE} in fledge.kdl. " \
-          "fledge build --from the app then writes no setup program."
+          "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
+          "To have NSIS in the app, write #{Config::AdditionalLicenseObligations::EXAMPLE} in fledge.kdl."
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum

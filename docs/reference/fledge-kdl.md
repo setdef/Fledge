@@ -1,6 +1,6 @@
 # fledge.kdl
 
-`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and whether it opts in to the licenses of the opt-in runtimes. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
+`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
 
 This page is the complete list of nodes. For a walk through the common ones, see the [tutorial](../tutorial.md) and [Make a windowed app](../how-to/windowed-app.md).
 
@@ -117,7 +117,7 @@ installers dmg nsis appimage deb
 | `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer |
 
-- **Default:** `dmg nsis`, and `appimage` in a project that opts in with [`accept-additional-license-obligations`](#opt-in-components).
+- **Default:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
 - **None:** write `installers` with no values.
 - Each build makes only the installers for its system, so one `installers` line serves every platform.
 - A console app gets no installers; fledge refuses `installers` with values for one.
@@ -233,7 +233,7 @@ The program gets the paths of the files and folders it is opened with, or that a
 
 ## macos
 
-What a build for macOS writes in place of what it derives. Other builds ignore it. The libraries a Mac app ships from the computer that builds it are listed in [`accept-additional-license-obligations`](#opt-in-components).
+What a build for macOS writes in place of what it derives. Other builds ignore it. The libraries a Mac app ships from the computer that builds it are listed by [`libraries`](#libraries) in `accept-additional-license-obligations`.
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -306,7 +306,7 @@ windows {
 
 ### visual-c-runtime
 
-How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`, and the rest) when a gem's DLL needs it. Windows does not include it. To copy the DLLs from this computer into the app, write `visual-c-runtime` in [`accept-additional-license-obligations`](#opt-in-components) instead: `windows { visual-c-runtime local }` is refused with that line, and so is a project that writes `visual-c-runtime` in both places.
+How the app comes by Microsoft's Visual C++ runtime (`vcruntime140.dll`, `msvcp140.dll`, and the rest) when a gem's DLL needs it. Windows does not include it. To copy the DLLs from this computer into the app, write `visual-c-runtime` in the [`accept-additional-license-obligations`](#accept-additional-license-obligations) node instead: `windows { visual-c-runtime local }` is refused with that line, and so is a project that writes `visual-c-runtime` in both places.
 
 | Value | What happens |
 | - | - |
@@ -413,14 +413,14 @@ After the gems compile, and before the paths of what it wrote on standard output
   SPDX-License-Identifier: MIT-0
 -->
 ```
-fledge.kdl's accept-additional-license-obligations puts this in the app:
+fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:
   opt-in-components: x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder
-  libraries: libSDL3.0.dylib from /opt/homebrew/lib/libSDL3.0.dylib, whose license is yours to check
-  visual-c-runtime: msvcp140.dll from C:\Windows\System32\msvcp140.dll, whose license is yours to check
+  libraries: libSDL3.0.dylib from /opt/homebrew/lib/libSDL3.0.dylib; its license is yours to check
+  visual-c-runtime: msvcp140.dll from C:\Windows\System32\msvcp140.dll; its license is yours to check
 ```
 <!-- SPDX-SnippetEnd -->
 
-A platform with no opt-in runtime says `opt-in-components: arm64-darwin has no opt-in runtime, so the app is on its default runtime`.
+A platform with no opt-in runtime says `opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime`.
 
 ## ios
 

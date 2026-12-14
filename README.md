@@ -86,7 +86,7 @@ Each platform's app is built on a computer of that platform: `fledge build` buil
 | iOS and iPadOS | 15.0 and later | a Mac with Apple silicon, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) | the app you build, sign, and submit from the Xcode project |
 | Android | 8.0 (API 26) and later, on `arm64-v8a` and `x86_64` | a Mac with Apple silicon, x86-64 Linux, or x64 Windows, with the Android SDK | the app you build, sign, and bundle from the Gradle project |
 
-Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, or for Linux with musl, such as Alpine, and doesn't support Windows 10. On ARM64 Linux, an app runs on Debian 13, Ubuntu 24.04, AlmaLinux 10, and later, and on older systems once your project [opts in](docs/reference/fledge-kdl.md#accept-additional-license-obligations) to the licenses of the opt-in runtime. A Linux app whose gems' compiled files need a newer glibc than its runtime's needs that glibc, or a build on an older Linux. [Platforms](docs/reference/platforms.md) lists each platform by its RubyGems name, its installers, and the tools a build runs on each system.
+Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, or for Linux with musl, such as Alpine, and doesn't support Windows 10. On ARM64 Linux, an app runs on Debian 13, Ubuntu 24.04, AlmaLinux 10, and later, and on older systems once your project [opts in](docs/reference/fledge-kdl.md#opt-in-components) to the licenses of the opt-in runtime. A Linux app whose gems' compiled files need a newer glibc than its runtime's needs that glibc, or a build on an older Linux. [Platforms](docs/reference/platforms.md) lists each platform by its RubyGems name, its installers, and the tools a build runs on each system.
 
 To build, you need:
 

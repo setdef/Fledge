@@ -65,7 +65,7 @@ class ShippedLibrariesIntegrationTest < Minitest::Test
       out_dir = File.join(dir, "dist")
       _, err, status = build(project, out_dir, env)
       assert_predicate status, :success?, err
-      assert_includes err, "  libraries: libgreet.1.dylib from #{File.realpath(prefix)}/lib/libgreet.1.dylib and libpunct.1.dylib from #{File.realpath(prefix)}/lib/libpunct.1.dylib, whose license is yours to check\n"
+      assert_includes err, "  libraries: libgreet.1.dylib from #{File.realpath(prefix)}/lib/libgreet.1.dylib and libpunct.1.dylib from #{File.realpath(prefix)}/lib/libpunct.1.dylib; their licenses are yours to check\n"
       assert_path_exists File.join(out_dir, "#{NAME}-#{@platform}.dmg")
 
       FileUtils.mv(prefix, "#{prefix}-gone")

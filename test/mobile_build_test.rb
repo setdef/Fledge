@@ -40,7 +40,7 @@ class MobileBuildTest < Minitest::Test
     out, err, status = build("android", "hello")
 
     assert_equal [0, "dist/Hello-android\n"], [status, out]
-    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app:\n  opt-in-components: android has no opt-in runtime, so the app is on its default runtime\n", err
+    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:\n  opt-in-components: nothing, since android has no opt-in runtime and the app is on its default runtime\n", err
   end
 
   def test_an_android_project_holds_the_runtime_the_app_and_its_identity

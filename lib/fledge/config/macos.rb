@@ -17,8 +17,8 @@ module Fledge
     #
     # This class reads the node's braces: its +build+, one to three whole
     # numbers between periods, Apple's rule for +CFBundleVersion+. The
-    # libraries a Mac app ships from the developer's computer are no
-    # longer written here (Config::Libraries).
+    # libraries a Mac app ships from the developer's computer are written
+    # in <tt>accept-additional-license-obligations</tt> (Config::Libraries).
     #
     # Use it through Fledge::Config#macos.
     #

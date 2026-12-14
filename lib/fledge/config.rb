@@ -432,8 +432,9 @@ module Fledge
     end
 
     # The libraries from this computer that the project ships in its app on
-    # +os+ (Fledge::Platform#os): on +darwin+, those its +macos+ node
-    # lists (Config::Macos), and none elsewhere.
+    # +os+ (Fledge::Platform#os): on +darwin+, those its
+    # <tt>accept-additional-license-obligations</tt> node lists
+    # (Config::Libraries), and none elsewhere.
     #
     # === Example
     #

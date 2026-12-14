@@ -11,7 +11,7 @@ class ObligationsReportTest < Minitest::Test
   Bill = Struct.new(:copyleft)
   LINUX = Fledge::Platform.find("x86_64-linux")
   MAC = Fledge::Platform.find("arm64-darwin")
-  HEADER = "fledge.kdl's accept-additional-license-obligations puts this in the app:"
+  HEADER = "fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:"
 
   def config(*choices)
     Fledge::Config.new(**Fledge::Config.none.to_h, accept_additional_license_obligations: choices.empty? ? nil : Fledge::Config::AdditionalLicenseObligations.new(opt_in_components: choices.include?(:opt_in) || nil, libraries: (choices.include?(:libraries) ? ["libz.1.dylib"] : nil), visual_c_runtime: choices.include?(:dlls) || nil))
@@ -30,7 +30,7 @@ class ObligationsReportTest < Minitest::Test
   end
 
   def test_a_platform_with_no_opt_in_runtime_says_it_is_on_its_default_one
-    assert_equal [HEADER, "  opt-in-components: arm64-darwin has no opt-in runtime, so the app is on its default runtime"],
+    assert_equal [HEADER, "  opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime"],
       Fledge::ObligationsReport.new(config: config(:opt_in), platform: MAC).lines
   end
 
@@ -40,8 +40,8 @@ class ObligationsReportTest < Minitest::Test
 
     assert_equal [
       HEADER,
-      "  libraries: libz.1.dylib from /opt/lib/libz.1.dylib and libpng.dylib from /opt/lib/libpng.dylib, whose license is yours to check",
-      "  visual-c-runtime: msvcp140.dll from C:/Windows/System32/msvcp140.dll, whose license is yours to check",
+      "  libraries: libz.1.dylib from /opt/lib/libz.1.dylib and libpng.dylib from /opt/lib/libpng.dylib; their licenses are yours to check",
+      "  visual-c-runtime: msvcp140.dll from C:/Windows/System32/msvcp140.dll; its license is yours to check",
 ], report.lines
   end
 

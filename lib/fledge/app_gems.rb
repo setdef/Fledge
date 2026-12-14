@@ -525,7 +525,7 @@ module Fledge
     end
 
     # The app's files with what a macOS app ships from this computer,
-    # for the libraries its project lists (Config::Macos#shipped_libraries),
+    # for the libraries its project lists (Config#shipped_libraries),
     # planned over the gems' files as +entries+, which are +originals+ with
     # the folders of other computers taken out of their run paths, the
     # project's path gems' files among them (ShippedLibraries::AppFiles),

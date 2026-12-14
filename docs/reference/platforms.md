@@ -14,7 +14,7 @@ Fledge 0.28.0 builds apps for these platforms. Each platform's app is built on a
 
 ### The oldest Linux an app runs on
 
-The oldest Linux an app runs on depends on its platform and on the [runtime](fledge-kdl.md#accept-additional-license-obligations) its project builds on:
+The oldest Linux an app runs on depends on its platform and on the [runtime](fledge-kdl.md#opt-in-components) its project builds on:
 
 | Platform | Runtime | glibc | Newest libstdc++ symbol versions it can count on | Such as |
 | - | - | - | - | - |
@@ -61,7 +61,7 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 ### Linux
 
 - `objdump`, from binutils, to read the gems' compiled files.
-- `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage, which only a project that [opts in](fledge-kdl.md#accept-additional-license-obligations) gets.
+- `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage, which only a project that [opts in](fledge-kdl.md#opt-in-components) gets.
 - `dpkg-deb`, from dpkg, for a `.deb`, and `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries the package depends on.
 - The glibc of the runtime you build on, or a newer one, to compile a gem or write its commands, since the runtime's Ruby does both: for the default runtime on ARM64, 2.39, and for every other, 2.28.
 - To build an app that runs on every Linux its runtime does, a Linux with that same glibc: AlmaLinux 10 for the default runtime on ARM64, and AlmaLinux 8 for every other.

@@ -22,9 +22,9 @@ module Fledge
   #++
   #   report = Fledge::ObligationsReport.new(config:, platform:, holder: contents, libraries: { "libSDL3.0.dylib" => "/opt/homebrew/lib/libSDL3.0.dylib" })
   #   report.lines
-  #   # => ["fledge.kdl's accept-additional-license-obligations puts this in the app:",
+  #   # => ["fledge.kdl's accept-additional-license-obligations puts this in the app or its installers:",
   #   #     "  opt-in-components: ...",
-  #   #     "  libraries: libSDL3.0.dylib, from /opt/homebrew/lib/libSDL3.0.dylib, whose license is yours to check"]
+  #   #     "  libraries: libSDL3.0.dylib from /opt/homebrew/lib/libSDL3.0.dylib; its license is yours to check"]
   #--
   # SPDX-SnippetEnd
   #++
@@ -52,12 +52,12 @@ module Fledge
       choices = [*opt_in, *copied("libraries", @libraries), *copied("visual-c-runtime", @dlls)]
       return [] if choices.empty?
 
-      ["fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} puts this in the app:", *choices.map { |line| "  #{line}" }]
+      ["fledge.kdl's #{Config::AdditionalLicenseObligations::NODE} puts this in the app or its installers:", *choices.map { |line| "  #{line}" }]
     end
 
     private def opt_in
       return [] unless @config.opt_in_components?
-      return ["opt-in-components: #{@platform} has no opt-in runtime, so the app is on its default runtime"] unless @platform.opt_in_runtime?
+      return ["opt-in-components: nothing, since #{@platform} has no opt-in runtime and the app is on its default runtime"] unless @platform.opt_in_runtime?
 
       holder = @holder or return []
       components = Config::Node.sentence(holder.sbom.copyleft.map(&:to_s))
@@ -68,7 +68,8 @@ module Fledge
       return [] if sources.empty?
 
       from = sources.map { |name, source| "#{name} from #{source}" }
-      ["#{choice}: #{Config::Node.sentence(from)}, whose license is yours to check"]
+      whose = sources.one? ? "its license is" : "their licenses are"
+      ["#{choice}: #{Config::Node.sentence(from)}; #{whose} yours to check"]
     end
   end
 end

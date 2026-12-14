@@ -310,8 +310,8 @@
 #                          and msix a windowed app gets, such as
 #                          installers dmg, or none with no values
 #                          (default: dmg and nsis, and appimage in a
-#                          project that opts in with accept-
-#                          additional-license-obligations #true; a
+#                          project that chooses opt-in-components in
+#                          accept-additional-license-obligations; a
 #                          Linux build refuses appimage in any other).
 #                          An msix needs the msix node's publisher=.
 #                        program: one program to ship in one folder

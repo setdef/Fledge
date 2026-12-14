@@ -58,8 +58,8 @@ class BuildFromToolsTest < Minitest::Test
     skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless Gem.win_platform? && FakeRuntime.windows
     host = Fledge::Platform.local.name
     left_out = "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
-      "the opt-in runtime may contain. To have it there, write accept-additional-license-obligations { opt-in-components } in fledge.kdl. " \
-      "fledge build --from the app then writes no setup program.\n"
+      "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
+      "To have NSIS in the app, write accept-additional-license-obligations { opt-in-components } in fledge.kdl.\n"
     from = built_player("build-tools #true\n", host:, says: left_out)
     assert_equal %w[launcher.exe launcherw.exe rcedit.exe], Dir.children(File.join(from, "tools")).sort
     game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")

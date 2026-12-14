@@ -23,6 +23,7 @@ module Fledge
     @visual_c_runtime: Array[String]
     @system32: String
     @visual_c_entries: Array[Entry]
+    @shipped_dlls: Hash[String, String]
     @warnings: Array[String]
     @shipping: ShippedLibraries::AppFiles?
 
@@ -48,6 +49,8 @@ module Fledge
     attr_reader needs: Array[String]
 
     attr_reader notes: Array[String]
+
+    attr_reader shipped_dlls: Hash[String, String]
 
     def shipped_libraries: () -> Hash[String, String]
 

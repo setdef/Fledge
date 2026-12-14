@@ -60,7 +60,8 @@ class BuildCommandTest < Minitest::Test
       out, err, status = build("hello", host: Gem::Platform.new(name))
 
       assert_equal [0, "dist/Hello-#{name}.tar.gz\n"], [status, out]
-      assert_equal "Building on #{name}'s opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
+      assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app:\n" \
+        "  opt-in-components: #{name}'s opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
         "whose licenses and sources are in the app's notices folder\n", err
       folder = File.join(@dir, "dist/Hello-#{name}")
       assert_path_exists File.join(folder, "notices/sbom.spdx.json"), "the app holds the opt-in runtime's files"
@@ -83,7 +84,8 @@ class BuildCommandTest < Minitest::Test
     out, err, status = build("hello")
 
     assert_equal [0, "dist/Hello-x86_64-linux.tar.gz\n"], [status, out]
-    assert_equal "Building on x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
+    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app:\n" \
+      "  opt-in-components: x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), " \
       "whose licenses and sources are in the app's notices folder\n", err
     assert_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices/outfit/sbom.spdx.json")
   end
@@ -121,7 +123,7 @@ class BuildCommandTest < Minitest::Test
     out, err, status = build("hello", host: Gem::Platform.new("arm64-darwin-25"))
 
     assert_equal [0, "dist/Hello-arm64-darwin.tar.gz\n"], [status, out]
-    assert_equal "Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations { opt-in-components }\n", err
+    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app:\n  opt-in-components: arm64-darwin has no opt-in runtime, so the app is on its default runtime\n", err
     refute_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
   end
 
@@ -396,7 +398,7 @@ class BuildCommandTest < Minitest::Test
 
     out, err, status = build("hello")
 
-    assert_equal [0, "Building on x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only), whose licenses and sources are in the app's notices folder\n"],
+    assert_equal [0, "fledge.kdl's accept-additional-license-obligations puts this in the app:\n  opt-in-components: x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only), whose licenses and sources are in the app's notices folder\n"],
       [status, err]
     assert_equal "dist/Hello Window-x86_64-linux.tar.gz\ndist/Hello Window-x86_64-linux.AppImage\n", out
     image = File.join(@dir, "dist/Hello Window-x86_64-linux.AppImage")

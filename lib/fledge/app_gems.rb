@@ -101,6 +101,7 @@ module Fledge
       @desktop = true
       @bundler = nil # : String?
       @visual_c_entries = [] # : Array[Entry]
+      @shipped_dlls = {} # : Hash[String, String]
       @visual_c_runtime = [] # : Array[String]
       @warnings = [] # : Array[String]
       @gem_folders = {} # : Hash[String, String]
@@ -251,6 +252,11 @@ module Fledge
     # What #for left out of the path gems from outside the project because
     # git ignores it, a line for each gem: empty before #for.
     attr_reader :notes
+
+    # Where on this computer each of Microsoft's Visual C++ DLLs the
+    # Windows app ships came from, by its file name in the app: empty
+    # before #for, and when the project doesn't ship them.
+    attr_reader :shipped_dlls
 
     # Where on this computer each library the macOS app ships came
     # from, by its file name in the app (Fledge::ShippedLibraries#sources):
@@ -482,6 +488,7 @@ module Fledge
         end
         redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
         @visual_c_entries = redistributable.entries(runtime.bin_dir)
+        @shipped_dlls = redistributable.sources
         @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
         [*found, *linkage.unused, *redistributable.problems]
       end

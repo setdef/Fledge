@@ -275,7 +275,7 @@ class BuildFromTest < Minitest::Test
     out, err, status = build("--from", from, "game")
 
     assert_equal [0, "dist/Game-x86_64-linux.tar.gz\n"], [status, out]
-    assert_equal "Building on x86_64-linux's opt-in runtime, with libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder\n", err
+    assert_equal "fledge.kdl's accept-additional-license-obligations puts this in the app:\n  opt-in-components: x86_64-linux's opt-in runtime, with libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder\n", err
     built = File.join(@dir, "dist", "Game-x86_64-linux")
     assert_path_exists File.join(built, "notices", "sbom.spdx.json")
     assert_includes File.readlines(File.join(built, "fledge.cfg"), chomp: true), "# Built on its platform's opt-in runtime."

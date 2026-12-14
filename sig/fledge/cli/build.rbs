@@ -26,9 +26,7 @@ module Fledge
 
       private def build_from: (App app, ProjectFiles project, BuiltApp from, Platform platform, String out, Signing::signer? signing) -> void
 
-      private def name_opt_in: (App app, Platform platform, RuntimeContents | BuiltApp holder) -> void
-
-      private def say_default_runtime: (App app, Platform | MobilePlatform platform) -> void
+      private def say_obligations: (App app, Platform | MobilePlatform platform, ?(RuntimeContents | BuiltApp)? holder, ?libraries: Hash[String, String]?, ?dlls: Hash[String, String]?) -> void
 
       private def written: (Assembly assembly, String out) -> void
 

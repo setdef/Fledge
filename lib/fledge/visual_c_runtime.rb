@@ -67,6 +67,12 @@ module Fledge
       end
     end
 
+    # Where in the folder each DLL the app ships was found, by the name
+    # the folder gives it.
+    def sources
+      @found.keys.sort.to_h { |name| [name, File.join(@folder, name)] }
+    end
+
     # The files that carry the runtime in the app's folder +into+, each by
     # the name the folder gives it.
     def entries(into)

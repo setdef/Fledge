@@ -37,6 +37,11 @@ class VisualCRuntimeTest < Minitest::Test
     assert_equal [@msvcp, @vcruntime, @vcruntime], entries.map(&:content)
   end
 
+  # The app's notice of what it ships says where each DLL came from.
+  def test_says_where_each_dll_was_found
+    assert_equal({ "msvcp140.dll" => File.join(@system32, "msvcp140.dll") }, runtime(["MSVCP140.dll"]).sources.slice("msvcp140.dll"))
+  end
+
   # A DLL the folder lacks is a problem that says where it was looked
   # for and how it gets there.
   def test_names_a_dll_the_building_computer_lacks

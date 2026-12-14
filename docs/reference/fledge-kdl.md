@@ -354,7 +354,7 @@ accept-additional-license-obligations {
 
 fledge refuses a node with no choice, a choice it doesn't know, and each older form of a choice, with the lines to write instead: `accept-additional-license-obligations #true`, the `copyleft-runtime` node of any system, `macos { carried-libraries }`, and `windows { visual-c-runtime local }`. Only you can accept these, since you know what your app shows its users and what its terms allow: there is no flag and no environment variable for any of them, and a project that accepts none leaves the node out.
 
-A refusal that one of these choices would lift gives the line to write.
+On standard error, a build lists what the app or its installers contain because of each choice (see [What a build says](#what-a-build-says)). A refusal that one of these choices would lift gives the line to write.
 
 ### opt-in-components
 
@@ -386,17 +386,7 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 
-A platform that has no opt-in runtime, which is macOS, iOS, and Android, builds a project that chooses `opt-in-components` on its default runtime, and says so on standard error:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```
-Building on arm64-darwin's default runtime, since arm64-darwin has no opt-in runtime and this project opts in with accept-additional-license-obligations { opt-in-components }
-```
-<!-- SPDX-SnippetEnd -->
+A platform that has no opt-in runtime, which is macOS, iOS, and Android, builds a project that chooses `opt-in-components` on its default runtime, and says so in [what the build says](#what-a-build-says).
 
 - **A platform that has an opt-in runtime never falls back to the default one.** When that platform's release has no opt-in runtime to download, the build fails. Take the choice out of `fledge.kdl` to build on the default runtime.
 - **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one. An app that an earlier fledge built on a copyleft runtime, the name it gave the opt-in runtime, counts as opted in.
@@ -412,6 +402,25 @@ A library's file name says which system it is for, and only macOS's are taken. f
 ### visual-c-runtime
 
 Microsoft's Visual C++ DLLs (`vcruntime140.dll`, `msvcp140.dll`, and the rest), copied from this computer's System32 into the app, for a gem's DLL that needs them. Microsoft allows that only to licensed Visual Studio users, which is why you choose it. Having the setup program download them from Microsoft, with `windows { visual-c-runtime central }`, ships none of them and stays in [`windows`](#windows).
+
+### What a build says
+
+After the gems compile, and before the paths of what it wrote on standard output, a build reads the node back on standard error, in one block with one line for each choice, and says nothing when the project chose nothing. Each line says what the app or its installers contain because of the choice, with its license where fledge knows it, and otherwise says that the license is yours to check:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```
+fledge.kdl's accept-additional-license-obligations puts this in the app:
+  opt-in-components: x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later), whose licenses and sources are in the app's notices folder
+  libraries: libSDL3.0.dylib from /opt/homebrew/lib/libSDL3.0.dylib, whose license is yours to check
+  visual-c-runtime: msvcp140.dll from C:\Windows\System32\msvcp140.dll, whose license is yours to check
+```
+<!-- SPDX-SnippetEnd -->
+
+A platform with no opt-in runtime says `opt-in-components: arm64-darwin has no opt-in runtime, so the app is on its default runtime`.
 
 ## ios
 

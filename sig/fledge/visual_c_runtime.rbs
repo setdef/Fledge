@@ -11,6 +11,8 @@ module Fledge
 
     def problems: () -> Array[String]
 
+    def sources: () -> Hash[String, String]
+
     def entries: (String into) -> Array[Entry]
 
     private def gather: (Array[String] names) -> void

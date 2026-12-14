@@ -1,0 +1,17 @@
+module Fledge
+  class ObligationsReport
+    @config: Config
+    @platform: Platform | MobilePlatform
+    @holder: (RuntimeContents | BuiltApp)?
+    @libraries: Hash[String, String]
+    @dlls: Hash[String, String]
+
+    def initialize: (config: Config, platform: Platform | MobilePlatform, ?holder: (RuntimeContents | BuiltApp)?, ?libraries: Hash[String, String], ?dlls: Hash[String, String]) -> void
+
+    def lines: () -> Array[String]
+
+    private def opt_in: () -> Array[String]
+
+    private def copied: (String choice, Hash[String, String] sources) -> Array[String]
+  end
+end

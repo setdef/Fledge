@@ -15,6 +15,7 @@ require_relative "../long_path"
 require_relative "../mobile_extensions"
 require_relative "../mobile_platform"
 require_relative "../mobile_project"
+require_relative "../obligations_report"
 require_relative "../native_build"
 require_relative "../platform"
 require_relative "../project_files"
@@ -167,19 +168,17 @@ module Fledge
 
       private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
-        say_default_runtime(app, platform)
         runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, opt_in: app.config.opt_in_runtime?(platform))
         work_folder do |work|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
           contents = same_ruby(RuntimeContents.read(runtime), platform)
-          name_opt_in(app, platform, contents)
           files = gems ? gems.for(platform, runtime: contents) : [] # : Array[Entry]
-          gems&.shipped_libraries&.each { |name, source| @err.puts "Shipping #{name} from #{source}" }
           gems&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
           replacements = gems ? gems.replacements : {} # : Hash[String, String]
+          say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
             visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out)
         end
@@ -188,32 +187,18 @@ module Fledge
       # Builds +app+ from the built app +from+: with its runtime
       # and gems, downloading, installing, and compiling nothing.
       private def build_from(app, project, from, platform, out, signing)
-        say_default_runtime(app, platform)
-        name_opt_in(app, platform, from)
+        say_obligations(app, platform, from)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir(app, out), files: from.files, signing:, from:, bundler: from.bundler,
           visual_c_runtime: from.visual_c_runtime, log: @err, project:), out)
       end
 
-      # Says, for an +app+ that builds on +platform+'s opt-in runtime,
-      # which components of it ask more than a notice of whoever ships the
-      # app, and under which licenses. The +holder+ of the runtime, its
-      # RuntimeContents or a BuiltApp, is asked for its bill of materials
-      # only then.
-      private def name_opt_in(app, platform, holder)
-        return unless app.config.opt_in_runtime?(platform)
-
-        @err.puts "Building on #{platform}'s opt-in runtime, with #{Config::Node.sentence(holder.sbom.copyleft.map(&:to_s))}, " \
-          "whose licenses and sources are in the app's notices folder"
-      end
-
-      # Says, for an +app+ whose project opts in but whose +platform+ has
-      # no opt-in runtime, that the build is on the platform's default
-      # runtime.
-      private def say_default_runtime(app, platform)
-        return unless app.config.opt_in_components? && !platform.opt_in_runtime?
-
-        @err.puts "Building on #{platform}'s default runtime, since #{platform} has no opt-in runtime and this project opts in with " \
-          "#{Config::AdditionalLicenseObligations::EXAMPLE}"
+      # Says what the project's accept-additional-license-obligations
+      # puts in the app (ObligationsReport), in one block. The +holder+ of
+      # the runtime, its RuntimeContents or a BuiltApp, is asked for its
+      # bill of materials only when the project chose the opt-in runtime.
+      private def say_obligations(app, platform, holder = nil, libraries: nil, dlls: nil)
+        report = ObligationsReport.new(config: app.config, platform:, holder:, libraries: libraries || {}, dlls: dlls || {})
+        report.lines.each { |line| @err.puts line }
       end
 
       # Writes +assembly+'s archive and installers, each with its checksum
@@ -238,7 +223,7 @@ module Fledge
       private def build_project(app, project, phone, host, out)
         phone.check_host(host)
         out_dir = out_dir(app, out)
-        say_default_runtime(app, phone)
+        say_obligations(app, phone)
 
         runtimes = Runtimes.new(env: @env, log: @err, sums: @sums)
         writer = MobileProject.for(phone)

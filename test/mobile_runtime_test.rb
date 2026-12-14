@@ -93,6 +93,8 @@ class MobileRuntimeTest < Minitest::Test
       assert_includes assets, "fledge-runtime-1.2.3-#{name}.spdx.json"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-NOTICES.txt"
       refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz"
+      %w[tar.gz spdx.json].each { |extension| assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.#{extension}" }
+      assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin-NOTICES.txt"
     end
     ios = { runtime: "fledge-runtime-1.2.3-ios.tar.gz", sbom: "fledge-runtime-1.2.3-ios.spdx.json", notices: "fledge-runtime-1.2.3-ios-NOTICES.txt" }
     assert_equal ios, RuntimeBuilder.new(platform: mobile("ios")).assets(version: "1.2.3")

@@ -676,7 +676,9 @@ jobs:
       # like every other.
       - name: Build the ios runtime
         if: matrix.leg == 'macos' && steps.plan.outputs.runtime-ios == 'true'
-        run: ruby tasks/runtime_builder.rb ios
+        run: |
+          ruby tasks/runtime_builder.rb ios
+          ruby tasks/runtime_builder.rb ios optin
 
       - if: matrix.leg == 'macos'
         name: Give the run the ios runtime
@@ -981,7 +983,9 @@ jobs:
       # built with the pinned NDK and Gradle, audited like every other.
       - name: Build the android runtime
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-android == 'true'
-        run: ruby tasks/runtime_builder.rb android
+        run: |
+          ruby tasks/runtime_builder.rb android
+          ruby tasks/runtime_builder.rb android optin
 
       - if: matrix.leg == 'linux-x64'
         name: Give the run the android runtime

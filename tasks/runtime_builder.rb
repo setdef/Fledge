@@ -91,12 +91,12 @@ class RuntimeBuilder
     -Wsign-conversion
   ].freeze
 
-  # The platforms of the desktop whose opt-in runtime is built and
-  # published before a project can choose it (#377): macOS's, until the
-  # release holds it. A platform is among them for no longer than it takes
-  # to publish its runtime, and this list goes when every platform's can
-  # be chosen.
-  PUBLISHED_BEFORE_CHOSEN = %w[arm64-darwin].freeze
+  # The platforms whose opt-in runtime is built and published before a
+  # project can choose it (#377): macOS's, Android's, and iOS's, until the
+  # release holds them. A platform is among them for no longer than it
+  # takes to publish its runtime, and this list goes when every platform's
+  # can be chosen.
+  PUBLISHED_BEFORE_CHOSEN = %w[arm64-darwin android ios].freeze
 
   attr_reader :platform, :host, :sources, :downloads
 

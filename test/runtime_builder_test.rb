@@ -122,15 +122,6 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-optin.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
   end
 
-  # Only the platforms of Linux and Windows have an opt-in runtime to
-  # choose, and macOS's is built and published before a project can.
-  def test_a_platform_with_no_opt_in_runtime_has_none_to_build
-    [RuntimeBuilder.platform("ios")].each do |platform|
-      error = assert_raises(Fledge::UsageError) { RuntimeBuilder.new(platform:, opt_in: true) }
-      assert_equal "#{platform} has no opt-in runtime: only the platforms of linux and windows have one", error.message
-    end
-  end
-
   # rake "runtime[PLATFORM,optin]" and ruby tasks/runtime_builder.rb
   # PLATFORM optin build the opt-in runtime, and nothing after the
   # platform its default one.
@@ -147,7 +138,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 42, assets.size
+    assert_equal 48, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
@@ -169,7 +160,9 @@ class RuntimeBuilderTest < Minitest::Test
       assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
     assert_equal [["arm64-darwin", false], ["arm64-darwin", true]], RuntimeBuilder.released("arm64-darwin").map { |each| [each.platform.name, each.opt_in?] }
-    assert_equal [["ios", false]], RuntimeBuilder.released("ios").map { |each| [each.platform.name, each.opt_in?] }
+    %w[ios android].each do |name|
+      assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
+    end
   end
 
   def files(root)

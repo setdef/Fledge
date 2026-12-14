@@ -139,6 +139,15 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.android.spdx.json
           sha256: 7334d22cb57c450f118a5bd655315cc05ce2d8369606121e54486792b2c8e080
+      optin:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.android_optin.tar.gz
+        sha256: 64cc8f45246f519c2e1bf1290b5f868e4a4dbca8c3d876e91683c11a60797cfc
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.android_optin.notices.txt
+          sha256: acc5cf122d7fcdaac4f7af93db0f21db473e1cfa2feb21ded611a621d10e254b
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.android_optin.spdx.json
+          sha256: b3d47fbd82ccf51accc3e3b1f35440387d90a15389630da8cf8f8200c6240699
     ios:
       default:
         url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.ios.tar.gz
@@ -149,6 +158,15 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.ios.spdx.json
           sha256: 18faef74f69801caabbdc34d4ce8f5ceda586de1fa1faea3b0fbd5e03201759f
+      optin:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.ios_optin.tar.gz
+        sha256: 74459848e8db7463d73cebfea79acf5af7ce30ff3349e1871394eeb8c16e4ada
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.ios_optin.notices.txt
+          sha256: c398535b14d9d595d759760aa0557bfa9d198c3759dea5ae83d396b1f46cbe93
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.ios_optin.spdx.json
+          sha256: e2bbadf222f178bbe75bc158f86e1a8c659030899fdd1d61e17344ae5f73211e
 
 # The source of the Ruby that Outfit's release holds, which the ruby/spec
 # check takes its specs from (spec/ruby and spec/mspec in it; tasks/

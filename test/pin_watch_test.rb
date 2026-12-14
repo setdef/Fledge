@@ -455,6 +455,7 @@ class PinWatchTest < Minitest::Test
 end,
 },
 "outfit-ruby-source" => { "version" => version, "revision" => "8e92f5f0cb", "url" => "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", "sha256" => "cd" * 32 },
+"outfit-build-tools" => { "version" => version, "revision" => "a" * 40, "url" => "https://github.com/outfit-rb/build-tools/archive/#{'a' * 40}.tar.gz", "sha256" => "ef" * 32 },
 }
   end
 

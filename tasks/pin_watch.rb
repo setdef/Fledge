@@ -243,7 +243,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # Where one input is released, as runtime/upstreams.yml says.
   class Upstream < Data.define(:name, :pins, :field, :current, :url, :pattern, :line, :ships, :hold, :package, :modified,
-    :debs, :reverted, :toolset, :files, :source)
+    :debs, :reverted, :toolset, :files, :source, :build_tools)
     # How many releases GitHub lists on one page at most.
     PAGE = 100
 
@@ -269,7 +269,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
         modified: entry.fetch("modified", false),
         debs: entry["suites"] && DebSet.from(entry), reverted:,
         toolset: entry["toolset"] && ImageToolset.new(**entry["toolset"].transform_keys(&:to_sym)), files: FileSet.from(entry),
-        source: SourceRevision.from(entry))
+        source: SourceRevision.from(entry), build_tools: BuildToolsRevision.from(entry))
     end
 
     # The version runtime/licenses.yml names for the pin at +version+:
@@ -684,6 +684,7 @@ end
 
 require_relative "pin_watch/deb_set"
 require_relative "pin_watch/file_set"
+require_relative "pin_watch/build_tools_revision"
 require_relative "pin_watch/source_revision"
 
 # ruby tasks/pin_watch.rb [REPORT]

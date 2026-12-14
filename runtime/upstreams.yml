@@ -84,6 +84,15 @@
 #   bundler. The move writes the Bundler's version into the pin and into
 #   those pages, and fails when the SBOMs name more than one revision of
 #   Ruby, or lack Bundler, or list more than one version of it.
+# build_tools: for an upstream whose release was made by a builder's
+#   workflow at a commit, the pin that keeps that commit's archive beside
+#   the files (PinWatch::BuildToolsRevision): pin, its key in
+#   runtime/sources.yml; workflow, the URL of the release's workflow, with
+#   {version}; uses, a pattern whose one capture is the commit that
+#   workflow calls the builder at; and archive, the URL of the archive of
+#   that commit, with {revision}. The move writes the commit, the
+#   archive's url, and its sha256 into the pin, and fails when the workflow
+#   names no commit or more than one.
 # ships: false for an input no runtime or app carries and that compiles
 #   nothing they carry, which CI alone uses; true by default. A move of
 #   one that ships adds a line to CHANGELOG.md.
@@ -193,7 +202,7 @@ watched:
   # need a newer glibc than their runtimes' floors is one the move's check
   # refuses (tasks/pin_check.rb).
   outfit:
-    pins: [outfit, outfit-ruby-source]
+    pins: [outfit, outfit-ruby-source, outfit-build-tools]
     github: outfit-rb/builds
     tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
     files: '\Aruby-(?<ruby>\d+\.\d+\.\d+[^.]*)\.(?<role>.+)\z'
@@ -207,6 +216,11 @@ watched:
       bundler:
         package: '\Abundler \(default gem\)\z'
         pages: [README.md, README.rdoc, docs/tutorial.md]
+    build_tools:
+      pin: outfit-build-tools
+      workflow: https://raw.githubusercontent.com/outfit-rb/builds/v{version}/.github/workflows/ci.yml
+      uses: 'outfit-rb/build-tools/\.github/workflows/rubies\.yml@(\h{40})'
+      archive: https://github.com/outfit-rb/build-tools/archive/{revision}.tar.gz
     names: [Outfit's rubies]
     breaking:
       capture: ruby

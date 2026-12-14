@@ -613,6 +613,7 @@ class PinMoveTest < Minitest::Test
   end
 
   OUTFIT = "https://github.com/outfit-rb/builds/releases/download"
+  OUTFIT_WORKFLOW = "https://raw.githubusercontent.com/outfit-rb/builds/v{version}/.github/workflows/ci.yml"
 
   # An outfit pin holding the files of two platforms, a ruby with its
   # notices and SBOM each, as runtime/sources.yml pins Outfit's: the
@@ -621,7 +622,7 @@ class PinMoveTest < Minitest::Test
     file = lambda do |indent, name, sha256|
       ["url: #{OUTFIT}/v#{release}/ruby-#{ruby}.#{name}", "sha256: #{sha256}"].map { |line| "#{' ' * indent}#{line}\n" }.join
     end
-    <<~YAML + outfit_platforms(file) + outfit_source
+    <<~YAML + outfit_platforms(file) + outfit_source + outfit_build_tools
       # Outfit's rubies.
       outfit:
         version: #{release}
@@ -655,6 +656,28 @@ class PinMoveTest < Minitest::Test
         url: #{RUBY_ARCHIVES}/#{OUTFIT_OLD_REVISION}.tar.gz
         sha256: #{'d5' * 32}
     YAML
+  end
+
+  OUTFIT_OLD_BUILD_TOOLS = "a" * 40
+  OUTFIT_NEW_BUILD_TOOLS = "b" * 40
+  BUILD_TOOLS_ARCHIVES = "https://github.com/outfit-rb/build-tools/archive"
+
+  # The pin of the code that built the release, which a move of outfit
+  # moves with it.
+  def outfit_build_tools(release: "0.1.0")
+    <<~YAML
+      outfit-build-tools:
+        version: #{release}
+        revision: "#{OUTFIT_OLD_BUILD_TOOLS}"
+        url: #{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_OLD_BUILD_TOOLS}.tar.gz
+        sha256: #{'a5' * 32}
+    YAML
+  end
+
+  # The workflow of Outfit's release +release+ as it calls the builder at
+  # each of +revisions+.
+  def outfit_workflow(*revisions)
+    revisions.map { |revision| "    uses: outfit-rb/build-tools/.github/workflows/rubies.yml@#{revision} # v0.19.1\n" }.join
   end
 
   def outfit_platforms(file)
@@ -699,9 +722,11 @@ class PinMoveTest < Minitest::Test
   # What upstream answers for a move of outfit to +release+, which was
   # built from +revision+ of Ruby: its SHA256SUMS, its SBOM, and the
   # SHA-256 of that revision's archive.
-  def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:), bundler: OUTFIT_NEW_BUNDLER)
-    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:))
-    Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32)
+  def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:), bundler: OUTFIT_NEW_BUNDLER,
+    build_tools: [OUTFIT_NEW_BUILD_TOOLS])
+    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:),
+      OUTFIT_WORKFLOW.sub("{version}", release) => outfit_workflow(*build_tools))
+    Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32, "#{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_NEW_BUILD_TOOLS}.tar.gz" => "f6" * 32)
   end
 
   # Moves outfit from 0.1.0 to +to+ in a checkout of outfit_sources, and
@@ -882,6 +907,41 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # The ruby/spec check takes the lists of examples that may fail on a phone
+  # from the code that built the release, at the commit the release's
+  # workflow calls the builder at.
+  def test_outfit_moves_the_pin_of_its_build_tools_to_the_commit_the_release_names
+    move_outfit do |move|
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-build-tools")
+
+      assert_equal ["0.1.1", OUTFIT_NEW_BUILD_TOOLS, "#{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_NEW_BUILD_TOOLS}.tar.gz", "f6" * 32],
+        moved.values_at("version", "revision", "url", "sha256")
+    end
+  end
+
+  def test_a_release_built_by_the_commit_the_pin_holds_leaves_its_archive_and_downloads_nothing
+    checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES)) do |root|
+      answers = outfit_answers("0.1.1", build_tools: [OUTFIT_OLD_BUILD_TOOLS, OUTFIT_OLD_BUILD_TOOLS])
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move.call(finding("outfit", "0.1.0", "0.1.1"))
+      moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-build-tools")
+
+      assert_equal ["0.1.1", OUTFIT_OLD_BUILD_TOOLS, "a5" * 32], moved.values_at("version", "revision", "sha256")
+      refute_includes answers.downloaded, "#{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_NEW_BUILD_TOOLS}.tar.gz"
+    end
+  end
+
+  def test_a_release_whose_workflow_names_no_commit_or_two_moves_nothing
+    [[], [OUTFIT_NEW_BUILD_TOOLS, "c" * 40]].each do |named|
+      checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES)) do |root|
+        move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1", build_tools: named))
+        error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
+
+        assert_includes error.message, "calls the builder at #{named.size} commits, not one"
+      end
+    end
+  end
+
   # YAML reads a run of digits as a number, and one in a hundred of Git's
   # ten-digit revisions has no letter.
   def test_a_revision_of_digits_alone_is_pinned_as_text
@@ -953,7 +1013,7 @@ class PinMoveTest < Minitest::Test
 
   def test_a_release_built_from_the_revision_the_pin_holds_leaves_its_archive_and_downloads_nothing
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES)) do |root|
-      answers = outfit_answers("0.1.1", revision: OUTFIT_OLD_REVISION)
+      answers = outfit_answers("0.1.1", revision: OUTFIT_OLD_REVISION, build_tools: [OUTFIT_OLD_BUILD_TOOLS])
       move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
       move.call(finding("outfit", "0.1.0", "0.1.1"))
       moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-ruby-source")

@@ -158,6 +158,20 @@ outfit-ruby-source:
   url: https://github.com/ruby/ruby/archive/30054fe83a.tar.gz
   sha256: 86250738df1b6a528c846a8d0f4ea9d005c3547a583be1b9899ef43c4337917d
 
+# The code of outfit-rb/build-tools that built the release in the outfit pin,
+# the commit its .github/workflows/ci.yml calls rubies.yml at, which holds
+# the list of examples of ruby/spec that may fail on each phone and the list
+# of what a phone never runs (tasks/ruby_spec/outfit_set.rb). The ruby/spec
+# check downloads it, reads the two lists in a process of its own, and loads
+# none of its code into Fledge's; nothing of it is copied into this
+# repository, since its code is AGPL-3.0-or-later. The pin watch moves it with
+# outfit.
+outfit-build-tools:
+  version: 0.3.1
+  revision: "5bd945b210c2e27239706ec1a83933d40c86943a"
+  url: https://github.com/outfit-rb/build-tools/archive/5bd945b210c2e27239706ec1a83933d40c86943a.tar.gz
+  sha256: 5609d6402c5e73bb0c696672d71259e44c710d5ebafd32d853539d60231716eb
+
 # llvm-mingw, the compiler that builds the Windows launcher, release
 # 20261020, its UCRT flavor, one asset per computer that builds a
 # Windows runtime, or reads a runtime's compiled files with its tools

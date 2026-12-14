@@ -113,6 +113,7 @@ class PinMove
     end
     write("runtime/licenses.yml", linked(read("runtime/licenses.yml"), entry["linked"], to), changed) if entry["linked"]
     source(upstream, changed)
+    build_tools(upstream, to, changed)
     breaking = upstream.files&.breaking?(held, held_files(upstream))
     write("CHANGELOG.md", changelog(read("CHANGELOG.md"), title(name), from, to, breaking && upstream.files.breaking.reason), changed) if entry.fetch("ships", true)
   end
@@ -143,6 +144,29 @@ class PinMove
     end
     write("runtime/sources.yml", lines.join, changed)
     rule.bundler.pages.each { |path| write(path, rule.bundler.moved(read(path), sources.dig(rule.pin, "bundler"), values.fetch("bundler")), changed) }
+  end
+
+  # Moves the pin of the code that built the release +to+ of +upstream+
+  # (PinWatch::BuildToolsRevision), if it has one, to the commit the
+  # release's workflow calls the builder at, as GitHub archives it, and to
+  # that archive's SHA-256. A workflow that names no commit, or two, moves
+  # nothing.
+  private def build_tools(upstream, to, changed)
+    rule = upstream.build_tools or return
+    text = read("runtime/sources.yml")
+    url = rule.workflow_url(to)
+    revision = rule.revision(@fetch.call(url), url)
+    return if revision == YAML.safe_load(text).dig(rule.pin, "revision")
+
+    archive = rule.archive_url(revision)
+    values = { "revision" => %("#{revision}"), "url" => archive, "sha256" => @fetch.sha256(archive) }
+    lines = text.lines
+    block(lines, [rule.pin]).each do |index|
+      lines[index] = lines[index].sub(/\A(\s*(#{values.keys.join('|')}): )\S+/) { "#{Regexp.last_match(1)}#{values.fetch(Regexp.last_match(2))}" }
+    end
+    write("runtime/sources.yml", lines.join, changed)
+  rescue PinWatch::Error => e
+    raise Error, e.message
   end
 
   # The one value that +what+ has in every SBOM of +bodies+, by url, as the

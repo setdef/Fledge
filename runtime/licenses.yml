@@ -676,6 +676,14 @@ gems:
 # Text files whose words name a copyleft license, reviewed by a person.
 # Each names why the file meets the policy anyway.
 reviewed:
+  - files: ["notices/sources/fledge-programs/{BUILD.txt,LEGAL}"]
+    why: >-
+      The folder is Fledge's launcher and bin/ruby, under Fledge's MIT license
+      and Ruby's, with the license texts Ruby's license names. BUILD.txt says
+      how to link them again with another glibc, as the LGPL-2.1, section 6(a),
+      asks of glibc's start code in them, and names that license; LEGAL is
+      Ruby's own list of the licenses of its parts, which the programs don't
+      contain.
   - files: ["notices/sources/appimage-runtime/{BUILD.txt,LICENSE}"]
     why: >-
       AppImage's runtime is MIT; its LICENSE names the LGPL of the libfuse

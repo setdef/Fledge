@@ -763,10 +763,11 @@ class LicenseAuditTest < Minitest::Test
     outfit(opt_in ? OUTFIT.merge("notices/sources/libxcrypt/BUILD.txt" => "x\n", "notices/sources/glibc/BUILD.txt" => "y\n") : OUTFIT)
     return unless opt_in
 
-    write("notices/sources/fledge-programs/BUILD.txt", "how to link them again\n")
-    write("notices/sources/fledge-programs/launcher/linux.c", "int main;\n")
-    write("notices/sources/fledge-programs/LICENSE", "MIT\n")
-    write("notices/sources/fledge-programs/COPYING", "Ruby\n")
+    Dir.mktmpdir do |directory|
+      linux_bundle(directory)
+      LicenseAudit::SourceBundle.new(platform: "aarch64-linux", sources: File.join(directory, "sources.yml"), downloads: File.join(directory, "downloads"),
+        opt_in: true).copy_into(@tree)
+    end
   end
 
   private def audit_arm(opt_in:)

@@ -77,7 +77,7 @@ class BuildCommandTest < Minitest::Test
   # On an opt-in runtime whose ruby is Outfit's opt-in ruby, the
   # runtime's bill lists what Fledge adds, such as libfuse, and refers to
   # Outfit's bill for the ruby's, such as libxcrypt: the build names
-  # every copyleft component the app gets.
+  # every component the app gets that asks more than a notice.
   def test_a_build_on_an_opt_in_runtime_of_outfits_ruby_names_outfits_components_too
     platform = Fledge::Platform.find("x86_64-linux")
     Dir.mktmpdir do |dir|
@@ -102,7 +102,7 @@ class BuildCommandTest < Minitest::Test
     out, err, status = build("hello")
 
     assert_equal [0, "", "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, err, out]
-    refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the copyleft fake runtime holds notices"
+    refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the opt-in fake runtime holds notices"
   end
 
   # A release may lack a platform's opt-in runtime, and a build never falls

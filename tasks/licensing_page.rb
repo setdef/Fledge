@@ -481,7 +481,7 @@ class LicensingPage
 
       ### `opt-in-components`
 
-      **What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. #{opt_in_components(reports)} Outfit's opt-in ruby holds more code under licenses it rules "opt-in only", which its own `notices/outfit/NOTICES.txt`, in the app, lists. macOS, iOS, and Android have no opt-in runtime of Fledge's, so a project that chooses it builds there on the default runtime, and the build says so.
+      **What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. #{opt_in_components(reports)} Outfit's opt-in ruby holds more code under licenses it rules "opt-in only", which its own `notices/outfit/NOTICES.txt`, in the app, lists.
 
       **Who answers for it:** you, for each component the runtime contains. Fledge puts each component's license and source in the app's `notices/` folder, and does the parts [the section on the LGPL](#libraries-under-the-lgpl) marks as Fledge's; the rest, such as your app's terms and where it shows its notices, only you can do.
 
@@ -500,17 +500,28 @@ class LicensingPage
   end
 
   # What the opt-in runtime of each platform contains that
-  # its default runtime doesn't and that asks more than a notice, as a
-  # sentence.
+  # its default runtime doesn't and that asks more than a notice, as
+  # sentences, and which platforms' opt-in runtimes contain none.
   private def opt_in_components(reports)
-    sentences = reports.filter_map do |platform, summary|
+    held = reports.to_h do |platform, summary|
       libraries = libraries(platform, summary)
       added = libraries.fetch("opt-in") - libraries.fetch("default")
       tools = summary.components.select(&:tool_only).map { |row| "#{row.name.sub(/,.*/, '')} (#{row.license})" }
-      held = added.map { |library| "#{library.name} (#{library.license})" } + tools
-      "On #{TITLES.fetch(platform)}: #{Fledge::Config::Node.sentence(held)}." unless held.empty?
+      [platform, added.map { |library| "#{library.name} (#{library.license})" } + tools]
     end
-    sentences.join(" ")
+    sentences = held.reject { |_platform, names| names.empty? }.map do |platform, names|
+      "On #{TITLES.fetch(platform)}: #{Fledge::Config::Node.sentence(names)}."
+    end
+    (sentences + [bare_opt_in_runtimes(held.select { |_platform, names| names.empty? }.keys)]).join(" ")
+  end
+
+  # The platforms whose opt-in runtime contains no component that asks
+  # more than a notice, as a sentence.
+  private def bare_opt_in_runtimes(platforms)
+    return if platforms.empty?
+
+    "The opt-in runtime of #{Fledge::Config::Node.sentence(platforms.map { |platform| TITLES.fetch(platform) })} contains no component that asks more than a notice, " \
+      "so choosing it there changes what an app contains by its notices alone, and the build says so."
   end
 
   # The table's rows: each library of each runtime of each platform that

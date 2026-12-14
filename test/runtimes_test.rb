@@ -25,22 +25,22 @@ class RuntimesTest < Minitest::Test
       Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), version: "1.2.3", opt_in: true)
   end
 
-  # A finder asked for opt-in runtimes takes each platform's copyleft
+  # A finder asked for opt-in runtimes takes each platform's opt-in
   # runtime, checked as any other, and never the default one beside it.
   def test_a_finder_for_opt_in_runtimes_takes_only_the_opt_in_runtime
     Dir.mktmpdir do |dir|
       default = FakeRuntime.write(dir, LINUX)
-      copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, opt_in: true))
-      FileUtils.cp(default, copyleft)
-      File.binwrite(copyleft, "#{File.binread(copyleft)}copyleft")
-      sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(copyleft) => File.binread(copyleft))
+      opt_in_file = File.join(dir, Fledge::Runtimes.file_name(LINUX, opt_in: true))
+      FileUtils.cp(default, opt_in_file)
+      File.binwrite(opt_in_file, "#{File.binread(opt_in_file)}copyleft")
+      sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(opt_in_file) => File.binread(opt_in_file))
       runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true)
 
-      assert_equal copyleft, runtimes.archive(LINUX)
-      assert_equal copyleft, runtimes.at_hand(LINUX)
-      File.delete(copyleft)
+      assert_equal opt_in_file, runtimes.archive(LINUX)
+      assert_equal opt_in_file, runtimes.at_hand(LINUX)
+      File.delete(opt_in_file)
       error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true).archive(LINUX) }
-      assert_equal "FLEDGE_RUNTIME_DIR is #{dir}, which has no #{File.basename(copyleft)}", error.message
+      assert_equal "FLEDGE_RUNTIME_DIR is #{dir}, which has no #{File.basename(opt_in_file)}", error.message
       assert_nil Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true).at_hand(LINUX)
     end
   end

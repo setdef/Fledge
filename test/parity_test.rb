@@ -519,7 +519,7 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # A platform takes the opt-in one of Outfit's rubies for its copyleft
+  # A platform takes the opt-in one of Outfit's rubies for its opt-in
   # runtime, and the check compares the app with that ruby.
   def test_the_reference_of_a_opt_in_runtime_is_outfits_opt_in_ruby
     platform = Fledge::Platform.find("x86_64-linux")

@@ -158,6 +158,17 @@ class LicensingPageTest < Minitest::Test
     assert_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "no LGPL library ships on this platform"
   end
 
+  # A platform whose opt-in runtime holds no component Outfit rules
+  # "opt-in only" comes from the audit's findings, not from a list of names.
+  def test_the_opt_in_choice_names_each_platform_whose_opt_in_runtime_holds_nothing_that_asks_more_than_a_notice
+    choice = section(page.text, "What each choice of `accept-additional-license-obligations` adds")[/\*\*What it puts in an app:\*\* the opt-in.*$/]
+    bare = %w[arm64-darwin ios android].map { |name| LicensingPage::TITLES.fetch(name) }
+
+    assert_includes choice, "The opt-in runtime of #{bare[0]}, #{bare[1]}, and #{bare[2]} contains no component that asks more than a notice"
+    refute_includes choice, "have no opt-in runtime"
+    refute_includes choice, "builds there on the default runtime"
+  end
+
   # The folder comes from the map, so a map that moves Outfit's source
   # moves the page's answer with it, and the page names no folder of its own.
   def test_the_page_takes_the_folder_of_outfits_source_from_the_map

@@ -9,7 +9,7 @@
 # GPL library and a GPL gem are slipped in (.github/scripts/plant_gpl.rb);
 # and that the SPDX project's own tool accepts the SBOM. It checks the
 # platform's default runtime, and its opt-in runtime (ADR 111) too when
-# RUNTIMES holds one, as every platform's artifact but the phones' does
+# RUNTIMES holds one, as every platform's artifact does
 # (RuntimeBuilder.released).
 # It unpacks each runtime into RUNNER_TEMP/audit-PLATFORM, or
 # RUNNER_TEMP/audit-PLATFORM-optin, and reads compiled files with the

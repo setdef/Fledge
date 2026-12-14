@@ -169,6 +169,15 @@ class LicensingPageTest < Minitest::Test
     refute_includes choice, "builds there on the default runtime"
   end
 
+  # Outfit's SBOMs show its opt-in rubies holding libxcrypt, and glibc's
+  # start code on ARM64 Linux, both named already: nothing else sends the
+  # reader to Outfit's notices for more.
+  def test_the_opt_in_choice_sends_the_reader_to_no_further_opt_in_code
+    choice = section(page.text, "What each choice of `accept-additional-license-obligations` adds")[/\*\*What it puts in an app:\*\* the opt-in.*$/]
+
+    refute_includes choice, "holds more code"
+  end
+
   # The folder comes from the map, so a map that moves Outfit's source
   # moves the page's answer with it, and the page names no folder of its own.
   def test_the_page_takes_the_folder_of_outfits_source_from_the_map

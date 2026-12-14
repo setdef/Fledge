@@ -355,12 +355,15 @@ These platforms have an opt-in runtime, which contains these components that ask
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
+| Linux with glibc, on ARM64 | glibc's start code | starts the app's programs on glibc 2.28 and later | LGPL-2.1-or-later | no |
 | Linux with glibc, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
 | Windows, on x64 and ARM64 | NSIS's LZMA stub | the LZMA compression module in an app's setup program | CPL-1.0 | no |
 
 On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. Opting in changes nothing else your app can do. NSIS's `makensis`, which builds the setup program, is in the `tools` folder of both runtimes, and holds LZMA's compressor, so an app that sets [`build-tools`](#build-tools) carries it on either runtime.
 
 On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), since only the opt-in runtime contains AppImage's runtime and the sources that came with it. A default Linux build refuses `installers appimage`, and a windowed app with no `installers` node gets an AppImage among its default installers only when its project opts in.
+
+On ARM64 Linux, the runtime you choose also sets the oldest system your app runs on: glibc 2.39 on the default runtime, such as Debian 13's and Ubuntu 24.04's, and glibc 2.28 on the opt-in runtime. [The oldest Linux an app runs on](platforms.md#the-oldest-linux-an-app-runs-on) lists both.
 
 > [!WARNING]
 > On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux.
@@ -369,6 +372,7 @@ fledge puts each component's license and source in the app's `notices` folder. T
 
 - **For each of them:** ship the `notices` folder with the app.
 - **For libxcrypt:** if your app displays copyright notices while it runs, include libxcrypt's among them, with a reference to the license. Leave `lib/libcrypt.so.2` a file of its own. Have your app's terms, if it has any, permit a customer to modify the app for their own use, and to reverse engineer it to debug those changes.
+- **For glibc's start code, on ARM64:** do the same for glibc's copyright notice and for your app's terms. The license also asks that whoever receives the app can link its launcher and `bin/ruby` again with a modified glibc. The app contains glibc's source; the source of those two programs is in Fledge's repository, at the commit the app's `notices/NOTICES.txt` lists.
 
 [What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
 

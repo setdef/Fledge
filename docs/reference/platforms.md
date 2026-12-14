@@ -8,11 +8,23 @@ Fledge 0.27.0 builds apps for these platforms. Each platform's app is built on a
 | - | - | - | - | - |
 | `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later | `.tar.gz` | `dmg` |
 | `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
-| `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
+| `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.39 and later, or on the opt-in runtime 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
 | `aarch64-mingw-ucrt` | Windows on ARM64 | Windows 11 and later on ARM64 | `.zip` | `nsis`, `msix` |
 
-On Linux with glibc, the oldest systems an app runs on have glibc 2.28 and a libstdc++ with `GLIBCXX_3.4.24` and `CXXABI_1.3.11`, its newest symbol versions. `fledge build` warns when a gem's compiled file needs a newer glibc or libstdc++ than these: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-libstdc-an-app-needs).
+### The oldest Linux an app runs on
+
+The oldest Linux an app runs on depends on its platform and on the [runtime](fledge-kdl.md#accept-additional-license-obligations) its project builds on:
+
+| Platform | Runtime | glibc | Newest libstdc++ symbol versions it can count on | Such as |
+| - | - | - | - | - |
+| `x86_64-linux` | default and opt-in | 2.28 | `GLIBCXX_3.4.24` and `CXXABI_1.3.11` | Debian 10, Ubuntu 20.04, AlmaLinux 8 |
+| `aarch64-linux` | default | 2.39 | `GLIBCXX_3.4.33` and `CXXABI_1.3.15` | Debian 13, Ubuntu 24.04, AlmaLinux 10 |
+| `aarch64-linux` | opt-in | 2.28 | `GLIBCXX_3.4.24` and `CXXABI_1.3.11` | Debian 10, Ubuntu 20.04, AlmaLinux 8 |
+
+On ARM64, an app on the default runtime doesn't start on Debian 12, Ubuntu 22.04, AlmaLinux 9, or anything older, and its message says which version of glibc isn't found, such as `GLIBC_2.38`. Every program contains a few instructions of the glibc it was linked against, and on ARM64 those of glibc 2.36 and older are under the LGPL with no exception for linking, which a default runtime must not contain. To ship to those systems, write [`accept-additional-license-obligations #true`](fledge-kdl.md#accept-additional-license-obligations) in `fledge.kdl`, and read there what its licenses ask of you.
+
+A gem's compiled file can need a newer glibc or libstdc++ than its runtime does. `fledge build` then warns, and the app needs the newer one: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-glibc-an-app-needs).
 
 The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux, or Linux with musl, such as Alpine. On such a computer, `fledge build` stops and names its platform.
 
@@ -27,11 +39,9 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 ## Ruby
 
-Every runtime of Fledge 0.27.0 is a Ruby 4.1, but not every one is the same build of it.
+Every runtime of Fledge 0.27.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release or, before Ruby 4.1.0, its newest preview or release candidate. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 
-The builds come from different points in Ruby's source, so a program can meet a change in Ruby's behavior on one platform that it does not meet on another. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
-
-Run `fledge build` with Ruby 4.1, the runtimes' minor version. fledge compares only the minor version: it refuses to build with another, such as 4.0, and says which Ruby to use, and it builds with any Ruby 4.1, 4.1.0-preview1 and 4.1.0dev alike.
+Run `fledge build` with Ruby 4.1, the runtimes' minor version. fledge compares only the minor version: it refuses to build with another, such as 4.0, and says which Ruby to use, and it builds with any Ruby 4.1, 4.1.0-preview1 and 4.1.0-rc1 alike.
 
 ## What the computer that builds needs
 
@@ -53,7 +63,8 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 - `objdump`, from binutils, to read the gems' compiled files.
 - `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage, which only a project that [opts in](fledge-kdl.md#accept-additional-license-obligations) gets.
 - `dpkg-deb`, from dpkg, for a `.deb`, and `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries the package depends on.
-- To build an app that runs on old distributions, an old Linux, such as AlmaLinux 8, whose glibc is 2.28.
+- The glibc of the runtime you build on, or a newer one, to compile a gem or write its commands, since the runtime's Ruby does both: for the default runtime on ARM64, 2.39, and for every other, 2.28.
+- To build an app that runs on every Linux its runtime does, a Linux with that same glibc: AlmaLinux 10 for the default runtime on ARM64, and AlmaLinux 8 for every other.
 
 ### Windows
 

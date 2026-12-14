@@ -81,12 +81,12 @@ Each platform's app is built on a computer of that platform: `fledge build` buil
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
 | macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon | a `.tar.gz`, and a `.dmg` for a windowed app |
-| Linux, glibc | glibc 2.28 and later, on x86-64 or ARM64 | Linux on the same processor | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
+| Linux, glibc | glibc 2.28 and later on x86-64; 2.39 and later on ARM64, or 2.28 and later on its opt-in runtime | Linux on the same processor | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
 | Windows | Windows 11 and later, on x64 or ARM64 | Windows on the same processor | a `.zip`, and a setup program or an MSIX package for a windowed app |
 | iOS and iPadOS | 15.0 and later | a Mac with Apple silicon, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) | the app you build, sign, and submit from the Xcode project |
 | Android | 8.0 (API 26) and later, on `arm64-v8a` and `x86_64` | a Mac with Apple silicon, x86-64 Linux, or x64 Windows, with the Android SDK | the app you build, sign, and bundle from the Gradle project |
 
-Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, or for Linux with musl, such as Alpine, and doesn't support Windows 10. A Linux app whose gems' compiled files need a newer glibc than 2.28 needs that glibc, or a build on an older Linux. [Platforms](docs/reference/platforms.md) lists each platform by its RubyGems name, its installers, and the tools a build runs on each system.
+Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, or for Linux with musl, such as Alpine, and doesn't support Windows 10. On ARM64 Linux, an app runs on Debian 13, Ubuntu 24.04, AlmaLinux 10, and later, and on older systems once your project [opts in](docs/reference/fledge-kdl.md#accept-additional-license-obligations) to the licenses of the opt-in runtime. A Linux app whose gems' compiled files need a newer glibc than its runtime's needs that glibc, or a build on an older Linux. [Platforms](docs/reference/platforms.md) lists each platform by its RubyGems name, its installers, and the tools a build runs on each system.
 
 To build, you need:
 
@@ -111,7 +111,7 @@ gem "fledge", github: "setdef/Fledge", tag: "v0.27.0"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Then install it with Bundler 4.1.2, the Bundler in every desktop runtime, and check that it runs:
+Then install it with Bundler 4.1.1, the Bundler in every desktop runtime, and check that it runs:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -119,14 +119,14 @@ Then install it with Bundler 4.1.2, the Bundler in every desktop runtime, and ch
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ gem install bundler -v 4.1.2
-$ bundle _4.1.2_ install
+$ gem install bundler -v 4.1.1
+$ bundle _4.1.1_ install
 $ bundle exec fledge --version
 fledge 0.27.0
 ```
 <!-- SPDX-SnippetEnd -->
 
-`Gemfile.lock` then ends with `BUNDLED WITH 4.1.2`, and `bundle` in the project runs Bundler 4.1.2. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
+`Gemfile.lock` then ends with `BUNDLED WITH 4.1.1`, and `bundle` in the project runs Bundler 4.1.1. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
 
 A release's tag gives you the Fledge that downloads that release's runtimes. A gem in your `Gemfile` ships in the app, Fledge too. To keep Fledge and its gems out of the app, or to build a program that has no `Gemfile`, put the line in a separate `Gemfile`, in another folder, as [Make your app smaller](docs/how-to/smaller-apps.md) shows.
 

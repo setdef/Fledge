@@ -199,8 +199,22 @@ class NativeBuildTest < Minitest::Test
     end
   end
 
-  # The floor of the runtime these apps are built on.
-  def floor = @platform.linux_floor(opt_in: false)
+  # The floor of the opt-in runtime, which is glibc 2.28 on each Linux
+  # platform, so that a computer that can compile what these tests need is
+  # past it on each: ARM64's default runtime has glibc 2.39's.
+  def floor = @platform.linux_floor(opt_in: true)
+
+  # Has +root+'s project opt in, or skips where this computer has no opt-in
+  # runtime to build it on.
+  def opt_in(root)
+    name = Fledge::Runtimes.file_name(@platform, opt_in: true)
+    unless File.file?(File.join(@runtimes, name))
+      message = "no #{name} in #{@runtimes}; run bundle exec rake \"runtime[#{@platform},optin]\""
+      flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
+      skip message
+    end
+    File.write(File.join(root, "fledge.kdl"), "#{Fledge::Config::AdditionalLicenseObligations::EXAMPLE}\n")
+  end
 
   # A gem compiled on a Linux whose glibc is newer than the runtime's
   # floor needs that glibc where it calls a function glibc added since,
@@ -216,6 +230,7 @@ class NativeBuildTest < Minitest::Test
     greeter = FakeGem.build(@dir, "greeter", "1.0.0", files: FILES.merge("ext/greeter/greeter.c" => source), extensions: ["ext/greeter/extconf.rb"])
     @routes["/gems/#{greeter.file_name}"] = [200, {}, File.binread(greeter.path)]
     root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: { "greeter" => ">= 0" }, locked: [greeter], remote: @server.url("/"))
+    opt_in(root)
     program(root)
 
     status, err = build(root)
@@ -265,6 +280,7 @@ class NativeBuildTest < Minitest::Test
     shorty = FakeGem.build(@dir, "shorty", "1.0.0", files:, extensions: ["ext/shorty/extconf.rb"])
     @routes["/gems/#{shorty.file_name}"] = [200, {}, File.binread(shorty.path)]
     root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: { "shorty" => ">= 0" }, locked: [shorty], remote: @server.url("/"))
+    opt_in(root)
     File.write(File.join(root, "exe", "my_app"), "require \"shorty\"\nputs Shorty.shorten(0.1 + 0.2)\n")
 
     status, err = build(root)

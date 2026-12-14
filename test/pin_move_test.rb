@@ -95,11 +95,8 @@ class PinMoveTest < Minitest::Test
     JSON.generate([{ "tag_name" => "v3.8.1", "assets" => [{ "browser_download_url" => LIBFFI_381, "digest" => digest }] }])
   end
 
-  # The upstreams' entries, without the hold a person puts on outfit for a
-  # reason of the day and clears, so that what these tests say of its
-  # moves doesn't depend on it.
   def entries
-    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").tap { |all| all["outfit"] = all.fetch("outfit").except("hold") }
+    YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
   end
 
   # The files each also in +node+ names, at any depth, a release's among
@@ -615,7 +612,7 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  OUTFIT = "https://github.com/outfit-rb/builds-dev/releases/download"
+  OUTFIT = "https://github.com/outfit-rb/builds/releases/download"
 
   # An outfit pin holding the files of two platforms, a ruby with its
   # notices and SBOM each, as runtime/sources.yml pins Outfit's: the
@@ -848,6 +845,27 @@ class PinMoveTest < Minitest::Test
 
       assert_includes later.read("CHANGELOG.md"), "- **Breaking:** Outfit's rubies 0.2.0, from 0.1.0. "
       assert_equal 1, later.read("CHANGELOG.md").scan("Outfit's rubies").size
+    end
+  end
+
+  # outfit-rb/builds holds Ruby's newest release, previews and release
+  # candidates included, so one pin goes from a preview to a release and to
+  # each release after it, and only a new minor is breaking.
+  def test_outfit_moves_from_a_preview_through_a_release_candidate_to_each_release_with_its_revision_and_bundler
+    releases = [["4.1.0-rc1", "0.4.0", "1" * 10, "4.1.3"], ["4.1.0", "0.5.0", "2" * 10, "4.1.4"], ["4.1.1", "0.6.0", "3" * 10, "4.1.5"], ["4.2.0", "0.7.0", "4" * 10, "4.2.0"]]
+    checkout({ "runtime/sources.yml" => outfit_sources(ruby: "4.1.0-preview2"), "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES)) do |root|
+      releases.reduce("0.1.0") do |from, (ruby, to, revision, bundler)|
+        File.write(File.join(root, "CHANGELOG.md"), CHANGELOG)
+        move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers(to, ruby:, revision:, bundler:))
+        move.call(finding("outfit", from, to))
+        move.save
+        pins = YAML.safe_load_file(File.join(root, "runtime/sources.yml"))
+
+        assert_equal "#{OUTFIT}/v#{to}/ruby-#{ruby}.x86_64_linux.tar.gz", pins.dig("outfit", "platforms", "x86_64-linux", "default", "url")
+        assert_equal [to, revision, bundler], pins.fetch("outfit-ruby-source").values_at("version", "revision", "bundler")
+        assert_match(/^- #{'\*\*Breaking:\*\* ' if ruby == '4.2.0'}Outfit's rubies #{to}, from #{from}\./, File.read(File.join(root, "CHANGELOG.md")), ruby)
+        to
+      end
     end
   end
 

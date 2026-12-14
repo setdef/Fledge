@@ -24,7 +24,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#accept-additional-
 | [The locale of a windowed program](#the-locale-of-a-windowed-program) | `Encoding.find("locale")` is UTF-8 | Windows, windowed programs |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
 | [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
-| [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` and `Integer::GMP_VERSION` are not defined, and `rb_len_t` is 4 bytes | Windows |
+| [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` and `Integer::GMP_VERSION` are not defined, `rb_len_t` is 4 bytes, and `require "openssl"` sets `SSL_CERT_FILE` | Windows |
 | [The AppUserModelID](#the-appusermodelid) | the process has the app's identifier as its AppUserModelID | Windows |
 | [Documents opened on macOS](#documents-opened-on-macos) | `ARGV` ends with the documents the app was opened with | macOS, windowed apps that open files |
 | [On both phones](#on-both-phones) | another `RUBY_PLATFORM`, `$stdout` writing each line as printed, and more | iOS, Android |
@@ -212,6 +212,7 @@ On Windows, the app's Ruby is built from Ruby's source with MinGW, not RubyInsta
 - `RubyInstaller` and `Win32::DllDirectory` are not defined.
 - Ruby does Integer arithmetic without GMP, so `Integer::GMP_VERSION` is not defined.
 - The C API's `rb_len_t` is `long`, 4 bytes, where RubyInstaller's Ruby makes it 8.
+- After `require "openssl"`, `ENV["SSL_CERT_FILE"]` holds the path of the certificates the runtime contains, unless `SSL_CERT_FILE` or `SSL_CERT_DIR` is set. Every program your app starts afterwards receives it.
 
 What to do: check for `RubyInstaller` with `defined?` before you call it. `fledge build` compiles your gems' extensions against the app's Ruby.
 
@@ -241,7 +242,7 @@ These hold on iOS and Android, beside [The locale](#the-locale). The first four 
 | - | - | - |
 | The platform | `RUBY_PLATFORM` is `arm64-darwin` on iOS, and `aarch64-linux-android` or `x86_64-linux-android` on Android. `RUBY_DESCRIPTION` ends with it, and the folders of Ruby's platform-specific files in `$LOAD_PATH` and `$LOADED_FEATURES` are named for it. | Compare `RUBY_PLATFORM` with these names to tell a phone from a desktop. |
 | Standard output | `$stdout`, a pipe to the system's log, writes each line as it's printed, where `ruby main.rb` buffers a pipe until the buffer fills or the program ends. `$stdout.sync` and `$stdout.tty?` stay `false`, as under `ruby main.rb` with its output to a pipe. | Nothing. A Ruby your Android app starts buffers its pipe as on a desktop. |
-| Certificates | After `require "openssl"`, `ENV["PORTABLE_RUBY_SSL_CERT_FILE"]` holds the path of the certificates the runtime carries, `libexec/cert.pem`. | Nothing: the runtime's OpenSSL reads them. |
+| Certificates | After `require "openssl"`, `ENV["SSL_CERT_FILE"]` holds the path of the certificates the runtime contains, `libexec/cert.pem`, unless your program set it or `SSL_CERT_DIR` before. | Nothing: OpenSSL reads them. To trust others, set `SSL_CERT_FILE` before you require `openssl`. |
 | The working folder and standard input | `Dir.pwd` is `/`, and `$stdin` is at its end. | Find files from `__dir__`, `Dir.home`, or `Dir.tmpdir`, and take input through the app's interface. |
 | The background | The system may stop the app without running its `at_exit` blocks. | Save what matters as you go. |
 

@@ -78,7 +78,7 @@ class MobileRuntimeTest < Minitest::Test
   # desktops' ruby of the same release.
   def test_each_phones_ruby_is_outfits
     %w[ios android].each do |name|
-      assert_match(%r{\Ahttps://github\.com/outfit-rb/builds-dev/releases/download/v[\d.]+/ruby-.+\.#{name}\.tar\.gz\z},
+      assert_match(%r{\Ahttps://github\.com/outfit-rb/builds/releases/download/v[\d.]+/ruby-.+\.#{name}\.tar\.gz\z},
         RuntimeBuilder.new(platform: mobile(name)).outfit_pin.fetch("url"), name)
     end
   end

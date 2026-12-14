@@ -11,7 +11,7 @@ class RubySpec
   # run takes no others, and the pin of the Ruby moves them.
   #
   # That source is the pin beside Outfit's (outfit-ruby-source in
-  # runtime/sources.yml), the revision of Ruby's master that Outfit's
+  # runtime/sources.yml), the revision of Ruby that Outfit's
   # release was built from, which every platform's ruby is.
   #
   # +revision+ is the revision of Ruby the source is, as RUBY_DESCRIPTION

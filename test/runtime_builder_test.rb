@@ -51,7 +51,7 @@ class RuntimeBuilderTest < Minitest::Test
   # pin lists (the phones' are test/mobile_runtime_test.rb's).
   def test_every_desktop_platform_takes_outfits_ruby
     Fledge::Platform.names.each do |name|
-      assert_match(%r{\Ahttps://github\.com/outfit-rb/builds-dev/releases/download/v[\d.]+/ruby-.+\.tar\.gz\z}, builder(name).outfit_pin.fetch("url"), name)
+      assert_match(%r{\Ahttps://github\.com/outfit-rb/builds/releases/download/v[\d.]+/ruby-.+\.tar\.gz\z}, builder(name).outfit_pin.fetch("url"), name)
     end
   end
 

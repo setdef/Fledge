@@ -25,12 +25,22 @@ class DeliverNoticesTest < Minitest::Test
   MAP = YAML.safe_load_file(File.join(ROOT, "runtime", "licenses.yml"), aliases: true)
   PLATFORMS = %w[x86_64-linux aarch64-linux].freeze
 
-  # A package of Outfit's bill that is no library's, so that a bill without
-  # a library still lists packages.
-  OUTFIT_RUBY = { "SPDXID" => "SPDXRef-Package-ruby", "name" => "Ruby", "licenseConcluded" => "Ruby", "comment" => "Ships as: bin/ruby" }.freeze
+  # Packages of Outfit's bill that are no library's, so that a bill without
+  # a library still lists packages: Ruby, and glibc's start files, whose
+  # exception to the LGPL asks for no source.
+  OUTFIT_OWN = [
+    { "SPDXID" => "SPDXRef-Package-ruby", "name" => "Ruby", "downloadLocation" => "https://example.invalid/ruby", "licenseConcluded" => "Ruby", "comment" => "Ships as: bin/ruby" },
+    {
+      "SPDXID" => "SPDXRef-Package-glibc-startup",
+      "name" => "glibc's start files",
+      "downloadLocation" => "https://example.invalid/glibc-2.39",
+      "licenseConcluded" => "LGPL-2.1-or-later WITH GCC-exception-2.0-note",
+      "comment" => "Ships as: compiled into bin/ruby",
+    },
+  ].freeze
 
   # What Outfit's release publishes for the libraries of its opt-in ruby.
-  OUTFIT_BUNDLE = "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-4.1.0.x86_64_linux_optin.lgpl-sources.tar.gz"
+  OUTFIT_BUNDLE = "https://github.com/outfit-rb/builds/releases/download/TAG/ruby-4.1.0.x86_64_linux_optin.sources.tar.gz"
 
   # Each Linux runtime: its default runtime, and its opt-in runtime.
   APPS = PLATFORMS.flat_map { |platform| [[platform, false], [platform, true]] }.freeze
@@ -97,7 +107,7 @@ class DeliverNoticesTest < Minitest::Test
   def test_an_app_whose_source_folder_lacks_the_archive_its_build_txt_names_is_refused
     root = app("x86_64-linux", true)
     folder = sources("x86_64-linux", true).first
-    FileUtils.rm(Dir.glob(File.join(root, folder, "*")).reject { |file| file.end_with?("BUILD.txt") })
+    FileUtils.rm(Dir.glob(File.join(root, folder, "*.tar.xz")))
 
     assert_refused root, "#{folder}/ holds no archive whose SHA-256 its BUILD.txt names", loading: ["libcrypt.so.2"]
   end
@@ -114,7 +124,7 @@ class DeliverNoticesTest < Minitest::Test
   def test_notices_that_do_not_say_where_the_source_is_published_are_refused
     root = app("x86_64-linux", true)
     notices = File.join(root, "notices", "outfit", "NOTICES.txt")
-    File.binwrite(notices, File.binread(notices).gsub(/^.*lgpl-sources\.tar\.gz\n/, ""))
+    File.binwrite(notices, File.binread(notices).gsub(/^.*sources\.tar\.gz\n/, ""))
 
     assert_refused root, "notices/outfit/NOTICES.txt does not say where the source of its LGPL libraries is published", loading: ["libcrypt.so.2"]
   end
@@ -133,7 +143,7 @@ class DeliverNoticesTest < Minitest::Test
     bill = File.join(root, "notices", "outfit", "sbom.spdx.json")
     File.binwrite(bill, File.binread(bill).gsub("SPDXRef-Package-libxcrypt-source", "SPDXRef-Package-libxcrypt-sauce"))
 
-    assert_refused root, "lists libxcrypt under LGPL-2.1-or-later, and no package for its source, libxcrypt-source", loading: ["libcrypt.so.2"]
+    assert_refused root, "lists libxcrypt under LGPL-2.1-or-later, and no package for its source, from https://example.invalid/libxcrypt-1.0.tar.xz", loading: ["libcrypt.so.2"]
   end
 
   def test_a_bill_that_refers_to_outfits_is_refused_when_the_app_holds_no_such_bill
@@ -174,9 +184,10 @@ class DeliverNoticesTest < Minitest::Test
   end
 
   # The libraries a runtime's bills list as files the app holds, as
-  # paths in the app: what outfit_lgpl says of Outfit's ruby.
+  # paths in the app: what outfit_lgpl says of Outfit's ruby, less the code
+  # that is compiled into a program.
   private def libraries(platform, opt_in)
-    outfit_libraries(platform, opt_in).map { |library| library.fetch("file") }
+    outfit_libraries(platform, opt_in).map { |library| library.fetch("file") }.grep(%r{\Alib/})
   end
 
   # The folders of source an app holds, as paths in the app.
@@ -210,8 +221,8 @@ class DeliverNoticesTest < Minitest::Test
     bundle = "https://github.com/setdef/Fledge/releases/download/vVERSION/#{LicenseAudit::Notices.source_bundle('VERSION', platform, opt_in:)}"
     write(root, "notices/sbom.spdx.json", bill(bill_entries(platform).map { |entry| package(entry) }, refers: true))
     write(root, "notices/NOTICES.txt", notices(libraries(platform, false), sources(platform, false), bundle))
-    write(root, "notices/outfit/sbom.spdx.json", bill([OUTFIT_RUBY, *outfit.flat_map { |library| outfit_packages(library) }]))
-    write(root, "notices/outfit/NOTICES.txt", notices(outfit.map { |library| library.fetch("file") }, outfit.map { |library| library.fetch("source").chomp("/") }, (OUTFIT_BUNDLE unless outfit.empty?)))
+    write(root, "notices/outfit/sbom.spdx.json", bill([*OUTFIT_OWN, *outfit.flat_map { |library| outfit_packages(library) }]))
+    write(root, "notices/outfit/NOTICES.txt", notices(libraries(platform, opt_in), outfit.map { |library| library.fetch("source").chomp("/") }, (OUTFIT_BUNDLE unless outfit.empty?)))
     (libraries(platform, opt_in) + ["launcher", "bin/ruby", "lib/libruby.so.4.1.0"]).each { |file| write(root, file, "x\n") }
     sources(platform, opt_in).each { |folder| source_folder(root, folder) }
     root
@@ -222,23 +233,29 @@ class DeliverNoticesTest < Minitest::Test
 "SPDXID" => "SPDXRef-Package-#{entry.fetch('id')}",
 "name" => entry.fetch("name"),
 "versionInfo" => entry.fetch("version").to_s,
+"downloadLocation" => entry.fetch("download"),
 "licenseConcluded" => entry.fetch("license"),
 "comment" => "Ships as: #{entry.fetch('ships')}",
 }
   end
 
   private def outfit_packages(library)
-    id = library.fetch("name")
+    id = library.fetch("name").tr(" '", "-")
+    folder = File.basename(library.fetch("source"))
+    shared = library.fetch("file").start_with?("lib/")
+    download = "https://example.invalid/#{folder}-1.0.tar.xz"
     [
       {
 "SPDXID" => "SPDXRef-Package-#{id}",
-"name" => "#{id}, which backs String#crypt",
+"name" => library.fetch("name"),
+"downloadLocation" => download,
 "licenseConcluded" => library.fetch("license"),
-"comment" => "Ships as: #{library.fetch('file')}, a shared library bin/ruby and lib/libruby.so load when they start",
+"comment" => "Ships as: #{shared ? "#{library.fetch('file')}, a shared library bin/ruby and lib/libruby.so load when they start" : "compiled into #{library.fetch('file')}"}",
 },
       {
-"SPDXID" => "SPDXRef-Package-#{id}-source",
-"name" => "#{id}'s source code",
+"SPDXID" => "SPDXRef-Package-#{folder}-source",
+"name" => "#{folder}'s source code",
+"downloadLocation" => download,
 "licenseConcluded" => library.fetch("license"),
 "comment" => "Ships as: #{library.fetch('source')}, in every app",
 },
@@ -268,6 +285,7 @@ class DeliverNoticesTest < Minitest::Test
   private def source_folder(root, folder)
     archive = "#{File.basename(folder)}-1.0.tar.xz"
     write(root, "#{folder}/#{archive}", "the source of #{folder}\n")
+    write(root, "#{folder}/relink/bin/ruby/main.o", "object code\n")
     write(root, "#{folder}/BUILD.txt", "#{Digest::SHA256.hexdigest("the source of #{folder}\n")}  #{archive}\n")
   end
 

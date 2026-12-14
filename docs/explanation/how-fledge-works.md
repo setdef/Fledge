@@ -41,7 +41,7 @@ Fledge's CI builds each platform's runtime, checks what Fledge builds in it agai
 
 Fledge builds its runtimes to a license policy: no GPL code, and LGPL code only as a separate file a person may replace, or linked into a program that isn't Fledge's own, with the source of both published beside the runtime. AppImage's runtime, which links libfuse, is such a program, and only an opt-in runtime contains it. Each app carries the runtime's notices.
 
-Linux and Windows have two runtimes each. The default runtime is the one every project builds on. The opt-in runtime adds components under licenses that ask more of you than keeping notices, such as libxcrypt, which gives `String#crypt` more hash formats. A project builds on the opt-in runtime when its [`fledge.kdl`](../reference/fledge-kdl.md#accept-additional-license-obligations) says `accept-additional-license-obligations #true`, and a build then names each component whose license asks more of you. Your gems are yours to choose, and their licenses yours to comply with: Fledge judges no gem by its license.
+Linux and Windows have two runtimes each. The default runtime is the one every project builds on. The opt-in runtime adds components under licenses that ask more of you than keeping notices, such as libxcrypt, which gives `String#crypt` more hash formats, and on ARM64 Linux it runs on older systems. A project builds on the opt-in runtime when its [`fledge.kdl`](../reference/fledge-kdl.md#accept-additional-license-obligations) says `accept-additional-license-obligations #true`, and a build then names each component whose license asks more of you. Your gems are yours to choose, and their licenses yours to comply with: Fledge judges no gem by its license.
 
 ## Fledge checks before it ships
 

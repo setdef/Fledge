@@ -94,14 +94,13 @@ class Parity
     Justification.new(fact: "RbConfig::CONFIG's JITs", reference: [/\A"(?<jit>[YZ]JIT)_SUPPORT"="yes"\z/],
       app: [/\A"(?<jit>[YZ]JIT)_SUPPORT"="no"\z/], platforms: IOS,
       reason: "As for RubyVM::YJIT.enabled?: iOS's Ruby is built without either JIT, and RbConfig says so."),
-    Justification.new(fact: "ENV from require 'openssl'", app: [%r{\A"PORTABLE_RUBY_SSL_CERT_FILE"="<prefix>/libexec/cert\.pem"\z}],
+    Justification.new(fact: "ENV from require 'openssl'", app: [%r{\A"SSL_CERT_FILE"="<prefix>/libexec/cert\.pem"\z}],
       platforms: MOBILE,
-      reason: "Not a difference between Fledge and Ruby, but between two builds of Ruby. Each phone's openssl.rb " \
-        "has rv-ruby's certificate edit, which points PORTABLE_RUBY_SSL_CERT_FILE, rv-ruby's name for OpenSSL's " \
-        "SSL_CERT_FILE, at the certificates beside the Ruby, unless SSL_CERT_FILE names others: each phone's Ruby " \
-        "is Outfit's, whose openssl.rb has the edit (read in v0.1.0's). The reference has another edit: " \
-        "Outfit's desktop Ruby sets SSL_CERT_FILE only when the computer has no certificates of its own (read in " \
-        "v0.1.0's macOS and x86_64 Linux rubies). Every other variable is still compared."),
+      reason: "Not a difference between Fledge and Ruby, but between two computers. Outfit's openssl.rb points " \
+        "SSL_CERT_FILE at the certificates beside the Ruby when neither SSL_CERT_FILE nor SSL_CERT_DIR is set and " \
+        "the computer has no certificate file of its own in the usual places, which iOS's openssl.rb doesn't look " \
+        "for (read in outfit-rb/builds v0.3.1's rubies). A phone has none, and the computer that runs the " \
+        "reference has one. Every other variable is still compared."),
     Justification.new(fact: "$stdout writes through", reference: [/\Afalse\z/], app: [/\Atrue\z/], platforms: MOBILE,
       reason: "A phone has no terminal: an app's standard output is the pipe the embedding API reads into the " \
         "system log, where a developer watches the app run. Ruby writes through to a terminal but buffers a pipe " \

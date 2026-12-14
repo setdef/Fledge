@@ -8,9 +8,9 @@
 require "net/http"
 
 uri = URI(ARGV.fetch(0))
-# By the names Ruby's OpenSSL and the runtimes' renamed copies of it
-# read: SSL_CERT_FILE, and PORTABLE_RUBY_SSL_CERT_FILE, which the
-# openssl.rb of macOS's and musl Linux's runtimes sets.
+# By the name OpenSSL reads, SSL_CERT_FILE, which the runtimes'
+# openssl.rb sets where the computer has no certificates of its own, and
+# any name that ends with it.
 pointed = lambda do
   names = ENV.select { |name, _| name.end_with?("SSL_CERT_FILE") }.sort.map { |pair| pair.join("=") }
   names.empty? ? "no file a variable names" : names.join(" ")

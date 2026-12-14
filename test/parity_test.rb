@@ -124,13 +124,13 @@ class ParityTest < Minitest::Test
 
   # The reference, the desktop's Ruby that Fledge builds, has ZJIT
   # compiled in and off, as an Android app's Ruby does, and sets no
-  # certificate variable of its own, where a phone's Ruby sets rv-ruby's:
-  # the variable alone is allowed, on every phone, and a JIT that differs
+  # certificate variable on a computer with certificates, where a phone's
+  # Ruby points SSL_CERT_FILE at its own: the variable alone is allowed, on every phone, and a JIT that differs
   # is a difference.
-  def test_phone_parity_allows_rv_rubys_certificate_variable_and_no_jit_difference_on_android
+  def test_phone_parity_allows_the_certificate_variable_and_no_jit_difference_on_android
     jits = { "RubyVM::ZJIT.enabled?" => false, "RbConfig::CONFIG's JITs" => { "YJIT_SUPPORT" => "yes", "ZJIT_SUPPORT" => "yes" } }
     reference = jits.merge("ENV from require 'openssl'" => {})
-    app = jits.merge("ENV from require 'openssl'" => { "PORTABLE_RUBY_SSL_CERT_FILE" => "<prefix>/libexec/cert.pem" })
+    app = jits.merge("ENV from require 'openssl'" => { "SSL_CERT_FILE" => "<prefix>/libexec/cert.pem" })
     compare = -> (changed, platform = "x86_64-linux-android") { Parity::Reports.compare(reference, app.merge(changed), platform:) }
 
     differences = compare.call({})
@@ -141,7 +141,7 @@ class ParityTest < Minitest::Test
     without_zjit = reference.merge("RubyVM::ZJIT.enabled?" => nil, "RbConfig::CONFIG's JITs" => { "YJIT_SUPPORT" => "yes", "ZJIT_SUPPORT" => "no" })
     refute Parity::Reports.compare(without_zjit, app, platform: "x86_64-linux-android").any? { |difference| difference.fact.include?("JIT") && difference.justified? },
       "a reference built without ZJIT is a difference"
-    refute_predicate changed.call("ENV from require 'openssl'", { "PORTABLE_RUBY_SSL_CERT_FILE" => "/elsewhere/cert.pem" }), :justified?
+    refute_predicate changed.call("ENV from require 'openssl'", { "SSL_CERT_FILE" => "/elsewhere/cert.pem" }), :justified?
     refute_predicate changed.call("ENV from require 'openssl'", app.fetch("ENV from require 'openssl'").merge("SSL_CERT_DIR" => "/x")),
       :justified?
   end
@@ -468,11 +468,13 @@ class ParityTest < Minitest::Test
   # The reference is Outfit's ruby as its release publishes it, not the
   # runtime, whose bin/ruby is Fledge's, and a Parity that no desktop
   # check has run, which the mobile check asks for the reference, unpacks
-  # it once.
+  # it once. The sources in a ruby's notices can hold a bin/ruby too, the
+  # folder of object files that aarch64 Linux's opt-in ruby has there.
   def test_the_reference_of_a_runtime_is_outfits_ruby
     platform = Fledge::Platform.local
     Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "outfit", "ruby-x86_64_linux", "bin"))
+      relinked = File.join("notices", "sources", "glibc", "relink", "bin", platform.executable("ruby"))
+      FileUtils.mkdir_p(["bin", relinked].map { |path| File.join(dir, "outfit", "ruby-x86_64_linux", path) })
       File.write(File.join(dir, "outfit", "ruby-x86_64_linux", "bin", platform.executable("ruby")), "")
       archive = File.join(dir, "ruby-4.1.0-dev.x86_64_linux.tar.gz")
       system("tar", "-czf", File.basename(archive), "-C", File.join(dir, "outfit"), "ruby-x86_64_linux", chdir: dir, exception: true)

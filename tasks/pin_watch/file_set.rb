@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class PinWatch
-  # The files a release of an upstream such as Outfit's builds-dev
+  # The files a release of an upstream such as Outfit's builds
   # publishes, which a pin takes whole: a file for each platform, each
   # named for the Ruby it holds, with the SHA-256 of every file in the
   # release's SHA256SUMS (files and breaking in runtime/upstreams.yml).
@@ -10,7 +10,7 @@ class PinWatch
   # new name by replacing the old release's version in the old name. The
   # pattern in files splits a name into the capture role, what the file is
   # (x86_64_linux.tar.gz), and the rest, which the release chooses
-  # (ruby-4.1.0-dev.). A move gives each file of the pin the file of the
+  # (ruby-4.1.0.). A move gives each file of the pin the file of the
   # new release that has its role, and the SHA-256 SHA256SUMS lists for it.
   #
   # A release that lacks the role of a file the pin holds is a release some
@@ -18,7 +18,7 @@ class PinWatch
   # runtime, so the watch takes no such release (PinWatch#find).
   #
   #   files = PinWatch::FileSet.from(entry)
-  #   files.lacking(["ruby-4.1.0-dev.macos.tar.gz"], ["SHA256SUMS"])   # => ["macos.tar.gz"]
+  #   files.lacking(["ruby-4.1.0.macos.tar.gz"], ["SHA256SUMS"])   # => ["macos.tar.gz"]
   class FileSet < Data.define(:pattern, :breaking)
     # The release asset that lists every other asset's SHA-256.
     SUMS = "SHA256SUMS"

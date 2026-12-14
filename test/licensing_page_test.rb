@@ -118,8 +118,8 @@ class LicensingPageTest < Minitest::Test
 
   # For each platform and each of its runtimes, the page says which
   # runtime contains each LGPL library and the folder of the app that holds
-  # its source. On Linux, whose rubies are Outfit's, only the copyleft
-  # runtime contains libxcrypt, and Outfit's source for it is where the
+  # its source. On Linux, whose rubies are Outfit's, only the opt-in
+  # runtime contains libxcrypt, and on ARM64 glibc's start code, and Outfit's source for it is where the
   # runtime keeps Outfit's notices.
   def test_the_lgpl_table_gives_each_runtimes_libraries_and_the_app_folder_of_their_source
     rows = lgpl_table(page.text)
@@ -132,6 +132,8 @@ class LicensingPageTest < Minitest::Test
       refute rows.any? { |row| row.first(3) == [title, "default", "libfuse"] }, "#{name}'s default runtime has no AppImage runtime, so no libfuse"
       refute rows.any? { |row| row.first(3) == [title, "default", "libxcrypt"] }, "#{name}'s default runtime contains no libxcrypt"
     end
+    assert_equal [[LicensingPage::TITLES.fetch("aarch64-linux"), "opt-in", "glibc's start code", "`LGPL-2.1-or-later`", "`bin/ruby`", "`notices/outfit/sources/glibc/`"]],
+      rows.select { |row| row[2] == "glibc's start code" }
     assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)"], rows.drop(1).map(&:first).uniq
   end
 
@@ -144,11 +146,12 @@ class LicensingPageTest < Minitest::Test
 
   def test_a_platforms_section_says_which_runtime_contains_which_library
     text = page.text
-    %w[x86_64-linux aarch64-linux].each do |name|
+    more = { "x86_64-linux" => " and libxcrypt (`lib/libcrypt.so.2`)", "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`bin/ruby`)" }
+    more.each do |name, opt_in|
       section = section(text, LicensingPage::TITLES.fetch(name))
 
       assert_includes section, "The default runtime contains none; " \
-        "the opt-in runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+        "the opt-in runtime contains libfuse (linked into AppImage's runtime)#{opt_in}."
       refute_includes section, "AppImage's type 2 runtime", "the table lists the default runtime's components, and AppImage's runtime is the opt-in runtime's"
       assert_includes section, "`fledge-runtime-VERSION-#{name}-optin-lgpl-sources.tar.gz`"
     end

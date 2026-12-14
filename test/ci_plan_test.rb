@@ -22,7 +22,7 @@ class CIPlanTest < Minitest::Test
     def run_for(marker) = @runs[marker]
   end
 
-  OUTFIT = "https://github.com/outfit-rb/builds-dev/releases/download"
+  OUTFIT = "https://github.com/outfit-rb/builds/releases/download"
   SOURCES = "outfit:\n  version: 0.1.0\n  platforms:\n    x86_64-linux:\n      default:\n        url: #{OUTFIT}/v0.1.0/ruby-4.1.0-dev.x86_64_linux.tar.gz\n" \
     "zlib:\n  url: https://zlib.net/zlib-1.3.1.tar.gz\n"
   CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- One thing.\n\n## [0.1.0] - 2026-01-01\n\n- Old.\n"

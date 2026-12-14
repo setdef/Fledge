@@ -5,6 +5,8 @@ require "json"
 require "open3"
 require_relative "../error"
 require_relative "../archive"
+require_relative "../config/additional_license_obligations"
+require_relative "../linux_floor"
 
 module Fledge
   class NativeBuild
@@ -16,14 +18,16 @@ module Fledge
       # The Ruby of +platform+'s runtime, which +runtimes+ finds, unpacked
       # under +work+ when it first runs, its output going to +log+, in an
       # environment made from +env+, less what the Ruby installed at
-      # +prefix+ (default: the one running Fledge) added to it.
-      def initialize(platform:, runtimes:, work:, log:, env:, prefix: RbConfig::CONFIG.fetch("prefix"))
+      # +prefix+ (default: the one running Fledge) added to it. +glibc+ is
+      # this computer's, which has to be new enough for the runtime's Ruby.
+      def initialize(platform:, runtimes:, work:, log:, env:, prefix: RbConfig::CONFIG.fetch("prefix"), glibc: LinuxFloor.local_glibc)
         @platform = platform
         @runtimes = runtimes
         @work = work
         @log = log
         @env = env
         @prefix = prefix
+        @glibc = glibc
         @ruby = nil # : String?
       end
 
@@ -63,12 +67,34 @@ module Fledge
       # Unpacks the runtime, once, and returns the path of its Ruby.
       private def prepare
         @ruby ||= begin
+          check_glibc
           ruby = File.join(@work, "ruby")
           FileUtils.rm_rf(ruby)
           Archive.unpack(@runtimes.archive(@platform), into: ruby)
           top = Dir.children(ruby).first.to_s
           File.join(ruby, top, *(@platform.windows? ? %w[ruby bin ruby.exe] : %w[bin ruby]))
         end
+      end
+
+      # Raises when this computer's glibc is older than the runtime's Ruby
+      # needs, which would otherwise end as a gem that did not compile.
+      private def check_glibc
+        glibc = @glibc
+        floor = @runtimes.linux_floor(@platform)
+        return if glibc.nil? || floor.nil? || floor.runs_on?(glibc)
+
+        raise Error, "the runtime's Ruby, which compiles the app's gems and writes their executables, needs glibc #{floor.glibc} or newer, and this " \
+          "computer has glibc #{glibc}. Build on a newer Linux, such as #{floor.distribution}#{opt_in_advice(glibc)}."
+      end
+
+      # What a project can do on a computer of +glibc+ whose platform has
+      # an opt-in runtime that runs there, as the end of a sentence.
+      private def opt_in_advice(glibc)
+        older = @platform.linux_floor(opt_in: true)
+        return "" unless older&.runs_on?(glibc)
+
+        ", or opt in to the licenses of #{@platform}'s opt-in runtime, which needs glibc #{older.glibc}, with " \
+          "#{Config::AdditionalLicenseObligations::EXAMPLE} in fledge.kdl"
       end
 
       # The gem folder the runtime's Ruby installs into.

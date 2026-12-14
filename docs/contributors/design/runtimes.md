@@ -68,6 +68,18 @@ No other pin is an input, so a move of Ruby's pin leaves the program as it is. A
 
 The record can't see what Alpine installs beyond the pins, since that is known only after `apk add` runs in the container. `alpine-packages.sh` installs `NAME~UPSTREAM`, which any build (`-rN`) of the pinned upstream version satisfies, and the pin watch compares upstream versions, so a rebuild of a pinned package leaves every pin as it was. The 13 pinned packages also pull in others, which follow Alpine's branch: an install on x86_64 left 71 packages in the image, among them `fortify-headers` and `libgcc-static`. A computer that keeps its checkout therefore keeps a program built before such a rebuild until an input changes or `tmp/appimage-runtime` is deleted. It is accepted because no workflow saves or uploads `tmp/appimage-runtime`, so each CI build starts from no program and links what Alpine serves that day, and because an exact install (`NAME=VERSION`) would fail the build whenever Alpine rebuilds a package, while still leaving the dependencies open.
 
+## The floor of a Linux runtime
+
+`Platform::LINUX_FLOORS` is the one list of the oldest glibc each Linux runtime runs on: 2.39 for ARM64's default runtime, and 2.28 for the three others, as Outfit's rubies have it. A `LinuxFloor` holds what follows from a glibc: the libstdc++ every Linux with it has, and a distribution to build on.
+
+A runtime builds in the manylinux image of its floor's glibc, which `sources.yml`'s `manylinux` pin lists by that glibc (`RuntimeBuilder#glibc_image`). The image matters twice. What is compiled there doesn't need a newer glibc. And each program the linker makes contains that glibc's start code, `sysdeps/aarch64/start.S` on ARM64, which is under the LGPL: from glibc 2.37 with an exception for linking, and before without one (read in glibc's source at its tags for 2.28, 2.36, 2.37, and 2.39). x86-64's has the exception in 2.28 already. So a default runtime's launcher and `bin/ruby` for ARM64 can't come from manylinux_2_28 (ADR 111), and 2.39 is the oldest glibc after 2.36 that PyPA maintains an image for.
+
+Options that lost:
+
+- **One floor, 2.39, for both of ARM64's runtimes.** Nobody could ship an app to an older ARM64 system, where Outfit's opt-in ruby and the LGPL both allow it.
+- **One floor, 2.28, with the start code in every runtime.** A default app would contain code that Outfit rules "opt-in only".
+- **A floor read from the runtime when an app is built.** The warnings and the documents need it before a runtime is downloaded, and the build of a runtime would then have nothing to hold its files to.
+
 ## Running the images
 
 `.github/scripts/glibc-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and the manylinux image of the runtime's floor, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
@@ -99,7 +111,7 @@ A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's 
 ## Traps
 
 - **A runtime builds only on the platform it is for,** except Android's, and a Windows runtime, which builds on any computer llvm-mingw has a release for that also has zstd or 7-Zip's `7zz`, since its build runs nothing of Windows'. CI builds each Windows runtime on its own Windows leg all the same, where the tests of its apps run.
-- **A Linux runtime's glibc floor is a fact of the platform and of which runtime it is,** default or opt-in. `Platform::LINUX_FLOORS` is the one list. The build runs in the manylinux image of that glibc (`RuntimeBuilder#glibc_image`), because a program contains the start code of the glibc it was linked against, and it fails, naming the files, when a file of the runtime needs a newer glibc, since every app built on that runtime would inherit the need.
+- **A Linux runtime's glibc floor depends on the platform and on which runtime it is** ([The floor of a Linux runtime](#the-floor-of-a-linux-runtime)). The build fails, naming the files, when a file of the runtime needs a newer glibc than its floor, since every app built on that runtime would inherit the need.
 - **A runtime holds no version of Fledge's.** Its file names hold the version of the release that publishes it, and nothing in it does: its notices and SBOM list the commit that built it, its top folder and its source bundle's folder are named for the platform alone, and the iOS framework's bundle version is Ruby's. So one runtime ships unchanged in every release whose runtime files are the ones it was built from: a run that takes it from an earlier run names its files for its own version (`RuntimeBuilder#name_assets`), and a version commit's run takes every runtime from its parent's run (`tasks/ci_plan.rb`). A build in a container is given the commit as `FLEDGE_COMMIT` (`LicenseAudit.commit`).
 - **Pins move together.** A Ruby pin appears in several places; `runtime/upstreams.yml` says which pins each upstream moves, and [Project tools](project-tools.md) moves them.
 

@@ -12,6 +12,32 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     ruby.env
   end
 
+  # Runs the Ruby of +platform+'s runtime on a computer with +glibc+, and
+  # returns the message of the error it raises: that no runtime is there,
+  # when nothing stops it before it looks for one.
+  def refusal(platform, glibc, opt_in: false)
+    Dir.mktmpdir do |dir|
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find(platform), runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, opt_in:),
+        work: dir, log: StringIO.new, env: {}, glibc:)
+      assert_raises(Fledge::Error) { ruby.run([]) }.message
+    end
+  end
+
+  # The runtime's Ruby doesn't start on a Linux older than its floor, so
+  # the build says so, and not that a gem did not compile.
+  def test_a_computer_whose_glibc_is_older_than_the_runtimes_floor_is_told_what_to_do
+    assert_equal "the runtime's Ruby, which compiles the app's gems and writes their executables, needs glibc 2.39 or newer, and this computer has glibc 2.36. " \
+      "Build on a newer Linux, such as AlmaLinux 10, or opt in to the licenses of aarch64-linux's opt-in runtime, which needs glibc 2.28, with " \
+      "accept-additional-license-obligations #true in fledge.kdl.", refusal("aarch64-linux", "2.36")
+    assert_match(/has glibc 2\.17\. Build on a newer Linux, such as AlmaLinux 8\.\z/, refusal("x86_64-linux", "2.17"))
+  end
+
+  def test_a_computer_at_the_floor_or_without_glibc_runs_the_runtimes_ruby
+    [["aarch64-linux", "2.39"], ["aarch64-linux", "2.36", { opt_in: true }], ["x86_64-linux", "2.28"], ["arm64-darwin", nil]].each do |platform, glibc, options = {}|
+      assert_match(/\AFLEDGE_RUNTIME_DIR is .*, which has no fledge-runtime-/, refusal(platform, glibc, **options), platform)
+    end
+  end
+
   # jdx/ruby's rbconfig.rb, mise's Ruby by default, puts its own
   # lib/pkgconfig first in PKG_CONFIG_PATH whenever it loads
   # (libexec/package.rb, rbconfig_portability_patch, at jdx/ruby

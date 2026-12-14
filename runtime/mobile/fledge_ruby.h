@@ -42,8 +42,8 @@ enum { FLEDGE_RUBY_NO_APP = 66, FLEDGE_RUBY_SOFTWARE = 70 };
  * ruby script ARGS would. Ruby's prefix is root: its standard library,
  * default gems, and bundled gems are root/lib/ruby, and OpenSSL trusts
  * the certificate authorities in root/libexec/cert.pem once openssl
- * loads, unless SSL_CERT_FILE names others, as rv-ruby's Ruby does on a
- * desktop; the environment gains nothing before. A bare C locale becomes a
+ * loads, unless SSL_CERT_FILE or SSL_CERT_DIR names others, as Outfit's
+ * Ruby does; the environment gains nothing before. A bare C locale becomes a
  * UTF-8 one, as under the desktop launcher. When standard output is not
  * a terminal, as on a phone it never is, $stdout writes through before
  * the program runs, as Ruby writes to a terminal, so that each line

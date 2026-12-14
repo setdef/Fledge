@@ -74,7 +74,7 @@ gem "fledge", github: "setdef/Fledge", tag: "v0.27.0"
 
 With `github:` and `tag:`, Bundler takes the gem from Fledge's repository on GitHub, at the release's tag, rather than from rubygems.org.
 
-Every Fledge desktop runtime holds Bundler 4.1.2, so we install the project's gems with that Bundler. Install Bundler 4.1.2, then run it by its version with `bundle _4.1.2_`:
+Every Fledge desktop runtime holds Bundler 4.1.1, so we install the project's gems with that Bundler. Install Bundler 4.1.1, then run it by its version with `bundle _4.1.1_`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -82,16 +82,16 @@ Every Fledge desktop runtime holds Bundler 4.1.2, so we install the project's ge
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ gem install bundler -v 4.1.2
-$ bundle _4.1.2_ install
+$ gem install bundler -v 4.1.1
+$ bundle _4.1.1_ install
 ```
 <!-- SPDX-SnippetEnd -->
 
-Bundler clones the repository with Git, and writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. It ends with `BUNDLED WITH 4.1.2`, so from now on `bundle` in this folder runs Bundler 4.1.2, and so will the app. Fledge ships exactly the gems `Gemfile.lock` locks, checks each `.gem` file against its checksum, and takes each gem from git at its locked commit, so the app holds what you tested.
+Bundler clones the repository with Git, and writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. It ends with `BUNDLED WITH 4.1.1`, so from now on `bundle` in this folder runs Bundler 4.1.1, and so will the app. Fledge ships exactly the gems `Gemfile.lock` locks, checks each `.gem` file against its checksum, and takes each gem from git at its locked commit, so the app holds what you tested.
 
 > **Why the tag?** A release's tag gives you a Fledge that downloads its runtimes from that release.
 
-> **Why Bundler 4.1.2?** The app runs with the Bundler that `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does. Your Ruby may come with another Bundler. When `Gemfile.lock` lists one other than the runtime's, fledge ships that Bundler in the app too, and needs its checksum in `Gemfile.lock`. [The Bundler version](how-to/gem-sources.md#the-bundler-version) covers that case.
+> **Why Bundler 4.1.1?** The app runs with the Bundler that `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does. Your Ruby may come with another Bundler. When `Gemfile.lock` lists one other than the runtime's, fledge ships that Bundler in the app too, and needs its checksum in `Gemfile.lock`. [The Bundler version](how-to/gem-sources.md#the-bundler-version) covers that case.
 
 > **Does Fledge ship in the app?** Yes. A gem in the project's `Gemfile` is one of the app's gems, so the app holds Fledge and the gems it depends on, though your program never loads them. That costs this tutorial a compile of `bigdecimal` at each build. When you want them out, [Make your app smaller](how-to/smaller-apps.md) shows how to build with Fledge from a separate `Gemfile`.
 

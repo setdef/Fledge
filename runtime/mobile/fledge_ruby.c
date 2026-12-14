@@ -26,7 +26,7 @@
  *     makes ROOT the prefix.
  *   - Nothing is added to the environment, and no CA file is named:
  *     OpenSSL finds the runtime's CA certificates as Outfit's Ruby does,
- *     which names them in PORTABLE_RUBY_SSL_CERT_FILE as openssl loads.
+ *     which names them in SSL_CERT_FILE as openssl loads.
  *   - Nothing is set aside from the environment: iOS and Android start
  *     an app with their own environment, which no person sets, so there
  *     is no RUBYOPT or GEM_HOME of a person's own to hide,

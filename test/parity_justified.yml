@@ -584,7 +584,7 @@
 - fact: ENV from require 'openssl'
   reference: []
   app:
-  - \A"PORTABLE_RUBY_SSL_CERT_FILE"="<prefix>/libexec/cert\.pem"\z
+  - \A"SSL_CERT_FILE"="<prefix>/libexec/cert\.pem"\z
   platforms:
   - arm64-ios
   - arm64-ios-simulator

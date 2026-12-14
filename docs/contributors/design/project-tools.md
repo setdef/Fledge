@@ -98,10 +98,12 @@ Rejected: comparing with the last run that started, which loses what a red run n
 
 ### A pin that takes a release's files whole
 
-`outfit` is one release of outfit-rb/builds-dev. Each release holds, for every platform that built on the day Outfit made it, a ruby, its notices, and its SBOM (`ruby-4.1.0-dev.macos.tar.gz`, `.notices.txt`, `.spdx.json`), and a `SHA256SUMS` that lists every file. The watch moves the pin to each newer release with no person in the path, a new `TEENY` of Ruby included, as it moves every other pin. Two things differ, and `files` and `breaking` in `runtime/upstreams.yml` carry them.
+`outfit` is one release of outfit-rb/builds. Each release holds Ruby's newest release, previews and release candidates included: for every platform that built on the day Outfit made it, a ruby, its notices, and its SBOM (`ruby-4.1.0.macos.tar.gz`, `.notices.txt`, `.spdx.json`), and a `SHA256SUMS` that lists every file. The watch moves the pin to each newer release with no person in the path, a new `TEENY` of Ruby included, as it moves every other pin. Two things differ, and `files` and `breaking` in `runtime/upstreams.yml` carry them.
 
 - **A file's name holds its Ruby.** A release of another Ruby has other names, so a move can't write them by replacing the old release's version in the old name. It gives each file of the pin the file of the release it moves to that is the same thing (`macos.tar.gz`, the file's role), and the SHA-256 that `SHA256SUMS` lists for it. Every move of a pin of this kind passes `pin_check.rb`, which downloads each file and holds it to the SHA-256 the move took.
-- **A release can lack a platform.** builds-dev's v0.1.1 has 44 of the 45 files that v0.1.0 has, without `ruby-4.1.0-dev.macos_optin.spdx.json` (read from its releases' listing on 2026-12-13). A pin moved to such a release would have no file for the platform, and the runtimes built from `trunk` would lose it.
+- **A release can lack a platform.** outfit-rb/builds-dev's v0.1.1 has 44 of the 45 files that v0.1.0 has, without `ruby-4.1.0-dev.macos_optin.spdx.json` (read from its releases' listing on 2026-12-13). A pin moved to such a release would have no file for the platform, and the runtimes built from `trunk` would lose it.
+
+**Why outfit-rb/builds and not outfit-rb/builds-dev,** which builds Ruby's master every day: an app's Ruby is then one that Ruby's maintainers released, RubyGems counts `4.1.0.preview2` as newer than `4.1.0.dev`, so a gem that requires the preview installs, and the pin reaches 4.1.0 and each release after it with no other change. The price is that a fix on master waits for Ruby's next release.
 
 **What the watch does with a release that lacks a file the pin holds, or that has no `SHA256SUMS`:** it takes none such. It reports the release as withheld, with the files it lacks, and takes the newest later release that has every file of the pin, so a release that lacks a platform is skipped when a newer one has it. When it has taken none, and the oldest release it withholds is more than `PinWatch::HELD_DAYS` old, the watch fails, which calls a person, as an overdue hold does. Only the files the pin holds count: a platform the pin has no file for can be missing, and a release with more platforms than the pin has is taken.
 
@@ -113,11 +115,11 @@ Rejected, against "every commit on trunk still builds an app on the runtimes it 
 - **Holding the pin until a person moves it,** which is the path the requirement removes.
 - **Comparing with every platform any earlier release had,** instead of the pin's files. A platform the pin has no file for would then withhold every release for as long as one earlier release had it.
 
-**Which moves are breaking:** the entry for the move in `CHANGELOG.md` starts with `**Breaking:**` when the line of Ruby that any of the pin's files holds changes, that is, the first two numbers of the Ruby in the names (4.1 to 4.2), since a new `MINOR` of Ruby is a breaking change to Fledge's apps under Semantic Versioning. The rule and its reason are `breaking` in `runtime/upstreams.yml`, and the entry gives the reason. A move to a new `TEENY`, to a release of the version a development build was of, or to a release that holds a new revision of Ruby's master of the same line, is a plain entry. A breaking release of Outfit that doesn't change the line is a plain entry too, since it isn't breaking for Fledge's users, as issue 377 says.
+**Which moves are breaking:** the entry for the move in `CHANGELOG.md` starts with `**Breaking:**` when the line of Ruby that any of the pin's files holds changes, that is, the first two numbers of the Ruby in the names (4.1 to 4.2), since a new `MINOR` of Ruby is a breaking change to Fledge's apps under Semantic Versioning. The rule and its reason are `breaking` in `runtime/upstreams.yml`, and the entry gives the reason. A move to a new `TEENY`, to a release candidate, or from one to its release, is a plain entry. A breaking release of Outfit that doesn't change the line is a plain entry too, since it isn't breaking for Fledge's users, as issue 377 says.
 
 Rejected:
 
-- **Marking every move breaking.** The release it joins would then be breaking for each revision of Ruby's master that Outfit builds.
+- **Marking every move breaking.** The release it joins would then be breaking for each patch of Ruby, and for each build Outfit makes of one Ruby.
 - **Reading the line from Outfit's SBOM or notices.** It needs a reading of their format for what each file's name already says.
 - **Marking none, and leaving a person to add the entry.** That puts a person in the path of each new line.
 
@@ -144,7 +146,7 @@ Rejected:
 
 #### Traps
 
-- **A move finds a SHA-256 outside `runtime/sources.yml` by its old value.** The move writes each file's URL and SHA-256 on the lines of the mapping that holds the file's `url`, so files that share a SHA-256 (builds-dev's v0.1.0 lists one for the notices of both of Android's rubies) each take the SHA-256 that `SHA256SUMS` lists for them. A license entry or a settings file listed under `licenses` or `also` in `runtime/upstreams.yml` has no such mapping, so the move replaces the old SHA-256 wherever that file holds it. If two files shared a SHA-256 and one of those files recorded it, both would get the same new SHA-256. No such file records the SHA-256 of a file of `outfit` today.
+- **A move finds a SHA-256 outside `runtime/sources.yml` by its old value.** The move writes each file's URL and SHA-256 on the lines of the mapping that holds the file's `url`, so files that share a SHA-256 (v0.1.0 of outfit-rb/builds-dev lists one for the notices of both of Android's rubies) each take the SHA-256 that `SHA256SUMS` lists for them. A license entry or a settings file listed under `licenses` or `also` in `runtime/upstreams.yml` has no such mapping, so the move replaces the old SHA-256 wherever that file holds it. If two files shared a SHA-256 and one of those files recorded it, both would get the same new SHA-256. No such file records the SHA-256 of a file of `outfit` today.
 - **The listing says what a release holds, and `SHA256SUMS` what the move writes.** A release whose listing has a file that its `SHA256SUMS` lacks passes the watch and stops the move, which fails the watch for a person.
 - **A plain move after a breaking one leaves the entry breaking.** A second move before a release joins the entry for the pin, which keeps the version it moved from, and the entry keeps its reason.
 
@@ -196,7 +198,7 @@ osv-scanner reads an SBOM, and each runtime's license audit writes one, but osv-
 
 - **The gems Ruby carries.** Their versions are written only in the release's files, which the watch doesn't read.
 - **A record OSV can't match.** A record with no range of commits or versions reaches no query: OSV holds libyaml's CVE-2014-2525, fixed in 0.1.6, with none, so a query of 0.1.5's tag doesn't find it.
-- **Pins with no source:** the manylinux image, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
+- **Pins with no source:** the manylinux images, the NDK, Xcode, and the CA certificates. `advisories`' `none` says why for each.
 - **Pins that don't ship,** and the unwatched ones.
 - **NVD's matches by CPE.** A CVE whose record OSV converts with no range of commits stays unseen, though NVD may match it to a CPE.
 

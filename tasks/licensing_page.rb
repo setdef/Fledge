@@ -6,6 +6,7 @@ require_relative "license_audit"
 require_relative "../lib/fledge/platform"
 require_relative "../lib/fledge/mobile_platform"
 require_relative "../lib/fledge/archive"
+require_relative "../lib/fledge/config/node"
 require_relative "../lib/fledge/version"
 
 # Writes docs/reference/licensing.md, the page that tells developers who build
@@ -387,7 +388,7 @@ class LicensingPage
   # Which of a platform's runtimes contains which LGPL library, as a
   # sentence.
   private def contents(runtimes)
-    listed = runtimes.transform_values { |libraries| libraries.empty? ? "none" : libraries.map { |library| "#{library.name} (#{library.held})" }.join(" and ") }
+    listed = runtimes.transform_values { |libraries| libraries.empty? ? "none" : libraries.map { |library| "#{library.name} (#{library.held})" }.then { |names| Fledge::Config::Node.sentence(names) } }
     return "Both of its runtimes contain #{listed['default']}." if listed["default"] == listed["opt-in"]
 
     "The default runtime contains #{listed['default']}; the opt-in runtime contains #{listed['opt-in']}."
@@ -424,7 +425,7 @@ class LicensingPage
     <<~LGPL
       ## Libraries under the LGPL
 
-      Two libraries are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); and libfuse, linked into AppImage's runtime, the program at the front of an opt-in Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and an opt-in runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
+      Three parts of a Linux app's runtime are under the GNU Lesser General Public License: libxcrypt, as `lib/libcrypt.so.2` in a Linux app whose runtime contains it, its own shared library, which the app loads when it starts, and which CI proves can be replaced with another build each time it builds that runtime (`ci.yml`'s step Replace libcrypt); glibc's start code, in the programs of an ARM64 app on the opt-in runtime; and libfuse, linked into AppImage's runtime, the program at the front of an opt-in Linux app's AppImage, which mounts the app's files and starts the app, never into the app itself. A platform has a default runtime and an opt-in runtime ([accept-additional-license-obligations](fledge-kdl.md#accept-additional-license-obligations)), and a project builds on one of them. For each platform and each of its runtimes, this table says which libraries the runtime contains, where the app holds each, and the folder of the app that holds its source:
 
       | Platform | Runtime | Library | License | Where the app holds it | Source in the app |
       |---|---|---|---|---|---|
@@ -439,6 +440,15 @@ class LicensingPage
       - Use a suitable shared library mechanism, so that a modified, interface-compatible version the user installs works (section 6(b)). Fledge's layout does this: leave `lib/libcrypt.so.2` a separate file.
       - Make the library's source available, in one of the ways section 6 lists: accompany the app with it (6(a)), offer access to it from the same place you offer the app (6(d)), or include a written offer, valid for at least three years, to give it (6(c)). Fledge puts the exact source, and how its copy was built, into every app whose runtime contains the library, in the folder the table above gives for the runtime, so an app that keeps its `notices/` folder is accompanied by the source wherever it goes, as section 6(a) describes, whatever becomes of any server. On Linux the library is in Outfit's ruby, so its source is in the folder where the runtime keeps Outfit's notices, which the table gives, and Outfit's release publishes it as well. Because the license is "or later", you may instead take LGPL-3.0's terms, which convey source by GNU GPL version 3, section 6; its section 6(d) allows the source to be "on a different server (operated by you or a third party)" with "clear directions next to the object code", while you "remain obligated to ensure that it is available for as long as needed".
       - Your app's terms must permit modification of the work for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph). This falls on your license agreement, if your app has one.
+
+      ### glibc's start code (LGPL-2.1-or-later), in an ARM64 Linux app on the opt-in runtime
+
+      Every Linux program contains a few instructions of the glibc it was linked against, which run before the program does. The programs of the opt-in runtime for ARM64, your app's launcher and `bin/ruby`, contain glibc 2.28's, so that the app runs on glibc 2.28. That code has no exception for linking on ARM64. The default runtime contains glibc 2.39's, whose exception lets anyone link it into a program and distribute the program without conditions from it, so this section doesn't concern an app on the default runtime, or on x86-64.
+
+      - A prominent notice, and a copy of the license (LGPL-2.1, section 6). Outfit's `notices/outfit/NOTICES.txt`, which the app contains, does this for its ruby, whose `bin/ruby` Fledge replaces with one linked against glibc 2.28 too.
+      - If your app displays copyright notices while it runs, include glibc's among them, with a reference to the license (section 6).
+      - The library's source, and the program linked with it as source or object code, so that whoever receives the app can link the program again with a modified library (section 6(a)). The app contains the source of AlmaLinux 8's glibc 2.28, in the folder the table above gives. It doesn't contain the source of the launcher and `bin/ruby`, which is in Fledge's repository, under the MIT License, at the commit `notices/NOTICES.txt` lists.
+      - Your app's terms must permit modification of the work for the customer's own use and reverse engineering for debugging such modifications (section 6, first paragraph), as for libxcrypt.
 
       ### libfuse (LGPL-2.1-only), in an opt-in Linux app's AppImage
 

@@ -39,7 +39,8 @@
 # The images are PyPA's, pinned by digest in runtime/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
 # gcc-toolset, binutils, make, xz, and patchelf, which is everything
-# the builder runs. manylinux2014, whose
+# the builder runs, and manylinux_2_39 is AlmaLinux 10 with the same.
+# manylinux2014, whose
 # glibc is 2.17, would lower the floor further, but its GCC 10 analyzer
 # reports a double free in the launcher that is not there, and the
 # launcher's analysis stays a gate (runtimes.md, "Traps").

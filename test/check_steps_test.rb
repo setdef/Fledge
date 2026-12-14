@@ -77,6 +77,17 @@ class CheckStepsTest < Minitest::Test
     assert_equal ["test/integration/a_test.rb"], lane.values.first.first.fetch("TEST").split(",")
   end
 
+  # mobile_extensions_project_test.rb takes about as long as the rest of
+  # the tier, so it runs in a lane of its own and the check takes as long
+  # as the longer of the two.
+  def test_an_integration_test_that_runs_apart_has_a_lane_of_its_own_and_leaves_the_integration_lane
+    files = ["test/integration/a_test.rb", *ParallelRuns::APART]
+    plan = steps(integration_tests: files)
+
+    assert_equal ["test/integration/a_test.rb"], plan.integration.first.command.first.fetch("TEST").split(",")
+    assert_equal ParallelRuns::APART.map { |file| ["rake test:integration on #{file}"] }, plan.apart.map { |lane| lane.map(&:name) }
+  end
+
   def test_the_integration_tests_that_need_the_desktop_to_themselves_run_one_step_each_after_the_lanes
     jobs = steps(integration_tests: ["test/integration/a_test.rb", *ParallelRuns::ALONE]).alone
 
@@ -95,15 +106,16 @@ class CheckStepsTest < Minitest::Test
   # lints is what failed on a Mac.
   def test_the_lanes_run_at_once_and_then_the_tests_that_need_the_desktop_one_after_another
     runs = Recorder.new
-    plan = steps(integration_tests: ["test/integration/a_test.rb", *ParallelRuns::ALONE])
+    plan = steps(integration_tests: ["test/integration/a_test.rb", *ParallelRuns::APART, *ParallelRuns::ALONE])
 
     results = plan.run(runs)
 
-    lanes = [["rake test"], plan.lints.map(&:name), ["rake test:integration on test/integration/a_test.rb"]]
+    apart = ParallelRuns::APART.map { |file| ["rake test:integration on #{file}"] }
+    lanes = [["rake test"], plan.lints.map(&:name), ["rake test:integration on test/integration/a_test.rb"], *apart]
     alone = [ParallelRuns::ALONE.map { |file| "rake test:integration on #{file}" }]
 
     assert_equal [lanes, alone], runs.calls
-    assert_equal plan.tests + plan.lints + plan.integration + plan.alone, results
+    assert_equal plan.tests + plan.lints + plan.integration + plan.apart.flatten(1) + plan.alone, results
   end
 
   def test_a_change_to_no_integration_test_has_no_lane_for_them_and_no_pass_for_the_desktop

@@ -44,6 +44,13 @@ class ParallelRuns
   # to do beside three other processes on a Mac.
   ALONE = %w[test/integration/appkit_document_test.rb test/integration/shipped_libraries_test.rb].freeze
 
+  # The integration test files that the check (tasks/check_steps.rb) runs
+  # in a process of its own, beside the process that runs the other files,
+  # so that it waits for the longer of the two instead of their sum.
+  # mobile_extensions_project_test.rb writes whole phone projects, and
+  # took about half the seconds of the phone extension tests in CI.
+  APART = %w[test/integration/mobile_extensions_project_test.rb].freeze
+
   # Each test file's seconds on each platform, from trunk's runs
   # (tasks/test_durations.rb).
   DURATIONS = "test/durations.yml"

@@ -9,7 +9,8 @@ require_relative "parallel_runs"
 # unit tests in one, which take as long as the lints together; every
 # lint, the type checks, and the package check, one after another, in
 # the second; and the integration tests, when the commits change a file
-# that any reads, in the third. The integration tests that need the
+# that any reads, in the third, and each one that runs apart in a lane
+# of its own. The integration tests that need the
 # desktop to themselves run one at a time once the lanes have ended. A
 # step is a command of its own, and not a rake task run in this process,
 # so that its output is whole and apart from the other lanes', and so
@@ -41,7 +42,7 @@ class CheckSteps
   # the steps that need the desktop to themselves one after another, when
   # there are any. Answers each step's result, in that order.
   def run(runs)
-    lanes = [tests, lints, integration].reject(&:empty?)
+    lanes = [tests, lints, integration, *apart].reject(&:empty?)
     results = runs.run_lanes(lanes)
     results += runs.run_lanes([alone]) unless alone.empty?
     results
@@ -53,10 +54,17 @@ class CheckSteps
   end
 
   # The integration tests the check runs (FastCheck#integration_tests),
-  # but for those that need the desktop to themselves, or none.
+  # but for those that need the desktop to themselves, and those that run
+  # apart, or none.
   def integration
-    files = @check.integration_tests - ParallelRuns::ALONE
+    files = @check.integration_tests - ParallelRuns::ALONE - ParallelRuns::APART
     files.empty? ? [] : [IntegrationCheck.new(files:).job]
+  end
+
+  # The lanes of the integration tests that run in a process of their own
+  # (ParallelRuns::APART), a lane for each, beside the integration lane.
+  def apart
+    (@check.integration_tests & ParallelRuns::APART).map { |file| [IntegrationCheck.new(files: [file]).job] }
   end
 
   # The integration tests that need the desktop to themselves, a step

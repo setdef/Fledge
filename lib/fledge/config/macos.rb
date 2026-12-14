@@ -23,7 +23,7 @@ module Fledge
     # it, as the +linux+ node's +system-libraries+ names the
     # distribution's: the developer chooses every library the app
     # distributes, and its license is the developer's to honor
-    # (Fledge::CarriedLibraries).
+    # (Fledge::ShippedLibraries).
     #
     # This class reads the node's braces: its +build+, one to three whole
     # numbers between periods, Apple's rule for +CFBundleVersion+, and
@@ -44,18 +44,18 @@ module Fledge
     #   #       carried-libraries "libSDL3.0.dylib"
     #   #   }
     #   Fledge::Config.load("path/to/project").macos.build             # => "1.2.3"
-    #   Fledge::Config.load("path/to/project").macos.carried_libraries # => ["libSDL3.0.dylib"]
+    #   Fledge::Config.load("path/to/project").macos.shipped_libraries # => ["libSDL3.0.dylib"]
     #--
     # SPDX-SnippetEnd
     #++
-    class Macos < Data.define(:build, :carried_libraries)
+    class Macos < Data.define(:build, :shipped_libraries)
       ##
       # :attr_reader: build
       # The app's +CFBundleVersion+, or +nil+ for the one Fledge derives
       # from its version.
 
       ##
-      # :attr_reader: carried_libraries
+      # :attr_reader: shipped_libraries
       # The file names of the libraries the app carries from this
       # computer, or none.
 
@@ -88,7 +88,7 @@ module Fledge
       #   #   }
       #   node = Fledge::Config::Document.read("path/to/project/fledge.kdl").one("macos")
       #   Fledge::Config::Macos.from(node).build             # => "42"
-      #   Fledge::Config::Macos.from(node).carried_libraries # => ["libSDL3.0.dylib"]
+      #   Fledge::Config::Macos.from(node).shipped_libraries # => ["libSDL3.0.dylib"]
       #--
       # SPDX-SnippetEnd
       #++
@@ -97,7 +97,7 @@ module Fledge
 
         nodes = node.only(children: NODES).block('macos { build "42" }')
         new(build: build(nodes.one("build")),
-          carried_libraries: nodes.matching("carried-libraries", LIBRARY, 'carried-libraries "libSDL3.0.dylib"',
+          shipped_libraries: nodes.matching("carried-libraries", LIBRARY, 'carried-libraries "libSDL3.0.dylib"',
             "a library's name as compiled files give it, with no folder") || [])
       end
 

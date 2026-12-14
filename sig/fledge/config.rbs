@@ -54,7 +54,7 @@ module Fledge
 
     def deb_depends: (String os) -> Array[String]
 
-    def carried_libraries: (String os) -> Array[String]
+    def shipped_libraries: (String os) -> Array[String]
 
     def opt_in_runtime?: (Platform | MobilePlatform platform) -> bool
 

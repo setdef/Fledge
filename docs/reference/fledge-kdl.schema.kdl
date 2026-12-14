@@ -240,7 +240,7 @@ document {
             }
         }
     }
-    node macos description="What a build for macOS writes in place of what it derives, and the libraries the app carries" {
+    node macos description="What a build for macOS writes in place of what it derives, and the libraries the app ships" {
         max 1
         tag { pattern "(?!)"; }
         children {
@@ -255,7 +255,7 @@ document {
                     pattern #"^[0-9]+(\.[0-9]+){0,2}$"#
                 }
             }
-            node carried-libraries description="The libraries from the building computer that the app carries" {
+            node carried-libraries description="The libraries from the building computer that the app ships" {
                 tag { pattern "(?!)"; }
                 value {
                     type string

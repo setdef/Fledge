@@ -432,7 +432,7 @@ module Fledge
       linux&.deb_depends || []
     end
 
-    # The libraries from this computer that the project's app carries on
+    # The libraries from this computer that the project ships in its app on
     # +os+ (Fledge::Platform#os): on +darwin+, those its +macos+ node
     # lists (Config::Macos), and none elsewhere.
     #
@@ -443,16 +443,16 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   config = Fledge::Config.load("test/fixtures/carried_libraries")
-    #   config.carried_libraries("darwin") # => ["libgreet.1.dylib", "libpunct.1.dylib"]
-    #   config.carried_libraries("linux")  # => []
+    #   config = Fledge::Config.load("test/fixtures/shipped_libraries")
+    #   config.shipped_libraries("darwin") # => ["libgreet.1.dylib", "libpunct.1.dylib"]
+    #   config.shipped_libraries("linux")  # => []
     #--
     # SPDX-SnippetEnd
     #++
-    def carried_libraries(os)
+    def shipped_libraries(os)
       return [] unless os == "darwin"
 
-      macos&.carried_libraries || []
+      macos&.shipped_libraries || []
     end
 
     # Whether the project's build for +platform+ (Fledge::Platform or

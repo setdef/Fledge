@@ -110,7 +110,7 @@ A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is 
 
 A `Config` holds what the file says, not defaults. Defaults that depend on more than the file, such as a name from the gemspec or the folder, are `App`'s and `Identity`'s to supply. Three kinds of accessor shape how other parts read it:
 
-- **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`, `carried_libraries(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
+- **Per-system lists** (`system_libraries(os)`, `system_typelibs(os)`, `deb_depends(os)`, `shipped_libraries(os)`) answer the platform's list, and an empty one on every other, so callers never test the platform themselves.
 - **`opt_in_runtime?(platform)`** answers whether a build for the platform is on its opt-in runtime, so that the build, the `fledge.cfg` it writes, and `--from` all ask one question, and no part looks for the node.
 - **`for_program`** narrows a project's `Config` to one listed program, with that program's identity in the top-level places, for a build of that program alone.
 

@@ -75,11 +75,11 @@ class ConfigTest < Minitest::Test
   # every carried-libraries node.
   def test_reads_the_libraries_a_mac_app_carries
     config = load(%(macos {\n    carried-libraries "libSDL3.0.dylib" "libc++.1.dylib"\n    carried-libraries "libSDL3.0.dylib"\n}\n))
-    assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.macos&.carried_libraries
-    assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.carried_libraries("darwin")
-    assert_empty config.carried_libraries("linux")
-    assert_empty load(%(macos {\n    build "4"\n}\n)).carried_libraries("darwin")
-    assert_empty load("name A\n").carried_libraries("darwin")
+    assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.macos&.shipped_libraries
+    assert_equal ["libSDL3.0.dylib", "libc++.1.dylib"], config.shipped_libraries("darwin")
+    assert_empty config.shipped_libraries("linux")
+    assert_empty load(%(macos {\n    build "4"\n}\n)).shipped_libraries("darwin")
+    assert_empty load("name A\n").shipped_libraries("darwin")
   end
 
   # What an app says about itself: a line, paragraphs, and a web page,

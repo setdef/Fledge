@@ -12,7 +12,7 @@ module Fledge
   # happens on a copy in a temporary folder.
   #
   # Use it for every change <tt>fledge build</tt> makes to a Mach-O file
-  # (Fledge::CarriedLibraries, Fledge::RunPaths).
+  # (Fledge::ShippedLibraries, Fledge::RunPaths).
   #
   # === Example
   #

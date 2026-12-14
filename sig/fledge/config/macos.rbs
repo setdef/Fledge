@@ -6,9 +6,9 @@ module Fledge
       BUILD: Regexp
 
       attr_reader build: String?
-      attr_reader carried_libraries: Array[String]
+      attr_reader shipped_libraries: Array[String]
 
-      def self.new: (build: String?, carried_libraries: Array[String]) -> instance
+      def self.new: (build: String?, shipped_libraries: Array[String]) -> instance
 
       def self.from: (Config::Node? node) -> Macos?
 

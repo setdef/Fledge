@@ -67,7 +67,7 @@ class CheckStepsTest < Minitest::Test
       commands(steps(integration_tests: files).integration))
   end
 
-  # carried_libraries_test.rb failed beside other processes on a Mac, so
+  # shipped_libraries_test.rb failed beside other processes on a Mac, so
   # CI runs the files of ParallelRuns::ALONE one at a time after the rest,
   # and so does the check.
   def test_the_integration_tests_that_need_the_desktop_to_themselves_are_not_in_the_lane

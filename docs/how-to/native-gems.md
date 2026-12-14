@@ -138,7 +138,7 @@ Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACO
 
 ## macOS: libraries from this computer
 
-A gem compiled on your Mac may link a library you installed, such as one from Homebrew. fledge refuses it until you list the library, and then the app carries a copy:
+A gem compiled on your Mac may link a library you installed, such as one from Homebrew. fledge refuses it until you list the library, and then the app contains a copy:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -152,10 +152,10 @@ macos {
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge copies each listed library into the app's `lib/carried`, and points every file that loads it at the copy. When a carried library loads another one, fledge names it, and you list it too.
+fledge copies each listed library into the app's `lib/shipped`, and points every file that loads it at the copy. When a shipped library loads another one, fledge names it, and you list it too.
 
 > [!WARNING]
-> You distribute each carried library with your app, so you need the right to distribute it. Read its license first.
+> You distribute each shipped library with your app, so you need the right to distribute it. Read its license first.
 
 ## Windows: the C++ runtime of a precompiled gem
 

@@ -40,9 +40,9 @@ class ParallelRuns
 
   # The test files that need the desktop to themselves, which run one at
   # a time once the rest have finished: each opens an app bundle with
-  # Launch Services (open -n -W), which carried_libraries_test.rb failed
+  # Launch Services (open -n -W), which shipped_libraries_test.rb failed
   # to do beside three other processes on a Mac.
-  ALONE = %w[test/integration/appkit_document_test.rb test/integration/carried_libraries_test.rb].freeze
+  ALONE = %w[test/integration/appkit_document_test.rb test/integration/shipped_libraries_test.rb].freeze
 
   # Each test file's seconds on each platform, from trunk's runs
   # (tasks/test_durations.rb).

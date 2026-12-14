@@ -3,8 +3,8 @@
 require "fileutils"
 require "tmpdir"
 require_relative "binary"
-require_relative "carried_libraries"
-require_relative "carried_libraries/app_files"
+require_relative "shipped_libraries"
+require_relative "shipped_libraries/app_files"
 require_relative "entry"
 require_relative "error"
 require_relative "gem_folder"
@@ -100,7 +100,7 @@ module Fledge
       @replacing = Set.new # : Set[String]
       @desktop = true
       @bundler = nil # : String?
-      @carried = [] # : Array[Entry]
+      @visual_c_entries = [] # : Array[Entry]
       @visual_c_runtime = [] # : Array[String]
       @warnings = [] # : Array[String]
       @gem_folders = {} # : Hash[String, String]
@@ -204,16 +204,16 @@ module Fledge
         @gem_folders = packages.to_h { |gem, package| [package.installed_path(runtime.gem_dir), gem.to_s] }
         packages = mark_extensions(packages, platform, runtime)
       end
-      entries = [*packages.flat_map { |gem, package| entries_for(gem, package, runtime.gem_dir) }, *stubs, *@carried]
+      entries = [*packages.flat_map { |gem, package| entries_for(gem, package, runtime.gem_dir) }, *stubs, *@visual_c_entries]
       entries = entries.uniq(&:path).reject { |entry| runtime.plugins.include?(entry.path) }
       originals = [*entries, *@project_entries]
       shipped = platform.is_a?(MobilePlatform) ? originals : @run_paths.relative(originals)
-      carrying = carrying(platform, runtime, shipped, originals)
-      problems += carrying.problems if carrying
+      shipping = shipping(platform, runtime, shipped, originals)
+      problems += shipping.problems if shipping
       raise Error, "#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}" unless problems.empty?
 
       held = @project_entries.to_set(&:path)
-      @project_entries, entries = (carrying ? carrying.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }
+      @project_entries, entries = (shipping ? shipping.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }
       entries
     end
 
@@ -252,11 +252,11 @@ module Fledge
     # git ignores it, a line for each gem: empty before #for.
     attr_reader :notes
 
-    # Where on this computer each library the macOS app carries came
-    # from, by its file name in the app (Fledge::CarriedLibraries#sources):
+    # Where on this computer each library the macOS app ships came
+    # from, by its file name in the app (Fledge::ShippedLibraries#sources):
     # empty before #for, and when the project lists none.
-    def carried_libraries
-      @carrying&.sources || {}
+    def shipped_libraries
+      @shipping&.sources || {}
     end
 
     # What the gems #for compiled need where the app goes that its
@@ -472,7 +472,7 @@ module Fledge
       way = @app.config.windows&.visual_c_runtime if platform.windows?
       readers(platform, runtime) do |readers|
         linkage = Linkage.new(os: platform.libraries, cpu: platform.cpu, provided: runtime.libraries, system: @app.config.system_libraries(platform.os), readers:,
-          visual_c_runtime: way, carried: @app.config.carried_libraries(platform.os))
+          visual_c_runtime: way, shipped: @app.config.shipped_libraries(platform.os))
         found = packages.flat_map do |gem, package|
           files = package.gem_files
           problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
@@ -480,10 +480,10 @@ module Fledge
           @libraries[gem] = linkage.libraries(gem.to_s)
           [*package.problems(ruby_version: runtime.ruby_version), *problems]
         end
-        carried = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
-        @carried = carried.entries(runtime.bin_dir)
+        redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
+        @visual_c_entries = redistributable.entries(runtime.bin_dir)
         @visual_c_runtime = (way == "central") ? linkage.visual_c_libraries.map(&:downcase).sort : []
-        [*found, *linkage.unused, *carried.problems]
+        [*found, *linkage.unused, *redistributable.problems]
       end
     end
 
@@ -517,19 +517,19 @@ module Fledge
       end
     end
 
-    # The app's files with what a macOS app carries from this computer,
-    # for the libraries its project lists (Config::Macos#carried_libraries),
+    # The app's files with what a macOS app ships from this computer,
+    # for the libraries its project lists (Config::Macos#shipped_libraries),
     # planned over the gems' files as +entries+, which are +originals+ with
     # the folders of other computers taken out of their run paths, the
-    # project's path gems' files among them (CarriedLibraries::AppFiles),
+    # project's path gems' files among them (ShippedLibraries::AppFiles),
     # or +nil+ when it lists none, or the app is not for a Mac.
-    private def carrying(platform, runtime, entries, originals)
+    private def shipping(platform, runtime, entries, originals)
       return nil if platform.is_a?(MobilePlatform)
 
-      names = @app.config.carried_libraries(platform.os)
+      names = @app.config.shipped_libraries(platform.os)
       return nil if names.empty?
 
-      @carrying = CarriedLibraries::AppFiles.new(names, entries:, originals:, platform:, provided: runtime.libraries,
+      @shipping = ShippedLibraries::AppFiles.new(names, entries:, originals:, platform:, provided: runtime.libraries,
         readers: Binary::Readers.local(platform.os), run_paths: @run_paths)
     end
 

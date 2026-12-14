@@ -4,8 +4,8 @@ require_relative "../test_helper"
 require "bundler"
 require "open3"
 
-# A Mac app that carries libraries from the developer's computer
-# (Fledge::CarriedLibraries). test/fixtures/carried_libraries's gem links
+# A Mac app that ships libraries from the developer's computer
+# (Fledge::ShippedLibraries). test/fixtures/shipped_libraries's gem links
 # libgreet, which needs libpunct; the test builds both with Xcode's clang
 # into a folder of their own, as a package manager installs them:
 # libgreet named by its absolute path, as Homebrew names its libraries,
@@ -19,15 +19,15 @@ require "open3"
 #
 # It needs a Mac, Xcode's command line tools, and the runtime that
 # BuiltAppTest needs (FLEDGE_RUNTIME_DIR, or tmp/runtime).
-class CarriedLibrariesIntegrationTest < Minitest::Test
-  FIXTURE = File.expand_path("../fixtures/carried_libraries", __dir__)
+class ShippedLibrariesIntegrationTest < Minitest::Test
+  FIXTURE = File.expand_path("../fixtures/shipped_libraries", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
-  NAME = "Carried Libraries Probe"
+  NAME = "Shipped Libraries Probe"
   LINE = "greet: hello from libgreet, by way of libpunct!\n"
 
   def setup
-    skip "only a Mac app carries libraries from its computer" unless RUBY_PLATFORM.include?("darwin")
+    skip "only a Mac app ships libraries from its computer" unless RUBY_PLATFORM.include?("darwin")
     @platform = Fledge::Platform.local
     @runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
     return if File.file?(File.join(@runtimes, Fledge::Runtimes.file_name(@platform)))
@@ -37,7 +37,7 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
     skip message
   end
 
-  def test_a_mac_app_carries_the_libraries_its_project_lists_and_loads_them_wherever_it_is
+  def test_a_mac_app_ships_the_libraries_its_project_lists_and_loads_them_wherever_it_is
     Dir.mktmpdir do |dir|
       prefix = File.join(dir, "prefix")
       install_libraries(prefix)
@@ -57,7 +57,7 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
       File.write(File.join(project, "fledge.kdl"), listed.sub("\"libgreet.1.dylib\" \"libpunct.1.dylib\"", "\"libgreet.1.dylib\""))
       _, err, status = build(project, File.join(dir, "refused"), env)
       assert_equal 1, status.exitstatus
-      assert_includes err, "libgreet.1.dylib, which the app carries from #{File.realpath(prefix)}/lib/libgreet.1.dylib, needs " \
+      assert_includes err, "libgreet.1.dylib, which the app ships from #{File.realpath(prefix)}/lib/libgreet.1.dylib, needs " \
         "@rpath/libpunct.1.dylib, which is #{File.realpath(prefix)}/lib/libpunct.1.dylib on this computer"
       assert_includes err, "macos { carried-libraries \"libgreet.1.dylib\" \"libpunct.1.dylib\" }"
 
@@ -65,7 +65,7 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
       out_dir = File.join(dir, "dist")
       _, err, status = build(project, out_dir, env)
       assert_predicate status, :success?, err
-      assert_includes err, "Carrying libgreet.1.dylib from #{File.realpath(prefix)}/lib/libgreet.1.dylib\n"
+      assert_includes err, "Shipping libgreet.1.dylib from #{File.realpath(prefix)}/lib/libgreet.1.dylib\n"
       assert_path_exists File.join(out_dir, "#{NAME}-#{@platform}.dmg")
 
       FileUtils.mv(prefix, "#{prefix}-gone")
@@ -73,9 +73,9 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(bundle))
       FileUtils.cp_r(File.join(out_dir, "#{NAME}-#{@platform}", "#{NAME}.app"), bundle)
       resources = File.join(bundle, "Contents", "Resources")
-      assert_equal ["libgreet.1.dylib", "libpunct.1.dylib"], Dir.children(File.join(resources, Fledge::CarriedLibraries::FOLDER)).sort
-      Dir.children(File.join(resources, Fledge::CarriedLibraries::FOLDER)).each do |name|
-        commands, = Open3.capture2("otool", "-l", File.join(resources, Fledge::CarriedLibraries::FOLDER, name))
+      assert_equal ["libgreet.1.dylib", "libpunct.1.dylib"], Dir.children(File.join(resources, Fledge::ShippedLibraries::FOLDER)).sort
+      Dir.children(File.join(resources, Fledge::ShippedLibraries::FOLDER)).each do |name|
+        commands, = Open3.capture2("otool", "-l", File.join(resources, Fledge::ShippedLibraries::FOLDER, name))
         refute_includes commands, "LC_RPATH", "#{name} went to the app with a run path of the computer that built it"
       end
       _, verify, status = Open3.capture3("codesign", "--verify", "--deep", "--strict", bundle)
@@ -145,17 +145,17 @@ class CarriedLibrariesIntegrationTest < Minitest::Test
   end
 
   # What a project with only a main.rb prints, built --from the app at
-  # +bundle+, which takes its runtime and gems, carried libraries and
+  # +bundle+, which takes its runtime and gems, shipped libraries and
   # all, and signed ad hoc as a Developer ID is, with the hardened
   # runtime.
   def built_from(bundle, dir)
     project = File.join(dir, "from")
     FileUtils.mkdir_p(project)
     FileUtils.cp(File.join(FIXTURE, "main.rb"), project)
-    File.write(File.join(project, "fledge.kdl"), "name \"From Carried\"\n")
+    File.write(File.join(project, "fledge.kdl"), "name \"From Shipped\"\n")
     _, err, status = build(project, File.join(dir, "from-dist"), {}, "--from", bundle, "--sign", "-")
     assert_predicate status, :success?, err
-    out, = run_app(File.join(dir, "from-dist", "From Carried-#{@platform}", "From Carried"))
+    out, = run_app(File.join(dir, "from-dist", "From Shipped-#{@platform}", "From Shipped"))
     out
   end
 end

@@ -1,9 +1,9 @@
 module Fledge
-  class CarriedLibraries
+  class ShippedLibraries
     class AppFiles
       @entries: Array[Entry]
       @held: Hash[String, String]
-      @plan: CarriedLibraries
+      @plan: ShippedLibraries
       @changed: Hash[String, String]?
 
       attr_reader sources: Hash[String, String]

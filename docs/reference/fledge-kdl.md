@@ -233,7 +233,7 @@ The program gets the paths of the files and folders it is opened with, or that a
 
 ## macos
 
-What a build for macOS writes in place of what it derives, and the libraries it carries from the computer that builds it. Other builds ignore it.
+What a build for macOS writes in place of what it derives, and the libraries it ships from the computer that builds it. Other builds ignore it.
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -251,12 +251,12 @@ macos {
 | Node | Value | Default |
 | - | - | - |
 | `build` | the build number, `CFBundleVersion`, which the App Store and updaters compare: one to three whole numbers between periods, quoted, such as `"417"` or `"1.2.417"` | the version's first three numbers |
-| `carried-libraries` | the libraries from this computer that the app carries, such as one Homebrew installed, by the names that appear in the gems' compiled files | none |
+| `carried-libraries` | the libraries from this computer that the app ships, such as one Homebrew installed, by the names that appear in the gems' compiled files | none |
 
-For each carried library, fledge copies the file into the app's `lib/carried` folder, points each file that loads it at the copy, and signs the changed files again. fledge refuses a gem that needs a library not listed, a listed library nothing needs, a library this computer does not have where macOS's loader would look, one with no code for the app's processor, and one that needs a newer macOS than the app's minimum. When a carried library needs another, list both: fledge names every library the list lacks at once.
+For each shipped library, fledge copies the file into the app's `lib/shipped` folder, points each file that loads it at the copy, and signs the changed files again. fledge refuses a gem that needs a library not listed, a listed library nothing needs, a library this computer does not have where macOS's loader would look, one with no code for the app's processor, and one that needs a newer macOS than the app's minimum. When a shipped library needs another, list both: fledge names every library the list lacks at once.
 
 > [!WARNING]
-> You distribute each carried library with your app, so you need the right to distribute it: read its license before you list it.
+> You distribute each shipped library with your app, so you need the right to distribute it: read its license before you list it.
 
 ## linux
 

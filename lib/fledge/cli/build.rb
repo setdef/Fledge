@@ -175,7 +175,7 @@ module Fledge
           contents = same_ruby(RuntimeContents.read(runtime), platform)
           name_opt_in(app, platform, contents)
           files = gems ? gems.for(platform, runtime: contents) : [] # : Array[Entry]
-          gems&.carried_libraries&.each { |name, source| @err.puts "Carrying #{name} from #{source}" }
+          gems&.shipped_libraries&.each { |name, source| @err.puts "Shipping #{name} from #{source}" }
           gems&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]

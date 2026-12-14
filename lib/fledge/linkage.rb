@@ -24,9 +24,9 @@ module Fledge
   # What the operating system provides is SYSTEM_LIBRARIES, and on Linux
   # also what the project lists as its gems' to load from the
   # distribution (Config::Linux), which a desktop library's
-  # wrapper needs; on macOS also what the project has the app carry from
+  # wrapper needs; on macOS also what the project has the app ship from
   # the developer's computer (Config::Macos), which
-  # Fledge::CarriedLibraries copies in and judges. On macOS a
+  # Fledge::ShippedLibraries copies in and judges. On macOS a
   # library the gem carries must also be where its name leads: a file that
   # names <tt>@rpath/libfoo.dylib</tt> or
   # <tt>@loader_path/libfoo.dylib</tt> loads the gem's copy only if dyld
@@ -153,14 +153,14 @@ module Fledge
     #                    +nil+ for not at all: with a way chosen, a DLL of
     #                    VISUAL_C_RUNTIME is no gem's problem, and
     #                    #visual_c_libraries names it.
-    # [carried] On macOS, the file names of the libraries the project
-    #           has the app carry from this computer
-    #           (Config::Macos#carried_libraries): a need of one, by any
-    #           path, is no gem's problem, since Fledge::CarriedLibraries
+    # [shipped] On macOS, the file names of the libraries the project
+    #           has the app ship from this computer
+    #           (Config::Macos#shipped_libraries): a need of one, by any
+    #           path, is no gem's problem, since Fledge::ShippedLibraries
     #           copies it in and makes the file load the copy.
-    def initialize(os:, cpu: nil, provided: [], system: [], readers: Binary::Readers.local(os), visual_c_runtime: nil, carried: [])
+    def initialize(os:, cpu: nil, provided: [], system: [], readers: Binary::Readers.local(os), visual_c_runtime: nil, shipped: [])
       @system = SYSTEM_LIBRARIES.fetch(os)
-      @carried = (os == "darwin") ? carried : []
+      @shipped = (os == "darwin") ? shipped : []
       @cpu = cpu
       @dlls = SYSTEM_DLLS.fetch(os, Set.new)
       @os = os
@@ -392,7 +392,7 @@ module Fledge
     # How the file would fail to load +library+, which nothing provides:
     # the name of the method that words the refusal and the library, or
     # +nil+ when the project listed it as the Linux distribution's
-    # (Config::Linux), as one the macOS app carries (Config::Macos), or
+    # (Config::Linux), as one the macOS app ships (Config::Macos), or
     # as a library of the Visual C++ runtime whose way into the app the
     # project chose, which #visual_c_libraries then names.
     private def unprovided(library, compiled)
@@ -400,7 +400,7 @@ module Fledge
         @needed |= [library]
         return
       end
-      return if @carried.include?(File.basename(library))
+      return if @shipped.include?(File.basename(library))
 
       return [library.match?(Config::Phone::LIBRARY) ? :refuse_android_host : :refuse_android, library] if @os == "android"
 
@@ -435,7 +435,7 @@ module Fledge
           "#{them} in fledge.kdl as linux { system-libraries #{libraries.map(&:inspect).join(' ')} }."
       when :macho
         "#{problem}, or, if you may distribute #{them}, list #{them} in fledge.kdl as macos " \
-          "{ carried-libraries #{libraries.map { |library| File.basename(library).inspect }.join(' ')} } to have the app carry " \
+          "{ carried-libraries #{libraries.map { |library| File.basename(library).inspect }.join(' ')} } to have the app ship " \
           "#{them} from this computer."
       else "#{problem}."
       end

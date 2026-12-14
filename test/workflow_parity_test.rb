@@ -49,13 +49,13 @@ class WorkflowParityTest < Minitest::Test
   # run the check on it, and no others do.
   def test_the_opt_in_runtimes_run_is_on_the_legs_that_build_a_opt_in_runtime
     script = steps.find { |step| step["name"].to_s.start_with?("Build the ${{ matrix.platform }} runtime") }.fetch("run")
-    patterns = script.scan(/^\s*(\S+)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).filter_map { |pattern, body| pattern if body.include?("optin") }
+    patterns = script.scan(/^\s*(\S+(?: \| \S+)*)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).flat_map { |pattern, body| body.include?("optin") ? pattern.split(" | ") : [] }
     built = legs.select { |leg| patterns.any? { |pattern| File.fnmatch(pattern, leg.fetch("platform")) } }
     chosen = copyleft_step.fetch("if")[/\A\((.+?)\) && /, 1].split(" || ").map { |term| term.match(/\Amatrix\.(\w+) == '([^']+)'\z/).captures }
     checked = legs.select { |leg| chosen.any? { |key, value| leg.fetch(key) == value } }
 
-    assert_equal %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt], built.map { |leg| leg.fetch("platform") }
-    assert_equal built, checked
+    assert_equal %w[x86_64-linux aarch64-linux arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt], built.map { |leg| leg.fetch("platform") }
+    assert_equal built.reject { |leg| leg.fetch("platform") == "arm64-darwin" }, checked, "macOS's opt-in runtime is built and audited, and its checks come after"
   end
 
   # Whenever the default runtime's run happens on one of those legs, so

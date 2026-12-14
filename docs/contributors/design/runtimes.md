@@ -40,9 +40,9 @@ The rest of a runtime build is the same on every platform: compile the launchers
 
 `RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
 
-A `RuntimeBuilder` made with `opt_in: true` builds a Linux or Windows platform's opt-in runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-optin` after the platform's name, and its notices send a recipient to its own source bundle.
+A `RuntimeBuilder` made with `opt_in: true` builds a Linux, macOS, or Windows platform's opt-in runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-optin` after the platform's name, and its notices send a recipient to its own source bundle.
 
-CI builds the opt-in runtime of each glibc Linux and Windows platform right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). Each of those legs runs the parity check on both runtimes ([Parity](parity.md)).
+CI builds the opt-in runtime of each glibc Linux, macOS, and Windows platform right after its default one, in the same step, and the two travel in one artifact, `runtime-PLATFORM`, since `sources.yml` pins the inputs of both, and the plan decides once whether to build or reuse them; a release publishes both (`RuntimeBuilder.released`). Each of the Linux and Windows legs runs the parity check on both runtimes ([Parity](parity.md)). macOS's opt-in runtime is built and audited, and a project can't choose it yet (`RuntimeBuilder::PUBLISHED_BEFORE_CHOSEN`).
 
 ## Where AppImage's runtime comes from
 

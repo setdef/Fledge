@@ -44,6 +44,15 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.macos.spdx.json
           sha256: 1dfcc7f9bdb87b0351d6170093819710d50d5c25d945a49ade3c98856f718806
+      optin:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.macos_optin.tar.gz
+        sha256: ae534ce0dd8b57769cf05fed545b641b0a367fcbf95f55017f53810ef2a0d7a6
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.macos_optin.notices.txt
+          sha256: 96a18673f2c309ded776ea7d8f3da8f0173a79e8ea8e3b69265639a5b8cc434d
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.macos_optin.spdx.json
+          sha256: e80ec620c8a3aa03ace912b0aa7ef218606dfc033196cb1a5f8fb50d56273cfb
     x86_64-linux:
       default:
         url: https://github.com/outfit-rb/builds/releases/download/v0.3.1/ruby-4.1.0-preview2.x86_64_linux.tar.gz

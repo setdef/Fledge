@@ -122,9 +122,10 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "fledge-runtime-1.2.3-aarch64-mingw-ucrt-optin.tar.gz", windows.assets(version: "1.2.3").fetch(:runtime)
   end
 
-  # Only the platforms of Linux and Windows have an opt-in runtime.
+  # Only the platforms of Linux and Windows have an opt-in runtime to
+  # choose, and macOS's is built and published before a project can.
   def test_a_platform_with_no_opt_in_runtime_has_none_to_build
-    [Fledge::Platform.find("arm64-darwin"), RuntimeBuilder.platform("ios")].each do |platform|
+    [RuntimeBuilder.platform("ios")].each do |platform|
       error = assert_raises(Fledge::UsageError) { RuntimeBuilder.new(platform:, opt_in: true) }
       assert_equal "#{platform} has no opt-in runtime: only the platforms of linux and windows have one", error.message
     end
@@ -146,7 +147,7 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 39, assets.size
+    assert_equal 42, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
@@ -157,7 +158,8 @@ class RuntimeBuilderTest < Minitest::Test
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.tar.gz"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin-lgpl-sources.tar.gz"
     end
-    refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin.tar.gz"
+    assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin.tar.gz"
+    refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin-lgpl-sources.tar.gz"
   end
 
   # ADR 111's opt-in runtime of each Linux and Windows platform is
@@ -166,9 +168,8 @@ class RuntimeBuilderTest < Minitest::Test
     %w[x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
       assert_equal [[name, false], [name, true]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
     end
-    %w[arm64-darwin ios].each do |name|
-      assert_equal [[name, false]], RuntimeBuilder.released(name).map { |each| [each.platform.name, each.opt_in?] }
-    end
+    assert_equal [["arm64-darwin", false], ["arm64-darwin", true]], RuntimeBuilder.released("arm64-darwin").map { |each| [each.platform.name, each.opt_in?] }
+    assert_equal [["ios", false]], RuntimeBuilder.released("ios").map { |each| [each.platform.name, each.opt_in?] }
   end
 
   def files(root)

@@ -470,8 +470,8 @@ jobs:
       # its compiler, linker, and patchelf, so that what the builder
       # compiles doesn't need a newer glibc than the floor; on macOS with
       # the pinned Xcode; on Windows with the llvm-mingw runtime/sources.yml
-      # pins, which the builder unpacks. On glibc Linux and Windows, the
-      # platform's opt-in runtime (ADR 111) after it
+      # pins, which the builder unpacks. On glibc Linux, macOS, and Windows,
+      # the platform's opt-in runtime (ADR 111) after it
       # (RuntimeBuilder.released).
       - name: Build the ${{ matrix.platform }} runtime
         if: steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
@@ -483,11 +483,10 @@ jobs:
               .github/scripts/glibc-runtime.sh "$PLATFORM"
               .github/scripts/glibc-runtime.sh "$PLATFORM" optin
               ;;
-            *-mingw-ucrt)
+            *-mingw-ucrt | *-darwin)
               ruby tasks/runtime_builder.rb "$PLATFORM"
               ruby tasks/runtime_builder.rb "$PLATFORM" optin
               ;;
-            *) ruby tasks/runtime_builder.rb "$PLATFORM" ;;
           esac
 
       - name: Give the run the ${{ matrix.platform }} runtime

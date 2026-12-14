@@ -91,6 +91,13 @@ class RuntimeBuilder
     -Wsign-conversion
   ].freeze
 
+  # The platforms of the desktop whose opt-in runtime is built and
+  # published before a project can choose it (#377): macOS's, until the
+  # release holds it. A platform is among them for no longer than it takes
+  # to publish its runtime, and this list goes when every platform's can
+  # be chosen.
+  PUBLISHED_BEFORE_CHOSEN = %w[arm64-darwin].freeze
+
   attr_reader :platform, :host, :sources, :downloads
 
   # A builder of +platform+'s runtime, or with +opt_in+ of its opt-in
@@ -99,7 +106,7 @@ class RuntimeBuilder
   def initialize(platform: Fledge::Platform.local, host: Fledge::Platform.local, work: File.join(ROOT, "tmp", "runtime"),
     downloads: DownloadCache.folder, sources: File.join(ROOT, "runtime", "sources.yml"), opt_in: false
   )
-    if opt_in && !platform.opt_in_runtime?
+    if opt_in && !self.class.opt_in_runtime?(platform)
       raise Fledge::UsageError, "#{platform} has no opt-in runtime: only the platforms of #{Fledge::Platform::OPT_IN_SYSTEMS.join(' and ')} have one"
     end
 
@@ -123,13 +130,20 @@ class RuntimeBuilder
     raise Fledge::UsageError, "#{word} is not a kind of runtime: write optin for the platform's opt-in runtime, or nothing for its default runtime"
   end
 
+  # Whether a release publishes an opt-in runtime for +platform+: it has
+  # one (Fledge::Platform#opt_in_runtime?), or is among
+  # PUBLISHED_BEFORE_CHOSEN.
+  def self.opt_in_runtime?(platform)
+    platform.opt_in_runtime? || PUBLISHED_BEFORE_CHOSEN.include?(platform.name)
+  end
+
   # A builder of each runtime a release publishes for the platform named
-  # +name+: its default runtime, and on a platform with one
-  # (Fledge::Platform#opt_in_runtime?) its opt-in runtime too, which travels in the same artifact of a CI run,
+  # +name+: its default runtime, and on a platform with an opt-in runtime
+  # (RuntimeBuilder.opt_in_runtime?) that too, which travels in the same artifact of a CI run,
   # since one file pins the inputs of both.
   def self.released(name)
     platform = platform(name)
-    [new(platform:), *(new(platform:, opt_in: true) if platform.opt_in_runtime?)]
+    [new(platform:), *(new(platform:, opt_in: true) if opt_in_runtime?(platform))]
   end
 
   # Whether this builder builds its platform's opt-in runtime.

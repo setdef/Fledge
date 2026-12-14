@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-14
+
 ### Added
 
 - macOS, iOS, and Android have an opt-in runtime, built on [Outfit's](https://github.com/outfit-rb) opt-in ruby for the platform, as Linux and Windows have. A project that chooses [`opt-in-components`](docs/reference/fledge-kdl.md#opt-in-components) builds on it on every platform, where on these three it built on the default runtime and `fledge build` said `opt-in-components: nothing, since arm64-darwin has no opt-in runtime and the app is on its default runtime`. These opt-in runtimes contain no component under a license that asks more than a notice, and the line `fledge build` prints says so: `opt-in-components: arm64-darwin's opt-in runtime, which holds no component under a license Outfit rules "opt-in only"`.
@@ -832,7 +834,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/setdef/Fledge/releases/tag/v0.29.0
 [0.28.0]: https://github.com/setdef/Fledge/releases/tag/v0.28.0
 [0.27.0]: https://github.com/setdef/Fledge/releases/tag/v0.27.0
 [0.26.0]: https://github.com/setdef/Fledge/releases/tag/v0.26.0

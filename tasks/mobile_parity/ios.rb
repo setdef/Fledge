@@ -136,7 +136,9 @@ class MobileParity
     end
 
     # The app built from +project+ for the Simulator, unsigned, with
-    # xcodebuild, which must warn of nothing.
+    # xcodebuild, which must warn of nothing, and whose Info.plist must
+    # hold the version and the build number that fledge.kdl gives
+    # (Versions).
     def build_app(app, project)
       derived = File.join(@work, "derived-#{app.identifier}")
       log = File.join(@work, "xcodebuild-#{app.identifier}-iphonesimulator.log")
@@ -150,7 +152,11 @@ class MobileParity
       warnings = File.readlines(log).grep(/\bwarning:/).uniq
       raise "xcodebuild warned building #{app.name}:\n#{warnings.join}" unless warnings.empty?
 
-      File.join(derived, "Build", "Products", "Debug-iphonesimulator", "#{app.name}.app")
+      bundle = File.join(derived, "Build", "Products", "Debug-iphonesimulator", "#{app.name}.app")
+      numbers = Versions.of(app).ios_problems(IOSArchive.read_plist(File.join(bundle, "Info.plist")))
+      raise "Xcode built #{app.name} with numbers other than fledge.kdl's:\n- #{numbers.join("\n- ")}" unless numbers.empty?
+
+      bundle
     end
 
     # The symbols +binary+ imports, as nm lists them, by the binary's

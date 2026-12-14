@@ -271,6 +271,7 @@ class MobileParity
       info = IOSArchive.read_plist(File.join(bundle, "Info.plist"))
       [
         *IOSArchive.info_problems(info, identifier: @app.identifier, executable: @app.name, icon: @icon),
+        *Versions.of(@app).ios_problems(info),
         *executable_problems(executable),
         *bundle_content_problems(bundle),
         *privacy_problems(bundle),

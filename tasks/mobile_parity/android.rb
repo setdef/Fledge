@@ -34,7 +34,13 @@ class MobileParity
     # Where the built debug APKs go, one per app, named for its identifier,
     # each beside the APK set (+.apks+) bundletool made from its release
     # bundle.
-    APKS = File.join(ROOT, "tmp", "mobile-parity", "android", "apks")
+    WORK = File.join(ROOT, "tmp", "mobile-parity", "android")
+
+    # The folder of the debug APKs and the bundles' APK sets that
+    # +work+'s build keeps, and its run installs.
+    def self.apks(work)
+      File.join(work, "apks")
+    end
 
     # Play's limit on an app's base module, as a compressed download, in
     # bytes: "Base module: 500MB" ("Optimize your app's size and stay
@@ -49,22 +55,25 @@ class MobileParity
 
     # Writes each app's project from the runtimes in +runtimes+, builds
     # each with Gradle, checks each APK and each release bundle, and keeps
-    # each debug APK, and each release bundle's APK set, in APKS. Gradle
+    # each debug APK, and each release bundle's APK set, in the work folder's apks folder (#apks). Gradle
     # logs at --info into +work+, a log for each app that CI keeps when
     # the job fails, since only that level shows what each repository
     # answered (GradleBuild.failure).
-    def self.build(runtimes:, work: File.join(ROOT, "tmp", "mobile-parity", "android"), out: $stdout)
+    # With +opt_in+, each app asks for the opt-in runtime, and the check
+    # works in a folder of its own.
+    def self.build(runtimes:, work: nil, out: $stdout, opt_in: false)
+      work = File.expand_path(work || (opt_in ? "#{WORK}-optin" : WORK))
       FileUtils.rm_rf(work)
-      FileUtils.mkdir_p(APKS)
-      MobileParity.projects("android", runtimes:, out: File.join(work, "projects")).each do |app, project|
+      FileUtils.mkdir_p(apks(work))
+      MobileParity.projects("android", runtimes:, out: File.join(work, "projects"), opt_in:).each do |app, project|
         log = File.join(work, "gradle-#{app.identifier}.log")
         succeeded = GradleBuild.build(project, "assembleDebug", "assembleRelease", "bundleDebug", "bundleRelease", log:)
         raise "Gradle did not build #{app.name} (#{log}):\n#{GradleBuild.failure(File.read(log))}" unless succeeded
 
         debug, release, bundle = built(app, project)
         [debug, release].each { |apk| check(apk, out) }
-        FileUtils.cp(debug, File.join(APKS, "#{app.identifier}.apk"))
-        check_bundle(bundle, apks: File.join(APKS, "#{app.identifier}.apks"), work: File.join(work, "bundles", app.identifier), out:)
+        FileUtils.cp(debug, File.join(apks(work), "#{app.identifier}.apk"))
+        check_bundle(bundle, apks: File.join(apks(work), "#{app.identifier}.apks"), work: File.join(work, "bundles", app.identifier), out:)
         out.puts "Built #{app.name}: #{File.basename(debug)}, #{File.basename(release)}, and #{File.basename(bundle)}"
       end
       true
@@ -230,8 +239,12 @@ class MobileParity
         .max_by { |path| Gem::Version.new(File.basename(path)[/\A[\d.]+/]) } or raise "#{sdk} has no build tools"
     end
 
-    def initialize(work: File.join(ROOT, "tmp", "mobile-parity", "android"), out: $stdout)
-      @work = File.expand_path(work)
+    # The folder the check works in.
+    attr_reader :work
+
+    # Runs what a build with the same +opt_in+ kept.
+    def initialize(work: nil, out: $stdout, opt_in: false)
+      @work = File.expand_path(work || (opt_in ? "#{WORK}-optin" : WORK))
       @out = out
     end
 
@@ -249,12 +262,12 @@ class MobileParity
         # loopback, which adb carries to the computer's.
         adb("reverse", "tcp:#{HTTPS::PORT}", "tcp:#{HTTPS.port(url)}") if url
         apps.flat_map do |app|
-          adb("install", "-r", File.join(APKS, "#{app.identifier}.apk"))
+          adb("install", "-r", File.join(Android.apks(@work), "#{app.identifier}.apk"))
           from_apk = check_launch(app, parity, "from its debug APK")
           # The bundle's APKs are signed with another key than the debug
           # APK, which Android refuses to install over it.
           adb("uninstall", app.identifier)
-          installed = Android.bundletool("install-apks", "--apks=#{File.join(APKS, "#{app.identifier}.apks")}")
+          installed = Android.bundletool("install-apks", "--apks=#{File.join(Android.apks(@work), "#{app.identifier}.apks")}")
           installed_or_raise(app, installed)
           [from_apk, check_launch(app, parity, "from its release bundle")]
         end.all?

@@ -101,9 +101,15 @@ class MobileParity
     # The folder the check works in, and CI reads each project from.
     WORK = File.join(ROOT, "tmp", "mobile-parity", "ios")
 
-    def initialize(runtimes:, work: WORK, out: $stdout)
+    # The folder the check works in.
+    attr_reader :work
+
+    # With +opt_in+, each app asks for the opt-in runtime, and the check
+    # works in a folder of its own.
+    def initialize(runtimes:, work: nil, out: $stdout, opt_in: false)
       @runtimes = File.expand_path(runtimes)
-      @work = File.expand_path(work)
+      @opt_in = opt_in
+      @work = File.expand_path(work || (opt_in ? "#{WORK}-optin" : WORK))
       @out = out
       @projects = {}
     end
@@ -114,7 +120,7 @@ class MobileParity
     def call
       FileUtils.rm_rf(@work)
       FileUtils.mkdir_p(@work)
-      projects = MobileParity.projects("ios", runtimes: @runtimes, out: File.join(@work, "projects"))
+      projects = MobileParity.projects("ios", runtimes: @runtimes, out: File.join(@work, "projects"), opt_in: @opt_in)
       projects.each do |app, project|
         icon = Fledge::App.at(File.join(ROOT, app.path)).identity.icon
         device = IOSArchive.new(app:, project:, work: @work, icon: !icon.nil?, out: @out).call

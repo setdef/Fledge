@@ -45,17 +45,26 @@ class WorkflowParityTest < Minitest::Test
     end
   end
 
-  # The legs whose platforms the build step builds an opt-in runtime for
-  # run the check on it, and no others do.
-  def test_the_opt_in_runtimes_run_is_on_the_legs_that_build_a_opt_in_runtime
+  # The build step builds an opt-in runtime for every desktop leg, and the
+  # check on it runs on each of them, when the comparison of the two
+  # runtimes finds a file that differs.
+  def test_the_opt_in_runtimes_run_is_on_every_leg_that_builds_a_opt_in_runtime_and_waits_on_the_comparison
     script = steps.find { |step| step["name"].to_s.start_with?("Build the ${{ matrix.platform }} runtime") }.fetch("run")
     patterns = script.scan(/^\s*(\S+(?: \| \S+)*)\)\n((?:(?!\s*;;|\s*\S+\)\n).*\n)*)/).flat_map { |pattern, body| body.include?("optin") ? pattern.split(" | ") : [] }
     built = legs.select { |leg| patterns.any? { |pattern| File.fnmatch(pattern, leg.fetch("platform")) } }
-    chosen = copyleft_step.fetch("if")[/\A\((.+?)\) && /, 1].split(" || ").map { |term| term.match(/\Amatrix\.(\w+) == '([^']+)'\z/).captures }
-    checked = legs.select { |leg| chosen.any? { |key, value| leg.fetch(key) == value } }
 
-    assert_equal %w[x86_64-linux aarch64-linux arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt], built.map { |leg| leg.fetch("platform") }
-    assert_equal built.reject { |leg| leg.fetch("platform") == "arm64-darwin" }, checked, "macOS's opt-in runtime is built and audited, and its checks come after"
+    assert_equal legs, built
+    assert_operator copyleft_step.fetch("if"), :start_with?, "steps.compare.outputs.differs == 'true' && ("
+    assert_equal "ruby tasks/runtime_comparison.rb tmp/runtime \"$PLATFORM\"", compare_step.fetch("run")
+  end
+
+  def compare_step = steps.find { |step| step["id"] == "compare" }
+
+  def test_the_comparison_comes_after_the_runtime_is_given_to_the_run_and_before_the_check_on_the_opt_in_runtime
+    names = steps.map { |step| step["name"].to_s }
+
+    assert_operator names.index { |name| name.start_with?("Give the run the ${{ matrix.platform }} runtime") }, :<, names.index(compare_step.fetch("name"))
+    assert_operator names.index(compare_step.fetch("name")), :<, names.index(copyleft_step.fetch("name"))
   end
 
   # Whenever the default runtime's run happens on one of those legs, so
@@ -65,6 +74,7 @@ class WorkflowParityTest < Minitest::Test
 
     assert_equal 2, outputs.size
     outputs.each { |output| assert_includes copyleft_step.fetch("if"), output }
+    assert_includes compare_step.fetch("if"), outputs.first
     assert_equal default_step.fetch("env"), copyleft_step.fetch("env")
     assert_equal default_step.fetch("timeout-minutes"), copyleft_step.fetch("timeout-minutes")
   end

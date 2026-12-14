@@ -984,6 +984,69 @@ class MobileParityTest < Minitest::Test
     assert_equal "e\u0301 \u00c0", MobileParity.printed("e\u0301 \u00c0")
   end
 
+  # A phone's apps run on the opt-in runtime too, which asks each app's
+  # project for it while the project is written, and leaves the file as it was.
+  def test_an_opt_in_run_asks_for_the_opt_in_runtime_while_the_project_is_written_and_leaves_the_file_as_it_was
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "fledge.kdl")
+      File.write(file, "identifier \"com.example.App\"\n")
+      app = MobileParity::App.new(path: dir, name: "App", identifier: "com.example.App", prints: nil)
+
+      seen = MobileParity.asking_for_opt_in(app, true) { File.read(file) }
+      assert_equal "identifier \"com.example.App\"\n\n#{Parity::OPT_IN}\n", seen
+      assert_equal "identifier \"com.example.App\"\n", File.read(file)
+      assert_raises(RuntimeError) { MobileParity.asking_for_opt_in(app, true) { raise "Xcode refused" } }
+      assert_equal "identifier \"com.example.App\"\n", File.read(file)
+      assert_equal "as it is", MobileParity.asking_for_opt_in(app, false) { File.read(file) == "identifier \"com.example.App\"\n" && "as it is" }
+    end
+  end
+
+  def test_an_opt_in_run_works_in_a_folder_of_its_own
+    assert_equal ["#{MobileParity::IOS::WORK}-optin", MobileParity::IOS::WORK],
+      [true, false].map { |opt_in| MobileParity::IOS.new(runtimes: "unused", opt_in:).work }
+    assert_equal ["#{MobileParity::Android::WORK}-optin", MobileParity::Android::WORK],
+      [true, false].map { |opt_in| MobileParity::Android.new(opt_in:).work }
+    assert_equal "/w/apks", MobileParity::Android.apks("/w")
+  end
+
+  # ci.yml runs a phone's apps on its opt-in runtime when the comparison
+  # (tasks/runtime_comparison.rb) finds the two runtimes' files differ, and
+  # not when they hold the same.
+  def test_the_phone_checks_on_the_opt_in_runtime_run_when_the_comparison_finds_a_difference
+    Dir.mktmpdir do |dir|
+      same = %w[ios android].to_h { |phone| [phone, differs(dir, phone, "same", "opt-in's notices")] }
+      planted = %w[ios android].to_h { |phone| [phone, differs(dir, phone, "planted", "a changed file", "lib/ruby.rb")] }
+
+      assert_equal({ "ios" => false, "android" => false }, same)
+      assert_equal({ "ios" => true, "android" => true }, planted)
+    end
+    steps = YAML.load_file(File.join(Parity::ROOT, ".github/workflows/ci.yml"), aliases: true).dig("jobs", "check", "steps")
+    ios = steps.find { |step| step["name"].to_s.include?("phone apps on the iOS opt-in runtime") }
+    assert_includes ios.fetch("if"), "steps.compare-ios.outputs.differs == 'true'"
+    assert_equal "if [ -z \"$APPS\" ]; then unset APPS; fi\nbundle exec ruby tasks/mobile_parity.rb ios \"$RUNNER_TEMP/runtimes/phone\" optin\n", ios.fetch("run")
+    android = steps.find { |step| step["name"].to_s.start_with?("Build ruby/spec's app") }
+    assert_includes android.fetch("env").fetch("OPT_IN_DUE"), "steps.compare-android.outputs.differs == 'true'"
+    assert_includes android.fetch("run"), 'mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone" optin'
+  end
+
+  # The answer the compare step writes for a phone whose two runtimes hold
+  # +files+ (the default runtime's) and the opt-in one's, which holds
+  # +notice+ in its notices and +changed+ too when given.
+  private def differs(dir, phone, name, notice, changed = nil)
+    folder = File.join(dir, name, phone)
+    %w[default optin].each do |kind|
+      top = File.join(folder, "tree-#{kind}", "fledge-runtime-#{kind}")
+      FileUtils.mkdir_p([File.join(top, "notices"), File.join(top, "lib")])
+      File.write(File.join(top, "lib", "libruby"), "ruby")
+      File.write(File.join(top, "notices", "NOTICES.txt"), (kind == "optin") ? notice : "default's")
+      File.write(File.join(top, changed), "changed") if changed && kind == "optin"
+      Fledge::Archive.pack(top, to: File.join(folder, "fledge-runtime-1-#{phone}#{'-optin' if kind == 'optin'}.tar.gz"))
+    end
+    out = File.join(folder, "output")
+    system({ "GITHUB_OUTPUT" => out }, RbConfig.ruby, File.join(Parity::ROOT, "tasks/runtime_comparison.rb"), folder, phone, out: File::NULL, exception: true)
+    File.read(out).chomp == "differs=true"
+  end
+
   private def launch(ios, timeout)
     app = MobileParity::APPS.find { |candidate| candidate.name == "FfiLibraryPhone" }
     ios.__send__(:launch, "UDID", app, timeout)

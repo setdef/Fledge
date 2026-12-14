@@ -204,7 +204,9 @@ class MobileParity
   # standard error.
   # The runtime is one this checkout built, which no release lists,
   # so the build is told so (FLEDGE_RUNTIME_DIR_UNCHECKED).
-  def self.projects(phone, runtimes:, out:, apps: self.apps(phone), env: {})
+  # With +opt_in+, each app's fledge.kdl asks for the opt-in runtime while
+  # its project is written (ADR 111), and is as it was after.
+  def self.projects(phone, runtimes:, out:, apps: self.apps(phone), env: {}, opt_in: false)
     HTTPS.prepare if apps.any?(&:https)
     fledge = [RbConfig.ruby, "-I", File.join(ROOT, "lib"), File.join(ROOT, "exe", "fledge")]
     sdl3 = nil
@@ -215,14 +217,31 @@ class MobileParity
       app.build_options.each do |name, options|
         own["BUNDLE_BUILD__#{name.upcase.tr('-', '_')}"] = format(options, app: File.expand_path(app.path, ROOT))
       end
-      printed, logged, status = Open3.capture3(env.merge(own), *fledge, phone, "project",
-        "-o", out, File.expand_path(app.path, ROOT), chdir: ROOT)
+      printed, logged, status = asking_for_opt_in(app, opt_in) do
+        Open3.capture3(env.merge(own), *fledge, phone, "project", "-o", out, File.expand_path(app.path, ROOT), chdir: ROOT)
+      end
       raise "fledge #{phone} project #{app.path} failed:\n#{printed}#{logged}" unless status.success?
 
       project = File.expand_path(printed.strip, ROOT)
       HTTPS.trust(phone, project) if app.https
       Environment.record(phone, project) unless app.prints || app.facts
       [app, project]
+    end
+  end
+
+  # What the block returns, with +app+'s fledge.kdl asking for the opt-in
+  # runtime while it runs when +opt_in+ says so (Parity::OPT_IN), and as it
+  # was after, since the file is Fledge's own.
+  def self.asking_for_opt_in(app, opt_in)
+    return yield unless opt_in
+
+    file = File.expand_path(File.join(app.path, Fledge::Config::FILE), ROOT)
+    original = File.binread(file)
+    File.binwrite(file, "#{original}\n#{Parity::OPT_IN}\n")
+    begin
+      yield
+    ensure
+      File.binwrite(file, original)
     end
   end
 
@@ -541,16 +560,17 @@ require_relative "mobile_parity/ios"
 require_relative "mobile_parity/android"
 
 if $PROGRAM_NAME == __FILE__
-  command, path = ARGV
+  command, path, kind = ARGV
+  opt_in = RuntimeBuilder.opt_in?((command == "android") ? path : kind)
   passed = case command
-  when "ios" then MobileParity::IOS.new(runtimes: path).call
-  when "android-build" then MobileParity::Android.build(runtimes: path)
-  when "android" then MobileParity::Android.new.call
+  when "ios" then MobileParity::IOS.new(runtimes: path, opt_in:).call
+  when "android-build" then MobileParity::Android.build(runtimes: path, opt_in:)
+  when "android" then MobileParity::Android.new(opt_in:).call
   when "android-check" then MobileParity::Android.check(path, $stdout) || true
   when "android-bundle"
     work = File.join(MobileParity::ROOT, "tmp", "mobile-parity", "android", "bundle")
     MobileParity::Android.check_bundle(path, apks: File.join(work, "app.apks"), work:, out: $stdout) || true
-  else abort "usage: ruby tasks/mobile_parity.rb ios RUNTIMES_DIR | android-build RUNTIMES_DIR | android | android-check APK | android-bundle AAB"
+  else abort "usage: ruby tasks/mobile_parity.rb ios RUNTIMES_DIR [optin] | android-build RUNTIMES_DIR [optin] | android [optin] | android-check APK | android-bundle AAB"
   end
   exit(passed ? 0 : 1)
 end

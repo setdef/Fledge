@@ -497,6 +497,16 @@ jobs:
           from: ${{ steps.plan.outputs[format('runtime-{0}-from', matrix.platform)] }}
           marker: ${{ steps.plan.outputs[format('runtime-{0}-marker', matrix.platform)] }}
 
+      # Whether this platform's two runtimes hold the same files outside
+      # notices/, read from the files in tmp/runtime, built here or taken
+      # from the run that built them, so that a release of Outfit whose
+      # two rubies differ is checked on the opt-in runtime too, with
+      # nobody in the path (tasks/runtime_comparison.rb).
+      - name: Compare the ${{ matrix.platform }} default and opt-in runtimes
+        id: compare
+        if: steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true'
+        run: ruby tasks/runtime_comparison.rb tmp/runtime "$PLATFORM"
+
       # The license audit's own checks on each runtime this run built, or on
       # all of them when the audit changed (.github/scripts/license-checks.sh):
       # that the release assets are the very notices the runtime carries,
@@ -654,11 +664,12 @@ jobs:
         run: bundle exec rake parity
 
       # The same check of apps built on this platform's opt-in runtime
-      # (ADR 111), which CI builds on each glibc Linux platform and on each
-      # Windows, and gives the run beside its default runtime. Its reference
-      # is Outfit's opt-in ruby, which that runtime came from. An unjustified difference fails the leg.
+      # (ADR 111), which CI builds on every desktop platform and gives the
+      # run beside its default runtime, when a file of the two outside
+      # notices/ differs. Its reference is Outfit's opt-in ruby, which that
+      # runtime came from. An unjustified difference fails the leg.
       - name: Check parity with ruby main.rb and bundle exec on the opt-in runtime (${{ matrix.platform }})
-        if: (matrix.system == 'Linux' || matrix.system == 'Windows') && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
+        if: steps.compare.outputs.differs == 'true' && (steps.plan.outputs[format('tests-{0}', matrix.platform)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.platform)] == 'true')
         timeout-minutes: 10
         env:
           FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
@@ -689,11 +700,16 @@ jobs:
           from: ${{ steps.plan.outputs.runtime-ios-from }}
           marker: ${{ steps.plan.outputs.runtime-ios-marker }}
 
+      - name: Compare the ios default and opt-in runtimes
+        id: compare-ios
+        if: matrix.leg == 'macos' && (steps.plan.outputs.runtime-ios == 'true' || steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        run: ruby tasks/runtime_comparison.rb tmp/runtime ios
+
       # A folder with the iOS runtime and this Mac's, whose Ruby runs mkmf to
       # compile a gem's extension for the phone and is stock Ruby for the
       # comparisons.
       - name: Gather the iOS and Mac runtimes (ios)
-        if: matrix.leg == 'macos' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.leg == 'macos' && (steps.plan.outputs.ios-tests == 'true' || steps.plan.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-ios.outputs.differs == 'true' && steps.plan.outputs.runtime-ios == 'true'))
         run: |
           mkdir -p "$RUNNER_TEMP/runtimes/phone"
           cp "$RUNNER_TEMP"/runtimes/ios/* "$RUNNER_TEMP"/runtimes/arm64-darwin/* "$RUNNER_TEMP/runtimes/phone/"
@@ -996,6 +1012,11 @@ jobs:
           from: ${{ steps.plan.outputs.runtime-android-from }}
           marker: ${{ steps.plan.outputs.runtime-android-marker }}
 
+      - name: Compare the android default and opt-in runtimes
+        id: compare-android
+        if: matrix.leg == 'linux-x64' && (steps.plan.outputs.runtime-android == 'true' || steps.plan.outputs.android-tests == 'true' || steps.phone.outputs.apps != '' || steps.plan.outputs.ruby-spec == 'true')
+        run: ruby tasks/runtime_comparison.rb tmp/runtime android
+
       - name: Check the license audit, release assets, and SBOM of android
         if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' android ')
         run: .github/scripts/license-checks.sh android tmp/runtime
@@ -1057,6 +1078,19 @@ jobs:
           APPS: ${{ steps.phone.outputs.apps }}
         run: bundle exec ruby tasks/mobile_parity.rb ios "$RUNNER_TEMP/runtimes/phone"
 
+      # The same apps on the iOS opt-in runtime, built from the same
+      # projects with the line that chooses it, when its files differ from
+      # the default runtime's outside notices/ (all of them when the runtime
+      # was built in this run and no app's files changed).
+      - name: Build the phone apps on the iOS opt-in runtime, and run them in the iOS Simulator (ios)
+        if: matrix.leg == 'macos' && steps.compare-ios.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-ios == 'true')
+        timeout-minutes: 65
+        env:
+          APPS: ${{ steps.phone.outputs.apps }}
+        run: |
+          if [ -z "$APPS" ]; then unset APPS; fi
+          bundle exec ruby tasks/mobile_parity.rb ios "$RUNNER_TEMP/runtimes/phone" optin
+
       - if: matrix.leg == 'macos' && contains(steps.phone.outputs.apps, 'test/fixtures/sdl_phone') && github.ref == 'refs/heads/trunk' && steps.sdl3.outputs.cache-hit != 'true'
         name: Save SDL3 for iOS (ios)
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1090,7 +1124,7 @@ jobs:
       # test that would skip for want of what they need.
       - name: Ready the Android checks (android)
         id: android
-        if: matrix.leg == 'linux-x64' && (steps.phone.outputs.apps != '' || steps.plan.outputs.android-tests == 'true' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.leg == 'linux-x64' && (steps.phone.outputs.apps != '' || steps.plan.outputs.android-tests == 'true' || steps.plan.outputs.ruby-spec == 'true' || (steps.compare-android.outputs.differs == 'true' && steps.plan.outputs.runtime-android == 'true'))
         run: |
           archive=$(ruby .github/scripts/fetch_pin.rb mobile ndk hosts x86_64-linux)
           unzip -q "$archive" -d "$RUNNER_TEMP/ndk"
@@ -1119,10 +1153,15 @@ jobs:
           FLEDGE_REQUIRE_ANDROID: "1"
           TESTS_DUE: ${{ steps.plan.outputs.android-tests }}
           RUBY_SPEC_DUE: ${{ steps.plan.outputs.ruby-spec }}
+          OPT_IN_DUE: ${{ steps.compare-android.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-android == 'true') }}
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/android
         run: |
           if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
           if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone"; fi
+          if [ "$OPT_IN_DUE" = true ]; then
+            if [ -z "$APPS" ]; then unset APPS; fi
+            bundle exec ruby tasks/mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone" optin
+          fi
           if [ "$TESTS_DUE" = true ]; then
             bundle exec rake test:integration TEST=test/integration/mobile_extensions_build_test.rb,test/integration/mobile_default_gems_test.rb
           fi
@@ -1148,6 +1187,7 @@ jobs:
           FLEDGE_REQUIRE_ANDROID: "1"
           TESTS_DUE: ${{ steps.plan.outputs.android-tests }}
           RUBY_SPEC_DUE: ${{ steps.plan.outputs.ruby-spec }}
+          OPT_IN_DUE: ${{ steps.compare-android.outputs.differs == 'true' && (steps.phone.outputs.apps != '' || steps.plan.outputs.runtime-android == 'true') }}
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/android
         with:
           api-level: 36
@@ -1159,6 +1199,7 @@ jobs:
           script: &android-script |
             if [ "$RUBY_SPEC_DUE" = true ]; then bundle exec ruby tasks/ruby_spec.rb android; fi
             if [ -n "$APPS" ]; then bundle exec ruby tasks/mobile_parity.rb android; fi
+            if [ "$OPT_IN_DUE" = true ]; then if [ -z "$APPS" ]; then unset APPS; fi; bundle exec ruby tasks/mobile_parity.rb android optin; fi
             if [ "$TESTS_DUE" = true ]; then bundle exec rake test:integration TEST=test/integration/mobile_extension_symbols_test.rb,test/integration/mobile_linked_symbols_test.rb,test/integration/mobile_built_files_test.rb,test/integration/mobile_ffi_extconf_test.rb,test/integration/phone_test_command_test.rb; fi
 
       - name: Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)

@@ -51,9 +51,9 @@ module Mutation
     NO_REASON = "Ignored using a comment"
 
     # The reports in the files at +paths+, as one: a file that two of
-    # them list is the later one's.
+    # them list is the later one's, and no report is a report of no file.
     def self.read(*paths)
-      paths.map { |path| parse(File.read(path), from: path) }.reduce { |all, next_report| all.merge(next_report) }
+      paths.map { |path| parse(File.read(path), from: path) }.reduce(new({})) { |all, next_report| all.merge(next_report) }
     end
 
     # The report in +text+, which came from +from+.

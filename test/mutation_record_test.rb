@@ -51,7 +51,7 @@ class MutationRecordTest < Minitest::Test
       assert_equal counts(1, 0), Mutation::Record.read(path).counts("lib/a.rb")
       error = assert_raises(Mutation::Error) { Mutation::Record.read(File.join(dir, "none.yml")) }
 
-      assert_match(%r{\Ano #{Regexp.escape(File.join(dir, 'none.yml'))}: the first record comes from a run over all of lib/}, error.message)
+      assert_match(%r{\Ano test/mutation_record\.yml: the first record comes from a run over all of lib/}, error.message)
     end
   end
 

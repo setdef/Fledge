@@ -139,4 +139,13 @@ class MutationStrykerTest < Minitest::Test
     assert runner.run([RbConfig.ruby, "-e", "exit File.basename(Dir.pwd) == 'project' ? 0 : 1"], chdir: @root)
     refute runner.run([RbConfig.ruby, "-e", "exit 3"], chdir: @root)
   end
+
+  def test_a_download_that_fails_is_an_error_that_says_so
+    downloads = Object.new
+    downloads.define_singleton_method(:fetch) { |*| raise Fledge::Error, "could not download #{PIN['url']}: 404 Not Found" }
+
+    error = assert_raises(Mutation::Error) { Mutation::Stryker.new(root: @root, pin: PIN, downloads:).unpacked }
+
+    assert_equal "could not download #{PIN['url']}: 404 Not Found", error.message
+  end
 end

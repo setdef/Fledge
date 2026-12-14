@@ -29,12 +29,10 @@ module Mutation
     def call(selection, out:, record: false, reports: [], concurrency: nil)
       return nothing_to_try if selection.paths.empty?
 
+      listed = record ? recorded : Record.read(record_path)
       report = reports.empty? ? mutate(selection, out:, concurrency:) : Report.read(*reports)
-      if record
-        write(Check.new(report:, record: recorded), selection, first: !File.file?(record_path))
-      else
-        verdict(Check.new(report:, record: Record.read(record_path)), selection)
-      end
+      check = Check.new(report:, record: listed)
+      record ? write(check, selection, first: !File.file?(record_path)) : verdict(check, selection)
     end
 
     private def nothing_to_try

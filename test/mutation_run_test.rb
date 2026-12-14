@@ -77,10 +77,11 @@ class MutationRunTest < Minitest::Test
     assert_includes @err.string, "lib/gone.rb is better than test/mutation_record.yml lists it"
   end
 
-  def test_a_check_with_no_record_says_how_to_make_one
+  def test_a_check_with_no_record_says_how_to_make_one_before_it_tries_anything
     error = assert_raises(Mutation::Error) { run_over(selection("lib/a.rb")) }
 
-    assert_match(%r{\Ano .*mutation_record\.yml: the first record comes from a run over all of lib/}, error.message)
+    assert_match(%r{\Ano test/mutation_record\.yml: the first record comes from a run over all of lib/}, error.message)
+    assert_empty @stryker.calls
   end
 
   def test_recording_writes_the_record_from_the_run_and_forgets_a_dropped_file

@@ -111,6 +111,10 @@ class MutationReportTest < Minitest::Test
     end
   end
 
+  def test_no_report_is_a_report_of_no_file
+    assert_empty Mutation::Report.read.files
+  end
+
   def test_text_that_is_no_report_is_an_error_that_says_so
     error = assert_raises(Mutation::Error) { Mutation::Report.parse("not json", from: "tmp/x.json") }
 

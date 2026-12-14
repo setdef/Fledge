@@ -45,7 +45,11 @@ module Mutation
       folder = File.join(@root, "tmp", "stryker", @pin.fetch("sha256")[0, 12])
       return folder if File.file?(File.join(folder, "exe", "stryker"))
 
-      gem_file = @downloads.fetch(@pin.fetch("url"), @pin.fetch("sha256"))
+      gem_file = begin
+        @downloads.fetch(@pin.fetch("url"), @pin.fetch("sha256"))
+      rescue Fledge::Error => e
+        raise Error, e.message
+      end
       FileUtils.rm_rf(folder)
       Gem::Package.new(gem_file).extract_files(folder)
       folder

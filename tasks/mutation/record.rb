@@ -26,7 +26,7 @@ module Mutation
     # The record in the file at +path+. Raises Error, saying how to make it,
     # when there is none.
     def self.read(path)
-      File.file?(path) or raise Error, "no #{path}: the first record comes from a run over all of lib/ (docs/contributors/design/project-tools.md, \"Mutation testing\")"
+      File.file?(path) or raise Error, "no #{PATH}: the first record comes from a run over all of lib/ (docs/contributors/design/project-tools.md, \"Mutation testing\")"
       parse(File.read(path), from: path)
     end
 

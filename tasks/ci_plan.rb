@@ -4,6 +4,8 @@ require "bundler"
 require "json"
 require "open3"
 require_relative "github_api"
+require_relative "mutation/record"
+require_relative "mutation/scope"
 require_relative "passed_steps"
 require_relative "plan_base"
 require_relative "step_inputs"
@@ -31,6 +33,9 @@ require_relative "unreleased_entries"
 # - the iOS and Android integration tests, and the Android project on a
 #   macOS and a Windows host, when their files change, and once when a
 #   breaking entry is added;
+# - the mutation check of the files of lib/ that changed, and those whose
+#   own unit tests changed (tasks/mutation.rb), once a record holds the
+#   files to what they have;
 # - the install of test/fixtures/windowed_app's .deb with apt on each
 #   Linux leg, and of its MSIX packages with Windows' installer on each
 #   Windows leg, when the code that writes that package changes;
@@ -77,6 +82,7 @@ class CIPlan
       runtime-ios
       runtime-aarch64-linux
       tests-x86_64-linux
+      mutation-x86_64-linux
       android-tests
       audit-linux-x64
       deb-install-x86_64-linux
@@ -98,6 +104,10 @@ class CIPlan
 
   # The test suites that run only in a releasing run or one that moves Ruby.
   RELEASING_ONLY = %w[tests-aarch64-linux tests-aarch64-mingw-ucrt].freeze
+
+  # The check that tries each change to the files of lib/ that a push
+  # affects, which only the x86_64 Linux leg runs.
+  MUTATION = "mutation-x86_64-linux"
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"
@@ -248,6 +258,19 @@ class CIPlan
     (folders + (breaking? ? BREAKING_APPS : [])).uniq.sort.reject { |folder| third_party_example?(folder) }
   end
 
+  # The files of lib/ the mutation check covers: those that changed, and
+  # those whose own unit tests changed, and a file deleted, which the
+  # record forgets. None until the repository has a record, which holds
+  # them to what they have (Mutation::Record).
+  def mutation_files
+    @mutation_files ||= if @git.call("ls-tree", "--name-only", "HEAD", Mutation::Record::PATH).empty?
+      []
+    else
+      library = @git.call("ls-tree", "-r", "--name-only", "HEAD", "--", "lib").lines(chomp: true)
+      Mutation::Scope.new(root: ".", library:).selection(changed("lib", "test")).paths
+    end
+  end
+
   # Each check of the leg: whether it runs, the run whose pass it reuses,
   # and the artifact its pass uploads.
   def checks
@@ -275,6 +298,7 @@ class CIPlan
 "ruby-moved" => ruby_moved?,
 "ruby-spec" => !proven && ruby_spec?,
 "apps" => proven ? "" : apps.join(" "),
+"mutation-files" => proven ? "" : mutation_files.join(" "),
 "built" => built.join(" "),
 }
     kind["audits"] = (plan.dig("audit-linux-x64", :run) ? AUDITED.fetch("audit-linux-x64") : built).join(" ") if plan.key?("audit-linux-x64")
@@ -298,6 +322,7 @@ class CIPlan
   private def runs?(check, from)
     return true if BREAKING.include?(check) && entries_since(@base).any?(&:breaking?)
     return false if RELEASING_ONLY.include?(check) && !(releasing? || ruby_moved?)
+    return false if check == MUTATION && mutation_files.empty?
 
     from.nil?
   end

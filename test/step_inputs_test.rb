@@ -28,6 +28,7 @@ class StepInputsTest < Minitest::Test
     assert_equal "deb-install", StepInputs.kind("deb-install-aarch64-linux")
     assert_equal "system-library-install", StepInputs.kind("system-library-install-x86_64-linux")
     assert_equal "msix-install", StepInputs.kind("msix-install-x64-mingw-ucrt")
+    assert_equal "mutation", StepInputs.kind("mutation-x86_64-linux")
     assert_raises(ArgumentError) { StepInputs.kind("lint") }
   end
 
@@ -48,6 +49,25 @@ class StepInputsTest < Minitest::Test
     sh("git", "add", "-A")
 
     refute_equal deb, inputs.digest("deb-install-x86_64-linux")
+  end
+
+  # The mutation check tries lib/'s changes against the unit tests and holds
+  # the files to the record, so a change to any of them is a check to do again.
+  def test_the_mutation_check_reads_the_code_the_tests_the_record_and_the_task
+    %w[lib/fledge/archive.rb test/archive_test.rb test/mutation_record.yml tasks/mutation.rb].each do |path|
+      write(path, "one\n")
+      sh("git", "add", "-A")
+      before = inputs.digest("mutation-x86_64-linux")
+      write(path, "two\n")
+      sh("git", "add", "-A")
+
+      refute_equal before, inputs.digest("mutation-x86_64-linux"), path
+    end
+    before = inputs.digest("mutation-x86_64-linux")
+    write("docs/guide.md", "other words\n")
+    sh("git", "add", "-A")
+
+    assert_equal before, inputs.digest("mutation-x86_64-linux")
   end
 
   def test_a_runtimes_files_are_its_builds_inputs_less_what_ci_writes

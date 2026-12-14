@@ -295,6 +295,71 @@ class CIPlanTest < Minitest::Test
     refute plan(leg: "macos", released:, passed: every_check_passed).checks.dig("ios-tests", :run)
   end
 
+  # The x86_64 Linux leg tries each change to the files of lib/ that the
+  # push changed, and those whose own unit tests changed (tasks/mutation.rb),
+  # once the repository has a record to hold them to.
+  def test_the_mutation_check_covers_the_files_of_lib_the_push_changed_and_those_whose_own_tests_changed
+    write("lib/fledge/archive.rb", "one\n")
+    write("lib/fledge/run_paths.rb", "one\n")
+    write("lib/fledge/checksum.rb", "one\n")
+    write("test/mutation_record.yml", "")
+    commit("before")
+    write("lib/fledge/checksum.rb", "two\n")
+    write("test/run_paths_test.rb", "two\n")
+    write("docs/guide.md", "two\n")
+    commit("the push")
+    outputs = plan.outputs
+
+    assert_equal [true, "lib/fledge/checksum.rb lib/fledge/run_paths.rb"], outputs.values_at("mutation-x86_64-linux", "mutation-files")
+    assert_equal "passed-mutation-x86_64-linux-d-mutation-x86_64-linux", outputs.fetch("mutation-x86_64-linux-marker")
+  end
+
+  def test_a_file_a_push_deletes_is_covered_so_that_the_record_forgets_it
+    write("lib/fledge/gone.rb", "one\n")
+    write("test/mutation_record.yml", "")
+    commit("before")
+    File.delete(File.join(@dir, "lib/fledge/gone.rb"))
+    commit("the push")
+
+    assert_equal "lib/fledge/gone.rb", plan.outputs.fetch("mutation-files")
+  end
+
+  def test_the_mutation_check_is_not_planned_when_nothing_of_lib_or_its_tests_changed
+    write("test/mutation_record.yml", "")
+    write("lib/fledge/archive.rb", "one\n")
+    commit("before")
+    write("docs/guide.md", "two\n")
+    commit("the push")
+    outputs = plan.outputs
+
+    assert_equal [false, ""], outputs.values_at("mutation-x86_64-linux", "mutation-files")
+  end
+
+  def test_the_mutation_check_is_not_planned_until_the_repository_has_a_record
+    write("lib/fledge/archive.rb", "one\n")
+    commit("the push")
+    outputs = plan.outputs
+
+    assert_equal [false, ""], outputs.values_at("mutation-x86_64-linux", "mutation-files")
+  end
+
+  def test_the_mutation_check_is_not_done_again_on_files_where_it_passed
+    write("test/mutation_record.yml", "")
+    write("lib/fledge/archive.rb", "one\n")
+    commit("the push")
+    passed = { "passed-mutation-x86_64-linux-d-mutation-x86_64-linux" => "77" }
+
+    assert_equal [false, "77"], plan(passed:).outputs.values_at("mutation-x86_64-linux", "mutation-x86_64-linux-from")
+  end
+
+  def test_a_proven_run_tries_no_change
+    write("test/mutation_record.yml", "")
+    write("lib/fledge/archive.rb", "one\n")
+    commit("the push")
+
+    assert_equal "", plan.outputs(proven: "42").fetch("mutation-files")
+  end
+
   def test_the_summary_says_what_the_run_was_compared_with_and_what_it_plans
     base = PlanBase::Base.new(commit: "abc", what: "a green run")
     released = PlanBase::Base.new(commit: "def", what: "the last release")

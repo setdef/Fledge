@@ -75,6 +75,8 @@ The unit tests are what runs. A line that only an integration test runs counts a
 
 `rake mutation` covers the files of `lib/` that the commits since the base and the working tree change, and the files that a changed unit test is named for. A test is named for a file when its name is `NAME_test.rb` or `NAME_*_test.rb`, where NAME is the file's path under `lib/fledge` with slashes as underscores; when it is the file's name alone (`ios_host_spec_test.rb` for `mobile_project/ios_host_spec.rb`); or when it is the name of a folder the file is in (`bundle_test.rb` for `bundle/selection.rb`). A name is a link between a test and a file that costs no run to find. By it, 25 of 137 files have no test, such as the files of `mobile_project/` that `mobile_build_test.rb` runs, and a change to such a test covers no file. A change to a file covers it, and so does deleting one, so that the record forgets it.
 
+CI's check on x86_64 Linux covers the same set, from the files changed since the commit the plan compares with ([What a run is compared with](#what-a-run-is-compared-with)), and follows the plan as the other checks do: the plan lists the files (`mutation-files`), skips the check when none changed or when an earlier run for trunk passed it on the same files, and plans none while the repository has no record. A failed check uploads its report (`tmp/mutation/report.json`) with the other logs a failed leg leaves.
+
 `ruby tasks/mutation.rb` takes files named, or `--all`, or `--shard I/N` for part I of N of every file by the size of the files, and `--report FILE` in place of a run, once for each report of an earlier run; with `--record` it writes the record from those reports, which is how a record of all of `lib/` is made from runs in parts.
 
 `bin/check` does not run the check. Stryker runs every unit test once with no change before it tries any, which took 2 minutes 7 seconds to 2 minutes 34 seconds on an arm64 Mac under load, longer than the whole fast check, and the same wait would come before each change to a file.
@@ -110,7 +112,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 
 | File | Role |
 | - | - |
-| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
+| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; the files of `lib/` the mutation check covers; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |

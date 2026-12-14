@@ -1032,6 +1032,7 @@ jobs:
         uses: ./.github/actions/from-leg
         with:
           name: runtime-android
+          job: Check (x86_64 Linux)
           path: ${{ runner.temp }}/runtimes/android
 
       - name: Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (${{ matrix.platform }})
@@ -1238,7 +1239,14 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux) ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 ;; esac
+            case "$platform" in
+              x64-mingw-ucrt) leg="x64 Windows" ;;
+              aarch64-mingw-ucrt) leg="ARM64 Windows" ;;
+              arm64-darwin | ios) leg="arm64 macOS" ;;
+              aarch64-linux) leg="aarch64 Linux" ;;
+              *) continue ;;
+            esac
+            ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 "Check ($leg)"
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''

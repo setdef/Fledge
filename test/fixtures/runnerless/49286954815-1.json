@@ -1,0 +1,2390 @@
+{
+  "source": "GitHub's REST API for run 49286954815, attempt 1, recorded 2026-12-14",
+  "attempt": 1,
+  "run": {
+    "id": 49286954815,
+    "name": "CI",
+    "workflow_id": 396724957,
+    "head_branch": "trunk",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "run_attempt": 1,
+    "path": ".github/workflows/ci.yml",
+    "head_sha": "0777eaf7b7f6c438fcb39e410c3790c651d067f3",
+    "head_commit": {
+      "message": "fix(ci): read the copies of an XCFramework's index in an iOS runtime as the index is read\n\nXcode writes AvailableLibraries in no fixed order, and the iOS runtime keeps\na copy of each extension's index in FledgeRuby.xcframework/fledge.xcframeworks/,\nwhich two builds of one input write in two orders: the leg ran the phone apps\non the opt-in runtime for 48 files that don't differ.\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+    }
+  },
+  "jobs": [
+    {
+      "id": 151649293110,
+      "name": "Plan each leg",
+      "status": "completed",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runner_name": "GitHub Actions 1000100891",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Read the Ruby pin",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Run ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Tell whether this run proves nothing its parent's run did not",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 6,
+          "name": "Plan which checks this run calls for on each leg",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 151649457493,
+      "name": "Check (x64 Windows)",
+      "status": "completed",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runner_name": "GitHub Actions 1000100894",
+      "labels": [
+        "windows-latest"
+      ],
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Check out the commit (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Take this leg's plan (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Read the Ruby pin (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 5,
+          "name": "Install Ruby (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 6,
+          "name": "Install mise (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Install the tools mise.toml pins (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 8,
+          "name": "Take the environment of the tools mise installed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 9,
+          "name": "Give Windows' Ruby the rest of setup-ruby's environment (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 10,
+          "name": "Select the pinned Xcode (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 11,
+          "name": "Read the pinned images (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Place Bundler outside the checkout (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Restore the installed bundle, or save it after the leg (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 14,
+          "name": "Restore the installed bundle, or save it after the leg (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 15,
+          "name": "Install the bundle (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 16,
+          "name": "Restore the pinned downloads (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 17,
+          "name": "Unpack LLVM's tools for reading compiled files (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 18,
+          "name": "Run the gate, the lints and unit tests (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 19,
+          "name": "Build the x64-mingw-ucrt runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 20,
+          "name": "Give the run the x64-mingw-ucrt runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 21,
+          "name": "Compare the x64-mingw-ucrt default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 22,
+          "name": "Check the license audit, release assets, and SBOM of x86_64-linux",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 23,
+          "name": "Install windowed_app's MSIX packages with Windows' installer, run them, and remove them (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 24,
+          "name": "Record that windowed_app's MSIX packages installed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 25,
+          "name": "Run ruby/spec in the built app (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 26,
+          "name": "Install mksquashfs, gio, and GObject introspection (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 27,
+          "name": "Make a code signing identity (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 28,
+          "name": "Make a code signing certificate (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 29,
+          "name": "Install XcodeGen (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 30,
+          "name": "Check that System32 holds opengl32.dll and glu32.dll as ARM64 or ARM64X files (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 31,
+          "name": "Run the tests (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 32,
+          "name": "Check parity with ruby main.rb and bundle exec (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 33,
+          "name": "Check parity with ruby main.rb and bundle exec on the opt-in runtime (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 34,
+          "name": "Record that the tests passed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 35,
+          "name": "Build the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 36,
+          "name": "Give the run the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 37,
+          "name": "Compare the ios default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 38,
+          "name": "Gather the iOS and Mac runtimes (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 39,
+          "name": "Run the iOS integration tests (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 40,
+          "name": "Record that the iOS integration tests passed (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 41,
+          "name": "Read the Rust that mise.toml pins (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 42,
+          "name": "Install Rust's x86_64-pc-windows-gnu toolchain for rust_lengths (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 43,
+          "name": "Build the apps whose files changed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 44,
+          "name": "Build system_library, and refuse it without its list (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 45,
+          "name": "Run System Library without libpng, then install its .deb with apt in Debian and Ubuntu (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 46,
+          "name": "Record that System Library installed with apt (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 47,
+          "name": "Build windowed_app with three icon sizes, and with none (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 48,
+          "name": "Build real_gems through a credentialed mirror (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 49,
+          "name": "Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 50,
+          "name": "Record that windowed_app's .deb installed with apt (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 51,
+          "name": "Replace libcrypt in hello, and run it with each replacement (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 52,
+          "name": "Record that the license checks passed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 53,
+          "name": "Choose the phone apps whose files changed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 54,
+          "name": "Key the Gradle dependencies (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 55,
+          "name": "Restore the Gradle dependencies (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 56,
+          "name": "Fetch the Gradle dependencies and check each against its SHA-256 (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 57,
+          "name": "Save the Gradle dependencies (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 58,
+          "name": "Point Gradle at the dependencies (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 59,
+          "name": "Build the android runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 60,
+          "name": "Give the run the android runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 61,
+          "name": "Compare the android default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 62,
+          "name": "Check the license audit, release assets, and SBOM of android",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 63,
+          "name": "Take the android runtime from the x86_64 Linux leg (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 64,
+          "name": "Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 65,
+          "name": "Record that test/fixtures/mobile_app's Android project passed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 66,
+          "name": "Restore SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 67,
+          "name": "Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 68,
+          "name": "Build the phone apps on the iOS opt-in runtime, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 69,
+          "name": "Save SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 70,
+          "name": "Run ruby/spec in the app in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 71,
+          "name": "Ready the Android checks (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 72,
+          "name": "Check that every Gradle wrapper is one Gradle released (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 73,
+          "name": "Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 74,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 75,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 76,
+          "name": "Record that the Android integration tests passed (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 77,
+          "name": "Run ruby/spec in the built app (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 78,
+          "name": "Wait for the other legs' runtimes among ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 79,
+          "name": "Take every runtime of this run for the license checks of ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 80,
+          "name": "Check the license audit, release assets, and SBOM of the other legs' runtimes among ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 81,
+          "name": "Record that the license checks passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 82,
+          "name": "Upload what the failed checks left to read (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 83,
+          "name": "Upload the ruby/spec reports (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 84,
+          "name": "Key the downloads by the files they hold (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 85,
+          "name": "Save the pinned downloads (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 166,
+          "name": "Post Give the run the x64-mingw-ucrt runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 167,
+          "name": "Post Restore the installed bundle, or save it after the leg (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 168,
+          "name": "Post Take the environment of the tools mise installed (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 169,
+          "name": "Post Install mise (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 170,
+          "name": "Post Check out the commit (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 171,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 151649457557,
+      "name": "Check (ARM64 Windows)",
+      "status": "completed",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runner_name": "GitHub Actions 1000100896",
+      "labels": [
+        "windows-11-arm"
+      ],
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Check out the commit (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Take this leg's plan (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Read the Ruby pin (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 5,
+          "name": "Install Ruby (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 6,
+          "name": "Install mise (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Install the tools mise.toml pins (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 8,
+          "name": "Take the environment of the tools mise installed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 9,
+          "name": "Give Windows' Ruby the rest of setup-ruby's environment (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 10,
+          "name": "Select the pinned Xcode (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 11,
+          "name": "Read the pinned images (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Place Bundler outside the checkout (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Restore the installed bundle, or save it after the leg (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 14,
+          "name": "Restore the installed bundle, or save it after the leg (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 15,
+          "name": "Install the bundle (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 16,
+          "name": "Restore the pinned downloads (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 17,
+          "name": "Unpack LLVM's tools for reading compiled files (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 18,
+          "name": "Run the gate, the lints and unit tests (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 19,
+          "name": "Build the aarch64-mingw-ucrt runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 20,
+          "name": "Give the run the aarch64-mingw-ucrt runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 21,
+          "name": "Compare the aarch64-mingw-ucrt default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 22,
+          "name": "Check the license audit, release assets, and SBOM of x86_64-linux",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 23,
+          "name": "Install windowed_app's MSIX packages with Windows' installer, run them, and remove them (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 24,
+          "name": "Record that windowed_app's MSIX packages installed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 25,
+          "name": "Run ruby/spec in the built app (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 26,
+          "name": "Install mksquashfs, gio, and GObject introspection (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 27,
+          "name": "Make a code signing identity (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 28,
+          "name": "Make a code signing certificate (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 29,
+          "name": "Install XcodeGen (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 30,
+          "name": "Check that System32 holds opengl32.dll and glu32.dll as ARM64 or ARM64X files (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 31,
+          "name": "Run the tests (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 32,
+          "name": "Check parity with ruby main.rb and bundle exec (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 33,
+          "name": "Check parity with ruby main.rb and bundle exec on the opt-in runtime (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 34,
+          "name": "Record that the tests passed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 35,
+          "name": "Build the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 36,
+          "name": "Give the run the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 37,
+          "name": "Compare the ios default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 38,
+          "name": "Gather the iOS and Mac runtimes (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 39,
+          "name": "Run the iOS integration tests (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 40,
+          "name": "Record that the iOS integration tests passed (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 41,
+          "name": "Read the Rust that mise.toml pins (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 42,
+          "name": "Install Rust's x86_64-pc-windows-gnu toolchain for rust_lengths (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 43,
+          "name": "Build the apps whose files changed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 44,
+          "name": "Build system_library, and refuse it without its list (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 45,
+          "name": "Run System Library without libpng, then install its .deb with apt in Debian and Ubuntu (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 46,
+          "name": "Record that System Library installed with apt (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 47,
+          "name": "Build windowed_app with three icon sizes, and with none (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 48,
+          "name": "Build real_gems through a credentialed mirror (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 49,
+          "name": "Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 50,
+          "name": "Record that windowed_app's .deb installed with apt (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 51,
+          "name": "Replace libcrypt in hello, and run it with each replacement (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 52,
+          "name": "Record that the license checks passed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 53,
+          "name": "Choose the phone apps whose files changed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 54,
+          "name": "Key the Gradle dependencies (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 55,
+          "name": "Restore the Gradle dependencies (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 56,
+          "name": "Fetch the Gradle dependencies and check each against its SHA-256 (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 57,
+          "name": "Save the Gradle dependencies (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 58,
+          "name": "Point Gradle at the dependencies (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 59,
+          "name": "Build the android runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 60,
+          "name": "Give the run the android runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 61,
+          "name": "Compare the android default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 62,
+          "name": "Check the license audit, release assets, and SBOM of android",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 63,
+          "name": "Take the android runtime from the x86_64 Linux leg (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 64,
+          "name": "Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 65,
+          "name": "Record that test/fixtures/mobile_app's Android project passed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 66,
+          "name": "Restore SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 67,
+          "name": "Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 68,
+          "name": "Build the phone apps on the iOS opt-in runtime, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 69,
+          "name": "Save SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 70,
+          "name": "Run ruby/spec in the app in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 71,
+          "name": "Ready the Android checks (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 72,
+          "name": "Check that every Gradle wrapper is one Gradle released (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 73,
+          "name": "Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 74,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 75,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 76,
+          "name": "Record that the Android integration tests passed (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 77,
+          "name": "Run ruby/spec in the built app (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 78,
+          "name": "Wait for the other legs' runtimes among ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 79,
+          "name": "Take every runtime of this run for the license checks of ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 80,
+          "name": "Check the license audit, release assets, and SBOM of the other legs' runtimes among ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 81,
+          "name": "Record that the license checks passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 82,
+          "name": "Upload what the failed checks left to read (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 83,
+          "name": "Upload the ruby/spec reports (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 84,
+          "name": "Key the downloads by the files they hold (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 85,
+          "name": "Save the pinned downloads (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 166,
+          "name": "Post Give the run the aarch64-mingw-ucrt runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 167,
+          "name": "Post Restore the installed bundle, or save it after the leg (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 168,
+          "name": "Post Take the environment of the tools mise installed (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 169,
+          "name": "Post Install mise (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 170,
+          "name": "Post Check out the commit (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 171,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 151649457667,
+      "name": "Check (x86_64 Linux)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "run_attempt": 1,
+      "runner_name": "GitHub Actions 1000100895",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Check out the commit (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Take this leg's plan (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Read the Ruby pin (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Install Ruby (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Install mise (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Install the tools mise.toml pins (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 8,
+          "name": "Take the environment of the tools mise installed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 9,
+          "name": "Give Windows' Ruby the rest of setup-ruby's environment (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 10,
+          "name": "Select the pinned Xcode (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 11,
+          "name": "Read the pinned images (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Place Bundler outside the checkout (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Restore the installed bundle, or save it after the leg (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Restore the installed bundle, or save it after the leg (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 15,
+          "name": "Install the bundle (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 16,
+          "name": "Restore the pinned downloads (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 17,
+          "name": "Unpack LLVM's tools for reading compiled files (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 18,
+          "name": "Run the gate, the lints and unit tests (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 19,
+          "name": "Build the x86_64-linux runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 20,
+          "name": "Give the run the x86_64-linux runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 21,
+          "name": "Compare the x86_64-linux default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 22,
+          "name": "Check the license audit, release assets, and SBOM of x86_64-linux",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 23,
+          "name": "Install windowed_app's MSIX packages with Windows' installer, run them, and remove them (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 24,
+          "name": "Record that windowed_app's MSIX packages installed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 25,
+          "name": "Run ruby/spec in the built app (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 26,
+          "name": "Install mksquashfs, gio, and GObject introspection (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 27,
+          "name": "Make a code signing identity (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 28,
+          "name": "Make a code signing certificate (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 29,
+          "name": "Install XcodeGen (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 30,
+          "name": "Check that System32 holds opengl32.dll and glu32.dll as ARM64 or ARM64X files (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 31,
+          "name": "Run the tests (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 32,
+          "name": "Check parity with ruby main.rb and bundle exec (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 33,
+          "name": "Check parity with ruby main.rb and bundle exec on the opt-in runtime (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 34,
+          "name": "Record that the tests passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 35,
+          "name": "Build the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 36,
+          "name": "Give the run the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 37,
+          "name": "Compare the ios default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 38,
+          "name": "Gather the iOS and Mac runtimes (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 39,
+          "name": "Run the iOS integration tests (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 40,
+          "name": "Record that the iOS integration tests passed (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 41,
+          "name": "Read the Rust that mise.toml pins (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 42,
+          "name": "Install Rust's x86_64-pc-windows-gnu toolchain for rust_lengths (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 43,
+          "name": "Build the apps whose files changed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 44,
+          "name": "Build system_library, and refuse it without its list (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 45,
+          "name": "Run System Library without libpng, then install its .deb with apt in Debian and Ubuntu (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 46,
+          "name": "Record that System Library installed with apt (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 47,
+          "name": "Build windowed_app with three icon sizes, and with none (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 48,
+          "name": "Build real_gems through a credentialed mirror (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 49,
+          "name": "Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 50,
+          "name": "Record that windowed_app's .deb installed with apt (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 51,
+          "name": "Replace libcrypt in hello, and run it with each replacement (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 52,
+          "name": "Record that the license checks passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 53,
+          "name": "Choose the phone apps whose files changed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 54,
+          "name": "Key the Gradle dependencies (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 55,
+          "name": "Restore the Gradle dependencies (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 56,
+          "name": "Fetch the Gradle dependencies and check each against its SHA-256 (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 57,
+          "name": "Save the Gradle dependencies (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 58,
+          "name": "Point Gradle at the dependencies (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 59,
+          "name": "Build the android runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 60,
+          "name": "Give the run the android runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 61,
+          "name": "Compare the android default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 62,
+          "name": "Check the license audit, release assets, and SBOM of android",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 63,
+          "name": "Take the android runtime from the x86_64 Linux leg (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 64,
+          "name": "Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 65,
+          "name": "Record that test/fixtures/mobile_app's Android project passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 66,
+          "name": "Restore SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 67,
+          "name": "Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 68,
+          "name": "Build the phone apps on the iOS opt-in runtime, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 69,
+          "name": "Save SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 70,
+          "name": "Run ruby/spec in the app in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 71,
+          "name": "Ready the Android checks (android)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 72,
+          "name": "Check that every Gradle wrapper is one Gradle released (android)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 73,
+          "name": "Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 74,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 75,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 76,
+          "name": "Record that the Android integration tests passed (android)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 77,
+          "name": "Run ruby/spec in the built app (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 78,
+          "name": "Wait for the other legs' runtimes among x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux android arm64-darwin ios aarch64-linux",
+          "status": "completed",
+          "conclusion": "cancelled"
+        },
+        {
+          "number": 79,
+          "name": "Take every runtime of this run for the license checks of x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux android arm64-darwin ios aarch64-linux",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 80,
+          "name": "Check the license audit, release assets, and SBOM of the other legs' runtimes among x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux android arm64-darwin ios aarch64-linux",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 81,
+          "name": "Record that the license checks passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 82,
+          "name": "Upload what the failed checks left to read (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 83,
+          "name": "Upload the ruby/spec reports (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 84,
+          "name": "Key the downloads by the files they hold (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 85,
+          "name": "Save the pinned downloads (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 165,
+          "name": "Post Give the run the android runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 166,
+          "name": "Post Give the run the x86_64-linux runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 167,
+          "name": "Post Restore the installed bundle, or save it after the leg (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 168,
+          "name": "Post Take the environment of the tools mise installed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 169,
+          "name": "Post Install mise (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 170,
+          "name": "Post Check out the commit (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 171,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 151649457834,
+      "name": "Check (aarch64 Linux)",
+      "status": "completed",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "runner_name": "GitHub Actions 1000100897",
+      "labels": [
+        "ubuntu-24.04-arm"
+      ],
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Check out the commit (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Take this leg's plan (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Read the Ruby pin (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Install Ruby (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Install mise (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Install the tools mise.toml pins (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 8,
+          "name": "Take the environment of the tools mise installed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 9,
+          "name": "Give Windows' Ruby the rest of setup-ruby's environment (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 10,
+          "name": "Select the pinned Xcode (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 11,
+          "name": "Read the pinned images (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Place Bundler outside the checkout (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Restore the installed bundle, or save it after the leg (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Restore the installed bundle, or save it after the leg (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 15,
+          "name": "Install the bundle (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 16,
+          "name": "Restore the pinned downloads (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 17,
+          "name": "Unpack LLVM's tools for reading compiled files (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 18,
+          "name": "Run the gate, the lints and unit tests (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 19,
+          "name": "Build the aarch64-linux runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 20,
+          "name": "Give the run the aarch64-linux runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 21,
+          "name": "Compare the aarch64-linux default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 22,
+          "name": "Check the license audit, release assets, and SBOM of x86_64-linux",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 23,
+          "name": "Install windowed_app's MSIX packages with Windows' installer, run them, and remove them (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 24,
+          "name": "Record that windowed_app's MSIX packages installed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 25,
+          "name": "Run ruby/spec in the built app (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 26,
+          "name": "Install mksquashfs, gio, and GObject introspection (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 27,
+          "name": "Make a code signing identity (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 28,
+          "name": "Make a code signing certificate (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 29,
+          "name": "Install XcodeGen (arm64-darwin)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 30,
+          "name": "Check that System32 holds opengl32.dll and glu32.dll as ARM64 or ARM64X files (aarch64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 31,
+          "name": "Run the tests (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 32,
+          "name": "Check parity with ruby main.rb and bundle exec (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 33,
+          "name": "Check parity with ruby main.rb and bundle exec on the opt-in runtime (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 34,
+          "name": "Record that the tests passed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 35,
+          "name": "Build the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 36,
+          "name": "Give the run the ios runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 37,
+          "name": "Compare the ios default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 38,
+          "name": "Gather the iOS and Mac runtimes (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 39,
+          "name": "Run the iOS integration tests (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 40,
+          "name": "Record that the iOS integration tests passed (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 41,
+          "name": "Read the Rust that mise.toml pins (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 42,
+          "name": "Install Rust's x86_64-pc-windows-gnu toolchain for rust_lengths (x64-mingw-ucrt)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 43,
+          "name": "Build the apps whose files changed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 44,
+          "name": "Build system_library, and refuse it without its list (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 45,
+          "name": "Run System Library without libpng, then install its .deb with apt in Debian and Ubuntu (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 46,
+          "name": "Record that System Library installed with apt (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 47,
+          "name": "Build windowed_app with three icon sizes, and with none (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 48,
+          "name": "Build real_gems through a credentialed mirror (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 49,
+          "name": "Install windowed_app's .deb with apt in Debian and Ubuntu, run it, and remove it (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 50,
+          "name": "Record that windowed_app's .deb installed with apt (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 51,
+          "name": "Replace libcrypt in hello, and run it with each replacement (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 52,
+          "name": "Record that the license checks passed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 53,
+          "name": "Choose the phone apps whose files changed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 54,
+          "name": "Key the Gradle dependencies (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 55,
+          "name": "Restore the Gradle dependencies (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 56,
+          "name": "Fetch the Gradle dependencies and check each against its SHA-256 (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 57,
+          "name": "Save the Gradle dependencies (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 58,
+          "name": "Point Gradle at the dependencies (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 59,
+          "name": "Build the android runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 60,
+          "name": "Give the run the android runtime",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 61,
+          "name": "Compare the android default and opt-in runtimes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 62,
+          "name": "Check the license audit, release assets, and SBOM of android",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 63,
+          "name": "Take the android runtime from the x86_64 Linux leg (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 64,
+          "name": "Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 65,
+          "name": "Record that test/fixtures/mobile_app's Android project passed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 66,
+          "name": "Restore SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 67,
+          "name": "Build the phone apps whose files changed with fledge ios project, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 68,
+          "name": "Build the phone apps on the iOS opt-in runtime, and run them in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 69,
+          "name": "Save SDL3 for iOS (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 70,
+          "name": "Run ruby/spec in the app in the iOS Simulator (ios)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 71,
+          "name": "Ready the Android checks (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 72,
+          "name": "Check that every Gradle wrapper is one Gradle released (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 73,
+          "name": "Build ruby/spec's app and the phone apps whose files changed with fledge android project and Gradle, and run the Android integration tests that need no device (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 74,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 4 KB pages (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 75,
+          "name": "Run ruby/spec, the phone apps, and the device's integration tests on the emulator with 16 KB pages (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 76,
+          "name": "Record that the Android integration tests passed (android)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 77,
+          "name": "Run ruby/spec in the built app (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 78,
+          "name": "Wait for the other legs' runtimes among ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 79,
+          "name": "Take every runtime of this run for the license checks of ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 80,
+          "name": "Check the license audit, release assets, and SBOM of the other legs' runtimes among ",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 81,
+          "name": "Record that the license checks passed (x86_64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 82,
+          "name": "Upload what the failed checks left to read (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 83,
+          "name": "Upload the ruby/spec reports (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 84,
+          "name": "Key the downloads by the files they hold (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 85,
+          "name": "Save the pinned downloads (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 166,
+          "name": "Post Give the run the aarch64-linux runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 167,
+          "name": "Post Restore the installed bundle, or save it after the leg (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 168,
+          "name": "Post Take the environment of the tools mise installed (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 169,
+          "name": "Post Install mise (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 170,
+          "name": "Post Check out the commit (aarch64-linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 171,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 151649457855,
+      "name": "Check (arm64 macOS)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "run_attempt": 1,
+      "runner_name": "",
+      "labels": [
+        "macos-26"
+      ],
+      "steps": []
+    },
+    {
+      "id": 151685451084,
+      "name": "version",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_attempt": 1,
+      "runner_name": null,
+      "labels": [],
+      "steps": []
+    },
+    {
+      "id": 151685452590,
+      "name": "The release's files",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "run_attempt": 1,
+      "runner_name": null,
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "steps": []
+    },
+    {
+      "id": 151685456218,
+      "name": "release",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_attempt": 1,
+      "runner_name": null,
+      "labels": [],
+      "steps": []
+    }
+  ],
+  "annotations": {
+    "151649457667": [
+      {
+        "annotation_level": "failure",
+        "message": "The run was canceled by @Kerrick-AI."
+      },
+      {
+        "annotation_level": "failure",
+        "message": "The operation was canceled."
+      }
+    ],
+    "151649457855": [
+      {
+        "annotation_level": "failure",
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+      },
+      {
+        "annotation_level": "notice",
+        "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      }
+    ]
+  }
+}

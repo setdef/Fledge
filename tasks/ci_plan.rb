@@ -60,9 +60,10 @@ require_relative "unreleased_entries"
 # version commit, if any. It fails when it can't tell which commit to
 # compare with, rather than plan less.
 #
-#   ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]
+#   ruby tasks/ci_plan.rb wait ARTIFACT SECONDS JOB
 #
-# waits until this run lists ARTIFACT, which another leg uploads.
+# waits until this run lists ARTIFACT, which the job named JOB, of another
+# leg, uploads; it fails at once when JOB has ended without it.
 class CIPlan
   # The checks each leg may do, by the leg's name in ci.yml's matrix. The
   # x86_64 Linux leg audits every platform's runtime, so it asks whether
@@ -339,13 +340,18 @@ if $PROGRAM_NAME == __FILE__
   github = GitHubAPI.new(repository: ENV.fetch("GITHUB_REPOSITORY"), token: ENV["GH_TOKEN"] || ENV.fetch("GITHUB_TOKEN"),
     api: ENV.fetch("GITHUB_API_URL", "https://api.github.com"))
   passed = PassedSteps.new(github:, run: ENV.fetch("GITHUB_RUN_ID"))
-  if ARGV.first == "wait"
-    passed.wait(ARGV.fetch(1), limit: Integer(ARGV.fetch(2, "3600")))
-    puts "#{ARGV.fetch(1)} is in this run"
+  if ARGV.first == "wait" && ARGV.size == 4
+    _, artifact, seconds, job = ARGV
+    begin
+      passed.wait(artifact, job:, limit: Integer(seconds))
+    rescue RuntimeError, GitHubAPI::Error => e
+      abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
+    end
+    puts "#{artifact} is in this run"
     exit
   end
 
-  abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT [SECONDS]" unless ARGV == ["plan"]
+  abort "usage: ruby tasks/ci_plan.rb plan, or ruby tasks/ci_plan.rb wait ARTIFACT SECONDS JOB" unless ARGV == ["plan"]
 
   begin
     bases = PlanBase.new(git:, github:, event: ENV["GITHUB_EVENT_NAME"], tag: ENV["GITHUB_REF_TYPE"] == "tag")

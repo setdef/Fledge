@@ -589,12 +589,6 @@ reviewed:
     why: Names the OFL that covers rdoc's fonts, and the Perl terms of a test fixture rdoc's gem leaves out.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/test-unit-*/{PSFL,doc/text/news.md}"]
     why: The PSF license's own text, and a changelog entry; test-unit is Ruby OR BSD-2-Clause OR PSF-2.0.
-  - files: ["{prefix}lib/ruby/gems/{abi}/cache/nkf-*.gem!nkf.gemspec"]
-    why: >-
-      nkf's own gemspec adds EPL-2.0 and LGPL-2.1 to its licenses only when
-      it builds JRuby's java-platform gem, from ext/java, which runtimes
-      prune (RuntimeBuilder::Pruning.prune_jruby); the gem CRuby installs is Ruby OR
-      BSD-2-Clause.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/rdoc-*/{LICENSE.rdoc,lib/rdoc/rd.rb}"]
     why: Ruby's old license, which offers the GPL-2.0 or Ruby's own conditions; Ruby's apply.
   - files: ["{prefix}lib/ruby/gems/{abi}/gems/rdoc-*/rdoc.gemspec", "{prefix}lib/ruby/gems/{abi}/specifications/rdoc-*.gemspec"]

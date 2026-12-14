@@ -40,7 +40,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Identity < Data.define(:name, :kind, :identifier, :version, :publisher, :copyright, :icon, :description, :long_description, :homepage, :file_associations, :github_owner)
+  class Identity < Data.define(:name, :kind, :identifier, :version, :build, :publisher, :copyright, :icon, :description, :long_description, :homepage, :file_associations, :github_owner)
     ##
     # :attr_reader: name
     # The app's name, as people see it.
@@ -57,6 +57,12 @@ module Fledge
     ##
     # :attr_reader: version
     # The app's version, such as <tt>"1.2.3"</tt>.
+
+    ##
+    # :attr_reader: build
+    # The app's build number, such as <tt>"1.2.417"</tt>, which a store
+    # or an updater compares to tell one build of a version from the
+    # next, or +nil+ for the one each system makes from #version.
 
     ##
     # :attr_reader: publisher
@@ -81,8 +87,9 @@ module Fledge
     # gemspec's homepage names, or +nil+ when the homepage is not a GitHub
     # repository or there is no gemspec. It shapes #suggestion.
 
-    # An Identity with +github_owner+ +nil+ unless it is given.
-    def initialize(github_owner: nil, **fields)
+    # An Identity with +build+ and +github_owner+ +nil+ unless they are
+    # given.
+    def initialize(build: nil, github_owner: nil, **fields)
       super
     end
 
@@ -111,6 +118,7 @@ module Fledge
       identity = new(
         name:, kind:, identifier: config.identifier,
         version: config.version || gemspec&.version&.to_s || DEFAULT_VERSION,
+        build: config.macos&.build,
         publisher: config.publisher || (authors.empty? ? nil : authors.join(", ")),
         copyright: config.copyright,
         icon: config.icon && Icon.new(base: File.expand_path(config.icon.to_s, root), name: config.icon.to_s),

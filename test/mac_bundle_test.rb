@@ -14,8 +14,16 @@ class MacBundleTest < Minitest::Test
       copyright: nil, icon: nil, description: nil, long_description: nil, homepage: nil, file_associations:)
   end
 
-  def info(file_associations)
-    Fledge::MacBundle.new(identity(file_associations), folder: "dist").info
+  def info(file_associations, build: nil)
+    Fledge::MacBundle.new(identity(file_associations).with(build:), folder: "dist").info
+  end
+
+  # CFBundleShortVersionString is what a person sees, the version's
+  # numbers; CFBundleVersion is the build number the App Store and updaters
+  # compare, the identity's, or else the same numbers.
+  def test_the_build_number_is_the_identitys_or_else_the_versions
+    assert_equal %w[1.2.417 1.2.3], info([], build: "1.2.417").values_at("CFBundleVersion", "CFBundleShortVersionString")
+    assert_equal %w[1.2.3 1.2.3], info([]).values_at("CFBundleVersion", "CFBundleShortVersionString")
   end
 
   # Each entry is a document type ranked Alternate: offered, and never

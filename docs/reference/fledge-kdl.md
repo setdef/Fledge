@@ -113,14 +113,15 @@ installers dmg nsis appimage deb
 | - | - | - | - |
 | `dmg` | macOS | `NAME-PLATFORM.dmg` | a disk image of the app's bundle beside a link to Applications |
 | `nsis` | Windows | `NAME-PLATFORM-setup.exe` | a setup program that installs for the person who runs it, with no administrator, in `%LOCALAPPDATA%\Programs\NAME`, with a Start menu shortcut and an uninstaller |
-| `appimage` | Linux | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
+| `appimage` | Linux, in a project that [opts in](#accept-additional-license-obligations) | `NAME-PLATFORM.AppImage` | one executable file that holds the app and mounts it with FUSE to start it, for the computers the platform's archive runs on (see [AppImage and FUSE](#appimage-and-fuse)) |
 | `deb` | Linux with glibc, x86-64 or ARM64 | `NAME-PLATFORM.deb` | a Debian package, from which `dpkg` installs the app under `/usr/lib/` and the identifier in lower case, such as `/usr/lib/com.example.coolapp`, with its desktop entry and icons |
 | `msix` | Windows | `NAME-PLATFORM.msix` | an MSIX package, for the Microsoft Store or App Installer |
 
-- **Default:** `dmg nsis appimage`.
+- **Default:** `dmg nsis`, and `appimage` in a project that opts in with [`accept-additional-license-obligations`](#accept-additional-license-obligations).
 - **None:** write `installers` with no values.
 - Each build makes only the installers for its system, so one `installers` line serves every platform.
 - A console app gets no installers; fledge refuses `installers` with values for one.
+- A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A Mac or Windows build ignores `appimage`.
 - `msix` needs `windows` to give the package's publisher (see [windows](#windows)), and needs the Windows SDK's `makeappx`.
 
 ### AppImage and FUSE
@@ -354,10 +355,12 @@ These platforms have an opt-in runtime, which contains these components that ask
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
-| Linux with glibc, on x86-64 and ARM64 | libfuse | mounts an AppImage's files | LGPL-2.1-only | yes |
+| Linux with glibc, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
 | Windows, on x64 and ARM64 | NSIS | builds and runs an app's setup program | Zlib, bzip2-1.0.6, and CPL-1.0 | yes |
 
 On Windows, the two runtimes contain the same components, so opting in changes neither what your app can do nor what its licenses ask of you.
+
+On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), since only the opt-in runtime contains AppImage's runtime and the sources that came with it. A default Linux build refuses `installers appimage`, and a windowed app with no `installers` node gets an AppImage among its default installers only when its project opts in.
 
 > [!WARNING]
 > On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux.

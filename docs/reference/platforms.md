@@ -7,8 +7,8 @@ Fledge 0.27.0 builds apps for these platforms. Each platform's app is built on a
 | Platform | System | The app runs on | Archive | Installers |
 | - | - | - | - | - |
 | `arm64-darwin` | macOS on Apple silicon | macOS 26.0 and later | `.tar.gz` | `dmg` |
-| `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `appimage`, `deb` |
-| `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `appimage`, `deb` |
+| `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
+| `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
 | `aarch64-mingw-ucrt` | Windows on ARM64 | Windows 11 and later on ARM64 | `.zip` | `nsis`, `msix` |
 
@@ -51,7 +51,7 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 ### Linux
 
 - `objdump`, from binutils, to read the gems' compiled files.
-- `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage.
+- `mksquashfs` 4.4 or later, from squashfs-tools, for an AppImage, which only a project that [opts in](fledge-kdl.md#accept-additional-license-obligations) gets.
 - `dpkg-deb`, from dpkg, for a `.deb`, and `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries the package depends on.
 - To build an app that runs on old distributions, an old Linux, such as AlmaLinux 8, whose glibc is 2.28.
 

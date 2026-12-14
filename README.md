@@ -15,7 +15,7 @@ Your program runs in the app as it runs under `bundle exec`: the app's Ruby is C
 - **Ship to people who don't use Ruby.** With [`gem install`](https://guides.rubygems.org/command-reference/#gem-install), your users have to install the right Ruby first. With Fledge, they don't.
 - **All of Ruby, not a subset.** With [mruby](https://mruby.org), your program embeds part of Ruby, without your `Gemfile`'s gems. With Fledge, your app runs all of [CRuby](https://www.ruby-lang.org/en/), gems included.
 - **Use any gem.** [Traveling Ruby](https://github.com/trubygems/traveling-ruby) can't compile gems for Windows. You get only the native gems it prebuilt. With Fledge, any gem works on every desktop and phone.
-- **Offer an installer on every desktop.** With [OCRAN](https://github.com/Largo/ocran/), your Mac and Linux users don't get an installer. With Fledge, your app gets a `.dmg` for macOS, an `.exe` or `.msix` for Windows, and an `.AppImage` or `.deb` for Linux.
+- **Offer an installer on every desktop.** With [OCRAN](https://github.com/Largo/ocran/), your Mac and Linux users don't get an installer. With Fledge, your app gets a `.dmg` for macOS, an `.exe` or `.msix` for Windows, and a `.deb` for Linux, or an `.AppImage` too when your project [opts in to the opt-in runtime's licenses](docs/reference/fledge-kdl.md#accept-additional-license-obligations).
 - **Put your icon in their Dock and Start menu.** [Tebako](https://github.com/tamatebako/tebako) gives you a bare executable. With Fledge, your app is a Mac app, a Windows program, and a Linux desktop entry, each with your app's name and icon.
 - **No terminal required.** With Traveling Ruby, your users have to know how to run a script in their terminal. With Fledge, they open your app like any other.
 - **Terminals welcome, too.** Fledge lets you distribute your CLI or TUI via [mise](https://mise.jdx.dev), [Homebrew](https://brew.sh), and [scoop](https://scoop.sh).
@@ -81,7 +81,7 @@ Each platform's app is built on a computer of that platform: `fledge build` buil
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
 | macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon | a `.tar.gz`, and a `.dmg` for a windowed app |
-| Linux, glibc | glibc 2.28 and later, on x86-64 or ARM64 | Linux on the same processor | a `.tar.gz`, and an AppImage or a `.deb` for a windowed app |
+| Linux, glibc | glibc 2.28 and later, on x86-64 or ARM64 | Linux on the same processor | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
 | Windows | Windows 11 and later, on x64 or ARM64 | Windows on the same processor | a `.zip`, and a setup program or an MSIX package for a windowed app |
 | iOS and iPadOS | 15.0 and later | a Mac with Apple silicon, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) | the app you build, sign, and submit from the Xcode project |
 | Android | 8.0 (API 26) and later, on `arm64-v8a` and `x86_64` | a Mac with Apple silicon, x86-64 Linux, or x64 Windows, with the Android SDK | the app you build, sign, and bundle from the Gradle project |
@@ -162,7 +162,7 @@ fledge refuses a node it doesn't know, so a typo fails the build. [The `fledge.k
 
 ### Make a windowed app
 
-An app that opens windows, through a GUI toolkit's gem or a game library's, sets `kind windowed` and an `identifier` in `fledge.kdl`. Its build makes what each desktop expects: a Mac app bundle and disk image, a Windows program with no console and a setup program, and on Linux a desktop entry and an AppImage. [Make a windowed app](docs/how-to/windowed-app.md) walks through it.
+An app that opens windows, through a GUI toolkit's gem or a game library's, sets `kind windowed` and an `identifier` in `fledge.kdl`. Its build makes what each desktop expects: a Mac app bundle and disk image, a Windows program with no console and a setup program, and on Linux a desktop entry, with an AppImage when the project opts in. [Make a windowed app](docs/how-to/windowed-app.md) walks through it.
 
 ### Sign the app
 

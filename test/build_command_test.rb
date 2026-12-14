@@ -41,10 +41,10 @@ class BuildCommandTest < Minitest::Test
   end
 
   # A copy of +platform+'s fake runtime under its opt-in runtime's name,
-  # holding a bill of materials of +licenses+.
-  def opt_in_runtime(platform, licenses)
+  # holding a bill of materials of +licenses+, and +extra+.
+  def opt_in_runtime(platform, licenses, extra = [])
     Dir.mktmpdir do |dir|
-      written = FakeRuntime.write(dir, platform, extra: [FakeRuntime.sbom(licenses)])
+      written = FakeRuntime.write(dir, platform, extra: [FakeRuntime.sbom(licenses), *extra])
       FileUtils.cp(written, File.join(@runtimes, Fledge::Runtimes.file_name(platform, opt_in: true)))
     end
   end
@@ -390,15 +390,35 @@ class BuildCommandTest < Minitest::Test
   def test_a_windowed_apps_installer_follows_its_archive
     skip "an AppImage is built on Linux, with mksquashfs" unless RUBY_PLATFORM.include?("linux") && system("mksquashfs", "-version", out: File::NULL)
     linux = Fledge::Platform.find("x86_64-linux")
-    FakeRuntime.write(@runtimes, linux, extra: [Fledge::Entry.file("tools/appimage-runtime", "\x7FELF", mode: 0o755)])
-    File.write(File.join(@app, "fledge.kdl"), "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\n")
+    opt_in_runtime(linux, { "libfuse, which mounts" => "LGPL-2.1-only" }, [Fledge::Entry.file("tools/appimage-runtime", "\x7FELF", mode: 0o755)])
+    File.write(File.join(@app, "fledge.kdl"),
+      "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\naccept-additional-license-obligations #true\n")
 
     out, err, status = build("hello")
 
-    assert_equal [0, ""], [status, err]
+    assert_equal [0, "Building on x86_64-linux's opt-in runtime, with libfuse (LGPL-2.1-only), whose licenses and sources are in the app's notices folder\n"],
+      [status, err]
     assert_equal "dist/Hello Window-x86_64-linux.tar.gz\ndist/Hello Window-x86_64-linux.AppImage\n", out
     image = File.join(@dir, "dist/Hello Window-x86_64-linux.AppImage")
     assert_equal "#{Digest::SHA256.file(image).hexdigest}  Hello Window-x86_64-linux.AppImage\n", File.binread("#{image}.sha256")
+  end
+
+  # An AppImage begins with AppImage's runtime, which only an opt-in runtime
+  # holds, so a Linux build that lists it without opting in fails before it
+  # looks for a runtime or writes anything, and says which line opts in.
+  def test_a_linux_build_that_lists_appimage_without_opting_in_fails_and_writes_nothing
+    File.write(File.join(@app, "fledge.kdl"), "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\ninstallers appimage\n")
+
+    out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => File.join(@dir, "no-runtimes") })
+
+    assert_equal [1, ""], [status, out]
+    assert_equal [
+      "fledge build: #{File.join(File.realpath(@app), 'fledge.kdl')}: installers has appimage, which only a build on the opt-in runtime writes, " \
+        "since AppImage's runtime links libfuse, which is under the LGPL-2.1.",
+      "fledge build: To build on the opt-in runtime, write accept-additional-license-obligations #true at the top level of fledge.kdl. " \
+        "Otherwise, take appimage out of installers.",
+], err.lines(chomp: true)
+    refute_path_exists File.join(@dir, "dist")
   end
 
   def test_the_callers_arguments_are_left_unchanged

@@ -13,12 +13,51 @@ class InstallersTest < Minitest::Test
     Fledge::App.at(root)
   end
 
-  # Tauri builds every installer a platform has unless told otherwise.
+  # Tauri builds every installer a platform has unless told otherwise,
+  # and an AppImage only a build on an opt-in runtime has the tools for.
   def test_a_windowed_app_gets_every_installer_its_platform_has
     Dir.mktmpdir do |dir|
       windowed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\n")
 
-      assert_equal [["dmg"], ["appimage"], ["nsis"]], [MACOS, LINUX, WINDOWS].map { |platform| Fledge::Installers.formats(windowed, platform) }
+      assert_equal [["dmg"], [], ["nsis"]], [MACOS, LINUX, WINDOWS].map { |platform| Fledge::Installers.formats(windowed, platform) }
+    end
+  end
+
+  def test_a_windowed_app_that_opts_in_gets_an_appimage_too
+    Dir.mktmpdir do |dir|
+      opted = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\naccept-additional-license-obligations #true\n")
+
+      assert_equal [["dmg"], ["appimage"], ["nsis"]], [MACOS, LINUX, WINDOWS].map { |platform| Fledge::Installers.formats(opted, platform) }
+    end
+  end
+
+  def test_a_project_that_lists_appimage_without_opting_in_is_refused_before_anything_is_built
+    Dir.mktmpdir do |dir|
+      listed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers dmg appimage\n")
+
+      error = assert_raises(Fledge::Error) { Fledge::Installers.check(listed, LINUX) }
+
+      assert_equal "#{File.join(listed.root, 'fledge.kdl')}: installers has appimage, which only a build on the opt-in runtime writes, " \
+        "since AppImage's runtime links libfuse, which is under the LGPL-2.1.\n" \
+        "To build on the opt-in runtime, write accept-additional-license-obligations #true at the top level of fledge.kdl. " \
+        "Otherwise, take appimage out of installers.", error.message
+    end
+  end
+
+  # An AppImage is a Linux installer, so a Mac's or Windows' build of the
+  # same list has nothing to refuse, and a project that opts in has the
+  # tools.
+  def test_nothing_is_refused_where_the_appimage_is_not_written_or_the_project_opted_in
+    Dir.mktmpdir do |dir|
+      listed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers dmg nsis appimage\n")
+      [MACOS, WINDOWS].each { |platform| assert_nil Fledge::Installers.check(listed, platform) }
+    end
+    Dir.mktmpdir do |dir|
+      opted = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\ninstallers appimage\naccept-additional-license-obligations #true\n")
+      assert_nil Fledge::Installers.check(opted, LINUX)
+    end
+    Dir.mktmpdir do |dir|
+      assert_nil Fledge::Installers.check(app(dir, "kind windowed\nidentifier \"com.example.Hello\"\n"), LINUX)
     end
   end
 

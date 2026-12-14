@@ -12,12 +12,14 @@ module AssemblyHelpers
   WINDOWS = Fledge::Platform.find("x64-mingw-ucrt")
 
   # A windowed app with an icon, whose name has a space, and, unless
-  # +installers+ says otherwise, no installers.
+  # +installers+ says otherwise, no installers. With +opt_in+, its project
+  # opts in to the opt-in runtimes.
   module WindowedApp
-    def self.write(dir, installers: "")
+    def self.write(dir, installers: "", opt_in: false)
       root = FakeApp.write(dir, "window")
       File.write(File.join(root, "fledge.kdl"),
-        "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\nicon art\n#{"installers #{installers}\n" if installers}")
+        "name \"Hello Window\"\nkind windowed\nidentifier \"com.example.HelloWindow\"\nicon art\n#{"installers #{installers}\n" if installers}" \
+          "#{"accept-additional-license-obligations #true\n" if opt_in}")
       FakeRuntime.icons(root, "art")
       root
     end

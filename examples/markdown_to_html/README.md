@@ -29,4 +29,4 @@ On each computer you ship to, from a folder with Fledge in its `Gemfile`:
 $ bundle exec fledge build examples/markdown_to_html
 ```
 
-This makes the app and its installers for that computer's system: a `.app` and `.dmg` on macOS, a setup program on Windows, and an AppImage, `.deb`, and `.tar.gz` on Linux.
+This makes the app and its installers for that computer's system: a `.app` and `.dmg` on macOS, a setup program on Windows, and a `.deb` and `.tar.gz` on Linux.

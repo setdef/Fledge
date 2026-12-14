@@ -53,9 +53,11 @@
 #     windowed app gets an installer beside each archive, too: a disk
 #     image for macOS, a setup program for Windows, which makes the
 #     Start menu shortcut Windows needs before it shows the app's
-#     notifications, and an AppImage for Linux, and, when fledge.kdl
-#     asks for them, a .deb for Debian and Ubuntu and an MSIX package
-#     for Windows, which the Microsoft Store takes and signs itself.
+#     notifications, and, when fledge.kdl asks for them, a .deb for
+#     Debian and Ubuntu and an MSIX package for Windows, which the
+#     Microsoft Store takes and signs itself. A project that opts in
+#     with accept-additional-license-obligations #true gets an
+#     AppImage for Linux too.
 #
 #     An app Fledge built already holds a runtime and its gems, each
 #     built for its platform, so a project that needs no other gems
@@ -307,8 +309,11 @@
 #                        installers: which of dmg, nsis, appimage, deb,
 #                          and msix a windowed app gets, such as
 #                          installers dmg, or none with no values
-#                          (default: dmg, nsis, and appimage). An msix
-#                          needs the msix node's publisher=.
+#                          (default: dmg and nsis, and appimage in a
+#                          project that opts in with accept-
+#                          additional-license-obligations #true; a
+#                          Linux build refuses appimage in any other).
+#                          An msix needs the msix node's publisher=.
 #                        program: one program to ship in one folder
 #                          with the others, sharing one runtime,
 #                          project, and set of gems: its file, such as
@@ -551,7 +556,8 @@
 #                        first, for the person to accept. /S installs
 #                        silently, with no page at all.
 #     DIR/NAME-PLATFORM.AppImage
-#                        A windowed app's AppImage for Linux, which runs
+#                        A windowed app's AppImage for Linux, in a
+#                        project that opts in, which runs
 #                        from its own FUSE mount, as every AppImage
 #                        does; on a computer with no FUSE,
 #                        APPIMAGE_EXTRACT_AND_RUN=1 has it extract

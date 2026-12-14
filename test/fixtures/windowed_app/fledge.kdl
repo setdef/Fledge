@@ -36,6 +36,9 @@ homepage "https://github.com/setdef/Fledge"
 license-file "LICENSE.txt"
 icon "icons/icon"
 installers dmg nsis appimage deb msix
+// The AppImage needs the opt-in runtime, so this app opts in, and CI builds
+// it on each platform's opt-in runtime.
+accept-additional-license-obligations #true
 linux {
     deb-changelog "CHANGES.txt"
 }

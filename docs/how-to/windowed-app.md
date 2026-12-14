@@ -1,6 +1,6 @@
 # Make a windowed app
 
-A windowed app opens windows, through a gem that draws them, such as a GUI toolkit's or a game library's, and is started from a desktop rather than a terminal. Fledge gives it what each desktop expects of such an app: a macOS bundle and disk image, a Windows program that opens no console and a setup program, and a Linux desktop entry and AppImage. This guide makes the console app from [the tutorial](../tutorial.md) a windowed one; the program itself is yours to write with the gem you choose.
+A windowed app opens windows, through a gem that draws them, such as a GUI toolkit's or a game library's, and is started from a desktop rather than a terminal. Fledge gives it what each desktop expects of such an app: a macOS bundle and disk image, a Windows program that opens no console and a setup program, and a Linux desktop entry, with an AppImage for a project that opts in. This guide makes the console app from [the tutorial](../tutorial.md) a windowed one; the program itself is yours to write with the gem you choose.
 
 ## Say that it's windowed
 
@@ -67,7 +67,7 @@ What each desktop gets:
 | - | - | - |
 | macOS | `Cool App.app`, a bundle whose `Info.plist` holds the name, identifier, version, copyright, and icon, signed ad hoc unless you [sign it](signing.md) | `Cool App-arm64-darwin.dmg`, a disk image of the bundle beside a link to Applications |
 | Windows | `Cool App.exe`, a Windows GUI program, so no console window opens with it, carrying the icon, version, publisher, copyright, and description as its file properties | `Cool App-x64-mingw-ucrt-setup.exe`, a setup program that installs for the person who runs it, with no administrator, adds a Start menu shortcut, offers a desktop shortcut, and registers an uninstaller in Settings |
-| Linux | the program, with `com.example.CoolApp.desktop` and its icons beside it, in the folder | `Cool App-x86_64-linux.AppImage`, one file that runs the app on a computer with FUSE 3 (see [Run the AppImage without FUSE](#run-the-appimage-without-fuse)) |
+| Linux | the program, with `com.example.CoolApp.desktop` and its icons beside it, in the folder | none, or with [`accept-additional-license-obligations #true`](../reference/fledge-kdl.md#accept-additional-license-obligations), `Cool App-x86_64-linux.AppImage`, one file that runs the app on a computer with FUSE 3 (see [Run the AppImage without FUSE](#run-the-appimage-without-fuse)) |
 
 To run the app from a terminal while you work on it, run its launcher there, and your program's output appears in the terminal. On a Mac the launcher is inside the bundle:
 
@@ -83,7 +83,7 @@ $ "dist/Cool App-arm64-darwin/Cool App.app/Contents/MacOS/Cool App"
 
 ## Run the AppImage without FUSE
 
-An AppImage mounts the app it holds with FUSE, the Linux feature that lets a program serve a file system, so the computer that runs it needs FUSE 3: FUSE in its kernel, and FUSE 3's `fusermount3` program in `/usr/bin` or on `PATH`, which Debian and Ubuntu install with the `fuse3` package. FUSE 2's `fusermount` alone isn't enough. The AppImage carries the FUSE library itself, so the person needs no libfuse package. Where FUSE 3 is missing, the AppImage doesn't start the app, and prints this message:
+A project that opts in gets an AppImage. It mounts the app it holds with FUSE, the Linux feature that lets a program serve a file system, so the computer that runs it needs FUSE 3: FUSE in its kernel, and FUSE 3's `fusermount3` program in `/usr/bin` or on `PATH`, which Debian and Ubuntu install with the `fuse3` package. FUSE 2's `fusermount` alone isn't enough. The AppImage carries the FUSE library itself, so the person needs no libfuse package. Where FUSE 3 is missing, the AppImage doesn't start the app, and prints this message:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -121,7 +121,7 @@ Each start unpacks the whole app again. For people whose computers lack FUSE 3, 
 
 ## Choose the installers
 
-A windowed app gets `dmg`, `nsis`, and `appimage` unless `fledge.kdl` says otherwise. Each build makes only those for its system, so one list serves every platform:
+A windowed app gets `dmg` and `nsis` unless `fledge.kdl` says otherwise, and `appimage` too when its project opts in with `accept-additional-license-obligations #true`. Each build makes only those for its system, so one list serves every platform:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -133,6 +133,7 @@ installers dmg nsis appimage deb
 ```
 <!-- SPDX-SnippetEnd -->
 
+- `appimage` is for a project that opts in: AppImage's runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A Linux build that lists `appimage` without the opt-in refuses it, before it builds anything, and says which line to write. A build for another system ignores it.
 - `deb` adds a Debian package for Debian, Ubuntu, and their relatives, on x86-64 or ARM64 with glibc. It installs the app under `/usr/lib/com.example.coolapp`, with its desktop entry where desktops find it, and depends on the glibc the app needs.
 - `msix` adds an MSIX package, for the Microsoft Store or App Installer. It needs a `windows` node with the package's publisher; see [msix](../reference/fledge-kdl.md#msix).
 - `installers` with no values gives none: only the archive.

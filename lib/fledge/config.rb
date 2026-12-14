@@ -234,9 +234,17 @@ module Fledge
     # The installers a windowed app gets when <tt>fledge.kdl</tt> lists
     # none of its own: every one but +deb+, which needs dpkg-deb, a tool
     # not every Linux computer has, so a developer asks for it,
-    # and +msix+, which needs the Windows SDK's MakeAppx and a publisher
-    # only the developer can name (Config::Windows).
-    DEFAULT_INSTALLERS = %w[dmg nsis appimage].freeze
+    # +msix+, which needs the Windows SDK's MakeAppx and a publisher
+    # only the developer can name (Config::Windows), and +appimage+,
+    # which only a project that opts in gets (OPT_IN_INSTALLERS).
+    DEFAULT_INSTALLERS = %w[dmg nsis].freeze
+
+    # The installers that only a build on an opt-in runtime writes (ADR
+    # 111): an AppImage begins with AppImage's runtime, which links
+    # libfuse, under the LGPL-2.1, so only the opt-in runtime has it. A
+    # project that opts in gets them beside DEFAULT_INSTALLERS; any other
+    # that lists one is refused (Fledge::Installers.check).
+    OPT_IN_INSTALLERS = %w[appimage].freeze
 
     # The kinds of app: one that runs in a terminal,
     # and one that opens its own windows and shows none.

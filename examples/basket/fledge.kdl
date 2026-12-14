@@ -35,9 +35,9 @@ homepage "https://github.com/setdef/Fledge/tree/trunk/examples/basket"
 license-file "LICENSE.txt"
 // The files in icons/, which icons/render.rb draws from icons/icon.svg.
 icon "icons/icon"
-// Every installer a desktop makes: a disk image, a setup program, an
-// AppImage, a .deb, and an MSIX package.
-installers dmg nsis appimage deb msix
+// Every installer a build on a default runtime makes: a disk image, a
+// setup program, a .deb, and an MSIX package.
+installers dmg nsis deb msix
 linux {
     // Its Ruby opens GTK 4 and libadwaita by name (lib/basket/gtk.rb), as
     // no compiled file does, so a .deb asks apt for the packages that

@@ -13,7 +13,7 @@ A program that opens a window is where shipping Ruby hurts most. The person who 
 - **A windowed app.** `kind windowed` makes a `.app` bundle on macOS, a program Windows starts without a console, and a folder with a desktop entry and icons on Linux.
 - **Identity.** `name`, `identifier`, `version`, `publisher`, `copyright`, `description`, `long_description`, and `homepage`, each where its system shows it, and `license_file`, which the Windows setup program shows before it installs.
 - **Icons.** `icon "icons/icon"` names `icons/icon.icns` for macOS, `icons/icon.ico` for Windows, and `icons/icon-16.png` to `icons/icon-512.png` for Linux.
-- **Installers.** `installers: [dmg, nsis, appimage]` asks for a disk image, a setup program, and an AppImage beside each archive.
+- **Installers.** `installers dmg nsis` asks for a disk image and a setup program beside each archive.
 - **A gem that carries a library.** LibUI's builds for each platform carry libui-ng's shared library, and its `Gemfile.lock` locks the four platforms those builds exist for: `arm64-darwin`, `x86_64-linux`, `aarch64-linux`, and `x64-mingw-ucrt`.
 - **Libraries the desktop provides.** On Linux, libui-ng links GTK 3, Pango, Cairo, and GDK, which no gem carries, so `linux: system_libraries` names them as the distribution's ([Ship gems with C extensions](../../docs/how-to/native-gems.md#linux-libraries-from-the-distribution)).
 - **Microsoft's Visual C++ runtime.** On Windows, LibUI's DLL needs it, and `windows: visual_c_runtime: local` has the app carry the building computer's copies ([Ship gems with C extensions](../../docs/how-to/native-gems.md#windows-microsofts-visual-c-runtime)). You may distribute those copies only if you hold the rights to them.
@@ -81,7 +81,7 @@ The same command builds each system's app on a computer of that system:
 | --- | --- | --- |
 | macOS, Apple silicon | `Focus Timer-arm64-darwin.tar.gz` and `Focus Timer-arm64-darwin.dmg` | nothing but the Mac's own tools |
 | Windows, x64 | `Focus Timer-x64-mingw-ucrt.zip`, holding `Focus Timer.exe`, and `Focus Timer-x64-mingw-ucrt-setup.exe`, which shows `LICENSE.txt` and installs without an administrator | Microsoft's Visual C++ runtime on the building computer, which the app carries |
-| Linux, x86-64 or ARM64, with glibc | `Focus Timer-x86_64-linux.tar.gz`, with a desktop entry and icons, and `Focus Timer-x86_64-linux.AppImage` (or `aarch64-linux`) | squashfs-tools 4.4 or newer, for the AppImage; the people who run the app need a desktop with GTK 3 |
+| Linux, x86-64 or ARM64, with glibc | `Focus Timer-x86_64-linux.tar.gz` (or `aarch64-linux`), with a desktop entry and icons | the people who run the app need a desktop with GTK 3 |
 
 Those four platforms are the ones LibUI has a build for, so Focus Timer builds on no other, such as Windows on ARM64.
 

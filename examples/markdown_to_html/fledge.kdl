@@ -22,7 +22,7 @@ long-description """
     """
 homepage "https://github.com/setdef/Fledge"
 license-file "LICENSE.txt"
-installers dmg nsis appimage deb
+installers dmg nsis deb
 program "markdown_to_html.rb" kind=windowed identifier="com.setdef.fledge.MarkdownToHtml" icon="icons/icon"
 program "bin/md2html" kind=console
 

@@ -55,9 +55,10 @@ module Fledge
     SUFFIX = { "dmg" => ".dmg", "nsis" => "-setup.exe", "appimage" => ".AppImage", "deb" => ".deb", "msix" => ".msix" }.freeze
 
     # The installers +app+ gets for +platform+: those its
-    # <tt>fledge.kdl</tt> lists, or Config::DEFAULT_INSTALLERS, for a
-    # windowed app, that are for the platform's operating system: a Mac
-    # gets no setup program from the same list.
+    # <tt>fledge.kdl</tt> lists, or Config::DEFAULT_INSTALLERS, with
+    # Config::OPT_IN_INSTALLERS when the build is on an opt-in runtime,
+    # for a windowed app, that are for the platform's operating system: a
+    # Mac gets no setup program from the same list.
     #
     # === Example
     #
@@ -73,9 +74,45 @@ module Fledge
     def self.formats(app, platform)
       return [] unless app.identity.windowed?
 
-      (app.config.installers || Config::DEFAULT_INSTALLERS).select do |format|
+      (app.config.installers || defaults(app.config, platform)).select do |format|
         OS.fetch(format) == platform.os
       end
+    end
+
+    # Raises Fledge::Error unless +app+'s build for +platform+ can write
+    # every installer its <tt>fledge.kdl</tt> lists for the platform:
+    # one of Config::OPT_IN_INSTALLERS needs the opt-in runtime, so the
+    # error says which line opts in. It is for a build to ask before it
+    # writes anything.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   # fledge.kdl: installers appimage
+    #   Fledge::Installers.check(app, Fledge::Platform.find("x86_64-linux")) # raises Fledge::Error
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.check(app, platform)
+      return if app.config.opt_in_runtime?(platform)
+
+      needing = formats(app, platform) & Config::OPT_IN_INSTALLERS
+      return if needing.empty?
+
+      raise Error, "#{File.join(app.root, Config::FILE)}: installers has #{needing.join(', ')}, which only a build on the opt-in runtime writes, " \
+        "since AppImage's runtime links libfuse, which is under the LGPL-2.1.\n" \
+        "To build on the opt-in runtime, write #{Config::AdditionalLicenseObligations::EXAMPLE} at the top level of fledge.kdl. " \
+        "Otherwise, take #{needing.join(', ')} out of installers."
+    end
+
+    # The installers a windowed app gets for +platform+ when its
+    # <tt>fledge.kdl</tt> lists none.
+    private_class_method def self.defaults(config, platform)
+      config.opt_in_runtime?(platform) ? Config::DEFAULT_INSTALLERS + Config::OPT_IN_INSTALLERS : Config::DEFAULT_INSTALLERS
     end
 
     # The file name of the +format+ installer of the archive whose base

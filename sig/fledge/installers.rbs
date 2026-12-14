@@ -5,6 +5,10 @@ module Fledge
 
     def self.formats: (App app, Platform platform) -> Array[String]
 
+    def self.check: (App app, Platform platform) -> void
+
+    private def self.defaults: (Config config, Platform platform) -> Array[String]
+
     def self.file_name: (String format, String base) -> String
 
     def self.write_all: (App app, Platform platform, folder: String, tools: String?, ?signing: Signing::signer?, ?glibc: String?) -> Array[String]

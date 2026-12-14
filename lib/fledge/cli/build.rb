@@ -10,6 +10,7 @@ require_relative "../checksum"
 require_relative "../error"
 require_relative "../gem_fetcher"
 require_relative "../git_checkout"
+require_relative "../installers"
 require_relative "../long_path"
 require_relative "../mobile_extensions"
 require_relative "../mobile_platform"
@@ -128,6 +129,7 @@ module Fledge
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
+        Installers.check(app, host) unless phone
         signing = phone ? nil : signing(options, host)
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)]).ask
         if from then build_from(from.adopt(app), project, from, host, options.out, signing)

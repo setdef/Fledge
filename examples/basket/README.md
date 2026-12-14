@@ -53,7 +53,7 @@ $ bundle exec fledge android project ~/Fledge/examples/basket
 ```
 <!-- SPDX-SnippetEnd -->
 
-`fledge build` with a path alone builds the desktop app for the system you run it on, and writes it to `dist`. [`fledge.kdl`](fledge.kdl) asks for every installer a desktop makes: a disk image on a Mac, a setup program and an `.msix` package on Windows, an AppImage and a `.deb` on Linux. The tools each needs are in the README's [Compatibility](../../README.md#compatibility). The `.deb` depends on `libgtk-4-1` and `libadwaita-1-0`, so `apt` installs them. A Basket that starts on Linux without them says which library is missing and exits with status 72.
+`fledge build` with a path alone builds the desktop app for the system you run it on, and writes it to `dist`. [`fledge.kdl`](fledge.kdl) asks for every installer a build on a default runtime makes: a disk image on a Mac, a setup program and an `.msix` package on Windows, and a `.deb` on Linux. The tools each needs are in the README's [Compatibility](../../README.md#compatibility). The `.deb` depends on `libgtk-4-1` and `libadwaita-1-0`, so `apt` installs them. A Basket that starts on Linux without them says which library is missing and exits with status 72.
 
 The other two write a project for a phone: an Xcode project from `fledge ios project` on a Mac, and a Gradle project from `fledge android project`. [Build for iPhone and Android](../../docs/how-to/phones.md) says how to build, sign, and run them.
 

@@ -404,7 +404,7 @@ class AssemblyTest < Minitest::Test
     appimage!
     Dir.mktmpdir do |dir|
       runtime = FakeRuntime.write(dir, LINUX, extra: [APPIMAGE_RUNTIME])
-      app = Fledge::App.at(WindowedApp.write(dir, installers: nil))
+      app = Fledge::App.at(WindowedApp.write(dir, installers: nil, opt_in: true))
       assembly = Fledge::Assembly.new(app:, platform: LINUX, runtime:, out: File.join(dir, "dist"))
       archive = assembly.call
 
@@ -419,7 +419,7 @@ class AssemblyTest < Minitest::Test
   def test_a_build_without_the_runtimes_tools_fails_and_leaves_nothing
     unix!
     Dir.mktmpdir do |dir|
-      error = assert_raises(Fledge::Error) { assemble(dir, WindowedApp.write(dir, installers: nil)) }
+      error = assert_raises(Fledge::Error) { assemble(dir, WindowedApp.write(dir, installers: nil, opt_in: true)) }
 
       assert_includes error.message, "the runtime has no tools/appimage-runtime"
       assert_empty left_in(dir)

@@ -166,6 +166,7 @@ class BuiltAppTest < Minitest::Test
   # (.github/scripts/deliver-console.ps1). Each script runs the probe's
   # main.rb with this Ruby too, and expects the same of it.
   def test_a_terminal_or_console_ends_the_built_app_as_it_ends_ruby
+    need_runtime(opt_in: true) if @platform.windows?
     Dir.mktmpdir do |dir|
       console = build_printed(dir, CONSOLE).first
       runs = @platform.windows? ? windows_console_runs(dir, console) : terminal_runs(console)
@@ -1584,6 +1585,7 @@ class BuiltAppTest < Minitest::Test
     identity = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s
     skip "Linux apps are not signed" if @platform.os == "linux"
     skip "FLEDGE_TEST_SIGN_IDENTITY names no identity to sign with (\"-\" signs ad hoc on a Mac)" if identity.empty?
+    need_runtime(opt_in: true)
 
     Dir.mktmpdir do |dir|
       hello = signed_build(dir, HELLO, identity)
@@ -1652,6 +1654,7 @@ class BuiltAppTest < Minitest::Test
     skip "notarization is Apple's" unless @platform.os == "darwin"
     identity = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s
     skip "FLEDGE_TEST_SIGN_IDENTITY names no certificate's identity, which --notarize needs (CI makes one)" if ["", "-"].include?(identity)
+    need_runtime(opt_in: true)
 
     StandInNotary.with do |calls, submitted|
       Dir.mktmpdir do |dir|
@@ -1696,6 +1699,7 @@ class BuiltAppTest < Minitest::Test
     profile = ENV["FLEDGE_TEST_NOTARY_PROFILE"].to_s
     skip "FLEDGE_TEST_NOTARY_PROFILE names no notarytool profile; a person with an Apple account runs this with theirs" if profile.empty?
     skip "notarization is Apple's" unless @platform.os == "darwin"
+    need_runtime(opt_in: true)
 
     Dir.mktmpdir do |dir|
       archive, image = notarized_build(dir, WINDOWED_APP, ENV.fetch("FLEDGE_TEST_SIGN_IDENTITY"), profile:)

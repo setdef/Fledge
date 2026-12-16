@@ -178,6 +178,14 @@ class LicensingPageTest < Minitest::Test
     refute_includes choice, "holds more code"
   end
 
+  # Markdown joins two lines with no blank line between them into one
+  # paragraph, which would run the two answers of a choice together.
+  def test_each_choice_keeps_its_two_answers_in_paragraphs_of_their_own
+    choices = section(page.text, "What each choice of `accept-additional-license-obligations` adds")
+
+    assert_equal 3, choices.scan(/^\*\*What it puts in an app:\*\*.*\n\n\*\*Who answers for it:\*\*/).size
+  end
+
   # The folder comes from the map, so a map that moves Outfit's source
   # moves the page's answer with it, and the page names no folder of its own.
   def test_the_page_takes_the_folder_of_outfits_source_from_the_map

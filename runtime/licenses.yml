@@ -117,7 +117,10 @@ signatures:
 # reads them here. Outfit's notices (notices/outfit/NOTICES.txt in the
 # runtime) say what each ruby contains. source is the folder of Outfit's
 # ruby that holds the library's source; the runtime keeps it in
-# notices/outfit/ (LicenseAudit::OutfitRuby.app_path).
+# notices/outfit/ (LicenseAudit::OutfitRuby.app_path). file is the file of
+# Outfit's ruby that holds it, which the audit looks for in the runtime;
+# held_in lists every file of the app that holds it, when Fledge's own
+# programs hold it too.
 outfit_lgpl:
   x86_64-linux:
     default: []
@@ -139,6 +142,7 @@ outfit_lgpl:
       - name: glibc's start code
         license: LGPL-2.1-or-later
         file: bin/ruby
+        held_in: [launcher, bin/ruby]
         source: notices/sources/glibc/
   # musl's crypt(3) serves String#crypt, so neither ruby holds libxcrypt.
   x86_64-linux-musl:

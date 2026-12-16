@@ -132,9 +132,19 @@ class LicensingPageTest < Minitest::Test
       refute rows.any? { |row| row.first(3) == [title, "default", "libfuse"] }, "#{name}'s default runtime has no AppImage runtime, so no libfuse"
       refute rows.any? { |row| row.first(3) == [title, "default", "libxcrypt"] }, "#{name}'s default runtime contains no libxcrypt"
     end
-    assert_equal [[LicensingPage::TITLES.fetch("aarch64-linux"), "opt-in", "glibc's start code", "`LGPL-2.1-or-later`", "`bin/ruby`", "`notices/outfit/sources/glibc/`"]],
+    assert_equal [[LicensingPage::TITLES.fetch("aarch64-linux"), "opt-in", "glibc's start code", "`LGPL-2.1-or-later`", "`launcher` and `bin/ruby`", "`notices/outfit/sources/glibc/`"]],
       rows.select { |row| row[2] == "glibc's start code" }
     assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)"], rows.drop(1).map(&:first).uniq
+  end
+
+  # The map says in which files of the app glibc's start code is (the
+  # component's embedded files), and in which of them the page says it is.
+  def test_the_page_says_glibcs_start_code_is_in_each_file_the_map_compiles_it_into
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    compiled = LicenseAudit.entries(map, "aarch64-linux").find { |entry| entry.fetch("id") == "glibc-start" }.fetch("embedded").flat_map { |embedded| embedded.fetch("files") }
+    held = lgpl_table(page.text).find { |row| row[2] == "glibc's start code" }[4]
+
+    assert_equal compiled.map { |file| "`#{file}`" }.join(" and "), held
   end
 
   def test_the_lgpl_section_no_longer_puts_every_libraries_source_in_one_folder
@@ -146,7 +156,7 @@ class LicensingPageTest < Minitest::Test
 
   def test_a_platforms_section_says_which_runtime_contains_which_library
     text = page.text
-    more = { "x86_64-linux" => " and libxcrypt (`lib/libcrypt.so.2`)", "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`bin/ruby`)" }
+    more = { "x86_64-linux" => " and libxcrypt (`lib/libcrypt.so.2`)", "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`launcher` and `bin/ruby`)" }
     more.each do |name, opt_in|
       section = section(text, LicensingPage::TITLES.fetch(name))
 
@@ -199,6 +209,30 @@ class LicensingPageTest < Minitest::Test
       "`lib/libcrypt.so.2`",
       "`notices/outfit/elsewhere/libxcrypt/`",
 ]
+  end
+
+  # Outfit's ruby is in a phone's runtime as in a desktop's, with its notices
+  # and SBOM in notices/outfit/ (OutfitArchive), so no sentence of the page
+  # limits Outfit's to the desktops.
+  def test_the_page_says_outfits_ruby_and_notices_are_in_every_platforms_runtime
+    text = page.text
+
+    assert_includes text, "The ruby is Outfit's on every platform, and Outfit's own `notices/outfit/NOTICES.txt`"
+    assert_includes text, "except every runtime's `notices/outfit/`, which Outfit writes"
+    refute_includes text, "on a desktop `notices/outfit/"
+    refute_includes text, "On a desktop, the ruby"
+  end
+
+  # The release publishes NSIS's source beside each runtime of each Windows
+  # platform (RuntimeBuilder.release_assets), as the source bundle's name
+  # says, which the LGPL's libraries' bundles share.
+  def test_the_page_names_every_bundle_that_holds_nsiss_source_and_says_nsis_is_not_lgpl
+    installers = section(page.text, "On every platform")[/\*\*A windowed app's installers\*\*.*$/].to_s
+    bundles = %w[x64-mingw-ucrt aarch64-mingw-ucrt].product(["", "-optin"]).map { |platform, optin| "`fledge-runtime-VERSION-#{platform}#{optin}-lgpl-sources.tar.gz`" }
+
+    bundles.each { |bundle| assert_includes installers, bundle }
+    assert_equal bundles.size, installers.scan(/`fledge-runtime-VERSION-[\w-]+-lgpl-sources\.tar\.gz`/).size
+    assert_includes installers, "NSIS is under `Zlib AND bzip2-1.0.6 AND CPL-1.0`, not the LGPL"
   end
 
   # Outfit's notices list the components of Outfit's ruby, so a

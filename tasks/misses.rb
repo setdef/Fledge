@@ -139,9 +139,16 @@ module Misses
     end
 
     # The files to verify in full, sorted.
-    def files
+    def files = prioritized.sort
+
+    # The same files, the surest to have changed first, for a check that
+    # has time for only some: those the change touches, those whose entry
+    # it changes, those whose unrun code differs from the record, then
+    # those that only a changed test file reaches; each tier sorted.
+    def prioritized
       tests = @changed.select { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
-      ((@changed.grep(%r{\Alib/.*\.rb\z}) | @head.changed_since(@base) | @base.reached_by(tests) | escaped) & @present).sort
+      tiers = [@changed.grep(%r{\Alib/.*\.rb\z}), @head.changed_since(@base), escaped, @base.reached_by(tests)]
+      tiers.flat_map(&:sort).uniq & @present
     end
 
     # The files of lib/ the record lists that are no longer there.
@@ -222,6 +229,43 @@ module Misses
     end
   end
 
+  # The time the check of a push in CI has (ci.yml's x86_64 Linux leg),
+  # and what verifying a file is guessed to take on that leg's runner.
+  # Twenty minutes of the step keep the leg within the time the slowest
+  # leg took in each of trunk's 25 green runs before 2026-12-16, which
+  # finished 26 to 66 minutes after it; the step starts this budget after
+  # it has fetched git's history. The guess is from ubuntu-24.04 on
+  # 2026-12-16, with pym 0.1.6: the tests' first run over all of lib/
+  # took 55 seconds, shared_mime_info.rb (106 lines) 46 in all,
+  # runtimes.rb (416) 118, and linkage.rb (555, with 59 changes in code
+  # that runs as it loads) 826. A file's time follows those changes more
+  # than its lines, so the guess takes the heaviest file's rate, which
+  # skips a file that would have fitted rather than start one the
+  # deadline stops.
+  class Budget
+    # Seconds for the whole check, the green rabbit test included.
+    SECONDS = 1140
+    # Seconds a verification of one file takes before its changes run:
+    # setting up the bundle, and the tests' first run.
+    FILE = 45
+    # Seconds the changes of one line of lib/ take, at linkage.rb's rate.
+    LINE = 1.5
+
+    # When the time ends, on the clock the budget reads, which is +clock+.
+    attr_reader :deadline, :clock
+
+    # +clock+ answers the time in seconds; the budget ends +seconds+ after
+    # now.
+    def initialize(seconds: SECONDS, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+      @clock = clock
+      @deadline = clock.call + seconds
+    end
+
+    # Whether verifying the file at +path+ under +root+ fits the time left,
+    # by the guess.
+    def fits?(path, root) = @clock.call + FILE + (LINE * File.foreach(File.join(root, path)).count) <= @deadline
+  end
+
   # The check of the commits since a base (+check+, a FastCheck), and of
   # the working tree, in the repository at +root+, with pym (+tool+, a
   # Pym::Tool). Its logs go to tmp/misses.
@@ -267,6 +311,26 @@ module Misses
       Judgment.new(measured:, base:, head:, misses:, gone:)
     end
 
+    # The Judgment of +files+, each verified in full in its turn while
+    # +budget+ (a Budget) has time for it, and the files it had no time
+    # for: a file whose guessed time is past what is left, and one whose
+    # verification ran past the budget and was stopped.
+    def judge_within(files, budget)
+      measured = {}
+      misses = {}
+      skipped = files.select do |file|
+        next true unless budget.fits?(file, @root)
+
+        entries, found = measure([file], deadline: budget.deadline, clock: budget.clock)
+        measured.merge!(entries)
+        misses.merge!(found)
+        false
+      rescue Pym::Late
+        true
+      end
+      [Judgment.new(measured:, base:, head:, misses:, gone: selection.gone), skipped]
+    end
+
     # Writes the record with what +judgment+ measured of each file that
     # got no worse, and without the files gone from lib/. Answers whether
     # that changed the file.
@@ -278,10 +342,10 @@ module Misses
       true
     end
 
-    private def measure(files)
+    private def measure(files, deadline: nil, clock: nil)
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full")).run
+      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full")).run(**{ deadline:, clock: }.compact)
       json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
       [Measurement.new(log:, files:, json:).entries, log.misses.group_by(&:path)]
     end
@@ -308,7 +372,8 @@ if $PROGRAM_NAME == __FILE__
   require_relative "fast_check"
 
   # CI's steps. check judges the commits since BASE as rake misses does,
-  # and writes nothing (ci.yml's x86_64 Linux leg); schedule writes to
+  # within Misses::Budget, the surest files first, names each file it had
+  # no time for, and writes nothing (ci.yml's x86_64 Linux leg); schedule writes to
   # GITHUB_OUTPUT every file of lib/ in groups of at most LINES lines
   # (shards, a JSON array of lines of paths), and verify verifies FILES in
   # full and holds them to the record at BASE (misses.yml).
@@ -317,6 +382,7 @@ if $PROGRAM_NAME == __FILE__
     abort "usage: ruby tasks/misses.rb check BASE, ruby tasks/misses.rb schedule LINES, or ruby tasks/misses.rb verify BASE FILE..."
   end
 
+  budget = Misses::Budget.new
   root = Dir.pwd
   error = ENV["GITHUB_ACTIONS"] ? "::error::" : ""
   begin
@@ -331,9 +397,13 @@ if $PROGRAM_NAME == __FILE__
     failures = if command == "verify"
       check.judge(files, gone: []).failures
     elsif check.measured?
-      selected = check.selection.files
-      puts "Verifying #{selected.size} file(s) of lib/ in full#{selected.empty? ? '' : ": #{selected.join(' ')}"}"
-      check.judge(selected).failures
+      selected = check.selection.prioritized
+      puts "Verifying in full, while the step has time, #{selected.size} file(s) of lib/: #{selected.join(' ')}"
+      judgment, skipped = check.judge_within(selected, budget)
+      unverified = skipped.map { |file| "#{file} wasn't verified on this push, for want of the step's time; misses.yml verifies it each day" }
+      unverified.each { |line| puts "#{ENV['GITHUB_ACTIONS'] ? '::notice::' : ''}#{line}" }
+      File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), unverified.map { |line| "- #{line}\n" }.join, mode: "a") if ENV["GITHUB_STEP_SUMMARY"] && !unverified.empty?
+      judgment.failures
     else
       puts "Nothing the commits since #{base} change can change what pym measures of lib/"
       []

@@ -118,6 +118,32 @@ class MissesTest < Minitest::Test
     assert_equal %w[lib/b.rb lib/c.rb], files
   end
 
+  # A check with time for only some files verifies the surest first: those
+  # the change touches, then those whose entry it changes, then those whose
+  # unrun code moved, then those a changed test file reaches.
+  def test_the_files_come_surest_first_for_a_check_short_of_time
+    base = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]), "lib/b.rb" => entry(B), "lib/c.rb" => entry(C))
+    head = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]), "lib/b.rb" => entry, "lib/c.rb" => entry(C))
+    present = %w[lib/a.rb lib/b.rb lib/c.rb lib/d.rb]
+
+    chosen = selection(changed: %w[test/a_test.rb lib/d.rb], base:, head:, present:, uncontrolled: { "lib/c.rb" => [] })
+
+    assert_equal %w[lib/d.rb lib/b.rb lib/c.rb lib/a.rb], chosen.prioritized
+    assert_equal %w[lib/a.rb lib/b.rb lib/c.rb lib/d.rb], chosen.files
+  end
+
+  # The guess: 45 seconds to set up, and a second and a half for each line.
+  def test_a_file_fits_the_budget_by_its_lines
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "short.rb"), "x\n" * 36)
+      File.write(File.join(dir, "long.rb"), "x\n" * 37)
+      budget = Misses::Budget.new(seconds: 100, clock: -> { 0 })
+
+      assert budget.fits?("short.rb", dir)
+      refute budget.fits?("long.rb", dir)
+    end
+  end
+
   def test_a_file_gone_from_lib_is_not_verified_and_is_gone
     base = record("lib/gone.rb" => entry(A))
 
@@ -226,6 +252,27 @@ class MissesTest < Minitest::Test
       assert check.write(judgment)
       assert_equal entry(tests: %w[test/a_test.rb]), Misses::Record.parse(File.read(File.join(dir, Misses::PATH)))["lib/a.rb"]
       refute check.write(judgment)
+    end
+  end
+
+  # A file whose guessed time is past what is left is skipped, and a
+  # shorter one after it still verified; the step never fails for time.
+  def test_a_check_short_of_time_skips_what_doesnt_fit_and_verifies_the_rest
+    Dir.mktmpdir do |dir|
+      git(dir, "init", "-q")
+      FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "test")])
+      File.write(File.join(dir, "lib", "long.rb"), "x\n" * 200)
+      File.write(File.join(dir, "lib", "short.rb"), "x\n")
+      File.write(File.join(dir, Misses::PATH), record({}).dump)
+      git(dir, "add", "-A")
+      git(dir, "commit", "-q", "-m", "base")
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: FakePym.new("", "", JSON.generate("files" => {})))
+
+      judgment, skipped = check.judge_within(%w[lib/long.rb lib/short.rb], Misses::Budget.new(seconds: 100, clock: -> { 0 }))
+
+      assert_equal %w[lib/long.rb], skipped
+      assert_equal({ "lib/short.rb" => entry }, judgment.kept)
+      assert_empty judgment.failures
     end
   end
 

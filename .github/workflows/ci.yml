@@ -1242,10 +1242,14 @@ jobs:
       # before this leg waits for theirs. The base's record and what
       # changed since it come from git, so the step first fetches the
       # history the checkout left out. A push that changes nothing pym
-      # reads runs no pym.
+      # reads runs no pym. pym has a fixed budget here (Misses::Budget),
+      # which keeps this leg within the time the slowest leg takes: it
+      # verifies the surest files first, and the step's summary names each
+      # file it had no time for, which misses.yml verifies each day. The
+      # step never fails for want of time; its limit only stops a hang.
       - name: Check what lib's tests miss in the files the commits can have made worse (x86_64-linux)
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
-        timeout-minutes: 60
+        timeout-minutes: 30
         env:
           BASE: ${{ needs.plan.outputs.base }}
         run: |

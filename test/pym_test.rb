@@ -119,6 +119,25 @@ class PymTest < Minitest::Test
     end
   end
 
+  # A pym still running at its deadline is stopped, with everything it
+  # started, and the check goes on without its result.
+  def test_a_verification_past_its_deadline_is_stopped
+    Dir.mktmpdir do |dir|
+      sleeper = Struct.new(:x) do
+        def command(*) = [RbConfig.ruby, "-e", "sleep 60"]
+        def environment = {}
+      end
+      times = [0, 10].each
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      error = assert_raises(Pym::Late) do
+        Pym::Verification.new(tool: sleeper.new, root: dir, files: %w[lib/a.rb], log: File.join(dir, "full.txt")).run(deadline: 5, clock: -> { times.next })
+      end
+      assert_includes error.message, "lib/a.rb"
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
+    end
+  end
+
   def test_a_verification_pym_cant_finish_fails
     Dir.mktmpdir do |dir|
       error = assert_raises(Pym::Error) do

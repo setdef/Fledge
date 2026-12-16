@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "rbconfig"
 require "rubygems/package"
+require_relative "process_tree"
 
 # pym, the command of setdef/PokaYokeMutation, which finds each change to
 # a file of lib/ that no unit test runs, or that every unit test passes
@@ -15,6 +16,10 @@ module Pym
   # Raised when this computer has no gem of pym's to run, or pym can't
   # finish a verification.
   class Error < StandardError; end
+
+  # Raised when a verification runs past the time it was given, and was
+  # stopped.
+  class Late < Error; end
 
   # The unit tests pym runs: every test file but the integration tier's
   # (tasks/test_tiers.rb) and the fixtures', which test the fixtures' apps.
@@ -94,17 +99,37 @@ module Pym
       ]
     end
 
+    # How many seconds pym has to end after TERM, before KILL: it takes up
+    # to 30 to delete its folders when a signal stops it.
+    GRACE = 30
+
     # Runs pym, with standard error on this process's, and answers the
-    # Log it wrote. Raises Error when pym can't finish.
-    def run
+    # Log it wrote. Raises Error when pym can't finish, and Late when
+    # +deadline+ (a time on +clock+) passes first, once pym and everything
+    # it started have ended.
+    def run(deadline: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       FileUtils.mkdir_p(File.dirname(@log))
       status = Bundler.with_original_env do
-        pid = Process.spawn(@tool.environment, *@tool.command(*arguments), chdir: @root, out: @log)
-        Process.wait2(pid).last
+        pid = ProcessTree.spawn(@tool.environment, *@tool.command(*arguments), chdir: @root, out: @log)
+        wait(pid, deadline, clock)
       end
       raise Error, "pym couldn't finish the verification of #{@files.size} file(s) (exit status #{status.exitstatus.inspect}); its messages are above" unless FINISHED.include?(status.exitstatus)
 
       Log.new(File.read(@log, encoding: Encoding::UTF_8))
+    end
+
+    private def wait(pid, deadline, clock)
+      return Process.wait2(pid).last unless deadline
+
+      loop do
+        _, status = Process.wait2(pid, Process::WNOHANG)
+        return status if status
+        break if clock.call >= deadline
+
+        sleep 1
+      end
+      ProcessTree.stop([pid], grace: GRACE)
+      raise Late, "pym ran past its time on #{@files.join(' ')}, and was stopped"
     end
   end
 

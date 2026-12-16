@@ -389,6 +389,18 @@ class BuildFromTest < Minitest::Test
 ], [status, err]
   end
 
+  # A platform with no glibc floor, such as musl Linux, has no glibc for
+  # fledge build to record, so --from reads such an app without one.
+  def test_an_app_for_a_linux_without_a_glibc_floor_is_read_without_a_glibc_record
+    musl = Fledge::Platform.new(name: "x86_64-linux-musl")
+    from = File.join(@dir, "Player-#{musl}")
+    FileUtils.mkdir_p(from)
+    File.write(File.join(from, "Player"), "")
+    File.write(File.join(from, Fledge::Assembly::CONFIG), "# Written by fledge build #{Fledge::VERSION} for #{musl}: what this app's program runs.\n")
+
+    assert_equal from, Fledge::BuiltApp.at(from, platform: musl, runtimes: Fledge::Runtimes.new).path
+  end
+
   # A --from with no APP, or for a phone, is the command line's own
   # mistake: status 2.
   def test_a_from_with_no_value_or_for_a_phone_is_a_usage_error

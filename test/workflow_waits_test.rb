@@ -14,6 +14,7 @@ class WorkflowWaitsTest < Minitest::Test
   CI = YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true)
   CHECK = CI.fetch("jobs").fetch("check")
   LEGS = CHECK.dig("strategy", "matrix", "include")
+  FROM_LEG = YAML.load_file(File.join(ROOT, ".github/actions/from-leg/action.yml"))
 
   # The leg whose job uploads each runtime: the macOS leg builds iOS's,
   # and a leg its own platform's.
@@ -35,6 +36,38 @@ class WorkflowWaitsTest < Minitest::Test
     assert_equal "runtime-android", step.dig("with", "name")
     assert_equal "Check (#{LEGS.find { |leg| leg['leg'] == 'linux-x64' }.fetch('name')})", step.dig("with", "job")
     assert_equal CHECK.fetch("name"), "Check (${{ matrix.name }})"
+  end
+
+  # A download that follows a wait reads the listing the wait read. Without
+  # a token the action asks another service, keyed by the job's runtime
+  # token, which may not find what a run's earlier attempt uploaded; with
+  # one it reads the run's listing of artifacts, and takes the newest of
+  # a name's (read at actions/download-artifact v8.0.2's source).
+  def test_a_download_that_follows_a_wait_reads_the_listing_of_this_run
+    downloads = [CHECK.fetch("steps"), FROM_LEG.dig("runs", "steps")].flat_map { |steps| downloads_after_a_wait(steps) }
+
+    assert_equal 2, downloads.size
+    downloads.each do |download|
+      assert_equal "${{ github.token }}", download.dig("with", "github-token"), "#{download.inspect} lacks the run's token"
+      assert_equal "${{ github.run_id }}", download.dig("with", "run-id"), "#{download.inspect} lacks the current run's id"
+    end
+  end
+
+  # The token needs actions: read for the run's listing and for the
+  # download (GitHub's REST documentation for List workflow run artifacts
+  # and Download an artifact), which the check job takes from the
+  # workflow's permissions.
+  def test_the_job_that_waits_may_read_actions
+    granted = CHECK["permissions"] || CI.fetch("permissions")
+
+    assert_includes %w[read write], granted.fetch("actions")
+  end
+
+  # The download steps that come right after a step that waits.
+  private def downloads_after_a_wait(steps)
+    steps.each_cons(2).filter_map do |wait, download|
+      download if wait["run"].to_s.include?("tasks/ci_plan.rb wait") && download["uses"].to_s.start_with?("actions/download-artifact@")
+    end
   end
 
   # What the step's script, as YAML parsed it, asks of ci_plan.rb for

@@ -37,11 +37,17 @@ runs:
         JOB: ${{ inputs.job }}
       run: ruby tasks/ci_plan.rb wait "$NAME" "$((MINUTES * 60))" "$JOB"
 
+    # With a token, the action reads this run's listing of artifacts, as the
+    # wait did, and takes the newest of a name's, where a run again holds
+    # one from each attempt. Without one it asks another service, which
+    # may not find an earlier attempt's artifact.
     - if: inputs.from == ''
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: ${{ inputs.name }}
         path: ${{ inputs.path }}
+        run-id: ${{ github.run_id }}
+        github-token: ${{ github.token }}
 
     - if: inputs.from != ''
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

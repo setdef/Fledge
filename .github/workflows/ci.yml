@@ -1256,6 +1256,9 @@ jobs:
           pattern: runtime-*
           merge-multiple: true
           path: ${{ runner.temp }}/all-runtimes
+          # The listing the wait read, as in .github/actions/from-leg.
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Check the license audit, release assets, and SBOM of the other legs' runtimes among ${{ steps.plan.outputs.audits }}
         if: matrix.leg == 'linux-x64' && steps.plan.outputs.audits != ''

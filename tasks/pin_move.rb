@@ -53,7 +53,7 @@ class PinMove
   def self.load(root, fetch)
     file = YAML.safe_load_file(File.join(root, UPSTREAMS))
     holds = file["reverted"] || {}
-    entries = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "runtime/sources.yml")))
+    entries = PinWatch.watched(file.fetch("watched"), Pins.load(root))
     new(root, entries.to_h { |name, entry| [name, entry.merge({ "reverted" => holds[name] }.compact)] }, fetch)
   end
 
@@ -274,14 +274,15 @@ class PinMove
     parts << [entry.except("release", "licenses", "also").merge(release.slice("licenses", "also")), named, old, name]
   end
 
-  # Moves each pin of +upstream+ in runtime/sources.yml: its version, and
-  # each file's URL and SHA-256 in the file's own mapping, so that two
-  # files which share a SHA-256 now can each take another. Returns each
-  # old value the move replaced with its new one, for the files beside
-  # runtime/sources.yml that record them, which have no mapping to write
-  # into.
+  # Moves each pin of +upstream+ in the file of Pins::FILES that holds
+  # it: its version, and each file's URL and SHA-256 in the file's own
+  # mapping, so that two files which share a SHA-256 now can each take
+  # another. Returns each old value the move replaced with its new one,
+  # for the files beside the pins that record them, which have no mapping
+  # to write into.
   private def move_sources(upstream, entry, from, to, changed)
-    text = read("runtime/sources.yml")
+    pins = Pins.file_of(@root, upstream.pins.first.split(".").first)
+    text = read(pins)
     sources = YAML.safe_load(text)
     swaps = {}
     upstream.pins.each do |pin|
@@ -300,7 +301,7 @@ class PinMove
       end
     end
     check(text, upstream, to)
-    write("runtime/sources.yml", text, changed)
+    write(pins, text, changed)
     swaps
   end
 

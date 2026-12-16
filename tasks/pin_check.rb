@@ -65,7 +65,7 @@ class PinCheck
     end
   end
 
-  # Each file new to runtime/sources.yml, downloaded and checked.
+  # Each file new to the pins, downloaded and checked.
   private def downloads
     moved.filter_map do |url, sha256|
       @cache.fetch(url, sha256)
@@ -75,13 +75,13 @@ class PinCheck
     end
   end
 
-  # Every URL and SHA-256 that the move put in runtime/sources.yml.
+  # Every URL and SHA-256 that the move put in the pins (Pins::FILES).
   private def moved
     @moved ||= (pinned(sources(@after)) - pinned(sources(@before))).uniq
   end
 
   private def sources(texts)
-    YAML.safe_load(texts.fetch("runtime/sources.yml"))
+    Pins::FILES.filter_map { |path| texts[path] }.map { |text| YAML.safe_load(text) }.reduce({}, :merge)
   end
 
   # What keeps each Linux ruby of Outfit's that the move pins from its
@@ -168,14 +168,14 @@ if $PROGRAM_NAME == __FILE__
   root = File.expand_path("..", __dir__)
   report, name = ARGV
   finding = JSON.parse(File.read(report)).find { |each| each["name"] == name } or abort "#{report} has no #{name}"
-  paths = %w[runtime/sources.yml runtime/licenses.yml]
+  paths = [*Pins::FILES, "runtime/licenses.yml"]
   before = paths.to_h do |path|
     text, status = Open3.capture2("git", "show", "HEAD:#{path}", chdir: root)
     abort "git show HEAD:#{path} failed" unless status.success?
     [path, text]
   end
   file = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml"))
-  entry = PinWatch.watched(file.fetch("watched"), YAML.safe_load_file(File.join(root, "runtime/sources.yml"))).fetch(name)
+  entry = PinWatch.watched(file.fetch("watched"), Pins.load(root)).fetch(name)
   after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
   problems = Dir.mktmpdir("pin-check") do |folder|
     PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(folder)).problems(finding.fetch("newer"))

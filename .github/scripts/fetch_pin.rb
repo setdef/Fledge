@@ -14,11 +14,12 @@
 #
 #   ruby .github/scripts/fetch_pin.rb KEY...
 #
-# KEY... is the path to the pin in sources.yml, such as
-# "ruby platforms x86_64-linux" or "replaceability musl".
+# KEY... is the path to the pin in runtime/sources.yml or
+# .config/ci-pins.yml (tasks/pins.rb), such as "replaceability musl".
 require_relative "../../tasks/runtime_builder"
+require_relative "../../tasks/pins"
 
-pin = RuntimeBuilder.new.sources.dig(*ARGV) or abort "no pin at #{ARGV.join(' ')} in runtime/sources.yml"
+pin = Pins.load(File.expand_path("../..", __dir__)).dig(*ARGV) or abort "no pin at #{ARGV.join(' ')} in #{Pins::FILES.join(' or ')}"
 out = $stdout
 $stdout = $stderr
 begin

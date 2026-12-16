@@ -14,9 +14,10 @@ require "uri"
 require "yaml"
 require "zlib"
 require_relative "decompressor"
+require_relative "pins"
 
-# Finds the pins of runtime/sources.yml that upstream has released a
-# newer version of.
+# Finds the pins of runtime/sources.yml and .config/ci-pins.yml
+# (tasks/pins.rb) that upstream has released a newer version of.
 #
 # Every input a runtime is built from is pinned, so a security fix
 # upstream, in OpenSSL or in Ruby itself, reaches no app until the pin
@@ -489,7 +490,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   # The watch of the checkout at +root+.
   def self.load(root)
-    sources = YAML.safe_load_file(File.join(root, "runtime/sources.yml"))
+    sources = Pins.load(root)
     file = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml"))
     holds = file["reverted"] || {}
     upstreams = watched(file.fetch("watched"), sources).map { |name, entry| Upstream.from(name, entry, holds[name]) }
@@ -638,7 +639,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
 
   private def version_of(upstream, pin)
     value = sources.dig(*pin.split("."))
-    raise Error, "runtime/sources.yml has no #{pin}" if value.nil?
+    raise Error, "#{Pins::FILES.join(' and ')} have no #{pin}" if value.nil?
 
     value = value.fetch(upstream.field) { raise Error, "#{pin} has no #{upstream.field}" } if value.is_a?(Hash)
     return value.to_s unless upstream.current

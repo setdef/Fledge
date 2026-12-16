@@ -1,14 +1,15 @@
 # SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
 # SPDX-License-Identifier: MIT
 
-# Where each pin of runtime/sources.yml is released upstream, so that
-# tasks/pin_watch.rb can find a release newer than the pin with nobody
-# remembering to look. A test fails when a component of runtime/sources.yml
-# is in neither list below, so a new pin is watched, or says why not.
+# Where each pin of runtime/sources.yml and .config/ci-pins.yml
+# (tasks/pins.rb) is released upstream, so that tasks/pin_watch.rb can
+# find a release newer than the pin with nobody remembering to look. A
+# test fails when a component of either file is in neither list below, so
+# a new pin is watched, or says why not.
 #
 # Each watched entry names:
 #
-# pins: the components of runtime/sources.yml it is the upstream of, as
+# pins: the components of those files it is the upstream of, as
 #   dotted paths; every one holds the same version, or the watch fails.
 # field: the key of each pin that holds its version (version by
 #   default), and current, a pattern whose version capture takes it out

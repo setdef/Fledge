@@ -160,6 +160,26 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # A pin of what only CI runs is in a file no runtime's key reads
+  # (tasks/pins.rb), so its move writes that file and leaves
+  # runtime/sources.yml as it was.
+  def test_a_pin_of_ci_moves_in_its_own_file_and_leaves_the_runtimes_pins
+    old = "https://github.com/jdx/mise/releases/download/v2026.10.11/mise-v2026.10.11-linux-x64-musl"
+    new = "https://github.com/jdx/mise/releases/download/v2026.12.9/mise-v2026.12.9-linux-x64-musl"
+    pins = "mise:\n  version: 2026.10.11\n  hosts:\n    x86_64-linux-musl:\n      url: #{old}\n      sha256: #{OLD_SHA256}\n"
+    releases = JSON.generate([{ "tag_name" => "v2026.12.9", "assets" => [{ "browser_download_url" => new, "digest" => "sha256:#{LIBFFI_381_SHA256}" }] }])
+    checkout(".config/ci-pins.yml" => pins) do |root|
+      entry = { "pins" => ["mise"], "github" => "jdx/mise", "tag" => '\Av(?<version>\d{4}\.\d+\.\d+)\z', "ships" => false }
+      move = mover(root, Answers.new("https://api.github.com/repos/jdx/mise/releases?per_page=100" => releases), "mise" => entry)
+      changed = move.call(finding("mise", "2026.10.11", "2026.12.9"))
+      move.save
+
+      assert_equal %w[.config/ci-pins.yml], changed.keys
+      assert_equal pins.sub("2026.10.11", "2026.12.9").sub(old, new).sub(OLD_SHA256, LIBFFI_381_SHA256), File.read(File.join(root, ".config/ci-pins.yml"))
+      assert_equal SOURCES, File.read(File.join(root, "runtime/sources.yml"))
+    end
+  end
+
   def test_a_version_with_a_comment_after_it_moves_and_keeps_the_comment
     sources = SOURCES.sub("version: 3.5.2\n", "version: 3.5.2 # libffi's own tag\n")
     checkout("runtime/sources.yml" => sources) do |root|

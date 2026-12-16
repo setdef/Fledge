@@ -42,6 +42,7 @@ class StepInputs
     test/**/*
     tasks/**/*
     runtime/**/*
+    .config/ci-pins.yml
     .github/scripts/**/*
     Gemfile
     Gemfile.lock

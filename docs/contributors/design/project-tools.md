@@ -181,12 +181,20 @@ Rejected: comparing with the last run that started, which loses what a red run n
 | File | Role |
 | - | - |
 | `runtime/upstreams.yml` | for each upstream, the pins it moves, where its releases are listed, and any hold, with its reason; last, the holds of reverted moves |
+| `pins.rb` | the two files of pins, `runtime/sources.yml` and `.config/ci-pins.yml`, read as one mapping, and which of them holds a pin |
 | `pin_watch.rb` | reads every upstream and reports a newer release in the pinned line as the next version and a newer line as news, withholds a release that lacks files the pin needs, and fails for an unreadable upstream, an overdue hold, or a line that has ended |
 | `pin_watch/file_set.rb` | the files of a release that a pin takes whole, as Outfit's releases hold them: what each file is apart from the Ruby in its name, which files a release lacks, the SHA-256s in its `SHA256SUMS`, and whether a move changes the line of Ruby |
 | `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, the pages that give Outfit's Bundler, and the changelog, from the upstream's digest, its `SHA256SUMS`, or a download, and writes the commit message with its `Pin-moved` trailer |
 | `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, holds each Linux ruby to its runtime's glibc floor, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
+
+A runtime's inputs are pinned in `runtime/sources.yml`, which `RuntimeBuilder::Key` reads whole, so a move there builds every runtime again. What only CI's checks run is pinned in `.config/ci-pins.yml`, which no key reads, and the watch and the move read the two as one mapping, each top-level key in one file. The file is outside `.github`, since the push job refuses a move that changes a file there, and outside `runtime/`, all of which the key reads.
+
+Options that lost:
+
+- **Every pin in `runtime/sources.yml`.** A move of a tool no runtime holds would build every runtime on every leg.
+- **A key that reads only part of `runtime/sources.yml`.** It changes what every runtime's key covers, for tools no runtime holds.
 
 ### A pin that takes a release's files whole
 

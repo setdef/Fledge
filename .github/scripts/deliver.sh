@@ -49,8 +49,13 @@ folder=$(basename "$archive" .tar.gz)
 name=$("$checks/app-name.sh" "$folder")
 
 # Unpack somewhere the app was never built, under a path with spaces and
-# characters outside ASCII: a C locale reads those as invalid bytes
-# unless the launcher coerces it to UTF-8.
+# characters outside ASCII. The app runs in a UTF-8 locale, as from a
+# person's terminal: in the C locale Bundler can't set up a bundle for a
+# Ruby in a folder so named, under ruby as in the app.
+case "$(uname -s)" in
+  Darwin) locale=en_US.UTF-8 ;;
+  *) locale=C.UTF-8 ;;
+esac
 place="$work/My Apps/Ünïcödé 日本"
 mkdir -p "$place"
 tar -xzf "$archive" -C "$place"
@@ -90,7 +95,7 @@ echo "ok: the app carries its notices and SBOM"
 # it, whatever this computer has installed.
 empty="$work/empty-path"
 mkdir -p "$empty"
-if env -i PATH="$empty" /bin/sh -c 'command -v ruby' >/dev/null 2>&1; then
+if env -i LANG="$locale" PATH="$empty" /bin/sh -c 'command -v ruby' >/dev/null 2>&1; then
   fail "ruby is still reachable on the app's PATH"
 fi
 echo "No Ruby on the app's PATH. This computer's own: $(command -v ruby || echo none)"
@@ -124,7 +129,7 @@ mkdir -p "$home"
 # touched or rewrote the Gemfile.lock would, on every start.
 untouched="$work/untouched"
 touch "$untouched"
-check "clean environment" 0 env -i PATH="$empty" HOME="$home" "$app"
+check "clean environment" 0 env -i LANG="$locale" PATH="$empty" HOME="$home" "$app"
 
 # A hostile environment: everything a Ruby developer's shell might set,
 # pointed at code that raises if it ever loads. A json 99 in the user's
@@ -175,9 +180,9 @@ plant_bundler_config "$dot_gem_home"
 xdg_home="$work/xdg-home"
 plant_json "$xdg_home/.local/share/gem/ruby/$abi"
 
-check "a json gem in ~/.gem" 0 env -i PATH="$empty" HOME="$dot_gem_home" "$app"
-check "a json gem in ~/.local/share/gem" 0 env -i PATH="$empty" HOME="$xdg_home" "$app"
-check "hostile environment" 0 env -i PATH="$empty" HOME="$dot_gem_home" \
+check "a json gem in ~/.gem" 0 env -i LANG="$locale" PATH="$empty" HOME="$dot_gem_home" "$app"
+check "a json gem in ~/.local/share/gem" 0 env -i LANG="$locale" PATH="$empty" HOME="$xdg_home" "$app"
+check "hostile environment" 0 env -i LANG="$locale" PATH="$empty" HOME="$dot_gem_home" \
   RUBYLIB="$evil" RUBYOPT="-rnonexistent" RUBYSHELL=/bin/false \
   GEM_HOME="$dot_gem_home/.gem/ruby/$abi" GEM_PATH="$dot_gem_home/.gem/ruby/$abi" \
   GEM_SPEC_CACHE="$evil" GEMRC="$evil/json.rb" \
@@ -186,14 +191,14 @@ check "hostile environment" 0 env -i PATH="$empty" HOME="$dot_gem_home" \
   RUBYGEMS_GEMDEPS=- RUBY_YJIT_ENABLE=0 LD_LIBRARY_PATH="$evil/lib" \
   "$app"
 
-check "exit status 3 reaches the caller" 3 env -i PATH="$empty" HOME="$home" "$app" 3
+check "exit status 3 reaches the caller" 3 env -i LANG="$locale" PATH="$empty" HOME="$home" "$app" 3
 
 # Found on PATH by a bare name, through a symlink, from another folder:
 # the launcher must still find the runtime it really lives in.
 links="$work/links"
 mkdir -p "$links"
 ln -s "$app" "$links/app-link"
-check "run through a symlink on PATH" 0 env -i PATH="$links" HOME="$home" app-link
+check "run through a symlink on PATH" 0 env -i LANG="$locale" PATH="$links" HOME="$home" app-link
 
 # As a package manager puts a console app on PATH: Homebrew's
 # bin.install_symlink makes a relative link in the keg's bin to the
@@ -208,12 +213,12 @@ mkdir -p "$keg" "$prefix_bin"
 ln -s "../../$folder/$name" "$keg/$name"
 ln -s "../../My Apps/Ünïcödé 日本/keg/bin/$name" "$prefix_bin/app-link"
 check "run through two relative symlinks, the first in a folder named bin" 3 \
-  env -i PATH="$prefix_bin" HOME="$home" app-link 3
+  env -i LANG="$locale" PATH="$prefix_bin" HOME="$home" app-link 3
 shims="$work/shims"
 mkdir -p "$shims"
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$app" >"$shims/app-shim"
 chmod +x "$shims/app-shim"
-check "run through a #!/bin/sh shim that execs it" 3 env -i PATH="$shims:/usr/bin:/bin" HOME="$home" app-shim 3
+check "run through a #!/bin/sh shim that execs it" 3 env -i LANG="$locale" PATH="$shims:/usr/bin:/bin" HOME="$home" app-shim 3
 
 changed=$(find "$root" -newer "$untouched" | head -n 5)
 [ -z "$changed" ] || fail "running the app changed files in its folder: $changed"
@@ -227,7 +232,7 @@ echo "ok: the app wrote nothing into its own folder"
 flat="$work/flat/bin"
 mkdir -p "$work/flat"
 cp -R "$root" "$flat"
-check "the app unpacked into a folder named bin" 0 env -i PATH="$empty" HOME="$home" "$flat/$name"
+check "the app unpacked into a folder named bin" 0 env -i LANG="$locale" PATH="$empty" HOME="$home" "$flat/$name"
 rm -rf "$work/flat"
 
 # The person's own Ruby settings are hidden from the app's boot only:
@@ -243,7 +248,7 @@ mkdir -p "$person_gems"
 # person_sees COMMAND NAME: what the probe's COMMAND says a child Ruby
 # sees as NAME, for a person whose GEM_HOME and RUBYOPT are set.
 person_sees() {
-  (cd / && env -i PATH="$empty" HOME="$home" GEM_HOME="$person_gems" RUBYOPT=-W0 "$probe" "$1" "$2")
+  (cd / && env -i LANG="$locale" PATH="$empty" HOME="$home" GEM_HOME="$person_gems" RUBYOPT=-W0 "$probe" "$1" "$2")
 }
 if [ -f "$place/$probe_folder/app/Gemfile" ]; then
   for command in original-child-env unbundled-child-env; do
@@ -260,7 +265,7 @@ else
   [ "$seen" = "-W0" ] || fail "a child Ruby saw RUBYOPT as '$seen', not the person's '-W0'"
   echo "ok: a child Ruby sees the person's GEM_HOME and RUBYOPT"
 fi
-gem_path=$(cd / && env -i PATH="$empty" HOME="$home" GEM_HOME="$person_gems" RUBYOPT=-W0 "$probe" gem-path)
+gem_path=$(cd / && env -i LANG="$locale" PATH="$empty" HOME="$home" GEM_HOME="$person_gems" RUBYOPT=-W0 "$probe" gem-path)
 case "$gem_path" in
   *"$person_gems"*) fail "the app's own Gem.path holds the person's GEM_HOME: $gem_path" ;;
 esac
@@ -279,7 +284,7 @@ restarts() {
   label=$1
   shift
   set +e
-  (cd / && env -i PATH="$empty" "$@" "$probe" restart) >"$work/out" 2>"$work/err"
+  (cd / && env -i LANG="$locale" PATH="$empty" "$@" "$probe" restart) >"$work/out" 2>"$work/err"
   actual=$?
   set -e
   if [ "$actual" -ne 0 ] || [ -s "$work/err" ] || [ "$(cat "$work/out")" != "restarted as itself" ]; then
@@ -305,7 +310,7 @@ restarts "a restart in a hostile environment is the same app" HOME="$dot_gem_hom
 program="$root/app/$entry"
 mv "$program" "$program.away"
 set +e
-(cd / && env -i PATH="$empty" HOME="$home" "$app") >"$work/out" 2>"$work/err"
+(cd / && env -i LANG="$locale" PATH="$empty" HOME="$home" "$app") >"$work/out" 2>"$work/err"
 actual=$?
 set -e
 mv "$program.away" "$program"

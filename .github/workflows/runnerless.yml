@@ -4,8 +4,8 @@
 # Runner of type hosted even after multiple attempts", and the jobs that
 # need it are skipped. tasks/runnerless_runs.rb decides from GitHub's
 # API, and asks for nothing unless every red job of the run is such a
-# job, or a job that failed because it waited for one (PassedSteps#wait),
-# beside jobs that fail-fast cancelled, so a job that ran a step and
+# job, or a job that failed because it waited for one (PassedSteps#wait).
+# Jobs that fail-fast cancelled don't count, so a job that ran a step and
 # failed for another reason, a run a person cancelled, and a run a newer
 # push replaced stay exactly as they are.
 #

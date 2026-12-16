@@ -41,8 +41,8 @@ class WorkflowWaitsTest < Minitest::Test
   # A download that follows a wait reads the listing the wait read. Without
   # a token the action asks another service, keyed by the job's runtime
   # token, which may not find what a run's earlier attempt uploaded; with
-  # one it reads the run's listing of artifacts, and takes the newest of
-  # a name's (read at actions/download-artifact v8.0.2's source).
+  # one it reads the run's listing of artifacts, and takes the newest
+  # artifact of a name (read at actions/download-artifact v8.0.2's source).
   def test_a_download_that_follows_a_wait_reads_the_listing_of_this_run
     downloads = [CHECK.fetch("steps"), FROM_LEG.dig("runs", "steps")].flat_map { |steps| downloads_after_a_wait(steps) }
 

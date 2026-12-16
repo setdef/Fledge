@@ -117,8 +117,9 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # A job's message of a wait names a job that a runner took here, and the
-  # run stays as it is: the macOS leg of the waiting case has a runner.
+  # A job's message of a wait says the job it waited for is one that a
+  # runner took here, and the run stays as it is: the macOS leg of the
+  # waiting case has a runner.
   def test_leaves_a_job_that_waited_for_a_job_that_got_a_runner
     with_waiting_case(macos: { "runner_name" => "GitHub Actions 1" }) do |server, runs|
       assert_equal :leave, runs.call(49_288_449_369, 1).action

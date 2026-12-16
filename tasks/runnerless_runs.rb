@@ -19,11 +19,11 @@ require_relative "passed_steps"
 #
 # This class tells such a run apart from every other red run, and asks
 # GitHub to run its failed jobs again, as <tt>gh run rerun --failed</tt>
-# does. A job that fail-fast cancelled is no red job of its own: the
-# leg that failed is judged on its own. It never asks for a run in which
-# any job but those three kinds ran a step and failed, or was cancelled
-# for another reason, so a real failure stays exactly as red as it is,
-# nor for any run but trunk's own, whoever asks.
+# does. A job that fail-fast cancelled doesn't count among the red jobs,
+# since the leg that failed is red itself. It never asks for a run in
+# which any job but those three kinds ran a step and failed, or was
+# cancelled for another reason, so a real failure stays exactly as red
+# as it is, nor for any run but trunk's own, whoever asks.
 # .github/workflows/runnerless.yml calls it when a run of CI, Fast, or
 # ruby/spec on trunk ends red.
 #
@@ -170,16 +170,16 @@ class RunnerlessRuns
   end
 
   # A job GitHub cancelled because another leg of its matrix failed. It
-  # ran steps on a runner, and the leg that failed is red itself and
-  # judged on its own, so this job says nothing more of the run.
+  # ran steps on a runner, and the leg that failed is red itself, so this
+  # job adds nothing to the run's causes.
   private def fail_fast?(job)
     job["conclusion"] == "cancelled" && annotated?(job, FAIL_FAST)
   end
 
   # A job that failed because a job it waits for (PassedSteps#wait) ended
   # without its artifact, and that job is one of +runnerless+: the
-  # failure's message names it. It is red only for the job no runner took,
-  # so running it again with that job loses nothing.
+  # failure's message says which job it is. It is red only because that
+  # job got no runner, so running it again with that job loses nothing.
   private def waited_for?(job, runnerless)
     return false if runnerless.empty?
 

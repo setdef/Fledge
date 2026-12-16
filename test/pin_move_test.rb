@@ -336,6 +336,19 @@ class PinMoveTest < Minitest::Test
       "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
   }.freeze
 
+  # The Alpine Ruby that runs a musl platform's tests is Docker Hub's
+  # build of the Ruby mise.toml pins, so a move of Ruby moves the image's
+  # tag and digest with it (issue 402), as a move of any image does.
+  def test_a_move_of_ruby_moves_the_alpine_image_of_the_same_ruby
+    upstreams = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml"))
+    sources = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml"))
+    ruby = sources.dig("ruby", "version")
+
+    assert_includes upstreams.dig("watched", "ruby", "pins"), "images.alpine-ruby"
+    assert_equal ruby, sources.dig("images", "alpine-ruby", "version")
+    assert_match(/\Aruby:#{Regexp.escape(ruby)}-alpine[\d.]+@sha256:\h{64}\z/, sources.dig("images", "alpine-ruby", "image"))
+  end
+
   # Rust compiles the Rust gems of the examples and fixtures, and no
   # runtime or app carries it, so a move writes no entry in the
   # changelog: mise.toml's Rust and the pin move together, nothing more.

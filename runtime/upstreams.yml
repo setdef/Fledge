@@ -178,9 +178,13 @@ watched:
   # mise installs to run Fledge's own tools and CI's jobs, and the pin
   # watch moves it through each later preview, release candidate, 4.1.0,
   # and patch of 4.1; no pin is Ruby's master. A move also moves
-  # mise.toml's Ruby.
+  # mise.toml's Ruby, and images.alpine-ruby to Docker Hub's Alpine build
+  # of the same release, so that what runs in Alpine runs the Ruby
+  # mise.toml pins; the move takes that tag's digest from Docker Hub, and
+  # fails, so that the watch doesn't take it, while Docker Hub has no
+  # such tag.
   ruby:
-    pins: [ruby]
+    pins: [ruby, images.alpine-ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
     pattern: '^ruby-(?<version>\d+\.\d+\.\d+(?:-(?:preview|rc)\d+)?)\t(?<url>\S+\.tar\.gz)\t'
     modified: true
@@ -244,12 +248,8 @@ watched:
   # version is the day Docker Hub's record of the tag says it was last
   # pushed. Either way the move takes the new digest from that record.
   # None ships: what AppImage's runtime is built with is pinned by
-  # package (alpine-packages, below), not by image.
-  alpine-ruby:
-    pins: [images.alpine-ruby]
-    page: https://hub.docker.com/v2/namespaces/library/repositories/ruby/tags/4.1.0-preview1-alpine3.24
-    pattern: '"tag_last_pushed": ?"(?<version>\d{4}-\d{2}-\d{2})'
-    ships: false
+  # package (alpine-packages, below), not by image. images.alpine-ruby
+  # moves with Ruby, above.
   debian-trixie-slim:
     pins: [images.debian-trixie-slim]
     page: https://hub.docker.com/v2/namespaces/library/repositories/debian/tags/trixie-slim

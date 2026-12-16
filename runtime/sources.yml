@@ -307,14 +307,15 @@ manylinux-ruby:
 # runtimes (.github/scripts/linux-runtime.sh); the glibc Linux
 # distributions CI runs apps on; and Arch Linux with its build tools,
 # which builds the AUR recipe.
-# A tag that names a release moves to the next release in its line; one
-# that names no release (debian:trixie-slim) is moved by Docker under
+# alpine-ruby is Docker Hub's Alpine build of the Ruby the ruby pin
+# names, and moves with it. A tag that names a release moves to the next
+# release in its line; one that names no release (debian:trixie-slim) is moved by Docker under
 # the same name, so its version is the day Docker Hub says the tag was
 # last pushed, and its move is the digest alone.
 images:
   alpine-ruby:
-    version: "2026-11-12"
-    image: ruby:4.1.0-preview1-alpine3.24@sha256:95302085717d6a6fecba2c9e93e990167277b4b5ce4519b5fe7bd28436092fbb
+    version: 4.1.0-preview2
+    image: ruby:4.1.0-preview2-alpine3.24@sha256:b9fd072f11e70def930c423b19151517905f4f0ec4c88823496319a87c9bd0d8
   debian-trixie-slim:
     version: "2026-11-24"
     image: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0

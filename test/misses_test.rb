@@ -184,7 +184,9 @@ class MissesTest < Minitest::Test
     base = record("lib/a.rb" => entry(A, B))
     measured = { "lib/a.rb" => entry(A) }
 
-    assert_equal ["lib/a.rb: its entry in #{Misses::PATH} isn't what pym measured; run rake misses, and commit #{Misses::PATH}"], judgment(measured, base:).failures
+    headline = "lib/a.rb: its entry in #{Misses::PATH} isn't what pym measured; run rake misses, and commit #{Misses::PATH}"
+
+    assert_equal [headline, "  in the record, and not measured:", "    #{JSON.generate(B)}"], judgment(measured, base:).failures
     assert_empty judgment(measured, base:).regressions
     assert_empty judgment(measured, base:, head: record("lib/a.rb" => entry(A))).failures
   end
@@ -194,6 +196,28 @@ class MissesTest < Minitest::Test
     base = record("lib/a.rb" => entry(A))
 
     assert_empty judgment({ "lib/a.rb" => entry(C) }, base:, head: record("lib/a.rb" => entry(C))).failures
+  end
+
+  # A measurement that differs on CI's computer can't be seen from another,
+  # so the failure says what differs, in the misses and in the test files.
+  def test_a_file_whose_entry_differs_says_how
+    base = record("lib/a.rb" => entry(A, tests: %w[test/a_test.rb test/b_test.rb]))
+    measured = { "lib/a.rb" => entry(C, tests: %w[test/a_test.rb test/c_test.rb]) }
+
+    headline = "lib/a.rb: its entry in #{Misses::PATH} isn't what pym measured; run rake misses, and commit #{Misses::PATH}"
+    lines = [
+      headline,
+      "  measured, and not in the record:",
+      "    #{JSON.generate(C)}",
+      "  in the record, and not measured:",
+      "    #{JSON.generate(A)}",
+      "  test files measured, and not in the record:",
+      '    "test/c_test.rb"',
+      "  test files in the record, and not measured:",
+      '    "test/b_test.rb"',
+]
+
+    assert_equal lines, judgment(measured, base:).failures
   end
 
   def test_what_got_no_worse_is_kept_for_the_record

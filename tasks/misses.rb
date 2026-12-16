@@ -199,9 +199,21 @@ module Misses
     end
 
     private def lags
-      kept.sort.reject { |path, entry| @head[path] == entry }.map do |path, _|
-        "#{path}: its entry in #{PATH} isn't what pym measured; run rake misses, and commit #{PATH}"
+      kept.sort.reject { |path, entry| @head[path] == entry }.flat_map do |path, entry|
+        ["#{path}: its entry in #{PATH} isn't what pym measured; run rake misses, and commit #{PATH}", *differences(@head[path], entry)]
       end
+    end
+
+    # The lines that say how the measured +entry+ differs from the +recorded+
+    # one, since a measurement can differ on a computer that the person
+    # running rake misses doesn't have, such as CI's.
+    private def differences(recorded, entry)
+      [
+        ["  measured, and not in the record:", entry.beyond(recorded)],
+        ["  in the record, and not measured:", recorded.beyond(entry)],
+        ["  test files measured, and not in the record:", entry.tests - recorded.tests],
+        ["  test files in the record, and not measured:", recorded.tests - entry.tests],
+      ].reject { |_, items| items.empty? }.flat_map { |heading, items| [heading, *items.map { |item| "    #{JSON.generate(item)}" }] }
     end
 
     private def stale

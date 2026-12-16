@@ -29,13 +29,22 @@ class AlpinePackagesScriptTest < Minitest::Test
   end
 
   def test_each_role_installs_each_package_as_name_tilde_its_upstream_version
-    %w[runtime appimage].each { |role| assert_pinned(asked(role)) }
+    %w[runtime appimage tests].each { |role| assert_pinned(asked(role)) }
   end
 
   # What builds a musl runtime: the compiler, and the tools the build and
   # its license audit run.
   def test_the_runtime_role_installs_a_c_toolchain_binutils_and_tar
     assert_equal %w[build-base gcc musl-dev binutils tar], asked("runtime").drop(2).map { |package| package.split("~").first }
+  end
+
+  # The tests of a musl runtime link GMP in the phone tests, and run the
+  # typelib test against GDK-PixBuf's typelib.
+  def test_the_tests_role_installs_gmps_headers_and_gdk_pixbufs_development_files
+    names = asked("tests").drop(2).map { |package| package.split("~").first }
+
+    assert_includes names, "gmp-dev"
+    assert_includes names, "gdk-pixbuf-dev"
   end
 
   def assert_pinned(args)

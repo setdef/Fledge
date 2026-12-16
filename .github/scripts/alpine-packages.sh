@@ -15,6 +15,24 @@
 #                               here for a glibc runtime: a C toolchain,
 #                               meson and samurai for libfuse, and the
 #                               static zstd and mimalloc it links
+#   alpine-packages.sh tests    what the test suite needs to run in
+#                               Alpine on a musl runtime, as a Linux leg
+#                               runs it on a glibc one: a C and C++
+#                               toolchain with linux-headers and pkgconf,
+#                               which compile the fixtures' gems; GMP,
+#                               which the phone tests link against; git,
+#                               bash, GNU tar, xz, and zstd, which the
+#                               tests and the scripts they run use; jq,
+#                               zip, and util-linux-misc's script(1);
+#                               GObject introspection's and GDK-PixBuf's
+#                               development files, with glib's gio, for
+#                               the typelib test and the parity check;
+#                               squashfs-tools' mksquashfs, which writes
+#                               an AppImage; cmake; and Alpine's Rust,
+#                               which links a Rust gem's extension as a
+#                               shared library: cargo can't build one for
+#                               rustup's musl target, which links
+#                               statically
 #
 # Each package's version is pinned in runtime/sources.yml, under
 # alpine-packages, beside this script's checkout, where the pin move can
@@ -27,9 +45,10 @@
 
 set -eu
 
-case "${1:?usage: alpine-packages.sh runtime|appimage}" in
+case "${1:?usage: alpine-packages.sh runtime|appimage|tests}" in
   runtime) names="build-base gcc musl-dev binutils tar" ;;
   appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
+  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust cargo" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2
     exit 2

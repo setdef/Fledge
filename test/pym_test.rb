@@ -181,7 +181,16 @@ class PymTest < Minitest::Test
   end
 
   def test_the_tests_see_the_path_pym_started_with
-    assert_equal({ "FLEDGE_TESTS_PATH" => ENV.fetch("PATH", "") }, Pym::Tool.new(root: "/r").environment)
+    assert_equal ENV.fetch("PATH", ""), Pym::Tool.new(root: "/r").environment.fetch("FLEDGE_TESTS_PATH")
+  end
+
+  # pym runs the tests many times over, and a test that writes to the
+  # step's summary would bury the lines the check writes there.
+  def test_the_tests_under_pym_see_no_step_summary
+    environment = Pym::Tool.new(root: "/r").environment
+
+    assert environment.key?("GITHUB_STEP_SUMMARY")
+    assert_nil environment.fetch("GITHUB_STEP_SUMMARY")
   end
 
   # A gem whose files are exe/pym and lib/pym.rb, as pym's gem lays out

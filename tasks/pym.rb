@@ -50,7 +50,11 @@ module Pym
     # on to the processes that run the tests, so a test that starts ruby
     # or bundle by name, or restores the environment from before Bundler,
     # would start pym's Ruby in place of Fledge's.
-    def environment = { "FLEDGE_TESTS_PATH" => ENV.fetch("PATH", "") }
+    #
+    # GITHUB_STEP_SUMMARY is unset for them: pym runs the tests many times
+    # over, and the tests that write a summary would bury the check's
+    # lines in CI's step summary under hundreds of their own.
+    def environment = { "FLEDGE_TESTS_PATH" => ENV.fetch("PATH", ""), "GITHUB_STEP_SUMMARY" => nil }
 
     private def unpacked
       raise Error, "no gem of pym's to run: FLEDGE_PYM is empty, as on a computer that pym's releases have no gem for, such as an Intel Mac; mise installs it where it can (mise.toml, http:pym)" if @gem.empty?

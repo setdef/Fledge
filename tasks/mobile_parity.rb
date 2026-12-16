@@ -55,8 +55,11 @@ require_relative "parity"
 #   ruby tasks/mobile_parity.rb ios RUNTIMES_DIR
 #   ruby tasks/mobile_parity.rb android-build RUNTIMES_DIR
 #   ruby tasks/mobile_parity.rb android
-#   ruby tasks/mobile_parity.rb android-check APK
-#   ruby tasks/mobile_parity.rb android-bundle AAB
+#   ruby tasks/mobile_parity.rb android-check APK APP
+#   ruby tasks/mobile_parity.rb android-bundle AAB APP
+#
+# Every command runs under bundle exec, since each reads fledge.kdl
+# with the kdl gem, which a plain Ruby may not have.
 #
 # APPS=PATH,... in the environment builds and runs only the apps of
 # those paths, such as APPS=examples/basket, to prove one app alone.
@@ -567,16 +570,16 @@ require_relative "mobile_parity/android"
 
 if $PROGRAM_NAME == __FILE__
   command, path, kind = ARGV
-  opt_in = RuntimeBuilder.opt_in?((command == "android") ? path : kind)
+  opt_in = RuntimeBuilder.opt_in?((command == "android") ? path : kind) unless %w[android-check android-bundle].include?(command)
   passed = case command
   when "ios" then MobileParity::IOS.new(runtimes: path, opt_in:).call
   when "android-build" then MobileParity::Android.build(runtimes: path, opt_in:)
   when "android" then MobileParity::Android.new(opt_in:).call
-  when "android-check" then MobileParity::Android.check(path, $stdout) || true
+  when "android-check" then MobileParity::Android.check(path, $stdout, versions: MobileParity::Versions.of(MobileParity.app(kind))) || true
   when "android-bundle"
     work = File.join(MobileParity::ROOT, "tmp", "mobile-parity", "android", "bundle")
-    MobileParity::Android.check_bundle(path, apks: File.join(work, "app.apks"), work:, out: $stdout) || true
-  else abort "usage: ruby tasks/mobile_parity.rb ios RUNTIMES_DIR [optin] | android-build RUNTIMES_DIR [optin] | android [optin] | android-check APK | android-bundle AAB"
+    MobileParity::Android.check_bundle(path, apks: File.join(work, "app.apks"), work:, out: $stdout, versions: MobileParity::Versions.of(MobileParity.app(kind))) || true
+  else abort "usage: ruby tasks/mobile_parity.rb ios RUNTIMES_DIR [optin] | android-build RUNTIMES_DIR [optin] | android [optin] | android-check APK APP | android-bundle AAB APP"
   end
   exit(passed ? 0 : 1)
 end

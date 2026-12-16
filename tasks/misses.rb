@@ -1,0 +1,342 @@
+# frozen_string_literal: true
+
+require "json"
+require "open3"
+require "yaml"
+require_relative "pym"
+
+# The record of what lib/'s tests miss, test/misses.yml, and the check
+# that holds each file of lib/ to it (issue 192): no push leaves a file
+# with more misses than the record gives it, a file that improves takes
+# its record along in the same push, and a file the record lacks has none.
+# A miss is a change pym makes that no test runs, or that every test
+# running it passes (tasks/pym.rb). CONTRIBUTING.md's goal, 100%, is a
+# record whose every file lists none.
+module Misses
+  # The record's path, relative to the repository.
+  PATH = "test/misses.yml"
+
+  # What the record holds for one file of lib/: each miss's fingerprint
+  # (Pym::Miss#fingerprint), sorted, and the test files whose tests run
+  # the file's code, which tells which files a change to a test can reach.
+  Entry = Data.define(:misses, :tests) do
+    # The entry of a file the record lacks: a file that is new is tested
+    # whole.
+    def self.none = new(misses: [], tests: [])
+
+    # This entry's misses that +other+ lacks, counting each fingerprint
+    # as often as it occurs, as when a line repeats in a file.
+    def beyond(other)
+      left = other.misses.tally
+      misses.reject { |miss| (left[miss] = left.fetch(miss, 0) - 1) >= 0 }
+    end
+
+    # The misses of the changes no test runs.
+    def uncontrolled = misses.select { |miss| miss.first == "NoControls" }
+  end
+
+  # test/misses.yml: an Entry for each file of lib/, by its path.
+  class Record
+    HEADER = <<~TEXT
+      # What lib/'s unit tests miss, by file, as pym finds it: each change pym
+      # makes that no test runs (NoControls), or that every test running it
+      # passes (FalselyAccepted), as [status, construct, code, change], and the
+      # test files whose tests run the file's code. A file may never list
+      # more misses than this, and lists fewer in the push that removes one
+      # (tasks/misses.rb). rake misses writes it; 100% is a file with no
+      # misses. Edit the tests, not this file.
+    TEXT
+
+    # The record in +text+, the file's contents, or an empty record for nil.
+    def self.parse(text)
+      data = text ? YAML.safe_load(text) || {} : {}
+      new(data.to_h { |path, entry| [path, Entry.new(misses: entry.fetch("misses", []), tests: entry.fetch("tests", []))] })
+    end
+
+    attr_reader :entries
+
+    def initialize(entries)
+      @entries = entries
+    end
+
+    # The entry of the file at +path+, or Entry.none.
+    def [](path) = @entries.fetch(path, Entry.none)
+
+    # The paths whose entries differ from +other+'s.
+    def changed_since(other) = (@entries.keys | other.entries.keys).reject { |path| self[path] == other[path] && @entries.key?(path) == other.entries.key?(path) }
+
+    # The paths whose entries list one of +tests+.
+    def reached_by(tests) = @entries.select { |_, entry| !(entry.tests & tests).empty? }.keys
+
+    # This record with +measured+ (entries by path) in place of the entries it had, and
+    # without the entries of +gone+, the paths that are no longer in lib/.
+    def with(measured, gone: [])
+      self.class.new(@entries.merge(measured).except(*gone).sort.to_h)
+    end
+
+    # The record as the file holds it, one line for each miss, in JSON's
+    # syntax, which YAML reads, so that a change to one miss is a change
+    # to one line.
+    def dump
+      HEADER + @entries.sort.map do |path, entry|
+        ["#{path}:", *list("misses", entry.misses.sort), *list("tests", entry.tests.sort)].join("\n") << "\n"
+      end.join
+    end
+
+    private def list(name, items)
+      items.empty? ? ["  #{name}: []"] : ["  #{name}:", *items.map { |item| "  - #{JSON.generate(item)}" }]
+    end
+  end
+
+  # The Entry of each file a verification measured: its misses from pym's
+  # clear-text +log+ (a Pym::Log), and, from pym's JSON log (+json+, its
+  # parsed contents, or nil for a verification that stopped after the
+  # green rabbit test), the test files whose tests run the code of the
+  # file's changes. A change made in code that runs as its file loads
+  # runs through every test (a static change, in pym's words), so it is
+  # left out: it would make every file reached by every test.
+  class Measurement
+    def initialize(log:, files:, json: nil)
+      @log = log
+      @files = files
+      @json = json
+    end
+
+    # The Entry of each of the files measured, by path.
+    def entries
+      misses = @log.misses.group_by(&:path)
+      @files.to_h { |path| [path, Entry.new(misses: misses.fetch(path, []).map(&:fingerprint).sort, tests: tests_of(path))] }
+    end
+
+    private def tests_of(path)
+      return [] unless @json
+
+      @json.dig("files", path, "mutants").to_a.reject { |mutant| mutant["static"] }.flat_map { |mutant| mutant.fetch("coveredBy", []) }
+        .filter_map { |test| test_files[test] }.uniq.sort
+    end
+
+    private def test_files
+      @test_files ||= @json.fetch("testFiles", {}).each_with_object({}) do |(file, entry), found|
+        entry.fetch("tests", []).each { |test| found[test.fetch("id")] = file }
+      end
+    end
+  end
+
+  # Which files of lib/ a change can have made worse, among +present+
+  # (the files of lib/ now): those it changes, those whose entry it
+  # changes in the record, those reached by a test file it changes, and
+  # those where the changes no test runs (+uncontrolled+, the
+  # fingerprints of each file's, from a green rabbit test over all of
+  # lib/) differ from the record's. +base+ is the record at the commit the
+  # change is compared with, +head+ the record it leaves.
+  class Selection
+    def initialize(changed:, base:, head:, present:, uncontrolled: nil)
+      @changed = changed
+      @base = base
+      @head = head
+      @present = present
+      @uncontrolled = uncontrolled
+    end
+
+    # The files to verify in full, sorted.
+    def files
+      tests = @changed.select { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
+      ((@changed.grep(%r{\Alib/.*\.rb\z}) | @head.changed_since(@base) | @base.reached_by(tests) | escaped) & @present).sort
+    end
+
+    # The files of lib/ the record lists that are no longer there.
+    def gone = (@base.entries.keys | @head.entries.keys) - @present
+
+    private def escaped
+      return [] unless @uncontrolled
+
+      @present.reject { |path| @uncontrolled.fetch(path, []).sort == @base[path].uncontrolled.sort }
+    end
+  end
+
+  # The verdict on +measured+ (entries by path, of the files verified in
+  # full) against +base+, the record at the commit compared with, and
+  # +head+, the record the change leaves, for which +gone+ lists the files
+  # no longer in lib/. Each failure is a sentence that gives the file, and
+  # for a miss the base lacks, its line.
+  class Judgment
+    def initialize(measured:, base:, head:, misses: {}, gone: [])
+      @measured = measured
+      @base = base
+      @head = head
+      @misses = misses
+      @gone = gone
+    end
+
+    # Every failure, in the order of the files: each that got worse, each
+    # whose record lags behind it, and each the record lists that is gone.
+    def failures = regressions + lags + stale
+
+    # The failures of the files that got worse, each naming the file, and
+    # the line of each miss the base lacks.
+    def regressions
+      @measured.sort.select { |path, entry| worse?(path, entry) }.flat_map { |path, entry| regression(path, entry) }
+    end
+
+    # What was measured of each file that got no worse, by path.
+    def kept = @measured.reject { |path, entry| worse?(path, entry) }
+
+    private def worse?(path, entry) = entry.misses.size > @base[path].misses.size
+
+    private def regression(path, entry)
+      found = entry.beyond(@base[path])
+      allowed = @base[path].misses.size
+      lines = @misses.fetch(path, []).select { |miss| found.include?(miss.fingerprint) }.map { |miss| "  #{miss}" }
+      whole = allowed.zero? ? ", since a file it lacks is tested whole" : ""
+      ["#{path} has #{entry.misses.size} misses, where #{PATH} allows #{allowed}#{whole}. Those it lacks:", *lines]
+    end
+
+    private def lags
+      kept.sort.reject { |path, entry| @head[path] == entry }.map do |path, _|
+        "#{path}: its entry in #{PATH} isn't what pym measured; run rake misses, and commit #{PATH}"
+      end
+    end
+
+    private def stale
+      @gone.select { |path| @head.entries.key?(path) }.map do |path|
+        "#{path} is gone from lib/, and #{PATH} still lists it; run rake misses, and commit #{PATH}"
+      end
+    end
+  end
+end
+
+module Misses
+  # The longest a verification in one of CI's jobs is to take, in lines of
+  # lib/ (tasks/misses.rb plan): pym's time grows with the changes it
+  # makes, and those with a file's lines.
+  LINES_PER_SHARD = 600
+
+  # The files of +files+ in groups of at most +lines+ lines each,
+  # the longest first, by their lines under +root+; a longer file is a
+  # group by itself.
+  def self.shards(files, root, lines: LINES_PER_SHARD)
+    sizes = files.to_h { |path| [path, File.foreach(File.join(root, path)).count] }
+    files.sort_by { |path| [-sizes[path], path] }.each_with_object([]) do |path, groups|
+      group = groups.find { |each| each.sum { |member| sizes[member] } + sizes[path] <= lines }
+      group ? group << path : groups << [path]
+    end
+  end
+
+  # The check of the commits since a base (+check+, a FastCheck), and of
+  # the working tree, in the repository at +root+, with pym (+tool+, a
+  # Pym::Tool). Its logs go to tmp/misses.
+  class Check
+    def initialize(root:, check:, tool: Pym::Tool.new(root:))
+      @root = root
+      @check = check
+      @tool = tool
+    end
+
+    # The record at the base, or, at a base from before the record existed,
+    # the record in the working tree, which the push that adds it brings.
+    def base
+      @base ||= (text = show("#{@check.base}:#{PATH}")) ? Record.parse(text) : head
+    end
+
+    # The record in the working tree.
+    def head = @head ||= Record.parse(File.exist?(path) ? File.read(path) : nil)
+
+    # The Ruby files of lib/, tracked or not, that are there.
+    def present
+      @present ||= git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "lib").split("\0")
+        .grep(/\.rb\z/).select { |file| File.file?(File.join(@root, file)) }.uniq.sort
+    end
+
+    # The Selection, after a green rabbit test over every file of lib/.
+    def selection
+      @selection ||= begin
+        green = Pym::Verification.new(tool: @tool, root: @root, files: present, log: log("green"), green: true).run
+        uncontrolled = green.misses.group_by(&:path).transform_values { |misses| misses.map(&:fingerprint) }
+        Selection.new(changed: @check.changed, base:, head:, present:, uncontrolled:)
+      end
+    end
+
+    # The Judgment of +files+, verified in full, with +gone+ the files of the
+    # record no longer in lib/.
+    def judge(files, gone: selection.gone)
+      measured, misses = measure(files)
+      Judgment.new(measured:, base:, head:, misses:, gone:)
+    end
+
+    # Writes the record with what +judgment+ measured of each file that
+    # got no worse, and without the files gone from lib/. Answers whether
+    # that changed the file.
+    def write(judgment)
+      written = head.with(judgment.kept, gone: selection.gone).dump
+      return false if File.exist?(path) && File.read(path) == written
+
+      File.write(path, written)
+      true
+    end
+
+    private def measure(files)
+      return [{}, {}] if files.empty?
+
+      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full")).run
+      json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
+      [Measurement.new(log:, files:, json:).entries, log.misses.group_by(&:path)]
+    end
+
+    private def path = File.join(@root, PATH)
+
+    private def log(name) = File.join(@root, "tmp", "misses", "#{name}.txt")
+
+    private def show(object)
+      out, _err, status = Open3.capture3("git", "show", object, chdir: @root)
+      out if status.success?
+    end
+
+    private def git(*arguments)
+      out, err, status = Open3.capture3("git", *arguments, chdir: @root)
+      raise Pym::Error, "git #{arguments.join(' ')} failed: #{err}" unless status.success?
+
+      out
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  require_relative "fast_check"
+
+  # CI's steps. plan runs the green rabbit test over lib/ and writes to
+  # GITHUB_OUTPUT the groups of files the commits since BASE can have made
+  # worse (shards, a JSON array of lines of paths, with one empty line when
+  # there are none: ci.yml's misses); schedule writes every file of lib/
+  # in groups of at most LINES lines (misses.yml); verify verifies FILES
+  # in full, and holds them to the record at BASE.
+  command, base, *files = ARGV
+  unless %w[plan schedule verify].include?(command) && base
+    abort "usage: ruby tasks/misses.rb plan BASE, ruby tasks/misses.rb schedule LINES, or ruby tasks/misses.rb verify BASE FILE..."
+  end
+
+  root = Dir.pwd
+  error = ENV["GITHUB_ACTIONS"] ? "::error::" : ""
+  write_shards = lambda do |shards|
+    puts "#{shards.size} group(s): #{shards.map { |group| group.join(' ') }.join(' | ')}"
+    lines = shards.empty? ? [""] : shards.map { |group| group.join(" ") }
+    File.write(ENV.fetch("GITHUB_OUTPUT"), "shards=#{JSON.generate(lines)}\n", mode: "a") if ENV["GITHUB_OUTPUT"]
+  end
+  begin
+    if command == "schedule"
+      check = Misses::Check.new(root:, check: FastCheck.new(root:, base: "HEAD"))
+      write_shards.call(Misses.shards(check.present, root, lines: Integer(base)))
+      exit
+    end
+    check = Misses::Check.new(root:, check: FastCheck.new(root:, base:))
+    failures = if command == "plan"
+      write_shards.call(Misses.shards(check.selection.files, root))
+      Misses::Judgment.new(measured: {}, base: check.base, head: check.head, gone: check.selection.gone).failures
+    else
+      check.judge(files, gone: []).failures
+    end
+  rescue FastCheck::Error, Pym::Error => e
+    abort "#{error}#{e.message}"
+  end
+  failures.each { |failure| puts failure.start_with?(" ") ? failure : "#{error}#{failure}" }
+  exit(failures.empty? ? 0 : 1)
+end

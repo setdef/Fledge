@@ -45,6 +45,7 @@ class FastCheck
     .config/workflow-pins.yml
     docs/contributors/design/
     docs/explanation/
+    test/misses.yml
   ].freeze
   # The refs tried, in order, for a base no one names.
   BASES = %w[@{upstream} origin/trunk].freeze

@@ -116,7 +116,7 @@ windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 
 # pym, the command of setdef/PokaYokeMutation, finds each change to a file
 # of lib/ that no unit test runs or that every unit test passes
-# (rake pym, tasks/pym.rb). Its release is a platform gem, which no
+# (rake misses, tasks/pym.rb). Its release is a platform gem, which no
 # RubyGems server holds and no Gemfile lists, by the SHA-256 that the
 # release's SHA256SUMS records for each gem. mise leaves the gem at the
 # path FLEDGE_PYM names (below), and the task unpacks and runs it from
@@ -350,7 +350,7 @@ platforms.macos-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases
 platforms.macos-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-macos-universal.tar.xz", checksum = "sha256:cbf33e0d169989c45f250c01e22f6db85471def1c53474a9b408419de2f2e4fa", bin_path = "include", strip_components = 1 }
 
 [env]
-# The gem of pym (http:pym above), where mise installed it, for rake pym
+# The gem of pym (http:pym above), where mise installed it, for rake misses
 # (Pym::Tool). mise names the file after the tool. Where none is
 # installed, as on an Intel Mac, the variable is empty.
 FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"].path }}/pym{% endif %}', tools = true }

@@ -1,0 +1,253 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "open3"
+require_relative "../tasks/fast_check"
+require_relative "../tasks/misses"
+
+# The record of what lib/'s tests miss, and the check that holds each
+# file to it (tasks/misses.rb), with pym's logs written by hand.
+class MissesTest < Minitest::Test
+  A = %w[NoControls BlockStatement x nil].freeze
+  B = %w[FalselyAccepted EqualityOperator a\ >=\ b a\ >\ b].freeze
+  C = %w[NoControls StringLiteral "hi" ""].freeze
+
+  def entry(*misses, tests: []) = Misses::Entry.new(misses:, tests:)
+
+  def record(entries) = Misses::Record.new(entries)
+
+  def miss(path, fingerprint, line: 1)
+    status, construct, code, change = fingerprint
+    Pym::Miss.new(path:, line:, column: 3, status:, construct:, code: [code], change: [change])
+  end
+
+  def test_an_entry_counts_a_repeated_miss_as_often_as_it_occurs
+    assert_equal [A], entry(A, A, B).beyond(entry(A, B))
+    assert_empty entry(A, B).beyond(entry(B, A, C))
+  end
+
+  def test_an_entry_tells_the_misses_no_test_runs
+    assert_equal [A, C], entry(A, B, C).uncontrolled
+  end
+
+  def test_the_record_reads_back_what_it_writes
+    written = record("lib/b.rb" => entry(B, A, tests: %w[test/b_test.rb test/a_test.rb]), "lib/a.rb" => entry).dump
+    read = Misses::Record.parse(written)
+
+    assert_equal entry(A, B, tests: %w[test/a_test.rb test/b_test.rb]).to_h.transform_values(&:sort), read["lib/b.rb"].to_h.transform_values(&:sort)
+    assert_equal entry, read["lib/a.rb"]
+    assert written.start_with?(Misses::Record::HEADER)
+    assert_operator written.index("lib/a.rb:"), :<, written.index("lib/b.rb:")
+  end
+
+  # One line for each miss, so that two changes to two misses merge.
+  def test_the_record_holds_each_miss_on_a_line_of_its_own
+    written = record("lib/a.rb" => entry(B, A, tests: %w[test/a_test.rb])).dump
+
+    assert_includes written, "lib/a.rb:\n  misses:\n  - #{JSON.generate(B)}\n  - #{JSON.generate(A)}\n  tests:\n  - \"test/a_test.rb\"\n"
+  end
+
+  def test_a_file_the_record_lacks_has_no_misses
+    assert_equal Misses::Entry.none, Misses::Record.parse(nil)["lib/new.rb"]
+    assert_equal Misses::Entry.none, Misses::Record.parse("# only words\n")["lib/new.rb"]
+  end
+
+  def test_the_record_tells_which_entries_changed
+    base = record("lib/a.rb" => entry(A), "lib/b.rb" => entry(B), "lib/c.rb" => entry)
+    head = record("lib/a.rb" => entry(A), "lib/b.rb" => entry, "lib/d.rb" => entry)
+
+    assert_equal %w[lib/b.rb lib/c.rb lib/d.rb], head.changed_since(base).sort
+  end
+
+  def test_the_record_tells_which_files_a_test_file_reaches
+    base = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]), "lib/b.rb" => entry(tests: %w[test/b_test.rb test/a_test.rb]))
+
+    assert_equal %w[lib/a.rb lib/b.rb], base.reached_by(%w[test/a_test.rb])
+    assert_equal %w[lib/b.rb], base.reached_by(%w[test/b_test.rb])
+  end
+
+  def test_the_record_takes_what_was_measured_and_drops_the_files_gone
+    base = record("lib/a.rb" => entry(A), "lib/b.rb" => entry(B))
+
+    assert_equal({ "lib/a.rb" => entry, "lib/c.rb" => entry(C) }, base.with({ "lib/c.rb" => entry(C), "lib/a.rb" => entry }, gone: %w[lib/b.rb]).entries)
+  end
+
+  # A static change runs through every test, so it would tie each file to
+  # every test file.
+  def test_a_measurement_takes_each_files_misses_and_the_test_files_that_run_its_changes
+    log = Pym::Log.new("[NoControls] BlockStatement\nlib/a.rb:2:3\n-   x\n+   nil\n\n")
+    json = {
+      "files" => { "lib/a.rb" => { "mutants" => [{ "coveredBy" => ["ATest#test_one"] }, { "coveredBy" => ["BTest#test_two"], "static" => true }] } },
+      "testFiles" => { "test/a_test.rb" => { "tests" => [{ "id" => "ATest#test_one" }] }, "test/b_test.rb" => { "tests" => [{ "id" => "BTest#test_two" }] } },
+    }
+
+    entries = Misses::Measurement.new(log:, files: %w[lib/a.rb lib/b.rb], json:).entries
+
+    assert_equal({ "lib/a.rb" => entry(A, tests: %w[test/a_test.rb]), "lib/b.rb" => entry }, entries)
+  end
+
+  def selection(changed: [], base: record({}), head: base, present: %w[lib/a.rb lib/b.rb lib/c.rb], uncontrolled: nil)
+    Misses::Selection.new(changed:, base:, head:, present:, uncontrolled:)
+  end
+
+  def test_a_change_to_a_file_of_lib_selects_it
+    assert_equal %w[lib/b.rb], selection(changed: %w[lib/b.rb README.md lib/fledge/templates/x.erb]).files
+  end
+
+  def test_a_change_to_a_test_file_selects_the_files_it_reaches_in_the_base_record
+    base = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]), "lib/c.rb" => entry(tests: %w[test/c_test.rb]))
+
+    assert_equal %w[lib/a.rb], selection(changed: %w[test/a_test.rb test/test_helper.rb], base:).files
+  end
+
+  # An entry changed by hand is measured, so the record never holds what
+  # nobody measured.
+  def test_a_change_to_a_files_entry_selects_it
+    base = record("lib/a.rb" => entry(A))
+
+    assert_equal %w[lib/a.rb], selection(base:, head: record("lib/a.rb" => entry)).files
+  end
+
+  # A change elsewhere can leave a file's code unrun by any test, which the
+  # green rabbit test over all of lib/ shows, in either direction.
+  def test_a_file_whose_changes_no_test_runs_differ_from_the_record_is_selected
+    base = record("lib/a.rb" => entry(A, B), "lib/b.rb" => entry(C))
+
+    files = selection(base:, uncontrolled: { "lib/a.rb" => [A], "lib/c.rb" => [C] }).files
+
+    assert_equal %w[lib/b.rb lib/c.rb], files
+  end
+
+  def test_a_file_gone_from_lib_is_not_verified_and_is_gone
+    base = record("lib/gone.rb" => entry(A))
+
+    assert_empty selection(changed: %w[lib/gone.rb], base:).files
+    assert_equal %w[lib/gone.rb], selection(base:).gone
+  end
+
+  def judgment(measured, base:, head: base, misses: {}, gone: []) = Misses::Judgment.new(measured:, base:, head:, misses:, gone:)
+
+  # The message names the file, and the line of each miss the record
+  # lacks, not of those it has.
+  def test_a_file_with_more_misses_than_the_base_allows_fails_naming_the_new_line
+    base = record("lib/a.rb" => entry(A))
+    misses = { "lib/a.rb" => [miss("lib/a.rb", A, line: 4), miss("lib/a.rb", B, line: 9)] }
+
+    failures = judgment({ "lib/a.rb" => entry(A, B) }, base:, misses:).failures
+
+    assert_equal ["lib/a.rb has 2 misses, where #{Misses::PATH} allows 1. Those it lacks:", "  lib/a.rb:9:3: [FalselyAccepted] EqualityOperator: a >= b => a > b"], failures
+  end
+
+  # Raising the record in the same push changes nothing: the base is what
+  # the push is held to.
+  def test_a_record_raised_with_the_change_still_fails
+    base = record("lib/a.rb" => entry(A))
+    head = record("lib/a.rb" => entry(A, B))
+
+    refute_empty judgment({ "lib/a.rb" => entry(A, B) }, base:, head:).regressions
+  end
+
+  def test_a_new_file_with_a_miss_fails_since_it_is_tested_whole
+    failure = judgment({ "lib/new.rb" => entry(C) }, base: record({})).failures.first
+
+    assert_includes failure, "allows 0, since a file it lacks is tested whole"
+  end
+
+  # The record follows a file that improves, in the same push.
+  def test_a_file_that_improved_fails_until_the_record_follows
+    base = record("lib/a.rb" => entry(A, B))
+    measured = { "lib/a.rb" => entry(A) }
+
+    assert_equal ["lib/a.rb: its entry in #{Misses::PATH} isn't what pym measured; run rake misses, and commit #{Misses::PATH}"], judgment(measured, base:).failures
+    assert_empty judgment(measured, base:).regressions
+    assert_empty judgment(measured, base:, head: record("lib/a.rb" => entry(A))).failures
+  end
+
+  # As many misses as before, though another one, is no worse.
+  def test_a_file_that_traded_one_miss_for_another_is_no_worse
+    base = record("lib/a.rb" => entry(A))
+
+    assert_empty judgment({ "lib/a.rb" => entry(C) }, base:, head: record("lib/a.rb" => entry(C))).failures
+  end
+
+  def test_what_got_no_worse_is_kept_for_the_record
+    base = record("lib/a.rb" => entry(A), "lib/b.rb" => entry)
+
+    assert_equal({ "lib/a.rb" => entry }, judgment({ "lib/a.rb" => entry, "lib/b.rb" => entry(B) }, base:).kept)
+  end
+
+  def test_a_file_gone_from_lib_that_the_record_still_lists_fails
+    base = record("lib/gone.rb" => entry(A))
+
+    assert_equal ["lib/gone.rb is gone from lib/, and #{Misses::PATH} still lists it; run rake misses, and commit #{Misses::PATH}"], judgment({}, base:, gone: %w[lib/gone.rb]).failures
+    assert_empty judgment({}, base:, head: record({}), gone: %w[lib/gone.rb]).failures
+  end
+
+  # A pym that prints +green+ for a run that stops after the green rabbit
+  # test, and otherwise prints +full+ and writes +json+ where pym writes
+  # its JSON log, in the folder it runs in.
+  FakePym = Struct.new(:green, :full, :json) do
+    def command(*arguments)
+      text = arguments.include?("--green-rabbit-test-only") ? green : full
+      script = "require 'fileutils'; FileUtils.mkdir_p('reports/mutation'); File.write('reports/mutation/mutation.json', #{json.inspect}); print #{text.inspect}"
+      [RbConfig.ruby, "-e", script]
+    end
+
+    def environment = {}
+  end
+
+  def git(dir, *)
+    out, status = Open3.capture2e("git", "-c", "user.name=t", "-c", "user.email=t@t", *, chdir: dir)
+    assert_predicate status, :success?, out
+    out
+  end
+
+  # A change to lib/a.rb: the green rabbit test finds lib/b.rb's change no
+  # test runs as the record has it, so only lib/a.rb is verified in full,
+  # and it lost its miss, which the check writes into the record.
+  def test_the_check_verifies_what_the_change_can_have_made_worse_and_writes_the_record
+    Dir.mktmpdir do |dir|
+      git(dir, "init", "-q")
+      FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "test")])
+      File.write(File.join(dir, "lib", "a.rb"), "x\n")
+      File.write(File.join(dir, "lib", "b.rb"), "y\n")
+      File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => entry(B), "lib/b.rb" => entry(A)).dump)
+      git(dir, "add", "-A")
+      git(dir, "commit", "-q", "-m", "base")
+      File.write(File.join(dir, "lib", "a.rb"), "z\n")
+      green = "[NoControls] BlockStatement\nlib/b.rb:1:1\n-   x\n+   nil\n\n"
+      json = JSON.generate("files" => { "lib/a.rb" => { "mutants" => [{ "coveredBy" => ["ATest#test_a"] }] } }, "testFiles" => { "test/a_test.rb" => { "tests" => [{ "id" => "ATest#test_a" }] } })
+
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: FakePym.new(green, "", json))
+      judgment = check.judge(check.selection.files)
+
+      assert_equal %w[lib/a.rb], check.selection.files
+      assert_empty judgment.regressions
+      assert check.write(judgment)
+      assert_equal entry(tests: %w[test/a_test.rb]), Misses::Record.parse(File.read(File.join(dir, Misses::PATH)))["lib/a.rb"]
+      refute check.write(judgment)
+    end
+  end
+
+  # The push that adds the record compares with a commit that lacks it.
+  def test_a_base_from_before_the_record_takes_the_record_the_change_brings
+    Dir.mktmpdir do |dir|
+      git(dir, "init", "-q")
+      git(dir, "commit", "-q", "--allow-empty", "-m", "base")
+      FileUtils.mkdir_p(File.join(dir, "test"))
+      File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => entry(A)).dump)
+
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: nil)
+
+      assert_equal entry(A), check.base["lib/a.rb"]
+    end
+  end
+
+  def test_files_are_grouped_by_their_lines_the_longest_first
+    Dir.mktmpdir do |dir|
+      { "a" => 500, "b" => 300, "c" => 200, "d" => 700 }.each { |name, lines| File.write(File.join(dir, name), "x\n" * lines) }
+
+      assert_equal [%w[d], %w[a], %w[b c]], Misses.shards(%w[a b c d], dir)
+    end
+  end
+end

@@ -69,6 +69,19 @@ class StepInputsTest < Minitest::Test
     refute_equal before, inputs.digest("runtime-x86_64-linux")
   end
 
+  # Only the misses jobs read the record of what lib/'s tests miss, so a
+  # push that writes it runs no platform's tests again.
+  def test_the_record_of_misses_is_no_input_of_the_tests
+    write("test/misses_test.rb", "one\n")
+    write("test/misses.yml", "one\n")
+    sh("git", "add", "-A")
+    before = inputs.digest("tests-x86_64-linux")
+    write("test/misses.yml", "two\n")
+    sh("git", "add", "-A")
+
+    assert_equal before, inputs.digest("tests-x86_64-linux")
+  end
+
   def test_each_platform_has_a_digest_of_its_own
     refute_equal inputs.digest("runtime-x86_64-linux"), inputs.digest("runtime-aarch64-linux")
     assert_match(/\A\h{24}\z/, inputs.digest("tests-x86_64-linux"))

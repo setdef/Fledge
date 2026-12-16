@@ -181,9 +181,11 @@ class StepInputs
     "msix-install" => "msix-install-",
   }.freeze
 
-  # The file git tracks that a check's globs match but that is no input:
-  # the record CI's runs write of what each runtime holds.
-  LEFT_OUT = %w[runtime/audited.yml].freeze
+  # The files git tracks that a check's globs match but that are no input:
+  # the record CI's runs write of what each runtime holds, and the record
+  # of what lib/'s tests miss, which only the misses jobs read
+  # (tasks/misses.rb).
+  LEFT_OUT = %w[runtime/audited.yml test/misses.yml].freeze
 
   # The kind of the check named +check+, such as "runtime" for
   # "runtime-x86_64-linux".

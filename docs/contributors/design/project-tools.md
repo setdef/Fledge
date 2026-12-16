@@ -18,6 +18,7 @@
 | `test_tiers.rb` | splits the tests into the unit tier and `test/integration`, and refuses a unit test that reads a runtime a build left |
 | `fixture_gems.rb` (`rake test:fixture_gems`) | the gems written for the tests, in `test/fixtures/gems`, which fixtures keep as `.gem` files in their `vendor/cache` and lock from a host no name server answers for (`gems.fledge.invalid`), or, for `real_gems`, in a `mirror` folder that `.github/scripts/gem-mirror.rb` serves behind a login, so that its build has to ask a gem server; the task builds them again from their sources and writes their SHA-256s into the fixtures' lockfiles, and `test/fixture_gems_test.rb` fails when a kept file no longer holds its source |
 | `pym.rb` | runs pym, the command of [setdef/PokaYokeMutation](https://github.com/setdef/PokaYokeMutation), from the gem `mise.toml` pins, over files of `lib/` with the unit tier, and reads the changes the tests miss from its clear-text log |
+| `misses.rb` (`rake misses`) | holds each file of `lib/` to `test/misses.yml`, the record of what the unit tests miss: chooses the files a change can have made worse, verifies them with pym, fails for each that got worse, and writes the record |
 | `adr_digest.rb` (`rake adr:digest`) | prints each ADR's title, problem, drivers, and chosen option |
 | `windows_dlls.rb` | writes `lib/fledge/linkage/windows.yml`, the DLLs every Windows has, from a pinned list |
 
@@ -59,6 +60,43 @@ pym's release is a gem for each platform, which carries the Ruby that pym runs o
 - **The tests get back the PATH that started pym.** Fledge's launcher puts an app's Ruby first on PATH (`runtime/launcher/bundler.c`), and pym hands that PATH to the processes that run the tests. Under it, a test that runs `ruby` or `bundle` by name, or restores the environment from before Bundler, started pym's Ruby: in pym 0.1.6's run of the tests on the unchanged code, on x86_64 Linux on 2026-12-16, `ParityTest` failed every time, and `WorkflowInstalledTest` on one computer of two. `pym.rb` passes the PATH as `FLEDGE_TESTS_PATH`, and `test/test_helper.rb` sets PATH and Bundler's recorded PATH from it. With that, the 2,116 unit tests passed.
 - **The misses come from the clear-text log.** pym doesn't write its JSON log for a run that stops after the tests' first run (`--green-rabbit-test-only`), and lists the changes no test runs in its clear-text log in the form it gives a full run's misses, which its documentation describes. One reader serves both kinds of run.
 - **The unit tier alone.** pym's default patterns take every `*_test.rb` under `test/`, the integration tier's and the fixtures' with them.
+
+### What lib/'s tests miss
+
+`misses.rb` holds each file of `lib/` to `test/misses.yml`, the record of what the unit tests miss there, as pym finds it. A miss is a change pym makes that no test runs (NoControls) or that every test running it passes (FalselyAccepted); CONTRIBUTING.md's 100% is a file whose entry lists none. `rake misses` runs the check on the commits since the base and the working tree, and writes the record.
+
+**What a file's entry holds.** Each miss as `[status, construct, code, change]`: the first line pym shows of the code and of its change, and no line number, so that an edit above a miss leaves its entry alone. Two misses of one file can share that form, and the entry lists it twice. The entry also lists the test files whose tests run the file's code, from pym's JSON log, which is how a change to a test file finds the files it can reach.
+
+**What fails.**
+
+- A file with more misses than the record at the base gives it. The base is the commit the push is compared with, never the record the push brings, so raising the record in the same push changes nothing. The message gives each miss the base's entry lacks, with its line. A file the base lacks is new, and has none.
+- A file whose entry isn't what pym measured, though no worse: one that improved, or one whose misses changed for as many others. `rake misses` writes it, and it goes in the same push.
+- An entry for a file gone from `lib/`.
+
+The count, and not the list, is what can't grow: renaming a variable on a line that holds a miss replaces that miss with another, which is no worse, and the entry follows.
+
+**Which files a push can have made worse.** pym first runs the tests once over every file of `lib/` (`--green-rabbit-test-only`), which takes as long as the unit tier, about 40 seconds, and finds every change no test runs, in every file. Then it verifies in full the files that:
+
+- the push changes;
+- the push changes the entry of;
+- a test file the push changes reaches, by the base's record;
+- show other changes that no test runs than the base's record lists, in either direction.
+
+A full verification runs each change through the tests that run its code, and each static change (one in code that runs as its file loads, such as a constant) through all 2,116 unit tests in a fresh process. On x86_64 Linux on 2026-12-16, with pym 0.1.6, a static change took 30 to 65 seconds and any other change under 2, and all of `lib/` took about 43,000 CPU-seconds in 15 processes at once, so a full check of every push would take each push hours of runners.
+
+What that choice can't see: a change to one file that leaves a test unable to tell when another file is wrong, when the other file's code still runs; and a change to a test helper, which reaches every file.
+
+**At a base from before the record existed,** the check holds the push to the record it brings, since the base has none to hold it to.
+
+Rejected:
+
+- **Line and branch coverage** (Ruby's `Coverage`, SimpleCov): it finds the code no test runs, and not the code whose tests pass whatever it does, which issue 192 counts as untested too.
+- **A miss rate for each file:** adding tested code lowers a rate while the misses stay, so a file could gain untested code and pass.
+- **pym's `--andon`:** one rate for the whole run, and none for a file.
+- **Line numbers in the entries:** every edit above a miss would rewrite the entry, and two pushes that edit one file would clash in the record.
+- **`# pym permit` comments for each miss:** pym then counts a miss as excused, which is for a change no test can reject, and the distance to 100% would vanish from the count.
+- **Verifying all of `lib/` on each push,** in enough groups to finish in time: about 45 runners for each push.
+- **pym's `incremental`:** it reuses none of its results once any file it checks changes, as every push that reaches `lib/` does.
 
 ## Planning a run of CI
 

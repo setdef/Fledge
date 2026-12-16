@@ -4,7 +4,7 @@ An app's Ruby behaves as it does under `ruby main.rb`, or `bundle exec` for a pr
 
 An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components) has the same differences as one built on the default runtime, and no others.
 
-"`ruby main.rb`" here means your program run from your project's folder, by the Ruby you build with, in a terminal with a UTF-8 locale. The examples use the app `greet` from [the tutorial](../tutorial.md), built on x86-64 Linux into `dist/greet-x86_64-linux`.
+"`ruby main.rb`" here means your program run from your project's folder, by the Ruby you build with, in a terminal. The examples use the app `greet` from [the tutorial](../tutorial.md), built on x86-64 Linux into `dist/greet-x86_64-linux`.
 
 ## Summary
 
@@ -16,7 +16,6 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [Fledge's RubyGems defaults](#fledges-rubygems-defaults) | `$LOADED_FEATURES` lists `rubygems/defaults/operating_system.rb` | macOS, Linux, phones |
 | [`ruby` and gems' commands on `PATH`](#ruby-and-gems-commands-on-path) | `ENV["PATH"]` starts with the app's Ruby's `bin` folder | desktops, Android |
 | [A Ruby started on the app's program](#a-ruby-started-on-the-apps-program) | `RbConfig.ruby` run on the app's program starts the app again, through its launcher | desktops |
-| [The locale](#the-locale) | with no locale, or the C locale, the default encodings are UTF-8, not US-ASCII | macOS, Linux, phones |
 | [bootsnap and msgpack](#bootsnap-and-msgpack) | neither gem is installed | macOS, Linux |
 | [Bundler's settings](#bundlers-settings) | `Bundler.reset!` brings back the app's frozen settings, and `bundler/feature_flag.rb` never loads | apps with a `Gemfile` |
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
@@ -98,42 +97,6 @@ The runtime's `ruby`, whose path `RbConfig.ruby` returns, hands a script that is
 On Windows, as under `ruby.exe`, the restarted app is a new process with a new `Process.pid`, and a windowed app restarted this way opens a console while it runs, since `ruby.exe` is a console program.
 
 What to do: restart with `exec RbConfig.ruby, $0, *ARGV`. To start Ruby with an option, turn the option on in your code instead, as `RubyVM::YJIT.enable` does for `--yjit`.
-
-### The locale
-
-On macOS and Linux, when neither `LC_ALL` nor `LC_CTYPE` is set and the environment's locale is C or POSIX, `ruby` takes US-ASCII as the encoding it reads text, paths, and arguments in. The launcher, and the runtime's `ruby`, choose the first of `C.UTF-8`, `C.utf8`, `UTF-8`, and `en_US.UTF-8` the computer has, so `Encoding.default_external`, `Encoding.find("locale")`, and `Encoding.find("filesystem")` are UTF-8. A double-click, a service manager, and `env -i` start a program with no locale. Without the change, Bundler, and any code that joins or matches the app's paths, would fail when the app sits in a folder whose name is outside ASCII, such as the home folder of a person named José.
-
-Fledge adds nothing to `ENV`, so a program the app starts that isn't Ruby sees the person's locale. A `LC_ALL` or `LC_CTYPE` the person set, `C` included, is kept as `ruby` keeps it. On a computer with none of those four locales, the app stays in C, as `ruby` does.
-
-The phone runtimes make the same choice, since iOS and Android start an app with no locale; there your program reads UTF-8, as in your terminal.
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-# main.rb
-puts Encoding.default_external
-```
-<!-- SPDX-SnippetEnd -->
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```console
-$ env -i "$(command -v ruby)" main.rb
-US-ASCII
-$ env -i dist/greet-x86_64-linux/greet
-UTF-8
-$ env -i LC_ALL=C dist/greet-x86_64-linux/greet
-US-ASCII
-```
-<!-- SPDX-SnippetEnd -->
-
-What to do: nothing, for a program that reads and writes UTF-8. A program that needs the C locale's US-ASCII sets `LC_ALL=C` or `LC_CTYPE=C` for itself, or opens its files with an explicit encoding.
 
 ### bootsnap and msgpack
 
@@ -236,7 +199,7 @@ What to do: read the documents the app was opened with from `ARGV`, on every des
 
 ## On both phones
 
-These hold on iOS and Android, beside [The locale](#the-locale). The first four come from Fledge's phone runtimes; the last two are what each phone's system does to every app.
+These hold on iOS and Android. The first four come from Fledge's phone runtimes; the last two are what each phone's system does to every app.
 
 | What differs | What your code sees | What to do |
 | - | - | - |

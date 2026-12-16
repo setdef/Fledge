@@ -269,18 +269,16 @@ class ParityTest < Minitest::Test
     refute_predicate Parity::Reports.compare(none, stray, platform: "x86_64-linux").first, :justified?
   end
 
-  # The launcher's UTF-8 in place of a bare C locale is justified only in
-  # the run with no locale at all; under LC_ALL=C it would be a
-  # difference, and the no-locale run still allows what the script check
-  # allows.
-  def test_a_utf8_locale_in_place_of_c_is_justified_only_with_no_locale
-    reference = { "Encoding.default_external" => "US-ASCII", "$0" => "main.rb" }
-    app = { "Encoding.default_external" => "UTF-8", "$0" => "<app>/main.rb" }
+  # No justification covers a locale's encodings: with no locale, the
+  # app's Ruby reads text as ruby does, so UTF-8 where ruby has US-ASCII
+  # is a difference in every check, the windowed one included.
+  def test_a_utf8_locale_in_place_of_c_is_never_justified
+    reference = { "Encoding.default_external" => "US-ASCII" }
+    app = { "Encoding.default_external" => "UTF-8" }
 
-    assert Parity::Reports.compare(reference, app, platform: "x86_64-linux", check: :no_locale).all?(&:justified?)
-    refute_predicate Parity::Reports.compare(reference, app, platform: "x86_64-linux").first, :justified?
-    refute_predicate Parity::Reports.compare(app, reference, platform: "x86_64-linux", check: :no_locale).first, :justified?,
-      "a C locale where ruby has UTF-8 is not"
+    %i[script bundle windowed].each do |check|
+      refute_predicate Parity::Reports.compare(reference, app, platform: "x86_64-linux", check:).first, :justified?, check
+    end
   end
 
   # Windows' own spelling of PATH naming the bundle's gems is justified
@@ -308,14 +306,11 @@ class ParityTest < Minitest::Test
     refute Parity::Reports.compare(reference, elsewhere, platform: "x64-mingw-ucrt", check: :spelled).all?(&:justified?)
   end
 
-  # A desktop may start a windowed app with no locale, as Launch Services
-  # does, so the windowed check allows what the check with no locale
-  # allows, and what the script check does, but not the gem-shaped one's.
-  def test_the_windowed_check_allows_the_script_and_no_locale_justifications
-    reference = { "Encoding.default_external" => "US-ASCII", "$0" => "main.rb" }
-    app = { "Encoding.default_external" => "UTF-8", "$0" => "<app>/main.rb" }
-
-    assert Parity::Reports.compare(reference, app, platform: "arm64-darwin", check: :windowed).all?(&:justified?)
+  # The windowed check allows what the script check does, but not the
+  # gem-shaped one's.
+  def test_the_windowed_check_allows_the_script_justifications
+    assert_predicate Parity::Reports.compare({ "$0" => "main.rb" }, { "$0" => "<app>/main.rb" }, platform: "arm64-darwin",
+      check: :windowed).first, :justified?
     refute_predicate Parity::Reports.compare({ "$0" => "exe/my_cool_app" }, { "$0" => "<app>/my_cool_app" }, platform: "arm64-darwin",
       check: :windowed).first, :justified?
   end

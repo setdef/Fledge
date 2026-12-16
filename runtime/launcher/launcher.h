@@ -19,10 +19,7 @@
  * pass to an app. config.c holds another: how to read fledge.cfg, which
  * says what the app runs. bundler.c holds a third: how an app with a
  * Gemfile gets the Bundler and the environment bundle exec would give
- * it. locale.c holds
- * how macOS, Linux, and the mobile runtimes choose a UTF-8 locale, for
- * the launcher and for the runtime's bin/ruby (ruby_main.c) alike.
- * relaunch.c holds how bin/ruby hands an app's own program back to the
+ * it. relaunch.c holds how bin/ruby hands an app's own program back to the
  * app's launcher, and windows_relaunch.c how a Windows runtime's
  * ruby.exe and rubyw.exe do.
  */
@@ -134,12 +131,6 @@ int fledge_parse_config(char *text, const char *program, fledge_same_name same_n
                         const char **problem);
 
 #ifndef _WIN32
-/*
- * Sets LC_CTYPE from the environment, as Ruby's main.c does, and turns a
- * bare C or POSIX locale into a UTF-8 one (locale.c).
- */
-void fledge_coerce_locale(void);
-
 /*
  * Writes the absolute, symlink-free path of the running executable into
  * out, which holds size bytes. Returns 0, or -1 with errno set.

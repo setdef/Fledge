@@ -51,7 +51,7 @@
  * fledge_ruby_main is the main function of the Android runtime's ruby
  * program, which RbConfig.ruby names in an app. It is what the
  * desktop's bin/ruby is (runtime/launcher/ruby_main.c): Ruby's main.c,
- * with the launcher's locale, and with the app's own program handed to
+ * with the app's own program handed to
  * the app's way of starting, as fledge_relaunch hands it to the launcher,
  * here fledge_ruby_run_app in the program's own process. It
  * takes Ruby's arguments as they come, RUBYOPT included, as ruby does,
@@ -68,6 +68,7 @@
 #include <ruby/io.h>
 
 #include <limits.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -280,7 +281,7 @@ prepare(const char *root, const char *caller)
     }
     fledge_ruby_read_commands(root);
     soften_fdsan();
-    fledge_coerce_locale();
+    setlocale(LC_CTYPE, "");
     ruby_embed_libruby_path = libruby;
     return 0;
 }

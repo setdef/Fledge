@@ -191,7 +191,6 @@ class RuntimeBuilder
         File.join(Mobile::MOBILE, "fledge_ruby.c"),
         File.join(Mobile::MOBILE, "output.c"),
         File.join(Mobile::MOBILE, "apple.c"),
-        File.join(Recipe::LAUNCHER, "locale.c"),
         File.join(Recipe::LAUNCHER, "config.c"),
         File.join(Recipe::LAUNCHER, "bundler.c"),
       ]

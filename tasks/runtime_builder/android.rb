@@ -162,8 +162,9 @@ class RuntimeBuilder
     end
 
     # The embedding API's sources (runtime/mobile/): its C, the logcat
-    # and JNI half (android.c), and the launcher's locale.c, each checked
-    # by clang's static analyzer with the launcher's warnings as errors.
+    # and JNI half (android.c), and the launcher's config.c and bundler.c,
+    # each checked by clang's static analyzer with the launcher's warnings
+    # as errors.
     private def api_sources
       [
         File.join(MOBILE, "fledge_ruby.c"),
@@ -171,7 +172,6 @@ class RuntimeBuilder
         File.join(MOBILE, "android.c"),
         File.join(MOBILE, "library_links.c"),
         File.join(MOBILE, "commands.c"),
-        File.join(Recipe::LAUNCHER, "locale.c"),
         File.join(Recipe::LAUNCHER, "config.c"),
         File.join(Recipe::LAUNCHER, "bundler.c"),
       ]

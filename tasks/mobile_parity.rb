@@ -386,38 +386,21 @@ class MobileParity
     end
   end
 
-  # The names of a UTF-8 locale the reference Ruby tries, in order:
-  # en_US.UTF-8, which macOS, most Linux desktops, and CI's runners
-  # have, then those Fledge's runtime tries (runtime/launcher/locale.c),
-  # of which a stock Ubuntu or a container that generated no locale has
-  # C.UTF-8 alone. Ruby sets only LC_CTYPE from the environment (main.c,
-  # line 58, at Ruby 4.1.0-preview1), so the name changes nothing the
-  # reference shows but the character set, which is UTF-8 under each.
-  REFERENCE_LOCALES = %w[en_US.UTF-8 C.UTF-8 C.utf8 UTF-8].freeze
-
-  # The first of REFERENCE_LOCALES this computer has, asked of +ruby+,
-  # the reference Ruby: the first under which its
-  # Encoding.locale_charmap is UTF-8, as the block, if given, reports
-  # it for a LANG. With none, stock Ruby would read every path and
-  # argument as US-ASCII, and the check would report that as the
-  # phone's difference, so it stops and says so.
-  def self.reference_locale(ruby, &charmap)
-    charmap ||= lambda do |name|
-      IO.popen({ "LANG" => name }, [ruby, "--disable-gems", "-e", "print Encoding.locale_charmap"], unsetenv_others: true, &:read)
-    end
-    REFERENCE_LOCALES.find { |name| charmap.call(name).casecmp?("UTF-8") } or
-      raise "this computer has no UTF-8 locale: #{ruby} reads text as UTF-8 under none of LANG=#{REFERENCE_LOCALES.join(', ')}. " \
-        "Generate one, such as C.UTF-8, for the reference Ruby to run in as a person's Ruby does"
-  end
-
-  # The environment the reference Ruby, +ruby+, runs main.rb in: a
-  # person's, with the UTF-8 locale +locale+, a home folder of its own
-  # in +work+, and the caller's PATH with that Ruby's bin folder first,
-  # as a developer's shell has it (Parity#developer), but nothing else
-  # of the caller's own Ruby, and none of the runner's other settings,
-  # which the phone's app does not see either.
-  def self.reference_environment(work, locale, ruby, env = ENV.to_h)
-    { "PATH" => [File.dirname(ruby), env.fetch("PATH")].join(File::PATH_SEPARATOR), "HOME" => File.join(work, "home"), "LANG" => locale }
+  # The environment the reference Ruby, +ruby+, runs main.rb in for the
+  # phone +platform+: a person's, with the locale the phone's C library
+  # gives every program, a home folder of its own in +work+, and the
+  # caller's PATH with that Ruby's bin folder first, as a developer's
+  # shell has it (Parity#developer), but nothing else of the caller's own
+  # Ruby, and none of the runner's other settings, which the phone's app
+  # does not see either. A phone starts every app with no locale. On iOS
+  # that is the C locale, as on a desktop; Android's bionic takes C.UTF-8
+  # for setlocale(LC_CTYPE, "") whatever the environment says
+  # (libc/bionic/locale.cpp, setlocale and __is_utf8_locale, at
+  # android-16.0.0_r1), so a plain ruby there reads UTF-8, as a desktop
+  # ruby does under C.UTF-8.
+  def self.reference_environment(work, ruby, platform, env = ENV.to_h)
+    locale = Parity::ANDROID.include?(platform) ? { "LANG" => "C.UTF-8" } : {}
+    { "PATH" => [File.dirname(ruby), env.fetch("PATH")].join(File::PATH_SEPARATOR), "HOME" => File.join(work, "home"), **locale }
   end
 
   # The differences between the phone's +report+ and the +reference+
@@ -538,7 +521,7 @@ class MobileParity
       FileUtils.rm_rf(File.join(folder, ".bundle"))
       parity = Parity.new(platform: desktop, work: @work, **{ runtimes: @runtimes }.compact)
       ruby = parity.reference_ruby
-      env = MobileParity.reference_environment(@work, MobileParity.reference_locale(ruby), ruby)
+      env = MobileParity.reference_environment(@work, ruby, @target)
       parity.bundle_exec_report(folder, env.merge("GEM_HOME" => File.join(@work, "person-gems")))
     end
   end
@@ -555,7 +538,7 @@ class MobileParity
       app = File.join(@work, "reference-app")
       FileUtils.rm_rf(app)
       FileUtils.cp_r(Parity::PROBE, app)
-      out, err, status = Open3.capture3(MobileParity.reference_environment(@work, MobileParity.reference_locale(ruby), ruby), ruby, "main.rb", chdir: app, unsetenv_others: true)
+      out, err, status = Open3.capture3(MobileParity.reference_environment(@work, ruby, @target), ruby, "main.rb", chdir: app, unsetenv_others: true)
       raise "ruby main.rb failed (#{status}):\n#{out}\n#{err}" unless status.success?
 
       Parity::Reports.report(out)

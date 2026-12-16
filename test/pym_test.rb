@@ -1,0 +1,185 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../tasks/pym"
+
+# How Fledge runs pym (tasks/pym.rb), and what it reads of pym's
+# clear-text log, in the form pym's documentation gives
+# (docs/reference/reporters-and-logs.md at v0.1.6).
+class PymTest < Minitest::Test
+  LOG = <<~TEXT
+
+    All poka-yokes/invoice_test.rb
+      ✓ test_discount_above_the_threshold (rejected 13)
+
+    [NoControls] BlockStatement
+    lib/invoice.rb:33:5
+    -       today > @due_on
+    +       nil
+
+    [FalselyAccepted] EqualityOperator
+    lib/invoice.rb:25:5
+    -       subtotal >= DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0
+    +       subtotal > DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0
+    Controls:
+        test_discount_above_the_threshold
+
+
+    [NoControls] ArrayDeclaration
+    lib/fledge/list.rb:4:12
+    -     NAMES = [
+    -       "a",
+    -     ].freeze
+    +     NAMES = [].freeze
+
+    Ran 0.95 poka-yokes per red rabbit on average.
+    ------------|--------------------|
+    Miss rate 27.27%, in the yellow zone.
+  TEXT
+
+  def misses = Pym::Log.new(LOG).misses
+
+  def test_the_log_lists_each_miss_with_its_place_status_and_construct
+    assert_equal [
+      ["lib/invoice.rb", 33, 5, "NoControls", "BlockStatement"],
+      ["lib/invoice.rb", 25, 5, "FalselyAccepted", "EqualityOperator"],
+      ["lib/fledge/list.rb", 4, 12, "NoControls", "ArrayDeclaration"],
+],
+      misses.map { |miss| [miss.path, miss.line, miss.column, miss.status, miss.construct] }
+  end
+
+  # The lines of controls after a miss that the tests passed are no part
+  # of its code or its change.
+  def test_a_miss_holds_the_lines_of_its_code_and_of_its_change
+    falsely = misses[1]
+
+    assert_equal ["    subtotal >= DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0"], falsely.code
+    assert_equal ["    subtotal > DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0"], falsely.change
+    assert_equal 3, misses[2].code.size
+  end
+
+  # A miss's fingerprint leaves out its line, so that an edit above it
+  # leaves it as it was.
+  def test_a_fingerprint_is_the_status_construct_and_first_lines_without_the_place
+    assert_equal ["NoControls", "ArrayDeclaration", "NAMES = [", "NAMES = [].freeze"], misses[2].fingerprint
+    assert_equal misses[2].fingerprint, misses[2].with(line: 40, column: 1).fingerprint
+  end
+
+  def test_a_miss_reads_as_its_place_and_what_changed
+    assert_equal "lib/invoice.rb:33:5: [NoControls] BlockStatement: today > @due_on => nil", misses[0].to_s
+  end
+
+  # A change to nothing, such as a block emptied, shows no line after "+".
+  def test_a_change_to_nothing_has_an_empty_first_line
+    log = Pym::Log.new("[NoControls] BlockStatement\nlib/a.rb:1:1\n-   x\n\n")
+
+    assert_equal ["NoControls", "BlockStatement", "x", ""], log.misses.first.fingerprint
+  end
+
+  def test_a_log_of_no_misses_lists_none
+    assert_empty Pym::Log.new("Miss rate n/a: 0 red rabbits detected or missed.\n").misses
+  end
+
+  # Only the unit tests run: the integration tier builds apps, and a
+  # fixture's tests are its app's.
+  def test_a_verification_runs_the_unit_tests_over_its_files
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb lib/b.rb], log: "/r/log").arguments
+
+    assert_equal %w[verify --no-color --reporters clear-text,json], arguments.first(4)
+    assert_equal %w[--scope lib/a.rb lib/b.rb], arguments.last(3)
+    assert_equal Pym::TEST_FILES, arguments.each_cons(2).select { |flag, _| flag == "--minitest.test-files" }.map(&:last)
+    refute_includes arguments, "--green-rabbit-test-only"
+  end
+
+  # pym writes no JSON log of a verification that ends after the green
+  # rabbit test, and lists the changes no test runs in the clear-text one.
+  def test_a_green_verification_stops_after_the_green_rabbit_test_with_the_clear_text_log_alone
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", green: true).arguments
+
+    assert_includes arguments, "--green-rabbit-test-only"
+    assert_equal "clear-text", arguments[arguments.index("--reporters") + 1]
+  end
+
+  # A pym that prints +log+ and exits with +status+, with the variables the
+  # tool gives it.
+  StandIn = Struct.new(:log, :status) do
+    def command(*) = [RbConfig.ruby, "-e", "print ENV.fetch('MARK'), #{log.inspect}; exit #{status}"]
+    def environment = { "MARK" => "" }
+  end
+
+  # pym exits with 1 when the miss rate is over its andon rate, which a
+  # finished verification may be; Fledge sets none, and reads the log.
+  def test_a_verification_that_pym_finishes_answers_its_log
+    Dir.mktmpdir do |dir|
+      [0, 1].each do |status|
+        log = Pym::Verification.new(tool: StandIn.new(LOG, status), root: dir, files: %w[lib/a.rb], log: File.join(dir, "logs", "full.txt")).run
+
+        assert_equal 3, log.misses.size
+      end
+    end
+  end
+
+  def test_a_verification_pym_cant_finish_fails
+    Dir.mktmpdir do |dir|
+      error = assert_raises(Pym::Error) do
+        Pym::Verification.new(tool: StandIn.new("", 2), root: dir, files: %w[lib/a.rb], log: File.join(dir, "full.txt")).run
+      end
+      assert_includes error.message, "exit status 2"
+    end
+  end
+
+  def test_the_tool_starts_pyms_executable_from_the_unpacked_gem_on_this_ruby
+    Dir.mktmpdir do |dir|
+      gem = build_gem(dir)
+      command = Pym::Tool.new(root: dir, gem:).command("--version")
+      folder = command[2].delete_suffix("/lib")
+
+      assert_equal [RbConfig.ruby, "-I"], command.first(2)
+      assert_equal [File.join(folder, "exe", "pym"), "--version"], command.last(2)
+      assert_path_exists File.join(folder, "exe", "pym")
+      assert_equal File.join(dir, "tmp", "pym"), File.dirname(folder)
+    end
+  end
+
+  # A second run takes the gem it unpacked before, by the gem's digest.
+  def test_the_tool_unpacks_a_gem_once
+    Dir.mktmpdir do |dir|
+      tool = Pym::Tool.new(root: dir, gem: build_gem(dir))
+      folder = tool.command.fetch(2)
+      File.write(File.join(folder, "marker"), "")
+
+      assert_equal folder, tool.command.fetch(2)
+      assert_path_exists File.join(folder, "marker")
+    end
+  end
+
+  def test_the_tool_says_why_it_has_no_gem_to_run
+    error = assert_raises(Pym::Error) { Pym::Tool.new(root: "/r", gem: "").command }
+    assert_includes error.message, "FLEDGE_PYM is empty"
+
+    error = assert_raises(Pym::Error) { Pym::Tool.new(root: "/r", gem: "/nowhere/pym").command }
+    assert_includes error.message, "/nowhere/pym"
+  end
+
+  def test_the_tests_see_the_path_pym_started_with
+    assert_equal({ "FLEDGE_TESTS_PATH" => ENV.fetch("PATH", "") }, Pym::Tool.new(root: "/r").environment)
+  end
+
+  # A gem whose files are exe/pym and lib/pym.rb, as pym's gem lays out
+  # its executable and code.
+  private def build_gem(dir)
+    source = File.join(dir, "source")
+    FileUtils.mkdir_p([File.join(source, "exe"), File.join(source, "lib")])
+    File.write(File.join(source, "exe", "pym"), "puts 'pym'\n")
+    File.write(File.join(source, "lib", "pym.rb"), "")
+    spec = Gem::Specification.new do |s|
+      s.name = "pym"
+      s.version = "0.1.6"
+      s.summary = "pym"
+      s.authors = ["setdef"]
+      s.files = %w[exe/pym lib/pym.rb]
+    end
+    Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Dir.chdir(source) { Gem::Package.build(spec, true) } }
+    File.join(source, "pym-0.1.6.gem")
+  end
+end

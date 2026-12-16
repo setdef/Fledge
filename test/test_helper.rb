@@ -1,5 +1,15 @@
 # frozen_string_literal: true
 
+# Under pym (tasks/pym.rb), the PATH that started it. pym is an app
+# Fledge built, whose launcher puts the app's Ruby first on PATH, and pym
+# hands that PATH to the tests, so a test that starts ruby or bundle by
+# name, or restores the environment from before Bundler, would start
+# pym's Ruby in place of Fledge's.
+if (path = ENV["FLEDGE_TESTS_PATH"])
+  ENV["PATH"] = path
+  ENV["BUNDLER_ORIG_PATH"] = path if ENV.key?("BUNDLER_ORIG_PATH")
+end
+
 lib = File.expand_path("../lib", __dir__)
 $LOAD_PATH.unshift(lib) unless $LOAD_PATH.include?(lib)
 require "fledge"

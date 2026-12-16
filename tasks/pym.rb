@@ -1,0 +1,157 @@
+# frozen_string_literal: true
+
+require "bundler"
+require "digest"
+require "fileutils"
+require "rbconfig"
+require "rubygems/package"
+
+# pym, the command of setdef/PokaYokeMutation, which finds each change to
+# a file of lib/ that no unit test runs, or that every unit test passes
+# (a miss, in pym's words). mise installs its platform gem at the release
+# mise.toml pins, and FLEDGE_PYM holds the gem's path; no Gemfile lists it, and
+# pym runs the tests on the Ruby that starts it, inside Fledge's bundle.
+module Pym
+  # Raised when this computer has no gem of pym's to run, or pym can't
+  # finish a verification.
+  class Error < StandardError; end
+
+  # The unit tests pym runs: every test file but the integration tier's
+  # (tasks/test_tiers.rb) and the fixtures', which test the fixtures' apps.
+  TEST_FILES = %w[test/**/*_test.rb !test/integration/**/* !test/fixtures/**/*].freeze
+
+  # The gem of pym's at the path +gem+, unpacked under +root+'s tmp/pym, and
+  # the command that starts it.
+  class Tool
+    def initialize(root:, gem: ENV.fetch("FLEDGE_PYM", ""))
+      @root = root
+      @gem = gem
+    end
+
+    # The command that runs pym with +arguments+ on the Ruby running this
+    # code, which is the one mise.toml pins and Fledge's bundle is
+    # installed for. pym's executable finds the app its gem carries beside
+    # itself, so the gem is unpacked rather than installed.
+    def command(*arguments)
+      folder = unpacked
+      [RbConfig.ruby, "-I", File.join(folder, "lib"), File.join(folder, "exe", "pym"), *arguments]
+    end
+
+    # The variables pym's processes need beyond this process's: the PATH
+    # the tests are to see (test/test_helper.rb reads it back).
+    #
+    # pym is an app Fledge built, and Fledge's launcher puts the app's
+    # Ruby first on PATH (runtime/launcher/bundler.c). pym hands that PATH
+    # on to the processes that run the tests, so a test that starts ruby
+    # or bundle by name, or restores the environment from before Bundler,
+    # would start pym's Ruby in place of Fledge's.
+    def environment = { "FLEDGE_TESTS_PATH" => ENV.fetch("PATH", "") }
+
+    private def unpacked
+      raise Error, "no gem of pym's to run: FLEDGE_PYM is empty, as on a computer that pym's releases have no gem for, such as an Intel Mac; mise installs it where it can (mise.toml, http:pym)" if @gem.empty?
+      raise Error, "no gem of pym's at #{@gem}; mise install puts it there" unless File.file?(@gem)
+
+      folder = File.join(@root, "tmp", "pym", Digest::SHA256.file(@gem).hexdigest[0, 16])
+      unless File.directory?(folder)
+        partial = "#{folder}.partial"
+        FileUtils.rm_rf(partial)
+        Gem::Package.new(@gem).extract_files(partial)
+        File.rename(partial, folder)
+      end
+      folder
+    end
+  end
+
+  # One run of pym verify over +files+ (paths of lib/ relative to +root+),
+  # whose clear-text log goes to +log+. With +green+, pym stops after it
+  # has run the tests once on the unchanged code, and finds only the
+  # changes that no test runs; without it, it runs each other change
+  # through the tests that run its code, which takes far longer.
+  class Verification
+    # What pym's exit statuses mean for a run that has written its log:
+    # 0 and 1 both finished it, since no andon rate is set.
+    FINISHED = [0, 1].freeze
+
+    def initialize(tool:, root:, files:, log:, green: false)
+      @tool = tool
+      @root = root
+      @files = files
+      @log = log
+      @green = green
+    end
+
+    # The words after pym that ask for this verification.
+    def arguments
+      [
+        "verify",
+        "--no-color",
+        "--reporters",
+        @green ? "clear-text" : "clear-text,json",
+        *(@green ? ["--green-rabbit-test-only"] : []),
+        *TEST_FILES.flat_map { |pattern| ["--minitest.test-files", pattern] },
+        "--scope",
+        *@files,
+      ]
+    end
+
+    # Runs pym, with standard error on this process's, and answers the
+    # Log it wrote. Raises Error when pym can't finish.
+    def run
+      FileUtils.mkdir_p(File.dirname(@log))
+      status = Bundler.with_original_env do
+        pid = Process.spawn(@tool.environment, *@tool.command(*arguments), chdir: @root, out: @log)
+        Process.wait2(pid).last
+      end
+      raise Error, "pym couldn't finish the verification of #{@files.size} file(s) (exit status #{status.exitstatus.inspect}); its messages are above" unless FINISHED.include?(status.exitstatus)
+
+      Log.new(File.read(@log, encoding: Encoding::UTF_8))
+    end
+  end
+
+  # A change to a file in scope that the tests missed, as pym's clear-text
+  # log lists it: its +status+ (NoControls, when no test runs the code;
+  # FalselyAccepted, when every test that runs it passes), the language
+  # construct pym changed, where, and the +code+ and its +change+, the
+  # lines pym shows of each.
+  Miss = Data.define(:path, :line, :column, :status, :construct, :code, :change) do
+    # What tells this miss from the others of its file, with no line
+    # number, so that an edit elsewhere in the file leaves it as it is:
+    # the status, the construct, and the first line of the code and of
+    # its change.
+    def fingerprint = [status, construct, code.first.to_s.strip, change.first.to_s.strip]
+
+    # Where it is, and what it is, for a person to find it.
+    def to_s = "#{path}:#{line}:#{column}: [#{status}] #{construct}: #{code.first.to_s.strip} => #{change.first.to_s.strip}"
+  end
+
+  # pym's clear-text log, which lists each miss as its documentation
+  # gives it (docs/reference/reporters-and-logs.md, clear-text, at v0.1.6):
+  # "[Status] Construct", then "path:line:column", then the code's lines
+  # after "-   ", the change's after "+   ", then any lines of controls,
+  # then an empty line. The log of a verification that stops after the
+  # green rabbit test lists the changes no test runs the same way.
+  class Log
+    HEAD = /\A\[(NoControls|FalselyAccepted)\] (\w+)\z/
+    WHERE = /\A(.+):(\d+):(\d+)\z/
+
+    def initialize(text)
+      @lines = text.lines(chomp: true)
+    end
+
+    # Every miss, in the log's order.
+    def misses
+      @lines.each_index.filter_map { |index| miss_at(index) }
+    end
+
+    private def miss_at(index)
+      status, construct = @lines[index].match(HEAD)&.captures
+      path, line, column = @lines[index + 1].to_s.match(WHERE)&.captures
+      return unless status && path
+
+      body = @lines[(index + 2)..].take_while { |text| !text.empty? }
+      Miss.new(path:, line: Integer(line), column: Integer(column), status:, construct:, code: quoted(body, "-"), change: quoted(body, "+"))
+    end
+
+    private def quoted(body, sign) = body.grep(/\A#{Regexp.escape(sign)}   /).map { |text| text.delete_prefix("#{sign}   ") }
+  end
+end

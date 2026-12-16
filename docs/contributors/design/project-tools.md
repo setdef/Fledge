@@ -17,6 +17,7 @@
 | `process_tree.rb` | starts a command in a process group of its own, and ends it and everything it started when the run that started it is stopped |
 | `test_tiers.rb` | splits the tests into the unit tier and `test/integration`, and refuses a unit test that reads a runtime a build left |
 | `fixture_gems.rb` (`rake test:fixture_gems`) | the gems written for the tests, in `test/fixtures/gems`, which fixtures keep as `.gem` files in their `vendor/cache` and lock from a host no name server answers for (`gems.fledge.invalid`), or, for `real_gems`, in a `mirror` folder that `.github/scripts/gem-mirror.rb` serves behind a login, so that its build has to ask a gem server; the task builds them again from their sources and writes their SHA-256s into the fixtures' lockfiles, and `test/fixture_gems_test.rb` fails when a kept file no longer holds its source |
+| `pym.rb` | runs pym, the command of [setdef/PokaYokeMutation](https://github.com/setdef/PokaYokeMutation), from the gem `mise.toml` pins, over files of `lib/` with the unit tier, and reads the changes the tests miss from its clear-text log |
 | `adr_digest.rb` (`rake adr:digest`) | prints each ADR's title, problem, drivers, and chosen option |
 | `windows_dlls.rb` | writes `lib/fledge/linkage/windows.yml`, the DLLs every Windows has, from a pinned list |
 
@@ -50,6 +51,14 @@ Rejected:
 - **Running the tests that call a method the change removes or edits:** it chooses tests by reading the diff, and misses every test that reaches the method through other code.
 
 Each integration test file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
+
+### Running pym
+
+pym's release is a gem for each platform, which carries the Ruby that pym runs on, in an app Fledge built. `pym.rb` unpacks the gem under `tmp/pym`, in a folder named for its SHA-256, and starts its executable with the Ruby `mise.toml` pins, outside Bundler's environment, so that pym sets up Fledge's bundle as it does any project's. `gem install` would write into the pinned Ruby's gems, which every workspace on a computer shares. pym's releases have no gem for an Intel Mac, where `FLEDGE_PYM` is empty and `pym.rb` says so.
+
+- **The tests get back the PATH that started pym.** Fledge's launcher puts an app's Ruby first on PATH (`runtime/launcher/bundler.c`), and pym hands that PATH to the processes that run the tests. Under it, a test that runs `ruby` or `bundle` by name, or restores the environment from before Bundler, started pym's Ruby: in pym 0.1.6's run of the tests on the unchanged code, on x86_64 Linux on 2026-12-16, `ParityTest` failed every time, and `WorkflowInstalledTest` on one computer of two. `pym.rb` passes the PATH as `FLEDGE_TESTS_PATH`, and `test/test_helper.rb` sets PATH and Bundler's recorded PATH from it. With that, the 2,116 unit tests passed.
+- **The misses come from the clear-text log.** pym doesn't write its JSON log for a run that stops after the tests' first run (`--green-rabbit-test-only`), and lists the changes no test runs in its clear-text log in the form it gives a full run's misses, which its documentation describes. One reader serves both kinds of run.
+- **The unit tier alone.** pym's default patterns take every `*_test.rb` under `test/`, the integration tier's and the fixtures' with them.
 
 ## Planning a run of CI
 

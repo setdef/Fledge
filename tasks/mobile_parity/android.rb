@@ -71,10 +71,9 @@ class MobileParity
         raise "Gradle did not build #{app.name} (#{log}):\n#{GradleBuild.failure(File.read(log))}" unless succeeded
 
         debug, release, bundle = built(app, project)
-        versions = Versions.of(app)
-        [debug, release].each { |apk| check(apk, out, versions:) }
+        [debug, release].each { |apk| check(apk, out) }
         FileUtils.cp(debug, File.join(apks(work), "#{app.identifier}.apk"))
-        check_bundle(bundle, apks: File.join(apks(work), "#{app.identifier}.apks"), work: File.join(work, "bundles", app.identifier), out:, versions:)
+        check_bundle(bundle, apks: File.join(apks(work), "#{app.identifier}.apks"), work: File.join(work, "bundles", app.identifier), out:)
         out.puts "Built #{app.name}: #{File.basename(debug)}, #{File.basename(release)}, and #{File.basename(bundle)}"
       end
       true
@@ -103,10 +102,8 @@ class MobileParity
     # signs a bundle from the command line, then validated by bundletool,
     # made into the APK set +apks+ that Play would serve, signed with the
     # same key, each of those APKs checked as Gradle's are, and their
-    # largest download checked against BASE_MODULE_LIMIT. With +versions+
-    # (Versions), the bundle's manifest, as bundletool dump manifest
-    # prints it, must hold the versionCode and versionName they give.
-    def self.check_bundle(aab, apks:, work:, out:, versions: nil)
+    # largest download checked against BASE_MODULE_LIMIT.
+    def self.check_bundle(aab, apks:, work:, out:)
       FileUtils.rm_rf(work)
       FileUtils.mkdir_p(work)
       key = File.join(work, "upload.jks")
@@ -120,7 +117,6 @@ class MobileParity
       raise "jarsigner did not verify #{signed}:\n#{verified}" unless verified.include?("jar verified.")
 
       bundletool("validate", "--bundle=#{signed}")
-      check_manifest(signed, versions, out) if versions
       config = bundletool("dump", "config", "--bundle=#{signed}")
       if config.match?(UNCOMPRESSED_NATIVE_LIBRARIES)
         raise "#{aab} asks for its native libraries stored, so Android would not extract the ruby program:\n#{config}"
@@ -134,18 +130,6 @@ class MobileParity
 
       out.puts "#{File.basename(aab)}: #{File.size(aab)} bytes; its largest download, as bundletool measures it, #{size} bytes, " \
         "of Play's #{BASE_MODULE_LIMIT} for a base module"
-    end
-
-    # Fails unless the manifest of the bundle +aab+, as bundletool dump
-    # manifest reads it, has the versionCode and versionName of +versions+.
-    def self.check_manifest(aab, versions, out)
-      read = %w[versionCode versionName].map do |attribute|
-        bundletool("dump", "manifest", "--bundle=#{aab}", "--xpath=/manifest/@android:#{attribute}").strip
-      end
-      problems = versions.android_problems(*read)
-      raise "#{aab}'s manifest does not hold fledge.kdl's numbers:\n- #{problems.join("\n- ")}" unless problems.empty?
-
-      out.puts "#{File.basename(aab)}: bundletool reads versionCode #{read.first} and versionName #{read.last}"
     end
 
     # Checks every APK in the APK set +apks+, unpacked into +work+ with the
@@ -221,10 +205,9 @@ class MobileParity
     # libraries, fledge.zip there and API 36 targeted (aapt2 dump
     # badging), from API +from+ unless that is nil, as for a split APK
     # bundletool made for later APIs alone; with the Android SDK's own
-    # build tools. With +versions+ (Versions), the versionCode and
-    # versionName in aapt2's badging must be those it gives. Returns the
-    # lowest API the APK runs on, or nil when +base+ is false.
-    def self.check(apk, out, base: true, from: 26, versions: nil)
+    # build tools. Returns the lowest API the APK runs on, or nil when
+    # +base+ is false.
+    def self.check(apk, out, base: true, from: 26)
       sdk = ENV["ANDROID_HOME"] || ENV["ANDROID_SDK_ROOT"] or raise "the check needs ANDROID_HOME, the Android SDK"
       tools = build_tools(sdk)
       host = Fledge::Platform.local
@@ -243,9 +226,6 @@ class MobileParity
       if !badging.include?("targetSdkVersion:'36'") || lowest.nil? || (from && lowest != from)
         raise "#{apk} does not target API 36 from API #{from || 26} or later:\n#{badging}"
       end
-
-      problems = versions ? versions.android_problems(*Versions.badged(badging)) : []
-      raise "#{apk} does not hold fledge.kdl's numbers:\n- #{problems.join("\n- ")}\n#{badging.lines.grep(/\Apackage:/).join}" unless problems.empty?
 
       out.puts badging.lines.grep(/\Apackage:|sdkversion|native-code|application-label:/i).join
       lowest

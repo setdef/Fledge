@@ -49,9 +49,10 @@ require_relative "unreleased_entries"
 #
 # says every leg's answers on standard output, and in the job's summary
 # (GITHUB_STEP_SUMMARY) the commits it compared with and what it planned
-# from them, and writes two outputs to GITHUB_OUTPUT: legs, a JSON object that gives each leg its answers as
-# the NAME=VALUE lines GITHUB_OUTPUT takes, and idle, a JSON array of the
-# legs that do nothing. A leg's answers are, for each check it may do,
+# from them, and writes three outputs to GITHUB_OUTPUT: legs, a JSON object that gives each leg its answers as
+# the NAME=VALUE lines GITHUB_OUTPUT takes; idle, a JSON array of the
+# legs that do nothing; and base, the commit it compared with, which the
+# check of what lib/'s tests miss compares with too (tasks/misses.rb). A leg's answers are, for each check it may do,
 # CHECK (true or false), CHECK-from (the run whose pass is reused), and
 # CHECK-marker (the artifact a pass uploads); the run's kind; and works,
 # whether the leg does anything. It reads GITHUB_REPOSITORY,
@@ -378,5 +379,6 @@ if $PROGRAM_NAME == __FILE__
   File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |file|
     file.puts("legs=#{JSON.generate(legs)}")
     file.puts("idle=#{JSON.generate(CIPlan.idle(answers))}")
+    file.puts("base=#{base.commit}")
   end
 end

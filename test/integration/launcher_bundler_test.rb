@@ -15,17 +15,31 @@ class LauncherBundlerTest < Minitest::Test
   # Prints what fledge.cfg, given as argv[1], names as the Bundler, or why
   # it is refused; or with argv[1] "code", the Ruby that requires Bundler
   # argv[2] (or the runtime's, for "-") and the Ruby that sets it up; or
-  # with argv[1] "path", the Ruby that puts Ruby's bin folder on PATH.
+  # with argv[1] "path", the Ruby that puts Ruby's bin folder on PATH; or
+  # with argv[1] "environment", the Ruby that hands back the variables
+  # on standard input, each NAME=value and a NUL, as the launcher set them
+  # aside. They come on standard input since Windows would hand a C
+  # program's argv over in the ANSI code page.
   DRIVER = <<~C
     #include "launcher.h"
 
     #include <stdio.h>
+    #include <stdlib.h>
     #include <string.h>
 
     int main(int argc, char **argv) {
         (void)argc;
         if (strcmp(argv[1], "path") == 0) {
             printf("%s", fledge_ruby_on_path_code);
+            return 0;
+        }
+        if (strcmp(argv[1], "environment") == 0) {
+            char variables[4096];
+            size_t length = fread(variables, 1, sizeof variables, stdin);
+            char *code = fledge_bundle_environment_code(variables, length);
+            if (code == NULL) return 2;
+            printf("%s", code);
+            free(code);
             return 0;
         }
         if (strcmp(argv[1], "code") == 0) {
@@ -93,6 +107,91 @@ class LauncherBundlerTest < Minitest::Test
     assert_equal [bin, person].join(separator), first
     assert_equal first, path_after.call("PATH" => first)
     assert_equal bin, path_after.call({})
+  end
+
+  # A path is bytes to the system, in whatever encoding the locale gives
+  # Ruby's strings for it. With no locale, ENV's PATH is BINARY where it
+  # names a folder outside ASCII, and Ruby's bin folder, under a folder
+  # such as José, UTF-8, which Array#join would refuse to mix: the bin
+  # folder still goes first on PATH, once.
+  def test_the_ruby_on_path_code_puts_a_bin_folder_outside_ascii_first_once_with_no_locale
+    code, = driver("path")
+    bin = "/opt/Jos\u00e9/ruby/bin"
+    person = ["/opt/Jos\u00e9/bin", "/usr/bin"].join(File::PATH_SEPARATOR)
+    path_after = lambda do |path|
+      script = "RbConfig::CONFIG['bindir'] = #{bin.dump}.force_encoding('UTF-8')\n#{code}\nprint ENV.fetch('PATH')"
+      out, err, ran = Open3.capture3(plain("PATH" => path), RbConfig.ruby, "-e", script, unsetenv_others: true)
+      assert ran.success?, err
+      out.b
+    end
+
+    first = path_after.call(person)
+    assert_equal [bin, person].join(File::PATH_SEPARATOR).b, first
+    assert_equal first, path_after.call(first)
+  end
+
+  # The variables the launcher set aside come back with the encoding
+  # Ruby's ENV gives the same bytes, in any locale: with no locale, a
+  # value outside ASCII, such as a GEM_HOME under José, is BINARY, as
+  # ENV gives it. Bundler.original_env holds it, and ENV keeps the app's
+  # GEM_HOME, as Bundler set it up.
+  def test_the_set_aside_variables_come_back_as_env_gives_them_with_no_locale
+    gem_home = "/opt/Jos\u00e9/gems"
+    script, lockfile = frozen_app("source \"https://rubygems.org\"\n",
+      "#{environment_code("GEM_HOME=#{gem_home}", 'RUBYOPT=-W0')}\n" \
+        "kept = Bundler.original_env.fetch('GEM_HOME')\n" \
+        "p [kept.b, kept.encoding] == [ENV.fetch('PERSON_GEM_HOME').b, ENV.fetch('PERSON_GEM_HOME').encoding], " \
+        "ENV['GEM_HOME'] == Gem.dir, ENV['RUBYOPT'].end_with?(' -W0')")
+    [{}, { "LC_ALL" => utf8_locale }].each do |locale|
+      env = plain("PATH" => ENV.fetch("PATH"), "HOME" => @dir, "PERSON_GEM_HOME" => gem_home, **locale)
+      out, err, status = Open3.capture3(env, RbConfig.ruby, "-e", script, File.join(File.dirname(lockfile), "Gemfile"), unsetenv_others: true)
+
+      assert status.success?, err
+      assert_equal "true\ntrue\ntrue\n", out, "with #{locale}"
+    end
+  end
+
+  # The app's .bundle/config is read as bytes, as Bundler takes the
+  # values from ENV: with no locale, a setting outside ASCII, such as a
+  # group named in BUNDLE_WITHOUT, reaches ENV as written.
+  def test_bundler_takes_a_setting_outside_ascii_from_the_environment_with_no_locale
+    gems = File.join(@dir, "gems")
+    lib = File.join(gems, "gems", "bundler-9.9.9", "lib")
+    FileUtils.mkdir_p(File.join(lib, "bundler"))
+    File.write(File.join(lib, "bundler.rb"), SETTINGS_ONLY)
+    File.write(File.join(lib, "bundler", "setup.rb"), "$without = ENV.fetch('BUNDLE_WITHOUT')\n")
+    app = File.join(@dir, "app")
+    FileUtils.mkdir_p(File.join(app, ".bundle"))
+    File.write(File.join(app, "Gemfile"), "")
+    File.write(File.join(app, ".bundle", "config"), "#{Fledge::Bundle::SETTINGS}BUNDLE_WITHOUT: \"caf\u00e9\"\n")
+    require_bundler, setup = driver("code", "9.9.9").first.split("\n--\n")
+
+    script = "Gem.paths = { 'GEM_HOME' => ARGV[0] }\n#{require_bundler}\nENV['BUNDLE_GEMFILE'] = ARGV[1]\n#{setup}\nprint $without"
+    out, err, status = Open3.capture3(plain("PATH" => ENV.fetch("PATH"), "HOME" => @dir), RbConfig.ruby, "-e", script, gems,
+      File.join(app, "Gemfile"), unsetenv_others: true)
+
+    assert status.success?, err
+    assert_equal "caf\u00e9".b, out.b
+  end
+
+  # The Ruby that hands back +variables+, each NAME=value, as the
+  # launcher set them aside.
+  def environment_code(*variables)
+    out, status = Open3.capture2(@driver, "environment", stdin_data: variables.map { |variable| "#{variable}\0" }.join, binmode: true)
+    assert_equal 0, status.exitstatus
+    out
+  end
+
+  # A UTF-8 locale this computer has: macOS has en_US.UTF-8, and glibc
+  # has C.UTF-8 built in.
+  def utf8_locale = RbConfig::CONFIG["host_os"].include?("darwin") ? "en_US.UTF-8" : "C.UTF-8"
+
+  # +env+ as the only environment a Ruby has, with what Windows' own
+  # libraries need added there.
+  def plain(env)
+    return env unless Gem.win_platform?
+
+    { "SystemRoot" => ENV.fetch("SystemRoot", "C:\\Windows") }.merge(env)
   end
 
   def test_fledge_cfg_names_the_bundler_beside_the_gemfile

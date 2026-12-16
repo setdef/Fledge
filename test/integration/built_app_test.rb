@@ -346,6 +346,30 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # What the launcher runs before the program works where ruby main.rb
+  # does, in a C locale, whose character set is ASCII: an app unpacked
+  # in a folder named outside ASCII, with such a folder on PATH, starts;
+  # and a Bundler app gets back a GEM_HOME of the person's named outside
+  # ASCII. The Bundler app is unpacked in a folder named in ASCII, since
+  # in a C locale Bundler itself cannot set up a bundle for a Ruby in a
+  # folder named outside it, under plain ruby as in the app. Windows has
+  # no C locale, and its Ruby gives ENV's strings as UTF-8.
+  def test_what_runs_before_the_program_takes_names_outside_ascii_in_a_c_locale
+    Dir.mktmpdir do |dir|
+      gems = File.join(dir, "José", "gems")
+      path = [File.join(dir, "José", "bin"), plain_environment({}).fetch("PATH", "/usr/bin:/bin")].join(File::PATH_SEPARATOR)
+      env = { "HOME" => dir, "LC_ALL" => "C", "PATH" => path, "GEM_HOME" => gems }
+
+      out, err, status = run_app(env, probe, "child-env", "GEM_HOME")
+      assert_equal [gems.b, "", 0], [out.chomp.b, err, status.exitstatus]
+
+      archive = shared_build("bundled_probe") { |work| Parity.gem_probe(File.join(work, "parity-bundle"), name: "ParityBundle") }.first
+      bundled = unpack_app(archive, "ParityBundle", File.join(dir, "ascii"))
+      out, err, status = run_app(env, bundled, "original-child-env", "GEM_HOME")
+      assert_equal [gems.b, "", 0], [out.chomp.b, err, status.exitstatus]
+    end
+  end
+
   # The runtime's own bin/ruby, the Ruby an app restarts or a gem's
   # executable runs on, chooses its locale as the launcher does (after
   # PEP 538): with no locale in the environment, which is C,

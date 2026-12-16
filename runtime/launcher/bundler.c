@@ -70,6 +70,18 @@
  * The variables travel as hexadecimal inside the code itself, so the
  * launcher needs no Ruby function but rb_eval_string_protect, and the
  * code leaves no global, constant, or loaded feature behind.
+ *
+ * This code, and the rest of this file's, runs before every app's
+ * program, in whatever locale the person has, and a name or value of
+ * theirs may be outside ASCII, such as a folder named José. Ruby gives
+ * ENV's strings the locale's encoding, except that under the C locale
+ * one outside ASCII is BINARY (hash.c, env_str_encode, at Ruby
+ * 4.1.0-preview2), while RbConfig's paths are UTF-8; and String#split
+ * and Regexp#match raise on a string that is not valid in its encoding,
+ * as Array#join does on two encodings it cannot mix. A name or a path is
+ * bytes to the system, so the code splits, matches, and joins bytes, and
+ * gives each variable it hands back the encoding ENV gives the same
+ * bytes, so the program sees the strings ruby would have given it.
  */
 
 #include "launcher.h"
@@ -96,16 +108,19 @@
  * the one it started from has it too.
  */
 const char fledge_ruby_on_path_code[] =
-    "paths = ENV.fetch(\"PATH\", \"\").split(File::PATH_SEPARATOR)\n"
-    "unless paths.first == RbConfig::CONFIG[\"bindir\"]\n"
-    "  ENV[\"PATH\"] = [RbConfig::CONFIG[\"bindir\"], *paths].join(File::PATH_SEPARATOR)\n"
-    "end\n"
+    "bindir = RbConfig::CONFIG[\"bindir\"].b\n"
+    "paths = ENV.fetch(\"PATH\", \"\").b.split(File::PATH_SEPARATOR)\n"
+    "ENV[\"PATH\"] = [bindir, *paths].join(File::PATH_SEPARATOR) unless paths.first == bindir\n"
     "nil\n";
 
-static const char code_before_variables[] = "set_aside = [\"";
+static const char code_before_variables[] =
+    "encoding = Gem.win_platform? ? Encoding::UTF_8 : Encoding.find(\"locale\")\n"
+    "set_aside = [\"";
 static const char code_after_variables[] =
     "\"].pack(\"H*\").split(\"\\0\").to_h do |entry|\n"
-    "  entry.force_encoding(Gem.win_platform? ? Encoding::UTF_8 : Encoding.find(\"locale\")).split(\"=\", 2)\n"
+    "  entry.split(\"=\", 2).map do |text|\n"
+    "    encoding == Encoding::US_ASCII && !text.ascii_only? ? text : text.force_encoding(encoding)\n"
+    "  end\n"
     "end\n"
     "bundled = ENV.to_hash\n"
     "booted = Bundler::ORIGINAL_ENV.dup\n"
@@ -191,7 +206,8 @@ static const char code_after_variables[] =
     "settings = ENV['BUNDLE_USER_CONFIG'] || File.join(File.dirname(ENV.fetch('BUNDLE_GEMFILE')), '.bundle', "         \
     "'config')\n"                                                                                                      \
     "none = File.join(File.dirname(settings), 'none')\n"                                                               \
-    "fledge = File.foreach(settings).filter_map { |line| line.match(/\\A(BUNDLE_[A-Z0-9_]+): \"(.*)\"$/)&.captures }"  \
+    "fledge = File.foreach(settings, mode: 'rb').filter_map { |line| line.match(/\\A(BUNDLE_[A-Z0-9_]+): "             \
+    "\"(.*)\"\\r?$/)&.captures }"                                                                                      \
     ".to_h.merge('BUNDLE_APP_CONFIG' => none, 'BUNDLE_USER_CONFIG' => none)\n"                                         \
     "ENV.update(fledge)\n"                                                                                             \
     "begin\n  require File.join("

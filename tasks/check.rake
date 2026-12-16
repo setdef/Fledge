@@ -15,6 +15,9 @@
 # test, unless each file the commits change is one that no integration
 # test reads (tasks/fast_check.rb). A test that needs what this computer
 # lacks skips with a message that says what (tasks/integration_check.rb).
+# The integration tests take only the runtimes in tmp/runtime built from
+# the checkout's files (tasks/checkout_runtimes.rb), and the check names
+# each other one it leaves out.
 # The unit tests run in one lane, every other step one after another in
 # a second, and the integration tests in a third, at the same time
 # (tasks/check_steps.rb), so the check takes about as long as the longest
@@ -29,6 +32,7 @@
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
   require_relative "check_steps"
+  require_relative "checkout_runtimes"
   require_relative "fast_check"
   require_relative "ruby_header"
 
@@ -44,10 +48,16 @@ task :check, [:base] do |_task, arguments|
   # step "Fail if the gate changed a file" then fails the run.
   failures = RubyHeader.check(root, check.present)
 
-  steps = CheckSteps.new(check:, root:)
-  failures.concat(steps.problems)
-  results = steps.run(ParallelRuns.new(grouped: false))
-  failures.concat(results.reject(&:passed).map { |result| result.job.name })
+  runtimes = CheckoutRuntimes.new(root:)
+  runtimes.foreign.each do |archive, reason|
+    puts "Leaving #{archive} out of the integration tests, because #{reason}"
+  end
+  runtimes.linked do |folder|
+    steps = CheckSteps.new(check:, root:, runtimes: folder)
+    failures.concat(steps.problems)
+    results = steps.run(ParallelRuns.new(grouped: false))
+    failures.concat(results.reject(&:passed).map { |result| result.job.name })
+  end
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?
   puts "✅ bin/check passed"

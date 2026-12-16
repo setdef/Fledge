@@ -28,10 +28,13 @@ class CheckSteps
   # What the steps answer to: +check+ (a FastCheck) says what changed, and
   # +lint_files+ (LintFiles) which files in +root+, the repository, each
   # lint reads, the files RuboCop inspects (+rubocop_inspects+) among
-  # them, and where an executable is on the PATH, if it is.
-  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil)
+  # them, and where an executable is on the PATH, if it is. The
+  # integration tests take their runtimes from the folder +runtimes+,
+  # when it is named (CheckoutRuntimes).
+  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, runtimes: nil)
     @check = check
     @root = root
+    @runtimes = runtimes
     @lint_files = lint_files
     @rubocop_inspects = rubocop_inspects
 
@@ -58,20 +61,20 @@ class CheckSteps
   # apart, or none.
   def integration
     files = @check.integration_tests - ParallelRuns::ALONE - ParallelRuns::APART
-    files.empty? ? [] : [IntegrationCheck.new(files:).job]
+    files.empty? ? [] : [integration_job(files)]
   end
 
   # The lanes of the integration tests that run in a process of their own
   # (ParallelRuns::APART), a lane for each, beside the integration lane.
   def apart
-    (@check.integration_tests & ParallelRuns::APART).map { |file| [IntegrationCheck.new(files: [file]).job] }
+    (@check.integration_tests & ParallelRuns::APART).map { |file| [integration_job([file])] }
   end
 
   # The integration tests that need the desktop to themselves, a step
   # for each, which run one at a time once every lane has ended, as CI
   # runs them (ParallelRuns::ALONE).
   def alone
-    (@check.integration_tests & ParallelRuns::ALONE).map { |file| IntegrationCheck.new(files: [file]).job }
+    (@check.integration_tests & ParallelRuns::ALONE).map { |file| integration_job([file]) }
   end
 
   # Every other step, in the order they run.
@@ -87,6 +90,8 @@ class CheckSteps
   end
 
   private def rake(*tasks) = ["bundle", "exec", "rake", *tasks]
+
+  private def integration_job(files) = IntegrationCheck.new(files:, runtimes: @runtimes).job
 
   private def job(name, *command) = ParallelRuns::Job.new(name:, command:)
 

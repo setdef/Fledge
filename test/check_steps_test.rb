@@ -42,9 +42,9 @@ class CheckStepsTest < Minitest::Test
 
   ROOT = File.expand_path("..", __dir__)
 
-  def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil)
+  def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil, runtimes: nil)
     change = Change.new(changed, typed, documented, restyled, integration_tests)
-    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:)
+    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:, runtimes:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
@@ -93,6 +93,16 @@ class CheckStepsTest < Minitest::Test
 
     assert_equal ParallelRuns::ALONE.map { |file| ["rake test:integration on #{file}", { "TEST" => file, "FLEDGE_SKIP_SUMMARY" => "1" }] },
       jobs.map { |job| [job.name, job.command.first] }
+  end
+
+  # A runtime left in tmp/runtime by another commit's build must not be
+  # tested as this commit's (CheckoutRuntimes), so every integration step
+  # takes the folder of the runtimes the check allows.
+  def test_every_integration_step_takes_its_runtimes_from_the_folder_named
+    plan = steps(integration_tests: ["test/integration/a_test.rb", *ParallelRuns::APART, *ParallelRuns::ALONE], runtimes: "/checked")
+    jobs = plan.integration + plan.apart.flatten(1) + plan.alone
+
+    assert_equal ["/checked"], jobs.map { |job| job.command.first.fetch("FLEDGE_RUNTIME_DIR") }.uniq
   end
 
   def test_a_lane_of_only_the_tests_that_need_the_desktop_is_empty

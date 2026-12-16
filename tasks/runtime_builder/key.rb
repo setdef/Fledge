@@ -126,11 +126,11 @@ class RuntimeBuilder
 
     # Why a runtime recorded as +recorded+ (the JSON of its key file, or
     # nil when it has none or it does not parse) is not one built from
-    # these inputs: a sentence naming each input that changed, or nil
-    # when none did.
-    def mismatch(recorded)
+    # these inputs, of those named +among+ (by default every one): a
+    # sentence naming each input that changed, or nil when none did.
+    def mismatch(recorded, among: parts.keys)
       before = recorded_parts(recorded) or return "it records no key"
-      changed = parts.keys.select { |name| before[name] != parts[name] }
+      changed = among.select { |name| before[name] != parts[name] }
       return nil if changed.empty?
 
       "its #{changed.join(' and ')} changed since it was built"

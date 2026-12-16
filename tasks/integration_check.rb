@@ -12,15 +12,19 @@ require_relative "parallel_runs"
 # tasks/skip_summary.rb lists each file's skips at the end of the run, so
 # that the person pushing knows only CI runs them.
 class IntegrationCheck
-  # A run of the +files+, paths relative to the repository, or absolute.
-  def initialize(files:)
+  # A run of the +files+, paths relative to the repository, or absolute,
+  # that build apps from the runtimes in the folder +runtimes+, when it is
+  # named, as FLEDGE_RUNTIME_DIR names it to them.
+  def initialize(files:, runtimes: nil)
     @files = files
+    @runtimes = runtimes
   end
 
   # The step that runs the files, for ParallelRuns: an environment that
-  # names them to rake, then the command.
+  # names them, and the runtimes' folder, to rake, then the command.
   def job
     env = { "TEST" => @files.join(","), "FLEDGE_SKIP_SUMMARY" => "1" }
+    env["FLEDGE_RUNTIME_DIR"] = @runtimes if @runtimes
     ParallelRuns::Job.new(name: "rake test:integration on #{description}", command: [env, "bundle", "exec", "rake", "test:integration"])
   end
 

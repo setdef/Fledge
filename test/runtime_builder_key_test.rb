@@ -102,6 +102,19 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_equal("its build changed since it was built", key(describing: "x86_64-linux on aarch64-linux, Fledge 1").mismatch(recorded))
   end
 
+  # A Linux runtime builds in a container, whose compiler isn't the
+  # computer's, so the check before a push compares only the inputs that
+  # come from the checkout's files.
+  def test_a_key_compared_among_some_inputs_names_a_change_to_those_alone
+    recorded = key.to_json
+    other_computer = -> { key(describing: "x86_64-linux in a container", toolchain: { "cc --version" => "gcc 12" }) }
+
+    assert_nil other_computer.call.mismatch(recorded, among: RuntimeBuilder::Key::INPUTS.keys)
+    write("runtime/launcher/main.c", "int main(void) { return 1; }\n")
+
+    assert_equal "its runtime sources changed since it was built", other_computer.call.mismatch(recorded, among: RuntimeBuilder::Key::INPUTS.keys)
+  end
+
   def test_the_record_a_run_of_ci_writes_is_not_an_input
     recorded = key.to_json
     write("runtime/audited.yml", "audited: two\n")

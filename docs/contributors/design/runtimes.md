@@ -38,7 +38,7 @@ An object the recipes share unpacks the ruby, since they share nothing else: a U
 
 The rest of a runtime build is the same on every platform: compile the launchers with hardening flags and check the result has the protections its platform allows (`RuntimeBuilder::Hardening`); install `runtime/rubygems/operating_system.rb` as RubyGems' defaults, so the runtime looks for gems only in its gem folder; write `RUBY_DESCRIPTION`; run the license audit; and pack the archive.
 
-`RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed.
+`RuntimeBuilder::Key` records everything a build depends on (the pins, the launcher's sources, the build tasks, the toolchain's versions), and a build whose key matches the last one reuses its runtime, saying so; a mismatch names what changed. The check before a push reads the same record to take only the runtimes built from the checkout's files ([Project tools](project-tools.md#which-runtimes-the-checks-integration-tests-take)).
 
 A `RuntimeBuilder` made with `opt_in: true` builds a Linux, macOS, or Windows platform's opt-in runtime (ADR 111) the same way, whole, in a work folder of its own, so that the two runtimes of a platform build on one computer without taking each other's place. Its archive, SBOM, NOTICES, and source bundle carry `-optin` after the platform's name, and its notices send a recipient to its own source bundle.
 

@@ -11,6 +11,7 @@
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), which files they changed, and whether the check runs the integration tests |
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
 | `check_steps.rb` | the steps of that check, each a command: the unit tests in one lane; in a second, one after another, the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, Alibi, and the package check; in a third, the integration tests; and, once those have ended, each integration test that needs the desktop to itself, one at a time |
+| `checkout_runtimes.rb` | which runtimes in `tmp/runtime` the check's integration tests take: those built from the checkout's files |
 | `integration_check.rb`, `skip_summary.rb` | the step that runs the check's integration test files through `rake test:integration`, and list at the end of that run each file whose tests skipped, how many, and the message each skipped with, so the person pushing knows that only CI runs them; `test/test_helper.rb` loads `skip_summary.rb` when `FLEDGE_SKIP_SUMMARY` is set |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
@@ -72,6 +73,23 @@ Rejected:
 - **Running the tests that call a method the change removes or edits:** it chooses tests by reading the diff, and misses every test that reaches the method through other code.
 
 Each integration test file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
+
+### Which runtimes the check's integration tests take
+
+Git ignores `tmp/`, so a runtime that an earlier commit's build left in `tmp/runtime` stays through a checkout of another commit and through `git clean -fd`, and an integration test that took it would pass or fail by that build. The check takes a runtime only when the key its build recorded (`RuntimeBuilder::Key`) matches the checkout's files in every input that comes from them: the pins, the rest of `runtime/`, the build tasks, and the code of `lib/` they load. It names each other runtime it leaves out, and the tests that need one skip. The integration steps get `FLEDGE_RUNTIME_DIR` set to a folder in `tmp/` that holds a hard link to each runtime the check takes, and the check removes the folder when it ends. That folder takes the place of any `FLEDGE_RUNTIME_DIR` the person running the check has set, since a folder they named holds runtimes the check can't trace to the checkout either.
+
+The key's build and toolchain stay out of the comparison, because they describe the computer that built the runtime. A glibc Linux runtime builds in the manylinux image, so its key lists the version of that image's compiler, which the computer running the check doesn't have.
+
+Rejected:
+
+- **Building the runtime in the check,** as `RuntimeBuilder#call` would when the key differs: a build takes minutes and downloads about a hundred megabytes, so every push after a change to the runtime's inputs would wait for one.
+- **Failing the check** when `tmp/runtime` holds a runtime built from other files: a push would still be refused for a runtime it didn't build, until someone built or deleted it.
+- **Deleting that runtime:** a check would delete files a person built, and a runtime that matches another commit's files, such as a branch the person goes back to, would have to be built again.
+- **Recording the commit a runtime was built at, and comparing it with HEAD:** every commit has a new hash, so a commit that changes only the documentation would leave out a runtime that its files still match.
+- **Comparing the whole key,** build and toolchain included: on Linux the image's toolchain isn't the computer's, so the check would leave out every glibc runtime built there.
+- **Comparing the key in each test:** 19 integration test files read `tmp/runtime`, and each would repeat the comparison.
+- **Copies in the folder:** each check would copy every runtime archive, 24 to 50 MB each in v0.29.0's release. A hard link works only within one file system, so the folder is in `tmp/`, beside `tmp/runtime`.
+- **An empty `FLEDGE_RUNTIME_DIR`** whenever any runtime in `tmp/runtime` is left out: after `rake runtime` builds a platform's default runtime again, its opt-in runtime is still built from the old files, and the check would leave out both.
 
 ### Running pym
 

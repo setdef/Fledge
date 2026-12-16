@@ -19,6 +19,8 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [bootsnap and msgpack](#bootsnap-and-msgpack) | neither gem is installed | macOS, Linux |
 | [Bundler's settings](#bundlers-settings) | `Bundler.reset!` brings back the app's frozen settings, and `bundler/feature_flag.rb` never loads | apps with a `Gemfile` |
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
+| [The ANSI code page](#the-ansi-code-page) | the process's ANSI code page is UTF-8 | Windows |
+| [The locale of a windowed program](#the-locale-of-a-windowed-program) | `Encoding.find("locale")` is UTF-8 | Windows, windowed programs |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
 | [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
 | [Ruby built from source on Windows](#ruby-built-from-source-on-windows) | `RubyInstaller` and `Integer::GMP_VERSION` are not defined, `rb_len_t` is 4 bytes, and `require "openssl"` sets `SSL_CERT_FILE` | Windows |
@@ -127,6 +129,24 @@ A gemspec in your project ships evaluated, as Bundler ships a git gem's, so a ge
 What to do: put what your program needs in a file the gemspec requires, as the gemspec that `bundle gem` writes requires `version.rb`.
 
 ## Windows
+
+### The ANSI code page
+
+A Windows function whose name ends in `A` reads a narrow (`char *`) string in the process's ANSI code page. The app's launcher, and the runtime's `ruby.exe` and `rubyw.exe`, declare UTF-8 as that code page in their manifest, where RubyInstaller's `ruby.exe` keeps the system's, such as Windows-1252 on an English or Western European Windows. Your code can see it in three places:
+
+- A gem that hands Ruby's UTF-8 paths to an `A` function finds a file under a folder whose name is outside ASCII, such as `C:\Users\José\`. The ffi gem opens a DLL with `LoadLibraryExA`, so a gem that loads its DLL through ffi loads it there in the app, and fails under `ruby.exe` with "The specified module could not be found".
+- With `TZ` set to a zone whose name is outside ASCII, `Time#zone` is a UTF-8 string, not Windows-1252.
+- A C extension's `fopen`, and the C runtime's other narrow functions, read UTF-8.
+
+`Encoding.default_external` and `Encoding.find("filesystem")` are UTF-8 under `ruby.exe` already, and don't change. A console program's `Encoding.locale_charmap` is the console's code page, as under `ruby.exe`, and the console's code page stays as it was. A Ruby the app starts through `RbConfig.ruby` has the app's code page.
+
+What to do: nothing; a gem that fails under `ruby.exe` in such a folder works in the app. Draw text with GDI's `W` functions: GDI's `A` functions keep the system's code page.
+
+### The locale of a windowed program
+
+With no console, as a windowed program starts, Ruby takes its locale from the ANSI code page. So in a windowed app, `Encoding.locale_charmap` is `"CP65001"` and `Encoding.find("locale")` is UTF-8, where `rubyw.exe` gives the system's code page, such as `"CP1252"` and Windows-1252. `rubyw.exe` loads that code page's encoding as it starts, such as `enc/windows_1252.so`, and `$LOADED_FEATURES` in the app lacks it, since UTF-8 is built into Ruby.
+
+What to do: name the encoding you mean, such as `Encoding::Windows_1252`, when your program reads text in the system's code page.
 
 ### Bundler's variables spelled otherwise
 

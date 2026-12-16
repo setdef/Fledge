@@ -206,19 +206,18 @@ class ParityTest < Minitest::Test
       :justified?
   end
 
-  # The app keeps the system's ANSI code page on Windows, as ruby.exe
-  # does, so its code page may differ nowhere. rv-ruby has no RubyGems
-  # defaults file, nor has the Ruby Fledge builds, so on every platform
-  # only the app loads Fledge's; RubyInstaller's start-up is no runtime's,
-  # so nothing of it may differ anywhere.
+  # The app's program declares UTF-8 as its ANSI code page on Windows
+  # alone, so only there may its code page differ. rv-ruby has no
+  # RubyGems defaults file, nor has the Ruby Fledge builds, so on every
+  # platform only the app loads Fledge's; RubyInstaller's start-up is no
+  # runtime's, so nothing of it may differ anywhere.
   def test_a_justification_holds_only_on_its_platforms
     code_page = -> (number) { { "Windows" => { "code page" => number } } }
     defaults = { "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb"] }
     none = { "$LOADED_FEATURES" => [] }
 
-    %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
-      refute_predicate Parity::Reports.compare(code_page[1252], code_page[65_001], platform:).first, :justified?, platform
-    end
+    assert_predicate Parity::Reports.compare(code_page[1252], code_page[65_001], platform: "aarch64-mingw-ucrt").first, :justified?
+    refute_predicate Parity::Reports.compare(code_page[1252], code_page[65_001], platform: "x86_64-linux").first, :justified?
     %w[x86_64-linux x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
       assert_predicate Parity::Reports.compare(none, defaults, platform:).first, :justified?, platform
     end
@@ -316,14 +315,31 @@ class ParityTest < Minitest::Test
       check: :windowed).first, :justified?
   end
 
-  # A windowed Windows app keeps the system's ANSI code page, as
-  # rubyw.exe does, so neither its locale nor the encoding's extension
-  # Ruby loads for it may differ.
-  def test_a_windowed_windows_apps_locale_is_never_justified
-    reference = { "Encoding.find('locale')" => "Windows-1252", "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.1.0+6/x64-mingw-ucrt/enc/windows_1252.so"] }
-    app = { "Encoding.find('locale')" => "UTF-8", "$LOADED_FEATURES" => [] }
+  # A windowed Windows app has no console, so Ruby takes its locale from
+  # the ANSI code page, which the launcher's manifest makes UTF-8; only there,
+  # and only for that encoding.
+  def test_a_windowed_windows_app_may_take_utf8_as_its_locale
+    reference = { "Encoding.find('locale')" => "Windows-1252" }
+    app = { "Encoding.find('locale')" => "UTF-8" }
 
-    refute Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :windowed).any?(&:justified?)
+    assert Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :windowed).all?(&:justified?)
+    refute_predicate Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt").first, :justified?
+    refute_predicate Parity::Reports.compare(reference, { "Encoding.find('locale')" => "UTF-16LE" }, platform: "x64-mingw-ucrt",
+      check: :windowed).first, :justified?
+  end
+
+  # Ruby loads the extension of its locale's encoding as it boots, and
+  # the app's, UTF-8, is built in: only the reference's extension, only
+  # an encoding's, and only in the windowed check on Windows.
+  def test_a_windowed_windows_reference_may_load_its_locales_encoding
+    reference = { "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.1.0+6/x64-mingw-ucrt/enc/windows_1252.so", "a.rb"] }
+    app = { "$LOADED_FEATURES" => ["a.rb"] }
+
+    assert Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :windowed).all?(&:justified?)
+    refute_predicate Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt").first, :justified?
+    refute_predicate Parity::Reports.compare(app, reference, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?
+    refute_predicate Parity::Reports.compare({ "$LOADED_FEATURES" => ["<prefix>/lib/ruby/4.1.0+6/x64-mingw-ucrt/socket.so", "a.rb"] },
+      app, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?
   end
 
   # gio launch gives each start its own process ID, and launchd each app

@@ -13,8 +13,9 @@
  * built app RbConfig.ruby is ROOT\ruby\bin\ruby.exe, and $0 is the
  * program fledge.cfg names, ROOT\app\ENTRY. Ruby's own main.c would run
  * it as plain Ruby, with the person's RUBYOPT, RUBYLIB, and GEM_HOME,
- * which the launcher put back before the app ran, and without Bundler
- * set up as the launcher sets it up. So, once
+ * which the launcher put back before the app ran, without Bundler set up
+ * as the launcher sets it up, and under the system's ANSI code page,
+ * where the launcher's manifest declares UTF-8. So, once
  * ruby_sysinit has read the command line as Ruby reads it, ruby.exe asks
  * what bin/ruby asks: is its first argument the program a launcher of
  * this app runs? If so, it runs that launcher with the rest of its own

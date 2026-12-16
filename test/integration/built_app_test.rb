@@ -220,8 +220,7 @@ class BuiltAppTest < Minitest::Test
   # authority is nowhere the app's Ruby looks, and once SSL_CERT_FILE holds
   # the authority's path; and once the authority is in the bundle the
   # runtime carries, wherever that Ruby reads the bundle
-  # (#reads_carried_bundle?), as it does from an app unpacked in a folder
-  # named in ASCII.
+  # (#reads_carried_bundle?).
   def test_an_https_request_trusts_the_certificate_authorities_its_runtime_finds
     authority = TestAuthority.new
     server = LoopbackServer.new({ "/ok" => [200, {}, "ok\n"] }, tls: authority.server_context)
@@ -232,13 +231,10 @@ class BuiltAppTest < Minitest::Test
 
       assert_https false, run_app({ "HOME" => dir }, built(HTTPS), url)
       assert_https true, run_app({ "HOME" => dir, "SSL_CERT_FILE" => pem }, built(HTTPS), url)
-      [File.join(dir, "ascii"), unpacked_in(dir)].each do |place|
-        carrying = build_and_unpack(dir, HTTPS, place:)
-        root = File.dirname(carrying)
-        File.open(carried_bundle(root), "a") { |bundle| bundle.write(authority.pem) }
+      carrying = build_and_unpack(dir, HTTPS)
+      File.open(carried_bundle(File.dirname(carrying)), "a") { |bundle| bundle.write(authority.pem) }
 
-        assert_https reads_carried_bundle?(root), run_app({ "HOME" => dir }, carrying, url)
-      end
+      assert_https reads_carried_bundle?, run_app({ "HOME" => dir }, carrying, url)
     end
   ensure
     server&.stop
@@ -256,17 +252,12 @@ class BuiltAppTest < Minitest::Test
   # SSL_CERT_FILE at the bundle its ruby carries.
   SYSTEM_CERTIFICATES = %w[/etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem].freeze
 
-  # Whether the app's Ruby, in the app folder +root+, reads the bundle its
-  # runtime carries. On Windows it always tries, and OpenSSL reads
-  # SSL_CERT_FILE's path in the ANSI code page, as under ruby.exe, so it
-  # finds the bundle only where the path is ASCII or the system's code
-  # page is UTF-8. On macOS and glibc's Linux it reads the bundle only
-  # where the computer has none of the certificate files that Ruby reads
-  # in its place (SYSTEM_CERTIFICATES).
-  def reads_carried_bundle?(root)
-    return root.ascii_only? || system_code_page == 65_001 if @platform.windows?
-
-    SYSTEM_CERTIFICATES.none? { |file| File.exist?(file) }
+  # Whether the app's Ruby reads the bundle its runtime carries: on Windows
+  # always, and on macOS and glibc's Linux only where the computer has none
+  # of the certificate files that Ruby reads in its place
+  # (SYSTEM_CERTIFICATES).
+  def reads_carried_bundle?
+    @platform.windows? || SYSTEM_CERTIFICATES.none? { |file| File.exist?(file) }
   end
 
   # The probe's line and status, as it trusts the server or refuses it.
@@ -541,11 +532,16 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # On Windows both launchers keep the system's ANSI code page, as
-  # ruby.exe and rubyw.exe do, console and windowed alike, and so does the
-  # runtime's ruby.exe, which RbConfig.ruby names, for a Ruby the app
-  # starts. The system's code page is the one the registry keeps.
-  def test_a_windows_app_keeps_the_systems_ansi_code_page
+  # On Windows both launchers declare UTF-8 as the process's ANSI code
+  # page, so a Windows function that takes a narrow string reads Ruby's
+  # UTF-8 path as UTF-8. ffi opens a gem's DLL with LoadLibraryExA
+  # (ext/ffi_c/DynamicLibrary.c, lines 215 to 225, at ffi 1.17.4), which
+  # under code page 1252 finds no DLL under a folder named outside ASCII,
+  # as every app here is unpacked under "Ünïcödé 日本". The runtime's
+  # ruby.exe, which RbConfig.ruby names, declares it too, so a Ruby the
+  # app starts reads it the same way. The DLL loaded is the runtime's
+  # libz-1.dll.
+  def test_a_windows_app_reads_a_narrow_strings_path_as_utf8
     skip "the ANSI code page is Windows'" unless @platform.windows?
 
     Dir.mktmpdir do |dir|
@@ -553,8 +549,12 @@ class BuiltAppTest < Minitest::Test
       FileUtils.mkdir_p(project)
       File.write(File.join(project, "acp.rb"), <<~RUBY)
         require "fiddle"
-        acp = Fiddle::Function.new(Fiddle.dlopen("kernel32.dll")["GetACP"], [], Fiddle::TYPE_INT).call
-        File.write(ARGV.fetch(0), "code page \#{acp}\\n", mode: "a")
+        kernel32 = Fiddle.dlopen("kernel32.dll")
+        acp = Fiddle::Function.new(kernel32["GetACP"], [], Fiddle::TYPE_INT).call
+        load = Fiddle::Function.new(kernel32["LoadLibraryExA"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT], Fiddle::TYPE_VOIDP)
+        dll = File.join(RbConfig::TOPDIR, "bin", "libz-1.dll")
+        handle = load.call(dll, nil, 8) # LOAD_WITH_ALTERED_SEARCH_PATH, as ffi passes for a full path
+        File.write(ARGV.fetch(0), "code page \#{acp}, \#{handle.null? ? "no DLL" : "loaded"} from \#{dll.encoding}\\n", mode: "a")
       RUBY
       File.write(File.join(project, "main.rb"), <<~RUBY)
         load File.join(__dir__, "acp.rb")
@@ -568,7 +568,7 @@ class BuiltAppTest < Minitest::Test
         _, err, status = run_app({ "HOME" => dir }, launcher, report, chdir: dir)
 
         assert_equal ["", 0], [err, status.exitstatus], kind
-        assert_equal "code page #{system_code_page}\n" * 2, File.read(report), "#{kind}, then a child through RbConfig.ruby"
+        assert_equal "code page 65001, loaded from UTF-8\n" * 2, File.read(report), "#{kind}, then a child through RbConfig.ruby"
       end
     end
   end
@@ -579,7 +579,8 @@ class BuiltAppTest < Minitest::Test
   # project and the build's output, where the runtime is unpacked, are
   # in a folder so named too, as a person's are whose account is. The
   # premise is the system's code page, as the registry keeps it, which
-  # Windows' own tools run in, and the app's process keeps.
+  # Windows' own tools run in: this test's own Ruby may declare UTF-8 as
+  # its process's, as the runtime's does.
   def test_a_windows_app_named_outside_the_ansi_code_page_is_archived_under_its_names
     skip "the ANSI code page is Windows'" unless @platform.windows?
     name = "日本語ツール"
@@ -1121,12 +1122,9 @@ class BuiltAppTest < Minitest::Test
   # tk gem's Tcl reads its script library: in a folder it finds from the
   # path of its own file, and in another that an environment variable the
   # gem's Ruby sets names (test/fixtures/library_data). The built app
-  # writes what ruby main.rb writes where it was unpacked, in a folder
-  # named in ASCII, and again once
+  # writes what ruby main.rb writes where it was unpacked, and again once
   # it is moved to a folder whose name has spaces and characters outside
-  # ASCII, where it writes and ends as ruby main.rb does from a project
-  # in a folder so named: on Windows, Fiddle reads the library's path in
-  # the ANSI code page, as under ruby.exe.
+  # ASCII.
   def test_a_gems_library_finds_its_data_files_where_the_app_is_unpacked_and_where_it_is_moved
     Dir.mktmpdir do |dir|
       project = LexiconProject.write(dir)
@@ -1134,18 +1132,14 @@ class BuiltAppTest < Minitest::Test
       assert_equal "beside the library: bonjour, from a file beside the library\nby LEXICON_LIBRARY: le renard brun\n", reference,
         "the premise: ruby main.rb finds both data files"
 
-      launcher = build_and_unpack(dir, project, name: "Library Data", place: File.join(dir, "ascii"))
+      launcher = build_and_unpack(dir, project, name: "Library Data")
       assert_equal [reference, "", 0], run_app({ "HOME" => dir }, launcher, chdir: dir).then { |out, err, status| [out, err, status.exitstatus] }
 
       moved = File.join(dir, "Moved Apps", "Ünïcödé 日本")
       FileUtils.mkdir_p(moved)
       FileUtils.mv(File.dirname(launcher), moved)
       launcher = File.join(moved, File.basename(File.dirname(launcher)), File.basename(launcher))
-      moved_project = File.join(moved, "lexicon-project")
-      FileUtils.cp_r(project, moved_project)
-      expected = ruby_main_rb_result(moved_project)
-      out, err, status = run_app({ "HOME" => dir }, launcher, chdir: dir)
-      assert_equal expected, [out, status.exitstatus], err
+      assert_equal [reference, "", 0], run_app({ "HOME" => dir }, launcher, chdir: dir).then { |out, err, status| [out, err, status.exitstatus] }
     end
   end
 
@@ -1157,15 +1151,6 @@ class BuiltAppTest < Minitest::Test
       out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.join(project, "gems", "lexicon", "lib"), "main.rb", chdir: project)
       assert_predicate status, :success?, err
       out
-    end
-  end
-
-  # What +project+'s main.rb writes on standard output under ruby, as
-  # #ruby_main_rb runs it, and its exit status, whether or not it fails.
-  def ruby_main_rb_result(project)
-    Bundler.with_unbundled_env do
-      out, _, status = Open3.capture3(RbConfig.ruby, "-I", File.join(project, "gems", "lexicon", "lib"), "main.rb", chdir: project)
-      [out, status.exitstatus]
     end
   end
 
@@ -1304,7 +1289,7 @@ class BuiltAppTest < Minitest::Test
 
   # Windows' Ruby takes its locale from the console's code page, and where
   # the process has no console, as under a CI runner's shell, from the
-  # system's ANSI code page. Under
+  # ANSI code page, which both launchers' manifests make UTF-8. Under
   # UTF-8, Ruby kept the $LOAD_PATH entries it makes itself with no
   # encoding, and Bundler, setting up an app unpacked under "Ünïcödé 日本",
   # stopped with "incompatible character encodings: UTF-8 and BINARY"

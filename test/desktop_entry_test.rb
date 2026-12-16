@@ -65,12 +65,13 @@ class DesktopEntryTest < Minitest::Test
     assert_includes Fledge::DesktopEntry.new(identity(name: 'Say "Hi"')).text, "Exec=\"Say \\\\\"Hi\\\\\"\"\n"
   end
 
-  # freedesktop.org's own validator accepts it, where it is installed.
-  def test_desktop_file_validate_accepts_it
+  # A test that skips has no part in what pym measures, so each check of
+  # freedesktop.org's own validator, which may not be installed, is a test
+  # of its own: the tests that say what the entry holds run everywhere.
+  def assert_desktop_file_validate_accepts(entry)
     skip "desktop-file-validate is not installed" unless system("command -v desktop-file-validate > /dev/null 2>&1")
 
     Dir.mktmpdir do |dir|
-      entry = Fledge::DesktopEntry.new(identity(name: 'Hello "Window" 100%')).entries.first
       path = File.join(dir, entry.path)
       File.write(path, entry.content)
       out, status = Open3.capture2e("desktop-file-validate", path)
@@ -78,33 +79,37 @@ class DesktopEntryTest < Minitest::Test
     end
   end
 
+  def test_desktop_file_validate_accepts_it
+    assert_desktop_file_validate_accepts(Fledge::DesktopEntry.new(identity(name: 'Hello "Window" 100%')).entries.first)
+  end
+
   # The files and folders the app opens, as a desktop knows
   # them: by MIME type, inode/directory for folders, once each; and %F,
   # so a file manager passes their paths as arguments. An entry with
   # only extensions names no MIME type, and adds nothing.
   def test_lists_the_mime_types_the_app_opens_and_takes_their_paths
+    file_associations = folder_and_zip_associations
+    text = Fledge::DesktopEntry.new(identity(file_associations:)).text
+
+    assert_includes text, "\nExec=\"Hello Window\" %F\n"
+    assert_includes text, "\nMimeType=inode/directory;application/zip;application/x-zip;\n"
+    only_extensions = [Fledge::Config::FileAssociation.new(name: "Text", role: "viewer", extensions: ["txt"], mime_types: [], content_types: [], folders: false, defines_type: false)]
+    assert_equal Fledge::DesktopEntry.new(identity).text, Fledge::DesktopEntry.new(identity(file_associations: only_extensions)).text
+    assert_equal ["com.example.HelloWindow.desktop"], Fledge::DesktopEntry.new(identity(file_associations:)).entries.map(&:path)
+  end
+
+  def test_desktop_file_validate_accepts_the_mime_types_and_the_paths
+    assert_desktop_file_validate_accepts(Fledge::DesktopEntry.new(identity(file_associations: folder_and_zip_associations)).entries.first)
+  end
+
+  def folder_and_zip_associations
     association = Fledge::Config::FileAssociation
-    file_associations = [
+    [
       association.new(name: "Folder", role: "viewer", extensions: [], mime_types: [], content_types: [], folders: true, defines_type: false),
       association.new(name: "Zip", role: "editor", extensions: ["zip"], mime_types: ["application/zip", "application/x-zip"],
         content_types: [], folders: false, defines_type: false),
       association.new(name: "Also zip", role: "viewer", extensions: [], mime_types: ["application/zip"], content_types: [], folders: false, defines_type: false),
     ]
-    text = Fledge::DesktopEntry.new(identity(file_associations:)).text
-
-    assert_includes text, "\nExec=\"Hello Window\" %F\n"
-    assert_includes text, "\nMimeType=inode/directory;application/zip;application/x-zip;\n"
-    only_extensions = [association.new(name: "Text", role: "viewer", extensions: ["txt"], mime_types: [], content_types: [], folders: false, defines_type: false)]
-    assert_equal Fledge::DesktopEntry.new(identity).text, Fledge::DesktopEntry.new(identity(file_associations: only_extensions)).text
-    assert_equal ["com.example.HelloWindow.desktop"], Fledge::DesktopEntry.new(identity(file_associations:)).entries.map(&:path)
-    skip "desktop-file-validate is not installed" unless system("command -v desktop-file-validate > /dev/null 2>&1")
-
-    Dir.mktmpdir do |dir|
-      path = File.join(dir, "com.example.HelloWindow.desktop")
-      File.write(path, text)
-      out, status = Open3.capture2e("desktop-file-validate", path)
-      assert_predicate status, :success?, out
-    end
   end
 
   # A file type the app defines, which no other program does: a desktop

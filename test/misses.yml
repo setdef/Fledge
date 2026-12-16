@@ -1674,9 +1674,17 @@ lib/fledge/deb.rb:
   - "test/deb_test.rb"
 lib/fledge/desktop_entry.rb:
   misses:
+  - ["FalselyAccepted","BlockStatement","lines << (types.empty? ? \"Exec=#{exec}\" : \"Exec=#{exec} %F\")","lines << (types.empty? ? \"Exec=#{exec}\" : nil)"]
+  - ["FalselyAccepted","ConditionalExpression","@identity.file_associations.flat_map { |association| association.folders ? [\"inode/directory\"] : association.mime_types }.uniq","@identity.file_associations.flat_map { |association| false ? [\"inode/directory\"] : association.mime_types }.uniq"]
+  - ["FalselyAccepted","ConditionalExpression","lines << (types.empty? ? \"Exec=#{exec}\" : \"Exec=#{exec} %F\")","lines << (true ? \"Exec=#{exec}\" : \"Exec=#{exec} %F\")"]
+  - ["FalselyAccepted","MethodExpression","@identity.file_associations.flat_map { |association| association.folders ? [\"inode/directory\"] : association.mime_types }.uniq","@identity.file_associations.flat_map { |association| association.folders ? [\"inode/directory\"] : association.mime_types }"]
   - ["FalselyAccepted","MethodExpression","argument = program.gsub(\"%\", \"%%\")","argument = program.sub(\"%\", \"%%\")"]
   - ["FalselyAccepted","StringLiteral","escaped = value.gsub(/[\\\\\\n\\t\\r]/, \"\\\\\" => \"\\\\\\\\\", \"\\n\" => \"\\\\n\", \"\\t\" => \"\\\\t\", \"\\r\" => \"\\\\r\")","escaped = value.gsub(/[\\\\\\n\\t\\r]/, \"\\\\\" => \"\\\\\\\\\", \"\\n\" => \"\\\\n\", \"\\t\" => \"\\\\t\", \"\" => \"\\\\r\")"]
   - ["FalselyAccepted","StringLiteral","escaped = value.gsub(/[\\\\\\n\\t\\r]/, \"\\\\\" => \"\\\\\\\\\", \"\\n\" => \"\\\\n\", \"\\t\" => \"\\\\t\", \"\\r\" => \"\\\\r\")","escaped = value.gsub(/[\\\\\\n\\t\\r]/, \"\\\\\" => \"\\\\\\\\\", \"\\n\" => \"\\\\n\", \"\\t\" => \"\\\\t\", \"\\r\" => \"\")"]
+  - ["FalselyAccepted","StringLiteral","lines << (types.empty? ? \"Exec=#{exec}\" : \"Exec=#{exec} %F\")","lines << (types.empty? ? \"Exec=#{exec}\" : \"\")"]
+  - ["NoControls","ArrayDeclaration","@identity.file_associations.flat_map { |association| association.folders ? [\"inode/directory\"] : association.mime_types }.uniq","@identity.file_associations.flat_map { |association| association.folders ? [] : association.mime_types }.uniq"]
+  - ["NoControls","BlockStatement","@identity.file_associations.flat_map { |association| association.folders ? [\"inode/directory\"] : association.mime_types }.uniq","@identity.file_associations.flat_map { |association| association.folders ? nil : association.mime_types }.uniq"]
+  - ["NoControls","StringLiteral","@identity.file_associations.flat_map { |association| association.folders ? [\"inode/directory\"] : association.mime_types }.uniq","@identity.file_associations.flat_map { |association| association.folders ? [\"\"] : association.mime_types }.uniq"]
   tests:
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"

@@ -12,8 +12,9 @@ require "stringio"
 # with the C++ runtime of the platform linked as docs/reference/fledge-kdl.md
 # says of a library every computer has: no fledge.kdl lists it, and the
 # build refuses nothing. On x64 Windows, where no computer without MSYS2 has
-# GCC's, the extension has it linked in (NativeBuild::GccRuntime), and on
-# ARM64 Windows the runtime has LLVM's.
+# GCC's, the extension has it linked in (NativeBuild::GccRuntime), as on
+# musl Linux, where no computer need have libstdc++.so.6, and on ARM64
+# Windows the runtime has LLVM's.
 #
 # It needs the runtime, as test/integration/native_build_test.rb finds it,
 # and a C++ compiler. Without a runtime it skips, unless
@@ -24,7 +25,7 @@ class CppExtensionTest < Minitest::Test
   # The C++ runtime each system's compiler links an extension against, by
   # Platform#libraries, as the compiled file names it: libstdc++ on Linux
   # with glibc, libc++ on macOS and ARM64 Windows. On x64 Windows it
-  # imports none. fledge-kdl.md lists libstdc++.so.6 among the
+  # imports none, and on musl Linux it needs no libstdc++.so.6. fledge-kdl.md lists libstdc++.so.6 among the
   # libraries every Linux distribution has, and Linkage takes
   # anything in /usr/lib as macOS's own.
   CXX_RUNTIMES = { "linux" => "libstdc++.so.6", "darwin" => "/usr/lib/libc++.1.dylib", "windows-arm64" => "libc++.dll" }.freeze
@@ -68,7 +69,10 @@ class CppExtensionTest < Minitest::Test
     needed = readers { |readers| Fledge::Binary.read(compiled, readers:).fetch(compiled.first).needed }
 
     runtime = CXX_RUNTIMES[@platform.libraries]
-    runtime ? assert_includes(needed, runtime) : assert_empty(needed.grep(Fledge::Linkage::GCC_RUNTIME))
+    return assert_includes(needed, runtime) if runtime
+
+    assert_empty needed.grep(Fledge::Linkage::GCC_RUNTIME)
+    refute_includes needed, "libstdc++.so.6"
   end
 
   # GCC's static libraries are in the build's copy of the runtime alone:

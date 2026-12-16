@@ -4,6 +4,8 @@ module Fledge
       LIBRARIES: Hash[String, Array[String]]
 
       def self.copy: (String msys2, platform: String, lib: String) -> void
+
+      def self.copy_compilers: (Array[String] compiler, lib: String) -> void
     end
   end
 end

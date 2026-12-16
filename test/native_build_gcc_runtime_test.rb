@@ -40,6 +40,27 @@ class NativeBuildGccRuntimeTest < Minitest::Test
     assert_equal({ "libwinpthread.a" => "ucrt64" }, copied("x64-mingw-ucrt", %w[libwinpthread.a]))
   end
 
+  # On musl Linux the library comes from the compiler, which names its
+  # static libstdc++, or prints the bare name when it has none, as a gcc
+  # without g++ does, or can't run at all.
+  def test_musl_linux_gets_the_static_libstdcxx_its_compiler_names
+    Dir.mktmpdir do |dir|
+      static = File.join(dir, "gcc", "libstdc++.a")
+      FileUtils.mkdir_p(File.dirname(static))
+      File.write(static, "archive")
+      lib = File.join(dir, "lib")
+      FileUtils.mkdir_p(lib)
+      compiler = -> (answer) { [RbConfig.ruby, "-e", "print #{answer.inspect} if ARGV == ['-print-file-name=libstdc++.a']", "--"] }
+
+      GCC_RUNTIME.copy_compilers(compiler.call("libstdc++.a"), lib:)
+      GCC_RUNTIME.copy_compilers([File.join(dir, "no-such-compiler")], lib:)
+      assert_empty Dir.children(lib)
+
+      GCC_RUNTIME.copy_compilers(compiler.call("#{static}\n"), lib:)
+      assert_equal({ "libstdc++.a" => "archive" }, Dir.children(lib).to_h { |name| [name, File.read(File.join(lib, name))] })
+    end
+  end
+
   # The runtime's Ruby runs the script with no file of Fledge's beside it.
   def test_the_builds_script_holds_the_module_it_calls
     assert_includes Fledge::NativeBuild::SCRIPT, File.read(Fledge::NativeBuild::GCC_RUNTIME)

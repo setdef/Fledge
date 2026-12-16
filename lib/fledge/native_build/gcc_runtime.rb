@@ -19,6 +19,13 @@ module Fledge
     # ARM64 Windows needs none: its runtimes hold LLVM's C++ runtime, which
     # MSYS2's clang++ links against there.
     #
+    # musl Linux needs it for the same reason: a musl Linux need not have
+    # GCC's <tt>libstdc++.so.6</tt>, which Alpine installs only with a
+    # package of its own, so auditwheel's musllinux policy lets no wheel
+    # assume it, and Fledge::Linkage refuses an extension that needs it.
+    # The static library comes from the developer's compiler, which
+    # <tt>-print-file-name</tt> finds.
+    #
     # This file is part of NativeBuild::SCRIPT, which the runtime's Ruby
     # runs.
     module GccRuntime
@@ -35,6 +42,16 @@ module Fledge
         from = File.join(msys2, Msys2::ENVIRONMENTS.fetch(platform).fetch(:folder), "lib")
         found = LIBRARIES.fetch(platform, []).map { |name| File.join(from, name) }.select { |path| File.file?(path) }
         FileUtils.cp(found, lib)
+      end
+
+      # Copies the static libstdc++ that +compiler+, a command, links,
+      # into +lib+, when it has one: GCC prints the name alone for a file
+      # it doesn't find.
+      def self.copy_compilers(compiler, lib:)
+        path = IO.popen([*compiler, "-print-file-name=libstdc++.a"], err: File::NULL, &:read).to_s.strip
+        FileUtils.cp(path, lib) if File.absolute_path?(path) && File.file?(path)
+      rescue SystemCallError
+        nil
       end
     end
   end

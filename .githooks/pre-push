@@ -1,0 +1,10 @@
+#!/bin/sh
+
+# Turn this hook on in a clone with
+#
+#   git config core.hooksPath .githooks
+#
+# Git then runs it before each push, with the refs pushed on standard
+# input, and tasks/pre_push.rb checks them with bin/check. The logic is
+# Ruby so that its tests run the same on every system.
+exec mise x -- ruby tasks/pre_push.rb "$@"

@@ -15,6 +15,7 @@ class LintFilesTest < Minitest::Test
     scripts = LintFiles.shell(ROOT)
 
     assert_includes scripts, "bin/setup"
+    assert_includes scripts, ".githooks/pre-push"
     assert_includes scripts, ".github/scripts/windows-ruby-env.sh"
     refute_includes scripts, "bin/check"
   end

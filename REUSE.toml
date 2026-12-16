@@ -6,7 +6,7 @@ version = 1
 # It aggregates with what a file says itself, so a file that has only a
 # snippet of ported code is still MIT apart from the snippet.
 [[annotations]]
-path = ['lib/**', 'sig/**', 'tasks/**', '.github/**', 'bin/**', 'exe/**',
+path = ['lib/**', 'sig/**', 'tasks/**', '.github/**', 'bin/**', '.githooks/**', 'exe/**',
   '.config/**', '.clang-format', '.gitattributes', '.gitignore', '.rubocop.yml', 'Gemfile', 'Rakefile', 'Steepfile',
   'fledge.gemspec', 'mise.toml', 'mise.android.toml', 'mise.rust.toml',
   'runtime/mobile/android/gradle/verification-metadata.xml', 'runtime/mobile/android-app-verification-metadata.xml']

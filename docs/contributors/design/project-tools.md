@@ -9,6 +9,7 @@
 | `setup.rb` (`bin/setup`) | installs the tools `mise.toml` pins and the bundle, quietly, under a lock so two setups don't race, and builds the docs; on CI, puts the gems in the workspace |
 | `bundler_gem.rb` | run by setup under `bundle exec`: leaves the locked Bundler's `.gem` file in a cache of RubyGems' path |
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), which files they changed, and whether the check runs the integration tests |
+| `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
 | `check_steps.rb` | the steps of that check, each a command: the unit tests in one lane; in a second, one after another, the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, Alibi, and the package check; in a third, the integration tests; and, once those have ended, each integration test that needs the desktop to itself, one at a time |
 | `integration_check.rb`, `skip_summary.rb` | the step that runs the check's integration test files through `rake test:integration`, and list at the end of that run each file whose tests skipped, how many, and the message each skipped with, so the person pushing knows that only CI runs them; `test/test_helper.rb` loads `skip_summary.rb` when `FLEDGE_SKIP_SUMMARY` is set |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
@@ -30,6 +31,25 @@ Each step is a command of its own and not a rake task run in the check's process
 
 - **A stopped check ends what it started.** Each step starts in a process group of its own. A terminal sends Ctrl-C only to its foreground group, so the check's process ends the groups itself, with TERM and then, five seconds later, KILL; on Windows a group takes no signal, and `taskkill /T /F` ends the tree. A process that leaves its group, and SIGKILL of the check itself, leave what they started running.
 - **A long list of files goes to rake.** RuboCop names each changed file on its command line, and Windows limits a command to 32,767 characters, so a list longer than 8,000 characters has RuboCop's rake task inspect every file git tracks, as it does when RuboCop's configuration changes.
+
+### The check before every push
+
+`.githooks/pre-push` is one line of `sh` that starts `tasks/pre_push.rb` with the Ruby `mise.toml` pins, through `mise x`, as `bin/check` is started. A clone turns it on with `git config core.hooksPath .githooks`. The hook has nothing to install beyond what `bin/check` already needs, and its logic is Ruby, so `test/pre_push_test.rb` runs it in a repository of its own on every system, and the one line of `sh` is the only part no test starts. Git for Windows runs a hook with its own `sh`.
+
+- **The base is the commit the remote ref has now.** Git gives the hook that commit for each ref pushed, so a push after a rebase onto a `trunk` that moved is checked against the new `trunk`. `@{upstream}` and `origin/trunk`, which `bin/check` defaults to, name the old one until a fetch. For a ref the remote lacks, and for a commit this clone hasn't fetched, the hook leaves the base to `bin/check`'s default. Refs that go onto one commit are checked once.
+- **A push of only tags and deletions has no commits to check.** The hook lets it go before it runs git or the check.
+- **The check runs on the checkout, so the hook refuses a push the checkout doesn't match.** `bin/check` reads HEAD and the working tree. A pushed commit other than HEAD, or any change or untracked file the commits lack, would give a result about something else, and a result that passes for the wrong tree is worse than a refusal that names the cause.
+- **The check starts without the repository variables git gives a hook.** Git sets `GIT_DIR` in a hook's environment, and every test that runs git in a repository of its own then fails with "must be run in a work tree". The hook unsets each variable `git rev-parse --local-env-vars` lists.
+- **A failing check refuses the push.** `bin/check` prints which steps failed; the hook adds one line.
+
+On 2026-12-16, a push through the hook to a local remote, in a fresh workspace with setup included, took 49 seconds on an x86_64 Linux computer and 275 seconds on a Windows one, and the check passed on both.
+
+Rejected:
+
+- **The logic in `sh`:** `test/pre_push_test.rb` would have no way to run it on Windows, and the base, the tags, and the refusals are the part a mistake costs a push for.
+- **A worktree of the pushed commit, so that any ref can be pushed:** the check would need that worktree's own setup, and the `tmp/runtime` the integration tests read, on every push of a ref that isn't checked out. Checking it out costs a push of a branch one command.
+- **Always comparing with `origin/trunk`:** it is as old as the last fetch, which is the case the hook is for.
+- **`bin/setup` turning the hook on:** `core.hooksPath` replaces `.git/hooks` for the clone, which a contributor may use for hooks of their own, and setup would change it unasked.
 
 ### Which integration tests the check runs
 

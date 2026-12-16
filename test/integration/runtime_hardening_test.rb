@@ -6,7 +6,7 @@ require_relative "../../tasks/runtime_builder"
 
 # RuntimeBuilder::Hardening reads a program this computer's own compiler
 # and linker built, with this computer's own objdump, as the runtime
-# build does: a
+# build does, for the kind the platform's recipe hardens by: a
 # program built with the flags Fledge passes has every protection, and
 # one built without them lacks the ones its platform lets a compiler
 # leave out. Windows' programs are the runtime build's, which
@@ -26,16 +26,18 @@ class RuntimeHardeningIntegrationTest < Minitest::Test
   C
 
   # What each kind's compiler may leave out, and the flags that leave it
-  # out, for the program built without hardening.
+  # out, for the program built without hardening: musl has no FORTIFY,
+  # so its kind has no flags for it.
   UNHARDENED = {
     glibc: %w[-fno-pie -no-pie -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -Wl,-z,norelro,-z,lazy,-z,execstack],
+    musl: %w[-fno-pie -no-pie -fno-stack-protector -Wl,-z,norelro,-z,lazy,-z,execstack],
     darwin: %w[-fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0],
   }.freeze
 
   def setup
     platform = Fledge::Platform.local
     skip "Windows programs are cross-compiled by the runtime build" if platform.windows?
-    @kind = (platform.os == "darwin") ? :darwin : :glibc
+    @kind = RuntimeBuilder.new(platform:, host: platform).__send__(:recipe_class).new(builder: nil, build_dir: nil).hardening_kind
     @readers = Fledge::Binary::Readers.local(platform.os)
     @hardening = RuntimeBuilder::Hardening.new(kind: @kind, readers: @readers)
     @cc = ENV.fetch("CC", (@kind == :darwin) ? "clang" : "cc")
@@ -65,7 +67,7 @@ class RuntimeHardeningIntegrationTest < Minitest::Test
       missing = @hardening.missing(program)
 
       assert_includes missing, "stack protector"
-      assert_includes missing, "FORTIFY"
+      assert_includes missing, "FORTIFY" unless @kind == :musl
       assert_equal %w[PIE RELRO BIND_NOW non-executable\ stack], missing & %w[PIE RELRO BIND_NOW non-executable\ stack] unless @kind == :darwin
       error = assert_raises(RuntimeError) { @hardening.check([program]) }
       assert_includes error.message, "#{program} lacks "

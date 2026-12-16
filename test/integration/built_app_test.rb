@@ -33,7 +33,8 @@ require "stringio"
 # proxy at a port no server listens on (OFFLINE).
 #
 # The runtime comes from FLEDGE_RUNTIME_DIR, or from tmp/runtime, where
-# rake runtime writes it. Without one the test skips, unless
+# rake runtime writes it, and the windowed app's tests need the platform's
+# opt-in runtime there too. Without one the test skips, unless
 # FLEDGE_REQUIRE_RUNTIME is set, as CI sets it on every platform with a
 # runtime, so a missing runtime there fails instead of passing silently.
 class BuiltAppTest < Minitest::Test
@@ -65,14 +66,23 @@ class BuiltAppTest < Minitest::Test
   def setup
     @platform = Fledge::Platform.local
     @runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
-    return if File.file?(File.join(@runtimes, Fledge::Runtimes.file_name(@platform)))
-
-    message = "no #{Fledge::Runtimes.file_name(@platform)} in #{@runtimes}; run bundle exec rake runtime"
-    flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
-    skip message
+    need_runtime
   rescue Fledge::Error => e
     flunk e.message if ENV["FLEDGE_REQUIRE_RUNTIME"]
     skip e.message
+  end
+
+  # Skips the test, or fails it where FLEDGE_REQUIRE_RUNTIME is set,
+  # when this computer lacks the runtime a build here takes: the
+  # platform's default one, or with +opt_in+ its opt-in one, which an app
+  # that accepts additional license obligations builds on.
+  def need_runtime(opt_in: false)
+    name = Fledge::Runtimes.file_name(@platform, opt_in:)
+    return if File.file?(File.join(@runtimes, name))
+
+    message = "no #{name} in #{@runtimes}; run bundle exec rake runtime"
+    flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
+    skip message
   end
 
   def expected
@@ -1468,6 +1478,7 @@ class BuiltAppTest < Minitest::Test
   # its report and exits with the status it is given; on Windows it has
   # no console, and its AppUserModelID is its identifier.
   def test_the_windowed_app_runs_from_its_bundle_or_folder
+    need_runtime(opt_in: true)
     Dir.mktmpdir do |dir|
       folder = File.dirname(build_and_unpack(dir, WINDOWED_APP, name: "Hello Window"))
       program = File.join(folder, @platform.executable("Hello Window"))
@@ -1723,6 +1734,7 @@ class BuiltAppTest < Minitest::Test
   # and dpkg-deb reads it back. On Linux the build needs
   # mksquashfs and dpkg-deb.
   def test_the_windowed_apps_installer_holds_the_app_and_runs_it
+    need_runtime(opt_in: true)
     Dir.mktmpdir do |dir|
       printed = build_printed(dir, WINDOWED_APP)
       installer = printed.fetch(1)

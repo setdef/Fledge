@@ -50,7 +50,7 @@ else
   folder=$(basename "$archive" .tar.gz)
   mkdir -p "$work/apps"
   tar -xzf "$archive" -C "$work/apps"
-  name=${folder%-*-*}
+  name=$("$(dirname "$0")/app-name.sh" "$folder")
   command_line="'$work/apps/$folder/$name'"
   label="the built app"
 fi

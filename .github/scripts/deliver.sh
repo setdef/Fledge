@@ -46,12 +46,7 @@ trap 'rm -rf "$work"' EXIT
 archive=$(cd "$(dirname "$archive")" && pwd)/$(basename "$archive")
 probe_archive=$(cd "$(dirname "$probe_archive")" && pwd)/$(basename "$probe_archive")
 folder=$(basename "$archive" .tar.gz)
-# NAME-PLATFORM, where PLATFORM is arm64-darwin, x86_64-linux, or
-# aarch64-linux, with one hyphen.
-app_name() {
-  echo "${1%-*-*}"
-}
-name=$(app_name "$folder")
+name=$("$checks/app-name.sh" "$folder")
 
 # Unpack somewhere the app was never built, under a path with spaces and
 # characters outside ASCII: a C locale reads those as invalid bytes
@@ -63,7 +58,7 @@ tar -xzf "$probe_archive" -C "$place"
 root="$place/$folder"
 app="$root/$name"
 probe_folder=$(basename "$probe_archive" .tar.gz)
-probe="$place/$probe_folder/$(app_name "$probe_folder")"
+probe="$place/$probe_folder/$("$checks/app-name.sh" "$probe_folder")"
 entry=$(sed -n 's/^entry = //p' "$root/fledge.cfg")
 [ -n "$entry" ] || fail "$root/fledge.cfg names no entry"
 [ -x "$app" ] || fail "$app is not executable after unpacking"

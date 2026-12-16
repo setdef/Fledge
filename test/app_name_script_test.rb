@@ -8,8 +8,9 @@ require "open3"
 class AppNameScriptTest < Minitest::Test
   SCRIPT = File.expand_path("../.github/scripts/app-name.sh", __dir__)
 
-  def test_it_prints_the_name_before_a_macos_or_linux_platform
-    %w[arm64-darwin x86_64-linux aarch64-linux].each do |platform|
+  # musl Linux's platforms have two hyphens, as Windows' do.
+  def test_it_prints_the_name_before_any_platform
+    [*Fledge::Platform.names, "x86_64-linux-musl", "aarch64-linux-musl"].each do |platform|
       out, status = Open3.capture2("sh", SCRIPT, "Weave-Probe-#{platform}")
 
       assert_equal ["Weave-Probe\n", true], [out, status.success?], platform

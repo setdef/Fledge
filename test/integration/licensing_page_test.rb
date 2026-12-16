@@ -120,7 +120,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     assert_includes linux, "- `Ruby OR BSD-2-Clause`: csv"
     refute_empty section(text, "Windows on x64 (x64-mingw-ucrt)")
     android = section(text, "Android (aarch64-linux-android, x86_64-linux-android)")
-    assert_includes android, "| Fledge's embedding API, and the library and packages it is built into | VERSION | `MIT` |"
+    assert_includes android, "| Fledge's embedding API, and the libraries and package it is built into | VERSION | `MIT` |"
     assert_includes android, "no LGPL library ships on this platform"
     refute_empty section(text, "iOS and iPadOS (arm64-ios, arm64-ios-simulator)")
   end

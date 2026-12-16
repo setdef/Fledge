@@ -235,6 +235,22 @@ class LicensingPageTest < Minitest::Test
     assert_includes installers, "NSIS is under `Zlib AND bzip2-1.0.6 AND CPL-1.0`, not the LGPL"
   end
 
+  # iOS packages Fledge's library as a framework in an XCFramework and
+  # Android as libraries in an AAR, so each phone's table names only its
+  # own packaging.
+  def test_each_phones_table_names_only_that_phones_packaging
+    text = page.text
+    ios = section(text, LicensingPage::TITLES.fetch("ios"))
+    android = section(text, LicensingPage::TITLES.fetch("android"))
+
+    assert_includes ios, "FledgeRuby.framework"
+    assert_includes ios, "in each slice of Outfit's XCFramework"
+    %w[libfledgeruby FledgeRuby.aar org.setdef].each { |android_only| refute_includes ios, android_only }
+    assert_includes android, "libfledgeruby.so"
+    refute_includes android, "XCFramework"
+    refute_includes android, "FledgeRuby.framework"
+  end
+
   # Outfit's notices list the components of Outfit's ruby, so a
   # platform whose ruby is Outfit's says the table lists Fledge's
   # additions alone.

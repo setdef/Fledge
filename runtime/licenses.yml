@@ -222,7 +222,7 @@ components:
   # fledge ios project or fledge android project writes starts Ruby through
   # the embedding API, so of this component a phone's runtime holds only
   # the RubyGems defaults, in each Ruby it carries.
-  - id: fledge-mobile
+  - id: fledge-mobile-ios
     name: Fledge's RubyGems defaults
     version: "{fledge}"
     license: MIT
@@ -231,23 +231,37 @@ components:
     supplier: "Organization: setdef"
     download: https://github.com/setdef/Fledge
     notice: fledge
-    ships: lib/ruby/{abi}/rubygems/defaults/operating_system.rb in the runtime's Ruby (in each slice of Outfit's XCFramework, on iOS), which RubyGems loads as the app's Ruby starts
-    platforms: [ios, android]
+    ships: lib/ruby/{abi}/rubygems/defaults/operating_system.rb in each slice of Outfit's XCFramework, which RubyGems loads as the app's Ruby starts
+    platforms: [ios]
     files:
       - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
 
-  # The mobile runtimes' own library: Fledge's embedding API
+  - id: fledge-mobile-android
+    name: Fledge's RubyGems defaults
+    version: "{fledge}"
+    license: MIT
+    first_party: true
+    kind: files
+    supplier: "Organization: setdef"
+    download: https://github.com/setdef/Fledge
+    notice: fledge
+    ships: lib/ruby/{abi}/rubygems/defaults/operating_system.rb in the runtime's Ruby, which RubyGems loads as the app's Ruby starts
+    platforms: [android]
+    files:
+      - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
+
+  # Each phone's runtime has its own library: Fledge's embedding API
   # (runtime/mobile/), compiled into the binary of FledgeRuby.framework in
-  # each slice of FledgeRuby.xcframework, iOS's, beside the framework's
-  # Info.plist and module map, which links Outfit's OutfittedRuby, and into
-  # libfledgeruby.so for each ABI in FledgeRuby.aar, Android's, beside the
+  # each slice of FledgeRuby.xcframework on iOS, beside the framework's
+  # Info.plist and module map, which links Outfit's OutfittedRuby, and the
+  # iOS runtime's index of each Ruby extension's XCFramework, which Xcode's
+  # build tool wrote (same document, "Ruby's extensions on iOS"); and into
+  # libfledgeruby.so for each ABI in FledgeRuby.aar on Android, beside the
   # AAR's Java class and its packaging, which links Outfit's libruby.so,
   # and the Android runtime's ruby program, libfledgerubyexe.so, which
-  # links libfledgeruby.so; and the iOS runtime's index of each Ruby
-  # extension's XCFramework, which Xcode's build tool wrote (same
-  # document, "Ruby's extensions on iOS").
-  - id: fledge-embedding
-    name: Fledge's embedding API, and the library and packages it is built into
+  # links libfledgeruby.so.
+  - id: fledge-embedding-ios
+    name: Fledge's embedding API, and the framework and index it is built into
     version: "{fledge}"
     license: MIT
     first_party: true
@@ -255,18 +269,32 @@ components:
     supplier: "Organization: setdef"
     download: https://github.com/setdef/Fledge
     notice: fledge
-    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices, and libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar
-    platforms: [ios, android]
+    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices
+    platforms: [ios]
     files:
       - FledgeRuby.xcframework/Info.plist
       - FledgeRuby.xcframework/fledge.xcframeworks/*.plist
       - FledgeRuby.xcframework/*/FledgeRuby.framework/{FledgeRuby,Info.plist,Headers/fledge_ruby.h,Modules/module.modulemap}
+    binaries: [FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby]
+
+  - id: fledge-embedding-android
+    name: Fledge's embedding API, and the libraries and package it is built into
+    version: "{fledge}"
+    license: MIT
+    first_party: true
+    kind: program
+    supplier: "Organization: setdef"
+    download: https://github.com/setdef/Fledge
+    notice: fledge
+    ships: libfledgeruby.so, the ruby program libfledgerubyexe.so, and the Java class org.setdef.fledge.FledgeRuby in FledgeRuby.aar
+    platforms: [android]
+    files:
       - include/fledge_ruby.h
       - FledgeRuby.aar!{AndroidManifest.xml,classes.jar,R.txt,proguard.txt}
       - FledgeRuby.aar!META-INF/**
       - FledgeRuby.aar!jni/*/libfledgeruby.so
       - FledgeRuby.aar!jni/*/libfledgerubyexe.so
-    binaries: [FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby, FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so]
+    binaries: [FledgeRuby.aar!jni/*/libfledgeruby.so, FledgeRuby.aar!jni/*/libfledgerubyexe.so]
 
   - id: gcc-runtime
     name: GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc)

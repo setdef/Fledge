@@ -331,7 +331,7 @@ class LicensingPage
   # copy of the runtime but an app the developer builds from the project
   # fledge build writes, around the runtime's library.
   private def phones(reports)
-    ours = reports.fetch("ios").components.find { |row| row.first_party && row.ships.include?("libfledgeruby") } or
+    ours = reports.fetch("ios").components.find { |row| row.first_party && row.ships.include?("FledgeRuby.framework") } or
       raise "no mobile runtime holds Fledge's embedding API"
     <<~PHONES
       ## On iOS and Android

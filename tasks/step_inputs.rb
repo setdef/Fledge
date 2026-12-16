@@ -24,7 +24,7 @@ class StepInputs
   # platform: a change to one platform's builder builds every runtime again.
   RUNTIME = [
     *RuntimeBuilder::Key::INPUTS.values.flatten,
-    ".github/scripts/glibc-runtime.sh",
+    ".github/scripts/linux-runtime.sh",
     ".github/scripts/alpine-packages.sh",
     ".github/scripts/hand-back.sh",
     ".github/scripts/download_cache_key.rb",

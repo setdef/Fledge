@@ -58,7 +58,7 @@ class RuntimeBuilder
       "recipe" => %w[
         tasks/runtime_builder/appimage_runtime.rb
         .github/scripts/alpine-packages.sh
-        .github/scripts/glibc-runtime.sh
+        .github/scripts/linux-runtime.sh
       ],
     }.freeze
 

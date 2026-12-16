@@ -6,7 +6,7 @@
 # there (the launcher and bin/ruby) needs no newer glibc than that, and
 # contains that glibc's start code.
 #
-#   .github/scripts/glibc-runtime.sh PLATFORM [optin]
+#   .github/scripts/linux-runtime.sh PLATFORM [optin]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
 # (x86_64-linux or aarch64-linux), and leaves the runtime where rake
@@ -29,7 +29,7 @@
 # before the image (appimage_runtime, below), the same way; a default
 # runtime has none, and starts no Alpine container.
 #
-#   .github/scripts/glibc-runtime.sh --in-image PLATFORM KIND ARCHIVE
+#   .github/scripts/linux-runtime.sh --in-image PLATFORM KIND ARCHIVE
 #
 # is what runs in the image: it checks ARCHIVE, that Ruby as the image
 # sees it, by its SHA-256 again, and runs the builder with that Ruby,
@@ -49,8 +49,8 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: glibc-runtime.sh x86_64-linux|aarch64-linux [optin]" >&2
-  echo "       glibc-runtime.sh --in-image x86_64-linux|aarch64-linux default|optin ARCHIVE" >&2
+  echo "usage: linux-runtime.sh x86_64-linux|aarch64-linux [optin]" >&2
+  echo "       linux-runtime.sh --in-image x86_64-linux|aarch64-linux default|optin ARCHIVE" >&2
   exit 2
 }
 
@@ -86,7 +86,7 @@ same_machine() {
   here=$(uname -m)
   [ "$here" = arm64 ] && here=aarch64
   if [ "$here" != "$machine" ]; then
-    echo "glibc-runtime.sh: $platform is built on $machine, and this computer is $here" >&2
+    echo "linux-runtime.sh: $platform is built on $machine, and this computer is $here" >&2
     exit 1
   fi
 }
@@ -159,13 +159,13 @@ on_host() {
   archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
   case $archive in
     "$cache"/*) ;;
-    *) echo "glibc-runtime.sh: $archive is not in $cache" >&2; exit 1 ;;
+    *) echo "linux-runtime.sh: $archive is not in $cache" >&2; exit 1 ;;
   esac
   local image
   image=$(ruby tasks/runtime_builder.rb glibc-image "${runtime[@]}")
   container_runner
   if [ "$kind" = optin ]; then appimage_runtime "$root" "$cache"; fi
-  set -- .github/scripts/glibc-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}"
+  set -- .github/scripts/linux-runtime.sh --in-image "$platform" "$kind" "/cache/fledge/downloads/${archive#"$cache"/}"
   # The runtime's notices name the commit that built it, which git in the
   # image may not read from a checkout another user owns.
   FLEDGE_COMMIT=$(git rev-parse HEAD)
@@ -216,7 +216,7 @@ unprivileged() {
   shift 3
   for variable in crane bwrap; do
     command -v "$variable" >/dev/null || {
-      echo "glibc-runtime.sh: no docker or podman, and no $variable to run $image without them" >&2
+      echo "linux-runtime.sh: no docker or podman, and no $variable to run $image without them" >&2
       exit 1
     }
   done

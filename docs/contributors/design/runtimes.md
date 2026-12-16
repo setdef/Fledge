@@ -46,9 +46,9 @@ CI builds the opt-in runtime of every platform right after its default one, in t
 
 ## Where AppImage's runtime comes from
 
-A Linux opt-in runtime's `tools/appimage-runtime` is AppImage's type 2 runtime. A default Linux runtime has neither it nor the sources that came with it, since it links libfuse, under the LGPL-2.1, which Outfit rules opt-in only (ADR 111). `licenses.yml` marks the program and each library linked into it `optin_only`, so the audit fails a default runtime that holds one. `GlibcRuntime` copies the program into the opt-in runtime alone, and `glibc-runtime.sh` starts Alpine only to build that runtime. `RuntimeBuilder::AppImageRuntime` builds the program from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves.
+A Linux opt-in runtime's `tools/appimage-runtime` is AppImage's type 2 runtime. A default Linux runtime has neither it nor the sources that came with it, since it links libfuse, under the LGPL-2.1, which Outfit rules opt-in only (ADR 111). `licenses.yml` marks the program and each library linked into it `optin_only`, so the audit fails a default runtime that holds one. `LinuxRuntime` copies the program into the opt-in runtime alone, and `linux-runtime.sh` starts Alpine only to build that runtime. `RuntimeBuilder::AppImageRuntime` builds the program from the source of the release `sources.yml` pins, as AppImage's scripts build it but for their patch to libfuse (`RuntimeBuilder::AppImageRuntime` says why), with each library it links taken from a pin. Each of AppImage's builds links the versions its scripts list and the packages Alpine served on the day it ran, so a fix to one of those libraries reached an app only after AppImage built again. Fledge's build links the fix once the library's pin moves.
 
-It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/glibc-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists. Alpine's platform, musl, is not one Fledge has a runtime for, so that build is told its platform by name (`RuntimeBuilder.appimage_runtime_builder`) and never asks the computer for it.
+It links musl statically, so it builds in Alpine. The glibc image has no musl, so `.github/scripts/linux-runtime.sh` builds it in an Alpine image before it enters the glibc image, and names the file in `FLEDGE_APPIMAGE_RUNTIME`; the glibc build stops when no such file exists. Alpine's platform, musl, is not one Fledge has a runtime for, so that build is told its platform by name (`RuntimeBuilder.appimage_runtime_builder`) and never asks the computer for it.
 
 ### Reusing the program
 
@@ -61,7 +61,7 @@ The record holds a digest for each input, and the program's SHA-256:
 | source pins | the pins of AppImage's source, zlib, libfuse, and squashfuse |
 | Alpine image | the image's digest |
 | Alpine packages | the versions `alpine-packages` pins |
-| recipe | `appimage_runtime.rb`, `alpine-packages.sh`, and `glibc-runtime.sh`, which chooses the image, its environment, and its command (more than the program needs, and a needless build is the safe error) |
+| recipe | `appimage_runtime.rb`, `alpine-packages.sh`, and `linux-runtime.sh`, which chooses the image, its environment, and its command (more than the program needs, and a needless build is the safe error) |
 | build | the architecture |
 
 No other pin is an input, so a move of Ruby's pin leaves the program as it is. A build removes the program and its record first and writes the record last, by renaming a file of its own into place, so a build that fails or is stopped has no record, and the SHA-256 shows a program cut short or changed afterwards to be another than the one built.
@@ -82,7 +82,7 @@ Options that lost:
 
 ## Running the images
 
-`.github/scripts/glibc-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and the manylinux image of the runtime's floor, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
+`.github/scripts/linux-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime, and the manylinux image of the runtime's floor, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
 
 1. **`docker`,** as CI's runners have it. Docker's root is the computer's root, so each container ends by giving what it wrote in the checkout and the download cache to the account that ran the script (`FLEDGE_OWNER`, `.github/scripts/hand-back.sh`).
 2. **Rootless `podman`.** Its root is that account, so what a container's root wrote is the account's already, and `FLEDGE_OWNER` would give it away to another user's ID. A file that another user of the container wrote, such as apt's `_apt`, is a subordinate ID's on the computer, which the account can neither write nor remove, so `hand-back.sh` gives it to the container's root. A `docker` command that is rootless Podman's (podman-docker) is run the same way. Podman stops on an image named without a registry unless the computer lists registries, so the script gives Alpine's image its registry.

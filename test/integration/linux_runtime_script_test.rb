@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Tests how .github/scripts/glibc-runtime.sh chooses the program that runs
+# Tests how .github/scripts/linux-runtime.sh chooses the program that runs
 # its images. Each test runs the script with bash, on a PATH of symlinks to
 # the few real programs it uses and fakes of the others, which keep the
 # arguments they are given and exit, so that the build itself, which needs
@@ -16,7 +16,7 @@ require "tmpdir"
 require "yaml"
 require_relative "../../tasks/runtime_builder"
 
-class GlibcRuntimeScriptTest < Minitest::Test
+class LinuxRuntimeScriptTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
   REAL_ENTRIES = Dir.children(ROOT) - %w[tmp]
   REAL_PROGRAMS = %w[bash sh env dirname uname mkdir rm sed git mktemp chmod id cat].freeze
@@ -41,7 +41,7 @@ class GlibcRuntimeScriptTest < Minitest::Test
     REAL_ENTRIES.each { |entry| File.symlink(File.join(ROOT, entry), File.join(@checkout, entry)) }
   end
 
-  def script = File.join(@checkout, ".github", "scripts", "glibc-runtime.sh")
+  def script = File.join(@checkout, ".github", "scripts", "linux-runtime.sh")
 
   def teardown
     FileUtils.rm_rf(@dir) if @dir

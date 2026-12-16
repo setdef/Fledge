@@ -12,8 +12,8 @@ class WorkflowContainerOwnershipTest < Minitest::Test
 
   # The glibc runtime's container is started by this script, which hands
   # back what it wrote before the runner's next step runs.
-  def test_the_glibc_runtime_script_hands_back_the_checkout_and_the_cache
-    script = File.read(File.join(ROOT, ".github/scripts/glibc-runtime.sh"))
+  def test_the_linux_runtime_script_hands_back_the_checkout_and_the_cache
+    script = File.read(File.join(ROOT, ".github/scripts/linux-runtime.sh"))
 
     assert_includes script, '.github/scripts/hand-back.sh /fledge "$XDG_CACHE_HOME/fledge"'
     assert_includes script, '-e FLEDGE_OWNER="$(id -u):$(id -g)"'

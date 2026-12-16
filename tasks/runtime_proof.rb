@@ -31,7 +31,7 @@ class RuntimeProof
   # The files of the runtime's build and of fledge build, which every
   # check that builds an app from the runtime reads.
   BUILDS = %w[
-    .github/scripts/glibc-runtime.sh
+    .github/scripts/linux-runtime.sh
     Gemfile
     Gemfile.lock
     README.rdoc
@@ -160,7 +160,7 @@ class RuntimeProof
       raise Failed, "the runtime proof needs a runtime for #{name}, and runs apps built on it, so it builds one on #{name} only, " \
         "and this is #{host}; run it there, or name the folder of a runtime in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.os == "linux"
-      ["bash", ".github/scripts/glibc-runtime.sh", name]
+      ["bash", ".github/scripts/linux-runtime.sh", name]
     elsif platform.is_a?(Fledge::Platform)
       [RbConfig.ruby, "tasks/runtime_builder.rb", name]
     else

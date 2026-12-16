@@ -17,8 +17,8 @@ class RuntimeProofTest < Minitest::Test
   # A glibc Linux runtime is built in the image CI's Linux legs build
   # it in, by the same script; a Mac's and Android's by the builder.
   def test_builds_each_runtime_as_cis_runtime_jobs_do
-    assert_equal ["bash", ".github/scripts/glibc-runtime.sh", "x86_64-linux"], build_command("x86_64-linux")
-    assert_equal ["bash", ".github/scripts/glibc-runtime.sh", "aarch64-linux"], build_command("aarch64-linux")
+    assert_equal ["bash", ".github/scripts/linux-runtime.sh", "x86_64-linux"], build_command("x86_64-linux")
+    assert_equal ["bash", ".github/scripts/linux-runtime.sh", "aarch64-linux"], build_command("aarch64-linux")
     assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "arm64-darwin"], build_command("arm64-darwin")
     assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "android"], build_command("android")
   end

@@ -39,7 +39,7 @@ require_relative "../lib/fledge/version"
 # SHA-256. The steps that differ by operating system and by where the
 # Ruby comes from (unpacking Ruby, compiling, stripping, signing) live in
 # a recipe each: OutfitLinux and OutfitDarwin, which share Outfit and
-# Unix, and each what its system's other recipe uses (GlibcRuntime,
+# Unix, and each what its system's other recipe uses (LinuxRuntime,
 # DarwinPrograms); and Windows. The layout is the one the Unix and Windows launcher spikes
 # settled.
 #
@@ -64,7 +64,7 @@ require_relative "../lib/fledge/version"
 # FOLDER renames PLATFORM's runtimes in FOLDER for this version
 # (#name_assets, RuntimeBuilder.released), and ruby tasks/runtime_builder.rb appimage-runtime
 # PLATFORM FILE builds AppImage's runtime into FILE, in Alpine (AppImageRuntime),
-# for .github/scripts/glibc-runtime.sh to give PLATFORM's glibc Linux runtime,
+# for .github/scripts/linux-runtime.sh to give PLATFORM's glibc Linux runtime,
 # and ruby tasks/runtime_builder.rb appimage-runtime-check PLATFORM FILE exits 0
 # when FILE is built from what it would be built from now, and 1 when it
 # must be built, either way saying why, so that the script starts Alpine

@@ -133,7 +133,7 @@ platforms.windows-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/re
 # crane, go-containerregistry's, unpacks the image a glibc Linux runtime
 # is built in, by the digest runtime/sources.yml pins (manylinux), on a
 # computer without docker, for bubblewrap to enter
-# (.github/scripts/glibc-runtime.sh). By the SHA-256 the release's
+# (.github/scripts/linux-runtime.sh). By the SHA-256 the release's
 # checksums.txt lists for each asset. It runs at build time only, and no
 # runtime carries it.
 [tools."http:crane"]

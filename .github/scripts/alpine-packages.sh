@@ -5,7 +5,7 @@
 #
 #   alpine-packages.sh appimage what builds AppImage's runtime
 #                               (RuntimeBuilder::AppImageRuntime), which
-#                               .github/scripts/glibc-runtime.sh builds
+#                               .github/scripts/linux-runtime.sh builds
 #                               here for a glibc runtime: a C toolchain,
 #                               meson and samurai for libfuse, and the
 #                               static zstd and mimalloc it links

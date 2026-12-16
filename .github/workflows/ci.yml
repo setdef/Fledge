@@ -483,8 +483,8 @@ jobs:
           export SOURCE_DATE_EPOCH
           case "$PLATFORM" in
             *-linux)
-              .github/scripts/glibc-runtime.sh "$PLATFORM"
-              .github/scripts/glibc-runtime.sh "$PLATFORM" optin
+              .github/scripts/linux-runtime.sh "$PLATFORM"
+              .github/scripts/linux-runtime.sh "$PLATFORM" optin
               ;;
             *-mingw-ucrt | *-darwin)
               ruby tasks/runtime_builder.rb "$PLATFORM"

@@ -58,7 +58,7 @@ class AppImageRuntimeTest < Minitest::Test
   RECIPE_FILES = %w[
     tasks/runtime_builder/appimage_runtime.rb
     .github/scripts/alpine-packages.sh
-    .github/scripts/glibc-runtime.sh
+    .github/scripts/linux-runtime.sh
   ].freeze
 
   def make_root
@@ -215,7 +215,7 @@ class AppImageRuntimeTest < Minitest::Test
       RuntimeBuilder::GlibcRuntime.new(@commands).copy_appimage_runtime(File.join(@dir, "tools"), nil)
     end
 
-    assert_includes error.message, ".github/scripts/glibc-runtime.sh"
+    assert_includes error.message, ".github/scripts/linux-runtime.sh"
   end
 
   # A program built from the inputs it would be built from now is the

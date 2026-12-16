@@ -53,6 +53,8 @@ module FakeRuntime
 "aarch64-linux" => "aarch64-linux",
 "x64-mingw-ucrt" => "x64-mingw-ucrt",
 "aarch64-mingw-ucrt" => "aarch64-mingw-ucrt",
+"x86_64-linux-musl" => "x86_64-linux-musl",
+"aarch64-linux-musl" => "aarch64-linux-musl",
 "ios" => "arm64-darwin",
 "android" => "aarch64-linux-android",
 }.freeze

@@ -442,7 +442,7 @@ class BuiltAppTest < Minitest::Test
         "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = ['lib/greeter.rb'] }\n")
       File.write(File.join(player, "vendor", "greeter", "lib", "greeter.rb"), "module Greeter\n  def self.hi(name) = \"hello from greeter in \#{name}\"\nend\n")
       File.write(File.join(player, "Gemfile"), "source \"https://rubygems.org\"\n\ngem \"greeter\", path: \"vendor/greeter\"\n")
-      platforms = %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin x64-mingw-ucrt x86_64-linux]
+      platforms = Fledge::Platform.names.sort
       File.write(File.join(player, "Gemfile.lock"), "PATH\n  remote: vendor/greeter\n  specs:\n    greeter (1.0)\n\n" \
         "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n#{platforms.map { |name| "  #{name}\n" }.join}\n" \
         "DEPENDENCIES\n  greeter!\n\nCHECKSUMS\n  greeter (1.0)\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
@@ -775,7 +775,7 @@ class BuiltAppTest < Minitest::Test
       File.write(File.join(project, "fledge.kdl"), "name Greeter\n")
       File.write(File.join(project, "Gemfile"),
         "source \"https://rubygems.org\"\n\ngem \"fledge\", git: #{root.inspect}, ref: #{revision.inspect}\n")
-      platforms = %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin ruby x64-mingw-ucrt x86_64-linux]
+      platforms = [*Fledge::Platform.names, "ruby"].sort
       specs, checksums = fledges_own_gems(root)
       File.write(File.join(project, "Gemfile.lock"), "GIT\n  remote: #{root}\n  revision: #{revision}\n  ref: #{revision}\n  specs:\n" \
         "    fledge (#{Fledge::VERSION})\n      kdl (~> 2.2.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}\n" \
@@ -810,7 +810,7 @@ class BuiltAppTest < Minitest::Test
     File.write(File.join(project, "main.rb"), program)
     return project unless gems
 
-    platforms = %w[aarch64-linux aarch64-mingw-ucrt arm64-darwin ruby x64-mingw-ucrt x86_64-linux]
+    platforms = [*Fledge::Platform.names, "ruby"].sort
     File.write(File.join(project, "Gemfile"), "source \"https://rubygems.org\"\n\n#{gems.keys.map { |gem| "gem \"#{gem}\"\n" }.join}")
     File.write(File.join(project, "Gemfile.lock"), "GEM\n  remote: https://rubygems.org/\n  specs:\n" \
       "#{gems.map { |gem, (version, _)| "    #{gem} (#{version})\n" }.join}\n" \

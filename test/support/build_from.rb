@@ -12,7 +12,6 @@ module BuildFromHelpers
   include CopiesAsked
 
   LINUX = "x86_64-linux"
-  PLATFORMS = %w[arm64-darwin x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux aarch64-linux].freeze
 
   def setup
     @dir = File.realpath(Dir.mktmpdir)
@@ -72,7 +71,7 @@ module BuildFromHelpers
         specs:
 
       PLATFORMS
-      #{PLATFORMS.sort.map { |platform| "  #{platform}" }.join("\n")}
+      #{Fledge::Platform.names.sort.map { |platform| "  #{platform}" }.join("\n")}
 
       DEPENDENCIES
         elsewhere!

@@ -4,12 +4,19 @@ module Fledge
     MANYLINUX_2_39: LinuxFloor
     GNU_LIBC_VERSION: Symbol
 
+    # What local_glibc asks of Etc.
+    interface _Confstr
+      def const_defined?: (Symbol) -> bool
+      def const_get: (Symbol) -> Integer
+      def confstr: (Integer) -> String?
+    end
+
     attr_reader glibc: String
     attr_reader libstdcxx: Hash[String, String]
     attr_reader distribution: String
     attr_reader compiler: String
 
-    def self.local_glibc: () -> String?
+    def self.local_glibc: (?etc: _Confstr) -> String?
 
     def runs_on?: (String version) -> bool
 

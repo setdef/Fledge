@@ -2619,21 +2619,11 @@ lib/fledge/linkage/dyld.rb:
   - "test/precompiled_gems_test.rb"
 lib/fledge/linux_floor.rb:
   misses:
-  - ["FalselyAccepted","BlockStatement","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","nil"]
-  - ["FalselyAccepted","BlockStatement","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","nil if Etc.const_defined?(GNU_LIBC_VERSION)"]
-  - ["FalselyAccepted","ConditionalExpression","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if false"]
-  - ["FalselyAccepted","ConditionalExpression","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if true"]
-  - ["FalselyAccepted","OptionalChaining","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION)).slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)"]
-  - ["FalselyAccepted","Regex","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\D+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)"]
-  - ["FalselyAccepted","Regex","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)"]
-  - ["FalselyAccepted","Regex","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\D+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)"]
-  - ["FalselyAccepted","Regex","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d)+/) if Etc.const_defined?(GNU_LIBC_VERSION)"]
-  - ["FalselyAccepted","Regex","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)","Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\\d+(?:\\.\\d+)/) if Etc.const_defined?(GNU_LIBC_VERSION)"]
   - ["FalselyAccepted","StringLiteral","compiler: \"GCC, gcc-c++\")","compiler: \"\")"]
-  - ["FalselyAccepted","SymbolLiteral","GNU_LIBC_VERSION = :CS_GNU_LIBC_VERSION","GNU_LIBC_VERSION = :PymWasHere"]
   tests:
   - "test/build_from_test.rb"
   - "test/gem_app_build_test.rb"
+  - "test/linux_floor_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/native_build_runtime_ruby_test.rb"

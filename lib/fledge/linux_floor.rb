@@ -68,11 +68,14 @@ module Fledge
       compiler: "GCC, gcc-c++")
 
     # Etc's constant for the question confstr answers with the glibc's
-    # version, which Etc has only on a computer with glibc.
+    # version. Etc has it where the C library's headers name the question:
+    # glibc's, and musl's, whose confstr refuses it with EINVAL (Outfit's
+    # musl ruby on Alpine 3.24).
     GNU_LIBC_VERSION = :CS_GNU_LIBC_VERSION
 
     # The version of this computer's glibc, such as <tt>"2.39"</tt>, or
-    # +nil+ on a computer with none.
+    # +nil+ on a computer with none, such as one with musl. +etc+ is the
+    # module that answers, Etc.
     #
     # === Example
     #
@@ -85,8 +88,12 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.local_glibc
-      Etc.confstr(Etc.const_get(GNU_LIBC_VERSION))&.slice(/\d+(?:\.\d+)+/) if Etc.const_defined?(GNU_LIBC_VERSION)
+    def self.local_glibc(etc: Etc)
+      return unless etc.const_defined?(GNU_LIBC_VERSION)
+
+      etc.confstr(etc.const_get(GNU_LIBC_VERSION))&.slice(/\d+(?:\.\d+)+/)
+    rescue Errno::EINVAL
+      nil
     end
 
     # Whether a runtime with this floor runs on a Linux whose glibc is

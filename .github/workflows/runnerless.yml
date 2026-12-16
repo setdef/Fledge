@@ -5,8 +5,9 @@
 # need it are skipped. tasks/runnerless_runs.rb decides from GitHub's
 # API, and asks for nothing unless every red job of the run is such a
 # job, or a job that failed because it waited for one (PassedSteps#wait),
-# so a job that ran a step and failed for another reason, a run a person
-# cancelled, and a run a newer push replaced stay exactly as they are.
+# beside jobs that fail-fast cancelled, so a job that ran a step and
+# failed for another reason, a run a person cancelled, and a run a newer
+# push replaced stay exactly as they are.
 #
 # Only trunk's own runs, not a pull request's: on any other branch a run
 # queued again would cancel the newer run in progress there (concurrency

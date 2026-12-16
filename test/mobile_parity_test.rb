@@ -1029,6 +1029,17 @@ class MobileParityTest < Minitest::Test
     assert_includes android.fetch("run"), 'mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone" optin'
   end
 
+  # android-check and android-bundle read fledge.kdl through the kdl gem,
+  # which the x64 Windows leg's Ruby has only inside the bundle, so every
+  # line of ci.yml that runs the mobile check runs it under bundle exec.
+  def test_every_line_of_ci_that_runs_the_mobile_check_runs_it_under_bundle_exec
+    steps = YAML.load_file(File.join(Parity::ROOT, ".github/workflows/ci.yml"), aliases: true).dig("jobs", "check", "steps")
+    lines = steps.flat_map { |step| step["run"].to_s.lines.map(&:strip) }.select { |line| line.include?("tasks/mobile_parity.rb") }
+
+    refute_empty lines
+    assert_empty lines.reject { |line| line.include?("bundle exec ruby tasks/mobile_parity.rb ") }
+  end
+
   # The answer the compare step writes for a phone whose two runtimes hold
   # +files+ (the default runtime's) and the opt-in one's, which holds
   # +notice+ in its notices and +changed+ too when given.

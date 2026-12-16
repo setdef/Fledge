@@ -1016,6 +1016,16 @@ class BuiltAppTest < Minitest::Test
     File.write(config, original) if config && original
   end
 
+  # Whether this computer's dynamic loader opens the library +name+ by
+  # that name alone, as the launcher asks it to with the app's empty
+  # environment: the test's Ruby asks it through Fiddle, outside the
+  # bundle, which glibc's loader and musl's answer alike, where only
+  # glibc's has a cache that ldconfig -p lists.
+  def loads_by_name?(name)
+    _, status = Open3.capture2e({}, RbConfig.ruby, "-rfiddle", "-e", "Fiddle.dlopen(ARGV[0])", name, unsetenv_others: true)
+    status.success?
+  end
+
   # On Linux, a typelib the app's gems load from the distribution that
   # this computer's libgirepository cannot load stops the app before Ruby
   # starts, with EX_OSFILE and the typelib's name, never Ruby's
@@ -1031,7 +1041,7 @@ class BuiltAppTest < Minitest::Test
     out, err, status = run_app({}, app)
 
     assert_equal ["", 72], [out, status.exitstatus]
-    if IO.popen(["/sbin/ldconfig", "-p"], &:read).include?("libgirepository-1.0.so.1 (")
+    if loads_by_name?("libgirepository-1.0.so.1")
       assert_equal "Hello: this app needs FledgeAbsent-1.0.typelib, which this computer does not have (Typelib file for namespace " \
         "'FledgeAbsent', version '1.0' not found). Install it from your Linux distribution's packages, then run the app again\n", err
     else

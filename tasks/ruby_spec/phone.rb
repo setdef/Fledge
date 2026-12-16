@@ -31,9 +31,10 @@ class RubySpec
   # runs the phone's DIRECTORIES in one mspec-run, with the arguments
   # main.rb reads from arguments.txt, and RubySpecPhoneFormatter names the
   # directory of each failure. Outfit's set for the phone (OutfitSet) says
-  # what is left out and which examples may fail; Fledge adds to neither.
-  # Any other failure fails the check, as does a run that loaded fewer spec
-  # files than the phone runs.
+  # what is left out and which examples may fail, and Fledge adds to it
+  # only JUSTIFIED_FAILURES, which Outfit's check can't see. Any other
+  # failure fails the check, as does a run that loaded fewer spec files
+  # than the phone runs.
   #
   #   ruby tasks/ruby_spec.rb ios RUNTIMES_DIR
   #   ruby tasks/ruby_spec.rb android-build RUNTIMES_DIR
@@ -51,15 +52,23 @@ class RubySpec
     NAME = "RubySpec"
     IDENTIFIER = "com.setdef.fledge.RubySpec"
 
+    # Why an iPhone app's Ruby can't set the limit of its stack.
+    LINKED_STACK = "An iPhone app's main thread, which runs its Ruby (ADR 105), has at most 1 MB of stack unless the " \
+      "app is linked with a bigger one, so Fledge links an iOS app with 64 MB, and its Ruby recurses as deep as " \
+      "ruby main.rb does on a Mac. iOS's kernel refuses setrlimit of the stack in any program linked with a stack " \
+      "size (bsd/kern/kern_resource.c in xnu-12377.121.6), so Process.setrlimit raises Errno::EINVAL there. " \
+      "Outfit's set can't list these examples: Outfit's check runs Ruby on a thread it starts, not on the main " \
+      "thread, and nothing refuses them there (issue 471)."
+
     # Examples outside Outfit's set that fail in Fledge's app, by phone,
-    # until each passes (issue 441, "The stack on iOS"). This is the one
-    # place a failure that is neither Outfit's nor a defect to fix may be
-    # named, and it is meant to be empty.
-    TEMPORARY_FAILURES = {
-      "ios" => [
-        "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
-        "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
-      ],
+    # each mapped to the reason it must: a difference in how a phone runs
+    # an app's Ruby that Outfit's check can't see. This is the one place a
+    # failure that is neither Outfit's nor a defect to fix may be named.
+    JUSTIFIED_FAILURES = {
+      "ios" => {
+        "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK" => LINKED_STACK,
+        "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK" => LINKED_STACK,
+      }.freeze,
     }.freeze
 
     # How long a phone may take to run the specs, from launch to its
@@ -227,7 +236,7 @@ class RubySpec
     # report it wrote to a file (Phone.report), as the app's log +entries+
     # name it, prints and records what is wrong with it, and returns
     # whether nothing is. A failure that Outfit's set lists for the phone
-    # (or TEMPORARY_FAILURES) is no problem, and neither is a listed
+    # (or JUSTIFIED_FAILURES) is no problem, and neither is a listed
     # example that passed. The log is kept beside the report, and is not
     # read for anything else.
     private def judge(entries, target, device, &app_file)
@@ -238,11 +247,11 @@ class RubySpec
       File.binwrite(File.join(@out, "#{name}.out"), output)
       run = Results.read(nil, output).with(directory: LABEL)
       in_set = run.failures.keys & lists.failing
-      temporary = run.failures.keys & TEMPORARY_FAILURES.fetch(@phone, [])
-      problems = run.problems(held_files, excused: in_set | temporary)
+      justified = run.failures.keys & JUSTIFIED_FAILURES.fetch(@phone, {}).keys
+      problems = run.problems(held_files, excused: in_set | justified)
       record([
         "ruby/spec on #{target} (#{device}), Ruby #{Phone.ruby(output)}: #{problems.empty? ? 'passed' : "#{problems.size} problems"}",
-        "  #{run.totals || 'did not finish'}, with #{in_set.size} failures in Outfit's set and #{temporary.size} temporary",
+        "  #{run.totals || 'did not finish'}, with #{in_set.size} failures in Outfit's set and #{justified.size} justified",
         *problems,
       ])
       problems.empty?

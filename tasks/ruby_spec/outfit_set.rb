@@ -11,9 +11,9 @@ require_relative "specs"
 class RubySpec
   # Outfit's set for the phones: the examples of ruby/spec that may fail
   # in an app on each phone, and what its run never runs there. Outfit
-  # sets both for each release, in its builder (outfit-rb/build-tools), and
-  # Fledge adds nothing to them: an example outside the
-  # set that fails in an app is a defect of Fledge's, or of the ruby.
+  # sets both for each release, in its builder (outfit-rb/build-tools).
+  # Beside them, only Phone::JUSTIFIED_FAILURES may fail: any other
+  # example that fails in an app is a defect of Fledge's, or of the ruby.
   #
   # The builder's archive at the commit that made the release is a pin
   # (outfit-build-tools in runtime/sources.yml), which the pin watch moves

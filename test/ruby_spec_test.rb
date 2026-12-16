@@ -406,7 +406,7 @@ class RubySpecTest < Minitest::Test
   # An example of Outfit's set that passes in Fledge's app is no problem:
   # Outfit's harness and Fledge's differ.
   def test_a_phones_run_passes_when_an_example_of_outfits_set_passes
-    assert phone_run(report([]), held: 2) { |_, printed| assert_includes printed, "with 0 failures in Outfit's set and 0 temporary" }
+    assert phone_run(report([]), held: 2) { |_, printed| assert_includes printed, "with 0 failures in Outfit's set and 0 justified" }
   end
 
   def test_a_phones_run_fails_on_a_failure_outside_outfits_set_and_says_which
@@ -420,13 +420,28 @@ class RubySpecTest < Minitest::Test
     refute phone_run(report(LISTS.failing, files: 1)) { |_, printed| assert_includes printed, "ran 1 of the 2 spec files it holds" }
   end
 
-  # TEMPORARY_FAILURES is the one place that names a failure that is not
-  # Outfit's, with the issue that ends it.
-  def test_the_failures_outside_the_set_that_are_named_for_now_are_named_for_a_phone
-    assert_equal %w[ios], RubySpec::Phone::TEMPORARY_FAILURES.keys
-    temporary = RubySpec::Phone::TEMPORARY_FAILURES.fetch("ios")
+  # JUSTIFIED_FAILURES is the one place that names a failure that is not
+  # Outfit's, each with its reason: on an iPhone, the two examples of
+  # Process.setrlimit of the stack, which iOS refuses in an app linked
+  # with a stack size.
+  def test_the_only_failures_outside_the_set_are_iphones_two_of_setrlimit_each_with_its_reason
+    justified = RubySpec::Phone::JUSTIFIED_FAILURES
 
-    assert phone_run(report([*LISTS.failing, *temporary]), held: 2) { |_, printed| assert_includes printed, "with 1 failures in Outfit's set and #{temporary.size} temporary" }
+    assert_equal %w[ios], justified.keys
+    setrlimit = [
+      "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
+      "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
+    ]
+    assert_equal setrlimit, justified.fetch("ios").keys
+    justified.fetch("ios").each_value { |reason| assert_includes reason, "linked with a stack size" }
+  end
+
+  # A justified failure is no problem, and the summary counts it apart
+  # from Outfit's set.
+  def test_a_phones_run_passes_with_its_justified_failures_and_counts_them_apart
+    justified = RubySpec::Phone::JUSTIFIED_FAILURES.fetch("ios").keys
+
+    assert phone_run(report([*LISTS.failing, *justified]), held: 2) { |_, printed| assert_includes printed, "with 1 failures in Outfit's set and 2 justified" }
   end
 
   SET_SOURCES = {

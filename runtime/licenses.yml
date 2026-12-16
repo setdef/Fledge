@@ -210,8 +210,8 @@ components:
       - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
     binaries: [launcher, launcher.exe, launcherw.exe]
     # bin/ruby on macOS and Linux is Ruby's main.c with Fledge's code that
-    # chooses its locale and hands an app's own program back to its
-    # launcher (runtime/launcher/ruby_main.c), and so
+    # hands an app's own program back to its launcher
+    # (runtime/launcher/ruby_main.c), and so
     # are ruby.exe and rubyw.exe on Windows, in place of the ones Ruby's
     # build installs (runtime/launcher/windows_relaunch.c).
     embedded:

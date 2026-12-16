@@ -263,11 +263,25 @@ class RubySpecTest < Minitest::Test
     arguments = RubySpec::Phone.arguments(LISTS)
 
     assert_equal ["-B", "../phone_config.rb", "--timeout", "300"], arguments.first(4)
-    assert_includes arguments.each_cons(2).to_a, ["-E", "Addrinfo#getnameinfo returns the node and service names"]
     assert_equal RubySpec::Phone::DIRECTORIES, arguments & RubySpec::DIRECTORIES
     assert_equal ["^core/process/daemon_spec.rb", "^library/etc"], arguments.last(2)
     assert_operator arguments.index("^library/etc"), :>, arguments.index("security")
     refute_includes arguments, "optional"
+  end
+
+  # An example Outfit's set leaves out is the one with that description,
+  # and no other example whose description holds it: mspec-run's -E
+  # leaves out each of those too, unseen, where -P leaves out each
+  # example its pattern matches.
+  def test_a_phone_leaves_out_only_the_examples_with_the_descriptions_outfits_set_gives
+    arguments = RubySpec::Phone.arguments(LISTS)
+    patterns = arguments.each_cons(2).filter_map { |flag, value| Regexp.new(value) if flag == "-P" }
+
+    refute_includes arguments, "-E"
+    assert_equal 1, patterns.size
+    assert_match patterns.first, "Addrinfo#getnameinfo returns the node and service names"
+    refute_match patterns.first, "Addrinfo#getnameinfo returns the node and service names for an IPv6 address"
+    refute_match patterns.first, "Socket Addrinfo#getnameinfo returns the node and service names"
   end
 
   # What mspec-run prints for a directory whose run found +failures+ and

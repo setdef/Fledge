@@ -77,17 +77,19 @@ class RubySpec
 
     # The arguments of mspec-run for a run of +lists+ (OutfitSet::Lists),
     # one to a line in arguments.txt: the formatter, the timeout the
-    # desktop's run has, the examples +lists+ leaves out (-E leaves out
-    # each example whose description holds one), then DIRECTORIES less the
-    # files +lists+ leaves out (MSpecScript#files subtracts a pattern that
-    # begins with ^).
+    # desktop's run has, the examples +lists+ leaves out, then DIRECTORIES
+    # less the files +lists+ leaves out (MSpecScript#files subtracts a
+    # pattern that begins with ^). -P leaves out each example whose whole
+    # description its pattern matches, so an anchored pattern leaves out
+    # that example alone; -E would also leave out, unseen, every example
+    # whose description holds the one given.
     def self.arguments(lists)
       [
         "-B",
         "../phone_config.rb",
         "--timeout",
         "300",
-        *lists.examples.flat_map { |example| ["-E", example] },
+        *lists.examples.flat_map { |example| ["-P", "\\A#{Regexp.escape(example)}\\z"] },
         *DIRECTORIES,
         *lists.files.map { |file| "^#{file}" },
       ]

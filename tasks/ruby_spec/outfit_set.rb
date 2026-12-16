@@ -37,8 +37,8 @@ class RubySpec
     # What one phone's run does with ruby/spec: +failing+, the names of
     # the examples that may fail ("core: Array#first returns..."), +files+,
     # spec files and folders relative to ruby/spec's folder that never
-    # run, and +examples+, descriptions, each of which leaves out the
-    # examples whose descriptions hold it.
+    # run, and +examples+, the whole descriptions of the examples that
+    # never run.
     Lists = Data.define(:failing, :files, :examples)
 
     # The set of the pin +sources+ (runtime/sources.yml) holds.

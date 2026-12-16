@@ -52,6 +52,10 @@ class RuntimeBuilder
     # The inputs every key has, whatever else it names.
     OWN = %w[build toolchain].freeze
 
+    # The end of the name of the file beside a build's output that
+    # records the key it was built from.
+    RECORD = ".key.json"
+
     # The commands whose first line of output names the toolchain's
     # versions, for the runtime of +platform+ built by +cc+ (the C
     # compiler's name). Windows' toolchain is pinned in sources.yml, and

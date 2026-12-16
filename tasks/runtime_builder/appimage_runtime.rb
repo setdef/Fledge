@@ -114,7 +114,7 @@ class RuntimeBuilder
 
     # The file beside the program +output+ that records what it was
     # built from, and its SHA-256.
-    def record_path(output) = "#{output}.key.json"
+    def record_path(output) = "#{output}#{Key::RECORD}"
 
     private def label = "AppImage's runtime for #{@builder.platform.name}"
 

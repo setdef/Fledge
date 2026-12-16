@@ -216,7 +216,7 @@ class RuntimeBuilder
   # The file beside the archive that records the key the runtime was
   # built from.
   def key_path
-    File.join(@work, "#{File.basename(archive_path, Fledge::Runtimes::EXTENSION)}.key.json")
+    File.join(@work, "#{File.basename(archive_path, Fledge::Runtimes::EXTENSION)}#{Key::RECORD}")
   end
 
   # The archive's path in the work folder.

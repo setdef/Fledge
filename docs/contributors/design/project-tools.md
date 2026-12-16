@@ -65,7 +65,7 @@ pym's release is a gem for each platform, which carries the Ruby that pym runs o
 
 `misses.rb` holds each file of `lib/` to `test/misses.yml`, the record of what the unit tests miss there, as pym finds it. A miss is a change pym makes that no test runs (NoControls) or that every test running it passes (FalselyAccepted); CONTRIBUTING.md's 100% is a file whose entry lists none. `rake misses` runs the check on the commits since the base and the working tree, as CI does, and writes the record; the misses jobs of `ci.yml` run it on each push, held to the record at the commit of trunk's newest green run, the plan's base, and `.github/workflows/misses.yml` on every file of `lib/` each day, held to the record at trunk's tip.
 
-**What a file's entry holds.** Each miss as `[status, construct, code, change]`: the first line pym shows of the code and of its change, and no line number, so that an edit above a miss leaves its entry alone. Two misses of one file can share that form, and the entry lists it twice. The entry also lists the test files whose tests run the file's code, from pym's JSON log, which is how a change to a test file finds the files it can reach.
+**What a file's entry holds.** Each miss as `[status, construct, code, change]`: the first line pym shows of the code and of its change, and no line number, so that an edit above a miss leaves its entry alone. Two misses of one file can share that form, and the entry lists it twice. The entry also lists the test files whose tests run the file's code, from pym's JSON log, which is how a change to a test file finds the files it can reach. A static change runs through every test, so the list leaves static changes out, or every file would list every test file.
 
 **What fails.**
 
@@ -87,6 +87,8 @@ A full verification runs each change through the tests that run its code, and ea
 What that choice can't see: a change to one file that leaves a test unable to tell when another file is wrong, when the other file's code still runs; and a change to a test helper, which reaches every file. `misses.yml` verifies every file each day, in groups of 2,500 lines, and fails for any file that differs from the record, worse or better.
 
 **At a base from before the record existed,** the check holds the push to the record it brings, since the base has none to hold it to.
+
+**A test that fails at random fails the check.** A static change runs through all of the unit tests, many processes at once, so a test that fails under load marks it detected, and its file shows as one that improved. On 2026-12-16 one of two verifications of `mac_signing.rb` found one miss fewer than the other, because `GemMirrorTest` lost its port to another process. Fix such a test, as CONTRIBUTING.md says; the record is right as it stands.
 
 Rejected:
 

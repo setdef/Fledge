@@ -28,6 +28,12 @@ class TypelibTest < Minitest::Test
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
   EXPECTED = "GdkPixbuf-2.0 defines Pixbuf: true\n"
+  # What atlas's extension needs of GLib beyond libgirepository. The
+  # musllinux policy lets a gem assume only musl's C library and zlib
+  # (Fledge::Linkage), so on musl Linux the project lists them too; the
+  # manylinux policy lets it assume them, so on glibc fledge build refuses
+  # them as listed for nothing.
+  MUSL_LIBRARIES = %w[libgobject-2.0.so.0 libglib-2.0.so.0 libintl.so.8].freeze
 
   def setup
     @platform = Fledge::Platform.local
@@ -56,7 +62,7 @@ class TypelibTest < Minitest::Test
     assert_equal [EXPECTED, 0], [out, status.exitstatus], "the premise: the program runs under bundle exec"
 
     out, err, status = Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, RbConfig.ruby, "-I", LIB, EXE,
-      "build", "-o", @dir, FIXTURE)
+      "build", "-o", @dir, project)
     assert_predicate status, :success?, "#{out}#{err}"
     folder = Dir.glob(File.join(@dir, "*-#{@platform}")).find { |path| File.directory?(path) }.to_s
     config = File.join(folder, "fledge.cfg")
@@ -87,12 +93,23 @@ class TypelibTest < Minitest::Test
     ENV["FLEDGE_REQUIRE_TYPELIBS"] ? flunk(message) : skip(message)
   end
 
+  # The fixture's copy in this test's folder, with GLib's libraries
+  # among its system-libraries on musl Linux (MUSL_LIBRARIES).
+  private def project
+    @project ||= File.join(@dir, "typelib").tap do |copy|
+      FileUtils.cp_r(FIXTURE, copy)
+      next unless @platform.musl?
+
+      config = File.join(copy, "fledge.kdl")
+      listed = MUSL_LIBRARIES.map { |library| " #{library.inspect}" }.join
+      File.write(config, File.read(config).sub(/^(    system-libraries "libgirepository-1\.0\.so\.1")$/) { "#{Regexp.last_match(1)}#{listed}" })
+    end
+  end
+
   # The fixture's program under bundle exec, with its gems installed
   # into this test's folder, in this test's environment but for the
   # Bundler settings of the Ruby that runs the tests.
   private def bundle_exec
-    project = File.join(@dir, "typelib")
-    FileUtils.cp_r(FIXTURE, project)
     env = { "BUNDLE_GEMFILE" => File.join(project, "Gemfile"), "BUNDLE_PATH" => File.join(@dir, "bundle"), "BUNDLE_FROZEN" => "true" }
     Bundler.with_unbundled_env do
       out, status = Open3.capture2e(env, RbConfig.ruby, "-S", "bundle", "install", chdir: project)

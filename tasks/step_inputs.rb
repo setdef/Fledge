@@ -183,7 +183,7 @@ class StepInputs
 
   # The files git tracks that a check's globs match but that are no input:
   # the record CI's runs write of what each runtime holds, and the record
-  # of what lib/'s tests miss, which only the misses jobs read
+  # of what lib/'s tests miss, which only the check of misses reads
   # (tasks/misses.rb).
   LEFT_OUT = %w[runtime/audited.yml test/misses.yml].freeze
 

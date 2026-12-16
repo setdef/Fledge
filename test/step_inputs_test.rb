@@ -69,7 +69,7 @@ class StepInputsTest < Minitest::Test
     refute_equal before, inputs.digest("runtime-x86_64-linux")
   end
 
-  # Only the misses jobs read the record of what lib/'s tests miss, so a
+  # Only the check of misses reads the record of what lib/'s tests miss, so a
   # push that writes it runs no platform's tests again.
   def test_the_record_of_misses_is_no_input_of_the_tests
     write("test/misses_test.rb", "one\n")

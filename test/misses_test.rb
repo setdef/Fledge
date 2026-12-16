@@ -243,11 +243,28 @@ class MissesTest < Minitest::Test
     end
   end
 
+  # A push that touches only what pym never reads, such as the docs, leaves
+  # the check with nothing to run pym for.
+  def test_the_check_has_something_to_measure_only_after_a_change_pym_reads
+    Dir.mktmpdir do |dir|
+      git(dir, "init", "-q")
+      git(dir, "commit", "-q", "--allow-empty", "-m", "base")
+      FileUtils.mkdir_p([File.join(dir, "docs"), File.join(dir, "lib")])
+      File.write(File.join(dir, "docs", "guide.md"), "words\n")
+      check = -> { Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: nil) }
+
+      refute_predicate check.call, :measured?
+      File.write(File.join(dir, "lib", "a.rb"), "x\n")
+
+      assert_predicate check.call, :measured?
+    end
+  end
+
   def test_files_are_grouped_by_their_lines_the_longest_first
     Dir.mktmpdir do |dir|
       { "a" => 500, "b" => 300, "c" => 200, "d" => 700 }.each { |name, lines| File.write(File.join(dir, name), "x\n" * lines) }
 
-      assert_equal [%w[d], %w[a], %w[b c]], Misses.shards(%w[a b c d], dir)
+      assert_equal [%w[d], %w[a], %w[b c]], Misses.shards(%w[a b c d], dir, lines: 600)
     end
   end
 end

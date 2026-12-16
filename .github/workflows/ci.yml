@@ -120,8 +120,8 @@ jobs:
     outputs:
       legs: ${{ steps.plan.outputs.legs }}
       idle: ${{ steps.plan.outputs.idle }}
-      # The commit the plan compared with, whose record of misses the misses
-      # jobs hold this run to (tasks/misses.rb).
+      # The commit the plan compared with, whose record of misses the x86_64
+      # Linux leg holds this run to (tasks/misses.rb).
       base: ${{ steps.plan.outputs.base }}
     steps:
       # The commit a pull request merges into, which its plan compares
@@ -1233,6 +1233,27 @@ jobs:
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/${{ matrix.platform }}
         run: bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"
 
+      # What lib/'s unit tests miss (tasks/misses.rb, issue 192): pym runs
+      # the unit tests once over every file of lib/, then verifies in full
+      # each file the commits since the plan's base can have made worse, and
+      # holds each to test/misses.yml at that base. pym runs a process for
+      # each of the runner's CPUs (issue 307, requirements 12 and 15). It
+      # comes after the steps whose output another leg waits for, and
+      # before this leg waits for theirs. The base's record and what
+      # changed since it come from git, so the step first fetches the
+      # history the checkout left out. A push that changes nothing pym
+      # reads runs no pym.
+      - name: Check what lib's tests miss in the files the commits can have made worse (x86_64-linux)
+        if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
+        timeout-minutes: 60
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch -q --unshallow origin
+          fi
+          bundle exec ruby tasks/misses.rb check "$BASE"
+
       # The other legs' runtimes that are due the license audit's own checks,
       # once each leg has uploaded its own.
       - name: Wait for the other legs' runtimes among ${{ steps.plan.outputs.audits }}
@@ -1320,67 +1341,6 @@ jobs:
           path: ~/.cache/fledge/downloads
           key: downloads-${{ matrix.leg }}-files-${{ steps.downloads-key.outputs.files }}
 
-  # What lib/'s unit tests miss, held to test/misses.yml (tasks/misses.rb,
-  # issue 192), beside the legs, so that the run takes no longer: pym
-  # runs the unit tests once over every file of lib/, which finds the
-  # code no test runs anywhere, and this job groups the files the commits
-  # since the plan's base can have made worse; each group is verified in
-  # full by a job of misses-group. A group's lines are what fits in the
-  # time of the slowest leg. The plan job's base is the commit of trunk's
-  # newest green run, whose record this run is held to.
-  misses:
-    name: Choose the files whose misses to verify
-    needs: plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    outputs:
-      shards: ${{ steps.choose.outputs.shards }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The base's record, and what changed since it, from git.
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: ./.github/actions/misses-setup
-
-      - name: Run the unit tests once under pym, and choose the files to verify in full
-        id: choose
-        env:
-          BASE: ${{ needs.plan.outputs.base }}
-        run: bundle exec ruby tasks/misses.rb plan "$BASE"
-
-  # Each group of files the misses job chose, verified in full and judged
-  # against the base's record. With no file to verify, its one job passes
-  # at once: Cutter counts a skipped job as one that failed.
-  misses-group:
-    name: Verify the misses of ${{ matrix.files || 'no file' }}
-    needs: [plan, misses]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        files: ${{ fromJSON(needs.misses.outputs.shards) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.files != ''
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: ./.github/actions/misses-setup
-        if: matrix.files != ''
-
-      - name: Verify the files in full, and hold each to the base's record
-        if: matrix.files != ''
-        env:
-          BASE: ${{ needs.plan.outputs.base }}
-          FILES: ${{ matrix.files }}
-        run: |
-          read -ra files <<< "$FILES"
-          bundle exec ruby tasks/misses.rb verify "$BASE" "${files[@]}"
-
   # Releasing, with setdef/Cutter's workflows. A run for trunk whose every
   # other job passed releases its commit when CHANGELOG.md lists something
   # new since the last release: Cutter tags the commit, publishes the files this run
@@ -1394,8 +1354,8 @@ jobs:
   # The version this run would release, which the release job checks
   # against what it releases (Cutter's docs/reference/version.md); Cutter
   # releases nothing from a run without it. It comes after the checks, so
-  # that it adds no runner to those the legs and the misses jobs hold. The
-  # checks don't read it: Cutter releases only a commit whose files state its version
+  # that a run never holds more than five runners at once. The checks don't
+  # read it: Cutter releases only a commit whose files state its version
   # already, so every leg builds with the version the tree states.
   version:
     needs: check
@@ -1513,7 +1473,7 @@ jobs:
   # bisect/ branch) names no environment, and Cutter previews nothing
   # there.
   release:
-    needs: [plan, check, misses, misses-group, version, release-files]
+    needs: [plan, check, version, release-files]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     uses: setdef/Cutter/.github/workflows/release.yml@d18468e4de9540fa0c3c67c99206486e75879760 # v0.10.4
     permissions:

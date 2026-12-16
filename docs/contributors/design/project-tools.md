@@ -63,7 +63,7 @@ pym's release is a gem for each platform, which carries the Ruby that pym runs o
 
 ### What lib/'s tests miss
 
-`misses.rb` holds each file of `lib/` to `test/misses.yml`, the record of what the unit tests miss there, as pym finds it. A miss is a change pym makes that no test runs (NoControls) or that every test running it passes (FalselyAccepted); CONTRIBUTING.md's 100% is a file whose entry lists none. `rake misses` runs the check on the commits since the base and the working tree, as CI does, and writes the record; the misses jobs of `ci.yml` run it on each push, held to the record at the commit of trunk's newest green run, the plan's base, and `.github/workflows/misses.yml` on every file of `lib/` each day, held to the record at trunk's tip.
+`misses.rb` holds each file of `lib/` to `test/misses.yml`, the record of what the unit tests miss there, as pym finds it. A miss is a change pym makes that no test runs (NoControls) or that every test running it passes (FalselyAccepted); CONTRIBUTING.md's 100% is a file whose entry lists none. `rake misses` runs the check on the commits since the base and the working tree, as CI does, and writes the record; a step of `ci.yml`'s x86_64 Linux leg runs it on each push, held to the record at the commit of trunk's newest green run, the plan's base, and `.github/workflows/misses.yml` on every file of `lib/` each day, held to the record at trunk's tip.
 
 **What a file's entry holds.** Each miss as `[status, construct, code, change]`: the first line pym shows of the code and of its change, and no line number, so that an edit above a miss leaves its entry alone. Two misses of one file can share that form, and the entry lists it twice. The entry also lists the test files whose tests run the file's code, from pym's JSON log, which is how a change to a test file finds the files it can reach. A static change runs through every test, so the list leaves static changes out, or every file would list every test file.
 
@@ -82,7 +82,7 @@ The count, and not the list, is what can't grow: renaming a variable on a line t
 - a test file the push changes reaches, by the base's record;
 - show other changes that no test runs than the base's record lists, in either direction.
 
-A full verification runs each change through the tests that run its code, and each static change (one in code that runs as its file loads, such as a constant) through all 2,116 unit tests in a fresh process. On x86_64 Linux on 2026-12-16, with pym 0.1.6, a static change took 30 to 65 seconds and any other change under 2, and all of `lib/` took about 43,000 CPU-seconds in 15 processes at once, so a full check of every push would take each push hours of runners. The misses job groups the chosen files into groups of at most `Misses::LINES_PER_SHARD` lines, and a job of `misses-group` verifies each, beside the legs, in about the time the x86_64 Linux leg takes. Cutter counts a skipped job as one that failed, so with no file to verify, `misses-group` runs one job that does nothing.
+A full verification runs each change through the tests that run its code, and each static change (one in code that runs as its file loads, such as a constant) through all 2,116 unit tests in a fresh process. On x86_64 Linux on 2026-12-16, with pym 0.1.6, a static change took 30 to 65 seconds and any other change under 2, and all of `lib/` took about 43,000 CPU-seconds in 15 processes at once, so a full check of every push would take each push hours of runners. The step runs pym with a process for each of the runner's CPUs, late in the leg, after the steps whose output another leg waits for, so the leg grows by the step's time and the other legs don't. A run of `ci.yml` holds one job for each kind of runner (issue 307, requirement 1), since every setdef repository shares the Free plan's 20 concurrent jobs, so the files can't be spread over runners of their own: a push that reaches many files lengthens the leg. A push that changes nothing pym reads (`Misses::MEASURED`) runs no pym.
 
 What that choice can't see: a change to one file that leaves a test unable to tell when another file is wrong, when the other file's code still runs; and a change to a test helper, which reaches every file. `misses.yml` verifies every file each day, in groups of 2,500 lines, and fails for any file that differs from the record, worse or better.
 
@@ -97,7 +97,8 @@ Rejected:
 - **pym's `--andon`:** one rate for the whole run, and none for a file.
 - **Line numbers in the entries:** every edit above a miss would rewrite the entry, and two pushes that edit one file would clash in the record.
 - **`# pym permit` comments for each miss:** pym then counts a miss as excused, which is for a change no test can reject, and the distance to 100% would vanish from the count.
-- **Verifying all of `lib/` on each push,** in enough groups to finish in time: about 45 runners for each push.
+- **Verifying all of `lib/` on each push:** about 43,000 CPU-seconds, hours on the leg's runner.
+- **Jobs of their own beside the legs,** a group of files on each runner: a run would hold more runners than one for each kind, and more the more files a push reaches.
 - **pym's `incremental`:** it reuses none of its results once any file it checks changes, as every push that reaches `lib/` does.
 
 ## Planning a run of CI

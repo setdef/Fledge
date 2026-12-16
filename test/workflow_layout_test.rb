@@ -7,10 +7,9 @@ require "yaml"
 # holds more than one of setdef's five macOS runners (issue 307): before
 # them, on Linux, the plan; the checks are one matrix with a leg on each
 # of five kinds, and fail-fast on, so that the first failing step fails
-# its leg and the run, and GitHub cancels the other legs; beside them, on
-# Linux, the jobs that check what lib/'s tests miss, which would otherwise
-# make the run as long again (issue 192); after them, on Linux, Cutter's
-# version workflow, the release's files, and the release.
+# its leg and the run, and GitHub cancels the other legs; after them, on
+# Linux, the licensing page's check, Cutter's version workflow, the
+# release's files, and the release.
 class WorkflowLayoutTest < Minitest::Test
   CI = YAML.load_file(File.expand_path("../.github/workflows/ci.yml", __dir__), aliases: true)
   KINDS = { "ubuntu-24.04" => "Linux", "ubuntu-24.04-arm" => "Linux", "macos-26" => "macOS", "windows-latest" => "Windows", "windows-11-arm" => "Windows" }.freeze
@@ -109,16 +108,8 @@ class WorkflowLayoutTest < Minitest::Test
     end
   end
 
-  # The check of what lib's tests miss runs beside the legs, which take
-  # as long as it does (tasks/misses.rb).
-  def test_the_misses_jobs_run_beside_the_legs_on_linux
-    assert_equal "plan", jobs.dig("misses", "needs")
-    assert_equal %w[plan misses], jobs.dig("misses-group", "needs")
-    %w[misses misses-group].each { |name| assert_equal "ubuntu-24.04", jobs.dig(name, "runs-on"), name }
-  end
-
   def test_every_other_job_comes_after_the_legs_on_linux
-    (jobs.keys - %w[plan check misses misses-group]).each do |name|
+    (jobs.keys - %w[plan check]).each do |name|
       job = jobs.fetch(name)
 
       assert_includes Array(job["needs"]), "check", name

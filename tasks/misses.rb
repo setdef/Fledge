@@ -206,15 +206,15 @@ module Misses
 end
 
 module Misses
-  # The longest a verification in one of CI's jobs is to take, in lines of
-  # lib/ (tasks/misses.rb plan): pym's time grows with the changes it
-  # makes, and those with a file's lines.
-  LINES_PER_SHARD = 600
+  # The paths whose change can change what pym measures of lib/: lib/,
+  # the tests, the bundle, the pins of Ruby and pym, and the code that
+  # runs pym. A change to nothing else leaves the check nothing to do.
+  MEASURED = %r{\A(?:lib/|test/|Gemfile\.lock\z|mise\.toml\z|tasks/(?:pym|misses)\.rb\z)}
 
   # The files of +files+ in groups of at most +lines+ lines each,
   # the longest first, by their lines under +root+; a longer file is a
   # group by itself.
-  def self.shards(files, root, lines: LINES_PER_SHARD)
+  def self.shards(files, root, lines:)
     sizes = files.to_h { |path| [path, File.foreach(File.join(root, path)).count] }
     files.sort_by { |path| [-sizes[path], path] }.each_with_object([]) do |path, groups|
       group = groups.find { |each| each.sum { |member| sizes[member] } + sizes[path] <= lines }
@@ -237,6 +237,10 @@ module Misses
     def base
       @base ||= (text = show("#{@check.base}:#{PATH}")) ? Record.parse(text) : head
     end
+
+    # Whether a change since the base can change what pym measures of
+    # lib/ (MEASURED).
+    def measured? = @check.changed.any? { |path| path.match?(MEASURED) }
 
     # The record in the working tree.
     def head = @head ||= Record.parse(File.exist?(path) ? File.read(path) : nil)
@@ -303,36 +307,36 @@ end
 if $PROGRAM_NAME == __FILE__
   require_relative "fast_check"
 
-  # CI's steps. plan runs the green rabbit test over lib/ and writes to
-  # GITHUB_OUTPUT the groups of files the commits since BASE can have made
-  # worse (shards, a JSON array of lines of paths, with one empty line when
-  # there are none: ci.yml's misses); schedule writes every file of lib/
-  # in groups of at most LINES lines (misses.yml); verify verifies FILES
-  # in full, and holds them to the record at BASE.
+  # CI's steps. check judges the commits since BASE as rake misses does,
+  # and writes nothing (ci.yml's x86_64 Linux leg); schedule writes to
+  # GITHUB_OUTPUT every file of lib/ in groups of at most LINES lines
+  # (shards, a JSON array of lines of paths), and verify verifies FILES in
+  # full and holds them to the record at BASE (misses.yml).
   command, base, *files = ARGV
-  unless %w[plan schedule verify].include?(command) && base
-    abort "usage: ruby tasks/misses.rb plan BASE, ruby tasks/misses.rb schedule LINES, or ruby tasks/misses.rb verify BASE FILE..."
+  unless %w[check schedule verify].include?(command) && base
+    abort "usage: ruby tasks/misses.rb check BASE, ruby tasks/misses.rb schedule LINES, or ruby tasks/misses.rb verify BASE FILE..."
   end
 
   root = Dir.pwd
   error = ENV["GITHUB_ACTIONS"] ? "::error::" : ""
-  write_shards = lambda do |shards|
-    puts "#{shards.size} group(s): #{shards.map { |group| group.join(' ') }.join(' | ')}"
-    lines = shards.empty? ? [""] : shards.map { |group| group.join(" ") }
-    File.write(ENV.fetch("GITHUB_OUTPUT"), "shards=#{JSON.generate(lines)}\n", mode: "a") if ENV["GITHUB_OUTPUT"]
-  end
   begin
     if command == "schedule"
       check = Misses::Check.new(root:, check: FastCheck.new(root:, base: "HEAD"))
-      write_shards.call(Misses.shards(check.present, root, lines: Integer(base)))
+      shards = Misses.shards(check.present, root, lines: Integer(base)).map { |group| group.join(" ") }
+      puts "#{shards.size} group(s): #{shards.join(' | ')}"
+      File.write(ENV.fetch("GITHUB_OUTPUT"), "shards=#{JSON.generate(shards)}\n", mode: "a") if ENV["GITHUB_OUTPUT"]
       exit
     end
     check = Misses::Check.new(root:, check: FastCheck.new(root:, base:))
-    failures = if command == "plan"
-      write_shards.call(Misses.shards(check.selection.files, root))
-      Misses::Judgment.new(measured: {}, base: check.base, head: check.head, gone: check.selection.gone).failures
-    else
+    failures = if command == "verify"
       check.judge(files, gone: []).failures
+    elsif check.measured?
+      selected = check.selection.files
+      puts "Verifying #{selected.size} file(s) of lib/ in full#{selected.empty? ? '' : ": #{selected.join(' ')}"}"
+      check.judge(selected).failures
+    else
+      puts "Nothing the commits since #{base} change can change what pym measures of lib/"
+      []
     end
   rescue FastCheck::Error, Pym::Error => e
     abort "#{error}#{e.message}"

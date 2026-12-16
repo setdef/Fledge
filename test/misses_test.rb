@@ -260,6 +260,19 @@ class MissesTest < Minitest::Test
     end
   end
 
+  # pym writes its logs under reports/, and reuse lint reads the working
+  # copy but what git ignores, so a gate run after rake misses would
+  # fail on them.
+  def test_git_ignores_the_logs_pym_writes
+    root = File.expand_path("..", __dir__)
+
+    %w[reports/mutation/mutation.json reports/mutation/mutation.html reports/pym-incremental.json].each do |path|
+      _out, status = Open3.capture2e("git", "check-ignore", "-q", "--no-index", path, chdir: root)
+
+      assert_predicate status, :success?, "git doesn't ignore #{path}"
+    end
+  end
+
   def test_files_are_grouped_by_their_lines_the_longest_first
     Dir.mktmpdir do |dir|
       { "a" => 500, "b" => 300, "c" => 200, "d" => 700 }.each { |name, lines| File.write(File.join(dir, name), "x\n" * lines) }

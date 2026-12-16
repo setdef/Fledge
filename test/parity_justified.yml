@@ -397,30 +397,6 @@
   - x64-mingw-ucrt
   checks:
   - windowed
-- fact: Encoding.default_external
-  reference:
-  - \A"US-ASCII"\z
-  app:
-  - \A"UTF-8"\z
-  platforms:
-  checks:
-  - no_locale
-- fact: Encoding.find('locale')
-  reference:
-  - \A"US-ASCII"\z
-  app:
-  - \A"UTF-8"\z
-  platforms:
-  checks:
-  - no_locale
-- fact: Encoding.find('filesystem')
-  reference:
-  - \A"US-ASCII"\z
-  app:
-  - \A"UTF-8"\z
-  platforms:
-  checks:
-  - no_locale
 - fact: ENV
   reference: []
   app:

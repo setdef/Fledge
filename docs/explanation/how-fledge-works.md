@@ -21,7 +21,7 @@ That promise also covers the computer of the person who runs the app. A Ruby the
 
 ### Where an app differs from `ruby main.rb`
 
-A few differences stay, each because removing it would break the app where it runs. A double-click starts a program with no locale, in which `ruby` reads a folder named outside ASCII as US-ASCII, so the launcher chooses a UTF-8 locale. A person may start the app from any folder, so the launcher runs the program by its absolute path. The person's Ruby settings stay out of the app's boot, so `RUBYOPT` changes nothing there. And a phone forbids things a desktop allows, such as starting a program.
+A few differences stay, each because removing it would break the app where it runs. A person may start the app from any folder, so the launcher runs the program by its absolute path. The person's Ruby settings stay out of the app's boot, so `RUBYOPT` changes nothing there. And a phone forbids things a desktop allows, such as starting a program.
 
 [Differences from `ruby main.rb`](../reference/differences.md) lists every difference your code can observe, on each platform, and what to do about each. Fledge's parity checks, which compare a program in a built app with the same program under Ruby on each platform, fail on any difference not on that list; [Parity](../contributors/design/parity.md) says how they work. Any other difference you find is a bug in Fledge: report it on [the Fledge forum](https://forum.setdef.com/c/fledge).
 

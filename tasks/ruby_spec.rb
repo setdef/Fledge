@@ -17,7 +17,11 @@ require_relative "ruby_spec/specs"
 # main.rb with spec/ruby and spec/mspec beside it, which fledge build
 # builds into an app. The app runs mspec-run over DIRECTORIES, one process
 # per directory, in a clean environment: a PATH with no Ruby on it, an
-# empty home folder, and no locale, as a desktop starts an app. A person's
+# empty home folder, and the first UTF-8 locale the computer has, as
+# Ruby's make test-spec runs in a developer's terminal, since examples
+# such as Dir.chdir's with a Windows-31J path expect a UTF-8 file system
+# encoding whatever Ruby runs them. An app started with no locale is the
+# parity check's to compare with ruby main.rb (tasks/parity.rb). A person's
 # hostile Ruby settings are not part of it: they reach the child Rubies the
 # specs start through RbConfig.ruby, as they would under ruby main.rb.
 #
@@ -138,7 +142,8 @@ class RubySpec
   # The environment the app runs in: a PATH with no Ruby, an empty home
   # folder of +label+'s own, a short folder for MSpec's temporary files
   # (a UNIX socket's path may hold no more than 104 bytes on macOS), and
-  # no locale. On Windows, what a Windows program needs to start programs
+  # the first UTF-8 locale the computer has (RubySpec.utf8_locale). On
+  # Windows, which has no C locale, what a Windows program needs to start programs
   # (ComSpec, PATHEXT) and to find its folders, and MSYS2's compiler, which
   # optional's specs of the C API run to build extensions as a developer's
   # shell would.
@@ -147,7 +152,9 @@ class RubySpec
     temporary = platform.windows? ? File.join(@work, "t-#{label}") : "/tmp/fledge-rs-#{label}"
     FileUtils.rm_rf([home, temporary])
     FileUtils.mkdir_p([home, temporary])
-    return { "PATH" => path_without_ruby, "HOME" => home, "SPEC_TEMP_DIR" => temporary } unless platform.windows?
+    unless platform.windows?
+      return { "PATH" => path_without_ruby, "HOME" => home, "SPEC_TEMP_DIR" => temporary, "LANG" => RubySpec.utf8_locale }
+    end
 
     system_root = ENV.fetch("SystemRoot")
     temp = File.join(@work, "temp-#{label}").tr("/", "\\")
@@ -178,6 +185,24 @@ class RubySpec
       raise "#{msys2::MISSING}\noptional's specs of the C API compile extensions with it."
     folders = [File.join(root, msys2::ENVIRONMENTS.fetch(platform.name).fetch(:folder), "bin"), File.join(root, "usr", "bin")].map { |folder| msys2.windows(folder) }
     msys2.variables(ENV.to_h, root:, platform: platform.name, ruby_bin: folders.last).except("TMP", "LANG", "PATH").merge("PATH" => folders.join(";"))
+  end
+
+  # The names of a UTF-8 locale, in the order the run tries them:
+  # en_US.UTF-8, which macOS and most Linux desktops have, then C.UTF-8,
+  # C.utf8, and UTF-8, of which a stock Ubuntu or a container that
+  # generated no locale has C.UTF-8 alone.
+  UTF8_LOCALES = %w[en_US.UTF-8 C.UTF-8 C.utf8 UTF-8].freeze
+
+  # The first of UTF8_LOCALES this computer has: the first under which
+  # Ruby's Encoding.locale_charmap is UTF-8, as the block, if given,
+  # reports it for a LANG. Raises when the computer has none.
+  def self.utf8_locale(&charmap)
+    charmap ||= lambda do |name|
+      IO.popen({ "LANG" => name }, [RbConfig.ruby, "--disable-gems", "-e", "print Encoding.locale_charmap"], unsetenv_others: true, &:read)
+    end
+    UTF8_LOCALES.find { |name| charmap.call(name).casecmp?("UTF-8") } or
+      raise "this computer has no UTF-8 locale: Ruby reads text as UTF-8 under none of LANG=#{UTF8_LOCALES.join(', ')}. " \
+        "Generate one, such as C.UTF-8, for ruby/spec to run in"
   end
 
   # A folder of links to the system's programs, less any Ruby and its

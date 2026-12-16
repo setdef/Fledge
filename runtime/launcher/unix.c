@@ -32,7 +32,7 @@
  * is a plain call off WebAssembly (ruby/ruby.h), RUBY_INIT_STACK,
  * ruby_init, and ruby_run_node(ruby_options(...)). Ruby runs on the
  * process's main thread, where macOS wants windows and events. Beyond
- * that it does six things Ruby's main.c does not:
+ * that it does five things Ruby's main.c does not:
  *
  *   1. It finds the folder it lives in (fledge_executable_path, one file
  *      per operating system), and reads fledge.cfg there, which names the
@@ -51,8 +51,7 @@
  *      rest (see scrub.c, which windows.c shares). The runtime's own
  *      lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb then keeps
  *      RubyGems to the runtime's gems, away from ~/.gem.
- *   3. It turns a bare C locale into a UTF-8 one (locale.c).
- *   4. It runs the app with arguments equivalent to
+ *   3. It runs the app with arguments equivalent to
  *        NAME --disable=rubyopt -- ROOT/app/ENTRY ARGS
  *      which is what ruby ROOT/app/ENTRY ARGS does with no RUBYOPT: no -I, so
  * the app loads its own files with      require_relative, and no --yjit, so
@@ -62,15 +61,15 @@
  * started the      app's bundle with documents, their paths follow ARGS, since
  * they      came in an Apple event rather than in argv
  *      (find_launch_documents, documents.c).
- *   5. Once Ruby has booted and before ENTRY runs, it fixes RubyGems'
+ *   4. Once Ruby has booted and before ENTRY runs, it fixes RubyGems'
  *      paths, and for an app with a Gemfile has Bundler set up the app's
  *      gems, as bundle exec would (setup_bundler).
- *   6. Then it puts the variables of step 2 back, so ENV and the app's
+ *   5. Then it puts the variables of step 2 back, so ENV and the app's
  *      child processes see what they would see without Fledge: as they
  *      were (restore_environment), or for an app with a Gemfile beneath
  *      Bundler's own settings, as bundle exec composes them
  *      (bundle_environment, bundler.c). PATH stays the person's, with
- *      the bin folder of the app's Ruby put before it in step 5, before
+ *      the bin folder of the app's Ruby put before it in step 4, before
  *      Bundler loads, as a developer's shell has the Ruby they run
  *      (put_ruby_on_path).
  *
@@ -83,6 +82,7 @@
 
 #include <errno.h>
 #include <limits.h>
+#include <locale.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -571,7 +571,7 @@ main(int argc, char **argv)
     find_app_folder();
     find_launch_documents();
     scrub_environment();
-    fledge_coerce_locale();
+    setlocale(LC_CTYPE, "");
     find_ruby();
 
     ruby_api.sysinit(&argc, &argv);

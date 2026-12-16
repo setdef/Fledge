@@ -14,12 +14,10 @@ class Parity
   # when it matches one of +app+. +platforms+, when given, limits it to
   # those platforms, and +checks+ to the script check (:script, against
   # ruby main.rb), the gem-shaped one (:bundle, against bundle exec), or
-  # the script check run with no locale at all (:no_locale), which also
-  # allows whatever the script check allows, or the gem-shaped check run
-  # on Windows with Bundler's variables spelled otherwise (:spelled),
-  # which also allows whatever the gem-shaped check allows. The windowed
-  # check (:windowed), whose desktop may start an app with no locale,
-  # allows whatever the script check and the check with no locale allow.
+  # the gem-shaped check run on Windows with Bundler's variables spelled
+  # otherwise (:spelled), which also allows whatever the gem-shaped check
+  # allows. The windowed check (:windowed) allows whatever the script
+  # check allows.
   #
   # When patterns on both sides name groups, the justification pairs
   # the elements it explains: what the groups capture from those found
@@ -37,7 +35,7 @@ class Parity
     end
 
     # The checks whose justifications a check allows beside its own.
-    ALSO = { no_locale: %i[script], spelled: %i[bundle], windowed: %i[script no_locale] }.freeze
+    ALSO = { spelled: %i[bundle], windowed: %i[script] }.freeze
 
     def explains?(element, side)
       patterns(side).any? { |pattern| pattern.match?(element) }

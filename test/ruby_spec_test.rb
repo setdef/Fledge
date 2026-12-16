@@ -40,6 +40,28 @@ class RubySpecTest < Minitest::Test
     3 files, 5 examples, 7 expectations, 1 failure, 2 errors, 0 tagged
   OUT
 
+  # Each charmap is what Ruby's Encoding.locale_charmap is under that
+  # LANG: glibc reads a locale it lacks as C, ANSI_X3.4-1968, and macOS
+  # reads it as US-ASCII.
+  GLIBC_WITH_EN_US = { "en_US.UTF-8" => "UTF-8", "C.UTF-8" => "UTF-8", "C.utf8" => "UTF-8", "UTF-8" => "ANSI_X3.4-1968" }.freeze
+  STOCK_UBUNTU = GLIBC_WITH_EN_US.merge("en_US.UTF-8" => "ANSI_X3.4-1968").freeze
+
+  # A desktop's run takes the first UTF-8 locale the computer has, and
+  # on a stock Ubuntu, which has only C and C.UTF-8, C.UTF-8 rather than
+  # the C locale.
+  def test_a_desktop_run_takes_the_first_utf8_locale_the_computer_has
+    assert_equal "en_US.UTF-8", RubySpec.utf8_locale(&GLIBC_WITH_EN_US.method(:fetch))
+    assert_equal "C.UTF-8", RubySpec.utf8_locale(&STOCK_UBUNTU.method(:fetch))
+    assert_equal "C.utf8", RubySpec.utf8_locale { |name| (name == "C.utf8") ? "utf-8" : "US-ASCII" }
+  end
+
+  # With no UTF-8 locale at all, the run stops and says what is missing.
+  def test_a_desktop_run_stops_on_a_computer_with_no_utf8_locale
+    error = assert_raises(RuntimeError) { RubySpec.utf8_locale { "ANSI_X3.4-1968" } }
+
+    assert_includes error.message, "LANG=en_US.UTF-8, C.UTF-8, C.utf8, UTF-8"
+  end
+
   def test_a_report_lists_each_failure_and_error_and_its_totals
     result = RubySpec::Results.read("core", OUTPUT)
 

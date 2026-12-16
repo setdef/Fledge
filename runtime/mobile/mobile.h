@@ -101,8 +101,8 @@ int fledge_place_abi_files(const char *root, const char *abi);
 
 /*
  * The main function of the runtime's ruby program, with Ruby's prefix
- * at root (fledge_ruby.c): Ruby's main.c, with the locale and
- * the certificates as fledge_ruby_run has them; and, when its first
+ * at root (fledge_ruby.c): Ruby's main.c, with the certificates as
+ * fledge_ruby_run has them; and, when its first
  * argument is the program root/fledge.cfg names, fledge_ruby_run_app
  * with the arguments after it, as the desktop's bin/ruby hands an app's
  * program to its launcher.

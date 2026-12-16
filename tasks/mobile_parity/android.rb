@@ -26,9 +26,14 @@ class MobileParity
     ACTIVITY = "org.setdef.fledge.host.MainActivity"
 
     # KeyEvent.KEYCODE_ENTER, the key the check presses after typing an
-    # item, and how long, in milliseconds, it presses a row to long-press
-    # it: more than ViewConfiguration's long-press timeout, 400 to 500.
+    # item, and KEYCODE_MOVE_END and KEYCODE_DEL, the keys that empty a
+    # field it typed a wrong text into.
     ENTER = "66"
+    MOVE_END = "123"
+    DELETE = "67"
+
+    # How long, in milliseconds, the check presses a row to long-press it:
+    # more than ViewConfiguration's long-press timeout, 400 to 500.
     LONG_PRESS_MILLISECONDS = 1500
 
     # Where the built debug APKs go, one per app, named for its identifier,
@@ -471,18 +476,23 @@ class MobileParity
       [(corners[0] + corners[2]) / 2, (corners[1] + corners[3]) / 2]
     end
 
+    # What the first field among +nodes+ holds, as UI Automator dumps it:
+    # an empty field is dumped with its hint as its text, so a text that
+    # is the hint is nothing typed. Nil when there is no field.
+    def self.held(nodes)
+      field = nodes.find { |node| node["class"] == "android.widget.EditText" } or return
+      (field["text"] == field["hint"]) ? "" : field["text"]
+    end
+
     # Does what a person does once the list shows: types +app+'s item
-    # into its field and presses the keyboard's Enter, which the field's
-    # editor action listener turns into adding the item, and waits, up
-    # to +timeout+ seconds, for the item to show as a row of the list,
-    # drawn by the app's own adapter; then presses the row for longer
-    # than a tap, which removes it, and waits for the row to go. A crash
-    # in either ends the process, which the wait reports.
+    # into its field (type_item) and presses the keyboard's Enter, which
+    # the field's editor action listener turns into adding the item, and
+    # waits, up to +timeout+ seconds, for the item to show as a row of the
+    # list, drawn by the app's own adapter; then presses the row for
+    # longer than a tap, which removes it, and waits for the row to go. A
+    # crash in either ends the process, which the wait reports.
     private def add_item(app, timeout:, interval:)
-      nodes = Android.nodes(screen)
-      field = Android.centre(nodes, class: "android.widget.EditText") || raise("#{app.name} shows no field to type in:\n#{screen}")
-      adb("shell", "input", "tap", *field.map(&:to_s))
-      adb("shell", "input", "text", app.adds)
+      field = type_item(app, timeout:, interval:)
       adb("shell", "input", "keyevent", ENTER)
       row = wait_for_row(app, shown: true, timeout:, interval:)
       note "#{app.name} on #{device}: typed #{app.adds.inspect} into its field at #{field.join(',')} and pressed Enter, " \
@@ -490,6 +500,55 @@ class MobileParity
       adb("shell", "input", "swipe", *row.map(&:to_s), *row.map(&:to_s), LONG_PRESS_MILLISECONDS.to_s)
       wait_for_row(app, shown: false, timeout:, interval:)
       note "#{app.name} on #{device}: a long press on #{app.adds.inspect} removed its row"
+    end
+
+    # Types +app+'s item into its field with adb's input text, and
+    # returns the field's centre once the field holds the item and
+    # nothing else. adb injects each key's press and release one after
+    # the other, each once the app has finished the one before. On an
+    # emulator short of CPU, the app waits more than 2500 milliseconds for
+    # the keyboard (Gboard) to answer a key press (logcat: "Timeout
+    # waiting for IME to handle input event", and InputDispatcher's "spent
+    # 2559ms processing KeyEvent"), and the field then held "MMilk",
+    # "Millk", or "M" for the text "Milk". The injection and the keyboard
+    # decide that, whatever the app is, so the check reads the field once
+    # it settles, empties it and types again when it holds another text,
+    # up to ATTEMPTS times, and notes each time it does. The step then
+    # passes or fails by what the app does with the text. A dump that UI
+    # Automator fails to make (screen) is looked for again.
+    private def type_item(app, timeout:, interval:)
+      (1..ATTEMPTS).each do |attempt|
+        nodes = wait_for_nodes(app, timeout:, interval:) { |each| Android.centre(each, class: "android.widget.EditText") }
+        field = Android.centre(nodes, class: "android.widget.EditText")
+        adb("shell", "input", "tap", *field.map(&:to_s))
+        held = Android.held(nodes)
+        empty(held) unless held.empty?
+        adb("shell", "input", "text", app.adds)
+        held = MobileParity.settled(interval:, limit: timeout) { Android.held(Android.nodes(screen)) }
+        return field if held == app.adds
+        raise "#{app.name}'s field held #{held.inspect} after typing #{app.adds.inspect}, #{ATTEMPTS} times" if attempt == ATTEMPTS
+
+        note "#{app.name} on #{device}: typed #{app.adds.inspect} and its field held #{held.inspect}, typing again (#{attempt} of #{ATTEMPTS})"
+      end
+    end
+
+    # Deletes +text+ from the field the keyboard has the cursor in, by
+    # moving to its end and pressing Delete once for each character.
+    private def empty(text)
+      adb("shell", "input", "keyevent", MOVE_END, *Array.new(text.size, DELETE))
+    end
+
+    # The nodes of the screen's dump once the block, given them, answers
+    # true, looking every +interval+ seconds until +timeout+.
+    private def wait_for_nodes(app, timeout:, interval:)
+      deadline = Time.now + timeout
+      loop do
+        nodes = Android.nodes(screen)
+        return nodes if yield(nodes)
+        raise "#{app.name} shows no field to type in:\n#{screen}" if Time.now > deadline
+
+        sleep interval
+      end
     end
 
     # Waits, up to +timeout+ seconds, until the list shows +app+'s item
@@ -511,9 +570,13 @@ class MobileParity
 
     # The screen's UI Automator dump, which it writes to a file: with
     # no terminal, as adb's shell has none, it prints no XML to /dev/tty.
+    # Empty when uiautomator fails to make one, as it does on an
+    # emulator short of CPU, so that each wait looks again.
     private def screen
       adb("shell", "uiautomator", "dump", "/data/local/tmp/fledge-window.xml")
       adb("shell", "cat", "/data/local/tmp/fledge-window.xml")
+    rescue RuntimeError
+      ""
     end
 
     # The ID of +app+'s process, by the line ActivityManager logged when

@@ -675,6 +675,84 @@ class MobileParityTest < Minitest::Test
     assert_match(/no line matching .*Basket removed Milk/, error.message)
   end
 
+  # An emulator whose field takes each text of +typings+ in turn as the
+  # text adb's input text typed, as a starved emulator does ("MMilk" for
+  # "Milk"), shows the field as UI Automator dumps it, and fails to dump
+  # the first +failed_dumps+ times.
+  class Keyboard < Emulator
+    attr_reader :keys
+
+    def initialize(app, typings:, failed_dumps: 0, **)
+      super(app, work: Dir.tmpdir, **)
+      @typings = typings.dup
+      @failed_dumps = failed_dumps
+      @field = ""
+      @keys = []
+    end
+
+    private def adb(*arguments)
+      case arguments
+      in ["shell", "uiautomator", "dump", _] then dumped
+      in ["shell", "cat", _] then dump
+      in ["shell", "input", "text", _] then (@field = @typings.shift).then { "" }
+      in ["shell", "input", "keyevent", *codes] then @keys << codes.dup and (@field = "").then { "" }
+      else super
+      end
+    end
+
+    private def dumped
+      return "" unless @failed_dumps.positive?
+
+      @failed_dumps -= 1
+      raise "adb shell uiautomator dump failed:\n"
+    end
+
+    private def dump
+      shown = @field.empty? ? "Add an item" : @field
+      %(<hierarchy><node text="#{shown}" class="android.widget.EditText" bounds="[0,80][232,126]" hint="Add an item" /></hierarchy>)
+    end
+  end
+
+  # Under load, the keyboard answers a key press late and a character
+  # arrives twice (#477): the check reads the field, empties it, and
+  # types again, so that the step passes or fails by what the app does
+  # with "Milk", and says so each time.
+  def test_an_item_typed_twice_over_is_emptied_and_typed_again
+    app = MobileParity::APPS.find { |each| each.name == "Basket" }
+    out = StringIO.new
+    emulator = Keyboard.new(app, typings: %w[MMilk Milk], out:)
+
+    assert_equal [116, 103], emulator.__send__(:type_item, app, timeout: 60, interval: 0)
+    assert_equal [%w[123 67 67 67 67 67]], emulator.keys
+    assert_match(/Basket on .*: typed "Milk" and its field held "MMilk", typing again \(1 of 3\)/, out.string)
+  end
+
+  def test_an_item_that_never_arrives_whole_fails_the_step_after_the_attempts
+    app = MobileParity::APPS.find { |each| each.name == "Basket" }
+    emulator = Keyboard.new(app, typings: %w[M Millk MMilk])
+
+    error = assert_raises(RuntimeError) { emulator.__send__(:type_item, app, timeout: 60, interval: 0) }
+    assert_equal "Basket's field held \"MMilk\" after typing \"Milk\", 3 times", error.message
+    assert_equal 2, emulator.keys.size
+  end
+
+  def test_a_dump_that_uiautomator_fails_to_make_is_made_again
+    app = MobileParity::APPS.find { |each| each.name == "Basket" }
+    emulator = Keyboard.new(app, typings: %w[Milk], failed_dumps: 2)
+
+    assert_equal [116, 103], emulator.__send__(:type_item, app, timeout: 60, interval: 0)
+    assert_empty emulator.keys, "a field that holds nothing is not emptied"
+  end
+
+  # UI Automator dumps an empty field with its hint as its text.
+  def test_a_field_holds_what_was_typed_and_nothing_when_it_shows_its_hint
+    field = -> (text) { %(<node text="#{text}" class="android.widget.EditText" hint="Add an item" bounds="[0,0][2,2]" />) }
+
+    assert_equal "", MobileParity::Android.held(MobileParity::Android.nodes(field.call("Add an item")))
+    assert_equal "Milk", MobileParity::Android.held(MobileParity::Android.nodes(field.call("Milk")))
+    assert_nil MobileParity::Android.held(MobileParity::Android.nodes(%(<node text="Add" class="android.widget.Button" />)))
+  end
+
   # APPS=PATH,... picks the apps a run builds, to prove one alone.
   def test_only_the_apps_named_run_when_some_are
     assert_equal ["Hello"], MobileParity.apps("ios", only: "examples/hello").map(&:name)

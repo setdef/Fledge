@@ -13,6 +13,9 @@
 # keeps their files.
 #
 #   gem-mirror.rb PORT USER:PASSWORD LOG FOLDER
+#
+# With PORT 0, the system chooses a free port, and the line that says the
+# server listens gives it.
 
 require "socket"
 
@@ -20,7 +23,7 @@ port, login, log, folder = ARGV.fetch(0), ARGV.fetch(1), ARGV.fetch(2), ARGV.fet
 expected = "Basic #{[login].pack("m0")}"
 server = TCPServer.new("127.0.0.1", Integer(port))
 $stdout.sync = true
-puts "mirror listening on 127.0.0.1:#{port}"
+puts "mirror listening on 127.0.0.1:#{server.addr[1]}"
 
 # An HTTP/1.1 response with +status+, +headers+, and +body+.
 def reply(status, body = "", headers = {})

@@ -3,7 +3,6 @@
 require_relative "test_helper"
 require "fileutils"
 require "net/http"
-require "socket"
 require "tmpdir"
 
 # .github/scripts/gem-mirror.rb, the gem server on the loopback interface
@@ -20,7 +19,6 @@ class GemMirrorTest < Minitest::Test
     File.binwrite(File.join(@folder, "relay-1.0.0.gem"), "relay bytes\0")
     File.write(File.join(@dir, "secret.gem"), "outside the folder")
     @log = File.join(@dir, "mirror.log")
-    @port = free_port
     start
   end
 
@@ -62,19 +60,18 @@ class GemMirrorTest < Minitest::Test
     Net::HTTP.start("127.0.0.1", @port) { |http| http.request(request) }
   end
 
-  private def free_port
-    server = TCPServer.new("127.0.0.1", 0)
-    server.addr[1]
-  ensure
-    server&.close
-  end
-
-  # Runs the script, and returns when it says it listens.
+  # Runs the script on a port the system chooses, and returns when it
+  # says it listens, and where. A port the test chose and freed could be
+  # taken by another process before the script binds it.
   private def start
     @stdout, child_out = IO.pipe
-    @pid = Process.spawn(RbConfig.ruby, SCRIPT, @port.to_s, LOGIN, @log, @folder, out: child_out)
+    @pid = Process.spawn(RbConfig.ruby, SCRIPT, "0", LOGIN, @log, @folder, out: child_out)
     child_out.close
     assert @stdout.wait_readable(30), "the mirror did not say it listens within 30 seconds"
-    assert_match(/listening on 127\.0\.0\.1:#{@port}/, @stdout.gets)
+    line = @stdout.gets
+    port = line.to_s[/\Amirror listening on 127\.0\.0\.1:(\d+)$/, 1]
+    assert port, "the mirror said #{line.inspect}"
+    @port = Integer(port)
+    refute_equal 0, @port
   end
 end

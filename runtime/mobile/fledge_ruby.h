@@ -43,8 +43,8 @@ enum { FLEDGE_RUBY_NO_APP = 66, FLEDGE_RUBY_SOFTWARE = 70 };
  * default gems, and bundled gems are root/lib/ruby, and OpenSSL trusts
  * the certificate authorities in root/libexec/cert.pem once openssl
  * loads, unless SSL_CERT_FILE or SSL_CERT_DIR names others, as Outfit's
- * Ruby does; the environment gains nothing before. LC_CTYPE comes from
- * the environment, as Ruby's main.c sets it. When standard output is not
+ * Ruby does; the environment gains nothing before. A bare C locale becomes a
+ * UTF-8 one, as under the desktop launcher. When standard output is not
  * a terminal, as on a phone it never is, $stdout writes through before
  * the program runs, as Ruby writes to a terminal, so that each line
  * reaches the log or the developer tool reading it when it is printed,

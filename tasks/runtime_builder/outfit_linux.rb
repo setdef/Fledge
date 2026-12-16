@@ -11,8 +11,8 @@ class RuntimeBuilder
     # The files of runtime/launcher/ the launcher is compiled from, and
     # those bin/ruby is, in the order they are linked.
     # LicenseAudit::SourceBundle tells a recipient how to link them again.
-    LAUNCHER_FILES = %w[unix.c loaded_ruby.c scrub.c config.c bundler.c linux.c].freeze
-    RUBY_FILES = %w[ruby_main.c relaunch.c config.c linux.c].freeze
+    LAUNCHER_FILES = %w[unix.c loaded_ruby.c scrub.c config.c bundler.c locale.c linux.c].freeze
+    RUBY_FILES = %w[ruby_main.c relaunch.c config.c locale.c linux.c].freeze
 
     def hardening_kind
       :glibc

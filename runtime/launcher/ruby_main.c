@@ -7,8 +7,9 @@
  *   master 0e25874222, the Ruby of RubyInstaller's Windows build, without
  *   its developer-only RUBY_DEBUG_ENV and sanitizer hooks, whose headers
  *   Ruby does not install, with Fledge's fledge_relaunch (relaunch.c and
- *   windows_relaunch.c), and with Fledge's fledge_limit_dll_search
- *   (windows_relaunch.c) first on Windows.
+ *   windows_relaunch.c), with Fledge's fledge_coerce_locale (locale.c) in
+ *   place of its setlocale off Windows, and with Fledge's
+ *   fledge_limit_dll_search (windows_relaunch.c) first on Windows.
  */
 
 /*
@@ -28,13 +29,19 @@
  * its own folder, bin, whose parent is the runtime (ruby.c,
  * ruby_init_loadpath).
  *
- * It differs from main.c in one call: when its first argument is the
- * program a launcher of this app runs, as in a restart with exec
+ * It differs from main.c in two calls. First, when its first argument is
+ * the program a launcher of this app runs, as in a restart with exec
  * RbConfig.ruby, $0, *ARGV, it runs that launcher in its place
- * (fledge_relaunch), so the restarted app boots as it booted the first
- * time. It sets LC_CTYPE from the environment as main.c does, so a Ruby
- * the app starts reads text, paths, and arguments in the encoding a
- * plain ruby would.
+ * (fledge_relaunch), so the restarted app boots as
+ * it booted the first time. Second, where main.c sets LC_CTYPE from
+ * the environment, it calls the launcher's fledge_coerce_locale, which
+ * does the same and then turns a bare C or POSIX locale into a UTF-8
+ * one, as Python does (PEP 538). The launcher sets the locale only in
+ * its own process and exports nothing, so a Ruby the app starts, a
+ * restart of the app, and a gem's executable start from the locale the
+ * person has, which for an app a desktop started is C; with main.c's
+ * setlocale they would read the app's folder, whose name need not be
+ * ASCII, as US-ASCII, and Bundler would fail to set up the app's gems.
  *
  * On Windows it is ruby.exe, and, built as a GUI program, rubyw.exe, in
  * place of the ones Ruby's build installs in ROOT\ruby\bin, linked against
@@ -52,7 +59,7 @@
  *
  * Its license is Ruby's, like the rest of what it is made of; the
  * runtime's notices/ruby/ covers it. relaunch.c, windows_relaunch.c,
- * config.c, and the file that finds this program (darwin.c or
+ * config.c, locale.c, and the file that finds this program (darwin.c or
  * linux.c) are Fledge's own.
  */
 
@@ -70,9 +77,8 @@ rb_main(int argc, char **argv)
     return ruby_run_node(ruby_options(argc, argv));
 }
 
-#include <locale.h>
-
 #ifdef _WIN32
+#include <locale.h>
 
 /* As main.c's wmain, which calls its main with no arguments, for
  * ruby_sysinit to rebuild them from the command line as UTF-8
@@ -99,7 +105,7 @@ int
 main(int argc, char **argv)
 {
     fledge_relaunch(argc, argv);
-    setlocale(LC_CTYPE, "");
+    fledge_coerce_locale();
 
     ruby_sysinit(&argc, &argv);
     return ruby_start_main(rb_main, argc, argv);

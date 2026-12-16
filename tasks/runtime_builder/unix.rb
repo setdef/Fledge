@@ -32,14 +32,14 @@ class RuntimeBuilder
       end
     end
 
-    # Ruby's own main.c, which hands an app's own program back to its
-    # launcher.
+    # Ruby's own main.c, which chooses its locale as the launcher does,
+    # and hands an app's own program back to its launcher.
     private def ruby_sources
-      %w[ruby_main.c relaunch.c config.c].map { |file| File.join(LAUNCHER, file) } << File.join(LAUNCHER, os_file)
+      %w[ruby_main.c relaunch.c config.c locale.c].map { |file| File.join(LAUNCHER, file) } << File.join(LAUNCHER, os_file)
     end
 
     private def launcher_sources
-      (["unix.c", ruby_file, "scrub.c", "config.c", "bundler.c"] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
+      (["unix.c", ruby_file, "scrub.c", "config.c", "bundler.c", "locale.c"] + launcher_os_files).map { |file| File.join(LAUNCHER, file) } <<
         File.join(LAUNCHER, os_file)
     end
 

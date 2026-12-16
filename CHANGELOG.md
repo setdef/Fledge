@@ -14,12 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** on macOS, Linux, iOS, and Android, an app's Ruby takes its locale from the environment, as `ruby main.rb` does, where Fledge chose a UTF-8 locale when the environment named none, or the C locale. A double-click, a service manager, `env -i`, and iOS start a program with no locale, so there `Encoding.default_external`, `Encoding.find("locale")`, and `Encoding.find("filesystem")` are US-ASCII, and a string outside ASCII, such as `__dir__` in a folder named `José`, raises `Encoding::CompatibilityError` when you join it with UTF-8 text and `ArgumentError` when you match it with a regular expression. A Ruby the app starts takes the same locale. On Android they stay UTF-8, since Android's C library gives every program a UTF-8 locale. An app with a `Gemfile` that starts with no locale from a folder named outside ASCII stops before your program runs, with the `Encoding::CompatibilityError` that Bundler raises under `bundle exec` for a Ruby in such a folder. To read UTF-8 everywhere, make the first line of your program `Encoding.default_external = Encoding::UTF_8`, and put the rest of it in files that line's file requires: Ruby then reads the files you open, the paths it gives you, and the files you require as UTF-8, while `ARGV`, `ENV`, and the first file's `__FILE__` and `__dir__` keep the encoding the locale gave them. Or name the encoding where you read text, as in `File.read(path, encoding: "UTF-8")`.
 - Outfit's rubies 0.3.2, from 0.3.1.
 
 ### Fixed
 
-- On macOS and Linux, an app started with no locale, or in the C locale, starts when `GEM_HOME`, or another variable that Ruby, RubyGems, or Bundler reads, is set to a path outside ASCII, such as `/home/José/gems`, and when the app's folder and a folder on `PATH` both have names outside ASCII, as `ruby main.rb` starts there. It stopped with "could not set up this app's environment".
+- On macOS and Linux, an app started under `LC_ALL=C` or `LC_CTYPE=C` starts when `GEM_HOME`, or another variable that Ruby, RubyGems, or Bundler reads, is set to a path outside ASCII, such as `/home/José/gems`, and when the app's folder and a folder on `PATH` both have names outside ASCII, as `ruby main.rb` starts there. It stopped with "could not set up this app's environment".
 
 ## [0.29.0] - 2026-12-14
 

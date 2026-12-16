@@ -86,6 +86,10 @@ class Parity
   # #set_rubylib, at Bundler 4.0.20).
   BUNDLER_VARIABLES = /\A"(?<name>BUNDLE_BIN_PATH|BUNDLER_SETUP|RUBYLIB|RUBYOPT)"="(?<before>[^"]*)/
 
+  # The facts a C locale decides: the character set Ruby reads text,
+  # paths, and arguments in.
+  LOCALE_FACTS = ["Encoding.default_external", "Encoding.find('locale')", "Encoding.find('filesystem')"].freeze
+
   # What the gem commands' "ruby" child says and how it ended, as the
   # runtime's ruby.exe answers, or as the child does that ended with
   # Windows' Ctrl-C exit before it printed anything.
@@ -204,6 +208,16 @@ class Parity
         "as SIGINT) and printed nothing, on the reference side or on the app's, in three of four checks of one " \
         "runtime on one computer, and twice before on CI's runners. A child started by IO.popen from rubyw.exe run " \
         "from a shell ended so in none of 80 starts. Only that exit, against the child's usual answer, is allowed."),
+    *LOCALE_FACTS.map do |fact|
+      Justification.new(fact:, reference: [/\A"US-ASCII"\z/], app: [/\A"UTF-8"\z/], checks: %i[no_locale],
+        reason: "With no locale at all (no LC_ALL, LC_CTYPE, or LANG, or LANG=C), as a desktop, a service manager, " \
+          "or env -i starts an app, ruby takes the C locale, whose character set is ASCII; the launcher and the " \
+          "runtime's bin/ruby take a UTF-8 locale instead, as Python does under PEP 538. launchd gives a " \
+          "double-clicked app no locale at all, and Ruby still boots in the C locale, but it gives a folder " \
+          "named outside ASCII in the app's path, or the person's home, three encodings, so Bundler's setup " \
+          "and the app's own code fail for a person who never meets Ruby. An explicit LC_ALL or LC_CTYPE, C included, is kept as ruby keeps it, and " \
+          "nothing is exported: ENV and every program the app starts see the person's own locale.")
+    end,
     *MOBILE_JUSTIFIED,
   ].freeze
 
@@ -236,7 +250,7 @@ class Parity
     results = [check("", nil)]
     results << check(" under code page 437", "437") if platform.windows?
     unless platform.windows?
-      results << check(" with no locale", nil, locale: {})
+      results << check(" with no locale", nil, locale: {}, check: :no_locale)
       results << check(" under LC_ALL=C", nil, locale: { "LC_ALL" => "C" })
       results << check(" under LC_CTYPE=C", nil, locale: { "LC_CTYPE" => "C" })
     end
@@ -507,7 +521,7 @@ class Parity
   # must exist, and returns its ruby program. That ruby is Outfit's as its
   # release publishes it, whose bin/ruby is Outfit's, not the runtime's,
   # without Fledge's RubyGems defaults, so that the check sees what a plain
-  # ruby does where Fledge's bin/ruby differs.
+  # ruby does where Fledge's bin/ruby differs, as with no locale set.
   # Against that reference parity checks what Fledge adds, the launcher and
   # Bundler's setup.
   def unpack_reference

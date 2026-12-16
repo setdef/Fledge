@@ -380,42 +380,53 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # The launcher and the runtime's bin/ruby take the locale from the
-  # environment, as ruby does: their encodings are those of the Ruby
-  # running these tests, in the same environment. With no locale that is
-  # US-ASCII where the C library's default locale is C, as glibc's and
-  # macOS's are, and UTF-8 where it is C.UTF-8, as musl's is. The probe
-  # and the script run from a folder whose name is ASCII. Windows has no
-  # C locale: Ruby takes its encoding from the console's code page.
-  def test_the_launcher_and_bin_ruby_take_the_locale_from_the_environment_as_ruby_does
+  # The runtime's own bin/ruby, the Ruby an app restarts or a gem's
+  # executable runs on, chooses its locale as the launcher does (after
+  # PEP 538): with no locale in the environment, which is C,
+  # it reads a folder whose name is not ASCII as UTF-8. Windows has no C
+  # locale to turn: its ruby.exe reads paths as UTF-8 whatever the code
+  # page.
+  def test_the_runtimes_own_ruby_turns_a_c_locale_into_utf8_as_the_launcher_does
+    skip "Windows has no C locale" if @platform.windows?
+
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "Ünïcödé", "encoding.rb")
+      FileUtils.mkdir_p(File.dirname(script))
+      File.write(script, "print Encoding.default_external, ' ', __dir__.encoding, ' ', __dir__.valid_encoding?\n")
+      out, err, status = run_app({ "HOME" => dir }, File.join(File.dirname(app), "bin", "ruby"), script)
+
+      assert_equal ["UTF-8 UTF-8 true", "", 0], [out, err, status.exitstatus]
+    end
+  end
+
+  # The launcher and bin/ruby keep a character set the person chose, C
+  # included, as ruby does, and turn only a C locale that comes from
+  # LANG or from no variable at all into a UTF-8 one (PEP 538
+  # never coerces under LC_ALL). The probe and the script run from a
+  # folder whose name is ASCII, where ruby itself runs in a C locale.
+  def test_an_explicit_c_locale_is_kept_and_only_a_bare_one_becomes_utf8
     skip "Windows takes its encoding from the console's code page" if @platform.windows?
 
     Dir.mktmpdir do |dir|
       launcher = build_and_unpack(dir, PROBE, place: File.join(dir, "ascii"))
       ruby = File.join(File.dirname(launcher), "bin", "ruby")
       script = File.join(dir, "encoding.rb")
-      File.write(script, "print Encoding.default_external, ' ', Encoding.find('locale'), ' ', Encoding.find('filesystem')\n")
-      seen = []
-      [
-        { "LC_ALL" => nil },
-        { "LANG" => "C" },
-        { "LC_ALL" => "", "LANG" => "POSIX" },
-        { "LC_ALL" => "C" },
-        { "LC_CTYPE" => "C", "LANG" => utf8_locale },
-        { "LANG" => utf8_locale },
-      ].each do |locale|
+      File.write(script, "print Encoding.default_external\n")
+      {
+        {} => "UTF-8",
+        { "LANG" => "C" } => "UTF-8",
+        { "LC_ALL" => "", "LANG" => "POSIX" } => "UTF-8",
+        { "LC_ALL" => "C" } => "US-ASCII",
+        { "LC_CTYPE" => "C" } => "US-ASCII",
+        { "LC_ALL" => "C", "LANG" => "en_US.UTF-8" } => "US-ASCII",
+      }.each do |locale, expected|
         env = { "HOME" => dir }.merge(locale)
-        expected, = Open3.capture2(plain_environment(env), RbConfig.ruby, "--disable-gems", script, unsetenv_others: true)
-        seen << expected
         out, err, status = run_app(env, ruby, script)
         assert_equal [expected, "", 0], [out, err, status.exitstatus], "bin/ruby with #{locale}"
         out, err, status = run_app(env, launcher)
-        report = Parity::Reports.report(out)
-        assert_equal [expected, 0], [%w[default_external find('locale') find('filesystem')].map { |fact| report.fetch("Encoding.#{fact}") }.join(" "), status.exitstatus],
+        assert_equal [expected, 0], [Parity::Reports.report(out).fetch("Encoding.default_external"), status.exitstatus],
           "the launcher with #{locale}: #{err}"
       end
-      assert_includes seen, "US-ASCII US-ASCII US-ASCII"
-      assert_includes seen, "UTF-8 UTF-8 UTF-8"
     end
   end
 
@@ -2019,24 +2030,13 @@ class BuiltAppTest < Minitest::Test
   end
 
   # +env+ as the only environment a program has, with what Windows' own
-  # libraries need added there, and elsewhere a UTF-8 locale, as a
-  # person's terminal has, unless +env+ names a locale variable: in the C
-  # locale, Bundler itself cannot set up a bundle for a Ruby in a folder
-  # named outside ASCII, and the apps here are unpacked in one. A locale
-  # variable given as nil leaves the program with no locale.
+  # libraries need added there.
   def plain_environment(env)
-    unless @platform.windows?
-      named = env.keys.any? { |name| name == "LANG" || name.start_with?("LC_") }
-      return (named ? env : { "LANG" => utf8_locale }.merge(env)).compact
-    end
+    return env unless @platform.windows?
 
     system_root = ENV.fetch("SystemRoot", "C:\\Windows")
     { "SystemRoot" => system_root, "PATH" => File.join(system_root, "System32") }.merge(env)
   end
-
-  # A UTF-8 locale this computer has: macOS has en_US.UTF-8, and glibc
-  # has C.UTF-8 built in.
-  def utf8_locale = (@platform.os == "darwin") ? "en_US.UTF-8" : "C.UTF-8"
 
   # What fledge build wrote on standard error but the line saying that
   # the runtime it took, this checkout's own, is unchecked.

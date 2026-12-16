@@ -131,10 +131,11 @@ When a person runs the app, the launcher:
 4. on Windows, checks for each `visual_c_runtime` DLL in System32, gives the process the app's identifier as its AppUserModelID, so that the taskbar groups it with its shortcut, and limits where Windows looks for DLLs to the app's Ruby and the system;
 5. on macOS, for an app that opens files, collects the paths of the files Finder opened it with;
 6. sets aside every environment variable that would change Ruby, RubyGems, or Bundler: those whose names start with `RUBY`, `GEM_`, `BUNDLE_`, or `BUNDLER_`, `GEMRC`, and `RI_FORCE_PATH_FOR_DLL`;
-7. starts Ruby on `app/ENTRY`, with the person's arguments after it, and with `RUBYOPT` off;
-8. puts the runtime's `bin` first on `PATH`, so a program that runs `ruby` or a gem's executable gets the app's;
-9. when the app has a `Gemfile`, sets up its gems as `bundle exec` does, from the app's `Gemfile`, lockfile, and `.bundle/config`, frozen;
-10. gives the variables it set aside back to the program's `ENV`, as `bundle exec` leaves a program's environment, so that the program's child processes see the person's Ruby settings, and the app's gems never did.
+7. outside Windows, chooses a UTF-8 locale when no locale is set, or the C locale is, so that Ruby's default encoding is UTF-8;
+8. starts Ruby on `app/ENTRY`, with the person's arguments after it, and with `RUBYOPT` off;
+9. puts the runtime's `bin` first on `PATH`, so a program that runs `ruby` or a gem's executable gets the app's;
+10. when the app has a `Gemfile`, sets up its gems as `bundle exec` does, from the app's `Gemfile`, lockfile, and `.bundle/config`, frozen;
+11. gives the variables it set aside back to the program's `ENV`, as `bundle exec` leaves a program's environment, so that the program's child processes see the person's Ruby settings, and the app's gems never did.
 
 Then your program runs, as `ruby main.rb` would run it. Ctrl-C and a hangup end the app as they end `ruby`, and the app's exit status is your program's.
 

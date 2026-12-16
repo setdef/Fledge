@@ -92,7 +92,7 @@ class LauncherLoadedRubyTest < Minitest::Test
 
     darwin = RUBY_PLATFORM.include?("darwin")
     os_files = darwin ? %w[documents.c darwin.c] : %w[linux.c]
-    sources = (%w[unix.c loaded_ruby.c scrub.c config.c bundler.c] + os_files).map { |file| File.join(LAUNCHER, file) }
+    sources = (%w[unix.c loaded_ruby.c scrub.c config.c bundler.c locale.c] + os_files).map { |file| File.join(LAUNCHER, file) }
     libraries = darwin ? %w[-framework CoreServices -framework Carbon] : %w[-ldl]
     ruby = RbConfig::CONFIG
     launcher = File.join(root, "Probe")

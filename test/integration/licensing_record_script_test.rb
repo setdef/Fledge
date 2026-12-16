@@ -70,6 +70,28 @@ class LicensingRecordScriptTest < Minitest::Test
     end
   end
 
+  # The script takes the record's commit from git log's output itself,
+  # with no reader between: head -n 1 there could close its end while git
+  # still wrote, and pipefail ended the step on git's SIGPIPE (status
+  # 141), now and then. A head on PATH that closes its end at once and
+  # prints nothing makes any such reader's effect certain.
+  def test_the_records_commit_is_read_with_no_reader_that_stops_early
+    in_repository do |repo|
+      older = repo.commit("fix: something")
+      newer = repo.commit("fix: something later")
+      repo.record("newer\n", newer)
+      eager = File.join(repo.dir, "eager")
+      FileUtils.mkdir_p(eager)
+      File.write(File.join(eager, "head"), "#!/bin/sh\nexec 0<&-\nsleep 1\n")
+      File.chmod(0o755, File.join(eager, "head"))
+
+      output, status = repo.record("older\n", older, path: [eager])
+
+      assert_predicate status, :success?, output
+      assert_includes output, "comes from #{newer}"
+    end
+  end
+
   # Runs end out of order, as one attempted again does: the record of a
   # run of an older commit than the one trunk's record came from would
   # undo the newer.
@@ -135,13 +157,13 @@ class LicensingRecordScriptTest < Minitest::Test
     # checkout would hold it, for run 42 of +commit+, whose record is
     # +record+, downloaded where the step looks; and answers its output
     # and status.
-    def record(record, commit)
+    def record(record, commit, path: [])
       temp = File.join(dir, "runner")
       FileUtils.mkdir_p([File.join(temp, "licensing-record"), File.join(@clone, ".github", "scripts")])
       File.write(File.join(temp, "licensing-record", "audited.yml"), record)
       FileUtils.cp(SCRIPT, File.join(@clone, ".github", "scripts"))
       File.write(File.join(temp, "step.sh"), STEP)
-      env = GIT_ENV.merge("PATH" => [File.dirname(RbConfig.ruby), ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "GITHUB_STEP_SUMMARY" => File.join(dir, "summary"),
+      env = GIT_ENV.merge("PATH" => [*path, File.dirname(RbConfig.ruby), ENV.fetch("PATH")].join(File::PATH_SEPARATOR), "GITHUB_STEP_SUMMARY" => File.join(dir, "summary"),
         "RUNNER_TEMP" => temp, "RUN" => "42", "COMMIT" => commit)
       output, status = Open3.capture2e(env, "bash", "--noprofile", "--norc", "-eo", "pipefail", File.join(temp, "step.sh"), chdir: @clone)
       git_in(@work, "pull", "--quiet", "--ff-only", "origin", "trunk")

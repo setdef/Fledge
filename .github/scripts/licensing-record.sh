@@ -31,7 +31,11 @@ files=(docs/reference/licensing.md runtime/audited.yml)
 for _ in 1 2 3; do
   git fetch --quiet origin trunk
   git checkout --quiet --detach FETCH_HEAD
-  recorded=$(git log -1 --format='%(trailers:key=Audited-commit,valueonly)' --grep='^Audited-commit: ' HEAD | head -n 1)
+  # The first line, taken by the shell: head -n 1 could close the pipe
+  # while git still wrote, and pipefail would end the step on git's
+  # SIGPIPE (status 141).
+  recorded=$(git log -1 --format='%(trailers:key=Audited-commit,valueonly)' --grep='^Audited-commit: ' HEAD)
+  recorded=${recorded%%$'\n'*}
   if [ -n "$recorded" ] && [ "$recorded" != "$commit" ] && git merge-base --is-ancestor "$commit" "$recorded" 2>/dev/null; then
     echo "Trunk's licensing record comes from $recorded, a later commit than run $run's $commit, so this run writes none." | tee -a "$summary"
     exit 0

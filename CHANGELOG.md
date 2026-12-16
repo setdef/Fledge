@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-16
+
 ### Changed
 
 - **Breaking:** on macOS, Linux, iOS, and Android, an app's Ruby takes its locale from the environment, as `ruby main.rb` does, where Fledge chose a UTF-8 locale when the environment named none, or the C locale. A double-click, a service manager, `env -i`, and iOS start a program with no locale, so there `Encoding.default_external`, `Encoding.find("locale")`, and `Encoding.find("filesystem")` are US-ASCII, and a string outside ASCII, such as `__dir__` in a folder named `José`, raises `Encoding::CompatibilityError` when you join it with UTF-8 text and `ArgumentError` when you match it with a regular expression. A Ruby the app starts takes the same locale. On Android they stay UTF-8, since Android's C library gives every program a UTF-8 locale. An app with a `Gemfile` that starts with no locale from a folder named outside ASCII stops before your program runs, with the `Encoding::CompatibilityError` that Bundler raises under `bundle exec` for a Ruby in such a folder. To read UTF-8 everywhere, make the first line of your program `Encoding.default_external = Encoding::UTF_8`, and put the rest of it in files that line's file requires: Ruby then reads the files you open, the paths it gives you, and the files you require as UTF-8, while `ARGV`, `ENV`, and the first file's `__FILE__` and `__dir__` keep the encoding the locale gave them. Or name the encoding where you read text, as in `File.read(path, encoding: "UTF-8")`.
@@ -843,7 +845,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/setdef/Fledge/releases/tag/v0.30.0
 [0.29.0]: https://github.com/setdef/Fledge/releases/tag/v0.29.0
 [0.28.0]: https://github.com/setdef/Fledge/releases/tag/v0.28.0
 [0.27.0]: https://github.com/setdef/Fledge/releases/tag/v0.27.0

@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "yaml"
+
+# misses.yml, the daily check of what every file of lib/'s tests miss
+# (tasks/misses.rb), and the step of ci.yml's x86_64 Linux leg that checks
+# each push's.
+class WorkflowMissesTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+
+  def daily = YAML.safe_load_file(File.join(ROOT, ".github/workflows/misses.yml"))
+
+  def ci = YAML.safe_load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true)
+
+  # Every setdef repository shares the Free plan's 20 concurrent jobs,
+  # so the daily run holds two runners at most, and one run at a time.
+  def test_the_daily_run_holds_two_runners_at_most
+    verify = daily.dig("jobs", "verify")
+
+    assert_equal 2, verify.dig("strategy", "max-parallel")
+    assert_equal "groups", verify.fetch("needs")
+    assert_equal({ "group" => "${{ github.workflow }}", "cancel-in-progress" => false }, daily.fetch("concurrency"))
+  end
+
+  # The push's check runs in the leg that installs pym, never in a job of
+  # its own (issue 307, requirement 1).
+  def test_each_push_is_checked_in_the_x86_64_linux_leg
+    step = ci.dig("jobs", "check", "steps").find { |each| each["run"].to_s.include?("tasks/misses.rb check") }
+
+    assert_equal "matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'", step.fetch("if")
+    assert_equal "${{ needs.plan.outputs.base }}", step.dig("env", "BASE")
+  end
+end

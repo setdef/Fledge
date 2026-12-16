@@ -10,6 +10,9 @@
 # It runs each day at 03:17 UTC, on trunk's tip, in groups of at most
 # 2,500 lines of lib/, one runner each, since pym's verification of all
 # of lib/ takes hours on one; run it by hand (workflow_dispatch) at will.
+# Two groups run at once, at most: every setdef repository shares the
+# Free plan's 20 concurrent jobs, a run of ci.yml holds up to five, and
+# this run must never take the runners a push's run waits for.
 
 name: Misses
 
@@ -69,6 +72,7 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         files: ${{ fromJSON(needs.groups.outputs.shards) }}
     steps:

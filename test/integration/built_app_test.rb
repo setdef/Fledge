@@ -1002,7 +1002,7 @@ class BuiltAppTest < Minitest::Test
     skip "only a Linux app's gems load libraries from its distribution" unless @platform.os == "linux"
     config = File.join(File.realpath(File.dirname(app)), "fledge.cfg")
     original = File.read(config)
-    present = "libm.so.6"
+    present = @platform.musl? ? "libc.musl-#{@platform.cpu}.so.1" : "libm.so.6"
 
     File.write(config, "#{original}system_libraries = #{present}\n")
     assert_equal [expected, "", 0], run_app({}, app).then { |out, err, status| [out, err, status.exitstatus] }
@@ -1056,11 +1056,18 @@ class BuiltAppTest < Minitest::Test
   # libraylib, and loads because the gem loads libweft first
   # (test/fixtures/weave). fledge build ships both, and the app loads them
   # as bundle exec does. A Windows DLL has no name but its file's, so no
-  # DLL is needed by another.
+  # DLL is needed by another. Fledge reads no SONAME rule of musl's
+  # loader, so on musl Linux fledge build refuses the gem, naming the need.
   def test_a_gem_whose_libraries_need_each_other_by_their_own_names_ships_and_loads
     skip "only macOS and Linux load a library by a name of its own" if @platform.windows?
     dir = Dir.mktmpdir
     Minitest.after_run { FileUtils.rm_rf(dir) }
+    if @platform.musl?
+      _, err, status = fledge("build", "-o", File.join(dir, "dist"), WovenProject.write(dir))
+      refute_predicate status, :success?
+      assert_includes err, "needs libweft"
+      return
+    end
 
     out, err, status = run_app({}, build_and_unpack(dir, WovenProject.write(dir), name: "Weave Probe"))
 

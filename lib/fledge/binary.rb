@@ -145,7 +145,7 @@ module Fledge
     # Fledge::Platform#os or Fledge::Platform#libraries), so that a file
     # in another format never loads there and needs no tool.
     LOADED_BY = {
-      "linux" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
+      "linux" => :elf, "linux-musl" => :elf, "android" => :elf, "darwin" => :macho, "windows" => :pe, "windows-arm64" => :pe
     }.freeze
 
     # A PE's embedded manifest naming a dependent assembly, which the

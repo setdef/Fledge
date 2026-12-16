@@ -131,6 +131,7 @@ class PlatformTest < Minitest::Test
 
   def test_each_platform_names_the_system_whose_libraries_a_gem_may_assume
     assert_equal "linux", Fledge::Platform.find("aarch64-linux").libraries
+    assert_equal "linux-musl", Fledge::Platform.new(name: "x86_64-linux-musl").libraries
     assert_equal "windows", Fledge::Platform.find("x64-mingw-ucrt").libraries
   end
 

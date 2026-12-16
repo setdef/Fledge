@@ -165,6 +165,12 @@ class BinaryTest < Minitest::Test
     assert_equal files.keys.sort, Fledge::Binary.parse(files, readers: Fledge::Binary::Readers.llvm(llvm)).keys.sort
   end
 
+  # musl Linux's ELF files are read as glibc Linux's are, with binutils'
+  # objdump, which Alpine packages too.
+  def test_musl_linux_reads_with_the_objdump_glibc_linux_reads_with
+    assert_equal Fledge::Binary::Readers.local("linux"), Fledge::Binary::Readers.local("linux-musl")
+  end
+
   def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_install
     readers = Fledge::Binary::Readers.local("windows")
 

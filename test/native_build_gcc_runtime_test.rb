@@ -50,14 +50,20 @@ class NativeBuildGccRuntimeTest < Minitest::Test
       File.write(static, "archive")
       lib = File.join(dir, "lib")
       FileUtils.mkdir_p(lib)
-      compiler = -> (answer) { [RbConfig.ruby, "-e", "print #{answer.inspect} if ARGV == ['-print-file-name=libstdc++.a']", "--"] }
+      compiler = lambda do |answer|
+        [RbConfig.ruby, "-e", "warn 'gcc: note'; print #{answer.inspect} if ARGV == ['-print-file-name=libstdc++.a']", "--"]
+      end
 
-      GCC_RUNTIME.copy_compilers(compiler.call("libstdc++.a"), lib:)
-      GCC_RUNTIME.copy_compilers([File.join(dir, "no-such-compiler")], lib:)
+      # The bare name is no path, even where a file of that name is in the
+      # folder the build runs in.
+      File.write(File.join(dir, "libstdc++.a"), "not the compiler's")
+      Dir.chdir(dir) { GCC_RUNTIME.copy_compilers(compiler.call("libstdc++.a"), lib:) }
+      assert_nil GCC_RUNTIME.copy_compilers([File.join(dir, "no-such-compiler")], lib:)
       assert_empty Dir.children(lib)
 
-      GCC_RUNTIME.copy_compilers(compiler.call("#{static}\n"), lib:)
+      out, err = capture_subprocess_io { GCC_RUNTIME.copy_compilers(compiler.call("#{static}\n"), lib:) }
       assert_equal({ "libstdc++.a" => "archive" }, Dir.children(lib).to_h { |name| [name, File.read(File.join(lib, name))] })
+      assert_equal ["", ""], [out, err], "what the compiler says on its standard error stays out of the build's"
     end
   end
 

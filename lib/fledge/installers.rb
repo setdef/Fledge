@@ -57,8 +57,9 @@ module Fledge
     # The installers +app+ gets for +platform+: those its
     # <tt>fledge.kdl</tt> lists, or Config::DEFAULT_INSTALLERS, with
     # Config::OPT_IN_INSTALLERS when the build is on an opt-in runtime,
-    # for a windowed app, that are for the platform's operating system: a
-    # Mac gets no setup program from the same list.
+    # for a windowed app, that are for the platform's operating system. A
+    # +deb+ is for Debian and Ubuntu, which have glibc, so a musl platform
+    # gets none, as a Mac gets no setup program from the same list.
     #
     # === Example
     #
@@ -75,7 +76,7 @@ module Fledge
       return [] unless app.identity.windowed?
 
       (app.config.installers || defaults(app.config, platform)).select do |format|
-        OS.fetch(format) == platform.os
+        OS.fetch(format) == platform.os && (format != "deb" || Deb::ARCHITECTURES.key?(platform.name))
       end
     end
 

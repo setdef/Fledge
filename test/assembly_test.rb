@@ -4,6 +4,18 @@ require_relative "test_helper"
 require_relative "support/assembly"
 require_relative "support/gems"
 
+# Dir.children lists a folder in its file system's order, which differs
+# from one computer to the next, so a test that needs the code to sort
+# what it lists can't leave the order to the file system: a mutation that
+# drops the sort would pass wherever the file system sorts anyway. With
+# this on, Dir.children lists in reverse, the order a sort has to undo.
+module ChildrenListedBackwards
+  KEY = :assembly_test_children_listed_backwards
+
+  def children(...) = Thread.current[KEY] ? super.sort.reverse : super
+end
+Dir.singleton_class.prepend(ChildrenListedBackwards)
+
 # Fledge::Assembly with fake runtimes, on the computer the tests run on:
 # each platform's app is built on that platform, so a test of
 # what only one platform's tools make runs only there, and CI runs the
@@ -593,8 +605,11 @@ class AssemblyTest < Minitest::Test
       out, status = Open3.capture2e("tar", "-czf", runtime, "-C", stage, "a", "b")
       assert_predicate status, :success?, out
 
+      Thread.current[ChildrenListedBackwards::KEY] = true
       error = assert_raises(Fledge::Error) { assemble(dir, FakeApp.write(dir), runtime:) }
       assert_equal "#{runtime} is not a Fledge runtime: it holds both a/ and b", error.message
+    ensure
+      Thread.current[ChildrenListedBackwards::KEY] = nil
     end
   end
 

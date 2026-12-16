@@ -706,7 +706,6 @@ lib/fledge/built_app.rb:
   - ["FalselyAccepted","ArithmeticOperator","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } - [Assembly::TOOLS]"]
   - ["FalselyAccepted","ArrayDeclaration","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + []"]
   - ["FalselyAccepted","ArrayDeclaration","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]","only = [].map { |name| @platform.executable(name) } + [Assembly::TOOLS]"]
-  - ["FalselyAccepted","BlockStatement","@given","nil"]
   - ["FalselyAccepted","BlockStatement","folder if launchers.all? { |launcher| File.file?(launcher) }","folder if launchers.all? { |launcher| nil }"]
   - ["FalselyAccepted","BlockStatement","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]","only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| nil } + [Assembly::TOOLS]"]
   - ["FalselyAccepted","BlockStatement","return Tree.new(self, launchers: -> (name) { runtime.launcher(name) }, tools: runtime.tools, app_names:) if runtime","nil if runtime"]

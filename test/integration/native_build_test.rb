@@ -222,7 +222,7 @@ class NativeBuildTest < Minitest::Test
   # glibc is, so the build ships it, and says plainly what the app now
   # needs and how to lower it.
   def test_a_gem_compiled_against_a_newer_glibc_than_the_floor_ships_and_the_build_says_what_the_app_needs
-    skip "the glibc floor is Linux's with glibc" unless @platform.os == "linux"
+    skip "only Linux with glibc has a glibc floor" unless floor
     host = Etc.confstr(Etc::CS_GNU_LIBC_VERSION).to_s[/\d+(?:\.\d+)+/].to_s
     skip "this computer's glibc, #{host}, has no arc4random, which glibc 2.36 added" if Gem::Version.new(host) < Gem::Version.new("2.36")
     source = SOURCE.sub("#include <ruby.h>\n", "#include <ruby.h>\n#include <stdlib.h>\n")
@@ -252,7 +252,7 @@ class NativeBuildTest < Minitest::Test
   # added (GLIBCXX_3.4.29), needs nothing newer of glibc than the floor:
   # the only warning is the libstdc++ one, naming the version.
   def test_a_gem_compiled_against_a_newer_libstdcxx_than_the_floor_ships_and_the_build_says_what_the_file_needs
-    skip "the libstdc++ floor is Linux's with glibc" unless @platform.os == "linux"
+    skip "only Linux with glibc has a libstdc++ floor" unless floor
     version, = Open3.capture2e("c++", "-dumpversion")
     skip "this computer's GCC, #{version.strip}, has no std::to_chars for a double, which GCC 11 added" if version.to_i < 11
     source = <<~CPP

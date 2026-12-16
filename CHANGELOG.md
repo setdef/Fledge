@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Outfit's rubies 0.3.2, from 0.3.1.
+
 ### Fixed
 
 - On macOS and Linux, an app started under `LC_ALL=C` or `LC_CTYPE=C` starts when `GEM_HOME`, or another variable that Ruby, RubyGems, or Bundler reads, is set to a path outside ASCII, such as `/home/José/gems`, and when the app's folder and a folder on `PATH` both have names outside ASCII, as `ruby main.rb` starts there. It stopped with "could not set up this app's environment".

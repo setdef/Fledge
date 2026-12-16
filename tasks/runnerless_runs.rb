@@ -145,8 +145,13 @@ class RunnerlessRuns
   private def runnerless?(job)
     return false unless job["conclusion"] == "cancelled" && job.fetch("steps").empty? && job["runner_name"].to_s.empty?
 
+    annotated?(job, NOT_ACQUIRED)
+  end
+
+  # Whether a message of +job+'s annotations begins with +prefix+.
+  private def annotated?(job, prefix)
     annotations = @github.get("check-runs/#{job.fetch('id')}/annotations", per_page: PER_PAGE, page: 1)
-    annotations.any? { |annotation| annotation["message"].to_s.start_with?(NOT_ACQUIRED) }
+    annotations.any? { |annotation| annotation["message"].to_s.start_with?(prefix) }
   end
 
   private def names(jobs)

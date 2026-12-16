@@ -4,8 +4,9 @@
 # Runner of type hosted even after multiple attempts", and the jobs that
 # need it are skipped. tasks/runnerless_runs.rb decides from GitHub's
 # API, and asks for nothing unless every red job of the run is such a
-# job, so a job that ran a step and failed, a run a person cancelled,
-# and a run a newer push replaced stay exactly as they are.
+# job, or a job that failed because it waited for one (PassedSteps#wait),
+# so a job that ran a step and failed for another reason, a run a person
+# cancelled, and a run a newer push replaced stay exactly as they are.
 #
 # Only trunk's own runs, not a pull request's: on any other branch a run
 # queued again would cancel the newer run in progress there (concurrency

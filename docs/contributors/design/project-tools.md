@@ -80,7 +80,7 @@ Rejected: comparing with the last run that started, which loses what a red run n
 - **A check's files are listed by hand.** A check that reads a file its list leaves out is reused from an earlier run when only that file changed. Add the file to the check's list in `step_inputs.rb` when a check starts reading it.
 - **A check's steps are found by what they mention.** A step of the legs counts as a check's when it mentions the plan's output for that kind of check, such as `tests-`; a step that runs a check without mentioning it is left out of the check's digest, and a change to it reuses the earlier pass.
 - **Only trunk's runs count.** A pull request's run takes its workflow from the pull request, whose steps could upload any artifact, so a pass counts only from a run for trunk of this repository.
-- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Android runtime that a macOS or Windows leg builds an Android project with, waits until the run lists it; a failure in the other leg cancels the waiting one.
+- **The legs can't wait for each other.** One matrix has no `needs` between its legs, so a leg that needs another's artifact, such as the Android runtime that a macOS or Windows leg builds an Android project with, waits until the run lists it, or until the job that uploads it has ended without it, and then fails, saying which job (`PassedSteps#wait`). A failure of any other kind in the other leg cancels the waiting one.
 
 ## Keeping pins current
 
@@ -228,7 +228,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | File | Role |
 | - | - |
 | `ci_runs.rb`, `github_api.rb` | find a commit's green run, and talk to GitHub's API with retries |
-| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, a bounded number of times |
+| `runnerless_runs.rb` | runs again a run whose only red jobs never got a runner, or that failed because a job it waited for never got one, a bounded number of times |
 | `stale_caches.rb` | deletes the Actions cache entries no step reads any more: each whose key no step writes, and each but the newest of one step on one platform and branch, since GitHub keeps 10 GiB a repository and evicts the least recently used entry, live or not |
 
 ## Releasing

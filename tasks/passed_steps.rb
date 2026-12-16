@@ -18,8 +18,8 @@ require_relative "github_api"
 # such as a Windows leg the Windows runtime the x86_64 Linux leg builds,
 # waits for it to be listed (+wait+), and then downloads it. The wait also
 # asks whether the job that uploads it has ended, and fails at once when it
-# has without it, as a job no runner took has. A failure in the other
-# leg cancels the waiting one (strategy.fail-fast).
+# has without it, as a job no runner took has. A failure of another kind
+# in the other leg cancels the waiting one (strategy.fail-fast).
 class PassedSteps
   # The branch whose runs count.
   TRUNK = "trunk"

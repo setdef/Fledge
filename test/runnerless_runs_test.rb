@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require_relative "support/loopback_server"
 require_relative "../tasks/runnerless_runs"
+require_relative "../tasks/passed_steps"
 require "json"
 require "yaml"
 
@@ -13,6 +14,68 @@ require "yaml"
 # read here kept, and served by a loopback server at GitHub's paths.
 class RunnerlessRunsTest < Minitest::Test
   FIXTURES = File.expand_path("fixtures/runnerless", __dir__)
+
+  # Run 49288449369's arm64 macOS leg never got a runner, and its x86_64
+  # Linux leg, which waits for that leg's runtime, failed as soon as the
+  # macOS leg had ended without it (PassedSteps#wait). Here the run is as
+  # attempt 1 of it was before a person cancelled it, with the two legs'
+  # ends as the wait now leaves them: the macOS leg's the recorded one.
+  def test_runs_again_a_run_whose_red_jobs_are_a_job_no_runner_took_and_the_one_that_waited_for_it
+    with_waiting_case do |server, runs|
+      verdict = runs.call(49_288_449_369, 1)
+      assert_equal :rerun, verdict.action
+      assert_equal "Check (arm64 macOS) never got a runner, and Check (x86_64 Linux) waited for it", verdict.reason
+      assert_equal ["POST /repos/setdef/Fledge/actions/runs/49288449369/rerun-failed-jobs"], posts(server)
+    end
+  end
+
+  # A job that waited for a job that ran a step and failed is red for a
+  # real failure beside it, and the run stays as it is.
+  def test_leaves_a_run_whose_waited_for_job_ran_a_step
+    with_waiting_case(macos: { "steps" => [{ "name" => "Set up job" }], "runner_name" => "GitHub Actions 1", "conclusion" => "failure" }) do |server, runs|
+      verdict = runs.call(49_288_449_369, 1)
+      assert_equal :leave, verdict.action
+      assert_includes verdict.reason, "Check (x86_64 Linux), Check (arm64 macOS)"
+      assert_empty posts(server)
+    end
+  end
+
+  # A job that waited for a job no runner took, with a job beside it that
+  # failed for itself, leaves the run as it is.
+  def test_leaves_a_run_with_a_real_failure_beside_a_job_that_waited
+    with_waiting_case(windows: { "conclusion" => "failure" }) do |server, runs|
+      verdict = runs.call(49_288_449_369, 1)
+      assert_equal :leave, verdict.action
+      assert_equal "Check (x64 Windows) ran or was cancelled for another reason", verdict.reason
+      assert_empty posts(server)
+    end
+  end
+
+  # A job whose wait named a job that passed was not waiting for a job no
+  # runner took, and a job that failed with the message of a wait that ran
+  # out of time, as it did before the wait read the job it waits for, has
+  # nothing to say of one.
+  def test_leaves_a_job_whose_message_names_no_job_no_runner_took
+    named_passed = "#{PassedSteps.ended_prefix('Check (x64 Windows)')} success, and run 49288449369 lists no runtime-x64-mingw-ucrt"
+    timed_out = "no artifact runtime-arm64-darwin in run 49288449369 after 7200 seconds"
+    [named_passed, timed_out, "Process completed with exit code 1."].each do |message|
+      with_waiting_case(message:) do |server, runs|
+        verdict = runs.call(49_288_449_369, 1)
+        assert_equal :leave, verdict.action, message
+        assert_equal "Check (x86_64 Linux) ran or was cancelled for another reason", verdict.reason
+        assert_empty posts(server)
+      end
+    end
+  end
+
+  # A job's message of a wait names a job that a runner took here, and the
+  # run stays as it is: the macOS leg of the waiting case has a runner.
+  def test_leaves_a_job_that_waited_for_a_job_that_got_a_runner
+    with_waiting_case(macos: { "runner_name" => "GitHub Actions 1" }) do |server, runs|
+      assert_equal :leave, runs.call(49_288_449_369, 1).action
+      assert_empty posts(server)
+    end
+  end
 
   # Run 44536045262, attempt 1: Runtime (arm64-darwin) waited 24 minutes
   # for a macOS runner and was cancelled with no steps; the jobs that
@@ -382,6 +445,26 @@ class RunnerlessRunsTest < Minitest::Test
     yield server, RunnerlessRuns.new(repository: "setdef/Fledge", token: "secret", api: server.url(""), pause: 0, dry_run:)
   ensure
     server&.stop
+  end
+
+  # Run 49288449369 as a run on trunk that has failed, with its x86_64
+  # Linux leg failed on the message PassedSteps#wait gives when the arm64
+  # macOS leg, which no runner took, has ended: the other jobs are as
+  # recorded, except that the jobs the hand cancellation skipped are
+  # skipped as a failed run skips them. Changed only as the keywords say:
+  # the +message+ of the Linux leg's annotation, and fields of the
+  # +macos+ and +windows+ legs.
+  private def with_waiting_case(message: nil, macos: {}, windows: {}, &)
+    message ||= "#{PassedSteps.ended_prefix('Check (arm64 macOS)')} cancelled, and run 49288449369 lists no runtime-arm64-darwin"
+    linux = { "conclusion" => "failure" }
+    skipped = { "conclusion" => "skipped" }
+    with_case("49288449369-1", conclusion: "failure", attempt: 1, run: { "status" => "completed" },
+      annotations: { "151659096709" => [annotation(message)], "151659096696" => [annotation("Process completed with exit code 1.")] },
+      job: { 151_659_096_709 => linux, 151_659_096_779 => macos, 151_659_096_696 => windows, 151_685_512_479 => skipped }, &)
+  end
+
+  private def annotation(message)
+    { "annotation_level" => "failure", "message" => message }
   end
 
   private def recorded_run(name)

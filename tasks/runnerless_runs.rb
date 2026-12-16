@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "github_api"
+require_relative "passed_steps"
 
 # Runs again the failed jobs of a run on trunk that is red only because
 # GitHub never gave a job a runner.
@@ -10,14 +11,17 @@ require_relative "github_api"
 # no log, and the annotation "The job was not acquired by Runner of
 # type hosted even after multiple attempts". The jobs that need it are
 # skipped, and the run is red until a person runs its failed jobs
-# again, though nothing in it failed. A release waits on it too, since
-# Cutter releases only from a run that passed.
+# again, though nothing in it failed. A job of another leg that waits
+# for what that job uploads fails as soon as it has ended without it
+# (PassedSteps#wait), and is red for that alone. A release waits on the
+# run too, since Cutter releases only from a run that passed.
 #
 # This class tells such a run apart from every other red run, and asks
 # GitHub to run its failed jobs again, as <tt>gh run rerun --failed</tt>
-# does. It never does so for a run in which any job ran a step and
-# failed, or was cancelled for another reason, so a real failure stays
-# exactly as red as it is, nor for any run but trunk's own, whoever asks.
+# does. It never does so for a run in which any job but those two kinds
+# ran a step and failed, or was cancelled for another reason, so a real
+# failure stays exactly as red as it is, nor for any run but trunk's own,
+# whoever asks.
 # .github/workflows/runnerless.yml calls it when a run of CI, Fast, or
 # ruby/spec on trunk ends red.
 #
@@ -63,8 +67,8 @@ class RunnerlessRuns
   end
 
   # Decides what to do with attempt +attempt+ of run +id+, runs its failed
-  # jobs again when every one of them never got a runner, and returns the
-  # Verdict.
+  # jobs again when each of them never got a runner or waited for one that
+  # did not, and returns the Verdict.
   def call(id, attempt)
     verdict = judge(@github.get("actions/runs/#{id}"), attempt)
     @github.post("actions/runs/#{id}/rerun-failed-jobs") if verdict.action == :rerun && !@dry_run
@@ -83,7 +87,8 @@ class RunnerlessRuns
     red = @github.all("actions/runs/#{run.fetch('id')}/attempts/#{attempt}/jobs", "jobs").reject { |job| PASSED.include?(job["conclusion"]) }
     return leave("it has no red job") if red.empty?
 
-    real = red.reject { |job| runnerless?(job) }
+    runnerless, others = red.partition { |job| runnerless?(job) }
+    waiters, real = others.partition { |job| waited_for?(job, runnerless) }
     return leave("#{names(real)} ran or was cancelled for another reason") unless real.empty?
 
     mine = group(run.merge("run_attempt" => attempt + 1))
@@ -92,7 +97,12 @@ class RunnerlessRuns
     newer = mine.nil? ? [] : waiting_behind(run, mine)
     return leave("run #{newer.join(', ')} waits in its concurrency group, which a rerun would replace") unless newer.empty?
 
-    Verdict.new(action: :rerun, reason: "#{names(red)} never got a runner")
+    Verdict.new(action: :rerun, reason: rerun_reason(runnerless, waiters))
+  end
+
+  private def rerun_reason(runnerless, waiters)
+    reason = "#{names(runnerless)} never got a runner"
+    waiters.empty? ? reason : "#{reason}, and #{names(waiters)} waited for it"
   end
 
   private def trunks?(run)
@@ -148,10 +158,20 @@ class RunnerlessRuns
     annotated?(job, NOT_ACQUIRED)
   end
 
-  # Whether a message of +job+'s annotations begins with +prefix+.
-  private def annotated?(job, prefix)
+  # A job that failed because a job it waits for (PassedSteps#wait) ended
+  # without its artifact, and that job is one of +runnerless+: the
+  # failure's message names it. It is red only for the job no runner took,
+  # so running it again with that job loses nothing.
+  private def waited_for?(job, runnerless)
+    return false if runnerless.empty?
+
+    annotated?(job, *runnerless.map { |each| PassedSteps.ended_prefix(each.fetch("name")) })
+  end
+
+  # Whether a message of +job+'s annotations begins with any of +prefixes+.
+  private def annotated?(job, *prefixes)
     annotations = @github.get("check-runs/#{job.fetch('id')}/annotations", per_page: PER_PAGE, page: 1)
-    annotations.any? { |annotation| annotation["message"].to_s.start_with?(prefix) }
+    annotations.any? { |annotation| annotation["message"].to_s.start_with?(*prefixes) }
   end
 
   private def names(jobs)

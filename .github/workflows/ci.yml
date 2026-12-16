@@ -576,9 +576,7 @@ jobs:
           pixbuf=$(dpkg-query -W -f '${Version}' libgdk-pixbuf-2.0-0)
           sudo apt-get install -y -qq --no-install-recommends squashfs-tools=1:4.6.1-1build1 "libglib2.0-bin=$glib" \
             "libglib2.0-dev=$glib" libgirepository1.0-dev=1.80.1-1 "libgdk-pixbuf-2.0-dev=$pixbuf"
-          typelib=$(dpkg -L gir1.2-gdkpixbuf-2.0 | grep '/girepository-1.0/GdkPixbuf-2.0.typelib$')
-          mkdir -p "$RUNNER_TEMP/typelibs"
-          sudo mv "$typelib" "$RUNNER_TEMP/typelibs/"
+          sudo .github/scripts/hide-typelib.sh "$RUNNER_TEMP/typelibs"
           {
             echo "GI_TYPELIB_PATH=$RUNNER_TEMP/typelibs"
             echo "FLEDGE_REQUIRE_TYPELIBS=1"

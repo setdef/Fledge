@@ -43,6 +43,12 @@ class PlatformTest < Minitest::Test
     assert_predicate Fledge::Platform.find("aarch64-mingw-ucrt"), :windows?
   end
 
+  def test_only_a_linux_platform_with_musl_is_musl
+    assert_predicate Fledge::Platform.new(name: "x86_64-linux-musl"), :musl?
+    assert_predicate Fledge::Platform.new(name: "aarch64-linux-musl"), :musl?
+    Fledge::Platform.names.each { |name| refute_predicate Fledge::Platform.find(name), :musl? }
+  end
+
   def test_local_refuses_platforms_without_runtimes
     %w[x86_64-darwin-23 x86_64-linux-musl aarch64-linux-musl arm-linux-musleabihf x64-mingw32 x86-mingw-ucrt].each do |name|
       error = assert_raises(Fledge::Error) { Fledge::Platform.local(Gem::Platform.new(name)) }

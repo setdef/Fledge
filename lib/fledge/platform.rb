@@ -224,6 +224,25 @@ module Fledge
       (os == "darwin") ? MACOS_MINIMUM : nil
     end
 
+    # Whether the platform is Linux with musl's C library in place of
+    # glibc's, as Alpine is.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Platform.new(name: "x86_64-linux-musl").musl? # => true
+    #   Fledge::Platform.find("x86_64-linux").musl?           # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def musl?
+      name.end_with?("-linux-musl")
+    end
+
     # Which system's libraries an app's compiled gems may assume on the
     # platform (Fledge::Linkage): "windows-arm64" on ARM64 Windows, whose
     # System32 holds ARM64 DLLs, not x64's, and otherwise the platform's #os.

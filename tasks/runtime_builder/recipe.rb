@@ -22,7 +22,7 @@ class RuntimeBuilder
     end
 
     # The kind of program this recipe compiles, for RuntimeBuilder::Hardening
-    # (:glibc, :darwin, or :windows), or nil where it compiles
+    # (:glibc, :musl, :darwin, or :windows), or nil where it compiles
     # none.
     def hardening_kind
       nil

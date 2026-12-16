@@ -297,6 +297,10 @@ class PinMoveTest < Minitest::Test
 
   ALPINE_LICENSES = <<~YAML
     components:
+      - id: gcc-runtime-musl
+        version: 15.2.0
+        evidence: "GCC: (Alpine 15.2.0) 15.2.0"
+
       - id: gcc-runtime-alpine
         version: 15.2.0
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
@@ -307,9 +311,9 @@ class PinMoveTest < Minitest::Test
     checkout("runtime/sources.yml" => sources, "runtime/licenses.yml" => ALPINE_LICENSES, "runtime/upstreams.yml" => File.read(File.join(ROOT, "runtime/upstreams.yml")), &)
   end
 
-  # GCC's libgcc is linked into AppImage's runtime, so its move rewrites
-  # what the license map says of it, by GCC's own version, and is a change
-  # an app's developer reads of.
+  # GCC's libgcc is linked into the musl runtimes' programs and AppImage's
+  # runtime, so its move rewrites what the license map says of it, by
+  # GCC's own version, and is a change an app's developer reads of.
   def test_an_alpine_package_that_ships_moves_its_licenses_and_the_changelog
     alpine_checkout do |root|
       move = PinMove.load(root, Answers.new({}))

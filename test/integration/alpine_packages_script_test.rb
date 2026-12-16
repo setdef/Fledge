@@ -28,9 +28,17 @@ class AlpinePackagesScriptTest < Minitest::Test
     end
   end
 
-  def test_the_appimage_role_installs_each_package_as_name_tilde_its_upstream_version
-    args = asked("appimage")
+  def test_each_role_installs_each_package_as_name_tilde_its_upstream_version
+    %w[runtime appimage].each { |role| assert_pinned(asked(role)) }
+  end
 
+  # What builds a musl runtime: the compiler, and the tools the build and
+  # its license audit run.
+  def test_the_runtime_role_installs_a_c_toolchain_binutils_and_tar
+    assert_equal %w[build-base gcc musl-dev binutils tar], asked("runtime").drop(2).map { |package| package.split("~").first }
+  end
+
+  def assert_pinned(args)
     assert_equal %w[add --no-cache], args.first(2)
     packages = args.drop(2)
     refute_empty packages

@@ -321,10 +321,11 @@ watched:
   # package's newest build, so the one it serves is the next version,
   # older or newer.
   # The branch is the image's: 3.25 moves with images.alpine-ruby, by a person.
-  # Most only build or check; the packages below ship. AppImage's runtime
-  # links libgcc, musl-dev's musl, zstd-static's zstd, and
-  # mimalloc2-dev's mimalloc. runtime/licenses.yml records each by its
-  # upstream version, which the move rewrites.
+  # Most only build or check; the packages below ship. The musl runtimes'
+  # launcher and bin/ruby link GCC's libgcc, and AppImage's runtime links
+  # libgcc, musl-dev's musl, zstd-static's zstd, and mimalloc2-dev's
+  # mimalloc. runtime/licenses.yml records each by its upstream version,
+  # which the move rewrites.
   alpine-packages:
     pins: [alpine-packages]
     apk: https://dl-cdn.alpinelinux.org/alpine/v3.24/{repository}/{arch}/APKINDEX.tar.gz
@@ -332,7 +333,7 @@ watched:
     architectures: [x86_64, aarch64]
     ships: false
     packages:
-      gcc: {ships: true, licenses: [gcc-runtime-alpine]}
+      gcc: {ships: true, licenses: [gcc-runtime-musl, gcc-runtime-alpine]}
       musl-dev: {ships: true, licenses: [musl]}
       zstd-static: {ships: true, licenses: [zstd]}
       mimalloc2-dev: {ships: true, licenses: [mimalloc]}

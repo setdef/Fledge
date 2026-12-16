@@ -102,18 +102,18 @@ class LinuxRuntimeScriptTest < Minitest::Test
     %w[arm64 aarch64].include?(RbConfig::CONFIG["host_cpu"]) ? "aarch64-linux" : "x86_64-linux"
   end
 
-  def run_script(*kind)
+  def run_script(*kind, building: platform)
     env = { "PATH" => @bin, "FAKE_LOG" => @log, "XDG_CACHE_HOME" => File.join(@dir, "cache"), "TMPDIR" => @dir }
     # The script runs the runner's Ruby, which under this suite's
     # bundle exec would load json before Bundler's setup does.
-    Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, platform, *kind) }
+    Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, building, *kind) }
   end
 
   # Every command the script ran, as the fakes logged it. The Alpine
   # image's command holds a line break, so a command starts at the name
   # of its program.
-  def build(*kind)
-    out, status = run_script(*kind)
+  def build(*kind, building: platform)
+    out, status = run_script(*kind, building:)
     @output = out
     assert status.success?, out
     File.read(@log).split(/\n(?=(?:docker|podman|bwrap) )/).map(&:chomp)
@@ -154,6 +154,33 @@ class LinuxRuntimeScriptTest < Minitest::Test
     assert_includes ran.first, " #{manylinux} "
     assert_includes ran.first, " --in-image #{platform} default "
     refute_path_exists appimage_runtime
+  end
+
+  # A musl runtime builds in Alpine, whose Ruby runs the builder, with no
+  # manylinux image and no Ruby downloaded for one.
+  def test_a_musl_runtime_builds_in_alpine_with_the_packages_for_a_runtime
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    ran = build(building: "#{platform}-musl")
+    alpine = YAML.safe_load_file(File.join(ROOT, "runtime/sources.yml")).dig("images", "alpine-ruby", "image")
+
+    assert_equal 1, ran.size
+    assert_includes ran.first, "docker.io/library/#{alpine} "
+    assert_includes ran.first, ".github/scripts/alpine-packages.sh runtime && ruby tasks/runtime_builder.rb #{platform}-musl"
+    refute_includes ran.first, "manylinux"
+    refute_path_exists appimage_runtime
+  end
+
+  # The opt-in musl runtime takes the AppImage runtime that a glibc build
+  # of the same checkout left, as an opt-in glibc runtime does.
+  def test_an_opt_in_musl_runtime_takes_the_appimage_runtime_another_build_left
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    leave_appimage_runtime
+    ran = build("optin", building: "#{platform}-musl")
+
+    assert_equal 1, ran.size
+    assert_includes ran.first, "ruby tasks/runtime_builder.rb #{platform}-musl optin"
+    assert_includes ran.first, " -e FLEDGE_APPIMAGE_RUNTIME "
+    assert_includes @output, "reusing #{appimage_runtime}"
   end
 
   def test_a_program_built_from_what_it_would_be_built_from_now_starts_no_alpine_container

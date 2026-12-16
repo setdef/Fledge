@@ -1,8 +1,14 @@
 #!/bin/sh
 
-# Installs, in an Alpine 3.24 container, the packages the job that builds
-# AppImage's runtime needs, pinned by version as the Ubuntu jobs pin theirs:
+# Installs, in an Alpine 3.24 container, the packages a build there needs,
+# pinned by version as the Ubuntu jobs pin theirs:
 #
+#   alpine-packages.sh runtime  what builds a musl runtime, which
+#                               .github/scripts/linux-runtime.sh builds
+#                               here: a C toolchain for the launcher and
+#                               bin/ruby, binutils, whose readelf, strip,
+#                               and objdump the build and its license
+#                               audit run, and GNU tar
 #   alpine-packages.sh appimage what builds AppImage's runtime
 #                               (RuntimeBuilder::AppImageRuntime), which
 #                               .github/scripts/linux-runtime.sh builds
@@ -21,7 +27,8 @@
 
 set -eu
 
-case "${1:?usage: alpine-packages.sh appimage}" in
+case "${1:?usage: alpine-packages.sh runtime|appimage}" in
+  runtime) names="build-base gcc musl-dev binutils tar" ;;
   appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2

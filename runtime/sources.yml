@@ -91,6 +91,44 @@ outfit:
         sbom:
           url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_optin.spdx.json
           sha256: 981aed503f04ce2665e3e524016d98dc0476b456f753151dd274f4cef408483d
+    x86_64-linux-musl:
+      default:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux_musl.tar.gz
+        sha256: 973fa801ad149147cfa64a5deb89ba63952e4093993e501fd9f43e368574b70c
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux_musl.notices.txt
+          sha256: b2a1d9c5bfbf0c517f1ca2a8a3bd8d2416e9c7918bd547cae14df565d8311484
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux_musl.spdx.json
+          sha256: 3f6f553cc222e940c49cf043fcd07245fc8c0b39fd4c86907273d52b360ca085
+      optin:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux_musl_optin.tar.gz
+        sha256: fa5a6283c575e3fa15a743b7a4ddab5077a2741f08e30819f2f2ae42a005ece0
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux_musl_optin.notices.txt
+          sha256: b2a1d9c5bfbf0c517f1ca2a8a3bd8d2416e9c7918bd547cae14df565d8311484
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux_musl_optin.spdx.json
+          sha256: 7c9f778fbbf9447f2ca0dd8b14ad2272704aedd461c6f71d373dd409966d01b3
+    aarch64-linux-musl:
+      default:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_musl.tar.gz
+        sha256: 5219e5e461ee1f8ec589d6fbf9564c11a3c24204a84793623d773808ccb810cd
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_musl.notices.txt
+          sha256: 6b068551f294409476724d4f2ccf1b2df01092ed3b05f7d48759ec4622455885
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_musl.spdx.json
+          sha256: 70d793ef169aeb3c2f10c7f9d2e966a239616e9527179defea16fd5dd209c1cf
+      optin:
+        url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_musl_optin.tar.gz
+        sha256: 6961b48a97043bb4d97c7a4674e1112d16ea3f07e39ba0a0882eb2d53b3ccadc
+        notices:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_musl_optin.notices.txt
+          sha256: 6b068551f294409476724d4f2ccf1b2df01092ed3b05f7d48759ec4622455885
+        sbom:
+          url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux_musl_optin.spdx.json
+          sha256: 76178b455c56f2444be6c0d9b796a5c8874eecc5add32861b4d398a46803958d
     x64-mingw-ucrt:
       default:
         url: https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_windows.tar.gz
@@ -265,7 +303,8 @@ manylinux-ruby:
 # The Docker Hub images CI runs in, each by tag and by the digest of the
 # tag's multi-platform index, from Docker Hub's record of the tag, which
 # a workflow reads with .github/scripts/pinned-images.sh: alpine-ruby,
-# the Alpine with Ruby that builds AppImage's runtime; the glibc Linux
+# the Alpine with Ruby that builds AppImage's runtime and the musl Linux
+# runtimes (.github/scripts/linux-runtime.sh); the glibc Linux
 # distributions CI runs apps on; and Arch Linux with its build tools,
 # which builds the AUR recipe.
 # A tag that names a release moves to the next release in its line; one
@@ -296,14 +335,15 @@ images:
     image: archlinux:base-devel@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
 
 # The Alpine 3.24 packages CI installs in images.alpine-ruby, by version
-# as apk names them: what builds AppImage's runtime, whose musl, zstd, and
-# mimalloc are musl-dev's, zstd-static's, and mimalloc2-dev's. Each is the
+# as apk names them: what builds the musl runtimes, whose launcher and
+# bin/ruby hold gcc's libgcc, and AppImage's runtime, whose musl, zstd,
+# and mimalloc are musl-dev's, zstd-static's, and mimalloc2-dev's. Each is the
 # build last proven, and CI installs its upstream version, the pin
 # without its -rN, as NAME~VERSION, which any build of it satisfies.
 # .github/scripts/alpine-packages.sh reads their versions here, where the
 # move can rewrite them. An Alpine branch keeps only each package's
 # newest build, so a pin whose upstream version the branch no longer
-# serves stops the job that builds AppImage's runtime until it moves.
+# serves stops the builds in Alpine until it moves.
 alpine-packages:
   binutils: 2.45.1-r1
   build-base: 0.5-r4

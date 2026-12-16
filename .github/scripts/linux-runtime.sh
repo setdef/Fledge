@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 
-# Builds a glibc Linux runtime (ruby tasks/runtime_builder.rb) in the
-# manylinux image whose glibc is the runtime's floor
-# (Fledge::Platform::LINUX_FLOORS), so that what the builder compiles
-# there (the launcher and bin/ruby) needs no newer glibc than that, and
-# contains that glibc's start code.
+# Builds a Linux runtime (ruby tasks/runtime_builder.rb) in an image: a
+# glibc Linux runtime in the manylinux image whose glibc is the runtime's
+# floor (Fledge::Platform::LINUX_FLOORS), so that what the builder
+# compiles there (the launcher and bin/ruby) needs no newer glibc than
+# that, and contains that glibc's start code; and a musl Linux runtime
+# in Alpine (runtime/sources.yml's images.alpine-ruby), whose Ruby runs
+# the builder, with the packages alpine-packages.sh installs for it.
 #
 #   .github/scripts/linux-runtime.sh PLATFORM [optin]
 #
 # runs the build in the image, on a computer of PLATFORM's architecture
-# (x86_64-linux or aarch64-linux), and leaves the runtime where rake
-# runtime leaves it, in tmp/runtime/: PLATFORM's default runtime, or with
-# optin its opt-in runtime (ADR 111). It runs the
+# (x86_64-linux, aarch64-linux, x86_64-linux-musl, or
+# aarch64-linux-musl), and leaves the runtime where rake runtime leaves
+# it, in tmp/runtime/: PLATFORM's default runtime, or with optin its
+# opt-in runtime (ADR 111). It runs the
 # image with docker, as CI's runners have it, or else with rootless podman,
 # which runs without root. On a computer with neither, it unpacks the image
 # with crane (go-containerregistry's, which mise.toml pins on Linux) and
@@ -20,7 +23,7 @@
 # checkout and the downloads bound in as docker binds them. Podman comes before bubblewrap because AppArmor, where it confines
 # bubblewrap's children (Ubuntu 26.04), stops Alpine's apk from
 # running the scripts of its packages (runtimes.md, "Running the images").
-# It first downloads the Ruby that runs the build in the image, which has
+# For glibc, it first downloads the Ruby that runs the build in the image, which has
 # no Ruby of its own (runtime/sources.yml's manylinux-ruby), into the
 # folder Fledge's builds keep downloads in
 # ($XDG_CACHE_HOME/fledge/downloads), checked by its SHA-256, with
@@ -49,7 +52,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: linux-runtime.sh x86_64-linux|aarch64-linux [optin]" >&2
+  echo "usage: linux-runtime.sh x86_64-linux|aarch64-linux|x86_64-linux-musl|aarch64-linux-musl [optin]" >&2
   echo "       linux-runtime.sh --in-image x86_64-linux|aarch64-linux default|optin ARCHIVE" >&2
   exit 2
 }
@@ -57,8 +60,8 @@ usage() {
 # Sets machine, the architecture uname names.
 architecture() {
   case $1 in
-    x86_64-linux) machine=x86_64 ;;
-    aarch64-linux) machine=aarch64 ;;
+    x86_64-linux | x86_64-linux-musl) machine=x86_64 ;;
+    aarch64-linux | aarch64-linux-musl) machine=aarch64 ;;
     *) usage ;;
   esac
 }
@@ -156,6 +159,7 @@ on_host() {
   cd "$root"
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
   mkdir -p "$cache"
+  case $platform in *-musl) in_alpine "$root" "$cache" ;; esac
   archive=$(ruby .github/scripts/fetch_pin.rb manylinux-ruby platforms "$platform")
   case $archive in
     "$cache"/*) ;;
@@ -178,26 +182,53 @@ on_host() {
   unprivileged "$image" "$root" "$cache" "$@"
 }
 
+# in_alpine ROOT CACHE: builds the musl runtime in Alpine, whose Ruby
+# runs the builder, and exits with the build's status. The opt-in
+# runtime takes AppImage's runtime as a glibc one does, from
+# appimage_runtime, below, which a glibc build in the same checkout has
+# often built already.
+in_alpine() {
+  local root=$1 cache=$2 image
+  image=$(qualified "$(pin images alpine-ruby image)")
+  container_runner
+  if [ "$kind" = optin ]; then appimage_runtime "$root" "$cache"; fi
+  FLEDGE_COMMIT=$(git rev-parse HEAD)
+  export FLEDGE_COMMIT
+  set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
+    .github/scripts/alpine-packages.sh runtime && ruby tasks/runtime_builder.rb ${runtime[*]}"
+  if [ -n "$runner" ]; then
+    exec "$runner" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" \
+      -w /fledge -e XDG_CACHE_HOME=/cache -e SOURCE_DATE_EPOCH -e FLEDGE_COMMIT -e FLEDGE_APPIMAGE_RUNTIME \
+      ${owner[@]+"${owner[@]}"} "$image" "$@"
+  fi
+  local status=0
+  unprivileged "$image" "$root" "$cache" "$@" || status=$?
+  exit "$status"
+}
+
 # appimage_runtime ROOT CACHE: AppImage's runtime links musl
-# statically, and this image has no musl, so it is built first in
-# Alpine (runtime/sources.yml's images.alpine-ruby), into the checkout,
-# and FLEDGE_APPIMAGE_RUNTIME names it for the build in this image,
-# which puts it in tools/. A program built from what it would be built
-# from now, which its record beside it says
+# statically, and the manylinux image has no musl, so it is built first
+# in Alpine (runtime/sources.yml's images.alpine-ruby), into the
+# checkout, and FLEDGE_APPIMAGE_RUNTIME names it for the build in the
+# runtime's image, which puts it in tools/. A program built from what it
+# would be built from now, which its record beside it says
 # (tasks/runtime_builder.rb appimage-runtime-check), is used again and
 # starts no container. The program and its record are removed before a
-# build, so that a failed or stopped build leaves neither.
+# build, so that a failed or stopped build leaves neither. The program
+# is one for the architecture, whichever C library the runtime's
+# platform has, so a musl build names the glibc platform of its
+# architecture and takes the program a glibc build left.
 appimage_runtime() {
-  local root=$1 cache=$2 image built=tmp/appimage-runtime/runtime-$machine
+  local root=$1 cache=$2 image built=tmp/appimage-runtime/runtime-$machine glibc=${platform%-musl}
   FLEDGE_APPIMAGE_RUNTIME=/fledge/$built
   export FLEDGE_APPIMAGE_RUNTIME
-  if ruby tasks/runtime_builder.rb appimage-runtime-check "$platform" "$root/$built"; then
+  if ruby tasks/runtime_builder.rb appimage-runtime-check "$glibc" "$root/$built"; then
     return 0
   fi
   image=$(qualified "$(pin images alpine-ruby image)")
   rm -f "$root/$built" "$root/$built.key.json"
   set -- sh -c "trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
-    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $platform $built"
+    .github/scripts/alpine-packages.sh appimage && ruby tasks/runtime_builder.rb appimage-runtime $glibc $built"
   if [ -n "$runner" ]; then
     "$runner" run --rm -v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -w /fledge -e XDG_CACHE_HOME=/cache \
       ${owner[@]+"${owner[@]}"} "$image" "$@"

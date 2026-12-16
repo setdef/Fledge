@@ -176,27 +176,6 @@ class Parity
       platforms: ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x64-mingw-ucrt", "aarch64-mingw-ucrt", *MOBILE],
       reason: "Fledge's RubyGems defaults keep RubyGems to the runtime's gems; " \
         "the Ruby a runtime is built from ships no such file."),
-    Justification.new(fact: "Windows", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt],
-      reference: [/\A"code page"=\d+\z/, /\A"narrow DLL load"="no DLL"\z/],
-      app: [/\A"code page"=65001\z/, /\A"narrow DLL load"="loaded"\z/],
-      reason: "The app's program declares UTF-8 as its ANSI code page, where ruby.exe keeps the " \
-        "system's, so a gem that hands Ruby's UTF-8 paths to a Windows function that reads them in that code " \
-        "page, as ffi opens a DLL with LoadLibraryExA, finds the file under a folder named outside ASCII. The " \
-        "runtime's ruby.exe, which RbConfig.ruby names, declares it too, so a child Ruby has its parent's code " \
-        "page in the app as under ruby.exe."),
-    Justification.new(fact: "Encoding.find('locale')", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt], checks: %i[windowed],
-      reference: [/\A"[\w-]+"\z/], app: [/\A"UTF-8"\z/],
-      reason: "The launcher's manifest makes UTF-8 the process's ANSI code page (activeCodePage), so that a gem's " \
-        "narrow Windows calls, such as ffi's LoadLibraryExA, read Ruby's UTF-8 paths under a folder named outside " \
-        "ASCII. With no console, as a windowed app starts, Ruby " \
-        "takes its locale from the ANSI code page (localeinit.c, GetConsoleCP, then GetACP), and a process has one " \
-        "ANSI code page, so it cannot have both; RubyInstaller's rubyw.exe keeps the system's, such as Windows-1252. " \
-        "The runtime's rubyw.exe declares UTF-8 too (launcher.md, \"bin/ruby and restarts\"). With a console both " \
-        "take the console's code page."),
-    Justification.new(fact: "$LOADED_FEATURES", platforms: %w[x64-mingw-ucrt aarch64-mingw-ucrt], checks: %i[windowed],
-      reference: [%r{\A"<prefix>/lib/ruby/#{ABI}/[\w-]+/enc/\w+\.so"\z}o],
-      reason: "As for Encoding.find('locale'): Ruby loads the extension of the locale's encoding as it boots, such " \
-        "as enc/windows_1252.so, and UTF-8, the app's, is built into Ruby."),
     Justification.new(fact: "gem commands", platforms: %w[x64-mingw-ucrt], checks: %i[windowed],
       reference: WINDOWED_CHILD_RUBY, app: WINDOWED_CHILD_RUBY,
       reason: "Quarantined (issue 342), cause not found: in the windowed check, the child ruby either side starts " \

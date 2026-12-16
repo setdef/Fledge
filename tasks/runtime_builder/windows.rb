@@ -182,7 +182,7 @@ class RuntimeBuilder
     # main.c (runtime/launcher/ruby_main.c) with Fledge's hand-off to the
     # app's launcher (windows_relaunch.c), linked against Ruby's DLL
     # through the tree's import library, with the launcher's manifest, so
-    # a Ruby the app starts has the app's code page. Each may import
+    # a Ruby the app starts runs as the app does. Each may import
     # Ruby's DLL besides what the launcher may.
     RUBY_SOURCES = %w[ruby_main.c windows_relaunch.c config.c].freeze
 

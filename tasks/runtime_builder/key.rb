@@ -14,10 +14,10 @@ class RuntimeBuilder
   # left is reused only when nothing it is built from has changed. A
   # runtime's inputs are the pins (runtime/sources.yml), the rest of
   # runtime/ (the launcher's C, the notices, the license records but
-  # runtime/audited.yml, which CI's runs write), the build tasks and the
-  # parts of lib/ they use, the platform, the computer that builds, and
-  # the toolchain's versions. Fledge's version is none of them: nothing a
-  # runtime holds names it.
+  # runtime/audited.yml, which CI's runs write), the build tasks and every
+  # file of tasks/ and lib/ they load, the platform, the computer that
+  # builds, and the toolchain's versions. Fledge's version is none of them:
+  # nothing a runtime holds names it.
   class Key
     # The files of each input of a runtime, as globs under the
     # repository's root.
@@ -31,18 +31,29 @@ class RuntimeBuilder
         tasks/license_audit/**/*.rb
         tasks/release_archive.rb
         tasks/download_cache.rb
+        tasks/decompressor.rb
+        tasks/gradle_build.rb
+        tasks/gradle_dependencies.rb
       ],
       "Fledge's library code" => %w[
         lib/fledge/platform.rb
         lib/fledge/linux_floor.rb
         lib/fledge/runtimes.rb
         lib/fledge/download.rb
+        lib/fledge/download/meter.rb
         lib/fledge/archive.rb
+        lib/fledge/entry.rb
+        lib/fledge/error.rb
+        lib/fledge/command.rb
         lib/fledge/license_policy.rb
+        lib/fledge/sbom.rb
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb
         lib/fledge/runtime_contents.rb
-        lib/fledge/mobile_project/**/*
+        lib/fledge/xcode.rb
+        lib/fledge/mobile_project/ios_frameworks.rb
+        lib/fledge/mobile_project/ios_framework_tools.rb
+        lib/fledge/mobile_project/ios_ruby_extensions.rb
       ],
     }.freeze
 

@@ -88,6 +88,24 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_nil key.mismatch(recorded)
   end
 
+  # A runtime is built again when any Ruby its build loads changes, and a
+  # change to any other code leaves it be: the key's files of code are the
+  # build tasks and every file they load, followed from require to
+  # require, but for Fledge's version. A runtime that a change to the
+  # SBOM's writer left as it was would carry an SBOM written otherwise
+  # than the commit's; one built again for a change to how a phone
+  # project is written would cost a contributor tens of minutes for
+  # nothing.
+  def test_the_code_a_key_reads_is_what_the_build_loads
+    root = File.expand_path("..", __dir__)
+    inputs = RuntimeBuilder::Key::INPUTS
+    tasks = files(root, inputs.fetch("build tasks"))
+
+    loaded = required(root, tasks) - ["lib/fledge/version.rb"]
+
+    assert_equal loaded, (tasks + files(root, inputs.fetch("Fledge's library code"))).sort
+  end
+
   def test_a_new_file_among_the_inputs_changes_the_key
     recorded = key.to_json
     write("runtime/launcher/extra.c", "\n")
@@ -225,5 +243,27 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_empty(ios.grep(/rustc/))
     assert_empty(probes.call("android"))
     assert_equal([["cc", "--version"], ["rustc", "--version"]], probes.call("x86_64-linux"))
+  end
+
+  # The files of +globs+ under +root+, relative to it, sorted.
+  private def files(root, globs)
+    globs.flat_map { |glob| Dir.glob(glob, base: root) }.select { |file| File.file?(File.join(root, file)) }.uniq.sort
+  end
+
+  # +files+ and every file of +root+ they load with require_relative, and
+  # those load, relative to +root+, sorted. A require_relative inside a
+  # method counts, since the build loads it when that method runs.
+  private def required(root, files)
+    seen = Set.new
+    queue = files.dup
+    while (file = queue.shift)
+      next unless seen.add?(file)
+
+      File.read(File.join(root, file)).scan(/^\s*require_relative\s+["']([^"']+)["']/).flatten.each do |name|
+        path = File.expand_path(name.end_with?(".rb") ? name : "#{name}.rb", File.dirname(File.join(root, file)))
+        queue << path.delete_prefix("#{root}/") if File.file?(path)
+      end
+    end
+    seen.to_a.sort
   end
 end

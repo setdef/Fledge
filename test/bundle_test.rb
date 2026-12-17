@@ -11,6 +11,10 @@ class BundleTest < Minitest::Test
   DARWIN = Fledge::Platform.find("arm64-darwin")
 
   def setup
+    # Fledge::Bundle reads a lockfile frozen, as the built app does,
+    # whatever BUNDLE_FROZEN holds, and CI sets it to true for every step.
+    @frozen = ENV.fetch("BUNDLE_FROZEN", nil)
+    ENV["BUNDLE_FROZEN"] = "false"
     @dir = Dir.mktmpdir
     FileUtils.mkdir_p(File.join(@dir, ".git"))
     @bar = FakeGem.build(@dir, "bar", "2.0.0")
@@ -24,6 +28,7 @@ class BundleTest < Minitest::Test
 
   def teardown
     FileUtils.rm_rf(@dir)
+    ENV["BUNDLE_FROZEN"] = @frozen
   end
 
   def bundle(**)
@@ -40,6 +45,27 @@ class BundleTest < Minitest::Test
   def gems(bundle, platform) = bundle.gems_for(platform, ruby_version: "4.0.9", patchlevel: "9", bundler: "4.0.20", arch: FakeRuntime::ARCH.fetch(platform.name))
 
   def names(bundle, platform) = gems(bundle, platform).map(&:to_s)
+
+  # Fledge reads a bundle in its caller's process, such as a Rake task
+  # under bundle exec, where later Bundler calls find their Gemfile by
+  # BUNDLE_GEMFILE or, when it's unset, in the folders above the working
+  # folder.
+  def test_reading_a_bundle_leaves_bundle_gemfile_as_it_was
+    root = FakeProject.write(@dir, dependencies: { "foo" => ">= 0" }, locked: [@foo])
+    saved = ENV.fetch("BUNDLE_GEMFILE", nil)
+
+    found = [File.join(@dir, "elsewhere", "Gemfile"), nil].map do |gemfile|
+      ENV["BUNDLE_GEMFILE"] = gemfile
+      bundle = bundle_at(root)
+      after_reading = ENV.fetch("BUNDLE_GEMFILE", nil)
+      names(bundle, LINUX)
+      [after_reading, ENV.fetch("BUNDLE_GEMFILE", nil)]
+    end
+
+    assert_equal [[File.join(@dir, "elsewhere", "Gemfile")] * 2, [nil, nil]], found
+  ensure
+    ENV["BUNDLE_GEMFILE"] = saved
+  end
 
   def test_picks_the_build_bundler_would_pick_on_each_platform_and_follows_dependencies
     bundle = bundle(dependencies: { "foo" => ">= 0", "native" => ">= 0" },

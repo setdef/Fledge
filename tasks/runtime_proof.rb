@@ -5,19 +5,23 @@ require "fileutils"
 require "open3"
 require "rbconfig"
 require_relative "parity"
+require_relative "runtime_comparison"
 
 # The proof before the push of a commit that changes a runtime, or the
 # Ruby a parity check compares one with: on a computer of the platform,
 # the checks of CI's that run an app built from the changed runtime, each
 # by the task CI runs it with.
-# For a desktop platform, every change runs the smoke tier: the runtime,
-# built as CI builds it unless FLEDGE_RUNTIME_DIR is set to a folder of
-# one, and the built-app tests (test/integration/built_app_test.rb), which
-# build apps from it and run each away from the folder it was built in,
-# with nothing of the computer's Ruby in reach. A change also runs each
-# check whose files it touches (CHECKS): the parity check
-# (tasks/parity.rb), and the licensing page's integration test with
-# LLVM's readers, as the gate runs it. For +android+, on an x86-64 Linux
+# For a desktop platform, every change runs the smoke tier: the platform's
+# default runtime and its opt-in runtime (ADR 111), built as CI builds
+# them unless FLEDGE_RUNTIME_DIR is set to a folder of both, and the
+# built-app tests (test/integration/built_app_test.rb), which build apps
+# from them (a windowed app builds on the opt-in runtime on Windows) and
+# run each away from the folder it was built in, with nothing of the
+# computer's Ruby in reach. A change also runs each check whose files it
+# touches (CHECKS): the parity check (tasks/parity.rb), again on the
+# opt-in runtime when its files differ from the default runtime's, as CI
+# runs it, and the licensing page's integration test with LLVM's readers,
+# as the gate runs it. For +android+, on an x86-64 Linux
 # computer with KVM, under MISE_ENV=android: the glibc Linux runtime that
 # fledge android project needs beside it, the Android runtime, and the
 # mobile parity check and ruby/spec in an emulator, as CI's x86_64 Linux
@@ -88,7 +92,9 @@ class RuntimeProof
   #
   # +:parity+ builds the probe and the gem-shaped apps from the runtime
   # and compares each with the Ruby the runtime came from, in the mise
-  # environment, loading the license audit with the runtime builder.
+  # environment, loading the license audit with the runtime builder, and
+  # again on the opt-in runtime when RuntimeComparison finds its files
+  # differ.
   # +:licensing_page+ runs the licensing page's
   # integration test through rake, which reads the audit, its map of
   # licenses, and the page and the audited findings it writes, the CA bundle the test
@@ -97,7 +103,7 @@ class RuntimeProof
   #
   # A file in none of these runs the smoke tier alone.
   CHECKS = {
-    parity: [*BUILDS, *PROBES, *AUDIT_CODE, "mise.toml", "test/fixtures/bundled_with/**/*"],
+    parity: [*BUILDS, *PROBES, *AUDIT_CODE, "mise.toml", "tasks/runtime_comparison.rb", "test/fixtures/bundled_with/**/*"],
     licensing_page: [
       *AUDIT,
       *RAKE,
@@ -122,7 +128,8 @@ class RuntimeProof
   attr_reader :platform
 
   # +platform+ is a desktop platform's name, or +android+; +runtimes+
-  # the folder that holds the runtime already built, or nil to build it.
+  # the folder that holds the runtimes already built (a desktop
+  # platform's default and opt-in runtimes), or nil to build them.
   # +changed+ lists the files the change to prove touches, relative to
   # the checkout (FastCheck#changed), or is nil when they are not known;
   # #checks reads them. +host+ is the computer the proof runs on, a
@@ -148,21 +155,22 @@ class RuntimeProof
   end
 
   # The command that builds the runtime for +platform+ (a
-  # Fledge::Platform or Mobile::Platform) as CI's legs do on
-  # the computer +host+ (a Fledge::Platform), or raises Failed with what
-  # to do instead where no command here can.
-  def self.build_command(platform, host: Fledge::Platform.local)
+  # Fledge::Platform or Mobile::Platform), or with +opt_in+ its opt-in
+  # runtime, as CI's legs do on the computer +host+ (a Fledge::Platform),
+  # or raises Failed with what to do instead where no command here can.
+  def self.build_command(platform, host: Fledge::Platform.local, opt_in: false)
     name = platform.name
-    if name == "android" then [RbConfig.ruby, "tasks/runtime_builder.rb", name]
+    kind = opt_in ? [name, "optin"] : [name]
+    if name == "android" then [RbConfig.ruby, "tasks/runtime_builder.rb", *kind]
     elsif platform.is_a?(Fledge::Platform) && platform.windows?
-      return [RbConfig.ruby, "tasks/runtime_builder.rb", name] if host.name == name
+      return [RbConfig.ruby, "tasks/runtime_builder.rb", *kind] if host.name == name
 
       raise Failed, "the runtime proof needs a runtime for #{name}, and runs apps built on it, so it builds one on #{name} only, " \
         "and this is #{host}; run it there, or name the folder of a runtime in FLEDGE_RUNTIME_DIR"
     elsif platform.is_a?(Fledge::Platform) && platform.os == "linux"
-      ["bash", ".github/scripts/linux-runtime.sh", name]
+      ["bash", ".github/scripts/linux-runtime.sh", *kind]
     elsif platform.is_a?(Fledge::Platform)
-      [RbConfig.ruby, "tasks/runtime_builder.rb", name]
+      [RbConfig.ruby, "tasks/runtime_builder.rb", *kind]
     else
       raise Failed, "no proof here for #{name}"
     end
@@ -177,14 +185,37 @@ class RuntimeProof
   end
 
   private def desktop
-    runtimes = @runtimes ? found(@runtimes) : build(platform)
+    runtimes = @runtimes ? found(@runtimes) : build_both
     env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
     reached = checks
     step("the built-app tests", env.merge("FLEDGE_REQUIRE_RUNTIME" => "1", "TEST" => "test/integration/built_app_test.rb"),
       "bundle", "exec", "rake", "test:integration", bundled: true)
-    step("rake parity", env, RbConfig.ruby, "tasks/parity.rb", bundled: true) if reached.include?(:parity)
+    parity(env, runtimes) if reached.include?(:parity)
     licensing_page if reached.include?(:licensing_page)
   end
+
+  # The parity check of apps built on the default runtime, then on the
+  # opt-in runtime when its files differ from the default runtime's, as
+  # ci.yml runs them.
+  private def parity(env, runtimes)
+    step("rake parity", env, RbConfig.ruby, "tasks/parity.rb", bundled: true)
+    return unless opt_in_differs?(runtimes)
+
+    step("rake parity on the opt-in runtime", env, RbConfig.ruby, "tasks/parity.rb", platform.name, "optin", bundled: true)
+  end
+
+  # Whether the opt-in runtime in +runtimes+ holds files that the default
+  # runtime beside it doesn't, which RuntimeComparison reads from the two
+  # archives as ci.yml's comparison step does.
+  private def opt_in_differs?(runtimes)
+    same = RuntimeComparison.new(default: archive(runtimes, false), opt_in: archive(runtimes, true)).same?
+    @out.puts("#{platform}'s opt-in runtime #{same ? 'holds the files of its default runtime' : 'differs from its default runtime'}")
+    !same
+  end
+
+  # The path in +runtimes+ of the platform's default runtime, or with
+  # +opt_in+ its opt-in runtime.
+  private def archive(runtimes, opt_in) = File.join(runtimes, Fledge::Runtimes.file_name(platform, opt_in:))
 
   # The Android SDK, which the Android runtime's Gradle build of its AAR
   # needs (RuntimeBuilder::Android#pack_aar), then the glibc Linux
@@ -204,19 +235,30 @@ class RuntimeProof
   end
 
   # The folder +runtimes+, which FLEDGE_RUNTIME_DIR is set to, when it
-  # holds the runtime of the platform; otherwise raises Failed: a proof
-  # with no runtime to prove has nothing to run, and passes none of its
-  # checks.
+  # holds the platform's default and opt-in runtimes; otherwise raises
+  # Failed: a proof with no runtime to prove has nothing to run, and
+  # passes none of its checks, and the built-app tests of an app that
+  # opts in fail without the opt-in one.
   private def found(runtimes)
-    archive = File.join(runtimes, Fledge::Runtimes.file_name(platform))
-    return runtimes if File.file?(archive)
+    [false, true].each do |opt_in|
+      file = archive(runtimes, opt_in)
+      next if File.file?(file)
 
-    raise Failed, "the runtime proof needs a runtime for #{platform}: #{runtimes} holds no #{File.basename(archive)}; " \
-      "build one and name its folder in FLEDGE_RUNTIME_DIR"
+      raise Failed, "the runtime proof needs the default and opt-in runtimes for #{platform}: #{runtimes} holds no #{File.basename(file)}; " \
+        "build both and name their folder in FLEDGE_RUNTIME_DIR"
+    end
+    runtimes
   end
 
-  private def build(each)
-    step("the #{each} runtime", {}, *RuntimeProof.build_command(each, host: @host))
+  # Builds the platform's default runtime and then its opt-in runtime,
+  # into tmp/runtime, where the built-app tests find both.
+  private def build_both
+    build(platform)
+    build(platform, opt_in: true)
+  end
+
+  private def build(each, opt_in: false)
+    step("the #{each}#{' opt-in' if opt_in} runtime", {}, *RuntimeProof.build_command(each, host: @host, opt_in:))
     File.join(ROOT, "tmp", "runtime")
   end
 

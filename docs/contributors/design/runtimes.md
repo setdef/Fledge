@@ -115,7 +115,7 @@ A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's 
 | - | - |
 | `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
 | `rake runtime[PLATFORM,optin]` | builds PLATFORM's opt-in runtime into `tmp/runtime` |
-| `rake runtime:prove[PLATFORM]` | builds the runtime and runs CI's checks of apps built from it, before the push of a runtime change |
+| `rake runtime:prove[PLATFORM]` | builds the default and opt-in runtimes and runs CI's checks of apps built from them, before the push of a runtime change |
 
 ## Traps
 

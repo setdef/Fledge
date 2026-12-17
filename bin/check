@@ -23,8 +23,8 @@
 # for a commit that changes a runtime, or the Ruby a parity check
 # compares one with, then proves the change once the fast check passes:
 # rake runtime:prove (tasks/runtime_proof.rb) builds this computer's
-# runtime, or PLATFORM's (android), and runs CI's checks of apps built
-# from it that the files changed since BASE reach.
+# default and opt-in runtimes, or PLATFORM's (android), and runs CI's
+# checks of apps built from them that the files changed since BASE reach.
 Dir.chdir(File.expand_path("..", __dir__))
 
 proof, arguments = ARGV.partition { |argument| argument.start_with?("--runtime") }

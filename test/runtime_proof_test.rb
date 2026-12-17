@@ -10,8 +10,8 @@ class RuntimeProofTest < Minitest::Test
 
   MAC = Fledge::Platform.find("arm64-darwin")
 
-  def build_command(name, host: MAC)
-    RuntimeProof.build_command(RuntimeBuilder.platform(name), host:)
+  def build_command(name, host: MAC, opt_in: false)
+    RuntimeProof.build_command(RuntimeBuilder.platform(name), host:, opt_in:)
   end
 
   # A glibc Linux runtime is built in the image CI's Linux legs build
@@ -23,6 +23,14 @@ class RuntimeProofTest < Minitest::Test
     assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "android"], build_command("android")
   end
 
+  # A platform's opt-in runtime is built by the command of its default
+  # runtime with optin after it, as ci.yml's step builds both.
+  def test_builds_each_opt_in_runtime_as_cis_runtime_jobs_do
+    assert_equal ["bash", ".github/scripts/linux-runtime.sh", "x86_64-linux", "optin"], build_command("x86_64-linux", opt_in: true)
+    assert_equal ["bash", ".github/scripts/linux-runtime.sh", "aarch64-linux", "optin"], build_command("aarch64-linux", opt_in: true)
+    assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", "arm64-darwin", "optin"], build_command("arm64-darwin", opt_in: true)
+  end
+
   # The proof of a Windows runtime runs its apps, so it runs on a Windows
   # computer of the runtime's own platform, and nowhere else.
   def test_a_windows_runtime_is_proven_on_its_own_windows
@@ -30,8 +38,11 @@ class RuntimeProofTest < Minitest::Test
       windows = Fledge::Platform.find(name)
 
       assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", name], RuntimeProof.build_command(windows, host: windows)
-      error = assert_raises(RuntimeProof::Failed) { RuntimeProof.build_command(windows, host: MAC) }
-      assert_includes error.message, "it builds one on #{name} only, and this is arm64-darwin"
+      assert_equal [RbConfig.ruby, "tasks/runtime_builder.rb", name, "optin"], RuntimeProof.build_command(windows, host: windows, opt_in: true)
+      [false, true].each do |opt_in|
+        error = assert_raises(RuntimeProof::Failed) { RuntimeProof.build_command(windows, host: MAC, opt_in:) }
+        assert_includes error.message, "it builds one on #{name} only, and this is arm64-darwin"
+      end
     end
   end
 
@@ -51,7 +62,14 @@ class RuntimeProofTest < Minitest::Test
 
   # A proof that records the steps it would run, rather than running them.
   class Recording < RuntimeProof
+    attr_writer :differing
+
     def steps = @steps ||= []
+
+    # The comparison of the two runtimes reads their archives, which a
+    # proof that builds nothing has none of; each test says whether the
+    # opt-in runtime differs.
+    private def opt_in_differs?(*) = @differing
 
     private def step(label, *)
       steps << label
@@ -89,7 +107,7 @@ class RuntimeProofTest < Minitest::Test
 
   # What every runtime change runs: the runtime built, and the built-app
   # tests on it.
-  SMOKE = ["the x86_64-linux runtime", "the built-app tests"].freeze
+  SMOKE = ["the x86_64-linux runtime", "the x86_64-linux opt-in runtime", "the built-app tests"].freeze
 
   # A change no check reads runs the smoke tier alone.
   def test_a_change_no_check_reads_runs_the_smoke_tier_alone
@@ -114,6 +132,7 @@ class RuntimeProofTest < Minitest::Test
     "lib/fledge/cli.rb" => %i[parity licensing_page],
     "lib/fledge/binary/elf.rb" => %i[parity licensing_page],
     "tasks/parity.rb" => %i[parity],
+    "tasks/runtime_comparison.rb" => %i[parity],
     "tasks/parity/windowed.rb" => %i[parity],
     "test/fixtures/parity/main.rb" => %i[parity],
     "test/fixtures/time_zones/main.rb" => %i[parity],
@@ -199,6 +218,65 @@ class RuntimeProofTest < Minitest::Test
     assert_equal ["the built-app tests", "rake parity", "the licensing page's test"], proof.steps
   end
 
+  # The built-app tests of a windowed app take the opt-in runtime, so a
+  # proof that builds the runtimes builds it before them.
+  def test_the_built_app_tests_run_after_both_runtimes_are_built
+    proof = proof(%w[CHANGELOG.md])
+    proof.call
+
+    assert_equal ["the x86_64-linux runtime", "the x86_64-linux opt-in runtime"], proof.steps.first(2)
+  end
+
+  # CI's leg runs the parity check on the opt-in runtime when its files
+  # differ from the default runtime's.
+  def test_the_parity_check_runs_on_the_opt_in_runtime_when_its_files_differ
+    proof = proof(nil)
+    proof.differing = true
+    proof.call
+
+    assert_equal [*SMOKE, "rake parity", "rake parity on the opt-in runtime", "the licensing page's test"], proof.steps
+  end
+
+  def test_the_parity_check_skips_the_opt_in_runtime_when_it_holds_the_default_runtimes_files
+    proof = proof(nil)
+    proof.differing = false
+    proof.call
+
+    refute_includes proof.steps, "rake parity on the opt-in runtime"
+  end
+
+  # A proof that records its steps and reads the runtimes it is given.
+  class Stepping < RuntimeProof
+    def steps = @steps ||= []
+
+    private def step(label, *)
+      steps << label
+    end
+  end
+
+  # The comparison reads the archives of the folder the proof was given:
+  # the default runtime's against the opt-in runtime's, not a runtime
+  # against itself.
+  def test_the_proof_compares_the_two_runtimes_of_its_folder
+    Dir.mktmpdir do |dir|
+      platform = Fledge::Platform.find("x64-mingw-ucrt")
+      folder = File.join(dir, "runtimes")
+      [false, true].each do |opt_in|
+        top = File.join(dir, "tree-#{opt_in}", "fledge-runtime-x")
+        FileUtils.mkdir_p(File.join(top, "bin"))
+        File.write(File.join(top, "bin", "ruby"), opt_in ? "opt-in" : "default")
+        FileUtils.mkdir_p(folder)
+        Fledge::Archive.pack(top, to: File.join(folder, Fledge::Runtimes.file_name(platform, opt_in:)))
+      end
+      out = StringIO.new
+      run = Stepping.new(platform: platform.name, runtimes: folder, work: File.join(dir, "work"), out:, changed: %w[tasks/parity.rb])
+      run.call
+
+      assert_equal ["the built-app tests", "rake parity", "rake parity on the opt-in runtime"], run.steps
+      assert_includes out.string, "x64-mingw-ucrt's opt-in runtime differs from its default runtime"
+    end
+  end
+
   # Answers the downloads and unpackers of the runtime builder, which
   # unpacks the proof's llvm-mingw, with no network and no archive: it
   # records each command it is asked to run, and lays out the folder a
@@ -264,7 +342,9 @@ class RuntimeProofTest < Minitest::Test
   # A folder that holds the runtime of +platform+, as one FLEDGE_RUNTIME_DIR
   # can be set to.
   def runtimes_holding(platform)
-    Dir.mktmpdir.tap { |folder| FileUtils.touch(File.join(folder, Fledge::Runtimes.file_name(platform))) }
+    Dir.mktmpdir.tap do |folder|
+      [false, true].each { |opt_in| FileUtils.touch(File.join(folder, Fledge::Runtimes.file_name(platform, opt_in:))) }
+    end
   end
 
   # Where no runtime builds, a proof with no runtime named would run no
@@ -284,8 +364,18 @@ class RuntimeProofTest < Minitest::Test
     empty = Dir.mktmpdir
     error = assert_raises(RuntimeProof::Failed) { proof(%w[CHANGELOG.md], platform: "x64-mingw-ucrt", runtimes: empty).call }
 
-    assert_includes error.message, "the runtime proof needs a runtime for x64-mingw-ucrt"
+    assert_includes error.message, "the runtime proof needs the default and opt-in runtimes for x64-mingw-ucrt"
     assert_includes error.message, "#{empty} holds no #{Fledge::Runtimes.file_name('x64-mingw-ucrt')}"
+  end
+
+  # The built-app tests of a windowed app fail without the opt-in runtime.
+  def test_a_proof_whose_runtime_folder_holds_no_opt_in_runtime_fails_saying_so
+    folder = runtimes_holding("x64-mingw-ucrt")
+    opt_in = Fledge::Runtimes.file_name("x64-mingw-ucrt", opt_in: true)
+    File.delete(File.join(folder, opt_in))
+    error = assert_raises(RuntimeProof::Failed) { proof(%w[CHANGELOG.md], platform: "x64-mingw-ucrt", runtimes: folder).call }
+
+    assert_includes error.message, "#{folder} holds no #{opt_in}"
   end
 
   # The Android runtime's build packs its AAR with Gradle, which needs the

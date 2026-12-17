@@ -10,6 +10,7 @@ require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
 require_relative "../support/test_authority"
 require_relative "../support/weave"
+require_relative "../support/windowed_apps"
 require "bundler"
 require "digest"
 require "json"
@@ -166,7 +167,6 @@ class BuiltAppTest < Minitest::Test
   # (.github/scripts/deliver-console.ps1). Each script runs the probe's
   # main.rb with this Ruby too, and expects the same of it.
   def test_a_terminal_or_console_ends_the_built_app_as_it_ends_ruby
-    need_runtime(opt_in: true) if @platform.windows?
     Dir.mktmpdir do |dir|
       console = build_printed(dir, CONSOLE).first
       runs = @platform.windows? ? windows_console_runs(dir, console) : terminal_runs(console)
@@ -191,7 +191,7 @@ class BuiltAppTest < Minitest::Test
   def windows_console_runs(dir, console)
     paths = windows_script_environment(dir).merge(
       "ARCHIVE" => console,
-      "WINDOWED" => build_printed(dir, WINDOWED_APP).first,
+      "WINDOWED" => default_windowed_printed.first,
       "RUBY" => RbConfig.ruby,
       "MAIN" => File.join(CONSOLE, "main.rb"),
       "RUBYW" => File.join(RbConfig::CONFIG["bindir"], "rubyw.exe"),
@@ -1627,18 +1627,40 @@ class BuiltAppTest < Minitest::Test
   # timestamp, and Fledge's entitlements, then the bundle and its disk
   # image are signed, and YJIT still writes machine code. On Windows
   # signtool verifies every PE file and the setup program, signed by
-  # makensis as it wrote it.
+  # makensis as it wrote it. The apps build on the default runtime.
   def test_a_signed_build_signs_all_its_code
-    identity = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s
-    skip "Linux apps are not signed" if @platform.os == "linux"
-    skip "FLEDGE_TEST_SIGN_IDENTITY names no identity to sign with (\"-\" signs ad hoc on a Mac)" if identity.empty?
+    identity = signing_identity
+    Dir.mktmpdir do |dir|
+      hello = signed_build(dir, HELLO, identity)
+      windowed = signed_build(dir, WindowedApps.default(File.join(dir, "window")), identity)
+      @platform.windows? ? check_signed_windows(hello, windowed) : check_signed_mac(dir, hello, windowed, timestamped: identity != "-")
+    end
+  end
+
+  # Windows' setup program is what an opt-in runtime makes differently:
+  # its makensis compresses with LZMA's module, where a default
+  # runtime's compresses with bzip2's, and signs the uninstaller and the
+  # setup program as it writes them. The other systems sign what the
+  # runtime holds the same way on either runtime.
+  def test_a_signed_build_on_the_opt_in_runtime_signs_the_setup_program_it_compresses_differently
+    skip "only Windows's setup program, which makensis signs as it writes it, differs between the runtimes" unless @platform.windows?
+    identity = signing_identity
     need_runtime(opt_in: true)
 
     Dir.mktmpdir do |dir|
-      hello = signed_build(dir, HELLO, identity)
-      windowed = signed_build(dir, WINDOWED_APP, identity)
-      @platform.windows? ? check_signed_windows(hello, windowed) : check_signed_mac(dir, hello, windowed, timestamped: identity != "-")
+      windowed = signed_build(dir, WindowedApps.opt_in, identity)
+      check_signed_pe_files(windowed)
+      check_signed_setup_program(windowed)
     end
+  end
+
+  # The identity to sign with, from FLEDGE_TEST_SIGN_IDENTITY, or a skip
+  # where the system's apps aren't signed or the variable is empty.
+  def signing_identity
+    identity = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s
+    skip "Linux apps are not signed" if @platform.os == "linux"
+    skip "FLEDGE_TEST_SIGN_IDENTITY is empty, so there is no identity to sign with (\"-\" signs ad hoc on a Mac)" if identity.empty?
+    identity
   end
 
   # Builds +source+ signed with +identity+ into DIR/dist, and returns the
@@ -1677,14 +1699,27 @@ class BuiltAppTest < Minitest::Test
   end
 
   def check_signed_windows(hello, windowed)
+    check_signed_pe_files(hello, windowed)
+    check_signed_setup_program(windowed)
+  end
+
+  # signtool verifies every PE file of the archive of each build, the
+  # first path fledge build printed for it.
+  def check_signed_pe_files(*builds)
     signtool = Fledge::WindowsSigning.signtool(ENV)
-    [hello.first.delete_suffix(".zip"), windowed.first.delete_suffix(".zip")].each do |folder|
+    builds.each do |build|
+      folder = build.first.delete_suffix(".zip")
       code = Fledge::Signing.code_files(folder, :pe).select { |file| Fledge::WindowsSigning::EXTENSIONS.include?(File.extname(file)) }
       assert_includes code, File.join(folder, "#{File.basename(folder).delete_suffix("-#{@platform}")}.exe")
       verified, status = Open3.capture2e(signtool, "verify", "/pa", *code)
       assert_predicate status, :success?, verified
     end
-    verified, status = Open3.capture2e(signtool, "verify", "/pa", windowed.fetch(1))
+  end
+
+  # signtool verifies the setup program, the second path fledge build
+  # printed for +windowed+.
+  def check_signed_setup_program(windowed)
+    verified, status = Open3.capture2e(Fledge::WindowsSigning.signtool(ENV), "verify", "/pa", windowed.fetch(1))
     assert_predicate status, :success?, verified
   end
 
@@ -1701,11 +1736,10 @@ class BuiltAppTest < Minitest::Test
     skip "notarization is Apple's" unless @platform.os == "darwin"
     identity = ENV["FLEDGE_TEST_SIGN_IDENTITY"].to_s
     skip "FLEDGE_TEST_SIGN_IDENTITY names no certificate's identity, which --notarize needs (CI makes one)" if ["", "-"].include?(identity)
-    need_runtime(opt_in: true)
 
     StandInNotary.with do |calls, submitted|
       Dir.mktmpdir do |dir|
-        archive, image = notarized_build(dir, WINDOWED_APP, identity)
+        archive, image = notarized_build(dir, WindowedApps.default(File.join(dir, "window")), identity)
         stage = File.join(dir, "stage")
         image_name = File.basename(image)
         assert_equal [
@@ -1746,10 +1780,9 @@ class BuiltAppTest < Minitest::Test
     profile = ENV["FLEDGE_TEST_NOTARY_PROFILE"].to_s
     skip "FLEDGE_TEST_NOTARY_PROFILE names no notarytool profile; a person with an Apple account runs this with theirs" if profile.empty?
     skip "notarization is Apple's" unless @platform.os == "darwin"
-    need_runtime(opt_in: true)
 
     Dir.mktmpdir do |dir|
-      archive, image = notarized_build(dir, WINDOWED_APP, ENV.fetch("FLEDGE_TEST_SIGN_IDENTITY"), profile:)
+      archive, image = notarized_build(dir, WindowedApps.default(File.join(dir, "window")), ENV.fetch("FLEDGE_TEST_SIGN_IDENTITY"), profile:)
       bundle = File.join(archive.delete_suffix(".tar.gz"), "Hello Window.app")
       [image, bundle].each do |path|
         validated, status = Open3.capture2e("xcrun", "stapler", "validate", path)
@@ -1780,54 +1813,86 @@ class BuiltAppTest < Minitest::Test
     out
   end
 
-  # test/fixtures/windowed_app's installer, built beside its archive
-  # from this computer's runtime: on macOS a disk image that hdiutil
-  # verifies and attaches, whose bundle codesign verifies, strictly and
-  # deeply, inside it, and runs from it; on Linux an AppImage that runs,
-  # extracting itself where there is no FUSE, and that --appimage-extract
-  # unpacks into an AppDir; on Windows a setup program, which installed.yml's delivery
+  # test/fixtures/windowed_app's installers, built beside its archive
+  # from this computer's default runtime, as its copy that doesn't opt in
+  # (WindowedApps.default): on macOS a disk image that hdiutil verifies
+  # and attaches, whose bundle codesign verifies, strictly and deeply,
+  # inside it, and runs from it; on Linux a .deb, which dpkg-deb reads
+  # back; on Windows a setup program, which installed.yml's delivery
   # installs (.github/scripts/deliver-installer.ps1), compiled by the
-  # Windows runtime's own NSIS. On Linux a .deb follows the AppImage,
-  # and dpkg-deb reads it back. On Linux the build needs
-  # mksquashfs and dpkg-deb.
+  # Windows runtime's NSIS with bzip2's compression module, and an
+  # MSIX package.
   def test_the_windowed_apps_installer_holds_the_app_and_runs_it
+    no_installer = @platform.os == "linux" && !Fledge::Deb::ARCHITECTURES.key?(@platform.name)
+    skip "a default app's only Linux installer is a .deb, which needs a glibc platform with a Debian architecture" if no_installer
+
+    Dir.mktmpdir { |dir| check_installers(dir, default_windowed_printed, opt_in: false) }
+  end
+
+  # What an opt-in runtime makes differently, where fledge build writes
+  # the installers that the fixture lists: on Linux an
+  # AppImage, that runs, extracting itself where there is no FUSE, and
+  # that --appimage-extract unpacks into an AppDir, which only an opt-in
+  # runtime's AppImage runtime heads; on Windows a setup program that the
+  # opt-in runtime's NSIS compiles with LZMA's compression module. On
+  # Linux the build needs mksquashfs and dpkg-deb.
+  def test_the_windowed_apps_installer_on_the_opt_in_runtime_holds_the_app_and_runs_it
+    skip "macOS's disk image is written the same way on either runtime" if @platform.os == "darwin"
     need_runtime(opt_in: true)
-    Dir.mktmpdir do |dir|
-      printed = build_printed(dir, WINDOWED_APP)
-      installer = printed.fetch(1)
-      report = File.join(dir, "report.json")
-      facts = { "ruby" => "4.1.0", "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
-      case @platform.os
-      when "darwin"
-        assert_equal "Hello Window-arm64-darwin.dmg", File.basename(installer)
-        verified, status = Open3.capture2e("hdiutil", "verify", installer)
-        assert_predicate status, :success?, verified
-        DiskImages.mounted(installer) do |mount|
-          bundle = File.join(mount, "Hello Window.app")
-          signed, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", "--verbose=2", bundle)
-          assert_predicate status, :success?, signed
-          assert_equal "/Applications", File.readlink(File.join(mount, "Applications"))
-          _, err, status = run_app({ "HOME" => dir }, File.join(bundle, "Contents", "MacOS", "Hello Window"), report, "3")
-          assert_equal ["", 3], [err, status.exitstatus]
-        end
-      when "linux"
-        assert_equal "Hello Window-#{@platform}.AppImage", File.basename(installer)
-        _, err, status = run_app({ "HOME" => dir, "APPIMAGE_EXTRACT_AND_RUN" => "1", "TMPDIR" => dir }, installer, report, "3")
-        assert_equal ["", 3], [err, status.exitstatus]
-        extracted, status = Open3.capture2e(installer, "--appimage-extract", chdir: dir)
-        assert_predicate status, :success?, extracted
-        root = File.join(dir, "squashfs-root")
-        assert_equal "Hello Window", File.readlink(File.join(root, "AppRun"))
-        assert_path_exists File.join(root, "com.setdef.fledge.HelloWindow.desktop")
-        assert_equal "com.setdef.fledge.HelloWindow.png", File.readlink(File.join(root, ".DirIcon"))
-        assert_deb(printed.fetch(2)) if Fledge::Deb::ARCHITECTURES.key?(@platform.name)
-      else
-        assert_equal "Hello Window-#{@platform}-setup.exe", File.basename(installer)
-        assert_equal "MZ", File.binread(installer, 2)
-        assert_msix(printed.fetch(2), dir)
-      end
-      assert_equal facts, JSON.parse(File.read(report)).slice(*facts.keys) unless @platform.windows?
+
+    Dir.mktmpdir { |dir| check_installers(dir, build_printed(dir, WINDOWED_APP), opt_in: true) }
+  end
+
+  # The installers +printed+ lists for test/fixtures/windowed_app, the
+  # archive first, then each installer in the order the project lists
+  # them, which on Linux puts an opt-in build's AppImage before its .deb.
+  def check_installers(dir, printed, opt_in:)
+    case @platform.os
+    when "darwin"
+      check_disk_image(dir, printed.fetch(1))
+    when "linux"
+      check_app_image(dir, printed.fetch(1)) if opt_in
+      assert_deb(printed.fetch(opt_in ? 2 : 1)) if Fledge::Deb::ARCHITECTURES.key?(@platform.name)
+    else
+      assert_equal "Hello Window-#{@platform}-setup.exe", File.basename(printed.fetch(1))
+      assert_equal "MZ", File.binread(printed.fetch(1), 2)
+      assert_msix(printed.fetch(2), dir)
     end
+  end
+
+  # What the windowed app's report says of the program that wrote it.
+  def windowed_report_facts
+    { "ruby" => "4.1.0", "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
+  end
+
+  def check_disk_image(dir, installer)
+    assert_equal "Hello Window-arm64-darwin.dmg", File.basename(installer)
+    verified, status = Open3.capture2e("hdiutil", "verify", installer)
+    assert_predicate status, :success?, verified
+    DiskImages.mounted(installer) do |mount|
+      bundle = File.join(mount, "Hello Window.app")
+      signed, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", "--verbose=2", bundle)
+      assert_predicate status, :success?, signed
+      assert_equal "/Applications", File.readlink(File.join(mount, "Applications"))
+      report = File.join(dir, "report.json")
+      _, err, status = run_app({ "HOME" => dir }, File.join(bundle, "Contents", "MacOS", "Hello Window"), report, "3")
+      assert_equal ["", 3], [err, status.exitstatus]
+      assert_equal windowed_report_facts, JSON.parse(File.read(report)).slice(*windowed_report_facts.keys)
+    end
+  end
+
+  def check_app_image(dir, installer)
+    assert_equal "Hello Window-#{@platform}.AppImage", File.basename(installer)
+    report = File.join(dir, "report.json")
+    _, err, status = run_app({ "HOME" => dir, "APPIMAGE_EXTRACT_AND_RUN" => "1", "TMPDIR" => dir }, installer, report, "3")
+    assert_equal ["", 3], [err, status.exitstatus]
+    extracted, status = Open3.capture2e(installer, "--appimage-extract", chdir: dir)
+    assert_predicate status, :success?, extracted
+    root = File.join(dir, "squashfs-root")
+    assert_equal "Hello Window", File.readlink(File.join(root, "AppRun"))
+    assert_path_exists File.join(root, "com.setdef.fledge.HelloWindow.desktop")
+    assert_equal "com.setdef.fledge.HelloWindow.png", File.readlink(File.join(root, ".DirIcon"))
+    assert_equal windowed_report_facts, JSON.parse(File.read(report)).slice(*windowed_report_facts.keys)
   end
 
   # The MSIX package at +path+, which the Windows SDK's MakeAppx packed
@@ -1906,6 +1971,13 @@ class BuiltAppTest < Minitest::Test
   # time.
   def shared_build(key)
     SharedBuilds.current.fetch(key) { |work| build_into(File.join(work, "dist"), yield(work)) }
+  end
+
+  # The paths fledge build printed for test/fixtures/windowed_app's copy
+  # that doesn't opt in (WindowedApps.default), which builds on the
+  # default runtime, shared as #shared_build shares a build.
+  def default_windowed_printed
+    shared_build("windowed_app on the default runtime") { |work| WindowedApps.default(File.join(work, "project")) }
   end
 
   def build_into(out_dir, source)

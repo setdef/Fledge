@@ -6,11 +6,11 @@ These are the working rules for everyone who changes this repository: people, an
 
 ## The Tao of Fledge
 
-Fledge is a runtime in which an app's Ruby behaves exactly as it does under `ruby main.rb` (or `bundle exec`), on every desktop and on every phone, and a CLI tool to package that app. It gives the app no helpers, no bridges, no APIs of its own. Fledge's purpose is to help Ruby compete with Go for easy-to-install CLI tools, with Lua for cross-platform video games, with Dart for phone apps, with C# for desktop development, and with every other language for distribution once thought impractical for Ruby software. When an app's pure Ruby cannot do something on some platform, the only fix is to make Fledge's Ruby a truer Ruby there; never to add something of Fledge's for the app to call.
+Software written in Ruby is for everybody. A program made with Fledge has everything it needs, and opening it is all a user must do. That's true on their computer _and_ on their phone, where Ruby itself was once thought impractical. It's the same Ruby there that Rubyists run every day, and it's enough to make an app that belongs on everybody's favorite device. Whoever knows Ruby can make something for anyone.
 
 ## What the project is
 
-Fledge copies a Ruby program, its files, and the gems it needs with a relocatable MRI runtime for the platform it runs on, with a small native launcher that starts the program as `bundle exec` would. Fledge packages the result as a desktop app, or an app project for phones.
+Fledge copies a Ruby program, its files, and the gems it needs with a relocatable MRI for the platform it runs on, with a small launcher that starts the program as `bundle exec` would. Fledge packages the result as a desktop app, or an app project for phones.
 
 ## Committing to the trunk
 

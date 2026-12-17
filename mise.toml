@@ -117,9 +117,11 @@ windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 # pym, the command of setdef/PokaYokeMutation, finds each change to a file
 # of lib/ that no unit test runs or that every unit test passes
 # (rake misses, tasks/pym.rb). Its release is a platform gem, which no
-# RubyGems server holds and no Gemfile lists, by the SHA-256 that the
-# release's SHA256SUMS records for each gem. mise leaves the gem at the
-# path FLEDGE_PYM names (below), and the task unpacks and runs it from
+# RubyGems server holds and no Gemfile lists, by the SHA-256 that GitHub
+# records for each gem. This is the release .config/ci-pins.yml pins, by
+# the same URLs and SHA-256s, which test/contributor_tools_test.rb keeps
+# equal to that pin, and the pin watch moves both. mise leaves the gem at
+# the path FLEDGE_PYM names (below), and the task unpacks and runs it from
 # there. It runs at check time only, and no runtime or app carries it.
 [tools."http:pym"]
 version = "0.1.6"

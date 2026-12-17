@@ -18,3 +18,26 @@ mise:
     x86_64-linux-musl:
       url: https://github.com/jdx/mise/releases/download/v2026.10.11/mise-v2026.10.11-linux-x64-musl
       sha256: 2b010104bfedca93b0dd69a8276a4f364bd9236a41d1faceae367d39b5e53f8a
+
+# pym, the command of setdef/PokaYokeMutation, which rake misses runs
+# (tasks/pym.rb): its platform gem for each platform mise.toml installs it
+# on, where mise.toml pins the same files, by the SHA-256 GitHub records
+# for each asset.
+pym:
+  version: 0.1.6
+  hosts:
+    x86_64-linux:
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-x86_64-linux.gem
+      sha256: f617e72d39052b5b361a6d804ceececdf46c4bd583be73c7cb31a6ddd7e7eea9
+    aarch64-linux:
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-aarch64-linux.gem
+      sha256: bbd2504a138702e1237dbcc3a4ba12a2aa72c31158f49005bcac3d1d99d15b31
+    arm64-darwin:
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-arm64-darwin.gem
+      sha256: 77f35ae3195ec78973f9221200d240515d48ae1ede5b01d779aef6938e24209d
+    x64-mingw-ucrt:
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-x64-mingw-ucrt.gem
+      sha256: 5874e0e20b7665794e9f16e3fa6b8b4b4d66a2231ce50be3797864c7c2fc9dd5
+    aarch64-mingw-ucrt:
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-aarch64-mingw-ucrt.gem
+      sha256: 65ad138b929a71e4947cbed8b9da7b6ec3079d9b7dd5d6d7eabe8ba3cd358c47

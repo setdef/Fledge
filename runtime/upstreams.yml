@@ -506,6 +506,16 @@ watched:
     github: google/bundletool
     tag: '\A(?<version>\d+\.\d+\.\d+)\z'
     ships: false
+  # pym, which rake misses runs over lib/ and the unit tests, and which
+  # nothing that ships holds. mise.toml installs the files the pin holds.
+  pym:
+    pins: [pym]
+    github: setdef/PokaYokeMutation
+    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
+    ships: false
+    named: [tasks/misses.rb, test/pym_test.rb]
+    also:
+      mise.toml: ['\[tools\."http:pym"\]\nversion = "(?<version>[^"]+)"']
 
 # Components that are not watched on their own, each with the reason.
 unwatched:

@@ -1199,13 +1199,19 @@ class PinMoveTest < Minitest::Test
   end
 
   # Where a line may name a pin's version beside the input's name: the
-  # pins and the license map, which the move rewrites; the record of what
-  # changed; and the SHA-256s of what Gradle fetched, which name the
-  # versions it resolved, and which a move of the Android Gradle plugin or
-  # of Gradle regenerates (tasks/gradle_dependencies.rb).
-  RECORDS = %w[
+  # files of pins (Pins::FILES) and the license map, which the move
+  # rewrites; the record of what changed; and the SHA-256s of what Gradle
+  # fetched, which name the versions it resolved, and which a move of the
+  # Android Gradle plugin or of Gradle regenerates
+  # (tasks/gradle_dependencies.rb). The design document of the project's
+  # tools names the release of pym each of its measurements was made with,
+  # which a move leaves true; runtime/upstreams.yml's named can't list it,
+  # since integration tests read that file, and the check before a push
+  # leaves them unrun for a change to the design documents alone
+  # (FastCheck::UNREAD).
+  RECORDS = Pins::FILES + %w[
     CHANGELOG.md
-    runtime/sources.yml
+    docs/contributors/design/project-tools.md
     runtime/licenses.yml
     docs/reference/licensing.md
     runtime/mobile/android/gradle/verification-metadata.xml

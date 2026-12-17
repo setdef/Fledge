@@ -61,6 +61,27 @@ class ContributorToolsTest < Minitest::Test
     assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
   end
 
+  def ci_pins = YAML.safe_load_file(File.join(ROOT, ".config", "ci-pins.yml"))
+
+  # The pin watch moves pym's pin in .config/ci-pins.yml, and mise.toml
+  # installs the same release, by the same URL and SHA-256 for each gem.
+  def test_mise_installs_the_pym_ci_pins_pins
+    pin = ci_pins.fetch("pym")
+
+    assert_includes mise_toml, %([tools."http:pym"]\nversion = "#{pin.fetch('version')}"\n)
+    assert_equal PYM_PLATFORMS.values.sort, pin.fetch("hosts").keys.sort
+    PYM_PLATFORMS.each do |platform, host|
+      assert_includes mise_toml,
+        %(platforms.#{platform} = { url = "#{pin.dig('hosts', host, 'url')}", checksum = "sha256:#{pin.dig('hosts', host, 'sha256')}" }\n)
+    end
+  end
+
+  def test_the_pin_watch_moves_mise_tomls_pym_with_ci_pins
+    patterns = YAML.safe_load_file(File.join(ROOT, "runtime", "upstreams.yml")).dig("watched", "pym", "also", "mise.toml")
+
+    assert_equal [ci_pins.dig("pym", "version")], patterns.map { |pattern| mise_toml[Regexp.new(pattern), :version] }
+  end
+
   # pym's release is a gem for each system it has a build for, and the
   # URL of each names the release's version and that gem's platform, which
   # no Intel Mac has. FLEDGE_PYM names the file mise leaves

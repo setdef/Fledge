@@ -165,6 +165,15 @@ class IntegrationPassesTest < Minitest::Test
     assert_equal TESTS, running(environment: "elsewhere")
   end
 
+  # A FLEDGE_REQUIRE_* variable turns a skip into a failure, so a pass
+  # with skips holds only while every FLEDGE_ variable is as it was.
+  def test_a_variable_of_fledges_changes_the_environment
+    path = { "PATH" => "/bin" }
+
+    refute_equal IntegrationPasses.environment(nil, path), IntegrationPasses.environment(nil, path.merge("FLEDGE_REQUIRE_ANDROID" => "1"))
+    assert_equal IntegrationPasses.environment(nil, path), IntegrationPasses.environment(nil, path.merge("TERM_SESSION_ID" => "2"))
+  end
+
   def test_a_file_edited_during_the_run_records_nothing
     use
     record = passes

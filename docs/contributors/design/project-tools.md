@@ -83,7 +83,7 @@ The check runs an integration test file again only when an input of it changed s
 - each Ruby file of the repository that its processes loaded, with a digest of the file's outline, which is every token outside its methods and the name of each method, and of each method they ran (`SourceDigest`), so an edit inside a method runs only the files that ran it, a method added, removed, or renamed runs every file that loaded its file, and a comment runs none;
 - each Ruby file they read as text, by git's object ID, as Fledge reads `native_build/msys2.rb` and `exe/fledge`;
 - one digest of every other file the check reads, its rest;
-- a digest of the runtimes it took, the Ruby, and PATH.
+- a digest of the runtimes it took, the Ruby, PATH, and each variable whose name starts with `FLEDGE_`, so that a pass with skips stands only while no `FLEDGE_REQUIRE_*` variable has changed.
 
 A Ruby file that some record shows loaded is code, and the check leaves it out of the rest of each test that didn't load it, so an edit inside one test file's tests runs that file alone, and a test added to it runs every file that ran in the same process. Every other file, such as a fixture, a template, or a script only a shell runs, is in every test's rest, so an edit to it runs every file, as an edit to any file did before. The rest of a test that lists a folder that can hold code keeps all of it, since a file gone from there changes what the test finds. A new file is in every rest.
 

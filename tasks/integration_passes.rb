@@ -17,7 +17,8 @@ require_relative "source_digest"
 #   they read as text;
 # - one digest of every other file the check reads, the rest;
 # - the digest of what the run had besides the repository's files: the
-#   runtimes, the Ruby, and PATH (IntegrationPasses.environment).
+#   runtimes, the Ruby, PATH, and the FLEDGE_ variables
+#   (IntegrationPasses.environment).
 #
 # A Ruby file that some record shows a test loading is code, which a test
 # uses only by loading it, so a test that didn't load it leaves it out of
@@ -31,10 +32,14 @@ class IntegrationPasses
 
   # The digest of what a run has besides the repository's files: each
   # runtime archive in the folder +runtimes+ by name, size, and time, the
-  # Ruby that runs the check, and PATH, which finds every other tool.
-  def self.environment(runtimes)
+  # Ruby that runs the check, and, of the variables +env+, PATH, which
+  # finds every other tool, and each whose name starts with FLEDGE_, such
+  # as the FLEDGE_REQUIRE_* variables, which make a test that would skip
+  # fail.
+  def self.environment(runtimes, env = ENV)
     archives = runtimes ? Dir.children(runtimes).sort.map { |name| [name, File.size(File.join(runtimes, name)), File.mtime(File.join(runtimes, name)).to_f] } : []
-    Digest::SHA256.hexdigest(JSON.generate([archives, RbConfig.ruby, RUBY_DESCRIPTION, ENV.fetch("PATH", "")]))
+    variables = env.to_h.select { |name, _| name.start_with?("FLEDGE_") }.sort
+    Digest::SHA256.hexdigest(JSON.generate([archives, RbConfig.ruby, RUBY_DESCRIPTION, env.fetch("PATH", ""), variables]))
   end
 
   # The records of the repository at +root+, for a run with the digest

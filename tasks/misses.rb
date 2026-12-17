@@ -161,6 +161,45 @@ module Misses
     end
   end
 
+  # The unit test files that a verification of a file of lib/ runs, under
+  # +root+: those that can reject its changes, which take far less time
+  # than every unit test. Only a test that runs a change's code can reject
+  # it, and the entry of the file in +base+, the record at the base, lists
+  # the test files whose tests do; to them come those of each file of lib/
+  # the change touches (+changed+), whose code can now lead a test into
+  # this file's, and the unit test files the change touches. A static
+  # change runs as its file loads, so any test can reject it; the check
+  # verifies again with every unit test a file these show worse
+  # (Check#judge_each). A change to anything else that a test reads, such
+  # as a test helper or a fixture, can change what any test runs, and then
+  # each verification runs every unit test (Pym::TEST_FILES), as it does
+  # for a file that none of these test files is left for.
+  class Controls
+    # The paths whose change leaves what the other tests run to the
+    # entries and to the changed test files: lib/'s Ruby, the test files,
+    # and the record.
+    FOLLOWED = %r{\A(?:lib/.*\.rb|test/.*_test\.rb|#{Regexp.escape(PATH)})\z}
+
+    def initialize(changed:, base:, root:)
+      @changed = changed
+      @base = base
+      @root = root
+    end
+
+    # The test files for the file at +path+, sorted, or Pym::TEST_FILES.
+    def of(path)
+      return Pym::TEST_FILES unless followed?
+
+      found = [path, *@changed.grep(%r{\Alib/.*\.rb\z})].flat_map { |each| @base[each].tests } | unit_tests
+      found = found.select { |test| File.file?(File.join(@root, test)) }.sort
+      found.empty? ? Pym::TEST_FILES : found
+    end
+
+    private def followed? = @changed.grep(MEASURED).all? { |path| path.match?(FOLLOWED) }
+
+    private def unit_tests = @changed.grep(%r{\Atest/.*_test\.rb\z}).grep_v(%r{\Atest/(?:integration|fixtures)/})
+  end
+
   # The verdict on +measured+ (entries by path, of the files verified in
   # full) against +base+, the record at the commit compared with, and
   # +head+, the record the change leaves, for which +gone+ lists the files
@@ -316,24 +355,27 @@ module Misses
       end
     end
 
-    # The Judgment of +files+, verified in full, with +gone+ the files of the
-    # record no longer in lib/.
+    # The Judgment of +files+, verified in full in one run of every unit
+    # test, with +gone+ the files of the record no longer in lib/.
     def judge(files, gone: selection.gone)
-      measured, misses = measure(files)
+      measured, misses = measure(files, Pym::TEST_FILES)
       Judgment.new(measured:, base:, head:, misses:, gone:)
     end
 
-    # The Judgment of +files+, each verified in full in its turn while
-    # +budget+ (a Budget) has time for it, and the files it had no time
-    # for: a file whose guessed time is past what is left, and one whose
+    # The Judgment of +files+, each verified in full in its turn with the
+    # test files Controls leaves it, and again with every unit test when
+    # those show it worse, since another test could have rejected one of
+    # its static changes; and the files it had no time for. With +budget+ (a Budget), it verifies a
+    # file only while the budget has time for it, and has no time for a
+    # file whose guessed time is past what is left, or one whose
     # verification ran past the budget and was stopped.
-    def judge_within(files, budget)
+    def judge_each(files, budget: nil)
       measured = {}
       misses = {}
       skipped = files.select do |file|
-        next true unless budget.fits?(file, @root)
+        next true if budget && !budget.fits?(file, @root)
 
-        entries, found = measure([file], deadline: budget.deadline, clock: budget.clock)
+        entries, found = settle(file, **(budget ? { deadline: budget.deadline, clock: budget.clock } : {}))
         measured.merge!(entries)
         misses.merge!(found)
         false
@@ -354,10 +396,20 @@ module Misses
       true
     end
 
-    private def measure(files, deadline: nil, clock: nil)
+    private def controls = @controls ||= Controls.new(changed: @check.changed, base:, root: @root)
+
+    private def settle(file, **deadline)
+      tests = controls.of(file)
+      entries, found = measure([file], tests, **deadline)
+      return [entries, found] if tests == Pym::TEST_FILES || entries.fetch(file).misses.size <= base[file].misses.size
+
+      measure([file], Pym::TEST_FILES, **deadline)
+    end
+
+    private def measure(files, tests, deadline: nil, clock: nil)
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full")).run(**{ deadline:, clock: }.compact)
+      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:).run(**{ deadline:, clock: }.compact)
       json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
       [Measurement.new(log:, files:, json:).entries, log.misses.group_by(&:path)]
     end
@@ -411,7 +463,7 @@ if $PROGRAM_NAME == __FILE__
     elsif check.measured?
       selected = check.selection.prioritized
       puts "Verifying in full, while the step has time, #{selected.size} file(s) of lib/: #{selected.join(' ')}"
-      judgment, skipped = check.judge_within(selected, budget)
+      judgment, skipped = check.judge_each(selected, budget:)
       unverified = skipped.map { |file| "#{file} wasn't verified on this push, for want of the step's time; misses.yml verifies it each day" }
       unverified.each { |line| puts "#{ENV['GITHUB_ACTIONS'] ? '::notice::' : ''}#{line}" }
       File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), unverified.map { |line| "- #{line}\n" }.join, mode: "a") if ENV["GITHUB_STEP_SUMMARY"] && !unverified.empty?

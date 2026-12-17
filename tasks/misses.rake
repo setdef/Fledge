@@ -16,7 +16,7 @@ task :misses, [:base] do |_task, arguments|
   begin
     files = check.selection.files
     puts "Verifying #{files.size} file(s) of lib/ in full#{files.empty? ? '' : ": #{files.join(' ')}"}"
-    judgment = check.judge(files)
+    judgment, = check.judge_each(files)
   rescue FastCheck::Error, Pym::Error => e
     abort "❌ #{e.message}"
   end

@@ -151,6 +151,42 @@ class MissesTest < Minitest::Test
     assert_equal %w[lib/gone.rb], selection(base:).gone
   end
 
+  # A Controls in a folder that holds +tests+, for a change to +changed+.
+  def controls(dir, changed:, base: record({}), tests: [])
+    tests.each { |test| FileUtils.mkdir_p(File.dirname(File.join(dir, test))) && File.write(File.join(dir, test), "") }
+    Misses::Controls.new(changed:, base:, root: dir)
+  end
+
+  # A test file the entry lists runs the file's code; one a changed file
+  # of lib/ lists can be led into it; a changed unit test file can start
+  # running it. A test file gone, and the other tiers', run nothing.
+  def test_a_file_is_verified_with_the_test_files_that_can_run_its_code
+    Dir.mktmpdir do |dir|
+      base = record("lib/a.rb" => entry(tests: %w[test/a_test.rb test/gone_test.rb]), "lib/b.rb" => entry(tests: %w[test/b_test.rb]), "lib/c.rb" => entry(tests: %w[test/c_test.rb]))
+      changed = %w[lib/b.rb test/new_test.rb test/integration/x_test.rb test/fixtures/app/test/y_test.rb test/misses.yml README.md]
+      tests = %w[test/a_test.rb test/b_test.rb test/c_test.rb test/new_test.rb test/integration/x_test.rb test/fixtures/app/test/y_test.rb]
+
+      assert_equal %w[test/a_test.rb test/b_test.rb test/new_test.rb], controls(dir, changed:, base:, tests:).of("lib/a.rb")
+    end
+  end
+
+  # A helper, a fixture, or the bundle can change what any test does.
+  def test_a_change_to_what_every_test_reads_verifies_with_every_unit_test
+    Dir.mktmpdir do |dir|
+      base = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]))
+
+      %w[test/test_helper.rb test/fixtures/app/Gemfile Gemfile.lock lib/fledge/templates/x.erb].each do |path|
+        assert_equal Pym::TEST_FILES, controls(dir, changed: ["lib/a.rb", path], base:, tests: %w[test/a_test.rb]).of("lib/a.rb"), path
+      end
+    end
+  end
+
+  def test_a_file_no_test_file_can_be_told_for_verifies_with_every_unit_test
+    Dir.mktmpdir do |dir|
+      assert_equal Pym::TEST_FILES, controls(dir, changed: %w[lib/new.rb]).of("lib/new.rb")
+    end
+  end
+
   def judgment(measured, base:, head: base, misses: {}, gone: []) = Misses::Judgment.new(measured:, base:, head:, misses:, gone:)
 
   # The message names the file, and the line of each miss the record
@@ -234,16 +270,25 @@ class MissesTest < Minitest::Test
   end
 
   # A pym that prints +green+ for a run that stops after the green rabbit
-  # test, and otherwise prints +full+ and writes +json+ where pym writes
-  # its JSON log, in the folder it runs in.
-  FakePym = Struct.new(:green, :full, :json) do
+  # test, and otherwise prints +full+, or +narrow+ for a run of fewer than
+  # every unit test, and writes +json+ where pym writes its JSON log, in
+  # the folder it runs in. It keeps the test files each full run was given.
+  FakePym = Struct.new(:green, :full, :json, :narrow) do
     def command(*arguments)
-      text = arguments.include?("--green-rabbit-test-only") ? green : full
+      text = arguments.include?("--green-rabbit-test-only") ? green : full_run(arguments)
       script = "require 'fileutils'; FileUtils.mkdir_p('reports/mutation'); File.write('reports/mutation/mutation.json', #{json.inspect}); print #{text.inspect}"
       [RbConfig.ruby, "-e", script]
     end
 
     def environment = {}
+
+    def runs = @runs ||= []
+
+    private def full_run(arguments)
+      tests = arguments.each_cons(2).select { |flag, _| flag == "--minitest.test-files" }.map(&:last)
+      runs << tests
+      (tests == Pym::TEST_FILES || narrow.nil?) ? full : narrow
+    end
   end
 
   def git(dir, *)
@@ -269,13 +314,57 @@ class MissesTest < Minitest::Test
       json = JSON.generate("files" => { "lib/a.rb" => { "mutants" => [{ "coveredBy" => ["ATest#test_a"] }] } }, "testFiles" => { "test/a_test.rb" => { "tests" => [{ "id" => "ATest#test_a" }] } })
 
       check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: FakePym.new(green, "", json))
-      judgment = check.judge(check.selection.files)
+      judgment, = check.judge_each(check.selection.files)
 
       assert_equal %w[lib/a.rb], check.selection.files
       assert_empty judgment.regressions
       assert check.write(judgment)
       assert_equal entry(tests: %w[test/a_test.rb]), Misses::Record.parse(File.read(File.join(dir, Misses::PATH)))["lib/a.rb"]
       refute check.write(judgment)
+    end
+  end
+
+  # A repository whose record lists lib/a.rb with no misses, run by
+  # test/a_test.rb, and whose working tree changes lib/a.rb.
+  def changed_repository(dir)
+    git(dir, "init", "-q")
+    FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "test")])
+    File.write(File.join(dir, "lib", "a.rb"), "x\n")
+    File.write(File.join(dir, "test", "a_test.rb"), "")
+    File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => entry(tests: %w[test/a_test.rb])).dump)
+    git(dir, "add", "-A")
+    git(dir, "commit", "-q", "-m", "base")
+    File.write(File.join(dir, "lib", "a.rb"), "y\n")
+  end
+
+  JSON_A = JSON.generate("files" => { "lib/a.rb" => { "mutants" => [{ "coveredBy" => ["ATest#test_a"] }] } }, "testFiles" => { "test/a_test.rb" => { "tests" => [{ "id" => "ATest#test_a" }] } })
+
+  # A file no worse with the test files that run its code is no worse
+  # with every test, which can only reject more.
+  def test_a_file_no_worse_with_its_controls_is_verified_once
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      pym = FakePym.new("", "", JSON_A, "")
+
+      judgment, = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym).judge_each(%w[lib/a.rb])
+
+      assert_equal [%w[test/a_test.rb]], pym.runs
+      assert_empty judgment.failures
+    end
+  end
+
+  # A test file the record doesn't list for a file can still reject a
+  # change in code that runs as the file loads, so a file worse with its
+  # controls is verified again with every unit test, which decides.
+  def test_a_file_worse_with_its_controls_is_verified_again_with_every_unit_test
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      pym = FakePym.new("", "", JSON_A, "[FalselyAccepted] StringLiteral\nlib/a.rb:1:1\n-   \"hi\"\n+   \"\"\n\n")
+
+      judgment, = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym).judge_each(%w[lib/a.rb])
+
+      assert_equal [%w[test/a_test.rb], Pym::TEST_FILES], pym.runs
+      assert_empty judgment.failures
     end
   end
 
@@ -292,7 +381,7 @@ class MissesTest < Minitest::Test
       git(dir, "commit", "-q", "-m", "base")
       check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: FakePym.new("", "", JSON.generate("files" => {})))
 
-      judgment, skipped = check.judge_within(%w[lib/long.rb lib/short.rb], Misses::Budget.new(seconds: 100, clock: -> { 0 }))
+      judgment, skipped = check.judge_each(%w[lib/long.rb lib/short.rb], budget: Misses::Budget.new(seconds: 100, clock: -> { 0 }))
 
       assert_equal %w[lib/long.rb], skipped
       assert_equal({ "lib/short.rb" => entry }, judgment.kept)

@@ -368,6 +368,60 @@ class MissesTest < Minitest::Test
     end
   end
 
+  # A pym whose green rabbit test waits for +marker+, for at most ten
+  # seconds, and then prints +green+.
+  WaitingPym = Struct.new(:marker, :green) do
+    def command(*) = [RbConfig.ruby, "-e", "20.times { break if File.exist?(#{marker.inspect}); sleep 0.5 }; print #{green.inspect}"]
+    def environment = {}
+  end
+
+  # The files the change touches go first, and verifying them needn't
+  # wait for the green rabbit test over all of lib/, which runs beside
+  # them; the files whose unrun code moved come once it has ended.
+  def test_the_touched_files_come_while_the_green_rabbit_test_runs
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      File.write(File.join(dir, "lib", "b.rb"), "z\n")
+      git(dir, "add", "lib/b.rb")
+      git(dir, "commit", "-q", "-m", "b")
+      marker = File.join(dir, "verifying")
+      green = "[NoControls] BlockStatement\nlib/b.rb:1:1\n-   z\n+   nil\n\n"
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: WaitingPym.new(marker, green))
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      chosen = check.chosen.map do |file|
+        File.write(marker, "")
+        [file, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started]
+      end
+
+      assert_equal %w[lib/a.rb lib/b.rb], chosen.map(&:first)
+      assert_operator chosen.first.last, :<, 5
+    end
+  end
+
+  # A check that stops, as when a verification fails, leaves no green
+  # rabbit test running.
+  def test_a_check_that_stops_ends_the_green_rabbit_test
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      pid = File.join(dir, "pid")
+      pym = Struct.new(:pid) do
+        def command(*) = [RbConfig.ruby, "-e", "File.write(#{pid.inspect}, Process.pid.to_s); sleep 60"]
+        def environment = {}
+      end
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym.new(pid))
+
+      assert_raises(Interrupt) do
+        check.chosen.each do
+          sleep 0.05 until File.size?(pid)
+          raise Interrupt
+        end
+      end
+
+      assert_raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(pid))) }
+    end
+  end
+
   # A file whose guessed time is past what is left is skipped, and a
   # shorter one after it still verified; the step never fails for time.
   def test_a_check_short_of_time_skips_what_doesnt_fit_and_verifies_the_rest

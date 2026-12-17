@@ -150,9 +150,12 @@ module Misses
     # those that only a changed test file reaches; each tier sorted.
     def prioritized
       tests = @changed.select { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
-      tiers = [@changed.grep(LIB), @head.changed_since(@base), escaped, @base.reached_by(tests)]
-      tiers.flat_map(&:sort).uniq & @present
+      (touched + [escaped, @base.reached_by(tests)].flat_map(&:sort)).uniq & @present
     end
+
+    # The first of those, which the green rabbit test has no part in: the
+    # files the change touches, then those whose entry it changes.
+    def touched = [@changed.grep(LIB), @head.changed_since(@base)].flat_map(&:sort).uniq & @present
 
     # The files of lib/ the record lists that are no longer there.
     def gone = (@base.entries.keys | @head.entries.keys) - @present
@@ -368,6 +371,22 @@ module Misses
       end
     end
 
+    # The files to verify in full, the surest first (Selection#prioritized),
+    # each as soon as it is known: those the green rabbit test has no part
+    # in (Selection#touched), while it runs over all of lib/ beside their
+    # verifications, and the rest once it has ended.
+    def chosen
+      touched = Selection.new(changed: @check.changed, base:, head:, present:).touched
+      Enumerator.new do |files|
+        green = Thread.new { selection }
+        green.report_on_exception = false
+        touched.each { |file| files << file }
+        (green.value.prioritized - touched).each { |file| files << file }
+      ensure
+        green&.kill&.join
+      end
+    end
+
     # The Judgment of +files+, verified in full in one run of every unit
     # test, with +gone+ the files of the record no longer in lib/.
     def judge(files, gone: selection.gone)
@@ -384,15 +403,15 @@ module Misses
     def judge_each(files, budget: Budget::UNLIMITED)
       measured = {}
       misses = {}
-      skipped = files.select do |file|
-        next true unless budget.fits?(file, @root)
+      skipped = []
+      files.each do |file|
+        next skipped << file unless budget.fits?(file, @root)
 
         entries, found = settle(file, budget.limits)
         measured.merge!(entries)
         misses.merge!(found)
-        false
       rescue Pym::Late
-        true
+        skipped << file
       end
       [Judgment.new(measured:, base:, head:, misses:, gone: selection.gone), skipped]
     end
@@ -473,8 +492,7 @@ if $PROGRAM_NAME == __FILE__
     failures = if command == "verify"
       check.judge(files, gone: []).failures
     elsif check.measured?
-      selected = check.selection.prioritized
-      puts "Verifying in full, while the step has time, #{selected.size} file(s) of lib/: #{selected.join(' ')}"
+      selected = check.chosen.lazy.map { |file| file.tap { puts "Verifying #{file} in full, if the step has time for it" } }
       judgment, skipped = check.judge_each(selected, budget:)
       unverified = skipped.map { |file| "#{file} wasn't verified on this push, for want of the step's time; misses.yml verifies it each day" }
       unverified.each { |line| puts "#{ENV['GITHUB_ACTIONS'] ? '::notice::' : ''}#{line}" }

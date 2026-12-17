@@ -112,12 +112,18 @@ module Pym
     # Runs pym, with standard error on this process's, and answers the
     # Log it wrote. Raises Error when pym can't finish, and Late when
     # +deadline+ (a time on +clock+) passes first, once pym and everything
-    # it started have ended.
+    # it started have ended. pym runs in a process group of its own, where
+    # Ctrl-C at a terminal can't reach it, so an exception raised while it
+    # runs, such as Interrupt, ends it before it goes on.
     def run(deadline: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       FileUtils.mkdir_p(File.dirname(@log))
       status = Bundler.with_original_env do
         pid = ProcessTree.spawn(@tool.environment, *@tool.command(*arguments), chdir: @root, out: @log)
-        wait(pid, deadline, clock)
+        begin
+          wait(pid, deadline, clock)
+        ensure
+          ProcessTree.stop([pid], grace: GRACE)
+        end
       end
       raise Error, "pym couldn't finish the verification of #{@files.size} file(s) (exit status #{status.exitstatus.inspect}); its messages are above" unless FINISHED.include?(status.exitstatus)
 

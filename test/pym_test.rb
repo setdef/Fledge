@@ -144,6 +144,25 @@ class PymTest < Minitest::Test
     end
   end
 
+  # pym is in a process group of its own, which Ctrl-C at a terminal
+  # never reaches, so the run that waits on it ends it when interrupted.
+  def test_an_interrupted_verification_ends_pym
+    Dir.mktmpdir do |dir|
+      marker = File.join(dir, "pid")
+      sleeper = Struct.new(:marker) do
+        def command(*) = [RbConfig.ruby, "-e", "File.write(#{marker.inspect}, Process.pid.to_s); sleep 60"]
+        def environment = {}
+      end
+      waiting = Thread.new { Pym::Verification.new(tool: sleeper.new(marker), root: dir, files: %w[lib/a.rb], log: File.join(dir, "full.txt")).run }
+      sleep 0.05 until File.size?(marker)
+
+      waiting.raise(Interrupt)
+      assert_raises(Interrupt) { waiting.join }
+
+      assert_raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(marker))) }
+    end
+  end
+
   def test_a_verification_pym_cant_finish_fails
     Dir.mktmpdir do |dir|
       error = assert_raises(Pym::Error) do

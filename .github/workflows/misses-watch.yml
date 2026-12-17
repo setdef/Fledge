@@ -1,0 +1,56 @@
+# Starts the daily check of what lib/'s tests miss (misses.yml) when
+# GitHub hasn't started it on its schedule (issue 500). GitHub didn't
+# start that workflow on its schedule through 2026-12-17, and in December 2026
+# started other scheduled workflows of this repository late or not at all
+# (issue 490). So this workflow runs each time a run of CI on trunk ends,
+# as well as on a schedule, and
+# .github/scripts/misses-watch.sh starts a run of misses.yml with
+# workflow_dispatch, which the workflow's token may do, when none has
+# started since the time misses.yml's schedule is set for, and 3 hours
+# have passed. The job reads one answer from GitHub's API and runs nothing
+# from the checkout but that script, so a run takes seconds.
+
+name: Misses watch
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [trunk]
+  schedule:
+    # Each hour, for the days when nobody pushes to trunk, at a minute
+    # when few other schedules start.
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: misses-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Start the daily check of what lib's tests miss when none started
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # trunk's misses.yml and the script.
+      contents: read
+      # misses.yml's runs, and starting one.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/misses-watch.sh
+            .github/workflows/misses.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Start misses.yml when no run started since its scheduled time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/misses-watch.sh

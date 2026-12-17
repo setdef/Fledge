@@ -124,13 +124,13 @@ windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 # the path FLEDGE_PYM names (below), and the task unpacks and runs it from
 # there. It runs at check time only, and no runtime or app carries it.
 [tools."http:pym"]
-version = "0.2.1"
+version = "0.2.2"
 os = ["linux", "macos/arm64", "windows"]
-platforms.linux-x64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-x86_64-linux.gem", checksum = "sha256:8e344cce4ee772f5cfd99e845d2b806d68a5347c16380b98ab56010445fd8b30" }
-platforms.linux-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-aarch64-linux.gem", checksum = "sha256:5eab79981dd3c49e55b88e7c84b546b9667f6c424f35a370c3e31f34e98e49ea" }
-platforms.macos-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-arm64-darwin.gem", checksum = "sha256:007bc736585fd0150677e8bcaae36853b140785216bd1eb0db159c71adb5616a" }
-platforms.windows-x64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-x64-mingw-ucrt.gem", checksum = "sha256:6d30f09b4e1b0ada10c484fabe27873f809c1b65fafc3a3a88bb6cbd6c41cf0a" }
-platforms.windows-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-aarch64-mingw-ucrt.gem", checksum = "sha256:2ea7dc8546f35ee95419f2c5662863f217049e4a575dcf99658b8216d4914dd0" }
+platforms.linux-x64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.2/pym-0.2.2-x86_64-linux.gem", checksum = "sha256:4839dd53b023f26a517352553fca11f5a5e1867de9c2821404751d0ffd66e16d" }
+platforms.linux-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.2/pym-0.2.2-aarch64-linux.gem", checksum = "sha256:24957b87ddb25039ac55118c9e5cc1597d65021938325bc20fc0d42e9acfbe04" }
+platforms.macos-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.2/pym-0.2.2-arm64-darwin.gem", checksum = "sha256:c4b125e2b15d9f09eb3ca981f21d9b628a7b078fe502f9874645a4c26f4e3e88" }
+platforms.windows-x64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.2/pym-0.2.2-x64-mingw-ucrt.gem", checksum = "sha256:ba88ebc0780653b7a6a38c1ad9868a0b4966f4350e4ea4e7a260b9f9ff5efdd8" }
+platforms.windows-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.2/pym-0.2.2-aarch64-mingw-ucrt.gem", checksum = "sha256:a4dfbe933dd7ea7c5ab3619ee265720a09b07746785ea56399442ef96b4273f0" }
 
 # crane, go-containerregistry's, unpacks the image a glibc Linux runtime
 # is built in, by the digest runtime/sources.yml pins (manylinux), on a

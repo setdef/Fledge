@@ -91,6 +91,12 @@ class PymTest < Minitest::Test
     refute_includes arguments, "--green-rabbit-test-only"
   end
 
+  def test_a_verification_given_test_files_runs_those_alone
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", tests: %w[test/a_test.rb]).arguments
+
+    assert_equal %w[test/a_test.rb], arguments.each_cons(2).select { |flag, _| flag == "--minitest.test-files" }.map(&:last)
+  end
+
   # pym writes no JSON log of a verification that ends after the green
   # rabbit test, and lists the changes no test runs in the clear-text one.
   def test_a_green_verification_stops_after_the_green_rabbit_test_with_the_clear_text_log_alone

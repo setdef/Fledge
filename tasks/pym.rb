@@ -72,21 +72,23 @@ module Pym
   end
 
   # One run of pym verify over +files+ (paths of lib/ relative to +root+),
-  # whose clear-text log goes to +log+. With +green+, pym stops after it
-  # has run the tests once on the unchanged code, and finds only the
-  # changes that no test runs; without it, it runs each other change
-  # through the tests that run its code, which takes far longer.
+  # with the test files +tests+ (file patterns), whose clear-text log goes
+  # to +log+. With +green+, pym stops after it has run the tests once on
+  # the unchanged code, and finds only the changes that no test runs;
+  # without it, it runs each other change through the tests that run its
+  # code, which takes far longer.
   class Verification
     # What pym's exit statuses mean for a run that has written its log:
     # 0 and 1 both finished it, since no andon rate is set.
     FINISHED = [0, 1].freeze
 
-    def initialize(tool:, root:, files:, log:, green: false)
+    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES)
       @tool = tool
       @root = root
       @files = files
       @log = log
       @green = green
+      @tests = tests
     end
 
     # The words after pym that ask for this verification.
@@ -97,7 +99,7 @@ module Pym
         "--reporters",
         @green ? "clear-text" : "clear-text,json",
         *(@green ? ["--green-rabbit-test-only"] : []),
-        *TEST_FILES.flat_map { |pattern| ["--minitest.test-files", pattern] },
+        *@tests.flat_map { |pattern| ["--minitest.test-files", pattern] },
         "--scope",
         *@files,
       ]

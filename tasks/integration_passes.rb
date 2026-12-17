@@ -1,0 +1,209 @@
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "json"
+require "open3"
+require_relative "source_digest"
+
+# The integration test files that passed on this computer, each with what
+# its run used, so that the check before a push (tasks/check.rake) runs
+# only the files whose inputs changed since they passed, as a build tool
+# reruns a step only when its inputs change. A file's record holds:
+#
+# - for each Ruby file of the repository that the test's processes loaded
+#   (tasks/used_code.rb), the digest of its outline and of each method the
+#   test ran (tasks/source_digest.rb), and git's object ID of each one
+#   they read as text;
+# - one digest of every other file the check reads, the rest;
+# - the digest of what the run had besides the repository's files: the
+#   runtimes, the Ruby, and PATH (IntegrationPasses.environment).
+#
+# A Ruby file that some record shows a test loading is code, which a test
+# uses only by loading it, so a test that didn't load it leaves it out of
+# its rest. A test whose processes listed a folder that can hold code
+# keeps every file in its rest, since a file added there changes what
+# it finds. Any other file is
+# data, which any test may read in any way, and is in every test's rest.
+class IntegrationPasses
+  # Where the records are, relative to the repository.
+  STORE = File.join("tmp", "integration-passes.json")
+
+  # The digest of what a run has besides the repository's files: each
+  # runtime archive in the folder +runtimes+ by name, size, and time, the
+  # Ruby that runs the check, and PATH, which finds every other tool.
+  def self.environment(runtimes)
+    archives = runtimes ? Dir.children(runtimes).sort.map { |name| [name, File.size(File.join(runtimes, name)), File.mtime(File.join(runtimes, name)).to_f] } : []
+    Digest::SHA256.hexdigest(JSON.generate([archives, RbConfig.ruby, RUBY_DESCRIPTION, ENV.fetch("PATH", "")]))
+  end
+
+  # The records of the repository at +root+, for a run with the digest
+  # +environment+ (.environment), where +ignored+ answers whether no
+  # integration test reads a path (FastCheck.unread?).
+  def initialize(root:, environment:, ignored:)
+    @root = root
+    @environment = environment
+    @ignored = ignored
+    @store = File.join(root, STORE)
+  end
+
+  # Whether +test+, an integration test file, has to run: it has no
+  # record, or an input differs from its record's.
+  def runs?(test)
+    record = records[test]
+    return true unless record && record["environment"] == @environment
+
+    record["code"].any? { |path, used| changed?(path, used) } ||
+      record["text"].any? { |path, id| current[path] != id } || rest(record) != record["rest"]
+  end
+
+  # The test files whose record still holds.
+  def reused(tests) = tests.reject { |test| runs?(test) }
+
+  # Reads what the processes of a run wrote into +folder+
+  # (tasks/used_code.rb) and records each test file that passed whole,
+  # if the files are what they were in +before+ (#files, taken before
+  # the run): a file edited during the run makes the run's use of code
+  # say nothing about the file's text now.
+  def record(folder, before:)
+    return false unless files == before
+
+    @current = before
+    used = Use.new(folder)
+    passed = used.passed.to_h do |test|
+      text = used.read(test).to_h { |path| [path, before[path]] }
+      [test, { "environment" => @environment, "lists" => used.lists?(test), "code" => code(used.code(test)), "text" => text }]
+    end
+    records.merge!(passed)
+    passed.each_value { |entry| entry["rest"] = rest(entry) }
+    FileUtils.mkdir_p(File.dirname(@store))
+    File.write("#{@store}.new", JSON.generate(records))
+    File.rename("#{@store}.new", @store)
+    true
+  end
+
+  # Each file of the repository that git tracks or would track, but for
+  # those no integration test reads, by its path, with git's object ID of
+  # its content now.
+  def files
+    paths = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0").uniq
+    paths = paths.reject { |path| @ignored.call(path) }.select { |path| File.file?(File.join(@root, path)) && !File.symlink?(File.join(@root, path)) }
+    paths.zip(git("hash-object", "--no-filters", "--stdin-paths", stdin: paths.join("\n")).split).to_h
+  end
+
+  # What the processes of one run used, by test file, from the files
+  # tasks/used_code.rb wrote.
+  class Use
+    # The use the files in +folder+ hold.
+    def initialize(folder)
+      # A file can define several classes of tests, each noted apart.
+      @counts = {}
+      @results = Hash.new { |hash, key| hash[key] = [] }
+      @runners = Hash.new { |hash, key| hash[key] = [] }
+      @parts = []
+      Dir.glob("*.txt", base: folder).sort.each do |name|
+        lines = File.read(File.join(folder, name)).lines(chomp: true)
+        name.end_with?("-notes.txt") ? note(name[/\A\d+/], lines) : part(lines)
+      end
+    end
+
+    # The test files whose every test ran and passed or skipped.
+    def passed
+      @counts.select { |test, count| @results[test].size == count && @results[test].all?("passed") }.keys.sort
+    end
+
+    # Whether a process of +test+ listed a folder that can hold code.
+    def lists?(test) = parts(test).any? { |part| part[:lists] }
+
+    # The Ruby files of the repository that a process of +test+ read as
+    # text.
+    def read(test) = parts(test).flat_map { |part| part[:read] }.uniq.sort
+
+    # What the processes of +test+ ran: each Ruby file they loaded, with
+    # the line and column of each method they ran in it.
+    def code(test)
+      parts(test).each_with_object({}) do |part, code|
+        part[:load].each { |path| code[path] ||= [] }
+        part[:ran].each { |line, column, path| (code[path] ||= []) << [line, column] }
+      end
+    end
+
+    # What +test+'s processes wrote; what the process that ran its tests
+    # wrote outside any test, such as loading the test files; and what a
+    # process wrote that started outside every test of every process that
+    # ran tests, which may have been any test's.
+    private def parts(test)
+      runners = @runners.values.flatten
+      @parts.select do |part|
+        part[:test] == test || (part[:test].empty? && (@runners[test].include?(part[:pid]) || !runners.include?(part[:pid])))
+      end
+    end
+
+    private def part(lines)
+      part = { pid: lines[0].delete_prefix("pid "), test: lines[1].delete_prefix("test").strip, lists: lines.include?("lists"), read: [], load: [], ran: [] }
+      lines.drop(2).each do |line|
+        kind, rest = line.split(" ", 2)
+        part[:load] << rest if kind == "load"
+        part[:read] << rest if kind == "read"
+        part[:ran] << rest.split(" ", 3).then { |number, column, path| [Integer(number), Integer(column), path] } if kind == "ran"
+      end
+      @parts << part
+    end
+
+    private def note(pid, lines)
+      lines.each do |line|
+        kind, word, test = line.split(" ", 3)
+        @counts[test] = @counts.fetch(test, 0) + Integer(word) if kind == "tests"
+        next unless kind == "result"
+
+        @results[test] << word
+        @runners[test] |= [pid]
+      end
+    end
+  end
+
+  private def records
+    @records ||= File.file?(@store) ? JSON.parse(File.read(@store)) : {}
+  rescue JSON::ParserError
+    @records = {}
+  end
+
+  # The digests of the code +used+ (Use#code) loaded and ran, by path.
+  private def code(used)
+    used.to_h do |path, ran|
+      digest = digest(path)
+      [path, { "outline" => digest&.outline, "methods" => ran.filter_map { |at| digest&.methods&.[](at) }.uniq.sort }]
+    end
+  end
+
+  private def changed?(path, used)
+    digest = digest(path)
+    return true unless digest
+
+    digest.outline != used["outline"] || !(used["methods"] - digest.methods.values).empty?
+  end
+
+  private def digest(path)
+    (@digests ||= {})[path] ||= begin
+      file = File.join(@root, path)
+      SourceDigest.new(File.read(file)) if File.file?(file)
+    end
+  end
+
+  # The digest of every file but the code and text +record+ lists, and,
+  # unless the record's test lists folders of code, the code any record
+  # lists.
+  private def rest(record)
+    code = record["lists"] ? record["code"].keys : records.values.flat_map { |entry| entry["code"].keys }
+    Digest::SHA256.hexdigest(JSON.generate(current.except(*code, *record["text"].keys).sort))
+  end
+
+  private def current = @current ||= files
+
+  private def git(*arguments, stdin: nil)
+    out, error, status = Open3.capture3("git", *arguments, chdir: @root, stdin_data: stdin.to_s)
+    raise "git #{arguments.first} failed: #{error}" unless status.success?
+
+    out
+  end
+end

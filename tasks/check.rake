@@ -13,7 +13,9 @@
 # (tasks/package.rake), which loads Fledge as an installed gem with only
 # its gemspec's gems, as nothing else here does; and every integration
 # test, unless each file the commits change is one that no integration
-# test reads (tasks/fast_check.rb). A test that needs what this computer
+# test reads (tasks/fast_check.rb), and of those only the files whose
+# last pass on this computer no longer holds, because an input of theirs
+# changed (tasks/integration_passes.rb). A test that needs what this computer
 # lacks skips with a message that says what (tasks/integration_check.rb).
 # The integration tests take only the runtimes in tmp/runtime built from
 # the checkout's files (tasks/checkout_runtimes.rb), and the check names
@@ -27,13 +29,14 @@
 # whichever fail, and the check names the failed steps last. Stopping the
 # check stops everything it started (tasks/process_tree.rb).
 # RubyCritic, which fails nothing, and the integration tests that a change
-# to unread files leaves unrun are the gate's (rake), on every system,
-# which CI runs after the push.
+# to unread files leaves unrun, or whose pass the check reuses, are the
+# gate's (rake), on every system, which CI runs after the push.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
   require_relative "check_steps"
   require_relative "checkout_runtimes"
   require_relative "fast_check"
+  require_relative "integration_passes"
   require_relative "ruby_header"
 
   root = File.expand_path("..", __dir__)
@@ -53,10 +56,17 @@ task :check, [:base] do |_task, arguments|
     puts "Leaving #{archive} out of the integration tests, because #{reason}"
   end
   runtimes.linked do |folder|
-    steps = CheckSteps.new(check:, root:, runtimes: folder)
-    failures.concat(steps.problems)
-    results = steps.run(ParallelRuns.new(grouped: false))
-    failures.concat(results.reject(&:passed).map { |result| result.job.name })
+    passes = IntegrationPasses.new(root:, environment: IntegrationPasses.environment(folder), ignored: FastCheck.method(:unread?))
+    before = passes.files
+    reused = passes.reused(check.integration_tests)
+    puts "Reusing the passes of #{reused.size} integration test file(s), whose inputs are as they were when each passed here" unless reused.empty?
+    Dir.mktmpdir("used-code-", File.join(root, "tmp")) do |used_code|
+      steps = CheckSteps.new(check:, root:, runtimes: folder, passes:, used_code:)
+      failures.concat(steps.problems)
+      results = steps.run(ParallelRuns.new(grouped: false))
+      failures.concat(results.reject(&:passed).map { |result| result.job.name })
+      puts "Leaving every pass unrecorded, because a file changed while the integration tests ran" unless passes.record(used_code, before:)
+    end
   end
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?

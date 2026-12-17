@@ -12,6 +12,8 @@
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
 | `check_steps.rb` | the steps of that check, each a command: the unit tests in one lane; in a second, one after another, the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, Alibi, and the package check; in a third, the integration tests; and, once those have ended, each integration test that needs the desktop to itself, one at a time |
 | `checkout_runtimes.rb` | which runtimes in `tmp/runtime` the check's integration tests take: those built from the checkout's files |
+| `integration_passes.rb`, `source_digest.rb` | which integration test files passed on this computer, with the code and files each used, and which of them the check runs again ([Reusing a pass](#reusing-a-pass)) |
+| `used_code.rb`, `used_code_tests.rb` | loaded into each Ruby of the check's integration tests: which Ruby files of the repository a process loads, reads, and runs methods of, and which test file it ran for |
 | `integration_check.rb`, `skip_summary.rb` | the step that runs the check's integration test files through `rake test:integration`, and list at the end of that run each file whose tests skipped, how many, and the message each skipped with, so the person pushing knows that only CI runs them; `test/test_helper.rb` loads `skip_summary.rb` when `FLEDGE_SKIP_SUMMARY` is set |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
@@ -54,7 +56,7 @@ Rejected:
 
 ### Which integration tests the check runs
 
-The check runs the whole integration tier, unless every file the commits and the working tree change is on `FastCheck::UNREAD`, a list of files and folders that tests never read, such as the contributor rules, the lint settings, and the design documents. A change that touches only those leaves the integration tests unrun. The integration test files in `ParallelRuns::ALONE` need the desktop to themselves, so they leave the lane and run one at a time after every lane has ended, as they do in CI. The files in `ParallelRuns::APART` run in a lane of their own beside the integration lane. `mobile_extensions_project_test.rb` is the only one: its tests that write whole phone projects took 48 of the 95 seconds of the phone extension tests on CI's arm64 macOS leg (run 49261817099), so apart from the file of compiles, the check waits for the longer of two files instead of their sum. CI's steps run their files in one process. Without a runtime in `tmp/runtime`, the tier took 39 seconds on an x86_64 Linux computer, where the check's other lanes took about 24, and 248 seconds on an arm64 Mac.
+The check runs the integration tier, unless every file the commits and the working tree change is on `FastCheck::UNREAD`, a list of files and folders that tests never read, such as the contributor rules, the lint settings, and the design documents. A change that touches only those leaves the integration tests unrun. Of the tier, it runs only the files whose last pass on this computer no longer holds ([Reusing a pass](#reusing-a-pass)). The integration test files in `ParallelRuns::ALONE` need the desktop to themselves, so they leave the lane and run one at a time after every lane has ended, as they do in CI. The files in `ParallelRuns::APART` run in a lane of their own beside the integration lane. `mobile_extensions_project_test.rb` is the only one: its tests that write whole phone projects took 48 of the 95 seconds of the phone extension tests on CI's arm64 macOS leg (run 49261817099), so apart from the file of compiles, the check waits for the longer of two files instead of their sum. CI's steps run their files in one process. Without a runtime in `tmp/runtime`, the tier took 39 seconds on an x86_64 Linux computer, where the check's other lanes took about 24, and 248 seconds on an arm64 Mac.
 
 `test/integration/integration_reads_test.rb` fails when an integration test reads a path on the list, and `test/support/integration_reads.rb` finds the reads from the code. The search starts at the code every integration test runs (the tests, `test/support/`, `test/test_helper.rb`, `lib/`, and `exe/`). It follows each string that holds the path of another tracked file to that file: a `require_relative`, a path such as `"../../tasks/pin_hold"`, or the name of a script that `File.join` assembles from parts. A path counts as read when the search reaches it as a file, or when a string outside a comment, in a file the search reaches, holds it.
 
@@ -68,11 +70,39 @@ Rejected:
 - **Splitting the tier** into the tests that read only code and the tests that read other files: each split needs a list of which test reads what, which falls behind the same way, and more code.
 - **Running the tier after the other two lanes:** on Linux the check would take about 70 seconds instead of about 46.
 - **Splitting the tier across every processor,** as CI's legs do: it puts a process per processor on the computer a person is typing on. Running one file apart makes the check start two processes of integration tests.
-- **A map of which code each test runs,** from coverage: the lines that define a file's classes and methods run whenever Ruby loads the file, so only a map of methods, with the coverage of every child process, could narrow anything, and it would still select nearly every test for most changes to `lib/`.
+- **A map of which code each test runs, kept in the repository or made by CI:** a map made elsewhere falls behind each commit that reaches trunk after it, and fetching CI's would make the check reach the network. A record kept where the test passed holds for every test it reuses ([Reusing a pass](#reusing-a-pass)).
 - **Following each test file's `require`s:** every one reaches all of `lib/` through the test helper, and no `require` shows code a test runs in a child process. (The search above follows them to find reads, not to choose tests.)
 - **Running the tests that call a method the change removes or edits:** it chooses tests by reading the diff, and misses every test that reaches the method through other code.
 
 Each integration test file says for itself whether this computer can run it: a test skips with a message that names what is missing, and the skip is how the check learns what it could not run. No list holds what each file needs, so no list can fall behind the files. Two consequences follow. A test that fails for a missing runtime or tool, instead of skipping, fails the check on every computer without it. And the `FLEDGE_REQUIRE_*` variables, which CI sets so that a skip fails, do the same to the check on a computer where someone sets one.
+
+#### Reusing a pass
+
+The check runs an integration test file again only when an input of it changed since the file last passed on this computer (`IntegrationPasses`), as a build tool runs a step again only when its inputs change. Ekstazi chooses Java's tests the same way. Each integration step loads `used_code.rb` into every Ruby it starts, through RUBYOPT, which each `fledge build` a test starts inherits, and its Minitest plugin keys what runs in a test's process to the test's file. The step names the plugin first among the files that `rake test:integration` loads, so nothing the unit tests load changes; a test that runs tests in a child process keeps what they run as its own use, since the plugin keys nothing in a process a test started. For each file whose every test passed or skipped, `tmp/integration-passes.json` holds:
+
+- each Ruby file of the repository that its processes loaded, with a digest of the file's outline, which is every token outside its methods, and of each method they ran (`SourceDigest`), so an edit inside a method runs only the files that ran it, and a comment runs none;
+- each Ruby file they read as text, by git's object ID, as Fledge reads `native_build/msys2.rb` and `exe/fledge`;
+- one digest of every other file the check reads, its rest;
+- a digest of the runtimes it took, the Ruby, and PATH.
+
+A Ruby file that some record shows loaded is code, and the check leaves it out of the rest of each test that didn't load it, so an edit to one test file's tests runs that file alone. Every other file, such as a fixture, a template, or a script only a shell runs, is in every test's rest, so an edit to it runs every file, as an edit to any file did before. The rest of a test that lists a folder that can hold code keeps all of it, since a file gone from there changes what the test finds. A new file is in every rest.
+
+RUBYOPT splits its options at spaces and reads no quotes, so in a checkout whose path holds a space the check records nothing and runs every file, as it did before.
+
+Coverage of whole files can't narrow anything: every test loads all of `lib/` through `lib/fledge.rb`. Coverage of methods can. On arm64 macOS on 2026-12-17, at 3cec6195, with the default, opt-in, and iOS runtimes, each integration test file ran in a separate process, with every Ruby recording the methods it ran, and none failed. The files took 2,071 seconds together; the 8 that ran a method of `mobile_extensions.rb` took 736 of them, and `built_app_test.rb` (475) and `native_build_test.rb` (246) ran none.
+
+What a record misses, which CI's run of every test after the push catches:
+
+- **A Ruby without the check's RUBYOPT:** a child a test starts with another environment (`unsetenv_others`, or another RUBYOPT), and a runtime's Ruby, which `used_code.rb` leaves alone. A file that only such a child loads is in every rest, since no record shows it loaded. A file that one test loads where the record sees it, and another test only where it doesn't, is missing from the second test's record.
+- **A read that `used_code.rb` doesn't wrap:** a shell, `git`, or `tar` reading a Ruby file, or Ruby reading one by a call other than `IO.read`, `binread`, `readlines`, `foreach`, and `open`.
+- **A tool that changes in place,** such as Xcode, with PATH as it was.
+- **A test that passed by chance:** its pass stands until an input changes.
+
+Rejected:
+
+- **A record of what each test reads, by `atime`:** a lane's reads land on the files every other lane reads at the same time, and the unit tests load all of `lib/`.
+- **One record for a file's tests together, from one process per file:** the check would start a Ruby, Bundler, and Fledge for each of about 70 files.
+- **crystalball and test_impact:** both select RSpec's examples, and neither sees a child process.
 
 ### Which runtimes the check's integration tests take
 

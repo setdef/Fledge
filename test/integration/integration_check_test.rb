@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../../tasks/integration_check"
+require_relative "../../tasks/integration_passes"
 require "stringio"
 
 # What the fast check before a push does with the integration tests it
@@ -58,5 +59,37 @@ class IntegrationCheckTest < Minitest::Test
     assert @passed
     assert_includes out, "windowed_test.rb: 1 of 1 tests skipped, so only CI runs them: no Simulator on this computer"
     refute_includes out, "steady_test.rb:"
+  end
+
+  # A test that calls Platform.find, and starts a Ruby, as a test starts
+  # fledge build, that calls Platform.local; the record keys both to the
+  # test's file.
+  def test_the_code_a_test_and_its_child_processes_run_is_written_down_under_its_file
+    child = <<~RUBY
+      ruby = [RbConfig.ruby, "-I", #{File.join(ROOT, 'lib').inspect}, "-e", "require 'fledge'; Fledge::Runtimes::EXTENSION; Fledge::Platform.local"]
+      assert system(*ruby)
+      assert Fledge::Platform.find("x86_64-linux")
+    RUBY
+    used = File.join(@dir, "used")
+    Dir.mkdir(used)
+    test = write_test("used", child)
+    Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
+    use = IntegrationPasses::Use.new(used)
+    code = use.code(test)
+
+    assert_equal [test], use.passed
+    lines = code.fetch("lib/fledge/platform.rb").map(&:first)
+    assert_includes lines, Fledge::Platform.method(:find).source_location[1], "Platform.find, in the test"
+    assert_includes lines, Fledge::Platform.method(:local).source_location[1], "Platform.local, in the child"
+    assert_includes code, "lib/fledge/runtimes.rb"
+  end
+
+  def test_a_file_whose_test_fails_is_not_written_down_as_passed
+    used = File.join(@dir, "used")
+    Dir.mkdir(used)
+    test = write_test("broken", "    assert false")
+    Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
+
+    assert_empty IntegrationPasses::Use.new(used).passed
   end
 end

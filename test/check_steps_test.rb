@@ -42,9 +42,11 @@ class CheckStepsTest < Minitest::Test
 
   ROOT = File.expand_path("..", __dir__)
 
-  def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil, runtimes: nil)
+  def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil, runtimes: nil,
+    passes: nil, used_code: nil
+  )
     change = Change.new(changed, typed, documented, restyled, integration_tests)
-    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:, runtimes:)
+    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:, runtimes:, passes:, used_code:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
@@ -65,6 +67,19 @@ class CheckStepsTest < Minitest::Test
 
     assert_equal({ "rake test:integration on 2 file(s)" => [env, "bundle", "exec", "rake", "test:integration"] },
       commands(steps(integration_tests: files).integration))
+  end
+
+  # A file whose pass still holds (IntegrationPasses#runs?) is left out,
+  # and every Ruby of the step writes the code it uses into the folder.
+  def test_the_lane_leaves_out_the_files_whose_pass_holds_and_records_the_code_the_rest_use
+    files = %w[test/integration/a_test.rb test/integration/b_test.rb test/integration/mobile_extensions_project_test.rb]
+    passes = Struct.new(:reused) { def runs?(file) = !reused.include?(file) }.new([files[0], files[2]])
+    plan = steps(integration_tests: files, passes:, used_code: "/tmp/used")
+    env, = plan.integration.first.command
+
+    assert_equal [["rake test:integration on test/integration/b_test.rb"], []], [plan.integration.map(&:name), plan.apart]
+    assert_equal ["/tmp/used", ROOT, RbConfig.ruby], env.values_at("FLEDGE_USED_CODE", "FLEDGE_USED_CODE_ROOT", "FLEDGE_USED_CODE_RUBY")
+    assert_match %r{\A-r\S+/tasks/used_code\.rb(?: |\z)}, env.fetch("RUBYOPT")
   end
 
   # shipped_libraries_test.rb failed beside other processes on a Mac, so

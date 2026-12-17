@@ -13,6 +13,16 @@ require "yaml"
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
+  # Each platform mise.toml installs pym's gem on, by mise's name, with the
+  # platform in the gem's name.
+  PYM_PLATFORMS = {
+"linux-x64" => "x86_64-linux",
+"linux-arm64" => "aarch64-linux",
+"macos-arm64" => "arm64-darwin",
+"windows-x64" => "x64-mingw-ucrt",
+"windows-arm64" => "aarch64-mingw-ucrt",
+}.freeze
+
   def mise_toml = File.read(File.join(ROOT, "mise.toml"))
   def sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
   def ruby_pins = sources.fetch("ruby")
@@ -58,20 +68,13 @@ class ContributorToolsTest < Minitest::Test
   def test_mise_installs_pyms_gem_for_each_system_that_has_one
     version = mise_toml[%r{^\[tools\."http:pym"\]\nversion = "(\d+\.\d+\.\d+)"\nos = \["linux", "macos/arm64", "windows"\]\n}, 1]
     gems = mise_toml.lines.grep(%r{\Aplatforms\.\S+ = \{ url = "[^"]*/setdef/PokaYokeMutation/releases/})
-    platforms = {
-"linux-x64" => "x86_64-linux",
-"linux-arm64" => "aarch64-linux",
-"macos-arm64" => "arm64-darwin",
-"windows-x64" => "x64-mingw-ucrt",
-"windows-arm64" => "aarch64-mingw-ucrt",
-}
 
     refute_nil version
-    assert_equal platforms.keys.sort, gems.map { |line| line[/platforms\.(\S+)/, 1] }.sort
+    assert_equal PYM_PLATFORMS.keys.sort, gems.map { |line| line[/platforms\.(\S+)/, 1] }.sort
     gems.each do |line|
       mise = line[/platforms\.(\S+)/, 1]
 
-      assert_includes line, %(url = "https://github.com/setdef/PokaYokeMutation/releases/download/v#{version}/pym-#{version}-#{platforms.fetch(mise)}.gem")
+      assert_includes line, %(url = "https://github.com/setdef/PokaYokeMutation/releases/download/v#{version}/pym-#{version}-#{PYM_PLATFORMS.fetch(mise)}.gem")
     end
     assert_includes mise_toml, %(FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"].path }}/pym{% endif %}', tools = true })
   end

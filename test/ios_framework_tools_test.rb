@@ -33,6 +33,18 @@ class IOSFrameworkToolsTest < Minitest::Test
     assert_equal [%w[plutil -convert xml1 a/Info.plist b/Info.plist c/Info.plist]], recorded.runs
   end
 
+  def test_a_computer_without_xcodes_tools_is_told_how_to_get_them
+    path = ENV.fetch("PATH", nil)
+    error = Dir.mktmpdir do |empty|
+      ENV["PATH"] = empty
+      assert_raises(Fledge::Error) { Fledge::MobileProject::IOSFrameworkTools.new.convert_plists(%w[a/Info.plist]) }
+    ensure
+      ENV["PATH"] = path
+    end
+
+    assert_includes error.message, "Install Xcode from the App Store or developer.apple.com, and run xcode-select --install."
+  end
+
   def test_no_tool_starts_for_no_frameworks
     tools = Fledge::MobileProject::IOSFrameworkTools.new
 

@@ -3,6 +3,7 @@
 require "open3"
 require_relative "../command"
 require_relative "../error"
+require_relative "../xcode"
 
 module Fledge
   class MobileExtensions
@@ -69,7 +70,7 @@ module Fledge
 
       # The platforms <tt>vtool</tt> reads in the Mach-O file at +path+.
       private def apple(path)
-        output, status = capture("xcrun", "vtool", "-show-build", path, install: INSTALL_XCODE)
+        output, status = capture("xcrun", "vtool", "-show-build", path, install: Xcode::INSTALL)
         platforms = output.scan(/^\s*platform (\S+)/).flatten.uniq
         return "no Apple system" if !status.success? || platforms.empty?
 

@@ -18,6 +18,7 @@ require_relative "mobile_extensions/rake_build"
 require_relative "mobile_extensions/runner"
 require_relative "mobile_extensions/sources"
 require_relative "mobile_extensions/targets"
+require_relative "xcode"
 
 module Fledge
   # Compiles an app's gems' C, C++, and Rust extensions for a phone.
@@ -91,9 +92,6 @@ module Fledge
       OBJCFLAGS
       OBJCXXFLAGS
     ].freeze
-
-    # How to get Xcode, for the message when its tools are missing.
-    INSTALL_XCODE = "Install Xcode from the App Store or developer.apple.com, and run xcode-select --install."
 
     # What the runtime's Ruby loads before it reads a phone's
     # <tt>rbconfig.rb</tt> for a build: the phone's tools in place of the
@@ -540,7 +538,7 @@ module Fledge
     # from a newer LLVM than its own, as Rust's standard library can
     # carry; <tt>--no-llvm-bc</tt> reads no bitcode.
     private def defines?(path, name)
-      names = Command.read("xcrun", "nm", "--defined-only", "--extern-only", "-j", "--no-llvm-bc", path, install: INSTALL_XCODE)
+      names = Command.read("xcrun", "nm", "--defined-only", "--extern-only", "-j", "--no-llvm-bc", path, install: Xcode::INSTALL)
       names.lines.include?("_#{name}\n")
     end
 

@@ -1,0 +1,5 @@
+module Fledge
+  module Xcode
+    INSTALL: String
+  end
+end

@@ -7,6 +7,7 @@ require_relative "../binary"
 require_relative "../command"
 require_relative "../error"
 require_relative "../mobile_extensions"
+require_relative "../xcode"
 require_relative "ios_framework_tools"
 
 module Fledge
@@ -224,7 +225,7 @@ module Fledge
         return FileUtils.cp(framework.index, File.join(output, "Info.plist")) if framework.index
 
         Command.run("xcodebuild", "-create-xcframework", *folders.flat_map { |folder| ["-framework", folder] }, "-output", output,
-          install: MobileExtensions::INSTALL_XCODE)
+          install: Xcode::INSTALL)
       end
 
       # [built] The MobileExtensions::Built whose libraries the app

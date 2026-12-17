@@ -3,6 +3,7 @@
 require "fileutils"
 require_relative "../command"
 require_relative "../error"
+require_relative "../xcode"
 require_relative "cmake"
 require_relative "rust"
 
@@ -214,7 +215,7 @@ module Fledge
       end
 
       private def xcrun(sdk, *)
-        Command.run("xcrun", "--sdk", sdk, *, install: INSTALL_XCODE).strip
+        Command.run("xcrun", "--sdk", sdk, *, install: Xcode::INSTALL).strip
       end
 
       # The folder of the rbconfig.rb under +root+'s lib/ruby.

@@ -2,7 +2,7 @@
 
 require_relative "../command"
 require_relative "../error"
-require_relative "../mobile_extensions"
+require_relative "../xcode"
 
 module Fledge
   class MobileProject
@@ -51,7 +51,7 @@ module Fledge
 
         tool = install_name_tool
         in_parallel(edits) do |edit|
-          Command.run(tool, "-id", edit.id, edit.binary, install: MobileExtensions::INSTALL_XCODE)
+          Command.run(tool, "-id", edit.id, edit.binary, install: Xcode::INSTALL)
         rescue Error => e
           raise Error, "#{edit.framework}: #{e.message}"
         end
@@ -65,12 +65,12 @@ module Fledge
       def convert_plists(paths)
         return if paths.empty?
 
-        Command.run("plutil", "-convert", "xml1", *paths, install: MobileExtensions::INSTALL_XCODE)
+        Command.run("plutil", "-convert", "xml1", *paths, install: Xcode::INSTALL)
       end
 
       # The path of Xcode's <tt>install_name_tool</tt>, found once.
       private def install_name_tool
-        @install_name_tool ||= Command.read("xcrun", "--find", "install_name_tool", install: MobileExtensions::INSTALL_XCODE).strip
+        @install_name_tool ||= Command.read("xcrun", "--find", "install_name_tool", install: Xcode::INSTALL).strip
       end
 
       # Runs the block for each of +items+, AT_ONCE at a time, and raises

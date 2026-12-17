@@ -1,7 +1,6 @@
 module Fledge
   class MobileExtensions
     FOREIGN: Array[String]
-    INSTALL_XCODE: String
     TOOLS: String
     SHARED_LINK: String
     SHIM: String

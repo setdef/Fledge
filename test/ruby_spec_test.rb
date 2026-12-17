@@ -257,16 +257,16 @@ class RubySpecTest < Minitest::Test
   )
 
   # mspec-run's arguments load the phones' formatter, leave out each
-  # example and file Outfit's set leaves out on that phone, and run the
-  # desktop's directories but optional.
+  # example and file Outfit's set leaves out on that phone, and run every
+  # directory the desktop runs, optional included.
   def test_a_phones_arguments_leave_out_what_outfits_set_leaves_out
     arguments = RubySpec::Phone.arguments(LISTS)
 
     assert_equal ["-B", "../phone_config.rb", "--timeout", "300"], arguments.first(4)
-    assert_equal RubySpec::Phone::DIRECTORIES, arguments & RubySpec::DIRECTORIES
+    assert_equal RubySpec::DIRECTORIES, arguments & RubySpec::DIRECTORIES
     assert_equal ["^core/process/daemon_spec.rb", "^library/etc"], arguments.last(2)
     assert_operator arguments.index("^library/etc"), :>, arguments.index("security")
-    refute_includes arguments, "optional"
+    assert_includes arguments, "optional"
   end
 
   # An example Outfit's set leaves out is the one with that description,
@@ -384,8 +384,8 @@ class RubySpecTest < Minitest::Test
       end
       nothing = RubySpec::OutfitSet::Lists.new(failing: [], files: [], examples: [])
 
-      assert_equal 2, RubySpec::Phone.held(folder, LISTS), "optional never runs here; daemon_spec.rb and everything of library/etc are left out"
-      assert_equal 5, RubySpec::Phone.held(folder, nothing), "only optional never runs"
+      assert_equal 3, RubySpec::Phone.held(folder, LISTS), "daemon_spec.rb and everything of library/etc are left out"
+      assert_equal 6, RubySpec::Phone.held(folder, nothing), "every spec file runs"
     end
   end
 
@@ -522,6 +522,72 @@ class RubySpecTest < Minitest::Test
       error = assert_raises(RuntimeError) { set.lists(builder(folder, left_out: '{ "ios" => [LeftOut.new("r", ["f"], [])], "android" => [] }')) }
 
       assert_equal "Outfit's set at build-tools 5bd945b210c2 leaves nothing out on android", error.message
+    end
+  end
+end
+
+# The extensions of optional's specs of the C API, compiled for a phone
+# before its app is built, where the specs look for them.
+class RubySpecCApiExtensionsTest < Minitest::Test
+  Library = Struct.new(:path)
+
+  def project(folder, *names)
+    ext = File.join(folder, "spec", "optional", "capi", "ext")
+    FileUtils.mkdir_p(ext)
+    names.each { |name| File.write(File.join(ext, "#{name}_spec.c"), "/* #{name} */") }
+    File.write(File.join(ext, "rubyspec.h"), "/* header */")
+    folder
+  end
+
+  def extensions(folder)
+    RubySpec::CApiExtensions.new(phone: "ios", runtimes: folder, work: File.join(folder, "work"), log: StringIO.new)
+  end
+
+  # Builds what each extconf.rb names, as mkmf would, in its folder, and
+  # records what it was given.
+  def builder(built)
+    lambda do |target, gem, folder, extconf, args, rust:|
+      built << [target, gem.to_s, folder, extconf, args, rust, Dir.children(folder).sort]
+      name = File.read(File.join(folder, extconf))[/create_makefile\("([^"]+)"\)/, 1]
+      File.write(File.join(folder, "#{name}.bundle"), name)
+      Library.new(File.join(folder, "#{name}.bundle"))
+    end
+  end
+
+  def test_each_extension_is_built_from_its_source_and_the_header_and_goes_beside_main_rb
+    Dir.mktmpdir do |folder|
+      project(folder, "array", "string")
+      built = []
+      build = builder(built)
+      files = extensions(folder).compile(folder, :simulator, build)
+
+      assert_equal %w[array string].map { |name| File.join(folder, "c_api_extensions", "#{name}_spec.bundle") }, files.sort
+      assert_equal %w[array_spec string_spec], files.sort.map { |file| File.read(file) }
+      assert_equal [[:simulator, "ruby/spec", "extconf.rb", [], false]] * 2, built.map { |each| each.values_at(0, 1, 3, 4, 5) }
+      built.each { |each| assert_equal ["#{File.basename(each[2])}.c", "extconf.rb", "rubyspec.h"].sort, each[6] }
+    end
+  end
+
+  # What compile_extension asks mkmf for: an extension named for its
+  # spec, compiled with its flag for C before C99.
+  def test_an_extconf_asks_mkmf_for_what_the_specs_helper_asks_for
+    assert_equal "require \"mkmf\"\nappend_cflags \"-Wno-declaration-after-statement\"\ncreate_makefile(\"array_spec\")\n",
+      RubySpec::CApiExtensions.extconf("array_spec")
+  end
+
+  # The phones' formatter, which runs in the app, takes the files from
+  # the folder they were compiled into.
+  def test_the_phones_formatter_takes_the_extensions_from_the_folder_they_go_to
+    assert_includes File.read(File.join(RubySpecTest::ROOT, "tasks", "ruby_spec", "phone_config.rb")),
+      %(File.join(File.dirname(HELPERS), "#{RubySpec::CApiExtensions::FOLDER}"))
+  end
+
+  def test_an_extension_that_does_not_compile_stops_the_check
+    Dir.mktmpdir do |folder|
+      project(folder, "array")
+      build = Struct.new(:x) { def call(*, **) = raise(Fledge::Error, "compiling ruby/spec's extension extconf.rb failed") }.new(nil)
+
+      assert_raises(Fledge::Error) { extensions(folder).compile(folder, :simulator, build) }
     end
   end
 end

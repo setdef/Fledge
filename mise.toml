@@ -342,12 +342,12 @@ platforms.linux-arm64 = { url = "https://files.pythonhosted.org/packages/3c/3d/f
 # it, which puts none of them on PATH; FLEDGE_LLVM is the bin folder. It
 # runs at build and check time only, and no runtime or app carries it.
 [tools."http:llvm-mingw"]
-version = "20261202"
+version = "20261215"
 os = ["linux", "macos"]
-platforms.linux-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz", checksum = "sha256:a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b", bin_path = "include", strip_components = 1 }
-platforms.linux-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-aarch64.tar.xz", checksum = "sha256:b2cf20bc5e8ca2a1c9a15b4d060ab8de51cde47df4c98dd3eb4e7fab755bf4b7", bin_path = "include", strip_components = 1 }
-platforms.macos-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-macos-universal.tar.xz", checksum = "sha256:cbf33e0d169989c45f250c01e22f6db85471def1c53474a9b408419de2f2e4fa", bin_path = "include", strip_components = 1 }
-platforms.macos-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-macos-universal.tar.xz", checksum = "sha256:cbf33e0d169989c45f250c01e22f6db85471def1c53474a9b408419de2f2e4fa", bin_path = "include", strip_components = 1 }
+platforms.linux-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz", checksum = "sha256:7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be", bin_path = "include", strip_components = 1 }
+platforms.linux-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz", checksum = "sha256:8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5", bin_path = "include", strip_components = 1 }
+platforms.macos-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-macos-universal.tar.xz", checksum = "sha256:b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c", bin_path = "include", strip_components = 1 }
+platforms.macos-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-macos-universal.tar.xz", checksum = "sha256:b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c", bin_path = "include", strip_components = 1 }
 
 [env]
 # The gem of pym (http:pym above), where mise installed it, for rake misses

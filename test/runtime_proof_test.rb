@@ -393,4 +393,56 @@ class RuntimeProofTest < Minitest::Test
   ensure
     ENV["MISE_ENV"] = previous
   end
+
+  # An Android proof as on a Linux computer built for Android, with the
+  # comparison of the two Android runtimes answered by +differing+.
+  def android_proof(differing:, runtimes: nil)
+    previous = ENV.fetch("MISE_ENV", nil)
+    ENV["MISE_ENV"] = "android"
+    proof = Recording.new(platform: "android", runtimes:, work: Dir.mktmpdir, out: StringIO.new)
+    proof.differing = differing
+    proof.call
+    proof
+  ensure
+    ENV["MISE_ENV"] = previous
+  end
+
+  # ci.yml builds the Android runtime and its opt-in runtime in one step,
+  # after the glibc Linux runtime that the Android project needs beside it.
+  def test_the_android_proof_builds_the_opt_in_runtime_as_ci_does
+    builds = android_proof(differing: false).steps.grep(/runtime\z/)
+
+    assert_equal ["the x86_64-linux runtime", "the android runtime", "the android opt-in runtime"], builds
+  end
+
+  # The phone apps and the emulator run again on the opt-in runtime only
+  # when its files differ from the default runtime's, as ci.yml's
+  # OPT_IN_DUE decides.
+  def test_the_android_proof_runs_the_phone_parity_check_on_the_opt_in_runtime_when_its_files_differ
+    steps = android_proof(differing: true).steps
+
+    assert_equal [
+      "tasks/mobile_parity.rb android-build optin",
+      "tasks/mobile_parity.rb android optin",
+    ], steps.grep(/optin\z/)
+    assert_operator steps.index("tasks/mobile_parity.rb android"), :<, steps.index("tasks/mobile_parity.rb android-build optin")
+  end
+
+  def test_the_android_proof_skips_the_opt_in_runtime_when_it_holds_the_default_runtimes_files
+    steps = android_proof(differing: false).steps
+
+    assert_empty steps.grep(/optin\z/)
+    assert_includes steps, "tasks/mobile_parity.rb android"
+  end
+
+  # The comparison reads both of Android's archives, so a folder that
+  # lacks the opt-in one can't prove the change.
+  def test_an_android_proof_whose_runtime_folder_holds_no_opt_in_runtime_fails_saying_so
+    folder = runtimes_holding("android")
+    opt_in = Fledge::Runtimes.file_name("android", opt_in: true)
+    File.delete(File.join(folder, opt_in))
+    error = assert_raises(RuntimeProof::Failed) { android_proof(differing: false, runtimes: folder) }
+
+    assert_includes error.message, "#{folder} holds no #{opt_in}"
+  end
 end

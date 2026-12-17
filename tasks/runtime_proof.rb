@@ -23,9 +23,10 @@ require_relative "runtime_comparison"
 # runs it, and the licensing page's integration test with LLVM's readers,
 # as the gate runs it. For +android+, on an x86-64 Linux
 # computer with KVM, under MISE_ENV=android: the glibc Linux runtime that
-# fledge android project needs beside it, the Android runtime, and the
-# mobile parity check and ruby/spec in an emulator, as CI's x86_64 Linux
-# leg runs them.
+# fledge android project needs beside it, the Android runtime and its
+# opt-in runtime, and the mobile parity check and ruby/spec in an
+# emulator, as CI's x86_64 Linux leg runs them, with the mobile parity
+# check again on the opt-in runtime when its files differ.
 class RuntimeProof
   ROOT = File.expand_path("..", __dir__)
 
@@ -220,18 +221,25 @@ class RuntimeProof
   # The Android SDK, which the Android runtime's Gradle build of its AAR
   # needs (RuntimeBuilder::Android#pack_aar), then the glibc Linux
   # runtime that fledge android project needs beside it, then the Android
-  # runtime, each into tmp/runtime unless FLEDGE_RUNTIME_DIR names a
-  # folder that holds both.
+  # runtime and its opt-in runtime, each into tmp/runtime unless
+  # FLEDGE_RUNTIME_DIR names a folder that holds both Android runtimes
+  # and the Linux one. The mobile parity check and ruby/spec run on the
+  # default runtime, and the mobile parity check on the opt-in runtime
+  # too when its files differ, as ci.yml's leg runs them.
   private def android
     raise Failed, "the Android proof needs MISE_ENV=android" unless ENV["MISE_ENV"] == "android"
 
     step("the Android SDK", {}, "bin/android-sdk")
-    runtimes = @runtimes || [Fledge::Platform.find("x86_64-linux"), platform].map { |each| build(each) }.last
+    runtimes = @runtimes ? found(@runtimes) : build_android
     env = { "BUNDLETOOL" => capture(RbConfig.ruby, ".github/scripts/fetch_pin.rb", "mobile", "bundletool") }
     %w[tasks/mobile_parity.rb tasks/ruby_spec.rb].each do |task|
       step("#{task} android-build", env, RbConfig.ruby, task, "android-build", runtimes, bundled: true)
       step("#{task} android", env, "bin/android-emulator", "google_apis", "--", RbConfig.ruby, task, "android", bundled: true)
     end
+    return unless opt_in_differs?(runtimes)
+
+    step("tasks/mobile_parity.rb android-build optin", env, RbConfig.ruby, "tasks/mobile_parity.rb", "android-build", runtimes, "optin", bundled: true)
+    step("tasks/mobile_parity.rb android optin", env, "bin/android-emulator", "google_apis", "--", RbConfig.ruby, "tasks/mobile_parity.rb", "android", "optin", bundled: true)
   end
 
   # The folder +runtimes+, which FLEDGE_RUNTIME_DIR is set to, when it
@@ -255,6 +263,13 @@ class RuntimeProof
   private def build_both
     build(platform)
     build(platform, opt_in: true)
+  end
+
+  # Builds the glibc Linux runtime that fledge android project needs
+  # beside the Android runtime, and then both Android runtimes.
+  private def build_android
+    build(Fledge::Platform.find("x86_64-linux"))
+    build_both
   end
 
   private def build(each, opt_in: false)

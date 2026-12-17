@@ -78,16 +78,16 @@ Each integration test file says for itself whether this computer can run it: a t
 
 #### Reusing a pass
 
-The check runs an integration test file again only when an input of it changed since the file last passed on this computer (`IntegrationPasses`), as a build tool runs a step again only when its inputs change. Ekstazi chooses Java's tests the same way. Each integration step loads `used_code.rb` into every Ruby it starts, through RUBYOPT, which each `fledge build` a test starts inherits, and its Minitest plugin keys what runs in a test's process to the test's file. The step names the plugin first among the files that `rake test:integration` loads, so nothing the unit tests load changes; a test that runs tests in a child process keeps what they run as its own use, since the plugin keys nothing in a process a test started. For each file whose every test passed or skipped, `tmp/integration-passes.json` holds:
+The check runs an integration test file again only when an input of it changed since the file last passed on this computer (`IntegrationPasses`), as a build tool runs a step again only when its inputs change. Ekstazi chooses Java's tests the same way. Each integration step loads `used_code.rb` into every Ruby it starts, through RUBYOPT, which each `fledge build` a test starts inherits, and its Minitest plugin keys what runs in a test's process to the test's file. The step names the plugin first among the files that `rake test:integration` loads, so nothing the unit tests load changes; a test that runs tests in a child process keeps what they run as its own use, since the plugin keys nothing in a process a test started. For each file whose every test passed or skipped, the check keeps in `tmp/integration-passes.json`:
 
 - each Ruby file of the repository that its processes loaded, with a digest of the file's outline, which is every token outside its methods and the name of each method, and of each method they ran (`SourceDigest`), so an edit inside a method runs only the files that ran it, a method added, removed, or renamed runs every file that loaded its file, and a comment runs none;
 - each Ruby file they read as text, by git's object ID, as Fledge reads `native_build/msys2.rb` and `exe/fledge`;
 - one digest of every other file the check reads, its rest;
 - a digest of the runtimes it took, the Ruby, PATH, and each variable whose name starts with `FLEDGE_`, so that a pass with skips stands only while no `FLEDGE_REQUIRE_*` variable has changed.
 
-A Ruby file that some record shows loaded is code, and the check leaves it out of the rest of each test that didn't load it, so an edit inside one test file's tests runs that file alone, and a test added to it runs every file that ran in the same process. Every other file, such as a fixture, a template, or a script only a shell runs, is in every test's rest, so an edit to it runs every file, as an edit to any file did before. The rest of a test that lists a folder that can hold code keeps all of it, since a file gone from there changes what the test finds. A new file is in every rest.
+A Ruby file that some record shows loaded is code, and the check leaves it out of the rest of each test that didn't load it, so an edit inside one test file's tests runs that file alone, and a test added to it runs every file that ran in the same process. Every other file, such as a fixture, a template, or a script only a shell runs, is in every test's rest, so an edit to it runs every file. The rest of a test that lists a folder that can hold code keeps all of it, since a file gone from there changes what the test finds. A new file is in every rest.
 
-RUBYOPT splits its options at spaces and reads no quotes, so in a checkout whose path holds a space the check records nothing and runs every file, as it did before.
+Ruby splits RUBYOPT at spaces and doesn't read quotes in it, so in a checkout whose path contains a space, the check doesn't record what the tests use, and runs every file.
 
 Coverage of whole files can't narrow anything: every test loads all of `lib/` through `lib/fledge.rb`. Coverage of methods can. On arm64 macOS on 2026-12-17, at 3cec6195, with the default, opt-in, and iOS runtimes, each integration test file ran in a separate process, with every Ruby recording the methods it ran, and none failed. The files took 2,071 seconds together; the 8 that ran a method of `mobile_extensions.rb` took 736 of them, and `built_app_test.rb` (475) and `native_build_test.rb` (246) ran none.
 
@@ -95,7 +95,8 @@ What a record misses, which CI's run of every test after the push catches:
 
 - **A Ruby without the check's RUBYOPT:** a child a test starts with another environment (`unsetenv_others`, or another RUBYOPT), and a runtime's Ruby, which `used_code.rb` leaves alone. A file that only such a child loads is in every rest, since no record shows it loaded. A file that one test loads where the record sees it, and another test only where it doesn't, is missing from the second test's record.
 - **A read that `used_code.rb` doesn't wrap:** a shell, `git`, or `tar` reading a Ruby file, or Ruby reading one by a call other than `IO.read`, `binread`, `readlines`, `foreach`, and `open`.
-- **A tool that changes in place,** such as Xcode, with PATH as it was.
+- **A tool that changes in place,** such as Xcode, with PATH as it was, and an environment variable that doesn't start with `FLEDGE_`, such as `CC` or `ANDROID_HOME`.
+- **What a process keeps from one test for the next:** a test that takes what an earlier test of its process computed and kept, such as an archive that `FakeRuntime.pack` packed once, doesn't run the methods that computed it, so an edit inside one of them runs only the file whose test computed it in the recorded run.
 - **A test that passed by chance:** its pass stands until an input changes.
 
 Rejected:

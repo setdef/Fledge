@@ -4024,7 +4024,16 @@ lib/fledge/mobile_project/ios_framework_tools.rb:
   - ["FalselyAccepted","SymbolLiteral","Command.run(tool, \"-id\", edit.id, edit.binary, install: Xcode::INSTALL)","Command.run(tool, \"-id\", edit.id, edit.binary, pym_was_here: Xcode::INSTALL)"]
   tests:
   - "test/ios_framework_tools_test.rb"
+  - "test/ios_frameworks_test.rb"
+  - "test/mobile_build_test.rb"
+  - "test/mobile_gem_host_test.rb"
+  - "test/mobile_template_contract_test.rb"
+lib/fledge/mobile_project/ios_frameworks.rb:
+  misses: []
+  tests:
+  - "test/ios_frameworks_test.rb"
   - "test/ios_libraries_test.rb"
+  - "test/ios_ruby_extensions_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/mobile_template_contract_test.rb"
@@ -4043,9 +4052,8 @@ lib/fledge/mobile_project/ios_host_spec.rb:
   - "test/mobile_template_contract_test.rb"
 lib/fledge/mobile_project/ios_libraries.rb:
   misses:
-  - ["FalselyAccepted","BlockStatement","IOSLibraries.xcframeworks(project, frameworks.map { |name, slices| Framework.new(name, slices.transform_values(&:path), {}, nil) },","nil"]
+  - ["FalselyAccepted","BlockStatement","IOSFrameworks.xcframeworks(project, frameworks.map { |name, slices| IOSFrameworks::Framework.new(name, slices.transform_values(&:path), {}, nil) },","nil"]
   - ["FalselyAccepted","CallExpression","frameworks.keys","nil"]
-  - ["FalselyAccepted","ConditionalExpression","folder = File.join(framework.index ? output : File.join(work, framework.name), slice, \"#{framework.name}.framework\")","folder = File.join(true ? output : File.join(work, framework.name), slice, \"#{framework.name}.framework\")"]
   - ["FalselyAccepted","MethodExpression","(files.first || {}).keys.to_h { |name| [name, slices.transform_values { |named| named.fetch(name) }] }","(files.last || {}).keys.to_h { |name| [name, slices.transform_values { |named| named.fetch(name) }] }"]
   - ["FalselyAccepted","MethodExpression","@built.targets.values.first&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }","@built.targets.values.last&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }"]
   - ["FalselyAccepted","MethodExpression","raise Error, \"the app's gems built different libraries for each iOS slice: #{files.map { |named| named.values.sort }.join(' and ')}\" if","raise Error, \"the app's gems built different libraries for each iOS slice: #{files.map { |named| named.values }.join(' and ')}\" if"]
@@ -4054,19 +4062,10 @@ lib/fledge/mobile_project/ios_libraries.rb:
   - ["FalselyAccepted","OptionalChaining","@built.targets.values.first&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }","@built.targets.values.first.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }"]
   - ["FalselyAccepted","OptionalChaining","slices.values.first&.links&.each do |path|","slices.values.first&.links.each do |path|"]
   - ["FalselyAccepted","OptionalChaining","slices.values.first&.links&.each do |path|","slices.values.first.links&.each do |path|"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"xcodebuild\", \"-create-xcframework\", *folders.flat_map { |folder| [\"-framework\", folder] }, \"-output\", output,","Command.run(\"xcodebuild\", \"\", *folders.flat_map { |folder| [\"-framework\", folder] }, \"-output\", output,"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"xcodebuild\", \"-create-xcframework\", *folders.flat_map { |folder| [\"-framework\", folder] }, \"-output\", output,","Command.run(\"xcodebuild\", \"-create-xcframework\", *folders.flat_map { |folder| [\"-framework\", folder] }, \"\", output,"]
-  - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\"fledge-framework\") do |work|","Dir.mktmpdir(\"\") do |work|"]
-  - ["FalselyAccepted","StringLiteral","PLATFORMS = { \"ios-arm64\" => \"iPhoneOS\", \"ios-arm64-simulator\" => \"iPhoneSimulator\" }.freeze","PLATFORMS = { \"ios-arm64\" => \"\", \"ios-arm64-simulator\" => \"iPhoneSimulator\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","PLATFORMS = { \"ios-arm64\" => \"iPhoneOS\", \"ios-arm64-simulator\" => \"iPhoneSimulator\" }.freeze","PLATFORMS = { \"ios-arm64\" => \"iPhoneOS\", \"ios-arm64-simulator\" => \"\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, \"-\") if library.is_a?(MobileExtensions::ForeignLibrary)","return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, \"\") if library.is_a?(MobileExtensions::ForeignLibrary)"]
-  - ["FalselyAccepted","SymbolLiteral","install: Xcode::INSTALL)","pym_was_here: Xcode::INSTALL)"]
   tests:
   - "test/ios_libraries_test.rb"
-  - "test/ios_ruby_extensions_test.rb"
   - "test/mobile_build_test.rb"
-  - "test/mobile_gem_host_test.rb"
-  - "test/mobile_template_contract_test.rb"
 lib/fledge/mobile_project/ios_ruby_extensions.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","found = frameworks","nil"]
@@ -4080,8 +4079,8 @@ lib/fledge/mobile_project/ios_ruby_extensions.rb:
   - ["FalselyAccepted","NumberLiteral","name, path = line.split(\"\\t\", 2)","name, path = line.split(\"\\t\", 0)"]
   - ["FalselyAccepted","StringLiteral","INDEXES = \"fledge.xcframeworks\"","INDEXES = \"\""]
   - ["FalselyAccepted","SymbolLiteral","attr_reader :indexes","attr_reader :pym_was_here"]
-  - ["NoControls","BlockStatement","IOSLibraries.xcframeworks(project, found.map { |name, files| xcframework(name, files) }, identifier:, version:)","IOSLibraries.xcframeworks(project, found.map { |name, files| nil }, identifier:, version:)"]
-  - ["NoControls","BlockStatement","IOSLibraries::Framework.new(name, files, manifests(name), index(name))","nil"]
+  - ["NoControls","BlockStatement","IOSFrameworks.xcframeworks(project, found.map { |name, files| xcframework(name, files) }, identifier:, version:)","IOSFrameworks.xcframeworks(project, found.map { |name, files| nil }, identifier:, version:)"]
+  - ["NoControls","BlockStatement","IOSFrameworks::Framework.new(name, files, manifests(name), index(name))","nil"]
   tests:
   - "test/ios_ruby_extensions_test.rb"
   - "test/mobile_build_test.rb"

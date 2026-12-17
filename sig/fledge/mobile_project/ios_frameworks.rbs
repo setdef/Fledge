@@ -1,0 +1,29 @@
+module Fledge
+  class MobileProject
+    class IOSFrameworks
+      FOLDER: String
+      PLATFORMS: Hash[String, String]
+
+      def self.target: (String path, String name) -> String
+
+      def self.info: (String name, identifier: String, version: String, platform: String) -> Hash[String, String | Array[String]]
+
+      class Framework < Data
+        attr_reader name: String
+        attr_reader slices: Hash[String, String]
+        attr_reader manifests: Hash[String, String]
+        attr_reader index: String?
+
+        def self.new: (String name, Hash[String, String] slices, Hash[String, String] manifests, String? index) -> instance
+      end
+
+      def self.xcframeworks: (String project, Array[Framework] frameworks, identifier: String, version: String) -> void
+
+      private def self.lay_out: (String project, String work, Framework framework, identifier: String, version: String) -> Array[String]
+
+      private def self.edit: (String name, String folder) -> IOSFrameworkTools::Edit
+
+      private def self.pack: (String project, Framework framework, Array[String] folders) -> void
+    end
+  end
+end

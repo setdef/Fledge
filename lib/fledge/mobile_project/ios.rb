@@ -163,7 +163,7 @@ module Fledge
       #++
       def self.dependencies(frameworks:, linked: [])
         frameworks.map do |name|
-          "- framework: #{IOSLibraries::FOLDER}/#{name}.xcframework\n        embed: true#{"\n        link: false" unless linked.include?(name)}"
+          "- framework: #{IOSFrameworks::FOLDER}/#{name}.xcframework\n        embed: true#{"\n        link: false" unless linked.include?(name)}"
         end.join("\n      ")
       end
 

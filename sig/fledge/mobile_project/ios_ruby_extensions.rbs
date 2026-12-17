@@ -27,7 +27,7 @@ module Fledge
 
       def link: () -> void
 
-      private def xcframework: (String name, Hash[String, String] files) -> IOSLibraries::Framework
+      private def xcframework: (String name, Hash[String, String] files) -> IOSFrameworks::Framework
 
       private def slices: () -> Array[String]
 

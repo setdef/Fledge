@@ -61,7 +61,7 @@ module Fledge
       # returns its ForeignLibrary. Every member of the archive goes in
       # (<tt>-force_load</tt>), as the app's link would take whatever the
       # app or any extension calls; its install name is its framework's
-      # binary, with room in the header, as IOSLibraries gives every
+      # binary, with room in the header, as IOSFrameworks gives every
       # framework; and it links +flags+' frameworks and libraries, which
       # the extension names for the archive's sake, with the C++ runtime
       # where +cxx+ says the extension's link takes it. +run+ runs the

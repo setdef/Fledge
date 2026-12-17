@@ -147,7 +147,7 @@ class MobileParity
     end
 
     # What a framework's Info.plist, +info+, must hold for its binary
-    # +name+: the keys of Fledge's own (MobileProject::IOSLibraries.info),
+    # +name+: the keys of Fledge's own (MobileProject::IOSFrameworks.info),
     # with FMWK, a framework's package type (CFBundlePackageType,
     # developer.apple.com), the device's platform and iOS 15, as the
     # app's, and versions of one to three integers.

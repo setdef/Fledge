@@ -2,7 +2,7 @@
 
 require "fileutils"
 require_relative "../error"
-require_relative "ios_libraries"
+require_relative "ios_frameworks"
 
 module Fledge
   class MobileProject
@@ -16,11 +16,11 @@ module Fledge
     # under <tt>lib/ruby</tt>, and LINKS, a line for each path: the name
     # of the extension's framework, a tab, and the path under the slice.
     # Each framework is made as a library for Ruby's ffi is
-    # (IOSLibraries.xcframework), but with the XCFramework's Info.plist
+    # (IOSFrameworks.xcframeworks), but with the XCFramework's Info.plist
     # that the runtime's build had Xcode write for it, which Fledge's
     # runtime keeps in INDEXES, beside Fledge's own XCFramework, since
     # Outfit's release has none; and each listed file becomes a relative
-    # link to its framework's binary in the app (IOSLibraries.target).
+    # link to its framework's binary in the app (IOSFrameworks.target).
     # Its first line names Ruby's own library, at libdir/LIBRUBY_SO
     # (<tt>lib/libruby.dylib</tt>), under LIBRARY: that path too
     # becomes a link, to OutfittedRuby.framework's binary, so the library is
@@ -121,7 +121,7 @@ module Fledge
       # +version+, and returns their names.
       def call(project, identifier:, version:)
         found = frameworks
-        IOSLibraries.xcframeworks(project, found.map { |name, files| xcframework(name, files) }, identifier:, version:)
+        IOSFrameworks.xcframeworks(project, found.map { |name, files| xcframework(name, files) }, identifier:, version:)
         found.keys
       end
 
@@ -133,21 +133,21 @@ module Fledge
             list.each do |path|
               at = File.join(@runtime, slice, path)
               FileUtils.rm_f(at)
-              File.symlink(IOSLibraries.target(path, name), at)
+              File.symlink(IOSFrameworks.target(path, name), at)
             end
           end
         end
       end
 
-      # The IOSLibraries::Framework of the framework +name+, whose file in
+      # The IOSFrameworks::Framework of the framework +name+, whose file in
       # each slice is at the path +files+ gives.
       private def xcframework(name, files)
-        IOSLibraries::Framework.new(name, files, manifests(name), index(name))
+        IOSFrameworks::Framework.new(name, files, manifests(name), index(name))
       end
 
       # The runtime's slices that hold Ruby.
       private def slices
-        IOSLibraries::PLATFORMS.keys.select { |slice| File.directory?(File.join(@runtime, slice)) }
+        IOSFrameworks::PLATFORMS.keys.select { |slice| File.directory?(File.join(@runtime, slice)) }
       end
 
       # Each slice's LINKS, as the paths listed for each name, for the

@@ -83,7 +83,7 @@ module Fledge
 
       # What an iOS extension built as a file links with besides mkmf's or
       # rustc's flags: room in its header for the install name its
-      # framework gives it (Fledge::MobileProject::IOSLibraries), which
+      # framework gives it (Fledge::MobileProject::IOSFrameworks), which
       # <tt>install_name_tool</tt> otherwise can refuse ("larger updated
       # load commands do not fit"), as RakeBuild::DYLIB records. mkmf's
       # link has it already, from the runtime's +LDSHARED+; rustc's has

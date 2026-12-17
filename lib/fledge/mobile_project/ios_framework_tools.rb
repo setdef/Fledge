@@ -7,7 +7,7 @@ require_relative "../xcode"
 module Fledge
   class MobileProject
     # Runs the Xcode tools that finish the frameworks of an iOS project
-    # (IOSLibraries.xcframeworks), for all of them together: an app that
+    # (IOSFrameworks.xcframeworks), for all of them together: an app that
     # embeds a hundred of Ruby's extensions has two hundred frameworks,
     # and a process started for each of them, one after another, was most
     # of the time a project took to write.
@@ -18,7 +18,7 @@ module Fledge
     # another. <tt>plutil -convert xml1</tt> takes any number of files and
     # converts each in place, so #convert_plists starts it once.
     #
-    # Use it from IOSLibraries.
+    # Use it from IOSFrameworks.
     #
     # === Example
     #

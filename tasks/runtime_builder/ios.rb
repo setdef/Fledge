@@ -9,7 +9,7 @@ require "fileutils"
 require "json"
 require "tmpdir"
 require_relative "mobile"
-require_relative "../../lib/fledge/mobile_project/ios_libraries"
+require_relative "../../lib/fledge/mobile_project/ios_frameworks"
 require_relative "../../lib/fledge/mobile_project/ios_ruby_extensions"
 
 class RuntimeBuilder
@@ -91,11 +91,11 @@ class RuntimeBuilder
       FileUtils.mkdir_p(extensions.indexes)
       Dir.mktmpdir("fledge-indexes") do |work|
         frameworks = extensions.frameworks
-        Fledge::MobileProject::IOSLibraries.xcframeworks(work,
-          frameworks.map { |name, files| Fledge::MobileProject::IOSLibraries::Framework.new(name, files, extensions.manifests(name), nil) },
+        Fledge::MobileProject::IOSFrameworks.xcframeworks(work,
+          frameworks.map { |name, files| Fledge::MobileProject::IOSFrameworks::Framework.new(name, files, extensions.manifests(name), nil) },
           identifier: "org.setdef.fledge", version: bundle_version(stage))
         frameworks.each_key do |name|
-          made = File.join(work, Fledge::MobileProject::IOSLibraries::FOLDER, "#{name}.xcframework")
+          made = File.join(work, Fledge::MobileProject::IOSFrameworks::FOLDER, "#{name}.xcframework")
           FileUtils.cp(File.join(made, "Info.plist"), File.join(extensions.indexes, "#{name}.plist"))
         end
       end
@@ -140,13 +140,13 @@ class RuntimeBuilder
     end
 
     # The framework's Info.plist, with the keys an extension's framework
-    # carries (Fledge::MobileProject::IOSLibraries.info), Fledge's own
+    # carries (Fledge::MobileProject::IOSFrameworks.info), Fledge's own
     # identifier, and Ruby's version (#bundle_version).
     private def info(target, framework, stage)
       Dir.mktmpdir("fledge-info") do |work|
         json = File.join(work, "Info.json")
-        File.write(json, JSON.generate(Fledge::MobileProject::IOSLibraries.info(FRAMEWORK, identifier: "org.setdef.fledge",
-          version: bundle_version(stage), platform: Fledge::MobileProject::IOSLibraries::PLATFORMS.fetch(target.slice))))
+        File.write(json, JSON.generate(Fledge::MobileProject::IOSFrameworks.info(FRAMEWORK, identifier: "org.setdef.fledge",
+          version: bundle_version(stage), platform: Fledge::MobileProject::IOSFrameworks::PLATFORMS.fetch(target.slice))))
         @builder.run("plutil", "-convert", "xml1", "-o", File.join(framework, "Info.plist"), json)
       end
     end

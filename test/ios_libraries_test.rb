@@ -1,16 +1,13 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "support/recorded_commands"
 
 # Fledge::MobileProject::IOSLibraries: what an iOS app's frameworks of
-# gems' extensions and of libraries for Ruby's ffi are named, what each one's Info.plist says,
-# and the links at the paths where the gems look for them, from
-# libraries described in memory. The frameworks themselves, made with
+# gems' extensions and of libraries for Ruby's ffi are named, and the
+# links at the paths where the gems look for them, from libraries
+# described in memory. The frameworks themselves, made with
 # Xcode's tools, are test/integration/mobile_extensions_build_test.rb's.
 class IOSLibrariesTest < Minitest::Test
-  include RecordedCommands
-
   def setup
     @dir = Dir.mktmpdir
   end
@@ -69,38 +66,6 @@ class IOSLibrariesTest < Minitest::Test
     assert_equal({ "fledgelib.SDL3" => { "ios-arm64" => sdl, "ios-arm64-simulator" => sdl } }, frameworks)
     assert_equal ["fledgelib.SDL3"], libraries.linked
     refute_path_exists root
-  end
-
-  # The link is relative, so it reaches the framework from wherever the
-  # bundle is: up out of fledge/ and each folder of the path, then into
-  # Frameworks/. Both paths are expanded, since on Windows an expanded
-  # path begins with the drive's letter.
-  def test_a_link_leads_from_its_path_in_the_ruby_root_to_the_frameworks_binary
-    target = Fledge::MobileProject::IOSLibraries.target("lib/ruby/gems/4.1.0+5/gems/thing-1.0.0/ext/libthing.bundle", "fledgeffi.thing")
-
-    assert_equal "../../../../../../../../Frameworks/fledgeffi.thing.framework/fledgeffi.thing", target
-    assert_equal File.expand_path("/App.app/Frameworks/fledgeffi.thing.framework/fledgeffi.thing"),
-      File.expand_path(target, "/App.app/fledge/lib/ruby/gems/4.1.0+5/gems/thing-1.0.0/ext")
-  end
-
-  # Each slice's framework names its own platform, and the app's
-  # identifier, version, and minimum iOS.
-  def test_a_frameworks_info_plist_names_its_binary_platform_and_the_apps_identity
-    info = Fledge::MobileProject::IOSLibraries.info("fledgeffi.thing", identifier: "com.example.Hello", version: "1.2.3",
-      platform: "iPhoneSimulator")
-
-    assert_equal({
-      "CFBundleDevelopmentRegion" => "en",
-      "CFBundleExecutable" => "fledgeffi.thing",
-      "CFBundleIdentifier" => "com.example.Hello.fledgeffi.thing",
-      "CFBundleInfoDictionaryVersion" => "6.0",
-      "CFBundleName" => "fledgeffi.thing",
-      "CFBundlePackageType" => "FMWK",
-      "CFBundleShortVersionString" => "1.2.3",
-      "CFBundleSupportedPlatforms" => ["iPhoneSimulator"],
-      "CFBundleVersion" => "1.2.3",
-      "MinimumOSVersion" => "15.0",
-    }, info)
   end
 
   # The frameworks are the libraries of both slices, by name.
@@ -164,104 +129,6 @@ class IOSLibrariesTest < Minitest::Test
     found = %w[thin universal class text link].select { |name| Fledge::MobileProject::IOS.mach_o?(File.join(@dir, name)) }
 
     assert_equal %w[thin universal], found
-  end
-
-  # Each framework is laid out for every slice, and the tools that finish
-  # them start once for all of the frameworks: one search for
-  # install_name_tool, an edit of each binary, one plutil for every
-  # Info.plist, and one xcodebuild for each XCFramework that has no index.
-  def test_the_frameworks_of_an_app_are_finished_by_one_run_of_each_tool
-    project = File.join(@dir, "project")
-    manifest = File.join(@dir, "privacy.xcprivacy")
-    File.write(manifest, "<privacy/>")
-    laid = {}
-    answer = proc do |*command|
-      next "" unless command.first == "xcodebuild"
-
-      command.each_cons(2).select { |flag, _| flag == "-framework" }.each do |_, folder|
-        laid[folder] = Dir.children(folder).sort.to_h { |file| [file, File.read(File.join(folder, file))] }
-      end
-      ""
-    end
-
-    recorded = recording_commands(read: "/Xcode/install_name_tool", answer:) do
-      Fledge::MobileProject::IOSLibraries.xcframeworks(project, [xcframework("a"), xcframework("b", manifest)], identifier: "com.example.Hello",
-        version: "1.0.0")
-    end
-
-    assert_equal [%w[xcrun --find install_name_tool]], recorded.reads
-    edits, others = recorded.runs.partition { |command| command.first == "/Xcode/install_name_tool" }
-    plutils, xcodebuilds = others.partition { |command| command.first == "plutil" }
-    assert_equal [["/Xcode/install_name_tool", "-id"]] * 4, edits.map { |command| command.first(2) }
-    assert_equal laid.keys.map { |folder| [File.join(folder, File.basename(folder, ".framework")), "@rpath/#{File.basename(folder)}/#{File.basename(folder, '.framework')}"] }.sort,
-      edits.map { |command| command.last(2).reverse }.sort
-    assert_equal 1, plutils.size
-    assert_equal laid.keys.map { |folder| File.join(folder, "Info.plist") }.sort, plutils.first.drop(3).sort
-    assert_equal [%w[plutil -convert xml1]], plutils.map { |command| command.first(3) }
-    assert_equal %w[a b], xcodebuilds.map { |command| File.basename(command.last, ".xcframework").delete_prefix("fledge.") }.sort
-    assert_equal [File.join(project, "Frameworks")], xcodebuilds.map { |command| File.dirname(command.last) }.uniq
-    assert_equal 4, laid.size
-    laid.each do |folder, files|
-      name = File.basename(folder, ".framework")
-      assert_equal "#{name.delete_prefix('fledge.')} #{File.basename(File.dirname(folder))}", files.fetch(name), folder
-      assert_equal "com.example.Hello.#{name}", JSON.parse(files.fetch("Info.plist")).fetch("CFBundleIdentifier"), folder
-    end
-    manifests = laid.select { |folder, files| files.key?("PrivacyInfo.xcprivacy") }.keys.map { |folder| folder.split("/").last(2) }
-    assert_equal [%w[ios-arm64 fledge.b.framework]], manifests
-  end
-
-  # A framework the runtime's build indexed is written in its XCFramework
-  # in the project, with the index as the XCFramework's Info.plist, and
-  # Xcode's tool isn't started to make one.
-  def test_a_framework_with_an_index_is_written_in_place_beside_the_index
-    project = File.join(@dir, "project")
-    index = File.join(@dir, "index.plist")
-    File.write(index, "<plist/>")
-
-    recorded = recording_commands(read: "/Xcode/install_name_tool") do
-      Fledge::MobileProject::IOSLibraries.xcframeworks(project, [xcframework("a").with(index:)], identifier: "com.example.Hello", version: "1.0.0")
-    end
-
-    xcframework = File.join(project, "Frameworks", "fledge.a.xcframework")
-    assert_equal "<plist/>", File.read(File.join(xcframework, "Info.plist"))
-    assert_equal "a ios-arm64", File.read(File.join(xcframework, "ios-arm64", "fledge.a.framework", "fledge.a"))
-    assert_equal %w[/Xcode/install_name_tool plutil], recorded.runs.map(&:first).uniq.sort
-  end
-
-  # A tool that fails names the framework it was finishing.
-  def test_a_failed_install_name_names_its_framework
-    answer = proc do |*command|
-      raise Fledge::Error, "install_name_tool failed (exit 1):\nno room" if command.last.end_with?("/ios-arm64/fledge.b.framework/fledge.b")
-
-      ""
-    end
-
-    error = assert_raises(Fledge::Error) do
-      recording_commands(read: "/Xcode/install_name_tool", answer:) do
-        Fledge::MobileProject::IOSLibraries.xcframeworks(File.join(@dir, "project"), [xcframework("a"), xcframework("b")],
-          identifier: "com.example.Hello", version: "1.0.0")
-      end
-    end
-
-    assert_equal "fledge.b: install_name_tool failed (exit 1):\nno room", error.message
-  end
-
-  # Nothing is started for an app with no frameworks.
-  def test_no_framework_starts_no_tool
-    recorded = recording_commands { Fledge::MobileProject::IOSLibraries.xcframeworks(@dir, [], identifier: "com.example.Hello", version: "1.0.0") }
-
-    assert_equal [[], []], [recorded.runs, recorded.reads]
-  end
-
-  # The framework fledge.NAME, whose binary for each slice is a file of
-  # its text, with the privacy manifest at +manifest+ for the device's.
-  private def xcframework(name, manifest = nil)
-    slices = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
-      path = File.join(@dir, "#{name}-#{slice}.dylib")
-      File.write(path, "#{name} #{slice}")
-      [slice, path]
-    end
-    Fledge::MobileProject::IOSLibraries::Framework.new("fledge.#{name}", slices, manifest ? { "ios-arm64" => manifest } : {}, nil)
   end
 
   private def library(gem, file)

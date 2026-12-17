@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest"
+require_relative "skip_line"
 
 # A Minitest plugin that lists, at the end of a run, each test file that
 # skipped tests, how many, and why. Minitest's own summary says only how
@@ -29,7 +30,7 @@ module Minitest
     # Prints a line for each file and message of a skip.
     def report
       @skips.each do |(file, message), count|
-        @io.puts "#{file}: #{count} of #{@runs.fetch(file)} tests skipped, so only CI runs them: #{message}"
+        @io.puts SkipLine.new(file:, skipped: count, tests: @runs.fetch(file), message:)
       end
     end
   end

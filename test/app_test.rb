@@ -163,6 +163,25 @@ class AppTest < Minitest::Test
     assert_equal "3.4.5", at(root).identity.version
   end
 
+  # Fledge reads an app in its caller's process, such as a Rake task
+  # under bundle exec, where later Bundler calls find their Gemfile by
+  # BUNDLE_GEMFILE or, when it's unset, in the folders above the working
+  # folder.
+  def test_reading_a_gemspec_leaves_bundle_gemfile_as_it_was
+    root = FakeProject.write(@dir, name: "my_cool_app")
+    saved = ENV.fetch("BUNDLE_GEMFILE", nil)
+
+    found = [File.join(@dir, "elsewhere", "Gemfile"), nil].map do |gemfile|
+      ENV["BUNDLE_GEMFILE"] = gemfile
+      at(root)
+      ENV.fetch("BUNDLE_GEMFILE", nil)
+    end
+
+    assert_equal [File.join(@dir, "elsewhere", "Gemfile"), nil], found
+  ensure
+    ENV["BUNDLE_GEMFILE"] = saved
+  end
+
   def test_a_gemspec_without_a_gemfile_says_how_to_add_one
     root = FakeProject.write(@dir, name: "lonely")
     File.delete(File.join(root, "Gemfile"))

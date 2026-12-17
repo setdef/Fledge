@@ -20,7 +20,6 @@ lib/fledge/app.rb:
   - ["FalselyAccepted","MethodExpression","path = File.join(root, paths.first.to_s)","path = File.join(root, paths.last.to_s)"]
   - ["FalselyAccepted","MethodExpression","programs.group_by { |program| program.name.downcase }.each_value do |same|","programs.group_by { |program| program.name.upcase }.each_value do |same|"]
   - ["FalselyAccepted","MethodExpression","raise Error, \"#{what} is empty. #{fix}\" if name.strip.empty?","raise Error, \"#{what} is empty. #{fix}\" if name.empty?"]
-  - ["FalselyAccepted","NullLiteral","saved = ENV.fetch(\"BUNDLE_GEMFILE\", nil)","saved = ENV.fetch(\"BUNDLE_GEMFILE\", \"pym was here!\")"]
   - ["FalselyAccepted","OptionalChaining","raise Error, \"#{file}: #{same.map(&:entry).join(' and ')} are both named #{same.first&.name}; give each its own\"","raise Error, \"#{file}: #{same.map(&:entry).join(' and ')} are both named #{same.first.name}; give each its own\""]
   - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i"]
   - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\D|lpt\\d)(?:\\..*)?\\z/i"]
@@ -5069,6 +5068,7 @@ lib/fledge/platform.rb:
   - ["FalselyAccepted","NullLiteral","return \"#{cpu}-linux\" if os == \"linux\" && [nil, \"gnu\"].include?(version)","return \"#{cpu}-linux\" if os == \"linux\" && [\"pym was here!\", \"gnu\"].include?(version)"]
   tests:
   - "test/app_gems_test.rb"
+  - "test/app_test.rb"
   - "test/appimage_runtime_test.rb"
   - "test/assembly_build_tools_test.rb"
   - "test/assembly_test.rb"

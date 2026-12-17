@@ -2,17 +2,32 @@
   {
     "tag_name": "llvmorg-23.1.6",
     "draft": false,
-    "prerelease": false
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.zst"
+      }
+    ]
   },
   {
     "tag_name": "llvmorg-23.1.5",
     "draft": false,
-    "prerelease": false
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst"
+      }
+    ]
   },
   {
     "tag_name": "llvmorg-23.1.4",
     "draft": false,
-    "prerelease": false
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "clang+llvm-23.1.4-x86_64-pc-windows-msvc.tar.zst"
+      }
+    ]
   },
   {
     "tag_name": "llvmorg-23.1.3",

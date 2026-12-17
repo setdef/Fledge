@@ -280,6 +280,12 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
       package ? AlpinePackage.upstream(version) : version
     end
 
+    # The GitHub repository whose releases the upstream lists; nil for
+    # another kind of upstream.
+    def repository
+      url[%r{\Ahttps://api\.github\.com/repos/([^/]+/[^/]+)/releases}, 1]
+    end
+
     # Whether the versions come from GitHub's list of releases.
     def github?
       url.start_with?("https://api.github.com/")
@@ -597,14 +603,16 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 
   # The versions of +newer+ whose release lacks a file the pin holds
-  # (FileSet), each with why, reading the files of the answer +body+.
+  # (FileSet, or AssetNames for a GitHub release's assets), each with why,
+  # reading the files of the answer +body+.
   private def lacking_withheld(upstream, newer, body, current)
-    return {} unless upstream.files
+    return {} unless upstream.github?
 
-    held = upstream.files.held(sources, upstream.pins)
+    held = upstream.files ? upstream.files.held(sources, upstream.pins) : AssetNames.held(sources, upstream.pins, upstream.repository)
+
     listed = upstream.assets(body, current)
     newer.to_h do |version|
-      missing = upstream.files.lacking(held, listed.fetch(version))
+      missing = upstream.files ? upstream.files.lacking(held, listed.fetch(version)) : AssetNames.lacking(held, current, version, listed.fetch(version))
       [version, ("the release lacks #{missing.join(', ')}, which a move of the pin needs" unless missing.empty?)]
     end.compact
   end
@@ -683,6 +691,7 @@ class PinWatch < Data.define(:sources, :upstreams, :unwatched)
   end
 end
 
+require_relative "pin_watch/asset_names"
 require_relative "pin_watch/deb_set"
 require_relative "pin_watch/file_set"
 require_relative "pin_watch/build_tools_revision"

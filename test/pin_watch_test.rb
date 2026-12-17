@@ -9,8 +9,9 @@ require "stringio"
 # The watch that finds a pin upstream has released a newer version of,
 # against what each upstream answered on 2026-11-22, saved in
 # test/fixtures/pin_watch with each answer cut down to what the watch
-# reads: the tags and flags of GitHub's releases, and the lines of each
-# page that name a version.
+# reads: the tags and flags of GitHub's releases, the names of a release's
+# files for a pin that takes one by name, and the lines of each page that
+# name a version.
 class PinWatchTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   ANSWERS = File.join(__dir__, "fixtures/pin_watch")
@@ -539,6 +540,68 @@ end,
     found = outfit(JSON.generate(listing.select { |release| release["tag_name"] == "v0.1.1" }), pin)
 
     assert_equal [:withheld, ["0.1.1"]], [found.status, found.withheld.keys]
+  end
+
+  LLVM_DOWNLOAD = "https://github.com/llvm/llvm-project/releases/download"
+
+  # LLVM's listing, of the releases +built+ gives (a tag, with the
+  # platforms its release holds a .tar.zst of), as the pin of
+  # llvm-readobj, which takes the x86_64 Windows archive, reads it.
+  def llvm_releases(**built)
+    JSON.generate(built.map do |tag, platforms|
+      version = tag.to_s.delete_prefix("v").tr("_", ".")
+      {
+"tag_name" => "llvmorg-#{version}",
+"draft" => false,
+"prerelease" => false,
+"published_at" => "2026-12-15T12:17:35Z",
+"assets" => platforms.map { |platform| { "name" => "clang+llvm-#{version}-#{platform}-pc-windows-msvc.tar.zst" } },
+}
+    end)
+  end
+
+  def llvm(releases, today: Date.new(2026, 12, 17))
+    pin = {
+"llvm-readobj" => {
+"version" => "23.1.7",
+"path" => "clang+llvm-23.1.7-x86_64-pc-windows-msvc/bin/llvm-readobj.exe",
+"url" => "#{LLVM_DOWNLOAD}/llvmorg-23.1.7/clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.zst",
+},
+}
+    url = PinWatch::Upstream.from("llvm-readobj", entry("llvm-readobj")).url
+    watch(pin, "llvm-readobj" => entry("llvm-readobj")).run(Answers.new(url => releases), today:).first
+  end
+
+  # LLVM's 23.1.8 has only the ARM64 Windows archive, so a move of the pin
+  # to it would find no file to take.
+  def test_a_release_without_the_archive_the_pin_takes_is_withheld_with_the_file_it_lacks
+    found = llvm(llvm_releases(v23_1_8: %w[aarch64]))
+
+    assert_equal [:withheld, nil, "2026-12-15", 0], [found.status, found.newer, found.since, PinWatch.exit_status([found])]
+    assert_equal({ "23.1.8" => "the release lacks clang+llvm-23.1.8-x86_64-pc-windows-msvc.tar.zst, which a move of the pin needs" }, found.withheld)
+  end
+
+  def test_the_watch_takes_the_newest_release_that_has_the_archive_the_pin_takes
+    found = llvm(llvm_releases(v23_1_9: %w[aarch64 x86_64], v23_1_8: %w[aarch64]))
+
+    assert_equal [:newer, "23.1.9", {}], [found.status, found.newer, found.withheld]
+  end
+
+  # A file that no release renames, as rcedit's is, is a file a release may
+  # lack too.
+  def test_a_release_without_a_file_that_keeps_its_name_in_every_release_is_withheld
+    pin = { "rcedit" => { "version" => "2.0.0", "url" => "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" } }
+    release = { "tag_name" => "v2.0.1", "draft" => false, "prerelease" => false, "assets" => [{ "name" => "rcedit-x86.exe" }] }
+    url = PinWatch::Upstream.from("rcedit", entry("rcedit")).url
+    found = watch(pin, "rcedit" => entry("rcedit")).run(Answers.new(url => JSON.generate([release]))).first
+
+    assert_equal [:withheld, { "2.0.1" => "the release lacks rcedit-x64.exe, which a move of the pin needs" }], [found.status, found.withheld]
+  end
+
+  def test_a_release_withheld_for_longer_than_the_held_days_fails_the_watch
+    found = llvm(llvm_releases(v23_1_8: %w[aarch64]), today: Date.new(2026, 12, 15) + PinWatch::HELD_DAYS + 1)
+
+    assert_equal [:overdue, 1], [found.status, PinWatch.exit_status([found])]
   end
 
   RUBY_PREVIEW2 = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz"

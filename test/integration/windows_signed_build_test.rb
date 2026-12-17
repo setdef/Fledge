@@ -6,7 +6,7 @@ require "digest"
 require "open3"
 
 # A whole Windows build signed by its developer's own command (fledge
-# build --sign-command), on Windows, with the Windows runtime,
+# build --sign-command), on Windows, with the Windows runtimes,
 # through fledge build as a developer runs it, in a process of its own.
 # The command is the stand-in of test/support/stand_in_signer.rb.
 # test/sign_command_test.rb covers Fledge::SignCommand itself.
@@ -69,13 +69,21 @@ class WindowsSignedBuildTest < Minitest::Test
       "-o", File.join(dir, "dist"), WINDOWED_APP, chdir: dir)
   end
 
-  # The folder of runtimes with this Windows computer's, or a skip.
+  # The folder of runtimes with this Windows computer's default runtime and
+  # its opt-in one, which the windowed app builds on, or a skip, or a
+  # failure where FLEDGE_REQUIRE_RUNTIME is set.
   private def windows_runtimes
     runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
-    found = Gem.win_platform? && File.file?(File.join(runtimes, Fledge::Runtimes.file_name(Fledge::Platform.local)))
-    return runtimes if found
+    skip "a Windows app is built on Windows, with a Windows runtime" unless Gem.win_platform?
 
-    flunk "no Windows runtime in #{runtimes}" if ENV["FLEDGE_REQUIRE_RUNTIME"] && Gem.win_platform?
-    skip "a Windows app is built on Windows, with a Windows runtime"
+    [false, true].each do |opt_in|
+      name = Fledge::Runtimes.file_name(Fledge::Platform.local, opt_in:)
+      next if File.file?(File.join(runtimes, name))
+
+      message = "no #{name} in #{runtimes}; run bundle exec rake runtime"
+      flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
+      skip message
+    end
+    runtimes
   end
 end

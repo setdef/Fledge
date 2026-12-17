@@ -39,9 +39,11 @@ class PinCheck
   # files.
   # The check of the move of the pin whose entry of runtime/upstreams.yml
   # is +entry+, in the checkout at +root+, against its HEAD, which has not
-  # committed the move; downloading with +cache+.
+  # committed the move; downloading with +cache+. A file of Pins::FILES
+  # that the checkout lacks is read neither at HEAD nor in the checkout,
+  # as Pins.load leaves it out.
   def self.of(root, entry, cache:)
-    paths = [*Pins::FILES, "runtime/licenses.yml"]
+    paths = [*Pins.present(root), "runtime/licenses.yml"]
     before = paths.to_h { |path| [path, committed(root, path)] }
     after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
     new(before:, after:, entry:, cache:)

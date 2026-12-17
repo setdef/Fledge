@@ -194,4 +194,15 @@ class PinCheckTest < Minitest::Test
       assert_equal [NEW], cache.asked
     end
   end
+
+  # Pins.load reads each file of Pins::FILES the checkout has, and so
+  # does the check, which the pin watch runs on every move.
+  def test_the_check_of_a_checkout_without_a_file_of_pins_reads_the_others
+    checkout("runtime/sources.yml" => sources(OLD, "aa"), "runtime/licenses.yml" => licenses("3.5.2")) do |root|
+      File.write(File.join(root, "runtime/sources.yml"), sources(NEW, "bb"))
+      File.write(File.join(root, "runtime/licenses.yml"), licenses("3.8.1"))
+
+      assert_empty PinCheck.of(root, { "pins" => ["mobile.libffi"], "licenses" => ["libffi-mobile"] }, cache: Cache.new(NEW)).problems("3.8.1")
+    end
+  end
 end

@@ -34,7 +34,8 @@ module Pins
     present(root).find { |path| YAML.safe_load_file(File.join(root, path)).key?(key) } || FILES.first
   end
 
-  private_class_method def self.present(root)
+  # Each of FILES that the checkout at +root+ has, in order.
+  def self.present(root)
     FILES.select { |path| File.file?(File.join(root, path)) }
   end
 end

@@ -326,8 +326,8 @@ images:
     version: "2026-11-16"
     image: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
   amazonlinux-2023:
-    version: "2026-12-12"
-    image: amazonlinux:2023@sha256:0b8460a39462f1efd41152593a6aa68e48b6a203fe45784196656c0792bba11f
+    version: "2026-12-16"
+    image: amazonlinux:2023@sha256:12e746b09180b77a55e59eff415133b76363a3353088c934bba86094cf96d8fb
   debian-bookworm-slim:
     version: "2026-11-24"
     image: debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e

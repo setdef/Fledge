@@ -41,14 +41,14 @@
  * Ruby's DLL beside them. RbConfig.ruby, Gem.ruby, the gems'
  * .bat wrappers, and mkmf all name ruby.exe there, so nothing but the
  * program changes. Its manifest is the launcher's (windows.manifest), so
- * a Ruby the app starts has the app's ANSI code page, UTF-8.
+ * a Ruby the app starts runs as the app does.
  * There it differs from main.c in two other calls: first of all,
  * fledge_limit_dll_search, so it loads DLLs from where the launcher's
  * Ruby does; and once ruby_sysinit has read the command line as Ruby
  * reads it, fledge_relaunch, which, when the first argument is the app's
  * own program, runs the app's launcher in a process of its own and waits
  * for it, as Ruby's own exec does on Windows. Its setlocale is
- * main.c's: Windows takes the C runtime's code page from the manifest.
+ * main.c's.
  *
  * Its license is Ruby's, like the rest of what it is made of; the
  * runtime's notices/ruby/ covers it. relaunch.c, windows_relaunch.c,

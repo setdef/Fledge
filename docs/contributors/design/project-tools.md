@@ -252,6 +252,20 @@ Rejected:
 - **The listing says what a release holds, and `SHA256SUMS` what the move writes.** A release whose listing has a file that its `SHA256SUMS` lacks passes the watch and stops the move, which fails the watch for a person.
 - **A plain move after a breaking one leaves the entry breaking.** A second move before a release joins the entry for the pin, which keeps the version it moved from, and the entry keeps its reason.
 
+### Starting the watch for a release of Outfit
+
+Fledge releases a version with a new release of Ruby at most a day after Ruby publishes it (issue 297), and Ruby reaches Fledge through a release of Outfit. A daily run can't meet that: a release published just after a run waits a day for the next, and CI's run of the move and the release take an hour or more after that. GitHub also starts scheduled runs late or not at all. In December 2026 it started the pin watch's runs, scheduled for 06:37 UTC, as much as 20 hours late, and started 6 runs of the build cop's twice-hourly schedule from 14 to 17 December.
+
+`outfit-watch.yml` runs each time a run of CI on `trunk` ends, and each hour. `.github/scripts/outfit-watch.sh` compares outfit-rb/builds' newest release with the `outfit` pin on `trunk` and, when they differ, starts a run of `pin-watch.yml` with `workflow_dispatch`, which a run's own token may start. It starts none while a run of the pin watch is under way, or when one started after the release and less than 3 hours ago, so a release the watch can't take yet, such as one that lacks a platform, costs at most 8 runs of the watch a day. The check reads two answers from GitHub's API and runs nothing from the checkout's tools or an upstream, so its token may start workflows.
+
+Options that lost:
+
+- **Running the pin watch more often on its schedule.** GitHub drops scheduled runs, whatever their frequency, and each run of the watch sets up the whole checkout for minutes and moves every pin, so each failing upstream would fail it, and call a person, that many more times.
+- **Starting the pin watch itself when a run of CI ends.** It would set up the checkout after every run of CI, about 50 on a busy day, to find nothing to move. And a run of the pin watch that found Outfit current would still take the place of a scheduled run waiting in the `pin-watch` concurrency group.
+- **A dispatch from outfit-rb/builds when it publishes a release.** It would start the watch within minutes on any day, but it needs a token in that repository that may start workflows in this one.
+
+What it can't do: on a day when nobody pushes to `trunk`, only the schedules start it, and GitHub may start none of them for most of a day.
+
 ### The watch job and the push job
 
 GitHub doesn't start a workflow run for a push made with a run's `GITHUB_TOKEN` ("Triggering a workflow" in GitHub's documentation), so the moves go to `trunk` with a token of the release App, the one `ci.yml` gives Cutter to tag releases with. No process may hold that token on a runner where code from the checkout or an upstream runs ([#348](https://github.com/setdef/Fledge/issues/348)): the tasks, `bin/check`, `rake`, the gems, and the tools mise installs. Unsetting the variable doesn't keep the token from them, since a child process can read its parent's `/proc/PID/environ`, and a Linux runner gives every process passwordless `sudo`. Each job on a GitHub-hosted runner with more than one CPU, such as `ubuntu-24.04`, gets a new virtual machine, so the token stays on a runner of its own:

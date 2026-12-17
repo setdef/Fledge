@@ -1,0 +1,58 @@
+# Starts the pin watch (pin-watch.yml) soon after outfit-rb/builds
+# publishes a release newer than the outfit pin, so that a release of
+# Ruby reaches a release of Fledge within a day (issue 297). The pin
+# watch's daily schedule can't do that alone: in December 2026 GitHub
+# started its runs, scheduled for 06:37 UTC, as much as 20 hours late,
+# and started 6 runs of the build cop's twice-hourly schedule from 14 to
+# 17 December. So this workflow runs each
+# time a run of CI on trunk ends, as well as on a schedule of its own,
+# and .github/scripts/outfit-watch.sh starts a run of the pin watch with
+# workflow_dispatch, which a run's own token may do, when the pin is
+# behind and no run of the pin watch since the release is under way or
+# less than 3 hours old. The job reads two answers from GitHub's API and
+# runs nothing from an upstream, so a run takes seconds.
+
+name: Outfit watch
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [trunk]
+  schedule:
+    # Each hour, for the days when nobody pushes to trunk, at a minute
+    # when few other schedules start.
+    - cron: "29 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: outfit-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Start the pin watch for a newer release of Outfit
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # trunk's runtime/sources.yml and the script.
+      contents: read
+      # The pin watch's runs, and starting one.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/outfit-watch.sh
+            runtime/sources.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Start the pin watch when Outfit's newest release is not the pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/outfit-watch.sh

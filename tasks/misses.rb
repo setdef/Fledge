@@ -16,6 +16,9 @@ module Misses
   # The record's path, relative to the repository.
   PATH = "test/misses.yml"
 
+  # The paths of lib/'s Ruby files, the files the record holds.
+  LIB = %r{\Alib/.*\.rb\z}
+
   # What the record holds for one file of lib/: each miss's fingerprint
   # (Pym::Miss#fingerprint), sorted, and the test files whose tests run
   # the file's code, which tells which files a change to a test can reach.
@@ -147,7 +150,7 @@ module Misses
     # those that only a changed test file reaches; each tier sorted.
     def prioritized
       tests = @changed.select { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
-      tiers = [@changed.grep(%r{\Alib/.*\.rb\z}), @head.changed_since(@base), escaped, @base.reached_by(tests)]
+      tiers = [@changed.grep(LIB), @head.changed_since(@base), escaped, @base.reached_by(tests)]
       tiers.flat_map(&:sort).uniq & @present
     end
 
@@ -178,7 +181,7 @@ module Misses
     # The paths whose change leaves what the other tests run to the
     # entries and to the changed test files: lib/'s Ruby, the test files,
     # and the record.
-    FOLLOWED = %r{\A(?:lib/.*\.rb|test/.*_test\.rb|#{Regexp.escape(PATH)})\z}
+    FOLLOWED = Regexp.union(LIB, %r{\Atest/.*_test\.rb\z}, /\A#{Regexp.escape(PATH)}\z/)
 
     def initialize(changed:, base:, root:)
       @changed = changed
@@ -190,7 +193,7 @@ module Misses
     def of(path)
       return Pym::TEST_FILES unless followed?
 
-      found = [path, *@changed.grep(%r{\Alib/.*\.rb\z})].flat_map { |each| @base[each].tests } | unit_tests
+      found = [path, *@changed.grep(LIB)].flat_map { |each| @base[each].tests } | unit_tests
       found = found.select { |test| File.file?(File.join(@root, test)) }.sort
       found.empty? ? Pym::TEST_FILES : found
     end
@@ -315,6 +318,16 @@ module Misses
     # Whether verifying the file at +path+ under +root+ fits the time left,
     # by the guess.
     def fits?(path, root) = @clock.call + FILE + (LINE * File.foreach(File.join(root, path)).count) <= @deadline
+
+    # What a verification is limited to, as Pym::Verification#run takes it.
+    def limits = { deadline:, clock: }
+
+    # The budget of rake misses, which verifies every file it chooses,
+    # however long that takes.
+    UNLIMITED = Data.define do
+      def fits?(_path, _root) = true
+      def limits = {}
+    end.new
   end
 
   # The check of the commits since a base (+check+, a FastCheck), and of
@@ -365,17 +378,16 @@ module Misses
     # The Judgment of +files+, each verified in full in its turn with the
     # test files Controls leaves it, and again with every unit test when
     # those show it worse, since another test could have rejected one of
-    # its static changes; and the files it had no time for. With +budget+ (a Budget), it verifies a
-    # file only while the budget has time for it, and has no time for a
-    # file whose guessed time is past what is left, or one whose
-    # verification ran past the budget and was stopped.
-    def judge_each(files, budget: nil)
+    # its static changes; and the files that +budget+ (a Budget) had no
+    # time for: a file whose guessed time is past what is left, and one
+    # whose verification ran past the budget and was stopped.
+    def judge_each(files, budget: Budget::UNLIMITED)
       measured = {}
       misses = {}
       skipped = files.select do |file|
-        next true if budget && !budget.fits?(file, @root)
+        next true unless budget.fits?(file, @root)
 
-        entries, found = settle(file, **(budget ? { deadline: budget.deadline, clock: budget.clock } : {}))
+        entries, found = settle(file, budget.limits)
         measured.merge!(entries)
         misses.merge!(found)
         false
@@ -398,18 +410,18 @@ module Misses
 
     private def controls = @controls ||= Controls.new(changed: @check.changed, base:, root: @root)
 
-    private def settle(file, **deadline)
+    private def settle(file, limits)
       tests = controls.of(file)
-      entries, found = measure([file], tests, **deadline)
+      entries, found = measure([file], tests, limits)
       return [entries, found] if tests == Pym::TEST_FILES || entries.fetch(file).misses.size <= base[file].misses.size
 
-      measure([file], Pym::TEST_FILES, **deadline)
+      measure([file], Pym::TEST_FILES, limits)
     end
 
-    private def measure(files, tests, deadline: nil, clock: nil)
+    private def measure(files, tests, limits = {})
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:).run(**{ deadline:, clock: }.compact)
+      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:).run(**limits)
       json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
       [Measurement.new(log:, files:, json:).entries, log.misses.group_by(&:path)]
     end

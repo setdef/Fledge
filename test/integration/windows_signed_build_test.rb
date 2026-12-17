@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../support/stand_in_signer"
+require_relative "../support/windowed_apps"
 require "digest"
 require "open3"
 
@@ -10,8 +11,11 @@ require "open3"
 # through fledge build as a developer runs it, in a process of its own.
 # The command is the stand-in of test/support/stand_in_signer.rb.
 # test/sign_command_test.rb covers Fledge::SignCommand itself.
+#
+# The tests run on the default runtime, and again on the opt-in runtime
+# (WindowsSignedOptInBuildTest), whose makensis writes the setup program
+# with another compression module, and signs it as it writes it.
 class WindowsSignedBuildTest < Minitest::Test
-  WINDOWED_APP = File.expand_path("../../test/fixtures/windowed_app", __dir__)
   EXE = File.expand_path("../../exe/fledge", __dir__)
   LIB = File.expand_path("../../lib", __dir__)
 
@@ -62,28 +66,36 @@ class WindowsSignedBuildTest < Minitest::Test
     end
   end
 
-  # Runs fledge build on test/fixtures/windowed_app into +dir+ with +env+ and
-  # +arguments+, and returns its output, its errors, and its status.
+  # Whether the build is on the opt-in runtime, which a project that opts
+  # in builds on.
+  def opt_in? = false
+
+  # Runs fledge build on test/fixtures/windowed_app, or its copy that
+  # doesn't opt in, into +dir+ with +env+ and +arguments+, and returns its
+  # output, its errors, and its status.
   private def fledge(runtimes, dir, env, *)
+    project = opt_in? ? WindowedApps.opt_in : WindowedApps.default(File.join(dir, "window"))
     Open3.capture3({ "FLEDGE_RUNTIME_DIR" => runtimes }.merge(env), RbConfig.ruby, "-I", LIB, EXE, "build", *,
-      "-o", File.join(dir, "dist"), WINDOWED_APP, chdir: dir)
+      "-o", File.join(dir, "dist"), project, chdir: dir)
   end
 
-  # The folder of runtimes with this Windows computer's default runtime and
-  # its opt-in one, which the windowed app builds on, or a skip, or a
+  # The folder of runtimes with the runtime this Windows computer builds
+  # on, its default runtime or its opt-in one (#opt_in?), or a skip, or a
   # failure where FLEDGE_REQUIRE_RUNTIME is set.
   private def windows_runtimes
     runtimes = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
     skip "a Windows app is built on Windows, with a Windows runtime" unless Gem.win_platform?
 
-    [false, true].each do |opt_in|
-      name = Fledge::Runtimes.file_name(Fledge::Platform.local, opt_in:)
-      next if File.file?(File.join(runtimes, name))
+    name = Fledge::Runtimes.file_name(Fledge::Platform.local, opt_in: opt_in?)
+    return runtimes if File.file?(File.join(runtimes, name))
 
-      message = "no #{name} in #{runtimes}; run bundle exec rake runtime"
-      flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
-      skip message
-    end
-    runtimes
+    message = "no #{name} in #{runtimes}; run bundle exec rake runtime"
+    flunk message if ENV["FLEDGE_REQUIRE_RUNTIME"]
+    skip message
   end
+end
+
+# WindowsSignedBuildTest's tests, on the opt-in runtime.
+class WindowsSignedOptInBuildTest < WindowsSignedBuildTest
+  def opt_in? = true
 end

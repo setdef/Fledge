@@ -5288,8 +5288,6 @@ lib/fledge/runtime_contents.rb:
   - ["FalselyAccepted","CallExpression","inside_all << inside","nil"]
   - ["FalselyAccepted","ConditionalExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| false }"]
   - ["FalselyAccepted","ConditionalExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| true }"]
-  - ["FalselyAccepted","ConditionalExpression","description = name if inside == DESCRIPTION","description = name if true"]
-  - ["FalselyAccepted","ConditionalExpression","elsif RBCONFIG.match?(inside)","elsif true"]
   - ["FalselyAccepted","ConditionalExpression","name ? \"#{version}.#{name}\" : version","true ? \"#{version}.#{name}\" : version"]
   - ["FalselyAccepted","LogicalOperator","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.start_with?(prefix) || !inside.end_with?(\"/\") }"]
   - ["FalselyAccepted","MethodExpression","[gem_dir.sub(%r{/?lib/ruby/gems/[^/]+\\z}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")","[gem_dir.gsub(%r{/?lib/ruby/gems/[^/]+\\z}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")"]

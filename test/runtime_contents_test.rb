@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "open3"
 
 class RuntimeContentsTest < Minitest::Test
   def test_reads_the_gem_folder_its_gems_and_its_ruby
@@ -138,6 +139,24 @@ class RuntimeContentsTest < Minitest::Test
     end
   end
 
+  # Packs +entries+ under the folder top into the archive +path+, with
+  # the top-level entries in the order given, and answers +path+. Given a
+  # folder, tar packs its files in the order the file system lists them,
+  # and on two computers' ext4 disks Linux listed RUBY_DESCRIPTION first on
+  # one and last on the other: code that took the last file for the
+  # description passed where it came last. tar packs the paths it is
+  # given in their order, on every computer.
+  def packed_in_order(path, entries)
+    Dir.mktmpdir do |stage|
+      top = File.join(stage, "top")
+      entries.each { |entry| entry.write_into(top) }
+      paths = entries.map { |entry| File.join("top", entry.path.split("/").first) }.uniq
+      out, status = Open3.capture2e(Fledge::Archive.tar, "-czf", path, "-C", stage, *paths)
+      assert_predicate status, :success?, out
+    end
+    path
+  end
+
   # RubyGems and Bundler compare a gem's required_ruby_version and a
   # Gemfile's ruby with Gem.ruby_version, which for a preview or a
   # development build of Ruby (PATCHLEVEL -1) adds the name
@@ -150,12 +169,11 @@ class RuntimeContentsTest < Minitest::Test
         rbconfig = "CONFIG[\"MAJOR\"] = \"4\"\nCONFIG[\"MINOR\"] = \"1\"\nCONFIG[\"TEENY\"] = \"0\"\n" \
           "CONFIG[\"PATCHLEVEL\"] = \"#{patchlevel}\"\nCONFIG[\"arch\"] = \"x86_64-linux\"\n"
         entries = [
+          *(description ? [Fledge::Entry.file("RUBY_DESCRIPTION", "#{description}\n")] : []),
           Fledge::Entry.file("#{under}lib/ruby/gems/4.1.0+5/specifications/a-1.gemspec", ""),
           Fledge::Entry.file("#{under}lib/ruby/4.1.0+5/x86_64-linux/rbconfig.rb", rbconfig),
-          *(description ? [Fledge::Entry.file("RUBY_DESCRIPTION", "#{description}\n")] : []),
         ]
-        path = File.join(dir, "runtime-#{entries.hash}.tar.gz")
-        Fledge::RuntimeContents.read(FakeRuntime.pack(path, "top", entries), under:)
+        Fledge::RuntimeContents.read(packed_in_order(File.join(dir, "runtime-#{entries.hash}.tar.gz"), entries), under:)
       end
 
       assert_equal "4.1.0.preview1", read.call("-1", "ruby 4.1.0preview1 (2026-10-11 master 2d08b5f42f)").ruby_version

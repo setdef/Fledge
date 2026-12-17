@@ -37,6 +37,23 @@ class PinCheck
   # runtime/upstreams.yml; a cache to download with
   # (DownloadCache#fetch); and the tools that read a Linux ruby's compiled
   # files.
+  # The check of the move of the pin whose entry of runtime/upstreams.yml
+  # is +entry+, in the checkout at +root+, against its HEAD, which has not
+  # committed the move; downloading with +cache+.
+  def self.of(root, entry, cache:)
+    paths = [*Pins::FILES, "runtime/licenses.yml"]
+    before = paths.to_h { |path| [path, committed(root, path)] }
+    after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
+    new(before:, after:, entry:, cache:)
+  end
+
+  private_class_method def self.committed(root, path)
+    text, status = Open3.capture2("git", "show", "HEAD:#{path}", chdir: root)
+    raise "git show HEAD:#{path} failed" unless status.success?
+
+    text
+  end
+
   def initialize(before:, after:, entry:, cache:, readers: Fledge::Binary::Readers.local("linux"))
     @before = before
     @after = after
@@ -168,17 +185,10 @@ if $PROGRAM_NAME == __FILE__
   root = File.expand_path("..", __dir__)
   report, name = ARGV
   finding = JSON.parse(File.read(report)).find { |each| each["name"] == name } or abort "#{report} has no #{name}"
-  paths = [*Pins::FILES, "runtime/licenses.yml"]
-  before = paths.to_h do |path|
-    text, status = Open3.capture2("git", "show", "HEAD:#{path}", chdir: root)
-    abort "git show HEAD:#{path} failed" unless status.success?
-    [path, text]
-  end
   file = YAML.safe_load_file(File.join(root, "runtime/upstreams.yml"))
   entry = PinWatch.watched(file.fetch("watched"), Pins.load(root)).fetch(name)
-  after = (paths + entry.fetch("verified", {}).keys).to_h { |path| [path, File.read(File.join(root, path))] }
   problems = Dir.mktmpdir("pin-check") do |folder|
-    PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(folder)).problems(finding.fetch("newer"))
+    PinCheck.of(root, entry, cache: DownloadCache.new(folder)).problems(finding.fetch("newer"))
   end
   problems.each { |problem| warn "#{name}: #{problem}" }
   exit(problems.empty? ? 0 : 1)

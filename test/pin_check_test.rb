@@ -165,4 +165,33 @@ class PinCheckTest < Minitest::Test
     problems = PinCheck.new(before:, after: after.call("3.8.1"), entry:, cache: Cache.new).problems("3.8.1")
     assert_equal ["gradle/verification-metadata.xml has no entry for com.android:signflinger 3.8.1: seed it on Linux, macOS, and Windows with `ruby tasks/gradle_dependencies.rb seed STORE --write`, and land that before the move"], problems
   end
+
+  # A checkout of +files+, committed, in which the block makes the move.
+  def checkout(files)
+    Dir.mktmpdir do |root|
+      git = -> (*args) { assert system("git", *args, chdir: root, out: File::NULL, err: File::NULL), "git #{args.join(' ')}" }
+      git.call("init", "-q")
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
+      end
+      git.call("add", "--all")
+      git.call("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "before")
+      yield root
+    end
+  end
+
+  # The pin watch runs the check on its checkout, the move made and not
+  # committed, so what HEAD commits is the pins before the move.
+  def test_the_check_of_a_checkout_holds_the_move_it_holds_to_what_head_commits
+    files = { "runtime/sources.yml" => sources(OLD, "aa"), ".config/ci-pins.yml" => "mise:\n  version: 1\n", "runtime/licenses.yml" => licenses("3.5.2") }
+    checkout(files) do |root|
+      File.write(File.join(root, "runtime/sources.yml"), sources(NEW, "bb"))
+      File.write(File.join(root, "runtime/licenses.yml"), licenses("3.8.1"))
+      cache = Cache.new(NEW)
+
+      assert_empty PinCheck.of(root, { "pins" => ["mobile.libffi"], "licenses" => ["libffi-mobile"] }, cache:).problems("3.8.1")
+      assert_equal [NEW], cache.asked
+    end
+  end
 end

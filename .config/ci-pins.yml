@@ -24,20 +24,20 @@ mise:
 # on, where mise.toml pins the same files, by the SHA-256 GitHub records
 # for each asset.
 pym:
-  version: 0.1.6
+  version: 0.2.1
   hosts:
     x86_64-linux:
-      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-x86_64-linux.gem
-      sha256: f617e72d39052b5b361a6d804ceececdf46c4bd583be73c7cb31a6ddd7e7eea9
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-x86_64-linux.gem
+      sha256: 8e344cce4ee772f5cfd99e845d2b806d68a5347c16380b98ab56010445fd8b30
     aarch64-linux:
-      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-aarch64-linux.gem
-      sha256: bbd2504a138702e1237dbcc3a4ba12a2aa72c31158f49005bcac3d1d99d15b31
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-aarch64-linux.gem
+      sha256: 5eab79981dd3c49e55b88e7c84b546b9667f6c424f35a370c3e31f34e98e49ea
     arm64-darwin:
-      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-arm64-darwin.gem
-      sha256: 77f35ae3195ec78973f9221200d240515d48ae1ede5b01d779aef6938e24209d
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-arm64-darwin.gem
+      sha256: 007bc736585fd0150677e8bcaae36853b140785216bd1eb0db159c71adb5616a
     x64-mingw-ucrt:
-      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-x64-mingw-ucrt.gem
-      sha256: 5874e0e20b7665794e9f16e3fa6b8b4b4d66a2231ce50be3797864c7c2fc9dd5
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-x64-mingw-ucrt.gem
+      sha256: 6d30f09b4e1b0ada10c484fabe27873f809c1b65fafc3a3a88bb6cbd6c41cf0a
     aarch64-mingw-ucrt:
-      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.1.6/pym-0.1.6-aarch64-mingw-ucrt.gem
-      sha256: 65ad138b929a71e4947cbed8b9da7b6ec3079d9b7dd5d6d7eabe8ba3cd358c47
+      url: https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.1/pym-0.2.1-aarch64-mingw-ucrt.gem
+      sha256: 2ea7dc8546f35ee95419f2c5662863f217049e4a575dcf99658b8216d4914dd0

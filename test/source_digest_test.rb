@@ -5,7 +5,8 @@ require_relative "../tasks/source_digest"
 
 # What changes the digests of a Ruby file's code (tasks/source_digest.rb):
 # an edit inside a method changes that method's alone, an edit outside
-# every method changes the outline, and a comment changes neither.
+# every method, or to which methods there are, changes the outline, and a
+# comment changes neither.
 class SourceDigestTest < Minitest::Test
   SOURCE = <<~RUBY
     # frozen_string_literal: true
@@ -46,12 +47,19 @@ class SourceDigestTest < Minitest::Test
     refute_equal digest.outline, digest(SOURCE.sub("TAX = 7", "TAX = 8")).outline
   end
 
-  def test_a_method_added_leaves_the_outline_and_the_other_methods
+  # A method added can override one a test ran, or be a test that no run
+  # has seen, without an edit to any method a test ran.
+  def test_a_method_added_changes_the_outline_and_leaves_the_other_methods
     added = digest(SOURCE.sub("    def self.empty", "    def count = 0\n\n    def self.empty"))
 
-    assert_equal digest.outline, added.outline
+    refute_equal digest.outline, added.outline
     assert_empty digest.methods.values - added.methods.values
     assert_equal 4, added.methods.size
+  end
+
+  def test_a_method_renamed_or_removed_changes_the_outline
+    refute_equal digest.outline, digest(SOURCE.sub("def full", "def whole")).outline
+    refute_equal digest.outline, digest(SOURCE.sub("    def total(items) = items.sum\n", "")).outline
   end
 
   def test_comments_and_blank_lines_change_nothing

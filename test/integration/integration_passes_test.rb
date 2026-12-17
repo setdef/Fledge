@@ -131,6 +131,13 @@ class IntegrationPassesTest < Minitest::Test
     assert_equal TESTS.last(1), running
   end
 
+  def test_a_test_added_to_a_file_runs_that_file
+    recorded
+    write(TESTS[1] => U.sub("end\n", "\n  def test_new = 3\nend\n"))
+
+    assert_includes running, TESTS[1]
+  end
+
   def test_a_code_file_deleted_runs_the_files_that_loaded_it
     recorded
     File.delete(File.join(@root, "lib/b.rb"))

@@ -5,8 +5,13 @@ require "prism"
 
 # The digests of one Ruby file's code, for the check before a push
 # (tasks/integration_passes.rb): one of its outline, which is every token
-# outside its methods' definitions, and one of each method's definition,
-# with the names of the classes and modules around it. Comments and
+# outside its methods' definitions and the name of each method it defines,
+# and one of each method's definition, with the names of the classes and
+# modules around it. The names count for the outline because Ruby calls
+# a method by its name: a method added can override one that a test ran,
+# and Minitest runs every method whose name starts with test_, so adding,
+# removing, or renaming a method can change what any test that loaded the
+# file runs, though no method it ran changed. Comments and
 # blank lines count for neither, except the magic comments Ruby reads,
 # so a test that ran a method depends on that method's digest, and a test
 # that only loaded the file on the outline's.
@@ -20,9 +25,9 @@ class SourceDigest
   end
 
   # The digest of every token outside the definitions of methods, with the
-  # magic comments.
+  # magic comments and the name of each method, in the order they appear.
   def outline
-    @outline ||= digest(parse.magic_comments.map { |comment| "#{comment.key}:#{comment.value}" }, tokens.reject { |token, _| inside?(token) })
+    @outline ||= digest(parse.magic_comments.map { |comment| "#{comment.key}:#{comment.value}" } + definitions.map(&:last), tokens.reject { |token, _| inside?(token) })
   end
 
   # The digest of each method's definition, by the line and column where

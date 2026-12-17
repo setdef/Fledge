@@ -14,7 +14,7 @@
 | `checkout_runtimes.rb` | which runtimes in `tmp/runtime` the check's integration tests take: those built from the checkout's files |
 | `integration_passes.rb`, `source_digest.rb` | which integration test files passed on this computer, with the code and files each used, and which of them the check runs again ([Reusing a pass](#reusing-a-pass)) |
 | `used_code.rb`, `used_code_tests.rb` | loaded into each Ruby of the check's integration tests: which Ruby files of the repository a process loads, reads, and runs methods of, and which test file it ran for |
-| `integration_check.rb`, `skip_summary.rb`, `skip_line.rb` | the step that runs the check's integration test files through `rake test:integration`, and list at the end of that run each file whose tests skipped, how many, and the message each skipped with, so the person pushing knows that only CI runs them; `test/test_helper.rb` loads `skip_summary.rb` when `FLEDGE_SKIP_SUMMARY` is set; `skip_line.rb` is the line each prints |
+| `integration_check.rb`, `skip_summary.rb`, `skip_line.rb` | the step that runs the check's integration test files through `rake test:integration`, and list at the end of that run each file whose tests skipped, how many, and the message each skipped with, so the person pushing knows that only CI runs them; `test/test_helper.rb` loads `skip_summary.rb` when `FLEDGE_SKIP_SUMMARY` is set; `skip_line.rb` is the line, which the check also prints for each file it reuses ([Reusing a pass](#reusing-a-pass)) |
 | `.config/alibi/*.kdl` (`rake lint:alibi`) | the ways to switch a check off that Fledge bans, one alibi file for each, run by [Alibi](https://github.com/setdef/Alibi), which mise installs at the release `mise.toml` pins; a match that is truly needed has an alibi in its file, with its reason |
 | `lint_files.rb`, `ruby_header.rb`, `rbs_parity.rb` | the lint tasks: which files each linter reads, the Ruby header's form, and that every public method has an RBS signature |
 | `parallel_runs.rb` | runs a CI leg's tests, or its builds of apps, in one process per CPU, the test files split by their seconds on trunk (`test/durations.yml`, which `test_durations.rb` writes from trunk's logs), and the tests that need the desktop to themselves one at a time after the rest; runs the check's lanes; and prints each process's output whole when it ends |
@@ -82,6 +82,7 @@ The check runs an integration test file again only when an input of it changed s
 
 - each Ruby file of the repository that its processes loaded, with a digest of the file's outline, which is every token outside its methods and the name of each method, and of each method they ran (`SourceDigest`), so an edit inside a method runs only the files that ran it, a method added, removed, or renamed runs every file that loaded its file, and a comment runs none;
 - each Ruby file they read as text, by git's object ID, as Fledge reads `native_build/msys2.rb` and `exe/fledge`;
+- how many tests the file has, and how many of them skipped for each message, which the plugin in `used_code_tests.rb` notes as each test ends, so that the check prints a reused file's skips as it prints a run file's, after its steps end, and a record without them counts as no pass;
 - one digest of every other file the check reads, its rest;
 - a digest of the runtimes it took, the Ruby, PATH, and each variable whose name starts with `FLEDGE_`, so that a pass with skips stands only while no `FLEDGE_REQUIRE_*` variable has changed.
 
@@ -101,6 +102,7 @@ What a record misses, which CI's run of every test after the push catches:
 
 Rejected:
 
+- **The printed lines in the record, instead of the counts and messages:** a reused file would print the wording of whichever check wrote its record.
 - **A record of what each test reads, by `atime`:** a lane's reads land on the files every other lane reads at the same time, and the unit tests load all of `lib/`.
 - **One record for a file's tests together, from one process per file:** the check would start a Ruby, Bundler, and Fledge for each of about 70 files.
 - **crystalball and test_impact:** both select RSpec's examples, and neither sees a child process.

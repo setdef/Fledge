@@ -4,6 +4,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "open3"
+require_relative "skip_line"
 require_relative "source_digest"
 
 # The integration test files that passed on this computer, each with what
@@ -15,6 +16,9 @@ require_relative "source_digest"
 #   (tasks/used_code.rb), the digest of its outline and of each method the
 #   test ran (tasks/source_digest.rb), and git's object ID of each one
 #   they read as text;
+# - how many tests the file has, and how many of them skipped, for each
+#   message, so that the check can say what only CI runs for a file it
+#   doesn't run again (SkipLine);
 # - one digest of every other file the check reads, the rest;
 # - the digest of what the run had besides the repository's files: the
 #   runtimes, the Ruby, PATH, and the FLEDGE_ variables
@@ -53,10 +57,11 @@ class IntegrationPasses
   end
 
   # Whether +test+, an integration test file, has to run: it has no
-  # record, or an input differs from its record's.
+  # record, its record lacks the skips (an earlier check wrote it), or an
+  # input differs from its record's.
   def runs?(test)
     record = records[test]
-    return true unless record && record["environment"] == @environment
+    return true unless record && record["environment"] == @environment && record.key?("skips")
 
     record["code"].any? { |path, used| changed?(path, used) } ||
       record["text"].any? { |path, id| current[path] != id } || rest(record) != record["rest"]
@@ -64,6 +69,15 @@ class IntegrationPasses
 
   # The test files whose record still holds.
   def reused(tests) = tests.reject { |test| runs?(test) }
+
+  # The lines (SkipLine) for the skips that the passes of +tests+ had, as
+  # the check prints them for a file it runs.
+  def skipped(tests)
+    tests.flat_map do |test|
+      record = records.fetch(test)
+      record["skips"].map { |message, count| SkipLine.new(file: test, skipped: count, tests: record["tests"], message:).to_s }
+    end
+  end
 
   # Reads what the processes of a run wrote into +folder+
   # (tasks/used_code.rb) and records each test file that passed whole,
@@ -75,10 +89,7 @@ class IntegrationPasses
 
     @current = before
     used = Use.new(folder)
-    passed = used.passed.to_h do |test|
-      text = used.read(test).to_h { |path| [path, before[path]] }
-      [test, { "environment" => @environment, "lists" => used.lists?(test), "code" => code(used.code(test)), "text" => text }]
-    end
+    passed = used.passed.to_h { |test| [test, entry(used, test, before)] }
     records.merge!(passed)
     passed.each_value { |entry| entry["rest"] = rest(entry) }
     FileUtils.mkdir_p(File.dirname(@store))
@@ -104,6 +115,7 @@ class IntegrationPasses
       # A file can define several classes of tests, each noted apart.
       @counts = {}
       @results = Hash.new { |hash, key| hash[key] = [] }
+      @skips = Hash.new { |hash, key| hash[key] = Hash.new(0) }
       @runners = Hash.new { |hash, key| hash[key] = [] }
       @parts = []
       Dir.glob("*.txt", base: folder).sort.each do |name|
@@ -116,6 +128,12 @@ class IntegrationPasses
     def passed
       @counts.select { |test, count| @results[test].size == count && @results[test].all?("passed") }.keys.sort
     end
+
+    # How many tests +test+, a test file, has.
+    def tests(test) = @counts.fetch(test, 0)
+
+    # How many tests of +test+ skipped for each message.
+    def skips(test) = @skips[test].dup
 
     # Whether a process of +test+ listed a folder that can hold code.
     def lists?(test) = parts(test).any? { |part| part[:lists] }
@@ -158,13 +176,31 @@ class IntegrationPasses
     private def note(pid, lines)
       lines.each do |line|
         kind, word, test = line.split(" ", 3)
-        @counts[test] = @counts.fetch(test, 0) + Integer(word) if kind == "tests"
-        next unless kind == "result"
-
-        @results[test] << word
-        @runners[test] |= [pid]
+        case kind
+        when "tests" then @counts[test] = @counts.fetch(test, 0) + Integer(word)
+        when "skipped" then skip(*JSON.parse(line.split(" ", 2).last))
+        when "result"
+          @results[test] << word
+          @runners[test] |= [pid]
+        end
       end
     end
+
+    private def skip(file, message)
+      @skips[file][message] += 1
+    end
+  end
+
+  private def entry(used, test, before)
+    text = used.read(test).to_h { |path| [path, before[path]] }
+    {
+      "environment" => @environment,
+      "lists" => used.lists?(test),
+      "code" => code(used.code(test)),
+      "text" => text,
+      "tests" => used.tests(test),
+      "skips" => used.skips(test).to_a,
+    }
   end
 
   private def records

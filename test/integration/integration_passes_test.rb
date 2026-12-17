@@ -43,8 +43,8 @@ class IntegrationPassesTest < Minitest::Test
 
   # Writes a run's use of code: +extra+ lines for t_test.rb's process,
   # and t_test.rb's result.
-  def use(result: "passed", extra: [])
-    File.write(File.join(@used, "10-notes.txt"), "tests 1 #{TESTS[0]}\nresult #{result} #{TESTS[0]}\ntests 1 #{TESTS[1]}\nresult passed #{TESTS[1]}\n")
+  def use(result: "passed", extra: [], notes: "")
+    File.write(File.join(@used, "10-notes.txt"), "tests 1 #{TESTS[0]}\nresult #{result} #{TESTS[0]}\ntests 1 #{TESTS[1]}\nresult passed #{TESTS[1]}\n#{notes}")
     File.write(File.join(@used, "10-1.txt"), "pid 10\ntest \nload #{TESTS[0]}\nload #{TESTS[1]}\nload lib/a.rb\n")
     File.write(File.join(@used, "10-2.txt"), ["pid 10", "test #{TESTS[0]}", "load lib/a.rb", "ran 4 2 lib/a.rb", *extra].join("\n"))
     File.write(File.join(@used, "11-1.txt"), "pid 11\ntest #{TESTS[1]}\nload lib/a.rb\nload lib/b.rb\nran 2 2 #{TESTS[1]}\n")
@@ -55,6 +55,9 @@ class IntegrationPassesTest < Minitest::Test
     record = passes
     assert record.record(@used, before: record.files)
   end
+
+  # A skip of t_test.rb's, as tasks/used_code_tests.rb notes it.
+  def skip_note(message) = "skipped #{JSON.generate([TESTS[0], message])}\n"
 
   def running(environment: "here") = TESTS.select { |test| passes(environment:).runs?(test) }
 
@@ -181,6 +184,27 @@ class IntegrationPassesTest < Minitest::Test
     write("data.txt" => "2\n")
 
     refute record.record(@used, before:)
+    assert_equal TESTS, running
+  end
+
+  def test_a_reused_file_lists_the_skips_its_pass_had_as_a_run_does
+    recorded(notes: skip_note("no Simulator") + skip_note("no runtime"))
+
+    assert_empty running
+    assert_equal ["#{TESTS[0]}: 1 of 1 tests skipped, so only CI runs them: no Simulator", "#{TESTS[0]}: 1 of 1 tests skipped, so only CI runs them: no runtime"], passes.skipped(TESTS)
+  end
+
+  def test_a_reused_file_that_skipped_nothing_lists_nothing
+    recorded
+
+    assert_empty passes.skipped(TESTS)
+  end
+
+  def test_a_pass_recorded_without_skips_runs_again_so_that_its_skips_are_listed
+    recorded(notes: skip_note("no Simulator"))
+    store = File.join(@root, IntegrationPasses::STORE)
+    File.write(store, JSON.generate(JSON.parse(File.read(store)).transform_values { |record| record.except("skips") }))
+
     assert_equal TESTS, running
   end
 end

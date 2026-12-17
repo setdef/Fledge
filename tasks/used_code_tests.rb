@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
+require "json"
 require "minitest"
 require_relative "used_code"
 
 # A Minitest plugin that tells the record of used code
 # (tasks/used_code.rb) which test file holds each test, and notes how
-# many tests each file has and how each test ended, so that the check
+# many tests each file has, how each test ended, and what each skip said, so that the check
 # before a push (tasks/integration_passes.rb) knows which files passed
 # whole. The check's integration step names it first among the files
 # rake test:integration loads (tasks/integration_check.rb), so that it
@@ -37,7 +38,10 @@ module Minitest
       ENV.delete(UsedCode::TEST)
       status = (result.passed? || result.skipped?) ? "passed" : "failed"
       file = UsedCodeReporter.file(result.klass)
-      UsedCode.note("result #{status} #{file}") if file
+      return unless file
+
+      UsedCode.note("result #{status} #{file}")
+      UsedCode.note("skipped #{JSON.generate([file, result.failure.message])}") if result.skipped?
     end
 
     # The file, relative to the repository, that defines the test class

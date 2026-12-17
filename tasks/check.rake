@@ -16,7 +16,9 @@
 # test reads (tasks/fast_check.rb), and of those only the files whose
 # last pass on this computer no longer holds, because an input of theirs
 # changed (tasks/integration_passes.rb). A test that needs what this computer
-# lacks skips with a message that says what (tasks/integration_check.rb).
+# lacks skips with a message that says what (tasks/integration_check.rb),
+# and the check lists each file's skips after its steps, for a file it
+# reuses as for a file it runs.
 # The integration tests take only the runtimes in tmp/runtime built from
 # the checkout's files (tasks/checkout_runtimes.rb), and the check names
 # each other one it leaves out.
@@ -64,6 +66,7 @@ task :check, [:base] do |_task, arguments|
       steps = CheckSteps.new(check:, root:, runtimes: folder, passes:, used_code:)
       failures.concat(steps.problems)
       results = steps.run(ParallelRuns.new(grouped: false))
+      passes.skipped(reused).each { |line| puts line }
       failures.concat(results.reject(&:passed).map { |result| result.job.name })
       puts "Leaving every pass unrecorded, because a file changed while the integration tests ran" unless passes.record(used_code, before:)
     end

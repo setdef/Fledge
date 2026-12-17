@@ -92,4 +92,15 @@ class IntegrationCheckTest < Minitest::Test
 
     assert_empty IntegrationPasses::Use.new(used).passed
   end
+
+  def test_the_skips_of_a_file_are_written_down_under_its_file
+    used = File.join(@dir, "used")
+    Dir.mkdir(used)
+    test = write_test("windowed", "    skip 'no Simulator on this computer'")
+    Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
+    use = IntegrationPasses::Use.new(used)
+
+    assert_equal({ "no Simulator on this computer" => 1 }, use.skips(test))
+    assert_equal 1, use.tests(test)
+  end
 end

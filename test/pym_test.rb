@@ -197,6 +197,19 @@ class PymTest < Minitest::Test
     end
   end
 
+  # rake misses starts a verification while the green rabbit test's runs
+  # beside it, and both ask the one tool for its command on a fresh checkout.
+  def test_the_tool_unpacks_a_gem_once_for_threads_that_ask_together
+    Dir.mktmpdir do |dir|
+      tool = Pym::Tool.new(root: dir, gem: build_gem(dir))
+      start = Queue.new
+      threads = Array.new(16) { Thread.new { start.pop.then { tool.command.fetch(2) } } }
+      16.times { start << true }
+
+      assert_equal 1, threads.map(&:value).uniq.size
+    end
+  end
+
   def test_the_tool_says_why_it_has_no_gem_to_run
     error = assert_raises(Pym::Error) { Pym::Tool.new(root: "/r", gem: "").command }
     assert_includes error.message, "FLEDGE_PYM is empty"

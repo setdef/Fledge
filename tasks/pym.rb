@@ -31,6 +31,7 @@ module Pym
     def initialize(root:, gem: ENV.fetch("FLEDGE_PYM", ""))
       @root = root
       @gem = gem
+      @unpacking = Mutex.new
     end
 
     # The command that runs pym with +arguments+ on the Ruby running this
@@ -61,11 +62,15 @@ module Pym
       raise Error, "no gem of pym's at #{@gem}; mise install puts it there" unless File.file?(@gem)
 
       folder = File.join(@root, "tmp", "pym", Digest::SHA256.file(@gem).hexdigest[0, 16])
-      unless File.directory?(folder)
-        partial = "#{folder}.partial"
-        FileUtils.rm_rf(partial)
-        Gem::Package.new(@gem).extract_files(partial)
-        File.rename(partial, folder)
+      # The green rabbit test's thread and a verification ask together, and
+      # two unpackings would remove each other's partial folder.
+      @unpacking.synchronize do
+        unless File.directory?(folder)
+          partial = "#{folder}.partial"
+          FileUtils.rm_rf(partial)
+          Gem::Package.new(@gem).extract_files(partial)
+          File.rename(partial, folder)
+        end
       end
       folder
     end

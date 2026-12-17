@@ -224,11 +224,11 @@ class RuntimeBuilder
     File.join(@work, Fledge::Runtimes.file_name(platform, opt_in: @opt_in))
   end
 
-  # The musl Linux platforms, whose runtimes the builder builds, in
+  # The musl Linux platforms whose runtimes the builder builds, in
   # Alpine, before Fledge::Platform lists them among the platforms
   # fledge build builds for, which waits until CI builds, audits, and
-  # tests their runtimes as it does every other platform's (issue 473).
-  MUSL = %w[x86_64-linux-musl aarch64-linux-musl].to_h { |name| [name, Fledge::Platform.new(name:)] }.freeze
+  # tests their runtimes as it does every other platform's (issue 480).
+  MUSL = %w[aarch64-linux-musl].to_h { |name| [name, Fledge::Platform.new(name:)] }.freeze
 
   # The runtime named +name+: a desktop platform's (Fledge::Platform, or
   # MUSL), or a mobile one's (Mobile::PLATFORMS), which fledge build does

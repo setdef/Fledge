@@ -24,9 +24,9 @@ require_relative "../lib/fledge/version"
 # components a runtime lacks, the few files the page names, and the
 # runtime's gems. So the page is written from runtime/audited.yml and the
 # repository, in milliseconds, with no runtime, and a unit test fails
-# before a push when it is stale. Each run of CI audits the nine runtimes
-# it builds or takes, the seven desktops' and the two phones', and writes
-# both files from them, failing only when a runtime breaks the license
+# before a push when it is stale. Each run of CI audits the default runtime
+# of each desktop platform and each phone, and writes both files from
+# them, failing only when a runtime breaks the license
 # policy or the page can't be written; the release publishes that page,
 # and once a run on trunk passes, .github/workflows/licensing-record.yml
 # pushes both files when trunk's differ.
@@ -48,6 +48,7 @@ class LicensingPage
     "arm64-darwin" => "macOS on Apple Silicon (arm64-darwin)",
     "x86_64-linux" => "Linux on x86-64 (x86_64-linux)",
     "aarch64-linux" => "Linux on ARM64 (aarch64-linux)",
+    "x86_64-linux-musl" => "Linux on x86-64 with musl (x86_64-linux-musl)",
     "x64-mingw-ucrt" => "Windows on x64 (x64-mingw-ucrt)",
     "aarch64-mingw-ucrt" => "Windows on ARM64 (aarch64-mingw-ucrt)",
     "ios" => "iOS and iPadOS (arm64-ios, arm64-ios-simulator)",

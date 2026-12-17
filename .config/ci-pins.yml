@@ -1,0 +1,20 @@
+# What only CI's checks run, pinned by version and SHA-256 as
+# runtime/sources.yml pins a runtime's inputs, and watched as those are
+# (runtime/upstreams.yml), but in a file of its own: RuntimeBuilder::Key
+# reads the whole of runtime/sources.yml, so a move of a pin there builds
+# every runtime again, and nothing here goes into a runtime
+# (tasks/pins.rb).
+
+# mise, which installs usage in images.alpine-ruby, where the tests of a
+# musl runtime run (.github/scripts/alpine-checks.sh), and which some of
+# those tests run: Alpine 3.24 packages no usage, its own mise
+# (2025.12.13) can't read a mise.toml that uses depends, and mise's glibc
+# build doesn't run on musl. It is mise's build for musl Linux on each
+# architecture, a single program, by the SHA-256 that GitHub records for
+# the asset.
+mise:
+  version: 2026.10.11
+  hosts:
+    x86_64-linux-musl:
+      url: https://github.com/jdx/mise/releases/download/v2026.10.11/mise-v2026.10.11-linux-x64-musl
+      sha256: 2b010104bfedca93b0dd69a8276a4f364bd9236a41d1faceae367d39b5e53f8a

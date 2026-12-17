@@ -39,14 +39,14 @@ check() {
   cmp "$tree/notices/sbom.spdx.json" "$runtimes"/fledge-runtime-*-"$name".spdx.json
   cmp "$tree/notices/NOTICES.txt" "$runtimes"/fledge-runtime-*-"$name"-NOTICES.txt
   # A source bundle comes with a runtime that ships a component whose
-  # license asks for its source: a Linux opt-in runtime (libfuse), a
-  # Windows opt-in runtime, and a default Windows runtime (NSIS, whose
-  # source the release publishes for the runtime's archive, which holds
-  # makensis.exe). Only an opt-in runtime's notices/sources/ holds the
-  # bundle's files, since an app copies that folder and a default app
-  # contains none of them.
+  # license asks for its source: a Linux opt-in runtime, glibc's or
+  # musl's (libfuse, in AppImage's runtime), a Windows opt-in runtime,
+  # and a default Windows runtime (NSIS, whose source the release
+  # publishes for the runtime's archive, which holds makensis.exe). Only
+  # an opt-in runtime's notices/sources/ holds the bundle's files, since
+  # an app copies that folder and a default app contains none of them.
   case "$platform:$name" in
-    *-mingw-ucrt:*-optin | *-linux:*-optin)
+    *-mingw-ucrt:*-optin | *-linux:*-optin | *-linux-musl:*-optin)
       mkdir -p "$work-bundle"
       tar -xzf "$runtimes"/fledge-runtime-*-"$name"-lgpl-sources.tar.gz -C "$work-bundle"
       bundle=$(echo "$work-bundle"/fledge-runtime-*-lgpl-sources)

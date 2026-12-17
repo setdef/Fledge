@@ -132,14 +132,14 @@ class BuildCommandTest < Minitest::Test
     assert_includes File.readlines(File.join(@dir, "dist/Hello-arm64-darwin/fledge.cfg"), chomp: true), Fledge::Assembly::OPT_IN
   end
 
-  # musl Linux has no runtime, so a build there says so, as on any other
-  # computer Fledge has no runtime for.
-  def test_a_musl_linux_computer_has_no_runtime
-    _, err, status = build("hello", host: Gem::Platform.new("x86_64-linux-musl"))
+  # ARM64 musl Linux has no runtime, so a build there says so, as on any
+  # other computer Fledge has no runtime for.
+  def test_an_arm64_musl_linux_computer_has_no_runtime
+    _, err, status = build("hello", host: Gem::Platform.new("aarch64-linux-musl"))
 
     assert_equal 1, status
-    assert_equal "fledge build: Fledge has no runtime for this computer's platform (x86_64-linux-musl). " \
-      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
+    assert_equal "fledge build: Fledge has no runtime for this computer's platform (aarch64-linux-musl). " \
+      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
   end
 
   # The runtime carries the newest patch of its Ruby minor, which is
@@ -382,7 +382,7 @@ class BuildCommandTest < Minitest::Test
 
     assert_equal 1, status
     assert_equal "fledge build: Fledge has no runtime for this computer's platform (x86_64-darwin-23). " \
-      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
+      "Build on one it has: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, x64-mingw-ucrt, aarch64-mingw-ucrt.\n", err
   end
 
   def test_a_missing_runtime_is_an_error

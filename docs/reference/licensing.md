@@ -102,6 +102,29 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license each
 
 **What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime), libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`launcher` and `bin/ruby`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, and Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-optin-lgpl-sources.tar.gz` for the opt-in runtime.
 
+## Linux on x86-64 with musl (x86_64-linux-musl)
+
+The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
+
+| Component | Version | License | How it ships |
+|---|---|---|---|
+| Fledge launcher and RubyGems defaults | VERSION | `MIT` | the program the app's user runs; bin/ruby on macOS and Linux, and ruby/bin/ruby.exe and rubyw.exe on Windows, each Ruby's main.c with Fledge's code compiled in; and lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb |
+| GCC's runtime library (libgcc), linked statically into the launcher and bin/ruby (-static-libgcc) | 15.2.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | compiled into the launcher and bin/ruby |
+| Ruby's main.c, adapted in the launcher and the runtime's ruby | 4.1.0-preview1 | `Ruby OR BSD-2-Clause` | bin/ruby (on Windows, ruby/bin/ruby.exe and rubyw.exe), Ruby's main.c with Fledge's calls in it, and compiled into the launcher, whose rb_main is main.c's |
+
+Its 82 default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
+
+- `BSD-2-Clause`: rexml, rss
+- `BSD-2-Clause OR Ruby`: power_assert, rbs
+- `MIT`: bundler, did_you_mean, error_highlight, minitest, prism, psych, rake, repl_type_completor, syntax_suggest, typeprof
+- `Ruby`: json, readline
+- `Ruby AND BSD-3-Clause`: reline
+- `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1 AND CC-BY-2.5`: rdoc
+- `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
+- `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
+
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, and Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-x86_64-linux-musl-optin-lgpl-sources.tar.gz` for the opt-in runtime.
+
 ## Windows on x64 (x64-mingw-ucrt)
 
 The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s, and Outfit's notices and SBOM, which an app contains in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.
@@ -216,6 +239,7 @@ Three parts of a Linux app's runtime are under the GNU Lesser General Public Lic
 | Linux on ARM64 (aarch64-linux) | opt-in | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
 | Linux on ARM64 (aarch64-linux) | opt-in | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
 | Linux on ARM64 (aarch64-linux) | opt-in | glibc's start code | `LGPL-2.1-or-later` | `launcher` and `bin/ruby` | `notices/outfit/sources/glibc/` |
+| Linux on x86-64 with musl (x86_64-linux-musl) | opt-in | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
 
 The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
@@ -250,7 +274,7 @@ Whatever is in an app and asks more of you than keeping a notice is there only b
 
 ### `opt-in-components`
 
-**What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. On Linux on x86-64 (x86_64-linux): libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later). On Linux on ARM64 (aarch64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), and glibc's start code (LGPL-2.1-or-later). On Windows on x64 (x64-mingw-ucrt): NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). On Windows on ARM64 (aarch64-mingw-ucrt): NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). The opt-in runtime of macOS on Apple Silicon (arm64-darwin), iOS and iPadOS (arm64-ios, arm64-ios-simulator), and Android (aarch64-linux-android, x86_64-linux-android) contains no component that asks more than a notice, so choosing it there changes what an app contains by its notices alone, and the build says so.
+**What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. On Linux on x86-64 (x86_64-linux): libfuse (LGPL-2.1-only) and libxcrypt (LGPL-2.1-or-later). On Linux on ARM64 (aarch64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), and glibc's start code (LGPL-2.1-or-later). On Linux on x86-64 with musl (x86_64-linux-musl): libfuse (LGPL-2.1-only). On Windows on x64 (x64-mingw-ucrt): NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). On Windows on ARM64 (aarch64-mingw-ucrt): NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). The opt-in runtime of macOS on Apple Silicon (arm64-darwin), iOS and iPadOS (arm64-ios, arm64-ios-simulator), and Android (aarch64-linux-android, x86_64-linux-android) contains no component that asks more than a notice, so choosing it there changes what an app contains by its notices alone, and the build says so.
 
 **Who answers for it:** you, for each component the runtime contains. Fledge puts each component's license and source in the app's `notices/` folder, and does the parts [the section on the LGPL](#libraries-under-the-lgpl) marks as Fledge's; the rest, such as your app's terms and where it shows its notices, only you can do.
 

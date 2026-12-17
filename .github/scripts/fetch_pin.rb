@@ -15,7 +15,8 @@
 #   ruby .github/scripts/fetch_pin.rb KEY...
 #
 # KEY... is the path to the pin in runtime/sources.yml or
-# .config/ci-pins.yml (tasks/pins.rb), such as "replaceability musl".
+# .config/ci-pins.yml (tasks/pins.rb), such as "replaceability musl" or
+# "mise hosts x86_64-linux-musl".
 require_relative "../../tasks/runtime_builder"
 require_relative "../../tasks/pins"
 

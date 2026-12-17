@@ -155,6 +155,14 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
 | `passed_steps.rb` | finds the run for trunk in which a check passed on the same files, by the artifact each pass uploads, and waits for an artifact another leg of the run uploads |
 
+x86_64 musl Linux has no leg. The x86_64 Linux leg builds its two runtimes in Alpine after its own, audits them, and runs their tests and parity check in the pinned Alpine image with `docker run` (`.github/scripts/alpine-checks.sh`), when the plan's `tests-x86_64-linux-musl` says so: on a releasing run and one that moves Ruby, as for aarch64 Linux's and ARM64 Windows's. Inside the container, mise's musl build, pinned in `.config/ci-pins.yml`, installs `usage` from `mise.toml`, since Alpine packages none, and the glibc mise of the runner doesn't run there.
+
+Options that lost:
+
+- **A sixth leg, on `ubuntu-24.04` with Alpine as its container.** It takes a second runner of a kind the run already holds, for steps the x86_64 Linux leg can run after its own (issue 307 gives each kind of runner one job).
+- **The tests on every push.** They add the Alpine tests' minutes to the leg every gate waits for, to check what a releasing run checks before any release.
+- **Alpine's packaged mise.** Alpine 3.24's is older than the `min_version` that `mise.toml` sets, and can't read its `depends`.
+
 ### What a run is compared with
 
 A push's event holds the commit before it, and comparing with that commit loses changes. GitHub keeps one run of `trunk` going and one waiting, and a newer push replaces the one that waits, so a commit in between may have no run. A red run ends before it has done all it planned. The plan therefore asks two questions of two commits:
@@ -190,11 +198,11 @@ Rejected: comparing with the last run that started, which loses what a red run n
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
 
-A runtime's inputs are pinned in `runtime/sources.yml`, which `RuntimeBuilder::Key` reads whole, so a move there builds every runtime again. What only CI's checks run is pinned in `.config/ci-pins.yml`, which no key reads, and the watch and the move read the two as one mapping, each top-level key in one file. The file is outside `.github`, since the push job refuses a move that changes a file there, and outside `runtime/`, all of which the key reads.
+A runtime's inputs are pinned in `runtime/sources.yml`, which `RuntimeBuilder::Key` reads whole, so a move there builds every runtime again. What only CI's checks run, such as the mise that installs `usage` in Alpine, is pinned in `.config/ci-pins.yml`, which no key reads, and the watch and the move read the two as one mapping, each top-level key in one file. The file is outside `.github`, since the push job refuses a move that changes a file there, and outside `runtime/`, all of which the key reads.
 
 Options that lost:
 
-- **Every pin in `runtime/sources.yml`.** A move of a tool no runtime holds would build every runtime on every leg.
+- **Every pin in `runtime/sources.yml`.** A move of a tool no runtime holds, which mise releases every day or two, would build every runtime on every leg.
 - **A key that reads only part of `runtime/sources.yml`.** It changes what every runtime's key covers, for tools no runtime holds.
 
 ### A pin that takes a release's files whole

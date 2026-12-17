@@ -278,7 +278,7 @@ linux {
 - **`system-typelibs`:** the app checks for each one when it starts, and names the one a computer lacks. A `.deb` depends on its package, `gir1.2-gtk-4.0` for `Gtk-4.0`.
 - **`deb-depends`:** the `.deb`'s `Depends` lists these after what the build found. fledge uses them for the `.deb` alone, not for the AppImage or the archive. Name a package, not a library's soname: fledge refuses `libgtk-4.so.1` there and suggests the package.
 
-A library every Linux distribution has, such as `libc.so.6`, `libm.so.6`, `libstdc++.so.6`, `libz.so.1`, `libX11.so.6`, `libGL.so.1`, or `libglib-2.0.so.0`, needs no listing.
+A library every Linux distribution with glibc has, such as `libc.so.6`, `libm.so.6`, `libstdc++.so.6`, `libz.so.1`, `libX11.so.6`, `libGL.so.1`, or `libglib-2.0.so.0`, needs no listing. On Linux with musl, every library but musl's C library and `libz.so.1` needs a listing ([Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl)).
 
 ## windows
 
@@ -363,7 +363,7 @@ These opt-in runtimes contain these components that ask more than a notice:
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
 | Linux with glibc, on ARM64 | glibc's start code | starts the app's programs on glibc 2.28 and later | LGPL-2.1-or-later | no |
-| Linux with glibc, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
+| Linux with glibc, on x86-64 and ARM64, and Linux with musl, on x86-64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
 | Windows, on x64 and ARM64 | NSIS's LZMA stub | the LZMA compression module in an app's setup program | CPL-1.0 | no |
 
 On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. Opting in changes nothing else your app can do. NSIS's `makensis`, which builds the setup program, holds LZMA's compressor, so it is in the `tools` folder of an app that sets [`build-tools`](#build-tools) only when the project chooses `opt-in-components`.
@@ -373,7 +373,7 @@ On Linux, only a project that opts in gets an [AppImage](#appimage-and-fuse), si
 On ARM64 Linux, the runtime you choose also sets the oldest system your app runs on: glibc 2.39 on the default runtime, such as Debian 13's and Ubuntu 24.04's, and glibc 2.28 on the opt-in runtime. [The oldest Linux an app runs on](platforms.md#the-oldest-linux-an-app-runs-on) lists both.
 
 > [!WARNING]
-> On Linux, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux.
+> On Linux with glibc, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux with glibc. On Linux with musl, both runtimes compute `String#crypt` with musl's C library, which computes DES, MD5's `$1$`, bcrypt's `$2b$`, SHA-256's `$5$`, and SHA-512's `$6$` hashes, and a DES hash for a yescrypt salt, so opting in changes nothing there.
 
 fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, for each component your app's runtime contains:
 

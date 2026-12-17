@@ -30,7 +30,7 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   Fledge::Platform.find("x86_64-linux").name # => "x86_64-linux"
-  #   Fledge::Platform.names # => ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x64-mingw-ucrt"]
+  #   Fledge::Platform.names # => ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "x64-mingw-ucrt", "aarch64-mingw-ucrt"]
   #
   #   # On an Apple Silicon Mac:
   #   Fledge::Platform.local.name # => "arm64-darwin"
@@ -44,7 +44,7 @@ module Fledge
   class Platform < Data.define(:name)
     # The names of the platforms Fledge has runtimes for, in the order
     # it lists them.
-    NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt aarch64-mingw-ucrt].freeze
+    NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze
 
     # The oldest macOS an arm64-darwin app runs on: the launcher and
     # bin/ruby are built for it, a Mac app's Info.plist names it, and no
@@ -113,11 +113,13 @@ module Fledge
     # this one). Raises Fledge::Error when Fledge has no runtime for it.
     #
     # RubyGems names a Mac with its Darwin version and a Linux computer
-    # with its C library, when that is not glibc. A target needs neither:
-    # one macOS runtime serves every supported version, and only glibc
-    # Linux has runtimes, so a Linux with musl, named <tt>x86_64-linux-musl</tt>,
-    # has none. RubyInstaller's Ruby names Windows exactly as
-    # the target is named, +x64-mingw-ucrt+.
+    # with its C library, when that is not glibc. A target names the C
+    # library only for musl: one macOS runtime serves every supported
+    # version, and a Linux with glibc, named <tt>x86_64-linux</tt> or
+    # <tt>x86_64-linux-gnu</tt>, takes the glibc runtime. A Linux with
+    # musl is <tt>x86_64-linux-musl</tt>, and on ARM64, which has no
+    # musl runtime, Fledge refuses it. RubyInstaller's Ruby names Windows
+    # exactly as the target is named, +x64-mingw-ucrt+.
     #
     # [gem_platform] A Gem::Platform (default: Gem::Platform.local).
     #
@@ -234,8 +236,8 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Platform.new(name: "x86_64-linux-musl").musl? # => true
-    #   Fledge::Platform.find("x86_64-linux").musl?           # => false
+    #   Fledge::Platform.find("x86_64-linux-musl").musl? # => true
+    #   Fledge::Platform.find("x86_64-linux").musl?      # => false
     #--
     # SPDX-SnippetEnd
     #++
@@ -268,7 +270,8 @@ module Fledge
     end
 
     # The oldest Linux that apps on one of the platform's runtimes run on,
-    # from LINUX_FLOORS, or +nil+ for a platform that is not Linux.
+    # from LINUX_FLOORS, or +nil+ for a platform that is not Linux with
+    # glibc.
     #
     # [opt_in] Whether the runtime is the opt-in one (ADR 111), and not the
     #          default one.

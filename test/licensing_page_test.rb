@@ -118,9 +118,10 @@ class LicensingPageTest < Minitest::Test
 
   # For each platform and each of its runtimes, the page says which
   # runtime contains each LGPL library and the folder of the app that holds
-  # its source. On Linux, whose rubies are Outfit's, only the opt-in
+  # its source. On glibc Linux, whose rubies are Outfit's, only the opt-in
   # runtime contains libxcrypt, and on ARM64 glibc's start code, and Outfit's source for it is where the
-  # runtime keeps Outfit's notices.
+  # runtime keeps Outfit's notices. musl Linux's opt-in runtime contains
+  # libfuse alone, in AppImage's runtime.
   def test_the_lgpl_table_gives_each_runtimes_libraries_and_the_app_folder_of_their_source
     rows = lgpl_table(page.text)
 
@@ -134,7 +135,9 @@ class LicensingPageTest < Minitest::Test
     end
     assert_equal [[LicensingPage::TITLES.fetch("aarch64-linux"), "opt-in", "glibc's start code", "`LGPL-2.1-or-later`", "`launcher` and `bin/ruby`", "`notices/outfit/sources/glibc/`"]],
       rows.select { |row| row[2] == "glibc's start code" }
-    assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)"], rows.drop(1).map(&:first).uniq
+    musl = LicensingPage::TITLES.fetch("x86_64-linux-musl")
+    assert_equal [[musl, "opt-in", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]], rows.select { |row| row.first == musl }
+    assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)", musl], rows.drop(1).map(&:first).uniq
   end
 
   # The map says in which files of the app glibc's start code is (the

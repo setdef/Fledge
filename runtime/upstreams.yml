@@ -338,6 +338,16 @@ watched:
       musl-dev: {ships: true, licenses: [musl]}
       zstd-static: {ships: true, licenses: [zstd]}
       mimalloc2-dev: {ships: true, licenses: [mimalloc]}
+  # mise's releases, whose build for musl Linux installs usage in Alpine
+  # for the tests of a musl runtime. The files named state facts about
+  # the mise CI's other jobs run, which mise-action pins on its own.
+  mise:
+    pins: [mise]
+    github: jdx/mise
+    tag: '\Av(?<version>\d{4}\.\d+\.\d+)\z'
+    names: [mise]
+    ships: false
+    named: [mise.toml, mise.rust.toml, .github/scripts/mise-install.sh, tasks/setup.rb, test/contributor_tools_test.rb]
   llvm-mingw:
     pins: [llvm-mingw]
     github: mstorsjo/llvm-mingw

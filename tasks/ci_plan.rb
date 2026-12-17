@@ -19,10 +19,10 @@ require_relative "unreleased_entries"
 # names that run. Beyond that:
 #
 # - the test suites of x86_64 Linux, arm64 macOS, and x64 Windows run on
-#   every push; those of aarch64 Linux and ARM64 Windows only in a
-#   releasing run (one whose commit Cutter would release, since the
-#   changelog lists something new since the last release) or one that
-#   moves the Ruby Fledge releases with;
+#   every push; those of aarch64 Linux, x86_64 musl Linux, and ARM64
+#   Windows only in a releasing run (one whose commit Cutter would
+#   release, since the changelog lists something new since the last
+#   release) or one that moves the Ruby Fledge releases with;
 # - an app's build, and its run in the Simulator or an emulator, only
 #   for an app whose files changed, and in a breaking release's run (one
 #   whose new entries include a breaking one) hello too; never an example that
@@ -68,17 +68,21 @@ require_relative "unreleased_entries"
 class CIPlan
   # The checks each leg may do, by the leg's name in ci.yml's matrix. The
   # x86_64 Linux leg audits every platform's runtime, so it asks whether
-  # each was built.
+  # each was built, and it builds and tests x86_64 musl Linux's in Alpine
+  # too, since a leg of its own would take a runner of the same kind
+  # (issue 307).
   LEGS = {
     "linux-x64" => %w[
       runtime-x64-mingw-ucrt
       runtime-aarch64-mingw-ucrt
       runtime-x86_64-linux
+      runtime-x86_64-linux-musl
       runtime-android
       runtime-arm64-darwin
       runtime-ios
       runtime-aarch64-linux
       tests-x86_64-linux
+      tests-x86_64-linux-musl
       android-tests
       audit-linux-x64
       deb-install-x86_64-linux
@@ -94,12 +98,12 @@ class CIPlan
   # them is built: the x86_64 Linux leg audits every platform's; the
   # aarch64 Linux leg replaces its libcrypt.
   AUDITED = {
-    "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux android arm64-darwin ios aarch64-linux],
+    "audit-linux-x64" => %w[x64-mingw-ucrt aarch64-mingw-ucrt x86_64-linux x86_64-linux-musl android arm64-darwin ios aarch64-linux],
     "audit-linux-arm64" => %w[aarch64-linux],
   }.freeze
 
   # The test suites that run only in a releasing run or one that moves Ruby.
-  RELEASING_ONLY = %w[tests-aarch64-linux tests-aarch64-mingw-ucrt].freeze
+  RELEASING_ONLY = %w[tests-aarch64-linux tests-x86_64-linux-musl tests-aarch64-mingw-ucrt].freeze
 
   # The leg that runs the lint gate on every push, whatever its checks.
   GATE = "linux-x64"

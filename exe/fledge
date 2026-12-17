@@ -477,14 +477,16 @@
 #                          choice, with the lines to write instead.
 #     DIR/NAME-PLATFORM/ The built app, ready to run where it lands.
 #                        PLATFORM is this computer's: arm64-darwin,
-#                        x86_64-linux, aarch64-linux, x64-mingw-ucrt,
-#                        aarch64-mingw-ucrt. A -linux app runs on Linux
-#                        with glibc 2.28 or newer, but an aarch64-linux
-#                        app on the default runtime needs 2.39 or newer;
-#                        each needs the newer glibc a gem compiled here
-#                        needs, which fledge build warns of. An
-#                        aarch64-mingw-ucrt app runs on Windows 11 on
-#                        ARM64.
+#                        x86_64-linux, aarch64-linux, x86_64-linux-musl,
+#                        x64-mingw-ucrt, aarch64-mingw-ucrt.
+#                        A -linux app runs on Linux with glibc 2.28 or
+#                        newer, but an aarch64-linux app on the default
+#                        runtime needs 2.39 or newer; each needs the
+#                        newer glibc a gem compiled here needs, which
+#                        fledge build warns of. An
+#                        x86_64-linux-musl app runs on x86-64 Linux with
+#                        musl, such as Alpine, and an aarch64-mingw-ucrt
+#                        app on Windows 11 on ARM64.
 #                        NAME is the gemspec's name, or else ROOT's
 #                        folder name, camelized (my_cool_app is
 #                        MyCoolApp), unless fledge.kdl names it. NAME

@@ -50,6 +50,12 @@ class FastCheck
   # The refs tried, in order, for a base no one names.
   BASES = %w[@{upstream} origin/trunk].freeze
 
+  # Whether no integration test reads +path+, relative to the root
+  # (UNREAD).
+  def self.unread?(path)
+    UNREAD.any? { |entry| entry.end_with?("/") ? path.start_with?(entry) : path == entry }
+  end
+
   # A check of the repository at +root+, of the commits since +base+
   # (a commit or ref), or since BASES' first.
   def initialize(root:, base: nil)
@@ -104,16 +110,12 @@ class FastCheck
   # file the commits and the working tree change is one that none reads
   # (UNREAD), and then none.
   def integration_tests
-    unread? ? [] : TestTiers.files(:integration, @root)
+    (changed.all? { |path| FastCheck.unread?(path) }) ? [] : TestTiers.files(:integration, @root)
   end
 
   # The changed files among +targets+, the files a lint reads.
   def among(targets)
     changed & targets
-  end
-
-  private def unread?
-    changed.all? { |path| UNREAD.any? { |entry| entry.end_with?("/") ? path.start_with?(entry) : path == entry } }
   end
 
   private def touches?(pattern)

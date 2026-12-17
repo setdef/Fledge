@@ -49,9 +49,10 @@ class RubySpec
 
     # Each phone's Lists, read from the archive unpacked at +folder+ by
     # +ruby+ in a separate process, with none of this process's Bundler
-    # setup. Raises, saying why, when the reader fails, or when a phone has
-    # no examples that may fail, or leaves nothing out, since a set that
-    # says neither is one that was not read.
+    # setup. Raises, saying why, when the reader fails, or when the set has
+    # no list of the examples that may fail, or of what is left out, for a
+    # phone, since a set without them was not read. A list may be empty:
+    # Outfit's set for Android leaves nothing out.
     def lists(folder, ruby: RbConfig.ruby)
       output, error, status = Open3.capture3({ "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil }, ruby, READER, folder, chdir: Dir.tmpdir)
       raise "reading Outfit's set at build-tools #{revision} failed:\n#{error}" unless status.success?
@@ -61,13 +62,9 @@ class RubySpec
     end
 
     private def lists_of(phone, read)
-      failing = read.dig("failing", phone).to_a
-      left_out = read.dig("left_out", phone) || {}
-      lists = Lists.new(failing:, files: left_out.fetch("files", []), examples: left_out.fetch("examples", []))
-      raise "Outfit's set at build-tools #{revision} has no examples that may fail on #{phone}" if failing.empty?
-      raise "Outfit's set at build-tools #{revision} leaves nothing out on #{phone}" if lists.files.empty? && lists.examples.empty?
-
-      lists
+      failing = read.fetch("failing").fetch(phone) { raise "Outfit's set at build-tools #{revision} has no list of examples that may fail on #{phone}" }
+      left_out = read.fetch("left_out").fetch(phone) { raise "Outfit's set at build-tools #{revision} has no list of what is left out on #{phone}" }
+      Lists.new(failing:, files: left_out.fetch("files"), examples: left_out.fetch("examples"))
     end
   end
 end

@@ -511,17 +511,28 @@ class RubySpecTest < Minitest::Test
     end
   end
 
-  def test_a_phone_with_no_example_that_may_fail_or_nothing_left_out_is_an_error
-    set = RubySpec::OutfitSet.for(sources: SET_SOURCES)
+  def test_a_phone_whose_lists_are_empty_has_those_lists
     Dir.mktmpdir do |folder|
-      error = assert_raises(RuntimeError) { set.lists(builder(folder, failing: '{ "ios" => { "x" => "y" }, "android" => {} }')) }
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => {}, "android" => {} }', left_out: '{ "ios" => [], "android" => [] }'))
 
-      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no examples that may fail on android", error.message
+      assert_equal [[], [], []], lists.fetch("android").to_h.values
+      assert_equal [[], [], []], lists.fetch("ios").to_h.values
     end
-    Dir.mktmpdir do |folder|
-      error = assert_raises(RuntimeError) { set.lists(builder(folder, left_out: '{ "ios" => [LeftOut.new("r", ["f"], [])], "android" => [] }')) }
+  end
 
-      assert_equal "Outfit's set at build-tools 5bd945b210c2 leaves nothing out on android", error.message
+  def test_a_phone_with_no_list_of_examples_that_may_fail_is_an_error
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => { "x" => "y" } }')) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on android", error.message
+    end
+  end
+
+  def test_a_phone_with_no_list_of_what_is_left_out_is_an_error
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, left_out: '{ "ios" => [LeftOut.new("r", ["f"], [])] }')) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of what is left out on android", error.message
     end
   end
 end

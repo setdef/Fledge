@@ -37,6 +37,25 @@ class RuntimeContentsTest < Minitest::Test
     end
   end
 
+  # One runtime's contents are one value, whatever order its archive
+  # lists its files in.
+  def test_the_libraries_come_sorted_whatever_order_the_archive_lists_them_in
+    Dir.mktmpdir do |dir|
+      rbconfig = "CONFIG[\"MAJOR\"] = \"4\"\nCONFIG[\"MINOR\"] = \"1\"\nCONFIG[\"TEENY\"] = \"0\"\nCONFIG[\"arch\"] = \"x86_64-linux\"\n"
+      ruby = [
+        Fledge::Entry.file("lib/ruby/gems/4.1.0+5/specifications/a-1.gemspec", ""),
+        Fledge::Entry.file("lib/ruby/4.1.0+5/x86_64-linux/rbconfig.rb", rbconfig),
+      ]
+      libraries = [Fledge::Entry.file("lib/libz.so.1", "ELF"), Fledge::Entry.file("lib/libcrypt.so.2", "ELF")]
+
+      found = [libraries, libraries.reverse].map.with_index do |order, index|
+        Fledge::RuntimeContents.read(packed_in_order(File.join(dir, "runtime-#{index}.tar.gz"), ruby + order)).libraries
+      end
+
+      assert_equal [%w[libcrypt.so.2 libz.so.1]] * 2, found
+    end
+  end
+
   # RubyGems keeps a gem's compiled extensions in a folder named for the
   # Ruby's ABI, with -static for a Ruby without a shared library, as the
   # iOS runtime's is (Gem.extension_api_version).
@@ -139,18 +158,18 @@ class RuntimeContentsTest < Minitest::Test
     end
   end
 
-  # Packs +entries+ under the folder top into the archive +path+, with
-  # the top-level entries in the order given, and answers +path+. Given a
-  # folder, tar packs its files in the order the file system lists them,
-  # and on two computers' ext4 disks Linux listed RUBY_DESCRIPTION first on
-  # one and last on the other: code that took the last file for the
-  # description passed where it came last. tar packs the paths it is
-  # given in their order, on every computer.
+  # Packs +entries+ under the folder top into the archive +path+, in the
+  # order given, and answers +path+. Given a folder, tar packs its files
+  # in the order the file system lists them, and on two computers' ext4
+  # disks Linux listed RUBY_DESCRIPTION first on one and last on the
+  # other: code that took the last file for the description passed where
+  # it came last. tar packs the paths it is given in their order, on
+  # every computer.
   def packed_in_order(path, entries)
     Dir.mktmpdir do |stage|
       top = File.join(stage, "top")
       entries.each { |entry| entry.write_into(top) }
-      paths = entries.map { |entry| File.join("top", entry.path.split("/").first) }.uniq
+      paths = entries.map { |entry| File.join("top", entry.path) }
       out, status = Open3.capture2e(Fledge::Archive.tar, "-czf", path, "-C", stage, *paths)
       assert_predicate status, :success?, out
     end

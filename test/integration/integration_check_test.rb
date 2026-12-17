@@ -29,9 +29,10 @@ class IntegrationCheckTest < Minitest::Test
     end
   end
 
+  # The check runs from the checkout, where its rake finds the Rakefile.
   def check(*files)
     out = StringIO.new
-    result = ParallelRuns.new(out:, grouped: false).run_lanes([[IntegrationCheck.new(files:).job]]).first
+    result = Dir.chdir(ROOT) { ParallelRuns.new(out:, grouped: false).run_lanes([[IntegrationCheck.new(files:).job]]).first }
     @passed = result.passed
     out.string
   end

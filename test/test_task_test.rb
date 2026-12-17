@@ -14,14 +14,17 @@ require_relative "../tasks/test_tiers"
 class TestTaskTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # The test files the task +name+ would run, with TEST set to +test+.
+  # The test files the task +name+ would run from the checkout, where a
+  # person runs it, with TEST set to +test+.
   def files(name, test: nil)
     saved = ENV.fetch("TEST", nil)
     ENV["TEST"] = test
     out, = capture_io do
-      Rake.with_application(Rake::Application.new) do
-        load File.join(ROOT, "tasks", "test.rake")
-        Rake::Task["#{name}:cmd"].invoke
+      Dir.chdir(ROOT) do
+        Rake.with_application(Rake::Application.new) do
+          load File.join(ROOT, "tasks", "test.rake")
+          Rake::Task["#{name}:cmd"].invoke
+        end
       end
     end
     out.scan(/require "([^"]+_test\.rb)"/).flatten.sort

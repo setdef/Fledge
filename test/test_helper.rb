@@ -347,3 +347,25 @@ module Tier
   end
 end
 Minitest::Test.prepend(Tier)
+
+# Each test starts in an empty folder of its own, so a relative path a
+# test or the code under it writes lands there, and goes with the folder,
+# rather than in the checkout. A mutant of lib/ that forgets where it was
+# told to write, as pym's do under rake misses, is then caught by the
+# test's assertions and leaves nothing in the working tree (#492).
+module ScratchWorkingDirectory
+  def before_setup
+    @scratch_folder_of_the_test = Dir.mktmpdir("fledge-test")
+    @folder_before_the_test = Dir.pwd
+    Dir.chdir(@scratch_folder_of_the_test)
+    super
+  end
+
+  def after_teardown
+    super
+  ensure
+    Dir.chdir(@folder_before_the_test)
+    FileUtils.rm_rf(@scratch_folder_of_the_test)
+  end
+end
+Minitest::Test.prepend(ScratchWorkingDirectory)

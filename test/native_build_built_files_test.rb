@@ -201,6 +201,13 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     assert_equal [true, false], ["lib/greet.rb", "ports/bin/xmllint"].map { |path| compiled.holds?(path, Fledge::GemFolder.new(@gem_dir)) }
   end
 
+  # The options a gem's extension was built with are what extconf.rb got.
+  def test_a_compiled_gem_keeps_the_options_its_extension_was_built_with
+    compiled = Fledge::CompiledGem.new(package: @package, built: [], extensions: [], extension_dir: "extensions/x", build_args: %w[--with-xml], build_info: nil, problems: [])
+
+    assert_equal %w[--with-xml], compiled.build_args
+  end
+
   # llhttp-ffi 0.5.1 packs a library its author built on a Mac at the
   # path its build writes on Apple silicon: it ships as the package
   # holds it unless the build wrote over it.

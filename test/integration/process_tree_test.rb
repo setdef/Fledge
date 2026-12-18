@@ -17,14 +17,24 @@ class ProcessTreeTest < Minitest::Test
     "File.write(#{pidfile.inspect}, Process.pid.to_s); Process.wait(Process.spawn(#{RbConfig.ruby.inspect}, '-e', #{child.inspect}))"
   end
 
+  # Bundler's -r, which bundle exec puts in RUBYOPT for every Ruby it
+  # starts. Each of these tests starts up to five Rubies that need only
+  # the standard library, and on a computer under load Bundler's setup
+  # took one of them 2.5 seconds, 20 times what Ruby takes without it.
+  BUNDLER_SETUP = %r{\A-r\S*bundler/setup\z}
+
   def setup
     @dir = Dir.mktmpdir
     @pids = []
+    @rubyopt = ENV.fetch("RUBYOPT", nil)
+    options = @rubyopt.to_s.split.grep_v(BUNDLER_SETUP).join(" ")
+    ENV["RUBYOPT"] = options.empty? ? nil : options
   end
 
   def teardown
     @pids.each { |pid| ProcessTree.stop([pid], grace: 0) }
     FileUtils.rm_rf(@dir)
+    ENV["RUBYOPT"] = @rubyopt
   end
 
   def pidfile(name) = File.join(@dir, name)
@@ -58,6 +68,14 @@ class ProcessTreeTest < Minitest::Test
 
     assert gone?(pid_in(pidfile("parent")))
     assert gone?(child)
+  end
+
+  def test_the_programs_it_starts_do_not_load_bundler
+    pid = ProcessTree.spawn(RbConfig.ruby, "-e", "File.write(#{pidfile('loaded').inspect}, $LOADED_FEATURES.grep(/bundler/).size.to_s)")
+    @pids << pid
+    Process.wait(pid)
+
+    assert_equal "0", File.read(pidfile("loaded"))
   end
 
   def test_a_group_that_another_account_holds_is_not_alive

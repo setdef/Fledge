@@ -82,12 +82,18 @@ class LicenseAudit
       folder
     end
 
+    # Whether the runtime ships nothing whose source Fledge publishes, so
+    # that #write writes no bundle and a release publishes none.
+    def empty?
+      components.empty? && own_sources.empty?
+    end
+
     # Writes the bundle into +directory+, in the file the release of
     # +version+ publishes it as, and returns its path, or nil when the
-    # platform ships nothing whose source Fledge publishes. +version+
-    # names the file, a release asset, and nothing in it.
+    # bundle is #empty?. +version+ names the file, a release asset, and
+    # nothing in it.
     def write(directory, version:)
-      return nil if components.empty? && own_sources.empty?
+      return nil if empty?
 
       name = Notices.source_bundle(version, @platform, opt_in: @opt_in)
       top = "#{LicenseAudit.runtime_name(@platform, opt_in: @opt_in)}-lgpl-sources"

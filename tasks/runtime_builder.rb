@@ -245,10 +245,11 @@ class RuntimeBuilder
     platform.is_a?(Mobile::Platform)
   end
 
-  # The file names of what a release publishes for this runtime at
-  # +version+: the runtime archive Fledge::Runtimes downloads, its SPDX
-  # SBOM and NOTICES (the same files as the archive's notices/), and the
-  # source bundle of its LGPL libraries, if it ships any.
+  # The file names of what a release can publish for this runtime at
+  # +version+, by kind: the runtime archive Fledge::Runtimes downloads,
+  # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
+  # and for a desktop runtime the source bundle of its LGPL libraries,
+  # named whether or not the runtime ships one (#published).
   def assets(version: Fledge::VERSION)
     archive = Fledge::Runtimes.file_name(platform, version:, opt_in: @opt_in)
     base = File.basename(archive, Fledge::Runtimes::EXTENSION)
@@ -258,17 +259,20 @@ class RuntimeBuilder
     described.merge(sources: LicenseAudit::Notices.source_bundle(version, platform.name, opt_in: @opt_in))
   end
 
+  # The #assets a release of +version+ publishes for this runtime, and a
+  # build writes beside its archive: the source bundle only where the
+  # runtime ships a component whose source Fledge publishes.
+  def published(version: Fledge::VERSION)
+    assets(version:).reject { |kind, _name| kind == :sources && source_bundle.empty? }
+  end
+
   # Every asset a release of +version+ publishes but SHA256SUMS, sorted:
-  # the #assets of each runtime released for each desktop and mobile
-  # platform (RuntimeBuilder.released), and its source bundle only where
-  # the platform ships a component whose source Fledge publishes.
-  # tasks/release_files.rb checks the release against it.
+  # what each runtime released for each desktop and mobile platform
+  # (RuntimeBuilder.released) #published. tasks/release_files.rb checks
+  # the release against it.
   def self.release_assets(version: Fledge::VERSION)
     [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
-      released(name).flat_map do |builder|
-        sources = !LicenseAudit::SourceBundle.new(platform: name, opt_in: builder.opt_in?).components.empty?
-        builder.assets(version:).filter_map { |kind, file| file if kind != :sources || sources }
-      end
+      released(name).flat_map { |builder| builder.published(version:).values }
     end.sort
   end
 

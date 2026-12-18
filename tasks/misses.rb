@@ -20,9 +20,12 @@ module Misses
   LIB = %r{\Alib/.*\.rb\z}
 
   # What the record holds for one file of lib/: each miss's fingerprint
-  # (Pym::Miss#fingerprint), sorted, and the test files whose tests run
-  # the file's code, which tells which files a change to a test can reach.
-  Entry = Data.define(:misses, :tests) do
+  # (Pym::Miss#fingerprint), sorted; the test files whose tests run
+  # the file's code, which tells which files a change to a test can reach;
+  # and the fingerprints of the misses in static code, which are some of
+  # the misses.
+  Entry = Data.define(:misses, :tests, :static) do
+    def initialize(misses:, tests:, static: []) = super
     # The entry of a file the record lacks: a file that is new is tested
     # whole.
     def self.none = new(misses: [], tests: [])
@@ -53,7 +56,7 @@ module Misses
     # The record in +text+, the file's contents, or an empty record for nil.
     def self.parse(text)
       data = text ? YAML.safe_load(text) || {} : {}
-      new(data.to_h { |path, entry| [path, Entry.new(misses: entry.fetch("misses", []), tests: entry.fetch("tests", []))] })
+      new(data.to_h { |path, entry| [path, Entry.new(misses: entry.fetch("misses", []), tests: entry.fetch("tests", []), static: entry.fetch("static", []))] })
     end
 
     attr_reader :entries
@@ -82,7 +85,7 @@ module Misses
     # to one line.
     def dump
       HEADER + @entries.sort.map do |path, entry|
-        ["#{path}:", *list("misses", entry.misses.sort), *list("tests", entry.tests.sort)].join("\n") << "\n"
+        ["#{path}:", *list("misses", entry.misses.sort), *list("tests", entry.tests.sort), *(entry.static.empty? ? [] : list("static", entry.static.sort))].join("\n") << "\n"
       end.join
     end
 
@@ -108,7 +111,10 @@ module Misses
     # The Entry of each of the files measured, by path.
     def entries
       misses = @log.misses.group_by(&:path)
-      @files.to_h { |path| [path, Entry.new(misses: misses.fetch(path, []).map(&:fingerprint).sort, tests: tests_of(path))] }
+      @files.to_h do |path|
+        found = misses.fetch(path, [])
+        [path, Entry.new(misses: found.map(&:fingerprint).sort, tests: tests_of(path), static: found.select(&:static).map(&:fingerprint).sort)]
+      end
     end
 
     private def tests_of(path)

@@ -12,7 +12,7 @@ class MissesTest < Minitest::Test
   B = %w[FalselyAccepted EqualityOperator a\ >=\ b a\ >\ b].freeze
   C = %w[NoControls StringLiteral "hi" ""].freeze
 
-  def entry(*misses, tests: []) = Misses::Entry.new(misses:, tests:)
+  def entry(*misses, tests: [], static: []) = Misses::Entry.new(misses:, tests:, static:)
 
   def record(entries) = Misses::Record.new(entries)
 
@@ -45,6 +45,19 @@ class MissesTest < Minitest::Test
     written = record("lib/a.rb" => entry(B, A, tests: %w[test/a_test.rb])).dump
 
     assert_includes written, "lib/a.rb:\n  misses:\n  - #{JSON.generate(B)}\n  - #{JSON.generate(A)}\n  tests:\n  - \"test/a_test.rb\"\n"
+  end
+
+  # The static misses are some of the misses, which the record lists a
+  # second time, so that a check that runs no static change can tell
+  # which of an entry's misses it can measure.
+  def test_the_record_reads_back_which_misses_are_static
+    written = record("lib/a.rb" => entry(A, B, static: [B]), "lib/b.rb" => entry(A)).dump
+    read = Misses::Record.parse(written)
+
+    assert_equal [B], read["lib/a.rb"].static
+    assert_empty read["lib/b.rb"].static
+    assert_includes written, "  static:\n  - #{JSON.generate(B)}\n"
+    assert_equal 1, written.scan("  static:").size
   end
 
   def test_a_file_the_record_lacks_has_no_misses
@@ -84,6 +97,12 @@ class MissesTest < Minitest::Test
     entries = Misses::Measurement.new(log:, files: %w[lib/a.rb lib/b.rb], json:).entries
 
     assert_equal({ "lib/a.rb" => entry(A, tests: %w[test/a_test.rb]), "lib/b.rb" => entry }, entries)
+  end
+
+  def test_a_measurement_lists_the_misses_in_static_code_among_the_misses
+    log = Pym::Log.new("[NoControls] BlockStatement\nlib/a.rb:2:3\n-   x\n+   nil\n\n[FalselyAccepted] EqualityOperator\nlib/a.rb:5:3\n-   a >= b\n+   a > b\nRan this red rabbit through every poka-yoke.\n\n")
+
+    assert_equal entry(B, A, static: [B]), Misses::Measurement.new(log:, files: %w[lib/a.rb]).entries.fetch("lib/a.rb")
   end
 
   def selection(changed: [], base: record({}), head: base, present: %w[lib/a.rb lib/b.rb lib/c.rb], uncontrolled: nil)

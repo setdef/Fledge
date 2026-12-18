@@ -154,8 +154,10 @@ module Pym
   # log lists it: its +status+ (NoControls, when no test runs the code;
   # FalselyAccepted, when every test that runs it passes), the language
   # construct pym changed, where, and the +code+ and its +change+, the
-  # lines pym shows of each.
-  Miss = Data.define(:path, :line, :column, :status, :construct, :code, :change) do
+  # lines pym shows of each. +static+ is whether the change is in code
+  # that runs once, as its file loads, which pym runs through every test.
+  Miss = Data.define(:path, :line, :column, :status, :construct, :code, :change, :static) do
+    def initialize(static: false, **fields) = super
     # What tells this miss from the others of its file, with no line
     # number, so that an edit elsewhere in the file leaves it as it is:
     # the status, the construct, and the first line of the code and of
@@ -170,11 +172,13 @@ module Pym
   # gives it (docs/reference/reporters-and-logs.md, clear-text, at v0.1.6):
   # "[Status] Construct", then "path:line:column", then the code's lines
   # after "-   ", the change's after "+   ", then any lines of controls,
-  # then an empty line. The log of a verification that stops after the
+  # then an empty line. A miss in static code names no controls: it says
+  # that pym ran it through every poka-yoke. The log of a verification that stops after the
   # green rabbit test lists the changes no test runs the same way.
   class Log
     HEAD = /\A\[(NoControls|FalselyAccepted)\] (\w+)\z/
     WHERE = /\A(.+):(\d+):(\d+)\z/
+    STATIC = "Ran this red rabbit through every poka-yoke."
 
     def initialize(text)
       @lines = text.lines(chomp: true)
@@ -191,7 +195,7 @@ module Pym
       return unless status && path
 
       body = @lines[(index + 2)..].take_while { |text| !text.empty? }
-      Miss.new(path:, line: Integer(line), column: Integer(column), status:, construct:, code: quoted(body, "-"), change: quoted(body, "+"))
+      Miss.new(path:, line: Integer(line), column: Integer(column), status:, construct:, code: quoted(body, "-"), change: quoted(body, "+"), static: body.include?(STATIC))
     end
 
     private def quoted(body, sign) = body.grep(/\A#{Regexp.escape(sign)}   /).map { |text| text.delete_prefix("#{sign}   ") }

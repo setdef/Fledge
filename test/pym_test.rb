@@ -65,6 +65,16 @@ class PymTest < Minitest::Test
     assert_equal misses[2].fingerprint, misses[2].with(line: 40, column: 1).fingerprint
   end
 
+  # pym says a static change ran through every poka-yoke, where it names
+  # the controls of any other.
+  def test_a_miss_in_code_that_runs_as_its_file_loads_is_static
+    log = Pym::Log.new("[FalselyAccepted] Regex\nlib/a.rb:1:1\n-   X = /\\Aa/\n+   X = /a/\nRan this red rabbit through every poka-yoke.\n\n")
+
+    assert_predicate log.misses.first, :static
+    assert_equal %w[FalselyAccepted Regex X\ =\ /\\Aa/ X\ =\ /a/], log.misses.first.fingerprint
+    assert_equal [false, false, false], misses.map(&:static)
+  end
+
   def test_a_miss_reads_as_its_place_and_what_changed
     assert_equal "lib/invoice.rb:33:5: [NoControls] BlockStatement: today > @due_on => nil", misses[0].to_s
   end

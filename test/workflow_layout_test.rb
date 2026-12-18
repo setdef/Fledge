@@ -132,7 +132,7 @@ class WorkflowLayoutTest < Minitest::Test
   end
 
   # The platforms a step's name may give, literally or as the leg's.
-  PLATFORMS = /\$\{\{ matrix\.platform \}\}|\$\{\{ steps\.plan\.outputs\.audits \}\}|\b(x86_64-linux|aarch64-linux|arm64-darwin|x64-mingw-ucrt|aarch64-mingw-ucrt|ios|android)\b/
+  PLATFORMS = /\$\{\{ matrix\.(?:platform|musl) \}\}|\$\{\{ steps\.plan\.outputs\.audits \}\}|\b(x86_64-linux|aarch64-linux|arm64-darwin|x64-mingw-ucrt|aarch64-mingw-ucrt|ios|android)\b/
 
   # A failed step's name is what a run's page and the build cop show, so
   # it says what the step checks and on which platform (issue 307,

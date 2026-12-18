@@ -197,6 +197,9 @@ jobs:
             os: ubuntu-24.04
             system: Linux
             platform: x86_64-linux
+            # The musl Linux platform of this processor, whose runtimes
+            # this leg builds and tests in Alpine (tasks/ci_plan.rb).
+            musl: x86_64-linux-musl
             # Every tool mise.toml pins but ruby: the gate runs here.
             mise: ""
             minutes: 180
@@ -525,31 +528,36 @@ jobs:
         if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux ')
         run: .github/scripts/license-checks.sh x86_64-linux tmp/runtime
 
-      # x86_64 musl Linux's runtimes, on this leg rather than one of their
-      # own (tasks/ci_plan.rb): Outfit's musl rubies made runtimes in
-      # Alpine (.github/scripts/linux-runtime.sh), the default and then the
-      # opt-in one, which takes the AppImage runtime the glibc build left.
-      - name: Build the x86_64-linux-musl runtime
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.runtime-x86_64-linux-musl == 'true'
+      # The musl Linux runtimes of this leg's processor, on this leg rather
+      # than one of their own (tasks/ci_plan.rb): Outfit's musl rubies made
+      # runtimes in Alpine (.github/scripts/linux-runtime.sh), the default
+      # and then the opt-in one, which takes the AppImage runtime the glibc
+      # build left.
+      - name: Build the ${{ matrix.musl }} runtime
+        if: matrix.musl && steps.plan.outputs[format('runtime-{0}', matrix.musl)] == 'true'
+        env:
+          MUSL: ${{ matrix.musl }}
         run: |
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
-          .github/scripts/linux-runtime.sh x86_64-linux-musl
-          .github/scripts/linux-runtime.sh x86_64-linux-musl optin
+          .github/scripts/linux-runtime.sh "$MUSL"
+          .github/scripts/linux-runtime.sh "$MUSL" optin
 
-      - if: matrix.leg == 'linux-x64'
-        name: Give the run the x86_64-linux-musl runtime
+      - if: matrix.musl
+        name: Give the run the ${{ matrix.musl }} runtime
         uses: ./.github/actions/runtime
         with:
-          platform: x86_64-linux-musl
-          built: ${{ steps.plan.outputs.runtime-x86_64-linux-musl }}
-          from: ${{ steps.plan.outputs.runtime-x86_64-linux-musl-from }}
-          marker: ${{ steps.plan.outputs.runtime-x86_64-linux-musl-marker }}
+          platform: ${{ matrix.musl }}
+          built: ${{ steps.plan.outputs[format('runtime-{0}', matrix.musl)] }}
+          from: ${{ steps.plan.outputs[format('runtime-{0}-from', matrix.musl)] }}
+          marker: ${{ steps.plan.outputs[format('runtime-{0}-marker', matrix.musl)] }}
 
-      - name: Compare the x86_64-linux-musl default and opt-in runtimes
+      - name: Compare the ${{ matrix.musl }} default and opt-in runtimes
         id: compare-musl
-        if: matrix.leg == 'linux-x64' && (steps.plan.outputs.tests-x86_64-linux-musl == 'true' || steps.plan.outputs.runtime-x86_64-linux-musl == 'true')
-        run: ruby tasks/runtime_comparison.rb tmp/runtime x86_64-linux-musl
+        if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs[format('runtime-{0}', matrix.musl)] == 'true')
+        env:
+          MUSL: ${{ matrix.musl }}
+        run: ruby tasks/runtime_comparison.rb tmp/runtime "$MUSL"
 
       - name: Check the license audit, release assets, and SBOM of x86_64-linux-musl
         if: matrix.leg == 'linux-x64' && contains(format(' {0} ', steps.plan.outputs.audits), ' x86_64-linux-musl ')
@@ -722,29 +730,30 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.platform)] }}
 
-      # x86_64 musl Linux's tests and parity check, as a developer on Alpine
-      # runs them (.github/scripts/alpine-checks.sh), the parity check on the
-      # opt-in runtime too when its files differ: in the pinned Alpine image
-      # with docker run, inside this leg, since a job whose container is
-      # Alpine would take a runner of its own (tasks/ci_plan.rb). The
+      # The musl Linux platform's tests and parity check, as a developer on
+      # Alpine runs them (.github/scripts/alpine-checks.sh), the parity check
+      # on the opt-in runtime too when its files differ: in the pinned Alpine
+      # image with docker run, inside this leg, since a job whose container
+      # is Alpine would take a runner of its own (tasks/ci_plan.rb). The
       # checkout and the downloads are mounted as the container's, and the
       # musl runtimes as /runtimes.
-      - name: Run the tests and check parity in Alpine (x86_64-linux-musl)
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.tests-x86_64-linux-musl == 'true'
+      - name: Run the tests and check parity in Alpine (${{ matrix.musl }})
+        if: matrix.musl && steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true'
         timeout-minutes: 60
         env:
+          MUSL: ${{ matrix.musl }}
           OPT_IN: ${{ steps.compare-musl.outputs.differs }}
         run: |
           mkdir -p "$HOME/.cache/fledge/downloads"
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" \
-            -v "$RUNNER_TEMP/runtimes/x86_64-linux-musl:/runtimes" -w /fledge -e XDG_CACHE_HOME=/cache -e OPT_IN -e BUNDLE_FROZEN \
-            -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" .github/scripts/alpine-checks.sh x86_64-linux-musl
+            -v "$RUNNER_TEMP/runtimes/$MUSL:/runtimes" -w /fledge -e XDG_CACHE_HOME=/cache -e OPT_IN -e BUNDLE_FROZEN \
+            -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" .github/scripts/alpine-checks.sh "$MUSL"
 
-      - if: matrix.leg == 'linux-x64' && steps.plan.outputs.tests-x86_64-linux-musl == 'true'
-        name: Record that the tests passed (x86_64-linux-musl)
+      - if: matrix.musl && steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true'
+        name: Record that the tests passed (${{ matrix.musl }})
         uses: ./.github/actions/passed
         with:
-          marker: ${{ steps.plan.outputs.tests-x86_64-linux-musl-marker }}
+          marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.musl)] }}
 
       # The iOS runtime (ADR 110): Outfit's ruby for iOS and iPadOS, with
       # Fledge's library built beside it with the pinned Xcode, audited

@@ -1,0 +1,73 @@
+# frozen_string_literal: true
+
+require "fileutils"
+
+# Fledge built as a Fledge app by this checkout's fledge (issue 513).
+#
+# The project the app is built from contains the files the gem packages,
+# with fledge.gemspec, Gemfile, and Gemfile.lock beside them, so that
+# the app's gems are the ones Gemfile.lock locks for the gem, and
+# whatever those compile is compiled here, on the runtime's Ruby. The
+# project is staged in a folder of its own because fledge build ships a
+# project's whole folder, and the checkout's contains the tests, the
+# examples, and the documents, which the gem leaves out. fledge build
+# reads Bundler's +without+ setting from the project's .bundle/config,
+# and leaves the development group's gems out of the app, as a checkout
+# that only runs fledge leaves them uninstalled (Gemfile).
+#
+#   ruby tasks/fledge_app.rb OUT
+#
+# builds the app into the folder OUT and prints the paths fledge build
+# prints, on the runtime fledge build finds (FLEDGE_RUNTIME_DIR, or the
+# release of the checkout's version).
+module FledgeApp
+  # The project's fledge.kdl: the program is the gemspec's one
+  # executable, and the app takes the command's name.
+  CONFIG = %(name "fledge"\n)
+
+  # The project's Bundler settings, in .bundle/config.
+  BUNDLE_CONFIG = %(---\nBUNDLE_WITHOUT: "development"\n)
+
+  # The files beside the gem's that a build of the gem's project reads.
+  PROJECT = %w[fledge.gemspec Gemfile Gemfile.lock].freeze
+
+  # Copies the gem's files of the checkout at +root+, and PROJECT, into
+  # the folder +to+, writes the project's fledge.kdl and .bundle/config
+  # there, and returns +to+.
+  def self.stage(root:, to:)
+    files(root).each do |file|
+      FileUtils.mkdir_p(File.join(to, File.dirname(file)))
+      FileUtils.cp(File.join(root, file), File.join(to, file))
+    end
+    File.write(File.join(to, "fledge.kdl"), CONFIG)
+    FileUtils.mkdir_p(File.join(to, ".bundle"))
+    File.write(File.join(to, ".bundle", "config"), BUNDLE_CONFIG)
+    to
+  end
+
+  # The gem's files, as fledge.gemspec lists them, and PROJECT, relative
+  # to +root+.
+  def self.files(root)
+    (Gem::Specification.load(File.join(root, "fledge.gemspec")).files + PROJECT).uniq.sort
+  end
+
+  # Stages the project of the checkout at +root+ in the folder +work+,
+  # builds it into the folder +out+ with this checkout's fledge, given
+  # +env+, and returns fledge build's status, writing its paths to +out_io+
+  # and the rest to +err+.
+  def self.build(root:, work:, out:, env: ENV, out_io: $stdout, err: $stderr)
+    project = stage(root:, to: File.join(work, "fledge"))
+    Fledge::CLI::Build.new(out: out_io, err:, env:).call(["--out", out, project])
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  out = ARGV.first
+  abort "usage: ruby tasks/fledge_app.rb OUT" unless out
+  $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
+  require "fledge"
+  require "tmpdir"
+  Dir.mktmpdir("fledge-app") do |work|
+    exit FledgeApp.build(root: File.expand_path("..", __dir__), work:, out: File.expand_path(out))
+  end
+end

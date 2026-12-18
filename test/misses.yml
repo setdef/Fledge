@@ -4384,7 +4384,6 @@ lib/fledge/native_build/runtime_ruby.rb:
   - ["FalselyAccepted","ConditionalExpression","raise Error, failed(result, failure) unless status.success?","raise Error, failed(result, failure) unless true"]
   - ["FalselyAccepted","ConditionalExpression","rest = env.key?(\"PKG_CONFIG_PATH\") ? env[\"PKG_CONFIG_PATH\"] : @env[\"PKG_CONFIG_PATH\"]","rest = false ? env[\"PKG_CONFIG_PATH\"] : @env[\"PKG_CONFIG_PATH\"]"]
   - ["FalselyAccepted","LogicalOperator","return if glibc.nil? || floor.nil? || floor.runs_on?(glibc)","return if glibc.nil? && floor.nil? || floor.runs_on?(glibc)"]
-  - ["FalselyAccepted","MethodExpression","env[\"PKG_CONFIG_PATH\"] = [pkgconfig, rest].compact.reject(&:empty?).join(File::PATH_SEPARATOR)","env[\"PKG_CONFIG_PATH\"] = [pkgconfig, rest].reject(&:empty?).join(File::PATH_SEPARATOR)"]
   - ["FalselyAccepted","OptionalChaining","return \"\" unless older&.runs_on?(glibc)","return \"\" unless older.runs_on?(glibc)"]
   - ["FalselyAccepted","StringLiteral","def run(jobs, source: SCRIPT, message: \"Compiling native gems for #{@platform} with the runtime's Ruby\",","def run(jobs, source: SCRIPT, message: \"\","]
   - ["FalselyAccepted","StringLiteral","failure: \"a gem's extension did not compile for #{@platform}; the compiler's output is above\"","failure: \"\""]

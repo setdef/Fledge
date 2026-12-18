@@ -79,6 +79,21 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     end
   end
 
+  # With neither search path set, the runtime's folder is all of each.
+  def test_the_runtimes_libraries_for_gems_are_the_search_paths_when_none_is_set
+    Dir.mktmpdir do |dir|
+      runtime = File.join(dir, "fledge-runtime")
+      FileUtils.mkdir_p([File.join(runtime, "lib", "pkgconfig"), File.join(runtime, "include", "openssl"), File.join(runtime, "bin")])
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new(env: {}),
+        work: dir, log: StringIO.new, env: {}, prefix: "/rubies/4.1.0")
+      ruby.instance_variable_set(:@ruby, File.join(runtime, "bin", "ruby"))
+
+      found = ruby.env
+
+      assert_equal [File.join(runtime, "lib", "pkgconfig"), File.join(runtime, "include")], found.values_at("PKG_CONFIG_PATH", "CPATH")
+    end
+  end
+
   # A Windows runtime holds them in its ruby folder, beside bin\ruby.exe,
   # and a gem's build finds them there as on every other desktop.
   def test_a_windows_runtimes_libraries_for_gems_come_before_the_computers

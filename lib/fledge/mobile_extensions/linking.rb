@@ -132,7 +132,7 @@ module Fledge
       # expands it with the environment +env+ (#local_libs).
       def self.variable(env, dir, name)
         printer = "$(info #{LOCAL_LIBS_MARK}$(#{name}))\n#{LOCAL_LIBS_GOAL}:\n\t@:\n"
-        output, status = Open3.capture2e(env, "make", "-s", "-f", "Makefile", "-f", "-", LOCAL_LIBS_GOAL, stdin_data: printer, chdir: dir)
+        output, status = Open3.capture2e(env, "make", "-f", "Makefile", "-f", "-", LOCAL_LIBS_GOAL, stdin_data: printer, chdir: dir)
         raise Error, "make could not read the Makefile in #{dir}:\n#{output}" unless status.success?
 
         output.lines.find { |line| line.start_with?(LOCAL_LIBS_MARK) }.to_s.delete_prefix(LOCAL_LIBS_MARK).strip

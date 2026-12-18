@@ -3326,7 +3326,6 @@ lib/fledge/mobile_extensions/linking.rb:
   - ["FalselyAccepted","StringLiteral","folders = tokens.filter_map { |flag| File.expand_path(flag.delete_prefix(\"-L\"), dir) if flag.start_with?(\"-L\") }","folders = tokens.filter_map { |flag| File.expand_path(flag.delete_prefix(\"-L\"), dir) if flag.start_with?(\"\") }"]
   - ["FalselyAccepted","StringLiteral","named = flags.grep(/\\A-l./).filter_map { |flag| archive(flag.delete_prefix(\"-l\"), folders) }","named = flags.grep(/\\A-l./).filter_map { |flag| archive(flag.delete_prefix(\"\"), folders) }"]
   - ["FalselyAccepted","StringLiteral","next unless flag.start_with?(\"-l\")","next unless flag.start_with?(\"\")"]
-  - ["FalselyAccepted","StringLiteral","output, status = Open3.capture2e(env, \"make\", \"-s\", \"-f\", \"Makefile\", \"-f\", \"-\", LOCAL_LIBS_GOAL, stdin_data: printer, chdir: dir)","output, status = Open3.capture2e(env, \"make\", \"\", \"-f\", \"Makefile\", \"-f\", \"-\", LOCAL_LIBS_GOAL, stdin_data: printer, chdir: dir)"]
   tests:
   - "test/mobile_build_test.rb"
   - "test/mobile_extensions_test.rb"

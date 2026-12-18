@@ -186,9 +186,15 @@ on_host() {
 # runs the builder, and exits with the build's status. The opt-in
 # runtime takes AppImage's runtime as a glibc one does, from
 # appimage_runtime, below, which a glibc build in the same checkout has
-# often built already.
+# often built already. A runtime built from what it would be built from
+# now, which its record says (tasks/runtime_builder.rb runtime-check),
+# is used again, and no container starts to install the packages a
+# build needs.
 in_alpine() {
   local root=$1 cache=$2 image
+  if ruby tasks/runtime_builder.rb runtime-check "$root/tmp/runtime" "${runtime[@]}"; then
+    exit 0
+  fi
   image=$(qualified "$(pin images alpine-ruby image)")
   container_runner
   if [ "$kind" = optin ]; then appimage_runtime "$root" "$cache"; fi

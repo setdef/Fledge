@@ -100,6 +100,8 @@ Options weighed, against CONTRIBUTING's rules (no root, pinned inputs, images by
 
 A musl runtime builds in the same Alpine image as AppImage's runtime, `images.alpine-ruby`, with the packages `alpine-packages.sh runtime` installs, and the image's Ruby runs the builder, so the script downloads no Ruby for it as it does `manylinux-ruby` for the manylinux image. Its opt-in runtime takes AppImage's runtime from the same step as a glibc one, named for the glibc platform of its architecture, since the program links musl statically and is the same for both: on a CI leg that builds both, the glibc build makes it and the musl build reuses it.
 
+Installing those packages takes as long as the build itself: on an x86_64 Linux computer on 2026-12-18, a build of x86_64-linux-musl's default runtime took 19 seconds, and a reuse of it in Alpine 16, nearly all of it installing 43 packages. So the script decides on the computer, before Alpine starts, whether the runtime has to be built, as it does for AppImage's runtime ([Reusing the program](#reusing-the-program)): `ruby tasks/runtime_builder.rb runtime-check` reads the runtime's record as its build would, but for the toolchain, since the compiler is known only once the packages are installed, and the image and the packages' versions are pins already. A rebuild Alpine makes of a pinned package's version goes unseen, as it does for AppImage's runtime. A glibc runtime has no such check: its image has its compiler, so the build there judges the runtime in seconds.
+
 Options that lost:
 
 - **A bare Alpine image, and a Ruby downloaded into it,** as the manylinux image takes `manylinux-ruby`. It needs another pin, for a musl Ruby, to run the same builder the Alpine image's Ruby runs.

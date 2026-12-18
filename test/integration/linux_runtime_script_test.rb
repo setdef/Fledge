@@ -170,6 +170,24 @@ class LinuxRuntimeScriptTest < Minitest::Test
     refute_path_exists appimage_runtime
   end
 
+  # A musl runtime built from what it would be built from now is reused
+  # before Alpine starts, so the reuse installs no package, whatever
+  # compiler Alpine's packages gave the build.
+  def test_a_musl_runtime_built_from_the_checkouts_files_starts_no_alpine_container
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    musl = Fledge::Platform.find("#{platform}-musl")
+    builder = RuntimeBuilder.new(platform: musl, host: musl, work: File.join(@checkout, "tmp", "runtime"))
+    FileUtils.mkdir_p(File.dirname(builder.archive_path))
+    [builder.archive_path, *builder.published.values.map { |name| File.join(File.dirname(builder.archive_path), name) }].each { |file| File.write(file, "x") }
+    record = JSON.parse(builder.key.to_json).tap { |key| key.fetch("parts")["toolchain"] = "0" }
+    File.write(builder.key_path, JSON.generate(record))
+    out, status = run_script(building: musl.name)
+
+    assert status.success?, out
+    assert_includes out, "#{musl.name}: reusing #{builder.archive_path}"
+    refute_path_exists @log
+  end
+
   # The opt-in musl runtime takes the AppImage runtime that a glibc build
   # of the same checkout left, as an opt-in glibc runtime does.
   def test_an_opt_in_musl_runtime_takes_the_appimage_runtime_another_build_left

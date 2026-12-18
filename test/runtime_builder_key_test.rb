@@ -195,6 +195,35 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_match(/optin-lgpl-sources\.tar\.gz is not there\z/, builder.rebuild_reason(key))
   end
 
+  # A musl runtime builds in Alpine, whose compiler is known only once its
+  # packages are installed there. The pins name the image and the
+  # packages, so the computer judges the runtime before Alpine starts by
+  # every input but the toolchain.
+  def test_a_runtime_built_in_an_image_is_judged_before_the_image_starts_by_every_input_but_its_toolchain
+    musl = Fledge::Platform.find("x86_64-linux-musl")
+    builder = RuntimeBuilder.new(platform: musl, host: musl, work: @work)
+    in_image = RuntimeBuilder::Key.new(root: RuntimeBuilder::ROOT, describing: "x86_64-linux-musl on x86_64-linux-musl",
+      toolchain: { "cc --version" => "cc (Alpine 15.2.0) 15.2.0" })
+    leave_runtime(builder, in_image)
+
+    assert_output(/\Ax86_64-linux-musl: reusing .*fledge-runtime-[^ ]*-x86_64-linux-musl\.tar\.gz, built from the inputs it would be built from now\n\z/) do
+      assert builder.reuse_in_image?
+    end
+    File.write(builder.key_path, RuntimeBuilder::Key.new(root: @root, describing: "x86_64-linux-musl on x86_64-linux-musl", toolchain: {}).to_json)
+
+    assert_output("x86_64-linux-musl: building, because its pins and runtime sources and build tasks and Fledge's library code changed since it was built\n") do
+      refute builder.reuse_in_image?
+    end
+  end
+
+  def test_a_runtime_built_in_an_image_for_another_computer_is_built
+    musl = Fledge::Platform.find("x86_64-linux-musl")
+    builder = RuntimeBuilder.new(platform: musl, host: musl, work: @work)
+    leave_runtime(builder, RuntimeBuilder::Key.new(root: RuntimeBuilder::ROOT, describing: "x86_64-linux-musl on aarch64-linux-musl", toolchain: {}))
+
+    assert_output("x86_64-linux-musl: building, because its build changed since it was built\n") { refute builder.reuse_in_image? }
+  end
+
   def test_a_folder_with_no_runtime_is_built
     assert_match(/is not there\z/, builder.rebuild_reason(key))
   end

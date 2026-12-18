@@ -68,7 +68,9 @@ require_relative "../lib/fledge/version"
 # and ruby tasks/runtime_builder.rb appimage-runtime-check PLATFORM FILE exits 0
 # when FILE is built from what it would be built from now, and 1 when it
 # must be built, either way saying why, so that the script starts Alpine
-# only for a build.
+# only for a build. ruby tasks/runtime_builder.rb runtime-check WORK PLATFORM
+# [optin] does the same for the runtime in the folder WORK that the script
+# builds in Alpine (#reuse_in_image?).
 # Alpine is not a platform of Fledge's, so PLATFORM is named, not read from the computer.
 # ruby tasks/runtime_builder.rb glibc-image PLATFORM [optin] prints the image
 # that script builds the glibc Linux runtime in (#glibc_image).
@@ -213,6 +215,20 @@ class RuntimeBuilder
     return "#{File.basename(absent.first)} is not there" unless absent.empty?
 
     key.mismatch(File.file?(key_path) ? File.read(key_path) : nil, among:)
+  end
+
+  # Whether the runtime in the work folder is the one a build in the
+  # image .github/scripts/linux-runtime.sh starts would make now, judged
+  # before the image starts, so that a reuse installs nothing there: true,
+  # and the output says it is reused; or false, and the output says why
+  # it is built. The toolchain is the image's and its packages', which
+  # runtime/sources.yml pins and the key's pins cover, so the check
+  # doesn't run a compiler, and compares every input but the toolchain.
+  def reuse_in_image?
+    key = Key.new(root: ROOT, describing:, toolchain: {})
+    reason = rebuild_reason(key, among: key.parts.keys - ["toolchain"])
+    say(reason)
+    reason.nil?
   end
 
   # Says whether the runtime is reused, or built and why (+reason+, from
@@ -519,6 +535,12 @@ if $PROGRAM_NAME == __FILE__
     abort "usage: ruby tasks/runtime_builder.rb glibc-image PLATFORM [optin]" unless name
     puts RuntimeBuilder.new(platform: RuntimeBuilder.platform(name), opt_in: RuntimeBuilder.opt_in?(kind)).glibc_image
     exit
+  end
+  if ARGV.first == "runtime-check"
+    _, work, name, kind = ARGV
+    abort "usage: ruby tasks/runtime_builder.rb runtime-check WORK PLATFORM [optin]" unless name
+    platform = RuntimeBuilder.platform(name)
+    exit RuntimeBuilder.new(platform:, host: platform, opt_in: RuntimeBuilder.opt_in?(kind), work: File.expand_path(work)).reuse_in_image? ? 0 : 1
   end
   if ARGV.first == "appimage-runtime-check"
     _, name, file = ARGV

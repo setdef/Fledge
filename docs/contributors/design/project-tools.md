@@ -420,7 +420,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | File | Role |
 | - | - |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
-| `release_files.rb` | gathers what a release publishes from a run's runtimes, its gem, and its licensing page, and refuses a set that isn't exactly the release's |
+| `release_files.rb` | gathers what a release publishes from a run's runtimes, its gem, and its licensing page, and refuses a set that isn't exactly the release's; given a folder of the Fledge apps the run built, which `ci.yml` doesn't give it while no release publishes them, each desktop platform's app too, named `fledge-VERSION-PLATFORM` with its archive's extension |
 
 Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 109](../adr/109.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 

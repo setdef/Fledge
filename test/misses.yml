@@ -5077,6 +5077,7 @@ lib/fledge/platform.rb:
   - "test/command_line_exit_codes_test.rb"
   - "test/deb_test.rb"
   - "test/evaluation_test.rb"
+  - "test/fledge_app_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/installers_test.rb"
   - "test/linkage_test.rb"

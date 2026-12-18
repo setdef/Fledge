@@ -369,6 +369,7 @@ alpine-packages:
   samurai: 1.2-r8
   squashfs-tools: 4.7.5-r0
   tar: 1.35-r5
+  tzdata: 2026f-r0
   util-linux-misc: 2.42.3-r1
   xz: 5.8.5-r0
   zip: 3.0-r13

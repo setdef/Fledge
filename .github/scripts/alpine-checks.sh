@@ -6,10 +6,13 @@
 #
 #   alpine-checks.sh PLATFORM
 #
-# every test, both tiers, so that test/integration/built_app_test.rb
-# builds and runs real apps (FLEDGE_REQUIRE_RUNTIME); then the parity
-# check, and on the opt-in runtime too when OPT_IN is true, which the
-# step sets when the two runtimes hold different files outside notices/.
+# when TESTS is true, every test, both tiers, so that
+# test/integration/built_app_test.rb builds and runs real apps
+# (FLEDGE_REQUIRE_RUNTIME); then the parity check, and on the opt-in
+# runtime too when OPT_IN is true, which the step sets when the two
+# runtimes hold different files outside notices/. When RUBY_SPEC is true,
+# ruby/spec in an app built on the default runtime (tasks/ruby_spec.rb),
+# which writes its reports to RUBY_SPEC_OUT.
 #
 # The checkout is mounted at /fledge, and the runner's download folder at
 # /cache/fledge/downloads, with XDG_CACHE_HOME=/cache. It installs what
@@ -18,11 +21,12 @@
 # pin, since Alpine packages none. Ruby's Docker images set
 # BUNDLE_APP_CONFIG, which would keep Bundler from reading each test
 # project's .bundle/config, so it is unset. The trap hands back what the
-# container wrote (.github/scripts/hand-back.sh).
+# container wrote, in the checkout, the downloads, and RUBY_SPEC_OUT
+# (.github/scripts/hand-back.sh).
 
 set -eu
 platform=${1:?usage: alpine-checks.sh PLATFORM}
-trap '.github/scripts/hand-back.sh /fledge /cache/fledge' EXIT
+trap '.github/scripts/hand-back.sh /fledge /cache/fledge ${RUBY_SPEC_OUT:-}' EXIT
 
 .github/scripts/alpine-packages.sh tests
 unset BUNDLE_APP_CONFIG
@@ -40,8 +44,13 @@ PATH="$(mise bin-paths usage | paste -sd: -):$PATH"
 typelibs=$(mktemp -d)
 .github/scripts/hide-typelib.sh "$typelibs"
 export PATH GI_TYPELIB_PATH="$typelibs" FLEDGE_REQUIRE_TYPELIBS=1 FLEDGE_REQUIRE_MKSQUASHFS=1
-FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby tasks/parallel_runs.rb tests "$platform" -- --verbose
-bundle exec rake parity
-if [ "${OPT_IN:-}" = true ]; then
-  bundle exec rake "parity[$platform,optin]"
+if [ "${TESTS:-}" = true ]; then
+  FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby tasks/parallel_runs.rb tests "$platform" -- --verbose
+  bundle exec rake parity
+  if [ "${OPT_IN:-}" = true ]; then
+    bundle exec rake "parity[$platform,optin]"
+  fi
+fi
+if [ "${RUBY_SPEC:-}" = true ]; then
+  bundle exec ruby tasks/ruby_spec.rb "$platform"
 fi

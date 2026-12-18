@@ -733,21 +733,27 @@ jobs:
 
       # The musl Linux platform's tests and parity check, as a developer on
       # Alpine runs them (.github/scripts/alpine-checks.sh), the parity check
-      # on the opt-in runtime too when its files differ: in the pinned Alpine
-      # image with docker run, inside this leg, since a job whose container
-      # is Alpine would take a runner of its own (tasks/ci_plan.rb). The
-      # checkout and the downloads are mounted as the container's, and the
-      # musl runtimes as /runtimes.
-      - name: Run the tests and check parity in Alpine (${{ matrix.musl }})
-        if: matrix.musl && steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true'
+      # on the opt-in runtime too when its files differ, and ruby/spec in
+      # an app built on its default runtime, as the glibc legs run it, when
+      # the plan says it is due: in the pinned Alpine image with docker run,
+      # inside this leg, since a job whose container is Alpine would take a
+      # runner of its own (tasks/ci_plan.rb). The checkout and the
+      # downloads are mounted as the container's, and the musl runtimes as
+      # /runtimes, ruby/spec's reports as /ruby-spec, and the job's summary
+      # as /summary.
+      - name: Run the tests, check parity, and run ruby/spec in Alpine (${{ matrix.musl }})
+        if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true')
         timeout-minutes: 60
         env:
           MUSL: ${{ matrix.musl }}
+          TESTS: ${{ steps.plan.outputs[format('tests-{0}', matrix.musl)] }}
+          RUBY_SPEC: ${{ steps.plan.outputs.ruby-spec }}
           OPT_IN: ${{ steps.compare-musl.outputs.differs }}
         run: |
-          mkdir -p "$HOME/.cache/fledge/downloads"
+          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec/$MUSL"
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" \
-            -v "$RUNNER_TEMP/runtimes/$MUSL:/runtimes" -w /fledge -e XDG_CACHE_HOME=/cache -e OPT_IN -e BUNDLE_FROZEN \
+            -v "$RUNNER_TEMP/runtimes/$MUSL:/runtimes" -v "$RUNNER_TEMP/ruby-spec/$MUSL:/ruby-spec" -v "$GITHUB_STEP_SUMMARY:/summary" \
+            -w /fledge -e XDG_CACHE_HOME=/cache -e RUBY_SPEC_OUT=/ruby-spec -e GITHUB_STEP_SUMMARY=/summary -e TESTS -e RUBY_SPEC -e OPT_IN -e BUNDLE_FROZEN \
             -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" .github/scripts/alpine-checks.sh "$MUSL"
 
       - if: matrix.musl && steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true'

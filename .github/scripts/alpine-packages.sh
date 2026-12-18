@@ -24,6 +24,8 @@
 #                               bash, GNU tar, xz, and zstd, which the
 #                               tests and the scripts they run use; jq,
 #                               zip, and util-linux-misc's script(1);
+#                               tzdata, the zone files that ruby/spec's
+#                               examples of Time in named time zones read;
 #                               GObject introspection's and GDK-PixBuf's
 #                               development files, with glib's gio, for
 #                               the typelib test and the parity check;
@@ -48,7 +50,7 @@ set -eu
 case "${1:?usage: alpine-packages.sh runtime|appimage|tests}" in
   runtime) names="build-base gcc musl-dev binutils tar" ;;
   appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
-  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust cargo" ;;
+  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc tzdata gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust cargo" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2
     exit 2

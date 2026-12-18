@@ -47,6 +47,12 @@ class AlpinePackagesScriptTest < Minitest::Test
     assert_includes names, "gdk-pixbuf-dev"
   end
 
+  # ruby/spec's examples of Time in named time zones read the zone files
+  # that Alpine's image lacks.
+  def test_the_tests_role_installs_the_time_zone_files
+    assert_includes asked("tests").drop(2).map { |package| package.split("~").first }, "tzdata"
+  end
+
   def assert_pinned(args)
     assert_equal %w[add --no-cache], args.first(2)
     packages = args.drop(2)

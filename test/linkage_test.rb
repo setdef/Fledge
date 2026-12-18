@@ -197,6 +197,28 @@ class LinkageTest < Minitest::Test
     ], found
   end
 
+  # Each pattern takes a library by its whole name: glibc's loader has a
+  # name for each architecture and version, and a name that only starts or
+  # ends like one of glibc's libraries is not one of them.
+  def test_glibc_is_each_of_its_libraries_and_loaders_by_their_whole_names
+    %w[libc.so.6 libm.so.6 ld-linux-x86-64.so.2 ld-linux-aarch64.so.1].each do |library|
+      assert_match Fledge::Linkage::GLIBC, library
+    end
+    %w[xlibc.so.6 libm.so.60 ld-linux-x86-64.so.2x ld-linux-x86-64.so.x].each do |library|
+      refute_match Fledge::Linkage::GLIBC, library
+    end
+  end
+
+  # musl Linux provides its C library and zlib, and its loader for either
+  # architecture, by their whole names.
+  def test_musl_provides_its_own_libraries_by_their_whole_names
+    patterns = Fledge::Linkage::SYSTEM_LIBRARIES.fetch("linux-musl")
+    provided = -> (library) { patterns.any? { |pattern| pattern.match?(library) } }
+
+    assert_equal [true] * 4, %w[libc.so libc.musl-x86_64.so.1 libz.so.1 ld-musl-aarch64.so.1].map(&provided)
+    assert_equal [false] * 4, %w[xlibc.so xlibz.so.1 xld-musl-x86_64.so.1 ld-musl-x86_64.so.1.0].map(&provided)
+  end
+
   # A library listed that no gem's compiled file needs from the system,
   # because none needs it, or every distribution, the runtime, or the gem
   # already provides it, is refused, so the list says only what is true

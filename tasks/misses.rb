@@ -222,6 +222,9 @@ module Misses
 
     # Every failure, in the order of the files: each that got worse, each
     # whose record lags behind it, and each the record lists that is gone.
+    # A difference in a file's test files alone is no lag: the list only
+    # chooses the tests that verify the file (Controls), and a file that
+    # shows more misses under them is verified again with every unit test.
     def failures = regressions + lags + stale
 
     # The failures of the files that got worse, each naming the file, and
@@ -244,7 +247,7 @@ module Misses
     end
 
     private def lags
-      kept.sort.reject { |path, entry| @head[path] == entry }.flat_map do |path, entry|
+      kept.sort.reject { |path, entry| @head[path].misses.sort == entry.misses.sort }.flat_map do |path, entry|
         ["#{path}: its entry in #{PATH} isn't what pym measured; run rake misses, and commit #{PATH}", *differences(@head[path], entry)]
       end
     end

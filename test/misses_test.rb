@@ -256,6 +256,16 @@ class MissesTest < Minitest::Test
     assert_equal lines, judgment(measured, base:).failures
   end
 
+  # The list of test files chooses the tests that verify a file, and a file
+  # that shows more misses under them is verified again with every unit
+  # test, so a list that differs alone can't pass a miss.
+  def test_a_file_whose_test_files_alone_differ_fails_nothing
+    base = record("lib/a.rb" => entry(A, tests: %w[test/a_test.rb]))
+    measured = { "lib/a.rb" => entry(A, tests: %w[test/b_test.rb]) }
+
+    assert_empty judgment(measured, base:).failures
+  end
+
   def test_what_got_no_worse_is_kept_for_the_record
     base = record("lib/a.rb" => entry(A), "lib/b.rb" => entry)
 

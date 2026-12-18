@@ -143,7 +143,7 @@ pym's release is a gem for each platform, which carries the Ruby that pym runs o
 **What fails.**
 
 - A file with more misses than the record at the base gives it. The base is the commit the push is compared with, never the record the push brings, so raising the record in the same push changes nothing. The message gives each miss the base's entry lacks, with its line. A file the base lacks is new, and has none.
-- A file whose entry isn't what pym measured, though no worse: one that improved, or one whose misses changed for as many others. `rake misses` writes it, and it goes in the same push. The message lists the misses and test files that differ, so a person can read what CI's runner measured without that runner.
+- A file whose misses aren't what pym measured, though no worse: one that improved, or one whose misses changed for as many others. `rake misses` writes it, and it goes in the same push. The message lists the misses and test files that differ, so a person can read what CI's runner measured without that runner. A difference in the test files alone fails nothing: the list chooses the tests that verify a file, and a file that shows more misses under them is verified again with every unit test, so a stale list can cost time and can't pass a miss.
 - An entry for a file gone from `lib/`.
 
 The count, and not the list, is what can't grow: renaming a variable on a line that holds a miss replaces that miss with another, which is no worse, and the entry follows.

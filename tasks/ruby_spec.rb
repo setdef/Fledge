@@ -3,6 +3,7 @@
 require "fileutils"
 require_relative "download_cache"
 require_relative "parity"
+require_relative "ruby_spec/outfit_set"
 require_relative "ruby_spec/results"
 require_relative "ruby_spec/specs"
 
@@ -52,9 +53,10 @@ class RubySpec
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "ruby-spec-work"),
     out: ENV.fetch("RUBY_SPEC_OUT", File.join(ROOT, "tmp", "ruby-spec")),
-    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), log: $stdout
+    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), log: $stdout, lists: nil
   )
     @platform = platform
+    @lists = lists
     @work = File.expand_path(work)
     @out = File.expand_path(out)
     @runtimes = runtimes
@@ -77,6 +79,20 @@ class RubySpec
     problems = runs.flat_map { |run| run.problems(held.fetch(run.directory)) }
     report(runs, problems)
     problems.empty?
+  end
+
+  # What Outfit's set says of this platform, read once from the archive of
+  # the pinned commit of its builder (OutfitSet).
+  private def lists
+    @lists ||= begin
+      set = OutfitSet.for
+      set.lists(unpack(set, "outfit-set")).fetch(outfit_platform)
+    end
+  end
+
+  # The name Outfit's set gives this platform.
+  private def outfit_platform
+    platform.name
   end
 
   # Downloads +pin+'s archive (Specs, OutfitSet) into the download cache,

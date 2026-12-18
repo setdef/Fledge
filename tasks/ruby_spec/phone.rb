@@ -4,7 +4,6 @@ require "fileutils"
 require_relative "../gradle_build"
 require_relative "../mobile_parity"
 require_relative "c_api_extensions"
-require_relative "outfit_set"
 
 class RubySpec
   # ruby/spec on phones: ruby/spec, run by MSpec, in a phone app built as a
@@ -141,9 +140,8 @@ class RubySpec
       work: File.join(ROOT, "tmp", "ruby-spec-#{phone}-work"), out: ENV.fetch("RUBY_SPEC_OUT", File.join(ROOT, "tmp", "ruby-spec-#{phone}")),
       log: $stdout, lists: nil
     )
-      super(platform: Fledge::Platform.local, work:, out:, runtimes:, log:)
+      super(platform: Fledge::Platform.local, work:, out:, runtimes:, log:, lists:)
       @phone = phone
-      @lists = lists
     end
 
     # In the iOS Simulator: writes the project, builds the app with fledge
@@ -227,13 +225,9 @@ class RubySpec
       Phone.held(File.join(@work, "build", "ruby_spec"), lists)
     end
 
-    # What Outfit's set says of this phone, read once from the archive of
-    # the pinned commit of its builder.
-    private def lists
-      @lists ||= begin
-        set = OutfitSet.for
-        set.lists(unpack(set, "outfit-set")).fetch(@phone)
-      end
+    # The phone is Outfit's name for its platform.
+    private def outfit_platform
+      @phone
     end
 
     # Judges the app's run on +device+, of the platform +target+, from the

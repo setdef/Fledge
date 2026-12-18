@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-18
+
 ### Added
 
 - `x86_64-linux-musl` and `aarch64-linux-musl` are platforms again: `fledge build` on Linux with musl, such as Alpine, on x86-64 or ARM64, builds an app that runs on Linux with musl on the same processor. Each one's default runtime takes [Outfit's](https://github.com/outfit-rb) default musl ruby, and its opt-in runtime, for a project that chooses [`opt-in-components`](docs/reference/fledge-kdl.md#opt-in-components), takes Outfit's opt-in musl ruby and AppImage's runtime, for a windowed app's AppImage. An app for musl Linux gets no `.deb`. `fledge build` refuses a gem compiled for glibc there, and says to use the gem's build for musl or to compile it from source ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)).
@@ -854,7 +856,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/setdef/Fledge/releases/tag/v0.30.1
 [0.30.0]: https://github.com/setdef/Fledge/releases/tag/v0.30.0
 [0.29.0]: https://github.com/setdef/Fledge/releases/tag/v0.29.0
 [0.28.0]: https://github.com/setdef/Fledge/releases/tag/v0.28.0

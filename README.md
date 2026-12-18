@@ -108,7 +108,7 @@ Fledge is a gem that Bundler installs from Fledge's repository on GitHub, at a r
   SPDX-License-Identifier: MIT-0
 -->
 ```ruby
-gem "fledge", github: "setdef/Fledge", tag: "v0.30.0"
+gem "fledge", github: "setdef/Fledge", tag: "v0.30.1"
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -123,7 +123,7 @@ Then install it with Bundler 4.1.1, the Bundler in every desktop runtime, and ch
 $ gem install bundler -v 4.1.1
 $ bundle _4.1.1_ install
 $ bundle exec fledge --version
-fledge 0.30.0
+fledge 0.30.1
 ```
 <!-- SPDX-SnippetEnd -->
 

@@ -12,9 +12,9 @@ Gradle builds into an iPhone or Android app. The app runs your program as
 
 Add Fledge to your project's +Gemfile+, from its release tag on GitHub:
 
-  gem "fledge", github: "setdef/Fledge", tag: "v0.30.0"
+  gem "fledge", github: "setdef/Fledge", tag: "v0.30.1"
 
-Then, with Ruby 4.1, the Ruby every Fledge 0.30.0 app carries, install it
+Then, with Ruby 4.1, the Ruby every Fledge 0.30.1 app carries, install it
 with Bundler 4.1.1, the Bundler every desktop app carries:
 
   $ gem install bundler -v 4.1.1

@@ -172,12 +172,9 @@ class RuntimeBuilder
 
     key = self.key
     reason = rebuild_reason(key)
-    if reason.nil?
-      puts "#{label}: reusing #{archive_path}, built from the inputs it would be built from now"
-      return archive_path
-    end
+    say(reason)
+    return archive_path if reason.nil?
 
-    puts "#{label}: building, because #{reason}"
     FileUtils.rm_rf(build_dir)
     FileUtils.rm_f([key_path, *assets.values.map { |name| File.join(@work, name) }])
     FileUtils.mkdir_p(stage)
@@ -194,8 +191,12 @@ class RuntimeBuilder
 
   # What this runtime is built from (Key).
   def key
-    Key.new(root: ROOT, describing: "#{@opt_in ? "#{platform.name}'s opt-in runtime" : platform.name} on #{host.name}", toolchain:)
+    Key.new(root: ROOT, describing:, toolchain:)
   end
+
+  # What a key names the build by: the runtime, and the platform of the
+  # computer that builds it.
+  private def describing = "#{@opt_in ? "#{platform.name}'s opt-in runtime" : platform.name} on #{host.name}"
 
   # The versions of the compilers this runtime's build runs (Key.toolchain).
   def toolchain
@@ -205,12 +206,19 @@ class RuntimeBuilder
 
   # Why the runtime in the work folder must be built again, as a clause
   # that follows "because", or nil when it is the runtime +key+ names and
-  # every file of it is there.
-  def rebuild_reason(key)
+  # every file of it is there, judged by the inputs named +among+ (by
+  # default every one).
+  def rebuild_reason(key, among: key.parts.keys)
     absent = [archive_path, *published.values.map { |name| File.join(@work, name) }].reject { |file| File.file?(file) }
     return "#{File.basename(absent.first)} is not there" unless absent.empty?
 
-    key.mismatch(File.file?(key_path) ? File.read(key_path) : nil)
+    key.mismatch(File.file?(key_path) ? File.read(key_path) : nil, among:)
+  end
+
+  # Says whether the runtime is reused, or built and why (+reason+, from
+  # #rebuild_reason).
+  private def say(reason)
+    puts(reason ? "#{label}: building, because #{reason}" : "#{label}: reusing #{archive_path}, built from the inputs it would be built from now")
   end
 
   # The file beside the archive that records the key the runtime was

@@ -268,6 +268,44 @@ class CIPlanTest < Minitest::Test
     assert_equal CIPlan::LEGS.keys, CIPlan.idle(CIPlan.every_leg(proven: "42", **context))
   end
 
+  # A version commit's run proves nothing its parent's didn't, but the
+  # Fledge app holds the version the commit writes, so every leg builds
+  # it on its own kind of runner, and runs no gate and no check.
+  def test_a_version_commits_run_builds_the_fledge_app_on_every_leg_and_nothing_else
+    commit("chore: write v0.2.0 into the version files", allow_empty: true)
+    answers = CIPlan.every_leg(proven: "42", **context)
+
+    assert_empty CIPlan.idle(answers)
+    answers.each do |leg, outputs|
+      assert_equal [true, true, false], outputs.values_at("fledge-app", "works", "gate"), leg
+      CIPlan::LEGS.fetch(leg).each { |check| assert_equal false, outputs.fetch(check), check }
+    end
+  end
+
+  # In a run Cutter would release, a leg that checks something builds the
+  # Fledge app too, and a leg that would be idle stays idle.
+  def test_a_releasing_run_builds_the_fledge_app_on_the_legs_that_work
+    add_entry("Another.")
+    passed = every_check_passed
+    passed.delete("passed-tests-arm64-darwin-d-tests-arm64-darwin")
+    answers = CIPlan.every_leg(**context(passed:))
+
+    assert_equal %w[linux-x64 macos], answers.select { |_, outputs| outputs.fetch("fledge-app") }.keys
+    assert_equal %w[linux-arm64 windows-x64 windows-arm64], CIPlan.idle(answers)
+  end
+
+  def test_a_run_cutter_would_not_release_builds_no_fledge_app
+    answers = CIPlan.every_leg(**context)
+
+    assert(answers.values.none? { |outputs| outputs.fetch("fledge-app") })
+  end
+
+  def test_only_the_gate_leg_runs_the_gate
+    answers = CIPlan.every_leg(**context)
+
+    assert_equal %w[linux-x64], answers.select { |_, outputs| outputs.fetch("gate") }.keys
+  end
+
   # The run the entry came in was green, and Cutter would still release
   # this one, whose files may have changed since.
   def test_a_run_that_adds_no_entry_is_releasing_while_the_last_release_lacks_one

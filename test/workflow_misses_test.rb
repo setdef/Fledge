@@ -28,11 +28,12 @@ class WorkflowMissesTest < Minitest::Test
   end
 
   # The push's check runs in the leg that installs pym, never in a job of
-  # its own (issue 307, requirement 1).
+  # its own (issue 307, requirement 1), with the gate, which the plan
+  # gives that leg on every push but a version commit's.
   def test_each_push_is_checked_in_the_x86_64_linux_leg
     step = ci.dig("jobs", "check", "steps").find { |each| each["run"].to_s.include?("tasks/misses.rb check") }
 
-    assert_equal "matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'", step.fetch("if")
+    assert_equal "steps.plan.outputs.gate == 'true'", step.fetch("if")
     assert_equal "${{ needs.plan.outputs.base }}", step.dig("env", "BASE")
   end
 

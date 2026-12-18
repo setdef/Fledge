@@ -12,7 +12,9 @@
 # runtime too when OPT_IN is true, which the step sets when the two
 # runtimes hold different files outside notices/. When RUBY_SPEC is true,
 # ruby/spec in an app built on the default runtime (tasks/ruby_spec.rb),
-# which writes its reports to RUBY_SPEC_OUT.
+# which writes its reports to RUBY_SPEC_OUT. When FLEDGE_APP_OUT names a
+# folder, Fledge built as an app on the default runtime, and tested,
+# into that folder (test/integration/fledge_app_test.rb).
 #
 # The checkout is mounted at /fledge, and the runner's download folder at
 # /cache/fledge/downloads, with XDG_CACHE_HOME=/cache. It installs what
@@ -26,10 +28,13 @@
 
 set -eu
 platform=${1:?usage: alpine-checks.sh PLATFORM}
-trap '.github/scripts/hand-back.sh /fledge /cache/fledge ${RUBY_SPEC_OUT:-}' EXIT
+trap '.github/scripts/hand-back.sh /fledge /cache/fledge ${RUBY_SPEC_OUT:-} ${FLEDGE_APP_OUT:-}' EXIT
 
 .github/scripts/alpine-packages.sh tests
 unset BUNDLE_APP_CONFIG
+# Only the run of the Fledge app's test below keeps its app there.
+app_out=${FLEDGE_APP_OUT:-}
+unset FLEDGE_APP_OUT
 git config --global --add safe.directory /fledge
 bundle install
 export FLEDGE_RUNTIME_DIR=/runtimes FLEDGE_RUNTIME_DIR_UNCHECKED=1
@@ -50,6 +55,9 @@ if [ "${TESTS:-}" = true ]; then
   if [ "${OPT_IN:-}" = true ]; then
     bundle exec rake "parity[$platform,optin]"
   fi
+fi
+if [ -n "$app_out" ]; then
+  FLEDGE_APP_OUT="$app_out" FLEDGE_REQUIRE_RUNTIME=1 bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose
 fi
 if [ "${RUBY_SPEC:-}" = true ]; then
   bundle exec ruby tasks/ruby_spec.rb "$platform"

@@ -79,15 +79,17 @@ class FledgeAppBuildTest < Minitest::Test
   end
 
   # The folder fledge build wrote for Fledge's project, built once for
-  # every test of the run (SharedBuilds).
+  # every test of the run (SharedBuilds), in the folder FLEDGE_APP_OUT
+  # names when it is set, as ci.yml sets it to keep the app it tested.
   private def built
     SharedBuilds.current.fetch("fledge_app #{@platform}") do |work|
       err = StringIO.new
       env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(work, "cache"))
-      status = FledgeApp.build(root: ROOT, work:, out: File.join(work, "dist"), env:, out_io: StringIO.new, err:)
+      out = ENV.fetch("FLEDGE_APP_OUT") { File.join(work, "dist") }
+      status = FledgeApp.build(root: ROOT, work:, out:, env:, out_io: StringIO.new, err:)
 
       assert_equal 0, status, err.string
-      [File.join(work, "dist", "fledge-#{@platform}")]
+      [File.join(out, "fledge-#{@platform}")]
     end.first
   end
 end

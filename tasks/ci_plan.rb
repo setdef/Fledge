@@ -39,6 +39,9 @@ require_relative "unreleased_entries"
 # - a runtime is built when its files changed and restored from the run
 #   that built it otherwise; its license checks run when it is built or
 #   when the audit's own files changed.
+# - Fledge built as an app on each of the leg's platforms, and tested,
+#   in a release commit's run on every leg, and in any other releasing
+#   run on a leg that does something else.
 #
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
@@ -54,8 +57,9 @@ require_relative "unreleased_entries"
 # legs that do nothing; and base, the commit it compared with, which the
 # check of what lib/'s tests miss compares with too (tasks/misses.rb). A leg's answers are, for each check it may do,
 # CHECK (true or false), CHECK-from (the run whose pass is reused), and
-# CHECK-marker (the artifact a pass uploads); the run's kind; and works,
-# whether the leg does anything. It reads GITHUB_REPOSITORY,
+# CHECK-marker (the artifact a pass uploads); the run's kind; gate,
+# whether the leg runs the lint gate; fledge-app, whether it builds
+# Fledge as an app; and works, whether the leg does anything. It reads GITHUB_REPOSITORY,
 # GITHUB_RUN_ID, GITHUB_API_URL, GH_TOKEN, GITHUB_EVENT_NAME,
 # GITHUB_REF_TYPE, and PROVEN, the ID of the parent's run that proves a
 # version commit, if any. It fails when it can't tell which commit to
@@ -267,9 +271,10 @@ class CIPlan
 
   # Every answer, as the names and values GITHUB_OUTPUT takes. A run
   # +proven+ by its parent's, whose ID that is (tasks/version_commit.rb),
-  # checks and builds nothing, and takes every runtime from that run, so
-  # that its release publishes, byte for byte, the runtimes that run built
-  # and tested: what a runtime holds names no version of Fledge's.
+  # checks nothing and builds only the Fledge app, and takes every runtime
+  # from that run, so that its release publishes, byte for byte, the
+  # runtimes that run built and tested: what a runtime holds names no
+  # version of Fledge's.
   def outputs(proven: nil)
     plan = checks
     plan = plan.to_h { |check, answer| [check, answer.merge(run: false, from: check.start_with?("runtime-") ? proven : answer.fetch(:from))] } if proven
@@ -289,7 +294,20 @@ class CIPlan
       out["#{check}-from"] = answer.fetch(:from).to_s
       out["#{check}-marker"] = answer.fetch(:marker)
     end
-    answers.merge("works" => !proven && works?(plan.keys.any? { |check| answers.fetch(check) }))
+    checking = !proven && works?(plan.keys.any? { |check| answers.fetch(check) })
+    app = fledge_app?(checking)
+    answers.merge("gate" => !proven && @leg == GATE, "fledge-app" => app, "works" => checking || app)
+  end
+
+  # Whether the leg builds Fledge as an app for its platforms and tests it
+  # (tasks/fledge_app.rb), given whether it is +checking+ anything else: in
+  # a release commit's run, whose release would publish the app, and in
+  # any other run Cutter would release, on a leg the run starts for its
+  # checks anyway. A version commit's run proves nothing else,
+  # and still builds the app on each platform's runner, since the app
+  # holds the version that commit writes (issue 513).
+  private def fledge_app?(checking)
+    release? || (releasing? && checking)
   end
 
   # Whether the leg does anything but hand on runtimes, given whether any

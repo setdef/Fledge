@@ -201,7 +201,7 @@ A run of `ci.yml` plans every leg in one job on Linux, then runs one job on each
 
 | File | Role |
 | - | - |
-| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
+| `ci_plan.rb` | what a leg checks: on every push, the gate and the most used platforms' tests; on a releasing run, or one that moves the Ruby Fledge releases with, the rest; the apps whose files changed, of those a step builds; Fledge built as an app, on a releasing run's working legs and on every leg of a release commit's run; and nothing whose files are as they were in a run where it passed, naming that run; and which legs have nothing to do |
 | `plan_base.rb` | the two commits the plan compares a run's with: the one whose changes since the run checks, and the last release |
 | `unreleased_entries.rb` | the changelog's entries that are new since a commit, and which of them are breaking |
 | `step_inputs.rb` | the files each check reads, listed by hand, and their digest at a commit, from git's object IDs, with the check's steps in `ci.yml` |
@@ -222,9 +222,18 @@ A push's event holds the commit before it, and comparing with that commit loses 
 - **What changed?** The apps, the move of Ruby, and the run of ruby/spec are planned from what changed since the commit of `trunk`'s newest green run that comes before this one. Each green run was compared with the green run before it, so together they leave no commit out, and no list of what is still to check has to be kept. After a red run the next run plans the same work again, until one passes.
 - **Would this commit be released?** Cutter releases from any passing run what the changelog lists since the last release, whichever push added it, so a run does a release's checks while the last release lacks an entry, though its commits add none. The test suites and the phone tests reuse a pass on the same files. A breaking release's build of `hello` has no pass to reuse, and runs each time.
 
-A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release `, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The commits Cutter makes for its releases have other subjects (`chore: write`, `chore: record`), and their runs repeat nothing. With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
+A pull request's run answers both from the commit it merges into, since it releases nothing. The run of the tag `v1.0.0`, and `trunk`'s run of a commit whose subject starts `chore: release `, answer both from the last release, so that the commit a person is about to tag has passed everything the tag's run checks before the tag exists. The commits Cutter makes for its releases have other subjects (`chore: write`, `chore: record`), and their runs repeat nothing, but for the Fledge app ([Fledge as an app](#fledge-as-an-app)). With no green run to compare with, the plan takes the last release, which calls for more. When GitHub's answer can't be read, or origin doesn't give the commit, the plan fails and says why, since a plan made from anything nearer would check less with nobody told. The plan job's summary gives both commits and the apps planned.
 
 Rejected: comparing with the last run that started, which loses what a red run never reached; comparing everything with the last release, which would build each app changed since then in every run; and a recorded pass for each app, which needs a list of each app's files kept by hand, and can't answer for an entry in the changelog.
+
+### Fledge as an app
+
+Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run whose commit Cutter releases from, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. Each app's archive becomes the artifact `fledge-app-PLATFORM`. A version commit's run checks nothing its parent's run didn't, and takes every runtime from that run, but it still builds the app, on every leg's own kind of runner, since the app holds `lib/fledge/version.rb` and `Gemfile.lock`, which that commit writes: each release takes one runner of each kind for that.
+
+Options that lost:
+
+- **Building the app in the parent's run, with the version Cutter will write.** The app would hold files that no commit holds, and the release would publish an app that wasn't built from the released commit.
+- **Writing the version into an app the parent's run built.** It changes a built app's files after the build, which a signature would no longer cover, and `fledge.cfg` would name the version that built it.
 
 ### Traps
 

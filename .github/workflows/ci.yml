@@ -21,6 +21,9 @@
 #   run, but never an example that locks a third party's gem;
 # - ruby/spec's comparison when its pin moves or the Ruby Fledge releases
 #   with does.
+# - Fledge built as an app on each platform, and tested, in a releasing
+#   run on a leg that checks something else, and on every leg in a
+#   release commit's run (issue 513).
 #
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind
@@ -43,10 +46,11 @@
 #
 # A version commit's run (Cutter's "chore: write vX.Y.Z into the version
 # files") proves nothing its parent's run did not, when that run passed
-# every job (tasks/version_commit.rb): its legs check and build nothing,
-# so all of them run on Linux, and take every runtime from that run, named for this run's version, for
-# a runtime holds no version of Fledge's; the release-files job builds the
-# gem.
+# every job (tasks/version_commit.rb): its legs check nothing, and take
+# every runtime from that run, named for this run's version, for a
+# runtime holds no version of Fledge's. Each leg builds Fledge as an app
+# on its own kind of runner, since the app holds the version the commit
+# writes, and the release-files job builds the gem.
 #
 # The release job, last, releases a run's commit with Cutter's release
 # workflow when every other job passed and CHANGELOG.md lists something
@@ -458,7 +462,7 @@ jobs:
       # RuboCop offenses and adds missing license headers, so an offense
       # would pass as a fix nobody committed: a changed or new file fails.
       - name: Run the gate, the lints and unit tests (x86_64-linux)
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
+        if: steps.plan.outputs.gate == 'true'
         timeout-minutes: 15
         env:
           A: --verbose
@@ -731,30 +735,73 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs[format('tests-{0}-marker', matrix.platform)] }}
 
+      # Fledge built as an app on this platform's default runtime
+      # (tasks/fledge_app.rb), and that app's fledge building hello with no
+      # Ruby in reach (test/integration/fledge_app_test.rb), when the plan
+      # says so (tasks/ci_plan.rb): in a version commit's run too, whose
+      # legs check nothing else, since the app holds the version that
+      # commit writes. The app's archive is the artifact
+      # fledge-app-PLATFORM, which no release publishes yet (issue 513).
+      - name: Build Fledge as an app, and build hello with it (${{ matrix.platform }})
+        if: steps.plan.outputs.fledge-app == 'true'
+        timeout-minutes: 20
+        env:
+          FLEDGE_RUNTIME_DIR: ${{ runner.temp }}/runtimes/${{ matrix.platform }}
+          FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
+          FLEDGE_REQUIRE_RUNTIME: "1"
+          FLEDGE_APP_OUT: ${{ runner.temp }}/fledge-app/${{ matrix.platform }}
+        run: bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose
+
+      - if: steps.plan.outputs.fledge-app == 'true'
+        name: Give the run the Fledge app (${{ matrix.platform }})
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fledge-app-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-${{ matrix.platform }}.tar.gz
+            ${{ runner.temp }}/fledge-app/${{ matrix.platform }}/fledge-${{ matrix.platform }}.zip
+          if-no-files-found: error
+          # The archive is compressed already.
+          compression-level: 0
+          retention-days: 3
+
       # The musl Linux platform's tests and parity check, as a developer on
       # Alpine runs them (.github/scripts/alpine-checks.sh), the parity check
       # on the opt-in runtime too when its files differ, and ruby/spec in
       # an app built on its default runtime, as the glibc legs run it, when
-      # the plan says it is due: in the pinned Alpine image with docker run,
+      # the plan says it is due, and Fledge built as an app there when the
+      # plan says so: in the pinned Alpine image with docker run,
       # inside this leg, since a job whose container is Alpine would take a
       # runner of its own (tasks/ci_plan.rb). The checkout and the
       # downloads are mounted as the container's, and the musl runtimes as
       # /runtimes, ruby/spec's reports as /ruby-spec, and the job's summary
       # as /summary.
       - name: Run the tests, check parity, and run ruby/spec in Alpine (${{ matrix.musl }})
-        if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true')
+        if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
         timeout-minutes: 60
         env:
           MUSL: ${{ matrix.musl }}
           TESTS: ${{ steps.plan.outputs[format('tests-{0}', matrix.musl)] }}
           RUBY_SPEC: ${{ steps.plan.outputs.ruby-spec }}
           OPT_IN: ${{ steps.compare-musl.outputs.differs }}
+          FLEDGE_APP_OUT: ${{ steps.plan.outputs.fledge-app == 'true' && '/fledge-app' || '' }}
         run: |
-          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec/$MUSL"
+          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec/$MUSL" "$RUNNER_TEMP/fledge-app/$MUSL"
           docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" \
             -v "$RUNNER_TEMP/runtimes/$MUSL:/runtimes" -v "$RUNNER_TEMP/ruby-spec/$MUSL:/ruby-spec" -v "$GITHUB_STEP_SUMMARY:/summary" \
+            -v "$RUNNER_TEMP/fledge-app/$MUSL:/fledge-app" \
             -w /fledge -e XDG_CACHE_HOME=/cache -e RUBY_SPEC_OUT=/ruby-spec -e GITHUB_STEP_SUMMARY=/summary -e TESTS -e RUBY_SPEC -e OPT_IN -e BUNDLE_FROZEN \
-            -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" .github/scripts/alpine-checks.sh "$MUSL"
+            -e FLEDGE_APP_OUT -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" .github/scripts/alpine-checks.sh "$MUSL"
+
+      - if: matrix.musl && steps.plan.outputs.fledge-app == 'true'
+        name: Give the run the Fledge app (${{ matrix.musl }})
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fledge-app-${{ matrix.musl }}
+          path: ${{ runner.temp }}/fledge-app/${{ matrix.musl }}/fledge-${{ matrix.musl }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
 
       - if: matrix.musl && steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true'
         name: Record that the tests passed (${{ matrix.musl }})
@@ -1325,7 +1372,7 @@ jobs:
       # file it had no time for, which misses.yml verifies each day. The
       # step never fails for want of time; its limit only stops a hang.
       - name: Check what lib's tests miss in the files the commits can have made worse (x86_64-linux)
-        if: matrix.leg == 'linux-x64' && steps.plan.outputs.works == 'true'
+        if: steps.plan.outputs.gate == 'true'
         timeout-minutes: 30
         env:
           BASE: ${{ needs.plan.outputs.base }}

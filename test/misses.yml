@@ -1217,7 +1217,6 @@ lib/fledge/compiled_gem.rb:
   - ["FalselyAccepted","BlockStatement","package.problems(ruby_version:) + @problems","nil"]
   - ["FalselyAccepted","ConditionalExpression","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(false ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),"]
   - ["FalselyAccepted","ConditionalExpression","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(true ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),"]
-  - ["FalselyAccepted","SymbolLiteral","attr_reader :build_args","attr_reader :pym_was_here"]
   - ["NoControls","ArrayDeclaration","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(info ? [] : []),"]
   - ["NoControls","BlockStatement","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(info ? nil : []),"]
   - ["NoControls","BlockStatement","*@built.map { |entry| entry.with(path: \"#{installed}/#{entry.path}\") },","*@built.map { |entry| nil },"]
@@ -1281,7 +1280,6 @@ lib/fledge/config.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/additional_license_obligations.rb:
   misses: []
   tests:
@@ -1327,7 +1325,6 @@ lib/fledge/config/build.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/document.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","hint = said.include?(\"cannot be a literal\") ? \"; KDL 2 writes true, false, and null as #true, #false, and #null\" : \"\"","hint = said.include?(\"cannot be a literal\") ? \"; KDL 2 writes true, false, and null as #true, #false, and #null\" : nil"]
@@ -1353,7 +1350,6 @@ lib/fledge/config/document.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/file_association.rb:
   misses:
   - ["FalselyAccepted","StringLiteral","value = node.text_property(\"role\", \"role=editor\")","value = node.text_property(\"role\", \"\")"]
@@ -1384,7 +1380,6 @@ lib/fledge/config/libraries.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/linux.rb:
   misses:
   - ["FalselyAccepted","Regex","SONAME = /\\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\\.so(?:\\.[0-9]+)*\\z/","SONAME = /\\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\\.so(?:\\.[0-9])*\\z/"]
@@ -1408,7 +1403,6 @@ lib/fledge/config/linux.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/node.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","def only(properties: [], children: [])","def only(properties: [\"pym was here\"], children: [])"]
@@ -1441,7 +1435,6 @@ lib/fledge/config/node.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/nodes.rb:
   misses:
   - ["NoControls","BlockStatement","one(name)&.text(example)","nil"]
@@ -1464,7 +1457,6 @@ lib/fledge/config/nodes.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/opt_in_components.rb:
   misses: []
   tests:
@@ -1485,7 +1477,6 @@ lib/fledge/config/opt_in_components.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/phone.rb:
   misses:
   - ["FalselyAccepted","OptionalChaining","node&.refuse(\"gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}\")","node.refuse(\"gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}\")"]
@@ -1507,7 +1498,6 @@ lib/fledge/config/phone.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/program.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","unless value.is_a?(String) && !value.strip.empty?","unless value.is_a?(String) && !value.empty?"]
@@ -1541,7 +1531,6 @@ lib/fledge/config/visual_c_runtime.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/windows.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","return [] if msix.nil?","return [\"pym was here\"] if msix.nil?"]
@@ -1577,7 +1566,6 @@ lib/fledge/config/windows.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/deb.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","(bytes / 1024.0).ceil","(bytes * 1024.0).ceil"]

@@ -17,6 +17,9 @@ module Fledge
     # at a time. Each edit rewrites a different binary, so none waits on
     # another. <tt>plutil -convert xml1</tt> takes any number of files and
     # converts each in place, so #convert_plists starts it once.
+    # <tt>xcodebuild -create-xcframework</tt> writes one XCFramework a run
+    # and takes about a second to start, so #create_xcframeworks runs it
+    # AT_ONCE at a time too, each into a different folder.
     #
     # Use it from IOSFrameworks.
     #
@@ -34,14 +37,20 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class IOSFrameworkTools
-      # How many <tt>install_name_tool</tt> processes run at once. The 98
-      # frameworks of Ruby's extensions took 2.3 s at four a time on a Mac with
-      # ten processors, against 6.9 s at one; eight and sixteen took no less.
+      # How many <tt>install_name_tool</tt> or <tt>xcodebuild</tt> processes
+      # run at once. The 98 frameworks of Ruby's extensions took 2.3 s at
+      # four a time on a Mac with ten processors, against 6.9 s at one;
+      # eight and sixteen took no less. Their 98 XCFrameworks took 71 s at
+      # four a time on a busy Mac, against 271 s at one and 59 s at eight.
       AT_ONCE = 4
 
       # The install name +id+ to give the binary of the framework
       # +framework+, at the path +binary+.
       Edit = Data.define(:framework, :binary, :id)
+
+      # The XCFramework of the framework +framework+ to write at +output+
+      # from +folders+, its framework for each slice.
+      Pack = Data.define(:framework, :folders, :output)
 
       # Gives each of +edits+' binaries its install name. Raises
       # Fledge::Error, naming the framework, for the first of +edits+ that
@@ -66,6 +75,19 @@ module Fledge
         return if paths.empty?
 
         Command.run("plutil", "-convert", "xml1", *paths, install: Xcode::INSTALL)
+      end
+
+      # Writes each of +packs+' XCFrameworks with <tt>xcodebuild
+      # -create-xcframework</tt>. Raises Fledge::Error, naming the framework,
+      # for the first of +packs+ that fails; the packs after the first
+      # failure to start are left unwritten.
+      def create_xcframeworks(packs)
+        in_parallel(packs) do |pack|
+          Command.run("xcodebuild", "-create-xcframework", *pack.folders.flat_map { |folder| ["-framework", folder] }, "-output", pack.output,
+            install: Xcode::INSTALL)
+        rescue Error => e
+          raise Error, "#{pack.framework}: #{e.message}"
+        end
       end
 
       # The path of Xcode's <tt>install_name_tool</tt>, found once.

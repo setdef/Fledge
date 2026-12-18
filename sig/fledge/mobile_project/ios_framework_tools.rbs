@@ -11,11 +11,21 @@ module Fledge
         def self.new: (String framework, String binary, String id) -> instance
       end
 
+      class Pack < Data
+        attr_reader framework: String
+        attr_reader folders: Array[String]
+        attr_reader output: String
+
+        def self.new: (String framework, Array[String] folders, String output) -> instance
+      end
+
       @install_name_tool: String?
 
       def install_names: (Array[Edit] edits) -> void
 
       def convert_plists: (Array[String] paths) -> void
+
+      def create_xcframeworks: (Array[Pack] packs) -> void
 
       private def install_name_tool: () -> String
 

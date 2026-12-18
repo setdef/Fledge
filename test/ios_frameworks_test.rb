@@ -167,6 +167,53 @@ class IOSFrameworksTest < Minitest::Test
     assert_equal "fledge.b: install_name_tool failed (exit 1):\nno room", error.message
   end
 
+  # A pack waits until a second has started, up to five seconds: packed
+  # one after another, the first would wait out its limit. Xcode's tool
+  # takes about a second to start, and the iOS runtime's build packs 98.
+  def test_xcodebuild_packs_several_xcframeworks_at_a_time
+    started = []
+    waited = 0.0
+    lock = Mutex.new
+    together = Thread::ConditionVariable.new
+    answer = proc do |*command|
+      next "" unless command.first == "xcodebuild"
+
+      lock.synchronize do
+        began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        started << began
+        together.broadcast
+        together.wait(lock, 5) while started.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) - began < 5
+        waited += Process.clock_gettime(Process::CLOCK_MONOTONIC) - began
+      end
+      ""
+    end
+
+    recording_commands(read: "/Xcode/install_name_tool", answer:) do
+      Fledge::MobileProject::IOSFrameworks.xcframeworks(File.join(@dir, "project"), %w[a b c d].map { |name| xcframework(name) },
+        identifier: "com.example.Hello", version: "1.0.0")
+    end
+
+    assert_equal 4, started.size
+    assert_operator waited, :<, 5, "no two packs were running at once"
+  end
+
+  def test_a_failed_pack_names_its_framework
+    answer = proc do |*command|
+      raise Fledge::Error, "xcodebuild failed (exit 70):\nno slices" if command.first == "xcodebuild" && command.last.end_with?("fledge.b.xcframework")
+
+      ""
+    end
+
+    error = assert_raises(Fledge::Error) do
+      recording_commands(read: "/Xcode/install_name_tool", answer:) do
+        Fledge::MobileProject::IOSFrameworks.xcframeworks(File.join(@dir, "project"), [xcframework("a"), xcframework("b")],
+          identifier: "com.example.Hello", version: "1.0.0")
+      end
+    end
+
+    assert_equal "fledge.b: xcodebuild failed (exit 70):\nno slices", error.message
+  end
+
   # Nothing is started for an app with no frameworks.
   def test_no_framework_starts_no_tool
     recorded = recording_commands { Fledge::MobileProject::IOSFrameworks.xcframeworks(@dir, [], identifier: "com.example.Hello", version: "1.0.0") }

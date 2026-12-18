@@ -33,6 +33,18 @@ class IOSFrameworkToolsTest < Minitest::Test
     assert_equal [%w[plutil -convert xml1 a/Info.plist b/Info.plist c/Info.plist]], recorded.runs
   end
 
+  def test_xcodebuild_writes_each_xcframework_from_its_slices
+    packs = %w[a b].map { |name| Fledge::MobileProject::IOSFrameworkTools::Pack.new(name, ["d/#{name}.framework", "s/#{name}.framework"], "F/#{name}.xcframework") }
+
+    recorded = recording_commands { Fledge::MobileProject::IOSFrameworkTools.new.create_xcframeworks(packs) }
+
+    assert_equal [
+      %w[xcodebuild -create-xcframework -framework d/a.framework -framework s/a.framework -output F/a.xcframework],
+      %w[xcodebuild -create-xcframework -framework d/b.framework -framework s/b.framework -output F/b.xcframework],
+    ], recorded.runs.sort
+    assert_equal [Fledge::Xcode::INSTALL], recorded.hints.values.uniq
+  end
+
   def test_a_computer_without_xcodes_tools_is_told_how_to_get_them
     path = ENV.fetch("PATH", nil)
     error = Dir.mktmpdir do |empty|
@@ -51,6 +63,7 @@ class IOSFrameworkToolsTest < Minitest::Test
     recorded = recording_commands do
       tools.install_names([])
       tools.convert_plists([])
+      tools.create_xcframeworks([])
     end
 
     assert_equal [[], []], [recorded.runs, recorded.reads]

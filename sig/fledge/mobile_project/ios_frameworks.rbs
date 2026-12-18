@@ -23,7 +23,9 @@ module Fledge
 
       private def self.edit: (String name, String folder) -> IOSFrameworkTools::Edit
 
-      private def self.pack: (String project, Framework framework, Array[String] folders) -> void
+      private def self.copy_index: (String project, Framework framework) -> void
+
+      private def self.output: (String project, Framework framework) -> String
     end
   end
 end

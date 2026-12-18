@@ -123,15 +123,18 @@ module Fledge
       # hundred times.
       #
       # The frameworks are written together, so that the tools that finish
-      # them run once for all and not once for each (IOSFrameworkTools).
-      # Raises Fledge::Error, naming the framework, when a tool fails.
+      # them run once for all and not once for each, or several at a time
+      # (IOSFrameworkTools). Raises Fledge::Error, naming the framework,
+      # when a tool fails.
       def self.xcframeworks(project, frameworks, identifier:, version:)
         Dir.mktmpdir do |work|
           folders = frameworks.to_h { |framework| [framework, lay_out(project, work, framework, identifier:, version:)] }
           tools = IOSFrameworkTools.new
           tools.install_names(folders.flat_map { |framework, list| list.map { |folder| edit(framework.name, folder) } })
           tools.convert_plists(folders.values.flatten.map { |folder| File.join(folder, "Info.plist") })
-          folders.each { |framework, list| pack(project, framework, list) }
+          folders.each_key { |framework| copy_index(project, framework) }
+          packed = folders.reject { |framework, _list| framework.index }
+          tools.create_xcframeworks(packed.map { |framework, list| IOSFrameworkTools::Pack.new(framework.name, list, output(project, framework)) })
         end
       end
 
@@ -141,9 +144,8 @@ module Fledge
       # privacy manifest if there is one, and the Info.plist as JSON, which
       # IOSFrameworkTools#convert_plists makes XML. Returns their folders.
       private_class_method def self.lay_out(project, work, framework, identifier:, version:)
-        output = File.join(project, FOLDER, "#{framework.name}.xcframework")
         framework.slices.map do |slice, path|
-          folder = File.join(framework.index ? output : File.join(work, framework.name), slice, "#{framework.name}.framework")
+          folder = File.join(framework.index ? output(project, framework) : File.join(work, framework.name), slice, "#{framework.name}.framework")
           FileUtils.mkdir_p(folder)
           FileUtils.cp(path, File.join(folder, framework.name))
           manifest = framework.manifests[slice]
@@ -160,15 +162,16 @@ module Fledge
         IOSFrameworkTools::Edit.new(name, File.join(folder, name), "@rpath/#{name}.framework/#{name}")
       end
 
-      # Makes the XCFramework of +framework+ in +project+ of its +folders+
-      # that are written, with <tt>xcodebuild -create-xcframework</tt>, or
-      # from its index.
-      private_class_method def self.pack(project, framework, folders)
-        output = File.join(project, FOLDER, "#{framework.name}.xcframework")
-        return FileUtils.cp(framework.index, File.join(output, "Info.plist")) if framework.index
+      # Puts +framework+'s index, if it has one, in its XCFramework in
+      # +project+ as the XCFramework's Info.plist.
+      private_class_method def self.copy_index(project, framework)
+        index = framework.index or return
+        FileUtils.cp(index, File.join(output(project, framework), "Info.plist"))
+      end
 
-        Command.run("xcodebuild", "-create-xcframework", *folders.flat_map { |folder| ["-framework", folder] }, "-output", output,
-          install: Xcode::INSTALL)
+      # The path of +framework+'s XCFramework in +project+.
+      private_class_method def self.output(project, framework)
+        File.join(project, FOLDER, "#{framework.name}.xcframework")
       end
     end
   end

@@ -458,6 +458,43 @@ class RubySpecTest < Minitest::Test
     assert phone_run(report([*LISTS.failing, *justified]), held: 2) { |_, printed| assert_includes printed, "with 1 failures in Outfit's set and 2 justified" }
   end
 
+  SYSLOG = "library: Syslog.log accepts undefined priorities"
+
+  # A desktop's run, judged by +platform+'s rules, of +failures+ in
+  # +files+ spec files of a directory that holds 2, with Outfit's lists
+  # naming SYSLOG as the one example that may fail.
+  def desktop_run(platform, failures, files: 2)
+    Dir.mktmpdir do |folder|
+      out = StringIO.new
+      lists = RubySpec::OutfitSet::Lists.new(failing: [SYSLOG], files: [], examples: [])
+      spec = RubySpec.new(platform: Fledge::Platform.find(platform), work: File.join(folder, "work"), out: File.join(folder, "out"), runtimes: folder, log: out, lists:)
+      FileUtils.mkdir_p(File.join(folder, "out"))
+      run = RubySpec::Results.read("library", report(failures.map { |name| name.delete_prefix("library: ") }, files:))
+      problems = spec.__send__(:problems, [run], { "library" => 2 })
+      spec.__send__(:report, [run], problems)
+      yield problems, out.string if block_given?
+      problems.empty?
+    end
+  end
+
+  # A musl Linux desktop takes Outfit's set as a phone does: its listed
+  # example may fail, and the summary counts it.
+  def test_a_musl_desktops_run_passes_when_its_only_failure_is_outfits
+    assert desktop_run("x86_64-linux-musl", [SYSLOG]) { |_, printed| assert_includes printed, "1 failures in Outfit's set" }
+    assert desktop_run("aarch64-linux-musl", [])
+  end
+
+  def test_a_musl_desktops_run_fails_on_a_failure_outside_outfits_set
+    refute desktop_run("aarch64-linux-musl", [SYSLOG, "library: Time.at fails"]) { |problems, _| assert_equal 1, problems.size }
+  end
+
+  # Every other desktop is held to every example passing, whatever Outfit
+  # lists for another platform.
+  def test_a_glibc_desktops_run_fails_on_any_failure
+    refute desktop_run("x86_64-linux", [SYSLOG])
+    refute desktop_run("arm64-darwin", [SYSLOG])
+  end
+
   SET_SOURCES = {
     "outfit-build-tools" => { "revision" => "5bd945b210c2", "url" => "https://github.com/outfit-rb/build-tools/archive/5bd945b210c2.tar.gz", "sha256" => "ab" * 32 },
   }.freeze
@@ -473,7 +510,7 @@ class RubySpecTest < Minitest::Test
   # What an unpacked archive of the builder holds that the reader needs:
   # tasks/ruby_spec.rb with the two lists, which ends as the real one
   # does, requiring a file of a submodule the archive lacks.
-  def builder(folder, failing: '{ "ios" => { "core: A#a fails" => "why" }, "android" => { "core: B#b fails" => "why" }, "x86_64-linux-musl" => {} }',
+  def builder(folder, failing: '{ "ios" => { "core: A#a fails" => "why" }, "android" => { "core: B#b fails" => "why" }, "x86_64-linux-musl" => { "library: C.c fails" => "why" }, "aarch64-linux-musl" => {} }',
     left_out: '{ "ios" => [LeftOut.new("r", %w[core/a_spec.rb], ["an example"])], "android" => [LeftOut.new("r", [], ["another"])] }', tail: 'require_relative "../patches/lib/series"'
   )
     FileUtils.mkdir_p(File.join(folder, "tasks"))
@@ -494,9 +531,29 @@ class RubySpecTest < Minitest::Test
     Dir.mktmpdir do |folder|
       lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder))
 
-      assert_equal %w[ios android], lists.keys
+      assert_equal %w[ios android x86_64-linux-musl aarch64-linux-musl], lists.keys
       assert_equal [["core: A#a fails"], %w[core/a_spec.rb], ["an example"]], lists.fetch("ios").to_h.values
       assert_equal [["core: B#b fails"], [], ["another"]], lists.fetch("android").to_h.values
+    end
+  end
+
+  # Outfit's set leaves nothing out on a musl Linux platform: its run is
+  # a desktop's, and only examples that may fail are listed.
+  def test_a_musl_platform_has_examples_that_may_fail_and_leaves_nothing_out
+    Dir.mktmpdir do |folder|
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder))
+
+      assert_equal [["library: C.c fails"], [], []], lists.fetch("x86_64-linux-musl").to_h.values
+      assert_equal [[], [], []], lists.fetch("aarch64-linux-musl").to_h.values
+    end
+  end
+
+  def test_a_musl_platform_with_no_list_of_examples_that_may_fail_is_an_error
+    Dir.mktmpdir do |folder|
+      failing = '{ "ios" => {}, "android" => {}, "x86_64-linux-musl" => {} }'
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing:)) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on aarch64-linux-musl", error.message
     end
   end
 
@@ -513,7 +570,7 @@ class RubySpecTest < Minitest::Test
 
   def test_a_phone_whose_lists_are_empty_has_those_lists
     Dir.mktmpdir do |folder|
-      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => {}, "android" => {} }', left_out: '{ "ios" => [], "android" => [] }'))
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => {}, "android" => {}, "x86_64-linux-musl" => {}, "aarch64-linux-musl" => {} }', left_out: '{ "ios" => [], "android" => [] }'))
 
       assert_equal [[], [], []], lists.fetch("android").to_h.values
       assert_equal [[], [], []], lists.fetch("ios").to_h.values
@@ -522,7 +579,7 @@ class RubySpecTest < Minitest::Test
 
   def test_a_phone_with_no_list_of_examples_that_may_fail_is_an_error
     Dir.mktmpdir do |folder|
-      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => { "x" => "y" } }')) }
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => { "x" => "y" }, "x86_64-linux-musl" => {}, "aarch64-linux-musl" => {} }')) }
 
       assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on android", error.message
     end

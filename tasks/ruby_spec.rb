@@ -76,9 +76,22 @@ class RubySpec
     FileUtils.mkdir_p(File.join(@work, "parity"))
     held = held(folder)
     runs = run("app", [parity.build_app(folder, "RubySpec")], @work)
-    problems = runs.flat_map { |run| run.problems(held.fetch(run.directory)) }
-    report(runs, problems)
-    problems.empty?
+    found = problems(runs, held)
+    report(runs, found)
+    found.empty?
+  end
+
+  # What is wrong with +runs+, given +held+, how many spec files each of
+  # DIRECTORIES holds (Results::Run#problems).
+  private def problems(runs, held)
+    runs.flat_map { |run| run.problems(held.fetch(run.directory), excused: excused(run)) }
+  end
+
+  # The failures of +run+ that are no problem: those Outfit's set lists
+  # for a musl Linux platform, and none for any other desktop, where
+  # every example passes.
+  private def excused(run)
+    platform.musl? ? run.failures.keys & lists.failing : []
   end
 
   # What Outfit's set says of this platform, read once from the archive of
@@ -247,6 +260,7 @@ class RubySpec
     record([
       "ruby/spec on #{platform}: #{problems.empty? ? 'passed' : "#{problems.size} problems"}",
       *runs.map { |run| "  #{run.directory}: #{run.totals || 'did not finish'}" },
+      *("  #{runs.sum { |run| excused(run).size }} failures in Outfit's set" if platform.musl?),
       *problems,
     ])
   end

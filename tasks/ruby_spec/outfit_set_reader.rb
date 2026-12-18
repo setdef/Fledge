@@ -21,7 +21,7 @@ rescue LoadError => stopped
 end
 
 begin
-  failing = RubySpec::FAILING.slice("ios", "android").transform_values(&:keys)
+  failing = RubySpec::FAILING.transform_values(&:keys)
   left_out = RubySpec::Phone::LEFT_OUT.transform_values do |entries|
     { "files" => entries.flat_map(&:files), "examples" => entries.flat_map(&:examples) }
   end

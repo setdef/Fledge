@@ -47,23 +47,23 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
-  def test_given_the_fledge_apps_each_desktop_platforms_is_gathered_under_the_releases_name
+  def test_given_the_fledge_apps_each_desktop_platforms_is_gathered_under_its_archives_name
     in_folders do |runtimes, gem, page, out|
       apps = apps_beside(out)
 
       gathered = ReleaseFiles.gather(runtimes:, gem:, page:, to: out, apps:, version: VERSION)
 
       expected = %W[
-        fledge-#{VERSION}-aarch64-linux.tar.gz
-        fledge-#{VERSION}-aarch64-linux-musl.tar.gz
-        fledge-#{VERSION}-aarch64-mingw-ucrt.zip
-        fledge-#{VERSION}-arm64-darwin.tar.gz
-        fledge-#{VERSION}-x64-mingw-ucrt.zip
-        fledge-#{VERSION}-x86_64-linux.tar.gz
-        fledge-#{VERSION}-x86_64-linux-musl.tar.gz
+        fledge-aarch64-linux.tar.gz
+        fledge-aarch64-linux-musl.tar.gz
+        fledge-aarch64-mingw-ucrt.zip
+        fledge-arm64-darwin.tar.gz
+        fledge-x64-mingw-ucrt.zip
+        fledge-x86_64-linux.tar.gz
+        fledge-x86_64-linux-musl.tar.gz
 ]
       assert_equal (RuntimeBuilder.release_assets(version: VERSION) + expected + ["fledge-#{VERSION}.gem", "fledge-#{VERSION}-licensing.md"]).sort, gathered
-      assert_equal "fledge-x64-mingw-ucrt.zip", File.read(File.join(out, "fledge-#{VERSION}-x64-mingw-ucrt.zip"))
+      assert_equal "fledge-x64-mingw-ucrt.zip", File.read(File.join(out, "fledge-x64-mingw-ucrt.zip"))
       assert_empty Dir.children(apps)
     end
   end
@@ -83,7 +83,7 @@ class ReleaseFilesTest < Minitest::Test
     in_folders do |runtimes, gem, page, out|
       gathered = ReleaseFiles.gather(runtimes:, gem:, page:, to: out, version: VERSION)
 
-      assert_empty gathered.grep(/\Afledge-#{Regexp.escape(VERSION)}-(?!licensing)/)
+      assert_empty gathered.grep(/\Afledge-(?!runtime-|\d)/)
     end
   end
 

@@ -32,12 +32,9 @@ module FledgeApp
   PROJECT = %w[fledge.gemspec Gemfile Gemfile.lock].freeze
 
   # The name fledge build gives the archive of +platform+'s app (a
-  # Fledge::Platform).
+  # Fledge::Platform), which a release publishes under that name, as
+  # setdef's other apps built with Fledge are published.
   def self.archive(platform) = "fledge-#{platform}#{platform.archive_extension}"
-
-  # The name a release of +version+ gives that archive, beside the
-  # runtimes it publishes for the platform.
-  def self.asset(platform, version: Fledge::VERSION) = "fledge-#{version}-#{platform}#{platform.archive_extension}"
 
   # Copies the gem's files of the checkout at +root+, and PROJECT, into
   # the folder +to+, writes the project's fledge.kdl and .bundle/config

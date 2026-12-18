@@ -17,9 +17,8 @@ require_relative "runtime_builder"
 #   ruby tasks/release_files.rb RUNTIMES GEM PAGE OUT [APPS]
 #
 # With APPS, a folder of the Fledge app's archive for each desktop
-# platform (tasks/fledge_app.rb), it gathers those too, named for the
-# release. ci.yml passes none while no release publishes the app (issue
-# 513).
+# platform (tasks/fledge_app.rb), it gathers those too. ci.yml passes
+# none while no release publishes the app (issue 513).
 #
 # Nothing is gathered unless the runtimes are exactly the ones this
 # commit's Fledge downloads (RuntimeBuilder.release_assets) and the gem
@@ -33,9 +32,9 @@ module ReleaseFiles
   # and the file +gem+ into the folder +to+, copies the licensing page
   # +page+ there under the name the release gives it, and returns their
   # names, sorted. Given the folder +apps+, it moves each desktop
-  # platform's Fledge app there too, under the name the release gives it
-  # (FledgeApp.asset). Raises Mismatch, and moves nothing, unless each
-  # runtime, app, and the gem is exactly what the release publishes.
+  # platform's Fledge app there too (FledgeApp.archive). Raises Mismatch,
+  # and moves nothing, unless each runtime, app, and the gem is exactly
+  # what the release publishes.
   def self.gather(runtimes:, gem:, page:, to:, apps: nil, version: Fledge::VERSION)
     exactly("runtimes", Dir.children(runtimes), RuntimeBuilder.release_assets(version:))
     raise Mismatch, "#{gem} is not fledge-#{version}.gem" unless File.basename(gem) == "fledge-#{version}.gem"
@@ -45,7 +44,7 @@ module ReleaseFiles
     FileUtils.mkdir_p(to)
     sources = Dir.children(runtimes).map { |name| File.join(runtimes, name) } + [gem]
     sources.each { |path| FileUtils.mv(path, File.join(to, File.basename(path))) }
-    platforms.each { |platform| FileUtils.mv(File.join(apps, FledgeApp.archive(platform)), File.join(to, FledgeApp.asset(platform, version:))) }
+    platforms.each { |platform| FileUtils.mv(File.join(apps, FledgeApp.archive(platform)), to) }
     FileUtils.cp(page, File.join(to, "fledge-#{version}-licensing.md"))
     Dir.children(to).sort
   end

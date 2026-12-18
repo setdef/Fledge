@@ -28,13 +28,11 @@ class FledgeAppTest < Minitest::Test
     assert_empty files.grep(%r{\A(test|examples|docs|tasks|runtime)/})
   end
 
-  def test_a_release_names_each_platforms_app_with_its_version_and_platform
+  def test_the_archive_is_named_for_the_command_and_the_platform
     linux = Fledge::Platform.find("x86_64-linux-musl")
     windows = Fledge::Platform.find("aarch64-mingw-ucrt")
 
     assert_equal %w[fledge-x86_64-linux-musl.tar.gz fledge-aarch64-mingw-ucrt.zip], [FledgeApp.archive(linux), FledgeApp.archive(windows)]
-    assert_equal %w[fledge-1.2.3-x86_64-linux-musl.tar.gz fledge-1.2.3-aarch64-mingw-ucrt.zip],
-      [FledgeApp.asset(linux, version: "1.2.3"), FledgeApp.asset(windows, version: "1.2.3")]
   end
 
   def test_the_app_is_named_for_the_command_and_its_bundle_leaves_development_out

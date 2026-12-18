@@ -77,15 +77,6 @@ class RubySpecPhoneFormatter < SummaryFormatter
   # before mspec-run loaded this file.
   SPEC = [Dir.pwd, File.realpath(Dir.pwd)].map { |folder| "#{folder.tr('\\', '/').downcase}/" }.uniq.freeze
 
-  # The same folder by its real path, which is how a spec file's
-  # require_relative finds the helpers beside it.
-  HELPERS = File.realpath(Dir.pwd)
-
-  # The folder, beside main.rb, that holds the extensions of optional's
-  # specs of the C API, which the check compiled for the phone
-  # (RubySpec::CApiExtensions::FOLDER).
-  EXTENSIONS = File.join(File.dirname(HELPERS), "c_api_extensions")
-
   # +path+ from the folder of ruby/spec, however the system names that
   # folder (the Simulator's /var is /private/var), or +path+ itself.
   def self.relative(path)
@@ -107,32 +98,6 @@ class RubySpecPhoneFormatter < SummaryFormatter
   def register
     super
     MSpec.register :start, self
-    MSpec.register :load, self
-  end
-
-  # Before the first spec file of optional/capi loads, loads the specs'
-  # helper, as that file is about to, and replaces two of its methods.
-  # Its object_path, the folder of the compiled extensions, which some
-  # specs autoload from, answers EXTENSIONS. Its compile_extension, which
-  # compiles an extension with mkmf and make, answers the file the check
-  # compiled for the phone, which has neither, or raises a LoadError
-  # that fails the spec file when there is none. The helper loads by its
-  # real path, as the spec files' require_relative loads it, so that it
-  # loads once.
-  def load
-    return if @helper_replaced || !self.class.relative(MSpec.file).start_with?("optional/capi/")
-
-    require File.join(HELPERS, "optional", "capi", "spec_helper.rb")
-    Object.class_eval do
-      private def object_path = RubySpecPhoneFormatter::EXTENSIONS
-
-      private def compile_extension(name)
-        file = File.join(object_path, "#{name}_spec.#{RbConfig::CONFIG['DLEXT']}")
-        File.file?(file) or raise LoadError, "the check compiled no extension #{name}_spec for this phone, at #{file}"
-        file
-      end
-    end
-    @helper_replaced = true
   end
 
   # When the run starts, MSpec has defined its helpers, ruby_exe among

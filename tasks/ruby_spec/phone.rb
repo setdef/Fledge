@@ -3,7 +3,6 @@
 require "fileutils"
 require_relative "../gradle_build"
 require_relative "../mobile_parity"
-require_relative "c_api_extensions"
 require_relative "outfit_set"
 
 class RubySpec
@@ -29,22 +28,22 @@ class RubySpec
   # its totals count.
   #
   # A phone app takes no arguments and runs Ruby once a launch, so the app
-  # runs DIRECTORIES in one mspec-run, with the arguments main.rb reads
-  # from arguments.txt, and RubySpecPhoneFormatter names the directory of
-  # each failure. Outfit's set for the phone (OutfitSet) says
+  # runs the phone's DIRECTORIES in one mspec-run, with the arguments
+  # main.rb reads from arguments.txt, and RubySpecPhoneFormatter names the
+  # directory of each failure. Outfit's set for the phone (OutfitSet) says
   # what is left out and which examples may fail, and Fledge adds to it
   # only JUSTIFIED_FAILURES, which Outfit's check can't see. Any other
   # failure fails the check, as does a run that loaded fewer spec files
   # than the phone runs.
   #
-  # A phone has no compiler, so the check compiles the extensions of
-  # optional's specs of the C API for the phone before it builds the app
-  # (CApiExtensions).
-  #
   #   ruby tasks/ruby_spec.rb ios RUNTIMES_DIR
   #   ruby tasks/ruby_spec.rb android-build RUNTIMES_DIR
   #   ruby tasks/ruby_spec.rb android
   class Phone < RubySpec
+    # The directories a phone runs: all but optional's, whose specs of
+    # the C API compile extensions with a toolchain a phone has none of.
+    DIRECTORIES = (RubySpec::DIRECTORIES - ["optional"]).freeze
+
     # What a run that did not finish is called: the one run of all of
     # DIRECTORIES.
     LABEL = "ruby/spec"
@@ -202,7 +201,6 @@ class RubySpec
       specs = Specs.for
       source = unpack(specs, "sources")
       folder = project(File.join(@work, "build", "ruby_spec"), source, specs.revision)
-      CApiExtensions.new(phone: @phone, runtimes: @runtimes, work: File.join(@work, "c-api"), log: @log).call(folder)
       app(folder)
     end
 

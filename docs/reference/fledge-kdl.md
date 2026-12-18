@@ -363,7 +363,7 @@ These opt-in runtimes contain these components that ask more than a notice:
 | - | - | - | - | - |
 | Linux with glibc, on x86-64 and ARM64 | libxcrypt | hashes passwords for `String#crypt` | LGPL-2.1-or-later | no |
 | Linux with glibc, on ARM64 | glibc's start code | starts the app's programs on glibc 2.28 and later | LGPL-2.1-or-later | no |
-| Linux with glibc, on x86-64 and ARM64, and Linux with musl, on x86-64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
+| Linux, on x86-64 and ARM64 | libfuse, linked into AppImage's runtime | mounts an AppImage's files | LGPL-2.1-only | no |
 | Windows, on x64 and ARM64 | NSIS's LZMA stub | the LZMA compression module in an app's setup program | CPL-1.0 | no |
 
 On Windows, both runtimes contain NSIS, and the setup program it builds holds one of NSIS's compression modules. A default build uses the bzip2 module, solid, and an opt-in build uses the LZMA module, solid, which is under the CPL-1.0. For an app of 71 MB, the setup program is 21.2 MB with bzip2 and 18.2 MB with LZMA, and installs in 6.2 and 5.5 seconds. Opting in changes nothing else your app can do. NSIS's `makensis`, which builds the setup program, holds LZMA's compressor, so it is in the `tools` folder of an app that sets [`build-tools`](#build-tools) only when the project chooses `opt-in-components`.

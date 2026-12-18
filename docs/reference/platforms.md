@@ -10,6 +10,7 @@ Fledge 0.30.0 builds apps for these platforms. Each platform's app is built on a
 | `x86_64-linux` | Linux on x86-64, with glibc | glibc 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `aarch64-linux` | Linux on ARM64, with glibc | glibc 2.39 and later, or on the opt-in runtime 2.28 and later, or newer when a gem's compiled files need it | `.tar.gz` | `deb`, and `appimage` in a project that opts in |
 | `x86_64-linux-musl` | Linux on x86-64, with musl, such as Alpine | Linux with musl | `.tar.gz` | `appimage` in a project that opts in |
+| `aarch64-linux-musl` | Linux on ARM64, with musl, such as Alpine | Linux with musl | `.tar.gz` | `appimage` in a project that opts in |
 | `x64-mingw-ucrt` | Windows on x64 | Windows 11 and later | `.zip` | `nsis`, `msix` |
 | `aarch64-mingw-ucrt` | Windows on ARM64 | Windows 11 and later on ARM64 | `.zip` | `nsis`, `msix` |
 
@@ -27,7 +28,7 @@ On ARM64, an app on the default runtime doesn't start on Debian 12, Ubuntu 22.04
 
 A gem's compiled file can need a newer glibc or libstdc++ than its runtime does. `fledge build` then warns, and the app needs the newer one: see [Ship gems with C extensions](../how-to/native-gems.md#linux-the-glibc-an-app-needs).
 
-The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux, or Linux with musl on ARM64. On such a computer, `fledge build` stops and names its platform.
+The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux. On such a computer, `fledge build` stops and names its platform.
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.
 
@@ -66,7 +67,7 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 - `dpkg-deb`, from dpkg, for a `.deb`, and `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries the package depends on. An app for Linux with musl gets no `.deb`.
 - On Linux with glibc, the glibc of the runtime you build on, or a newer one, to compile a gem or write its commands, since the runtime's Ruby does both: for the default runtime on ARM64, 2.39, and for every other, 2.28.
 - To build an app that runs on every Linux with glibc its runtime does, a Linux with that same glibc: AlmaLinux 10 for the default runtime on ARM64, and AlmaLinux 8 for every other.
-- For an `x86_64-linux-musl` app, a Linux with musl on x86-64, such as an Alpine container, and a C++ compiler's static `libstdc++.a`, which Alpine's `g++` package installs, to compile a gem with a C++ extension: see [Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl).
+- For an app for Linux with musl, a Linux with musl on the same processor, such as an Alpine container, and a C++ compiler's static `libstdc++.a`, which Alpine's `g++` package installs, to compile a gem with a C++ extension: see [Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl).
 
 ### Windows
 

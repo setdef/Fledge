@@ -17,14 +17,15 @@ class WorkflowWaitsTest < Minitest::Test
   FROM_LEG = YAML.load_file(File.join(ROOT, ".github/actions/from-leg/action.yml"))
 
   # The leg whose job uploads each runtime: the macOS leg builds iOS's,
-  # and a leg its own platform's.
-  UPLOADERS = { "ios" => "arm64-darwin" }.freeze
+  # the aarch64 Linux leg ARM64 musl Linux's, and a leg its own
+  # platform's.
+  UPLOADERS = { "ios" => "arm64-darwin", "aarch64-linux-musl" => "aarch64-linux" }.freeze
 
   def test_the_audit_waits_for_the_job_of_each_runtime_it_audits_that_another_leg_builds
     step = CHECK.fetch("steps").find { |each| each["name"].to_s.start_with?("Wait for the other legs' runtimes") }
     asks = CIPlan::AUDITED.fetch("audit-linux-x64").flat_map { |platform| waits(step.fetch("run"), platform) }
 
-    expected = %w[x64-mingw-ucrt aarch64-mingw-ucrt arm64-darwin ios aarch64-linux].map do |platform|
+    expected = %w[x64-mingw-ucrt aarch64-mingw-ucrt arm64-darwin ios aarch64-linux aarch64-linux-musl].map do |platform|
       ["runtime-#{platform}", leg_job(UPLOADERS.fetch(platform, platform))]
     end
     assert_equal expected, asks

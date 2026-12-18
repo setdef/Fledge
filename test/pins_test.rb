@@ -46,6 +46,6 @@ class PinsTest < Minitest::Test
     flags = File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH
 
     assert_empty globs.select { |glob| File.fnmatch?(glob, Pins::FILES.last, flags) }
-    assert_includes Pins.load(ROOT).fetch("mise").fetch("hosts").keys, "x86_64-linux-musl"
+    assert_equal %w[x86_64-linux-musl aarch64-linux-musl], Pins.load(ROOT).fetch("mise").fetch("hosts").keys
   end
 end

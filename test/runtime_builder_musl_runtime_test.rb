@@ -46,18 +46,20 @@ class RuntimeBuilderMuslRuntimeTest < Minitest::Test
     assert_equal "bin/ruby needs libraries a runtime does not ship: libc.so.6", error.message
   end
 
-  def test_each_musl_platform_builds_with_the_musl_recipe_on_the_platform_it_names
-    RuntimeBuilder::MUSL.each do |name, platform|
-      assert_same platform, RuntimeBuilder.platform(name)
-      assert_predicate platform, :musl?
-      assert_same platform, RuntimeBuilder.host_for(platform)
+  # Both musl Linux platforms Fledge has runtimes for.
+  def musl_platforms
+    Fledge::Platform.names.map { |name| RuntimeBuilder.platform(name) }.select(&:musl?)
+  end
+
+  def test_each_musl_platform_builds_with_the_musl_recipe
+    assert_equal %w[x86_64-linux-musl aarch64-linux-musl], musl_platforms.map(&:name)
+    musl_platforms.each do |platform|
       assert_instance_of RuntimeBuilder::OutfitMusl, RuntimeBuilder.new(platform:, host: platform).__send__(:recipe_class).new(builder: nil, build_dir: nil)
     end
-    assert_equal Fledge::Platform.local, RuntimeBuilder.host_for(Fledge::Platform.find("x86_64-linux"))
   end
 
   def test_each_musl_platform_takes_outfits_musl_ruby
-    RuntimeBuilder::MUSL.each_value do |platform|
+    musl_platforms.each do |platform|
       [false, true].each do |opt_in|
         url = RuntimeBuilder.new(platform:, host: platform, opt_in:).outfit_pin.fetch("url")
 

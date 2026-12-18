@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `x86_64-linux-musl` is a platform again: `fledge build` on Linux with musl on x86-64, such as Alpine, builds an app that runs on Linux with musl on x86-64. Its default runtime takes [Outfit's](https://github.com/outfit-rb) default musl ruby, and its opt-in runtime, for a project that chooses [`opt-in-components`](docs/reference/fledge-kdl.md#opt-in-components), takes Outfit's opt-in musl ruby and AppImage's runtime, for a windowed app's AppImage. An app for musl Linux gets no `.deb`. `fledge build` refuses a gem compiled for glibc there, and says to use the gem's build for musl or to compile it from source ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)). `aarch64-linux-musl` has no runtime.
+- `x86_64-linux-musl` and `aarch64-linux-musl` are platforms again: `fledge build` on Linux with musl, such as Alpine, on x86-64 or ARM64, builds an app that runs on Linux with musl on the same processor. Each one's default runtime takes [Outfit's](https://github.com/outfit-rb) default musl ruby, and its opt-in runtime, for a project that chooses [`opt-in-components`](docs/reference/fledge-kdl.md#opt-in-components), takes Outfit's opt-in musl ruby and AppImage's runtime, for a windowed app's AppImage. An app for musl Linux gets no `.deb`. `fledge build` refuses a gem compiled for glibc there, and says to use the gem's build for musl or to compile it from source ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)).
 
 ### Changed
 

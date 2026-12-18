@@ -18,6 +18,9 @@ mise:
     x86_64-linux-musl:
       url: https://github.com/jdx/mise/releases/download/v2026.12.10/mise-v2026.12.10-linux-x64-musl
       sha256: c8e14b5921c56735417a9d9b5e54f18d829f26905a142d3584a7dace80b21b98
+    aarch64-linux-musl:
+      url: https://github.com/jdx/mise/releases/download/v2026.12.10/mise-v2026.12.10-linux-arm64-musl
+      sha256: 082f139671d9595461e7c26f2847b076c55b58823d539265da9aaa85a4e962ad
 
 # pym, the command of setdef/PokaYokeMutation, which rake misses runs
 # (tasks/pym.rb): its platform gem for each platform mise.toml installs it

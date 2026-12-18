@@ -74,7 +74,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
         runtime_with_ruby(directory, platform, unix(elf), unix_ruby, trees)
       end
       musl = -> (more) { Binaries.elf(needed: %w[libc.so], payload: "GCC: (Alpine 15.2.0) 15.2.0#{more}") }
-      runtime_with_ruby(directory, "x86_64-linux-musl", unix(musl), unix_ruby, trees)
+      %w[x86_64-linux-musl aarch64-linux-musl].each { |platform| runtime_with_ruby(directory, platform, unix(musl), unix_ruby, trees) }
       %w[x64-mingw-ucrt aarch64-mingw-ucrt].each do |platform|
         runtime_with_ruby(directory, platform, { "launcher.exe" => Binaries.pe(needed: %w[KERNEL32.dll]) }, { "lib/ruby/4.0.0/set.rb" => "class Set; end\n" }, trees, folder: "ruby/")
       end

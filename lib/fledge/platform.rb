@@ -30,7 +30,7 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   Fledge::Platform.find("x86_64-linux").name # => "x86_64-linux"
-  #   Fledge::Platform.names # => ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "x64-mingw-ucrt", "aarch64-mingw-ucrt"]
+  #   Fledge::Platform.names # => ["arm64-darwin", "x86_64-linux", "aarch64-linux", "x86_64-linux-musl", "aarch64-linux-musl", "x64-mingw-ucrt", "aarch64-mingw-ucrt"]
   #
   #   # On an Apple Silicon Mac:
   #   Fledge::Platform.local.name # => "arm64-darwin"
@@ -44,7 +44,7 @@ module Fledge
   class Platform < Data.define(:name)
     # The names of the platforms Fledge has runtimes for, in the order
     # it lists them.
-    NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze
+    NAMES = %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].freeze
 
     # The oldest macOS an arm64-darwin app runs on: the launcher and
     # bin/ruby are built for it, a Mac app's Info.plist names it, and no
@@ -117,9 +117,9 @@ module Fledge
     # library only for musl: one macOS runtime serves every supported
     # version, and a Linux with glibc, named <tt>x86_64-linux</tt> or
     # <tt>x86_64-linux-gnu</tt>, takes the glibc runtime. A Linux with
-    # musl is <tt>x86_64-linux-musl</tt>, and on ARM64, which has no
-    # musl runtime, Fledge refuses it. RubyInstaller's Ruby names Windows
-    # exactly as the target is named, +x64-mingw-ucrt+.
+    # musl is <tt>x86_64-linux-musl</tt> or <tt>aarch64-linux-musl</tt>.
+    # RubyInstaller's Ruby names Windows exactly as the target is named,
+    # +x64-mingw-ucrt+.
     #
     # [gem_platform] A Gem::Platform (default: Gem::Platform.local).
     #

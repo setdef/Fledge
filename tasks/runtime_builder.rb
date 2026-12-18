@@ -224,25 +224,11 @@ class RuntimeBuilder
     File.join(@work, Fledge::Runtimes.file_name(platform, opt_in: @opt_in))
   end
 
-  # The musl Linux platforms whose runtimes the builder builds, in
-  # Alpine, before Fledge::Platform lists them among the platforms
-  # fledge build builds for, which waits until CI builds, audits, and
-  # tests their runtimes as it does every other platform's (issue 480).
-  MUSL = %w[aarch64-linux-musl].to_h { |name| [name, Fledge::Platform.new(name:)] }.freeze
-
-  # The runtime named +name+: a desktop platform's (Fledge::Platform, or
-  # MUSL), or a mobile one's (Mobile::PLATFORMS), which fledge build does
+  # The runtime named +name+: a desktop platform's (Fledge::Platform), or
+  # a mobile one's (Mobile::PLATFORMS), which fledge build does
   # not build apps for yet. Raises Fledge::UsageError for any other name.
   def self.platform(name)
-    Mobile::PLATFORMS.fetch(name) { MUSL.fetch(name) { Fledge::Platform.find(name) } }
-  end
-
-  # The computer a runtime of +platform+ builds on, when it is this one:
-  # Fledge::Platform.local, or for a platform of MUSL, which
-  # Fledge::Platform.local doesn't take for the Alpine it builds in, that
-  # platform.
-  def self.host_for(platform)
-    MUSL.value?(platform) ? platform : Fledge::Platform.local
+    Mobile::PLATFORMS.fetch(name) { Fledge::Platform.find(name) }
   end
 
   # A builder for AppImage's runtime for the platform named +name+. That
@@ -536,5 +522,5 @@ if $PROGRAM_NAME == __FILE__
     exit
   end
   platform = ARGV.first ? RuntimeBuilder.platform(ARGV.first) : Fledge::Platform.local
-  puts RuntimeBuilder.new(platform:, host: RuntimeBuilder.host_for(platform), opt_in: RuntimeBuilder.opt_in?(ARGV[1])).call
+  puts RuntimeBuilder.new(platform:, opt_in: RuntimeBuilder.opt_in?(ARGV[1])).call
 end

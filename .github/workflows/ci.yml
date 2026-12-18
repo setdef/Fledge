@@ -212,6 +212,7 @@ jobs:
             os: ubuntu-24.04-arm
             system: Linux
             platform: aarch64-linux
+            musl: aarch64-linux-musl
             mise: usage rust http:cmake http:ccache
             minutes: 150
             apps: >-
@@ -1341,7 +1342,7 @@ jobs:
               x64-mingw-ucrt) leg="x64 Windows" ;;
               aarch64-mingw-ucrt) leg="ARM64 Windows" ;;
               arm64-darwin | ios) leg="arm64 macOS" ;;
-              aarch64-linux) leg="aarch64 Linux" ;;
+              aarch64-linux | aarch64-linux-musl) leg="aarch64 Linux" ;;
               *) continue ;;
             esac
             ruby tasks/ci_plan.rb wait "runtime-$platform" 7200 "Check ($leg)"
@@ -1364,7 +1365,7 @@ jobs:
           AUDITS: ${{ steps.plan.outputs.audits }}
         run: |
           for platform in $AUDITS; do
-            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
+            case "$platform" in x64-mingw-ucrt | aarch64-mingw-ucrt | arm64-darwin | ios | aarch64-linux | aarch64-linux-musl) .github/scripts/license-checks.sh "$platform" "$RUNNER_TEMP/all-runtimes" ;; esac
           done
 
       - if: matrix.leg == 'linux-x64' && steps.plan.outputs.audit-linux-x64 == 'true'

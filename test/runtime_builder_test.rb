@@ -138,14 +138,14 @@ class RuntimeBuilderTest < Minitest::Test
   def test_a_release_publishes_every_platforms_assets_and_the_lgpl_sources_where_they_ship
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal 55, assets.size
+    assert_equal 62, assets.size
     assert_equal assets.sort, assets
     Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-mingw-ucrt-lgpl-sources.tar.gz"
-    %w[x86_64-linux aarch64-linux x86_64-linux-musl arm64-darwin].each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz" }
+    %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl arm64-darwin].each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
-    %w[x86_64-linux aarch64-linux x86_64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
+    %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.tar.gz"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin-lgpl-sources.tar.gz"
     end

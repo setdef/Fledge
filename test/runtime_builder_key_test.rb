@@ -177,6 +177,24 @@ class RuntimeBuilderKeyTest < Minitest::Test
     assert_match(/spdx\.json is not there\z/, builder.rebuild_reason(key))
   end
 
+  # A default Linux runtime ships no component whose source Fledge
+  # publishes, so its build writes no source bundle.
+  def test_a_runtime_that_publishes_no_source_bundle_is_reused_without_one
+    builder = self.builder
+    leave_runtime(builder, key)
+    File.delete(File.join(@work, builder.assets.fetch(:sources)))
+
+    assert_nil(builder.rebuild_reason(key))
+  end
+
+  def test_a_runtime_that_publishes_a_source_bundle_is_built_again_without_it
+    builder = RuntimeBuilder.new(platform: Fledge::Platform.find("x86_64-linux"), host: Fledge::Platform.find("x86_64-linux"), work: @work, opt_in: true)
+    leave_runtime(builder, key)
+    File.delete(File.join(@work, builder.assets.fetch(:sources)))
+
+    assert_match(/optin-lgpl-sources\.tar\.gz is not there\z/, builder.rebuild_reason(key))
+  end
+
   def test_a_folder_with_no_runtime_is_built
     assert_match(/is not there\z/, builder.rebuild_reason(key))
   end

@@ -207,7 +207,7 @@ class RuntimeBuilder
   # that follows "because", or nil when it is the runtime +key+ names and
   # every file of it is there.
   def rebuild_reason(key)
-    absent = [archive_path, *assets.values.map { |name| File.join(@work, name) }].reject { |file| File.file?(file) }
+    absent = [archive_path, *published.values.map { |name| File.join(@work, name) }].reject { |file| File.file?(file) }
     return "#{File.basename(absent.first)} is not there" unless absent.empty?
 
     key.mismatch(File.file?(key_path) ? File.read(key_path) : nil)

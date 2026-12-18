@@ -25,6 +25,9 @@ class ShippedLibrariesIntegrationTest < Minitest::Test
   LIB = File.expand_path("../../lib", __dir__)
   NAME = "Shipped Libraries Probe"
   LINE = "greet: hello from libgreet, by way of libpunct!\n"
+  # How long an app that open started has to write its report: a loaded
+  # computer is slow to start an app.
+  REPORT_SECONDS = 120
 
   def setup
     skip "only a Mac app ships libraries from its computer" unless RUBY_PLATFORM.include?("darwin")
@@ -137,10 +140,17 @@ class ShippedLibrariesIntegrationTest < Minitest::Test
   end
 
   # What the app at +bundle+ writes to +report+ when open starts it, as
-  # Finder does, through Launch Services.
+  # Finder does, through Launch Services. The test waits for the report
+  # and not for the app to end (open -W), since open -W fails with
+  # "Unable to block on applications" when the app ends before open
+  # starts to watch it, and this app did in 3 of 16 runs, with four
+  # copies of this test running at once on a Mac.
   def opened(bundle, report)
-    output, status = Open3.capture2e("open", "-n", "-W", bundle, "--args", report)
+    output, status = Open3.capture2e("open", "-n", bundle, "--args", report)
     assert_predicate status, :success?, output
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + REPORT_SECONDS
+    sleep 0.05 until File.size?(report) || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    assert File.size?(report), "the app wrote nothing to #{report} in #{REPORT_SECONDS} seconds"
     File.read(report)
   end
 

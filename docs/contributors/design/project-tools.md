@@ -228,7 +228,7 @@ Rejected: comparing with the last run that started, which loses what a red run n
 
 ### Fledge as an app
 
-Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run whose commit Cutter releases from, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. Each app's archive becomes the artifact `fledge-app-PLATFORM`. A version commit's run checks nothing its parent's run didn't, and takes every runtime from that run, but it still builds the app, on every leg's own kind of runner, since the app holds `lib/fledge/version.rb` and `Gemfile.lock`, which that commit writes: each release takes one runner of each kind for that.
+Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run whose commit Cutter releases from, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. Each app's archive becomes the artifact `fledge-app-PLATFORM`, which the release-files job gathers in a run Cutter releases from, when the plan's `release` output says so. A version commit's run checks nothing its parent's run didn't, and takes every runtime from that run, but it still builds the app, on every leg's own kind of runner, since the app holds `lib/fledge/version.rb` and `Gemfile.lock`, which that commit writes: each release takes one runner of each kind for that.
 
 Options that lost:
 
@@ -420,7 +420,7 @@ GitHub resolves a `uses:` ref only to a commit, and the SHA of an annotated tag'
 | File | Role |
 | - | - |
 | `rake release` | refuses: no task here publishes to RubyGems.org |
-| `release_files.rb` | gathers what a release publishes from a run's runtimes, its gem, and its licensing page, and refuses a set that isn't exactly the release's; given a folder of the Fledge apps the run built, which `ci.yml` doesn't give it while no release publishes them, each desktop platform's app too, under the name `fledge build` gives its archive, `fledge-PLATFORM.tar.gz` or `.zip` |
+| `release_files.rb` | gathers what a release publishes from a run's runtimes, its gem, and its licensing page, and refuses a set that isn't exactly the release's; and, in a run Cutter releases from, each desktop platform's Fledge app, under the name `fledge build` gives its archive, `fledge-PLATFORM.tar.gz` or `.zip`, as setdef's other apps built with Fledge are published |
 
 Cutter makes every release, in the run of `ci.yml` that tested the commit ([ADR 109](../adr/109.md)), and Fledge has no second way to make one. A second publisher would need its own copy of what Cutter checks, names, and records, and nobody would notice it break, since no release would go through it. When Cutter holds a release, put right what it reports, or run the failed jobs again, and a later run releases the commit's changes.
 

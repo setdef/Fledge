@@ -2,6 +2,10 @@
 
 Each guide gets one task done. They assume you have built an app once, as [the tutorial](../tutorial.md) does, and link to [the reference](../reference/README.md) for every option they don't use.
 
+## Install
+
+- [Install Fledge](install-fledge.md): download `fledge` for your computer, check it, and put it on your `PATH`, by hand or with mise.
+
 ## Present the app
 
 - [Make a windowed app](windowed-app.md): make an app that opens windows, with an identifier, an icon, and installers for each desktop.
@@ -12,7 +16,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 
 - [Ship gems with C extensions](native-gems.md): compile gems, keep a Linux app running on old distributions, and carry the libraries a gem needs from each system.
 - [Ship gems from private servers, git, and folders](gem-sources.md): logins, `vendor/cache`, checksums, and which gem groups ship.
-- [Make your app smaller](smaller-apps.md): keep files out of the project's copy, leave gem groups out, and build with Fledge from a separate `Gemfile`.
+- [Make your app smaller](smaller-apps.md): keep files out of the project's copy, leave gem groups out, and keep Fledge installed as a gem out of the app.
 
 ## Ship
 

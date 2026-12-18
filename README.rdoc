@@ -10,37 +10,46 @@ Gradle builds into an iPhone or Android app. The app runs your program as
 
 == Install
 
-Add Fledge to your project's +Gemfile+, from its release tag on GitHub:
+Download the archive of +fledge+ for your computer from
+{the newest release}[https://github.com/setdef/Fledge/releases/latest],
+such as <tt>fledge-arm64-darwin.tar.gz</tt> on a Mac or
+<tt>fledge-x64-mingw-ucrt.zip</tt> on Windows, check it against the
+release's +SHA256SUMS+, and unpack it. It makes one folder, with the
++fledge+ program, the Ruby it runs on, and Fledge's gems: put that folder
+on your +PATH+. It needs no Ruby, and compiles nothing:
+
+  $ curl -fLO https://github.com/setdef/Fledge/releases/latest/download/fledge-arm64-darwin.tar.gz
+  $ curl -fLO https://github.com/setdef/Fledge/releases/latest/download/SHA256SUMS
+  $ shasum -a 256 --check --ignore-missing SHA256SUMS
+  $ tar -xzf fledge-arm64-darwin.tar.gz
+  $ export PATH="$PWD/fledge-arm64-darwin:$PATH"
+
+{Install Fledge}[https://github.com/setdef/Fledge/blob/trunk/docs/how-to/install-fledge.md]
+names the archive for each computer, and covers Linux, Windows, and mise.
+
+Fledge is also a gem, which Bundler installs from its release tag on
+GitHub into a project's +Gemfile+:
 
   gem "fledge", github: "setdef/Fledge", tag: "v0.30.1"
 
-Then, with Ruby 4.1, the Ruby every Fledge 0.30.1 app carries, install it
-with Bundler 4.1.1, the Bundler every desktop app carries:
-
-  $ gem install bundler -v 4.1.1
-  $ bundle _4.1.1_ install
-
-Bundler fetches a gem from GitHub with Git, so +git+ has to be on
-your +PATH+, and compiles +bigdecimal+, which Fledge's KDL reader needs, so a C
-compiler has to be there too.
+With Ruby 4.1, install it with Bundler 4.1.1, the Bundler every desktop app
+carries, and run it as <tt>bundle exec fledge</tt>. Bundler fetches it with
++git+, and compiles +bigdecimal+, which Fledge's KDL reader needs, so a C
+compiler has to be on your +PATH+ too.
 
 == Use
 
-In the project's folder, a +fledge.kdl+ file beside the +Gemfile+ says how the
-app presents itself. Write this line in it to name the app and its program +greet+:
+In the project's folder, a +fledge.kdl+ file says how the app presents
+itself. Write this line in it to name the app and its program +greet+:
 
   name "greet"
 
 Build the app for the computer you're on:
 
-  $ bundle exec fledge build
-  Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.19.1
-  Downloading fledge-runtime-0.19.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.19.1
-  Fetching https://github.com/setdef/Fledge.git
-  Compiling native gems for x86_64-linux with the runtime's Ruby
-  Building native extensions. This could take a while...
-  Writing the gems' executables for x86_64-linux
-  dist/greet-x86_64-linux.tar.gz
+  $ fledge build
+  Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.30.1
+  Downloading fledge-runtime-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
+  /home/you/greet/dist/greet-x86_64-linux.tar.gz
 
 Each platform's app is built on a computer of that platform. In +fledge.kdl+ you
 can also set the app's version, icon, identifier, installers, and the files it

@@ -42,22 +42,12 @@ version-files:
   - path: README.rdoc
     before: 'tag: "v'
     after: '"'
-  - path: README.rdoc
-    before: "the Ruby every Fledge "
-    after: " app carries"
   - path: docs/README.md
     before: "These pages describe Fledge "
     after: " for the developers"
   - path: docs/tutorial.md
-    before: 'tag: "v'
-    after: '"'
-  - path: docs/tutorial.md
     before: "# Written by fledge build "
     after: " for x86_64-linux"
-  - path: docs/tutorial.md
-    below: "## Use a gem"
-    before: 'tag: "v'
-    after: '"'
   - path: docs/how-to/smaller-apps.md
     before: 'tag: "v'
     after: '"'

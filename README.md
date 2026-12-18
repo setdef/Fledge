@@ -23,7 +23,7 @@ Your program runs in the app as it runs under `bundle exec`: the app's Ruby is C
 
 ## A first app
 
-Here is a two-line program, `main.rb`, in a folder named `greet`, with a `Gemfile` that holds `source "https://rubygems.org"` and the line from [Installation](#installation):
+Here is a two-line program, `main.rb`, in a folder named `greet`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -48,7 +48,7 @@ name "greet"
 ```
 <!-- SPDX-SnippetEnd -->
 
-In that folder, build it, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.19.1, on x86-64 Linux:
+In that folder, build it with `fledge`, which [Installation](#installation) puts on your `PATH`, then run the app with an empty environment, as on a computer with no Ruby. With Fledge 0.30.1, on x86-64 Linux:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -56,13 +56,9 @@ In that folder, build it, then run the app with an empty environment, as on a co
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build
-Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.19.1
-Downloading fledge-runtime-0.19.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.19.1
-Fetching https://github.com/setdef/Fledge.git
-Compiling native gems for x86_64-linux with the runtime's Ruby
-Building native extensions. This could take a while...
-Writing the gems' executables for x86_64-linux
+$ fledge build
+Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.30.1
+Downloading fledge-runtime-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
 /home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ ls dist
 CACHEDIR.TAG        greet-x86_64-linux.tar.gz
@@ -91,16 +87,40 @@ Fledge has no runtime for an Intel Mac, for 32-bit Windows or Linux, and doesn't
 
 To build, you need:
 
-- Ruby 4.1, the Ruby in every runtime. Before Ruby 4.1.0's release, a Ruby 4.1 preview works. On Windows, where RubyInstaller publishes no preview, use [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head). `fledge build` refuses another minor version, such as 4.0, and says which Ruby to use. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews.
-- A C compiler, to install Fledge, whose `fledge.kdl` reader depends on `bigdecimal`, a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and RubyInstaller's MSYS2 toolchain (`ridk install`) on Windows.
-- [Git](https://git-scm.com), which Bundler runs to install Fledge from GitHub, and which fledge asks what your project ignores.
+- `fledge`, from [Installation](#installation), which carries the Ruby it runs on.
+- For a project with a `Gemfile`, Ruby and Bundler, to write the `Gemfile.lock` whose gems fledge ships: Ruby 4.1 and Bundler 4.1.1, the Ruby and Bundler in every runtime, lock what the app runs. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby. A program with no `Gemfile` needs neither.
+- A C compiler, for a gem with a C extension: Xcode's command line tools on macOS (`xcode-select --install`), `gcc` and `make` on Linux, and MSYS2's toolchain on Windows, as [Ship gems with C extensions](docs/how-to/native-gems.md) says.
+- [Git](https://git-scm.com), for a gem from git, and for a project in a git repository, which fledge asks what to leave out.
 - The network, the first time you build for a platform, to download its runtime and your gems.
 
 The person who runs the app needs nothing of Ruby.
 
 ## Installation
 
-Fledge is a gem that Bundler installs from Fledge's repository on GitHub, at a release's tag. Add it to your project's `Gemfile`:
+Download the archive of `fledge` for your computer from [the newest release](https://github.com/setdef/Fledge/releases/latest), such as `fledge-arm64-darwin.tar.gz` on a Mac or `fledge-x64-mingw-ucrt.zip` on Windows, check it against the release's `SHA256SUMS`, and unpack it. It makes one folder, such as `fledge-arm64-darwin`, with the `fledge` program at its top, the Ruby it runs on, and Fledge's gems: put that folder on your `PATH`. Installing it compiles nothing, and needs no Ruby. On a Mac:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+curl -fLO https://github.com/setdef/Fledge/releases/latest/download/fledge-arm64-darwin.tar.gz
+curl -fLO https://github.com/setdef/Fledge/releases/latest/download/SHA256SUMS
+shasum -a 256 --check --ignore-missing SHA256SUMS
+tar -xzf fledge-arm64-darwin.tar.gz
+export PATH="$PWD/fledge-arm64-darwin:$PATH"
+fledge --version
+```
+<!-- SPDX-SnippetEnd -->
+
+[Install Fledge](docs/how-to/install-fledge.md) names the archive for each computer, and covers Linux, Windows, [mise](https://mise.jdx.dev), keeping `fledge` on your `PATH`, and an archive a browser downloaded on a Mac.
+
+To upgrade, install the newer release's archive in place of the old one, and build your apps again: an app keeps the runtime it was built with. [The changelog](CHANGELOG.md) lists what changed in each release, and marks each breaking change.
+
+### As a gem
+
+Fledge is also a gem, which Bundler installs from Fledge's repository on GitHub, at a release's tag, for a project that keeps the Fledge it builds with in its `Gemfile`. Add it to your project's `Gemfile`:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -112,7 +132,7 @@ gem "fledge", github: "setdef/Fledge", tag: "v0.30.1"
 ```
 <!-- SPDX-SnippetEnd -->
 
-Then install it with Bundler 4.1.1, the Bundler in every desktop runtime, and check that it runs:
+Then, with Ruby 4.1, install it with Bundler 4.1.1, the Bundler in every desktop runtime, and check that it runs:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -127,17 +147,17 @@ fledge 0.30.1
 ```
 <!-- SPDX-SnippetEnd -->
 
+Wherever these pages write `fledge`, run `bundle exec fledge` in that project. The gem runs on your Ruby, which has to be 4.1: until Ruby 4.1 is released, a Ruby 4.1 preview, and on Windows, where RubyInstaller publishes no preview, [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head). `fledge build` refuses another minor version, and says which Ruby to use. Bundler fetches the gem with Git, and compiles `bigdecimal`, which Fledge's `fledge.kdl` reader depends on, so installing it needs Git and a C compiler.
+
 `Gemfile.lock` then ends with `BUNDLED WITH 4.1.1`, and `bundle` in the project runs Bundler 4.1.1. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
 
-A release's tag gives you the Fledge that downloads that release's runtimes. A gem in your `Gemfile` ships in the app, Fledge too. To keep Fledge and its gems out of the app, or to build a program that has no `Gemfile`, put the line in a separate `Gemfile`, in another folder, as [Make your app smaller](docs/how-to/smaller-apps.md) shows.
-
-To upgrade, change the tag to a newer release's, run `bundle install`, and build the app again: an app keeps the runtime it was built with. [The changelog](CHANGELOG.md) lists what changed in each release, and marks each breaking change.
+A release's tag gives you the Fledge that downloads that release's runtimes. A gem in your `Gemfile` ships in the app, Fledge too. To keep Fledge and its gems out of the app, put the line in a separate `Gemfile`, in another folder, as [Make your app smaller](docs/how-to/smaller-apps.md) shows. To upgrade, change the tag to a newer release's, run `bundle install`, and build the app again.
 
 ## Usage
 
 ### Build an app
 
-`fledge build` builds the program in the current folder: every program listed in your `fledge.kdl`, or else the one executable your gemspec lists, or else `main.rb`. Give it a path to build another program or project, such as `bundle exec fledge build bin/greet`. It writes into `dist`, or the folder you give `--out`, and prints the path of each archive and installer it wrote on standard output, one per line, so a script can read them. Everything else it says goes to standard error.
+`fledge build` builds the program in the current folder: every program listed in your `fledge.kdl`, or else the one executable your gemspec lists, or else `main.rb`. Give it a path to build another program or project, such as `fledge build bin/greet`. It writes into `dist`, or the folder you give `--out`, and prints the path of each archive and installer it wrote on standard output, one per line, so a script can read them. Everything else it says goes to standard error.
 
 The app holds your project's folder, but for what git ignores there, such as a `.env`, and for `.git`, `.bundle`, `vendor/bundle`, `vendor/cache`, and build output such as `dist`. The build prints which ignored files it left out, and [`ship-ignored`](docs/reference/fledge-kdl.md#ship-ignored) in `fledge.kdl` lists those your app needs. The app also holds each gem locked in `Gemfile.lock`: a gem from a gem server must have its checksum in `Gemfile.lock`, and a gem with a C extension is compiled against the runtime's Ruby, with your compiler. A build fails, and says what to change, when the app would fail on someone else's computer, such as when a gem's compiled file needs a library the platform doesn't provide. [Ship gems with C extensions](docs/how-to/native-gems.md) covers those gems on each system.
 
@@ -180,16 +200,16 @@ Build on each platform you ship for, by hand or with a CI service that has runne
 ## Documentation
 
 - [Tutorial](docs/tutorial.md): takes a two-line program to an app you can hand to someone, with a name, a gem, and an archive.
-- [How-to guides](docs/how-to/README.md): one task each, such as making a windowed app, shipping gems with C extensions, signing, building for phones, making an app smaller, and building without reaching GitHub.
+- [How-to guides](docs/how-to/README.md): one task each, such as installing Fledge, making a windowed app, shipping gems with C extensions, signing, building for phones, making an app smaller, and building without reaching GitHub.
 - [Reference](docs/reference/README.md): every command, flag, and environment variable of `fledge` (as a [Usage](https://usage.jdx.dev) spec), every `fledge.kdl` node, the platforms, what a built app holds, what its licenses ask of you, and every difference from `ruby main.rb`.
 - [How Fledge works](docs/explanation/how-fledge-works.md) and [Ruby on a phone](docs/explanation/phones.md): why an app is built the way it is.
 - [Changelog](CHANGELOG.md): what changed in each release.
 
-`bundle exec fledge --help` prints the help for every command.
+`fledge --help` prints the help for every command.
 
 ## Reporting problems
 
-Ask questions and report bugs on [the Fledge forum](https://forum.setdef.com/c/fledge), with your Fledge version from `bundle exec fledge --version`, the systems you built on and ran on, the project's `fledge.kdl`, the command you ran, and everything it printed. Report a security problem privately, as [the security policy](SECURITY.md) says.
+Ask questions and report bugs on [the Fledge forum](https://forum.setdef.com/c/fledge), with your Fledge version from `fledge --version`, the systems you built on and ran on, the project's `fledge.kdl`, the command you ran, and everything it printed. Report a security problem privately, as [the security policy](SECURITY.md) says.
 
 ## Contributing
 

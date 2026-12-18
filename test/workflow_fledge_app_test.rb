@@ -6,7 +6,8 @@ require "yaml"
 # How ci.yml's legs build Fledge as an app and test it when the plan says
 # so (tasks/ci_plan.rb, fledge-app), on each glibc Linux, macOS, and
 # Windows runner and, in Alpine, for each musl Linux platform, and give
-# the run each app's archive as an artifact of its own (issue 513).
+# the run each app's archive as an artifact of its own, which the release
+# publishes (issue 513).
 class WorkflowFledgeAppTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   CI = YAML.load_file(File.join(ROOT, ".github/workflows/ci.yml"), aliases: true)
@@ -45,6 +46,24 @@ class WorkflowFledgeAppTest < Minitest::Test
     assert_includes alpine.fetch("run"), %(-v "$RUNNER_TEMP/fledge-app/$MUSL:/fledge-app")
     assert_includes alpine.fetch("run"), "-e FLEDGE_APP_OUT"
     assert_includes named("Give the run the Fledge app").last.dig("with", "path"), "${{ runner.temp }}/fledge-app/${{ matrix.musl }}/"
+  end
+
+  # A run Cutter releases from publishes the app of every desktop platform,
+  # which every leg builds there; any other run gathers none, since a leg
+  # may not have built its app.
+  def test_the_release_gathers_the_apps_only_in_a_run_cutter_releases_from
+    plan = CI.dig("jobs", "plan")
+    files = CI.dig("jobs", "release-files")
+    take = files.fetch("steps").find { |step| step.dig("with", "pattern") == "fledge-app-*" }
+    gather = files.fetch("steps").find { |step| step["run"].to_s.include?("tasks/release_files.rb") }
+
+    assert_equal "${{ steps.plan.outputs.release }}", plan.dig("outputs", "release")
+    assert_equal "needs.plan.outputs.release == 'true'", take.fetch("if")
+    assert_equal "${{ runner.temp }}/apps", take.dig("with", "path")
+    assert take.dig("with", "merge-multiple")
+    assert_equal "${{ needs.plan.outputs.release }}", gather.dig("env", "RELEASE")
+    assert_includes gather.fetch("run"), %(if [ "$RELEASE" = true ]; then apps=("$RUNNER_TEMP/apps"); fi)
+    assert_includes gather.fetch("run"), %("$RUNNER_TEMP/release" "${apps[@]}")
   end
 
   # A version commit's run works on every leg to build the app, and the

@@ -94,7 +94,7 @@ A refusal names the node it refuses by its path, and says no line: `fledge.kdl: 
 
 ### The parser, and what it costs
 
-The `kdl` gem (kdl-rb, MIT) is the one maintained KDL 2 parser for Ruby, and setdef's [Proof](https://github.com/setdef/Proof), [CrossLint](https://github.com/setdef/CrossLint), and [Alibi](https://github.com/setdef/Alibi) read their KDL with it. It is pure Ruby, but its gemspec, at 2.2.0 and on its main branch alike, takes `bigdecimal` `~> 3.1.6`, a C extension, and `base64` `~> 0.2.0`, where Ruby 4.1 bundles `bigdecimal` 4.0.1 and `base64` 0.3.0. So installing Fledge compiles `bigdecimal` 3.1, and a developer needs a C compiler to install Fledge at all, where before a compiler was needed only for a gem the app compiles; the READMEs and [Platforms](../../reference/platforms.md) say so. It also brings `racc`, which Ruby bundles, and `simpleidn`, which is pure Ruby. An app built with Fledge as one of its gems, for `--from`, carries all of them.
+The `kdl` gem (kdl-rb, MIT) is the one maintained KDL 2 parser for Ruby, and setdef's [Proof](https://github.com/setdef/Proof), [CrossLint](https://github.com/setdef/CrossLint), and [Alibi](https://github.com/setdef/Alibi) read their KDL with it. It is pure Ruby, but its gemspec, at 2.2.0 and on its main branch alike, takes `bigdecimal` `~> 3.1.6`, a C extension, and `base64` `~> 0.2.0`, where Ruby 4.1 bundles `bigdecimal` 4.0.1 and `base64` 0.3.0. So installing Fledge as a gem compiles `bigdecimal` 3.1, and needs a C compiler, where before a compiler was needed only for a gem the app compiles; the READMEs and [Platforms](../../reference/platforms.md) say so. The Fledge app that each release publishes (`tasks/fledge_app.rb`) carries `bigdecimal` compiled when the release was built, so installing the app compiles nothing. It also brings `racc`, which Ruby bundles, and `simpleidn`, which is pure Ruby. An app built with Fledge as one of its gems, for `--from`, carries all of them.
 
 The options weighed:
 
@@ -104,7 +104,7 @@ The options weighed:
 
 `Config::Document` loads the gem with the first `fledge.kdl` it reads, so a build of a project with none runs on Ruby's standard library alone. That spares no compile: the gemspec's dependency is installed with Fledge either way.
 
-Revisit when a `kdl` release takes `bigdecimal` 4, which Ruby 4.1 has compiled already, or when the project decides that installing Fledge may not need a compiler.
+Revisit when a `kdl` release takes `bigdecimal` 4, which Ruby 4.1 has compiled already, or when the gem stops being a way to install Fledge.
 
 A project whose root holds a `fledge.yml`, the YAML file Fledge read before, is refused, naming the file and the reference: a build that ignored it would quietly lose the app's name, identifier, and installers, and one that read it would keep a second format to test and document for good. The file still marks a folder as a project's root (`App::MARKERS`), so that a lone script's `fledge.yml` is refused too, not passed over for a folder further up.
 

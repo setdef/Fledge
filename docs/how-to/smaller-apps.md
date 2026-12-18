@@ -2,7 +2,7 @@
 
 An app that `fledge build` writes holds three things: the runtime, a copy of the project, and the project's gems. This guide covers each way to keep the copy and the gems to what your program needs, and what each way costs. The runtime ships whole, as [What you can't leave out](#what-you-cant-leave-out) says.
 
-The examples carry on with the `greet` project from [the tutorial](../tutorial.md): a `main.rb` that prints a green greeting with Rainbow, a `Gemfile` with `rainbow` and `fledge` in it, and a `fledge.kdl` with `name "greet"` in it. The commands and output are from x86-64 Linux.
+The examples carry on with the `greet` project from [the tutorial](../tutorial.md): a `main.rb` that prints a green greeting with Rainbow, a `Gemfile` with `rainbow` in it, and a `fledge.kdl` with `name "greet"` in it. The commands and output are from x86-64 Linux.
 
 ## Keep files out of the project's copy
 
@@ -19,10 +19,7 @@ List in `.gitignore` what isn't part of the project. With `greet` in a git repos
 -->
 ```console
 $ printf '.env\n/dist/\n/notes/\n' > .gitignore
-$ bundle exec fledge build
-Compiling native gems for x86_64-linux with the runtime's Ruby
-Building native extensions. This could take a while...
-Writing the gems' executables for x86_64-linux
+$ fledge build
 Leaving out what git ignores: .env and notes/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
 /home/you/greet/dist/greet-x86_64-linux.tar.gz
 ```
@@ -67,10 +64,7 @@ Build again, and the app's copy of the project has no `tmp`:
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build
-Compiling native gems for x86_64-linux with the runtime's Ruby
-Building native extensions. This could take a while...
-Writing the gems' executables for x86_64-linux
+$ fledge build
 Leaving out what git ignores: .env and notes/. If the app needs one, name it in fledge.kdl, as in ship-ignored "public/assets"
 /home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ ls -A dist/greet-x86_64-linux/app
@@ -98,19 +92,21 @@ fledge ships every gem `bundle exec` would set up, the `development` and `test` 
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ BUNDLE_WITHOUT=development:test bundle exec fledge build
+$ BUNDLE_WITHOUT=development:test fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
 The app's `.bundle/config` holds the setting, so `bundle exec` inside the app sets up the same gems.
 
-## Build with Fledge from a separate Gemfile
+## Keep Fledge out of the app's gems
 
-With `gem "fledge"` in the project's `Gemfile`, as the tutorial has it, Fledge is one of the app's gems. fledge ships it in the app, and from GitHub that is Fledge's whole repository, with its documentation, examples, and tests. It ships every gem Fledge depends on too: `kdl`, which reads `fledge.kdl`, and the gems `kdl` needs. Your program loads none of them.
+With Fledge [installed as an app](install-fledge.md), the project's `Gemfile` doesn't list Fledge, and nothing of Fledge ships: the app holds only the gems your program's `Gemfile` locks. The rest of this section is for Fledge installed as a gem.
+
+With `gem "fledge"` in the project's `Gemfile`, as [Installation](../../README.md#as-a-gem) has it when you install Fledge as a gem, Fledge is one of the app's gems. fledge ships it in the app, and from GitHub that is Fledge's whole repository, with its documentation, examples, and tests. It ships every gem Fledge depends on too: `kdl`, which reads `fledge.kdl`, and the gems `kdl` needs. Your program loads none of them.
 
 Their requirements also hold two of your program's gems back. `kdl` 2.2 requires `bigdecimal` 3.1 and `base64` 0.2, older than the versions the runtime's Ruby has, and Bundler resolves all of a project's gems together, so it locks the older versions for your program as well. `bigdecimal` is a C extension, so fledge compiles it for the app at every build, on every platform you build for, a phone's included.
 
-Here is the tutorial's app, built with Fledge in its `Gemfile`. fledge compiles `bigdecimal`, and the app's gems include Fledge, `kdl`, and both versions of `bigdecimal` and `base64`:
+Here is the tutorial's app with the `fledge` line added to its `Gemfile`, built with `bundle exec fledge build`. fledge compiles `bigdecimal`, and the app's gems include Fledge, `kdl`, and both versions of `bigdecimal` and `base64`:
 
 <!-- SPDX-SnippetBegin -->
 <!--

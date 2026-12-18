@@ -8,17 +8,17 @@ require_relative "runtime_builder"
 # commit it releases into one folder: every runtime asset that run built,
 # the gem built from the commit, and the licensing page written from those
 # runtimes (tasks/licensing_page.rb), which the tagged tree's copy may
-# not yet match. No example app is among them: a developer builds an
-# example from its source. ci.yml's release-files job
-# gathers them, and uploads the folder as the artifact that Cutter's
+# not yet match; and each desktop platform's Fledge app. No example app
+# is among them: a developer builds an example from its source. ci.yml's
+# release-files job gathers them, and uploads the folder as the artifact that Cutter's
 # release job publishes, with a SHA256SUMS that Cutter writes over all of
 # them.
 #
 #   ruby tasks/release_files.rb RUNTIMES GEM PAGE OUT [APPS]
 #
 # With APPS, a folder of the Fledge app's archive for each desktop
-# platform (tasks/fledge_app.rb), it gathers those too. ci.yml passes
-# none while no release publishes the app (issue 513).
+# platform (tasks/fledge_app.rb), it gathers those too, as ci.yml does
+# in a run Cutter releases from (issue 513).
 #
 # Nothing is gathered unless the runtimes are exactly the ones this
 # commit's Fledge downloads (RuntimeBuilder.release_assets) and the gem

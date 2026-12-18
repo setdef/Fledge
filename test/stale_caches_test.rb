@@ -119,7 +119,7 @@ class StaleCachesTest < Minitest::Test
     job = pruning.fetch("release-files")
 
     assert_equal "write", job.dig("permissions", "actions")
-    assert_equal ["check"], Array(job.fetch("needs"))
+    assert_equal %w[check plan], Array(job.fetch("needs")).sort
     assert_equal "github.event_name != 'pull_request'", job.fetch("if")
     step = job.fetch("steps").find { |each| each["run"].to_s.include?("ruby tasks/stale_caches.rb") }
 

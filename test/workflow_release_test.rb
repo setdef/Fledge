@@ -44,12 +44,13 @@ class WorkflowReleaseTest < Minitest::Test
     producers = jobs.select do |_, job|
       Array(job["steps"]).any? do |step|
         step["uses"] == "./.github/actions/runtime" ||
-          (step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "name").to_s.match?(/\A(runtime|example)-/))
+          (step["uses"].to_s.start_with?("actions/upload-artifact@") && step.dig("with", "name").to_s.match?(/\A(runtime|example|fledge-app)-/))
       end
     end
 
     assert_equal upload.dig("with", "name"), jobs.fetch("release").dig("with", "artifact")
-    assert_equal producers.keys.sort, Array(files.fetch("needs")).sort
+    # The plan, too, which says whether the run gathers the Fledge apps.
+    assert_equal (producers.keys + ["plan"]).sort, Array(files.fetch("needs")).sort
   end
 
   # The commit's own copy of the page may lag behind its runtimes, so the

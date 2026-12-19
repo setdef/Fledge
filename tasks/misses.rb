@@ -619,9 +619,7 @@ module Misses
     # process ended before its tests did.
     UNSURE = %w[Timeout RuntimeError].freeze
 
-    # The entries and misses of the run of +file+ that stands, with each
-    # miss of the base whose change that run gave an UNSURE status put back
-    # when a run with longer time limits finds it missed.
+    # The entries and misses of the run of +file+ that stands, settled.
     private def settle(file, limits, **where)
       tests = controls.of(file)
       run = measure([file], tests, limits, **where)
@@ -629,11 +627,18 @@ module Misses
         tests = Pym::TEST_FILES
         run = measure([file], tests, limits, **where)
       end
-      doubted = base[file].among(run.report.changes(file, *UNSURE))
-      return [run.entries, run.misses] if doubted.empty?
+      settled(run, tests, limits, **where).then { |standing| [standing.entries, standing.misses] }
+    end
 
-      again = measure([file], tests, limits, longer_limits: true, **where).entries.fetch(file)
-      [run.entries.merge(file => run.entries.fetch(file).with_confirmed(doubted, again)), run.misses]
+    # +run+, of the files it has entries for with +tests+, with each miss
+    # of the base whose change it gave an UNSURE status put back when a run
+    # of those files with longer time limits finds it missed.
+    private def settled(run, tests, limits = {}, **where)
+      doubted = run.entries.keys.to_h { |file| [file, base[file].among(run.report.changes(file, *UNSURE))] }.reject { |_, misses| misses.empty? }
+      return run if doubted.empty?
+
+      again = measure(doubted.keys, tests, limits, longer_limits: true, **where).entries
+      run.with(entries: run.entries.merge(doubted.to_h { |file, misses| [file, run.entries.fetch(file).with_confirmed(misses, again.fetch(file))] }))
     end
 
     # Verifies +files+ in full with pym started in the folder +root+, which

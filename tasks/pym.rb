@@ -217,4 +217,40 @@ module Pym
 
     private def quoted(body, sign) = body.grep(/\A#{Regexp.escape(sign)}   /).map { |text| text.delete_prefix("#{sign}   ") }
   end
+
+  # pym's JSON log of a verification that ran changes (docs/reference/
+  # reporters-and-logs.md, json, at v0.2.7): each file's source, and each
+  # change pym made there, with its status in the schema's words (Killed,
+  # Survived, NoCoverage, Timeout, Ignored, ...), where it starts and ends,
+  # and the code it puts in between.
+  class Report
+    def initialize(json)
+      @json = json
+    end
+
+    # What the clear-text log shows of each change in the file at +path+
+    # that pym gave +status+, whether or not that log lists the change: its
+    # construct, and the first line of its code and of the code with the
+    # change, as Miss#fingerprint has them after the status.
+    def changes(path, status)
+      file = @json.dig("files", path) or return []
+      file.fetch("mutants").select { |change| change["status"] == status }.map { |change| shown(change, file.fetch("source").lines) }
+    end
+
+    private def shown(change, lines)
+      from, to = change.fetch("location").values_at("start", "end")
+      code = lines[(from["line"] - 1)..(to["line"] - 1)]
+      changed = units(code.first, 0, from["column"] - 1) + change.fetch("replacement") + units(code.last, to["column"] - 1)
+      [change.fetch("mutatorName"), first_line(code.join), first_line(changed)]
+    end
+
+    private def first_line(text) = text.split(/\r?\n/).reject(&:empty?).first.to_s.strip
+
+    # pym counts a column in UTF-16's two-byte units, not in characters
+    # (its RedRabbitExcerpt and CodeUnits, at v0.2.7).
+    private def units(text, from, count = nil)
+      wide = text.encode(Encoding::UTF_16LE)
+      String(count ? wide.byteslice(from * 2, count * 2) : wide.byteslice((from * 2)..)).force_encoding(Encoding::UTF_16LE).encode(Encoding::UTF_8)
+    end
+  end
 end

@@ -41,16 +41,17 @@ module Misses
     # The misses of the changes no test runs.
     def uncontrolled = misses.select { |miss| miss.first == "NoControls" }
 
-    # This entry, measured by a run that left out static changes, with the
-    # static misses of +base+ that the run didn't list added: that run says
-    # nothing of them, so they stay as the record at the base has them, for
-    # the check after the push to hold. A static change whose code a test
-    # also runs isn't left out, so the run lists it, and it isn't added
-    # again.
-    def with_static_of(base)
-      unlisted = base.static.tally
-      misses.each { |miss| unlisted[miss] -= 1 if unlisted.fetch(miss, 0).positive? }
-      with(misses: (misses + unlisted.flat_map { |miss, count| [miss] * count }).sort, static: base.static)
+    # This entry, measured by a run that left out +changes+ (each as
+    # Pym::Report#changes shows it), with each miss of +base+ among them
+    # added: the run says nothing of those, so they stay as the record at
+    # the base has them, for the check after the push to hold. pym leaves
+    # out every static change under --ignore-static, so they are static
+    # misses, and the entry lists them so. A static change whose code a
+    # test also runs isn't left out: the run measures it as any other.
+    def with_left_out(base, changes)
+      room = changes.tally
+      kept = base.misses.select { |miss| (room[miss.drop(1)] = room.fetch(miss.drop(1), 0) - 1) >= 0 }
+      with(misses: (misses + kept).sort, static: (static + kept).sort)
     end
   end
 
@@ -452,7 +453,7 @@ module Misses
   # the working tree, in the repository at +root+, with pym (+tool+, a
   # Pym::Tool). Its logs go to tmp/misses. A check +without_static+ leaves out
   # every static change, so it holds each file's other misses to the
-  # record and leaves the static ones the record lists as they are.
+  # record and leaves the static ones the base lists as they are.
   class Check
     # How many files rake misses verifies at the same time. Each
     # verification runs its tests once, in one process, before it runs any
@@ -613,8 +614,8 @@ module Misses
     end
 
     private def entries_of(log, files, json)
-      entries = Measurement.new(log:, files:, json:).entries
-      @without_static ? entries.to_h { |path, entry| [path, entry.with_static_of(base[path])] } : entries
+      left_out = Pym::Report.new(json)
+      Measurement.new(log:, files:, json:).entries.to_h { |path, entry| [path, entry.with_left_out(base[path], left_out.changes(path, "Ignored"))] }
     end
 
     private def path = File.join(@root, PATH)

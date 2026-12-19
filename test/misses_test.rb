@@ -438,13 +438,14 @@ class MissesTest < Minitest::Test
     end
   end
 
-  # A repository whose record lists lib/a.rb with the misses A and B, B in
-  # static code, and whose working tree changes lib/a.rb.
-  def repository_with_a_static_miss(dir)
+  # A repository whose record gives lib/a.rb +recorded+ (by default the
+  # misses A and B, B in static code), and whose working tree changes
+  # lib/a.rb.
+  def repository_with_a_static_miss(dir, recorded = entry(A, B, static: [B]))
     git(dir, "init", "-q")
     FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "test")])
     File.write(File.join(dir, "lib", "a.rb"), "x\n")
-    File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => entry(A, B, static: [B])).dump)
+    File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => recorded).dump)
     git(dir, "add", "-A")
     git(dir, "commit", "-q", "-m", "base")
     File.write(File.join(dir, "lib", "a.rb"), "y\n")
@@ -453,15 +454,26 @@ class MissesTest < Minitest::Test
   LOG_A = "[NoControls] BlockStatement\nlib/a.rb:2:3\n-   x\n+   nil\n\n"
   LOG_C = "[NoControls] StringLiteral\nlib/a.rb:5:3\n-   \"hi\"\n+   \"\"\n\n"
 
+  # pym's JSON log of a run that left out B's change in lib/a.rb, as it
+  # leaves out each static change under --ignore-static.
+  JSON_B_LEFT_OUT = JSON.generate(
+    "files" => {
+      "lib/a.rb" => {
+        "source" => "a >= b\n",
+        "mutants" => [{ "mutatorName" => "EqualityOperator", "replacement" => ">", "location" => { "start" => { "line" => 1, "column" => 3 }, "end" => { "line" => 1, "column" => 5 } }, "status" => "Ignored", "static" => true }],
+      },
+    },
+  )
+
   def check_of(dir, pym, without_static: false) = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym, without_static:)
 
-  # A run that leaves static changes out lists none of them, so the misses the
-  # record lists as static stay as the base has them: pym says nothing of
-  # them, and the file isn't read as improved.
-  def test_a_check_without_static_changes_keeps_the_static_misses_the_record_lists
+  # A run that leaves static changes out lists none of them, so the misses
+  # of the base among the changes it left out stay as the base has them:
+  # pym says nothing of them, and the file isn't read as improved.
+  def test_a_check_without_static_changes_keeps_the_misses_of_the_changes_pym_left_out
     Dir.mktmpdir do |dir|
       repository_with_a_static_miss(dir)
-      pym = FakePym.new("", LOG_A, "{}")
+      pym = FakePym.new("", LOG_A, JSON_B_LEFT_OUT)
 
       judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
 
@@ -470,6 +482,34 @@ class MissesTest < Minitest::Test
       assert_equal 1, pym.full_calls.size
       assert_includes pym.full_calls.first, "--ignore-static"
       refute_includes pym.full_calls.first, "--max-test-runner-reuse"
+    end
+  end
+
+  # An entry can hold a static miss that its static list lacks, as the
+  # entries of app.rb and three other files did when cb92c8d7 wrote them
+  # without their static misses. pym's JSON log tells which changes it
+  # left out, so the miss stays, and the entry lists it as static.
+  def test_a_check_without_static_changes_keeps_a_miss_pym_left_out_that_the_entry_doesnt_list_as_static
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A, B))
+
+      judgment, = check_of(dir, FakePym.new("", LOG_A, JSON_B_LEFT_OUT), without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_empty judgment.failures
+      assert_equal entry(B, A, static: [B]), judgment.kept.fetch("lib/a.rb")
+    end
+  end
+
+  # A static change whose code a test also runs isn't left out: pym runs
+  # it through the tests that run its code, so the run says what they do
+  # with it, as with any other change, though the entry lists it as static.
+  def test_a_check_without_static_changes_measures_a_static_change_pym_ran
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+
+      judgment, = check_of(dir, FakePym.new("", LOG_A, "{}"), without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
     end
   end
 
@@ -510,7 +550,7 @@ class MissesTest < Minitest::Test
   def test_a_check_without_static_changes_verifies_once_a_file_that_finds_fewer_misses_than_the_record
     Dir.mktmpdir do |dir|
       repository_with_a_static_miss(dir)
-      pym = FakePym.new("", "", "{}")
+      pym = FakePym.new("", "", JSON_B_LEFT_OUT)
 
       judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
 
@@ -540,7 +580,7 @@ class MissesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       repository_with_a_static_miss(dir)
 
-      judgment, = check_of(dir, FakePym.new("", LOG_A + LOG_C, "{}"), without_static: true).judge_each(%w[lib/a.rb])
+      judgment, = check_of(dir, FakePym.new("", LOG_A + LOG_C, JSON_B_LEFT_OUT), without_static: true).judge_each(%w[lib/a.rb])
 
       assert_equal ["lib/a.rb has 3 misses, where #{Misses::PATH} allows 2. Those it lacks:"], judgment.regressions.first(1)
     end

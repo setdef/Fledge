@@ -90,6 +90,40 @@ class PymTest < Minitest::Test
     assert_empty Pym::Log.new("Miss rate n/a: 0 red rabbits detected or missed.\n").misses
   end
 
+  SOURCE = "module Invoice\n  RATE = { \"🙂\" => 1, \"b\" => 2 }.freeze\n\n  def due?(today) = today >= @due_on\n\n  NAMES = [\n    \"a\",\n  ].freeze\nend\n"
+
+  def change(status, construct, replacement, from, to) = { "mutatorName" => construct, "replacement" => replacement, "status" => status, "location" => { "start" => { "line" => from[0], "column" => from[1] }, "end" => { "line" => to[0], "column" => to[1] } } }
+
+  def report(*changes) = Pym::Report.new("files" => { "lib/invoice.rb" => { "source" => SOURCE, "mutants" => changes } })
+
+  # pym's JSON log gives each change's place and replacement, from which
+  # the clear-text log shows the code and the code with the change. pym
+  # counts a column in UTF-16's units, two of them for "🙂".
+  def test_a_report_shows_each_change_with_a_status_as_the_clear_text_log_would
+    shown = report(
+      change("Ignored", "StringLiteral", "\"\"", [2, 23], [2, 26]),
+      change("Survived", "EqualityOperator", ">", [4, 27], [4, 29]),
+      change("Ignored", "ArrayDeclaration", "[]", [6, 11], [8, 4]),
+    ).changes("lib/invoice.rb", "Ignored")
+
+    assert_equal [
+      ["StringLiteral", "RATE = { \"🙂\" => 1, \"b\" => 2 }.freeze", "RATE = { \"🙂\" => 1, \"\" => 2 }.freeze"],
+      ["ArrayDeclaration", "NAMES = [", "NAMES = [].freeze"],
+], shown
+  end
+
+  # A change's fingerprint without its status is what the report shows.
+  def test_a_report_shows_a_change_as_its_miss_fingerprint_without_the_status
+    miss = Pym::Log.new("[FalselyAccepted] EqualityOperator\nlib/invoice.rb:4:27\n-     def due?(today) = today >= @due_on\n+     def due?(today) = today > @due_on\n\n").misses.first
+
+    assert_equal [miss.fingerprint.drop(1)], report(change("Survived", "EqualityOperator", ">", [4, 27], [4, 29])).changes("lib/invoice.rb", "Survived")
+  end
+
+  def test_a_report_shows_nothing_of_a_file_it_lacks
+    assert_empty report.changes("lib/other.rb", "Ignored")
+    assert_empty Pym::Report.new({}).changes("lib/invoice.rb", "Ignored")
+  end
+
   # Only the unit tests run: the integration tier builds apps, and a
   # fixture's tests are its app's.
   def test_a_verification_runs_the_unit_tests_over_its_files

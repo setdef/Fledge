@@ -30,7 +30,7 @@ names the archive for each computer, and covers Linux, Windows, and mise.
 Fledge is also a gem, which Bundler installs from its release tag on
 GitHub into a project's +Gemfile+:
 
-  gem "fledge", github: "setdef/Fledge", tag: "v0.30.3"
+  gem "fledge", github: "setdef/Fledge", tag: "v0.31.0"
 
 With Ruby 4.1, install it with Bundler 4.1.1, the Bundler every desktop app
 carries, and run it as <tt>bundle exec fledge</tt>. Bundler fetches it with

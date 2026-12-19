@@ -8,7 +8,6 @@
 # computer running the suite does not answer.
 
 require_relative "../test_helper"
-require "bundler"
 require "fileutils"
 require "open3"
 require "tmpdir"
@@ -61,12 +60,14 @@ class RunAlpineChecksScriptTest < Minitest::Test
 
   def rootless_podman = container_program("podman", version: "podman version 5.7.0", rootless: "true")
 
-  # The arguments the script gave the container program, or flunks with
-  # what the script printed.
+  # Runs the script with +env+ and nothing else of this process's
+  # environment, since a job of CI sets GITHUB_STEP_SUMMARY for every step,
+  # this suite's included, and the script mounts the file it names. Returns
+  # the script's status.
   def run_script(platform: "x86_64-linux-musl", runtimes: File.join(@dir, "runtimes"), checkout: @checkout, **env)
     env = { "PATH" => @bin, "FAKE_LOG" => @log, "HOME" => @dir, "XDG_CACHE_HOME" => File.join(@dir, "cache") }.merge(env)
     script = File.join(checkout, ".github", "scripts", "run-alpine-checks.sh")
-    out, status = Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, platform, runtimes) }
+    out, status = Open3.capture2e(env, real("bash"), script, platform, runtimes, unsetenv_others: true)
     @output = out
     status
   end
@@ -170,9 +171,38 @@ class RunAlpineChecksScriptTest < Minitest::Test
     assert_includes @output, "neither docker nor podman is a command here"
   end
 
+  # CI's step has no XDG_CACHE_HOME, so its downloads are in the cache
+  # folder under the account's home, where Fledge's builds keep them.
+  def test_downloads_are_in_the_cache_folder_of_the_home_when_the_computer_names_none
+    docker
+    status = run_script("XDG_CACHE_HOME" => nil)
+
+    assert_predicate status, :success?, @output
+    assert_includes values_of("-v"), "#{@dir}/.cache/fledge/downloads:/cache/fledge/downloads"
+    assert_path_exists File.join(@dir, ".cache", "fledge", "downloads")
+  end
+
+  def test_docker_is_chosen_before_podman_when_a_computer_has_both
+    docker
+    fake("podman", %(echo podman > "$FAKE_LOG.podman"))
+    status = run_script
+
+    assert_predicate status, :success?, @output
+    assert_equal "run", arguments.first
+    refute_path_exists "#{@log}.podman"
+  end
+
+  # Only a program that says it is podman is asked whether it is rootless.
+  def test_docker_gives_the_container_the_owner_whatever_it_answers_about_rootless_podman
+    container_program("docker", version: "Docker version 28.0.0", rootless: "true")
+    run_script
+
+    assert_includes values_of("-e"), "FLEDGE_OWNER=#{Process.uid}:#{Process.gid}"
+  end
+
   # A checkout the script runs from: the script and the pins it reads, with
   # a .git folder as a clone has, or, with +worktree+, a worktree of a
-  # repository, as a build machine's workspace is.
+  # repository.
   def checkout_in(name, worktree:)
     checkout = File.join(@dir, name)
     if worktree
@@ -212,8 +242,8 @@ class RunAlpineChecksScriptTest < Minitest::Test
     assert_equal 3, values_of("-v").size
   end
 
-  # A repository that borrows objects (clone --shared, or a build machine's
-  # workspaces) holds its history in the folders its alternates file lists,
+  # A repository that borrows objects (clone --shared) holds its history in
+  # the folders its alternates file lists,
   # one a path from the object folder, and git in the container fails
   # without them: each is mounted read-only at its own path, and so is
   # each that those borrow from.

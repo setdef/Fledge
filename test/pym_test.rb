@@ -164,6 +164,31 @@ class PymTest < Minitest::Test
     end
   end
 
+  # pym starts outside Bundler's environment, as it would from a shell.
+  # rake misses starts a verification while another runs in a thread
+  # beside it, so giving pym that environment must leave this process's
+  # alone, which both threads share.
+  def test_a_verification_starts_pym_outside_bundler_and_leaves_this_processs_environment_alone
+    Dir.mktmpdir do |dir|
+      started = File.join(dir, "started")
+      watcher = Struct.new(:started) do
+        def command(*) = [RbConfig.ruby, "-e", "File.write(#{started.inspect}, ''); sleep 0.05 until File.exist?('go'); print ENV.fetch('PYM_TEST_MARK', 'unset'), ' ', ENV.fetch('MARK', 'unset')"]
+        def environment = { "MARK" => "given" }
+      end
+      ENV["PYM_TEST_MARK"] = "this process"
+      running = Thread.new { Pym::Verification.new(tool: watcher.new(started), root: dir, files: %w[lib/a.rb], log: File.join(dir, "full.txt")).run }
+      sleep 0.05 until File.exist?(started)
+      seen = ENV.fetch("PYM_TEST_MARK", nil)
+      File.write(File.join(dir, "go"), "")
+      running.join
+
+      assert_equal "this process", seen
+      assert_equal "unset given", File.read(File.join(dir, "full.txt"))
+    ensure
+      ENV.delete("PYM_TEST_MARK")
+    end
+  end
+
   # pym is in a process group of its own, which Ctrl-C at a terminal
   # never reaches, so the run that waits on it ends it when interrupted.
   def test_an_interrupted_verification_ends_pym

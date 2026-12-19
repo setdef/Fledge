@@ -125,16 +125,17 @@ module Pym
     # +deadline+ (a time on +clock+) passes first, once pym and everything
     # it started have ended. pym runs in a process group of its own, where
     # Ctrl-C at a terminal can't reach it, so an exception raised while it
-    # runs, such as Interrupt, ends it before it goes on.
+    # runs, such as Interrupt, ends it before it goes on. pym gets the
+    # environment from before Bundler in place of this process's, which
+    # Bundler.with_original_env would swap for every thread at once, while
+    # another thread starts or waits on another verification.
     def run(deadline: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       FileUtils.mkdir_p(File.dirname(@log))
-      status = Bundler.with_original_env do
-        pid = ProcessTree.spawn(@tool.environment, *@tool.command(*arguments), chdir: @root, out: @log)
-        begin
-          wait(pid, deadline, clock)
-        ensure
-          ProcessTree.stop([pid], grace: GRACE)
-        end
+      pid = ProcessTree.spawn(Bundler.original_env.merge(@tool.environment), *@tool.command(*arguments), unsetenv_others: true, chdir: @root, out: @log)
+      status = begin
+        wait(pid, deadline, clock)
+      ensure
+        ProcessTree.stop([pid], grace: GRACE)
       end
       raise Error, "pym couldn't finish the verification of #{@files.size} file(s) (exit status #{status.exitstatus.inspect}); its messages are above" unless FINISHED.include?(status.exitstatus)
 

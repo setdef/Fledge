@@ -350,19 +350,34 @@
   - bundle
 - fact: gem commands
   reference:
+  - \A"(?:backquotes|Open3|ruby -S|Gem\.bin_path)"=\["<prefix>/bin/ruby\.exe \d+(?:\.\d+)+",true\]\z
+  - \A"(?:backquotes|Open3|ruby -S|Gem\.bin_path)"=\["(?:<prefix>/bin/ruby\.exe \d+(?:\.\d+)+)?(?:Terminate
+    batch job \(Y/N\)\? (?:\\n)?)?",null\]\z
+  - \A"ruby"=\["",null\]\z
   - \A"ruby"=\["<prefix>/bin/ruby\.exe",true\]\z
   - '\A"ruby''s status"=\{"to_i":0,"exitstatus":0,"termsig":null,"inspect":"#<Process::Status:
     exit 0>"\}\z'
-  - \A"ruby"=\["",null\]\z
   - '\A"ruby''s status"=\{"to_i":80386,"exitstatus":null,"termsig":2,"inspect":"#<Process::Status:
     SIGINT \(signal 2\)>"\}\z'
   app:
+  - \A"(?:backquotes|Open3|ruby -S|Gem\.bin_path)"=\["<prefix>/bin/ruby\.exe \d+(?:\.\d+)+",true\]\z
+  - \A"(?:backquotes|Open3|ruby -S|Gem\.bin_path)"=\["(?:<prefix>/bin/ruby\.exe \d+(?:\.\d+)+)?(?:Terminate
+    batch job \(Y/N\)\? (?:\\n)?)?",null\]\z
+  - \A"ruby"=\["",null\]\z
   - \A"ruby"=\["<prefix>/bin/ruby\.exe",true\]\z
   - '\A"ruby''s status"=\{"to_i":0,"exitstatus":0,"termsig":null,"inspect":"#<Process::Status:
     exit 0>"\}\z'
-  - \A"ruby"=\["",null\]\z
   - '\A"ruby''s status"=\{"to_i":80386,"exitstatus":null,"termsig":2,"inspect":"#<Process::Status:
     SIGINT \(signal 2\)>"\}\z'
+  platforms:
+  - x64-mingw-ucrt
+  checks:
+  - windowed
+- fact: Windows
+  reference:
+  - \A"child's (?:code page|narrow DLL load) is its parent's"=(?:true|false)\z
+  app:
+  - \A"child's (?:code page|narrow DLL load) is its parent's"=(?:true|false)\z
   platforms:
   - x64-mingw-ucrt
   checks:

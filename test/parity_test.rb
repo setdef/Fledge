@@ -257,6 +257,54 @@ class ParityTest < Minitest::Test
     refute_predicate Parity::Reports.compare(usual, ended, platform: "x64-mingw-ucrt", check: :script).first, :justified?
   end
 
+  # Any of the gem commands whose answer holds its exit has ended so in
+  # the windowed check on x64 Windows (issue 342), before or after it
+  # printed its answer, and through a batch file, which cmd.exe ends with
+  # its question; each is quarantined as the child ruby is, and any other
+  # answer still differs.
+  def test_a_windowed_gem_command_ended_by_windows_ctrl_c_exit_is_quarantined_alone
+    usual = ["<prefix>/bin/ruby.exe 13.4.2", true]
+    question = "Terminate batch job (Y/N)? "
+    ["backquotes", "Open3", "ruby -S", "Gem.bin_path"].each do |command|
+      ["", usual.first, question, "#{question}\n", "#{usual.first}#{question}\n"].map { |out| [out, nil] }.each do |ended|
+        reference = { "gem commands" => { command => usual } }
+        app = { "gem commands" => { command => ended } }
+
+        assert_predicate Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?, command
+        assert_predicate Parity::Reports.compare(app, reference, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?, command
+        refute_predicate Parity::Reports.compare(reference, app, platform: "x64-mingw-ucrt", check: :script).first, :justified?, command
+      end
+      failed = { "gem commands" => { command => ["", false] } }
+      elsewhere = { "gem commands" => { command => ["C:/Ruby/bin/ruby.exe 13.4.2", true] } }
+      ended_elsewhere = { "gem commands" => { command => ["C:/Ruby/bin/ruby.exe 13.4.2", nil] } }
+
+      refute_predicate Parity::Reports.compare({ "gem commands" => { command => usual } }, failed, platform: "x64-mingw-ucrt",
+        check: :windowed).first, :justified?, command
+      refute_predicate Parity::Reports.compare({ "gem commands" => { command => usual } }, elsewhere, platform: "x64-mingw-ucrt",
+        check: :windowed).first, :justified?, command
+      refute_predicate Parity::Reports.compare({ "gem commands" => { command => usual } }, ended_elsewhere, platform: "x64-mingw-ucrt",
+        check: :windowed).first, :justified?, command
+    end
+  end
+
+  # The child Ruby whose answer the Windows fact compares with its
+  # parent's is lost the same way in the windowed check on x64 Windows
+  # (issue 342), and reads as false; it is quarantined there alone, and
+  # every other element of the fact still differs.
+  def test_a_windowed_child_rubys_comparison_with_its_parent_is_quarantined_alone
+    %w[code\ page narrow\ DLL\ load].each do |what|
+      usual = { "Windows" => { "child's #{what} is its parent's" => true } }
+      lost = { "Windows" => { "child's #{what} is its parent's" => false } }
+
+      assert_predicate Parity::Reports.compare(usual, lost, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?, what
+      assert_predicate Parity::Reports.compare(lost, usual, platform: "x64-mingw-ucrt", check: :windowed).first, :justified?, what
+      refute_predicate Parity::Reports.compare(usual, lost, platform: "x64-mingw-ucrt", check: :script).first, :justified?, what
+      refute_predicate Parity::Reports.compare(usual, lost, platform: "aarch64-mingw-ucrt", check: :windowed).first, :justified?, what
+    end
+    refute_predicate Parity::Reports.compare({ "Windows" => { "code page" => 1252 } }, { "Windows" => { "code page" => 65_001 } },
+      platform: "x64-mingw-ucrt", check: :windowed).first, :justified?
+  end
+
   # A Ruby's folders are named for its ruby_version, which a preview or a
   # revision of master gives its ABI version too, so a justification
   # holds for whichever the runtime's Ruby is, and only for a version.

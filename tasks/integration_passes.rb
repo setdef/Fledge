@@ -91,6 +91,7 @@ class IntegrationPasses
     used = Use.new(folder)
     passed = used.passed.to_h { |test| [test, entry(used, test, before)] }
     records.merge!(passed)
+    @code_of_every_record = @rests = nil
     passed.each_value { |entry| entry["rest"] = rest(entry) }
     FileUtils.mkdir_p(File.dirname(@store))
     File.write("#{@store}.new", JSON.generate(records))
@@ -156,7 +157,7 @@ class IntegrationPasses
     # process wrote that started outside every test of every process that
     # ran tests, which may have been any test's.
     private def parts(test)
-      runners = @runners.values.flatten
+      runners = @every_runner ||= @runners.values.flatten.to_set
       @parts.select do |part|
         part[:test] == test || (part[:test].empty? && (@runners[test].include?(part[:pid]) || !runners.include?(part[:pid])))
       end
@@ -233,11 +234,14 @@ class IntegrationPasses
 
   # The digest of every file but the code and text +record+ lists, and,
   # unless the record's test lists folders of code, the code any record
-  # lists.
+  # lists. Most records leave out the same files, so each set of files
+  # left out is digested once.
   private def rest(record)
-    code = record["lists"] ? record["code"].keys : records.values.flat_map { |entry| entry["code"].keys }
-    Digest::SHA256.hexdigest(JSON.generate(current.except(*code, *record["text"].keys).sort))
+    left_out = [record["lists"] ? record["code"].keys : code_of_every_record, record["text"].keys]
+    (@rests ||= {})[left_out] ||= Digest::SHA256.hexdigest(JSON.generate(current.except(*left_out.flatten).sort))
   end
+
+  private def code_of_every_record = @code_of_every_record ||= records.values.flat_map { |entry| entry["code"].keys }.uniq
 
   private def current = @current ||= files
 

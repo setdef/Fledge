@@ -229,12 +229,12 @@ module Pym
     end
 
     # What the clear-text log shows of each change in the file at +path+
-    # that pym gave +status+, whether or not that log lists the change: its
-    # construct, and the first line of its code and of the code with the
-    # change, as Miss#fingerprint has them after the status.
-    def changes(path, status)
+    # that pym gave one of +statuses+, whether or not that log lists the
+    # change: its construct, and the first line of its code and of the code
+    # with the change, as Miss#fingerprint has them after the status.
+    def changes(path, *statuses)
       file = @json.dig("files", path) or return []
-      file.fetch("mutants").select { |change| change["status"] == status }.map { |change| shown(change, file.fetch("source").lines) }
+      file.fetch("mutants").select { |change| statuses.include?(change["status"]) }.map { |change| shown(change, file.fetch("source").lines) }
     end
 
     private def shown(change, lines)

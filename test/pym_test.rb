@@ -119,6 +119,12 @@ class PymTest < Minitest::Test
     assert_equal [miss.fingerprint.drop(1)], report(change("Survived", "EqualityOperator", ">", [4, 27], [4, 29])).changes("lib/invoice.rb", "Survived")
   end
 
+  def test_a_report_shows_the_changes_with_any_of_several_statuses
+    shown = report(change("Timeout", "EqualityOperator", ">", [4, 27], [4, 29]), change("RuntimeError", "EqualityOperator", "<=", [4, 27], [4, 29]), change("Killed", "EqualityOperator", "<", [4, 27], [4, 29]))
+
+    assert_equal %w[> <=].map { |sign| "def due?(today) = today #{sign} @due_on" }, shown.changes("lib/invoice.rb", "Timeout", "RuntimeError").map(&:last)
+  end
+
   def test_a_report_shows_nothing_of_a_file_it_lacks
     assert_empty report.changes("lib/other.rb", "Ignored")
     assert_empty Pym::Report.new({}).changes("lib/invoice.rb", "Ignored")

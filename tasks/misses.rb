@@ -108,6 +108,12 @@ module Misses
     end
   end
 
+  # What one run of pym measured: the Entry of each file it verified, by
+  # path (+entries+); the misses its clear-text log lists, by path, for the
+  # lines of a failure's message (+misses+); and its JSON log (+report+, a
+  # Pym::Report).
+  Run = Data.define(:entries, :misses, :report)
+
   # The Entry of each file a verification measured: its misses from pym's
   # clear-text +log+ (a Pym::Log), and, from pym's JSON log (+json+, its
   # parsed contents, or nil for a verification that stopped after the
@@ -547,8 +553,8 @@ module Misses
     # The Judgment of +files+, verified in full in one run of every unit
     # test, with +gone+ the files of the record no longer in lib/.
     def judge(files, gone: selection.gone)
-      measured, misses = measure(files, Pym::TEST_FILES)
-      Judgment.new(measured:, base:, head:, misses:, gone:)
+      run = measure(files, Pym::TEST_FILES)
+      Judgment.new(measured: run.entries, base:, head:, misses: run.misses, gone:)
     end
 
     # The Judgment of +files+, each verified in full in its turn with the
@@ -594,28 +600,27 @@ module Misses
       Lanes.new(root: @root, files: checkout_files, git: git("rev-parse", "--absolute-git-dir").strip, at_once:)
     end
 
+    # The entries and misses of the run of +file+ that stands.
     private def settle(file, limits, **where)
       tests = controls.of(file)
-      entries, found = measure([file], tests, limits, **where)
-      return [entries, found] if tests == Pym::TEST_FILES || entries.fetch(file).misses.size <= base[file].misses.size
-
-      measure([file], Pym::TEST_FILES, limits, **where)
+      run = measure([file], tests, limits, **where)
+      unless tests == Pym::TEST_FILES || run.entries.fetch(file).misses.size <= base[file].misses.size
+        run = measure([file], Pym::TEST_FILES, limits, **where)
+      end
+      [run.entries, run.misses]
     end
 
     # Verifies +files+ in full with pym started in the folder +root+, which
     # holds the code and the tests, and its log in tmp/misses/NAME.txt, in
     # +processes+ processes, or as many as pym runs by default.
     private def measure(files, tests, limits = {}, root: @root, name: "full", processes: nil)
-      return [{}, {}] if files.empty?
+      return Run.new(entries: {}, misses: {}, report: Pym::Report.new({})) if files.empty?
 
       log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static, processes:).run(**limits)
       json = JSON.parse(File.read(File.join(root, "reports", "mutation", "mutation.json")))
-      [entries_of(log, files, json), log.misses.group_by(&:path)]
-    end
-
-    private def entries_of(log, files, json)
-      left_out = Pym::Report.new(json)
-      Measurement.new(log:, files:, json:).entries.to_h { |path, entry| [path, entry.with_left_out(base[path], left_out.changes(path, "Ignored"))] }
+      report = Pym::Report.new(json)
+      entries = Measurement.new(log:, files:, json:).entries.to_h { |path, entry| [path, entry.with_left_out(base[path], report.changes(path, "Ignored"))] }
+      Run.new(entries:, misses: log.misses.group_by(&:path), report:)
     end
 
     private def path = File.join(@root, PATH)

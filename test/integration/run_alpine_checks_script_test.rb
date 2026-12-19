@@ -16,7 +16,7 @@ require "yaml"
 
 class RunAlpineChecksScriptTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
-  REAL_PROGRAMS = %w[bash sh env dirname mkdir id cat].freeze
+  REAL_PROGRAMS = %w[bash sh env dirname mkdir id cat git].freeze
 
   def setup
     skip "the workflow's script runs on Linux, with bash" if Gem.win_platform?
@@ -26,6 +26,7 @@ class RunAlpineChecksScriptTest < Minitest::Test
     @log = File.join(@dir, "arguments")
     REAL_PROGRAMS.each { |program| File.symlink(real(program), File.join(@bin, program)) }
     fake("ruby", %(exec "#{RbConfig.ruby}" "$@"))
+    @checkout = checkout_in("checkout", worktree: false)
   end
 
   def teardown
@@ -62,9 +63,9 @@ class RunAlpineChecksScriptTest < Minitest::Test
 
   # The arguments the script gave the container program, or flunks with
   # what the script printed.
-  def run_script(platform: "x86_64-linux-musl", runtimes: File.join(@dir, "runtimes"), **env)
+  def run_script(platform: "x86_64-linux-musl", runtimes: File.join(@dir, "runtimes"), checkout: @checkout, **env)
     env = { "PATH" => @bin, "FAKE_LOG" => @log, "HOME" => @dir, "XDG_CACHE_HOME" => File.join(@dir, "cache") }.merge(env)
-    script = File.join(ROOT, ".github", "scripts", "run-alpine-checks.sh")
+    script = File.join(checkout, ".github", "scripts", "run-alpine-checks.sh")
     out, status = Bundler.with_unbundled_env { Open3.capture2e(env, real("bash"), script, platform, runtimes) }
     @output = out
     status
@@ -92,7 +93,7 @@ class RunAlpineChecksScriptTest < Minitest::Test
     assert_predicate status, :success?, @output
     assert_equal "run", arguments.first
     assert_equal [
-      "#{ROOT}:/fledge",
+      "#{@checkout}:/fledge",
       "#{@dir}/cache/fledge/downloads:/cache/fledge/downloads",
       "#{@dir}/runtimes:/runtimes",
     ], values_of("-v")
@@ -167,5 +168,72 @@ class RunAlpineChecksScriptTest < Minitest::Test
 
     refute_predicate status, :success?
     assert_includes @output, "neither docker nor podman is a command here"
+  end
+
+  # A checkout the script runs from: the script and the pins it reads, with
+  # a .git folder as a clone has, or, with +worktree+, a worktree of a
+  # repository, as a build machine's workspace is.
+  def checkout_in(name, worktree:)
+    checkout = File.join(@dir, name)
+    if worktree
+      main = File.join(@dir, "main-#{name}")
+      system("git", "init", "-q", "-b", "trunk", main, exception: true)
+      system("git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x", exception: true)
+      system("git", "-C", main, "worktree", "add", "-q", "--detach", checkout, exception: true)
+    else
+      FileUtils.mkdir_p(File.join(checkout, ".git"))
+    end
+    FileUtils.mkdir_p([File.join(checkout, "runtime"), File.join(checkout, ".github", "scripts")])
+    FileUtils.cp(File.join(ROOT, "runtime", "sources.yml"), File.join(checkout, "runtime"))
+    FileUtils.cp(File.join(ROOT, ".github", "scripts", "run-alpine-checks.sh"), File.join(checkout, ".github", "scripts"))
+    checkout
+  end
+
+  # In a worktree, .git is a file whose path git in the container reads as
+  # written, so the repository's git directory is mounted at that path.
+  def test_a_worktrees_git_directory_is_mounted_where_its_git_file_points
+    docker
+    checkout = checkout_in("worktree", worktree: true)
+    status = run_script(checkout:)
+    pointed = File.read(File.join(checkout, ".git"))[/^gitdir: (.*)$/, 1]
+    mounted = values_of("-v").map { |mount| mount.split(":") }.select { |from, to| from == to }.map(&:first)
+
+    assert_predicate status, :success?, @output
+    assert_equal 1, mounted.size
+    assert pointed.start_with?("#{mounted.first}/"), "#{pointed} is not in #{mounted.first}"
+    assert_includes values_of("-v"), "#{checkout}:/fledge"
+  end
+
+  def test_a_checkout_with_its_git_directory_in_it_mounts_nothing_more
+    docker
+    status = run_script
+
+    assert_predicate status, :success?, @output
+    assert_equal 3, values_of("-v").size
+  end
+
+  # A repository that borrows objects (clone --shared, or a build machine's
+  # workspaces) holds its history in the folders its alternates file lists,
+  # one a path from the object folder, and git in the container fails
+  # without them: each is mounted read-only at its own path, and so is
+  # each that those borrow from.
+  def test_object_folders_a_repository_borrows_from_are_mounted_read_only_at_their_own_paths
+    docker
+    absolute = File.join(@dir, "elsewhere", "objects")
+    chained = File.join(@dir, "chained", "objects")
+    FileUtils.mkdir_p([File.join(@checkout, ".git", "objects", "info"), File.join(absolute, "info"), chained])
+    File.write(File.join(@checkout, ".git", "objects", "info", "alternates"), "# borrowed\n#{absolute}\n../../../chained/objects\n")
+    File.write(File.join(absolute, "info", "alternates"), "#{chained}\n")
+    status = run_script
+
+    assert_predicate status, :success?, @output
+    assert_equal ["#{absolute}:#{absolute}:ro", "#{chained}:#{chained}:ro", "#{chained}:#{chained}:ro"].sort, values_of("-v").grep(/:ro\z/).sort
+  end
+
+  def test_a_repository_that_borrows_nothing_mounts_no_object_folder
+    docker
+    run_script
+
+    assert_empty values_of("-v").grep(/:ro\z/)
   end
 end

@@ -185,6 +185,48 @@ class MissesTest < Minitest::Test
     assert_equal [1, 1], Misses.shares(2, processes: 1)
   end
 
+  # The longest file goes first, so that the files a lane takes while a
+  # long one runs are short; and each lane goes on until no path is left.
+  def test_lanes_take_the_longest_file_first_and_go_on_until_none_is_left
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      lines = { "lib/a.rb" => 1, "lib/b.rb" => 3, "lib/c.rb" => 2, "lib/d.rb" => 3 }
+      lines.each { |path, count| File.write(File.join(dir, path), "x\n" * count) }
+      lanes = -> (at_once) { Misses::Lanes.new(root: dir, files: lines.keys, git: File.join(dir, ".git"), at_once:) }
+
+      assert_equal %w[lib/b.rb lib/d.rb lib/c.rb lib/a.rb], lanes.call(1).run(lines.keys) { |path, **| path }
+      assert_equal lines.keys, lanes.call(2).run(lines.keys) { |path, **| path }.sort
+    end
+  end
+
+  # A copy is a work tree of its own over the checkout's repository, so
+  # that tests which read the repository find it, and a copy left by a
+  # run that was killed is emptied before the next one.
+  def test_a_copy_holds_the_files_it_is_given_and_a_git_file_for_the_repository
+    Dir.mktmpdir do |dir|
+      git(dir, "init", "-q")
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib", "a.rb"), "x\n")
+      into = File.join(dir, "tmp", "copy")
+      FileUtils.mkdir_p(into)
+      File.write(File.join(into, "left"), "")
+
+      seen = Misses::Copy.within(dir, %w[lib/a.rb lib/gone.rb], git: File.join(dir, ".git"), into:) do |copy|
+        [Dir.children(copy).sort, git(copy, "rev-parse", "--show-toplevel").strip, File.realpath(copy)]
+      end
+
+      assert_equal [%w[.git lib], seen[2]], seen.first(2)
+      refute_path_exists into
+    end
+  end
+
+  # A change that a file repeats is as many changes, each held against one.
+  def test_items_are_counted_as_often_as_they_occur_when_one_list_is_held_against_another
+    assert_equal %w[x], Misses.within(%w[x x y], %w[x])
+    assert_equal %w[x y], Misses.without(%w[x x y], %w[x])
+    assert_equal [A], entry(A, A, B).among([A.drop(1)])
+  end
+
   # The guess: 45 seconds to set up, and a second and a half for each line.
   def test_a_file_fits_the_budget_by_its_lines
     Dir.mktmpdir do |dir|
@@ -502,10 +544,9 @@ class MissesTest < Minitest::Test
     end
   end
 
-  # An entry can hold a static miss that its static list lacks, as the
-  # entries of app.rb and three other files did when cb92c8d7 wrote them
-  # without their static misses. pym's JSON log tells which changes it
-  # left out, so the miss stays, and the entry lists it as static.
+  # An entry can hold a static miss that its static list lacks. pym's JSON
+  # log tells which changes it left out, so the miss stays, and the entry
+  # lists it as static.
   def test_a_check_without_static_changes_keeps_a_miss_pym_left_out_that_the_entry_doesnt_list_as_static
     Dir.mktmpdir do |dir|
       repository_with_a_static_miss(dir, entry(A, B))
@@ -671,6 +712,64 @@ class MissesTest < Minitest::Test
       assert_empty judgment.failures
       assert_equal entry(A, unsure: [B.drop(1)]), judgment.kept.fetch("lib/a.rb")
       assert_equal 1, pym.calls.count { |words| words.include?("--timeout-factor") }
+    end
+  end
+
+  # A run with longer limits settles the changes that were in doubt, and
+  # leaves the other changes that its first run ended unsure as they were.
+  def test_an_entry_settled_keeps_the_unsure_changes_that_were_not_in_doubt
+    in_doubt = B.drop(1)
+    kept = C.drop(1)
+
+    settled = entry(A, unsure: [in_doubt, kept]).with_settled([in_doubt], entry(B, unsure: []))
+
+    assert_equal entry(B, A, unsure: [kept]), settled
+  end
+
+  def test_an_entry_settled_takes_from_the_longer_run_only_the_unsure_changes_that_were_in_doubt
+    in_doubt = B.drop(1)
+
+    settled = entry(A, unsure: [in_doubt]).with_settled([in_doubt], entry(unsure: [in_doubt, C.drop(1)]))
+
+    assert_equal entry(A, unsure: [in_doubt]), settled
+  end
+
+  # The run that settles a file's changes lists a miss the first run
+  # listed too, and the failure gives each miss once.
+  def test_a_miss_that_a_run_and_the_run_settling_it_both_list_is_one_line_of_the_failure
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry)
+      pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), LOG_A + LOG_B, MissesTest.json_b("Survived"))
+
+      judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
+
+      headline = "lib/a.rb has 2 misses, where #{Misses::PATH} allows 0, since a file it lacks is tested whole. Those it lacks:"
+      assert_equal [headline, "  lib/a.rb:2:3: [NoControls] BlockStatement: x => nil", "  lib/a.rb:1:3: [FalselyAccepted] EqualityOperator: a >= b => a > b"], judgment.regressions
+    end
+  end
+
+  # The run that settles a file's changes ends at the check's deadline
+  # too, and the file is one the check had no time for.
+  def test_a_run_with_longer_limits_that_passes_the_budgets_deadline_is_stopped_and_its_file_skipped
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A))
+      late = false
+      first = "require 'fileutils'; FileUtils.mkdir_p('reports/mutation'); File.write('reports/mutation/mutation.json', #{MissesTest.json_b('Timeout').inspect}); print #{LOG_A.inspect}"
+      pym = Object.new
+      pym.define_singleton_method(:environment) { {} }
+      pym.define_singleton_method(:command) do |*arguments|
+        longer = arguments.include?("--timeout-factor")
+        late ||= longer
+        [RbConfig.ruby, "-e", longer ? "sleep 60" : first]
+      end
+      budget = Misses::Budget.new(seconds: 100, clock: -> { late ? 1000 : 0 })
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      judgment, skipped = check_of(dir, pym).judge_each(%w[lib/a.rb], budget:)
+
+      assert_equal %w[lib/a.rb], skipped
+      assert_empty judgment.kept
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
     end
   end
 

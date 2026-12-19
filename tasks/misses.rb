@@ -49,7 +49,7 @@ module Misses
     def with_static_of(base)
       unlisted = base.static.tally
       misses.each { |miss| unlisted[miss] -= 1 if unlisted.fetch(miss, 0).positive? }
-      with(misses: misses + unlisted.flat_map { |miss, count| [miss] * count }, static: base.static)
+      with(misses: (misses + unlisted.flat_map { |miss, count| [miss] * count }).sort, static: base.static)
     end
   end
 

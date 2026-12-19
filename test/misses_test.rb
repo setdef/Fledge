@@ -444,10 +444,10 @@ class MissesTest < Minitest::Test
       judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
 
       assert_empty judgment.failures
-      assert_equal entry(A, B, static: [B]), judgment.kept.fetch("lib/a.rb")
+      assert_equal entry(B, A, static: [B]), judgment.kept.fetch("lib/a.rb")
       assert_equal 1, pym.full_calls.size
       assert_includes pym.full_calls.first, "--ignore-static"
-      assert_includes pym.full_calls.first, "--max-test-runner-reuse"
+      assert_equal [Misses::Check::REUSE.to_s], pym.full_calls.first.each_cons(2).filter_map { |flag, value| value if flag == "--max-test-runner-reuse" }
     end
   end
 
@@ -495,8 +495,24 @@ class MissesTest < Minitest::Test
       judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
 
       refute_includes pym.calls.flatten, "--ignore-static"
+      refute_includes pym.calls.flatten, "--max-test-runner-reuse"
       refute_empty judgment.failures
       assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
+    end
+  end
+
+  # A result that has fewer misses than the record, or as many other ones,
+  # may be reuse's doing as well as a test's, so it is measured again too.
+  def test_a_check_without_static_changes_verifies_again_when_it_finds_fewer_misses_than_the_record
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+      pym = FakePym.new("", "", "{}")
+
+      judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal 2, pym.full_calls.size
+      refute_includes pym.full_calls.last, "--max-test-runner-reuse"
+      assert_equal entry(B, static: [B]), judgment.kept.fetch("lib/a.rb")
     end
   end
 

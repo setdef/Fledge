@@ -111,7 +111,7 @@ The runner doesn't change what a runtime holds: one commit's default x86_64 glib
 
 A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's children as above, still stops at apk's trigger.
 
-The checks of apps built on a musl runtime run in the same image, through `.github/scripts/run-alpine-checks.sh`: it mounts the checkout, the downloads, and the runtimes, and starts `alpine-checks.sh` with the first of `docker` and rootless `podman` the computer has, with `FLEDGE_OWNER` for Docker only, as `linux-runtime.sh` does. ci.yml's step calls it, so that the container's command is written once. `linux-runtime.sh` keeps a copy of the choice of program, since a change to that script builds every Linux runtime again (`StepInputs::RUNTIME`).
+The checks of apps built on a musl runtime run in the same image, through `.github/scripts/run-alpine-checks.sh`: it mounts the checkout, the downloads, and the runtimes, and starts `alpine-checks.sh` with `docker`, or else rootless `podman`, with `FLEDGE_OWNER` for Docker only, as `linux-runtime.sh` does. ci.yml's step and `rake runtime:prove` call it, so that the container's command is written once. A computer whose C library is glibc's can't run a musl runtime's apps, so the proof of a musl platform builds both of its runtimes and runs every test and the parity check in Alpine, as CI does, and leaves out the built-app tests and the parity check that run apps on this computer. `linux-runtime.sh` keeps a copy of the choice of program, since a change to that script builds every Linux runtime again (`StepInputs::RUNTIME`).
 
 ## The tasks
 
@@ -119,7 +119,7 @@ The checks of apps built on a musl runtime run in the same image, through `.gith
 | - | - |
 | `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
 | `rake runtime[PLATFORM,optin]` | builds PLATFORM's opt-in runtime into `tmp/runtime` |
-| `rake runtime:prove[PLATFORM]` | builds the default and opt-in runtimes and runs CI's checks of apps built from them, before the push of a runtime change |
+| `rake runtime:prove[PLATFORM]` | builds the default and opt-in runtimes and runs CI's checks of apps built from them, before the push of a runtime change; for a musl platform, the checks run in Alpine |
 
 ## Traps
 

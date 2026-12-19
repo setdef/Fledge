@@ -245,6 +245,66 @@ class RuntimeProofTest < Minitest::Test
     refute_includes proof.steps, "rake parity on the opt-in runtime"
   end
 
+  # A proof that records each step's label, environment, and command.
+  class Commanding < Recording
+    def commands = @commands ||= []
+
+    private def step(label, env, *command, **)
+      super
+      commands << [label, env, command]
+    end
+  end
+
+  # A musl proof as on a Mac, whatever computer the test runs on.
+  def musl_proof(changed: nil, differing: false, runtimes: nil)
+    Commanding.new(platform: "x86_64-linux-musl", runtimes:, work: Dir.mktmpdir, out: StringIO.new, changed:, host: MAC).tap do |proof|
+      proof.differing = differing
+      proof.call
+    end
+  end
+
+  # The label, environment, and command of the step that runs the checks
+  # in Alpine.
+  def alpine_step(proof) = proof.commands.find { |label, *| label == "the tests and the parity check in Alpine" }
+
+  # A musl runtime's apps load musl's C library, which the computer the
+  # proof runs on lacks, so the steps that take Platform.local's runtime
+  # (the built-app tests and the parity check) give way to the checks in
+  # Alpine, which CI runs on the same runtimes.
+  def test_a_musl_proof_runs_the_checks_in_alpine_in_place_of_those_that_take_this_computers_runtime
+    proof = musl_proof
+
+    assert_equal [
+      "the x86_64-linux-musl runtime",
+      "the x86_64-linux-musl opt-in runtime",
+      "the tests and the parity check in Alpine",
+      "the licensing page's test",
+    ], proof.steps
+  end
+
+  def test_a_musl_proof_starts_the_container_ci_starts_on_the_runtimes_it_built
+    _, env, command = alpine_step(musl_proof(changed: %w[CHANGELOG.md]))
+
+    assert_equal %w[bash .github/scripts/run-alpine-checks.sh x86_64-linux-musl], command.first(3)
+    assert_equal File.join(ROOT, "tmp", "runtime"), command.last
+    assert_equal "true", env.fetch("TESTS")
+  end
+
+  # The container runs the parity check on the opt-in runtime when ci.yml's
+  # OPT_IN says its files differ.
+  def test_a_musl_proof_has_the_container_check_the_opt_in_runtime_only_when_its_files_differ
+    assert_equal "false", alpine_step(musl_proof(differing: false)).fetch(1).fetch("OPT_IN")
+    assert_equal "true", alpine_step(musl_proof(differing: true)).fetch(1).fetch("OPT_IN")
+  end
+
+  def test_a_musl_proof_given_a_folder_of_runtimes_mounts_that_folder
+    folder = runtimes_holding("x86_64-linux-musl")
+    proof = musl_proof(runtimes: folder)
+
+    assert_equal folder, alpine_step(proof).last.last
+    assert_equal ["the tests and the parity check in Alpine", "the licensing page's test"], proof.steps
+  end
+
   # A proof that records its steps and reads the runtimes it is given.
   class Stepping < RuntimeProof
     def steps = @steps ||= []

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
 # Runs .github/scripts/alpine-checks.sh in the pinned Alpine image
-# (runtime/sources.yml's images.alpine-ruby), as ci.yml's step runs it,
-# so that the container's command is written once:
+# (runtime/sources.yml's images.alpine-ruby), as ci.yml's step and
+# rake runtime:prove run it, so that the container's command is written
+# once:
 #
 #   run-alpine-checks.sh PLATFORM RUNTIMES
 #

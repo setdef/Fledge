@@ -21,7 +21,11 @@ require_relative "runtime_comparison"
 # touches (CHECKS): the parity check (tasks/parity.rb), again on the
 # opt-in runtime when its files differ from the default runtime's, as CI
 # runs it, and the licensing page's integration test with LLVM's readers,
-# as the gate runs it. For +android+, on an x86-64 Linux
+# as the gate runs it. A musl Linux platform's apps need musl's C library,
+# which a glibc computer lacks, so its proof builds both runtimes and runs
+# every test and the parity check in the pinned Alpine image
+# (.github/scripts/run-alpine-checks.sh), as CI's Linux legs do, in place
+# of the built-app tests and the parity check above. For +android+, on an x86-64 Linux
 # computer with KVM, under MISE_ENV=android: the glibc Linux runtime that
 # fledge android project needs beside it, the Android runtime and its
 # opt-in runtime, and the mobile parity check and ruby/spec in an
@@ -188,12 +192,27 @@ class RuntimeProof
 
   private def desktop
     runtimes = @runtimes ? found(@runtimes) : build_both
-    env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
     reached = checks
+    platform.musl? ? alpine(runtimes) : local(runtimes, reached)
+    licensing_page if reached.include?(:licensing_page)
+  end
+
+  # The built-app tests and the parity check, which run apps built on the
+  # runtime on this computer.
+  private def local(runtimes, reached)
+    env = { "FLEDGE_RUNTIME_DIR" => runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
     step("the built-app tests", env.merge("FLEDGE_REQUIRE_RUNTIME" => "1", "TEST" => "test/integration/built_app_test.rb"),
       "bundle", "exec", "rake", "test:integration", bundled: true)
     parity(env, runtimes) if reached.include?(:parity)
-    licensing_page if reached.include?(:licensing_page)
+  end
+
+  # A musl runtime's apps load musl's C library, which this computer
+  # lacks, so the tests and the parity check, on the opt-in runtime too
+  # when its files differ, run in the Alpine image, as ci.yml's step runs
+  # them.
+  private def alpine(runtimes)
+    env = { "TESTS" => "true", "OPT_IN" => opt_in_differs?(runtimes).to_s }
+    step("the tests and the parity check in Alpine", env, "bash", ".github/scripts/run-alpine-checks.sh", platform.name, runtimes)
   end
 
   # The parity check of apps built on the default runtime, then on the

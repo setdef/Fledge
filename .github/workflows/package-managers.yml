@@ -88,8 +88,9 @@ jobs:
           version: 2026.10.11
           install: false
 
-      # On Windows, RubyInstaller's head build, the Ruby mise.toml gives
-      # Windows, with the MSYS2 that compiles gems for it.
+      # On Windows, RubyInstaller's head build, the Ruby README.md tells a
+      # Windows developer to use, with the MSYS2 that compiles gems for it,
+      # until Fledge is installed only as its app (issue 217).
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         if: runner.os == 'Windows'
         with:

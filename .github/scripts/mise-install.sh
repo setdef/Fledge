@@ -11,10 +11,10 @@
 # reads the dots as the path to the key.
 #
 # ruby names the Ruby that mise.toml gives this system, whichever tool
-# holds it: http:outfit-ruby on Linux and macOS, http:rubyinstaller-head
-# on Windows, or mise's own ruby in the mise.toml of a tag from before
-# those, which installed.yml and package-managers.yml check out. A
-# workflow names it the same way for every commit, tag, and system.
+# holds it: http:outfit-ruby, or in the mise.toml of an older tag, which
+# installed.yml and package-managers.yml check out, http:rubyinstaller-head
+# on Windows and mise's core ruby elsewhere. A workflow names it the same
+# way for every commit, tag, and system.
 set -euo pipefail
 
 # Prints the depends of TOOL's entry in mise.toml, one a line, and

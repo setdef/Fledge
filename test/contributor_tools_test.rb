@@ -6,8 +6,7 @@ require "tmpdir"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
-# Each is pinned by SHA-256 but RubyInstaller's head build, Windows' Ruby,
-# which RubyInstaller publishes at one URL every day.
+# Each is pinned by SHA-256.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -28,6 +27,8 @@ class ContributorToolsTest < Minitest::Test
 "linux-x64" => "x86_64-linux",
 "linux-arm64" => "aarch64-linux",
 "macos-arm64" => "arm64-darwin",
+"windows-x64" => "x64-mingw-ucrt",
+"windows-arm64" => "aarch64-mingw-ucrt",
 }.freeze
 
   def mise_toml = File.read(File.join(ROOT, "mise.toml"))
@@ -37,18 +38,33 @@ class ContributorToolsTest < Minitest::Test
   # each URL and SHA-256 of sources.yml's with the new one, so the two
   # name the same files, and the move fails on a version mise.toml
   # doesn't give.
-  def test_mise_installs_the_runtimes_ruby_on_macos_and_linux
+  def test_mise_installs_the_runtimes_ruby
     table = mise_toml[/^\[tools\."http:outfit-ruby"\]\n(?:[^\[\n].*\n)+/]
     outfit = sources.fetch("outfit")
 
     refute_nil table
     assert_includes table, %(version = "#{outfit.fetch('version')}"\n)
-    assert_includes table, %(os = ["linux", "macos/arm64"]\n)
+    assert_includes table, %(os = ["linux", "macos/arm64", "windows"]\n)
     OUTFIT_PLATFORMS.each do |mise, platform|
       ruby = outfit.dig("platforms", platform, "default")
 
       assert_includes table, %(platforms.#{mise} = { url = "#{ruby.fetch('url')}", checksum = "sha256:#{ruby.fetch('sha256')}" }), mise
     end
+  end
+
+  # Outfit's Windows ruby, unlike RubyInstaller's, puts none of MSYS2's
+  # own programs on PATH when it compiles a gem, so a second entry for
+  # MSYS2's archive puts its usr/bin there, after the compiler's folder.
+  # Both entries name the same files, so that a move of one moves both.
+  def test_mise_puts_msys2s_own_programs_after_its_compiler_on_windows
+    entries = %w[http:msys2 http:msys2-usr].map { |tool| mise_toml[/^\[tools\."#{tool}"\]\n(?:[^\[\n].*\n)+/] }
+
+    refute_includes entries, nil
+    assert_operator mise_toml.index(entries.fetch(0)), :<, mise_toml.index(entries.fetch(1))
+    files = entries.map { |entry| entry.scan(/(platforms\.\S+) = \{ url = "([^"]+)", checksum = "(sha256:\h{64})"/) }
+    assert_equal files.fetch(0), files.fetch(1)
+    assert_includes entries.fetch(1), %(os = ["windows"]\n)
+    assert_equal %w[usr/bin usr/bin], entries.fetch(1).scan(/bin_path = "([^"]+)"/).flatten
   end
 
   # Every Ruby is a table of its own, which mise's own ruby, and its
@@ -103,22 +119,9 @@ class ContributorToolsTest < Minitest::Test
     assert_includes mise_toml, %(FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"].path }}/pym{% endif %}', tools = true })
   end
 
-  # No runtime's Ruby comes from RubyInstaller: on Windows mise installs
-  # RubyInstaller's head build from RubyInstaller's own URL, which serves
-  # each day's build in place of the last, so nothing of Fledge's pins it.
-  def test_mise_installs_on_windows_rubyinstallers_own_head_build
-    base = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head"
-
-    assert_includes mise_toml, %([tools."http:rubyinstaller-head"]\nversion = "head"\nos = ["windows"]\n)
-    assert_includes mise_toml, %(platforms.windows-x64 = { url = "#{base}/rubyinstaller-head-x64.7z" }\n)
-    assert_includes mise_toml, %(platforms.windows-arm64 = { url = "#{base}/rubyinstaller-head-arm.7z" }\n)
-    assert_nil sources["rubyinstaller-head"]
-  end
-
-  # Every file mise.toml names by URL is pinned by SHA-256, but
-  # RubyInstaller's head build, whose URL serves a new file each day.
+  # Every file mise.toml names by URL is pinned by SHA-256.
   def test_every_download_mise_toml_names_is_pinned_by_sha256
-    downloads = mise_toml.lines.grep(/\burl = "/).grep_v(%r{/rubyinstaller-head/})
+    downloads = mise_toml.lines.grep(/\burl = "/)
 
     refute_empty downloads
     downloads.each { |line| assert_match(/checksum = "sha256:\h{64}"/, line) }

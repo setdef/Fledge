@@ -66,17 +66,18 @@ rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,
 # and SHA-256s here with sources.yml's (runtime/upstreams.yml, outfit), so
 # this Ruby moves to a new release of Ruby in the commit that moves the
 # runtimes. Outfit builds no ruby for an Intel Mac, so os leaves one out,
-# as for Alibi. On Windows, Fledge runs on RubyInstaller's Ruby
-# (http:rubyinstaller-head below), as the developers who build Windows
-# apps do.
+# as for Alibi. On Windows, the MSYS2 below compiles its gems' C, as
+# RubyInstaller's devkit does for RubyInstaller's Ruby.
 [tools."http:outfit-ruby"]
 version = "0.3.2"
-os = ["linux", "macos/arm64"]
+os = ["linux", "macos/arm64", "windows"]
 strip_components = 1
 bin_path = "bin"
 platforms.linux-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux.tar.gz", checksum = "sha256:fe6e2b6f95905843f435b586924aaef0e4df7d7ecebcc81e79b836a80db6f1fc" }
 platforms.linux-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux.tar.gz", checksum = "sha256:741bd7a42595c349b6fda5b260e96b691fa3e87f8bf97b5d0f60c718e72ee77b" }
 platforms.macos-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.macos.tar.gz", checksum = "sha256:af81ad98836a497f0749a89c1570b691b8210e89588d54ae7836aaf72ee61796" }
+platforms.windows-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_windows.tar.gz", checksum = "sha256:0ba006055554b24a22bdee157f5c28776136cedf024dfbaaee4f39684efb7112" }
+platforms.windows-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_windows.tar.gz", checksum = "sha256:6a66156257a6ee8ee8fab07f21395249d01b639d44efb31793814d8b00a66ad4" }
 
 # Alibi fails the gate on a banned way of switching a check off, such as a
 # steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).
@@ -147,35 +148,34 @@ platforms.linux-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/
 platforms.windows-x64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "x64" }
 platforms.windows-arm64 = { url = "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", checksum = "sha256:f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", bin_path = "arm64" }
 
-# On Windows, RubyInstaller's head build, its own rolling build of Ruby's
-# master, which Fledge runs on there; no runtime takes it. mise's http backend unpacks
-# the 7-Zip archive and puts its bin/ on PATH. The URL serves each day's
-# build in place of the last, so no SHA-256 can name it, and mise checks
-# neither the archive's PGP signature nor an attestation; mise installs
-# it once, as version "head", and keeps that copy until it is uninstalled
-# (mise uninstall http:rubyinstaller-head). The table goes once
-# RubyInstaller publishes Ruby 4.1.0, and mise's own ruby then installs it
-# on Windows too.
-[tools."http:rubyinstaller-head"]
-version = "head"
-os = ["windows"]
-platforms.windows-x64 = { url = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head/rubyinstaller-head-x64.7z" }
-platforms.windows-arm64 = { url = "https://github.com/oneclick/rubyinstaller2/releases/download/rubyinstaller-head/rubyinstaller-head-arm.7z" }
-
 # MSYS2 with its UCRT64 compiler (CLANGARM64 on ARM64), which compiles a
-# gem's C for RubyInstaller's Ruby: the build ruby/setup-msys2-gcc made
-# on 2026-11-12, the one ruby/setup-ruby installs for RubyInstaller's
+# gem's C for the Ruby above on Windows: the build ruby/setup-msys2-gcc
+# made on 2026-11-12, the one ruby/setup-ruby installs for RubyInstaller's
 # head build, pinned to that day's release and the SHA-256 GitHub
 # records for it, where setup-ruby takes whichever release is newest.
-# MSYS2_PATH points RubyInstaller at it before any other MSYS2
-# (RubyInstaller::Runtime::Msys2Installation), and its compiler's folder
-# is on PATH, as setup-ruby puts it there. The packages it holds are
-# listed in the release's msys2-ucrt64.packages.txt.
+# MSYS2_PATH points fledge build at it before any other MSYS2, as it
+# points RubyInstaller (RubyInstaller::Runtime::Msys2Installation), and
+# its compiler's folder is on PATH, as setup-ruby puts it there. The
+# packages it holds are listed in the release's msys2-ucrt64.packages.txt.
 [tools."http:msys2"]
 version = "20261112.002116"
 os = ["windows"]
 platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-ucrt64.7z", checksum = "sha256:2b1b2508f754bfed6e343b7a1f8211646c8df3bb7fb9cb5a42592929f11f1499", bin_path = "ucrt64/bin" }
 platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "clangarm64/bin" }
+
+# MSYS2's own programs, from the same archive: the make that RubyGems
+# runs to compile a gem's C, and the sh and coreutils its Makefile runs.
+# RubyInstaller's Ruby puts them on PATH itself whenever it compiles a
+# gem; the Ruby above doesn't. As a second entry, on Windows alone, mise
+# unpacks the archive again and puts its usr/bin on PATH after the
+# compiler's folder, in the order ridk enable gives them, as
+# outfit-rb/build-tools's mise.toml does. CI's Windows jobs install only
+# the msys2 entry, and .github/scripts/windows-ruby-env.sh adds usr/bin.
+[tools."http:msys2-usr"]
+version = "20261112.002116"
+os = ["windows"]
+platforms.windows-x64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-ucrt64.7z", checksum = "sha256:2b1b2508f754bfed6e343b7a1f8211646c8df3bb7fb9cb5a42592929f11f1499", bin_path = "usr/bin" }
+platforms.windows-arm64 = { url = "https://github.com/ruby/setup-msys2-gcc/releases/download/v20261112.002116/msys2-clangarm64.7z", checksum = "sha256:8c95e197ce13c53c48a0a3b13c0e73bdd7e7989579e2231b400dd19b559d74e7", bin_path = "usr/bin" }
 
 # On Windows, Microsoft's MakeAppx, which fledge build runs to make an
 # MSIX package (Fledge::Msix), and signtool, from Microsoft's own
@@ -370,10 +370,10 @@ FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | 
 # RubyInstaller user's has: RI_DEVKIT here, the variables that depend on
 # the architecture in .config/mise/windows-ARCH.env (no file exists for
 # another system, and mise reads none). PATH gets the compiler's folder
-# from the msys2 tool above; MSYS2's own usr/bin, which ridk puts on PATH
-# too, RubyInstaller adds itself whenever it installs a gem, as Fledge's
-# builds do (Fledge::NativeBuild). Elsewhere mise sets the two
-# variables below empty, and only RubyInstaller reads them. A leg that
+# from the msys2 tool above and MSYS2's own usr/bin from msys2-usr, which
+# Fledge's builds add themselves (Fledge::NativeBuild). Elsewhere mise
+# sets the two variables below empty, and only fledge build and
+# RubyInstaller read them. A leg that
 # installs only some of this file's tools (install_args in ci.yml's
 # matrix) has no path for the others, and mise cannot render a path
 # it lacks, so each variable is empty there too.

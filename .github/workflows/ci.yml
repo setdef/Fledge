@@ -248,20 +248,20 @@ jobs:
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
               test/fixtures/macos_iconv
           # x64 Windows, which builds its own runtimes on Outfit's rubies,
-          # on the RubyInstaller Ruby mise.toml installs for Fledge itself.
+          # and runs Fledge on the Ruby mise.toml pins, Outfit's too.
           - leg: windows-x64
             name: x64 Windows
             os: windows-latest
             system: Windows
             platform: x64-mingw-ucrt
-            mise: http:rubyinstaller-head http:msys2 usage http:cmake http:ninja http:ccache
+            mise: ruby http:msys2 usage http:cmake http:ninja http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
               test/fixtures/windowed_app test/fixtures/programs
               test/fixtures/bundled_with/exe/bundled_with test/fixtures/rust_lengths test/fixtures/cpp_extension
           # Windows 11 on ARM64, which builds its own runtimes as x64 Windows
-          # does, on RubyInstaller's ARM64 Ruby. It lists no my_cool_app
+          # does, on Outfit's ARM64 Windows ruby. It lists no my_cool_app
           # among its apps, which its tests and parity check build
           # themselves; no rust_lengths, for want of Rust's
           # aarch64-pc-windows-gnullvm target; and no macos_iconv, which is
@@ -271,7 +271,7 @@ jobs:
             os: windows-11-arm
             system: Windows
             platform: aarch64-mingw-ucrt
-            mise: http:rubyinstaller-head http:msys2 usage http:cmake http:ninja http:ccache
+            mise: ruby http:msys2 usage http:cmake http:ninja http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https
@@ -301,18 +301,17 @@ jobs:
           [ -n "$PLAN" ] || { echo "::error::the plan has no answers for the leg $LEG"; exit 1; }
           printf '%s\n' "$PLAN" | tee -a "$GITHUB_OUTPUT"
 
-      # mise.toml's pins, as on a contributor's computer: on Linux and
-      # macOS, Outfit's ruby, the Ruby of the runtimes; on Windows,
-      # RubyInstaller's head build, which Fledge runs on there, with the
-      # MSYS2 that compiles gems for it, which fledge build finds as
-      # RubyInstaller does (MSYS2_PATH, which mise sets, first). The leg
+      # mise.toml's pins, as on a contributor's computer: Outfit's ruby,
+      # the Ruby of the runtimes, and on Windows the MSYS2 that compiles
+      # gems for it, which fledge build finds as RubyInstaller does
+      # (MSYS2_PATH, which mise sets, first). The leg
       # names its tools, and .github/scripts/mise-install.sh adds what each
       # depends on. An idle leg, which runs on Linux whatever its system,
       # needs only Ruby, to hand on its runtimes. mise-action runs twice,
       # since it exports the tools' environment only after an install of
       # its own: once for mise, and once, after the install, for the
       # environment. On Windows PATH then holds the tools' own folders,
-      # not mise's shims, so that ruby.exe is RubyInstaller's.
+      # not mise's shims, so that ruby.exe is the pinned Ruby's.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         name: Install mise (${{ matrix.platform }})
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
@@ -381,9 +380,9 @@ jobs:
       # builds them, against its libraries, so the key names the image and
       # its version (ImageOS and ImageVersion), and is fast.yml's, so each
       # restores what the other saved. On Windows the MSYS2 mise.toml pins
-      # builds them, for the RubyInstaller build it installs, so the key names
-      # mise.toml and that Ruby's version and revision, and no image (issue
-      # 307, requirement 19).
+      # builds them, for the Ruby it installs, so the key names mise.toml
+      # and that Ruby's version and revision, and no image (issue 307,
+      # requirement 19).
       - name: Place Bundler outside the checkout (${{ matrix.platform }})
         if: steps.plan.outputs.works == 'true'
         id: paths

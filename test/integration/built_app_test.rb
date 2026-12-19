@@ -1355,6 +1355,10 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # RUBY_VERSION in the runtime's Ruby: its version's numbers, which a
+  # preview's shares with its release.
+  def runtime_ruby_constant = runtime_ruby_version[/\A\d+\.\d+\.\d+/]
+
   def runtime_ruby_version
     Fledge::RuntimeContents.read(File.join(@runtimes, Fledge::Runtimes.file_name(@platform))).ruby_version
   end
@@ -1562,7 +1566,7 @@ class BuiltAppTest < Minitest::Test
       _, err, status = run_app({ "HOME" => dir }, program, report, "4")
 
       assert_equal ["", 4], [err, status.exitstatus]
-      facts = { "ruby" => "4.1.0", "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
+      facts = { "ruby" => runtime_ruby_constant, "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
       facts.merge!("console" => false, "app_user_model_id" => "com.setdef.fledge.HelloWindow") if @platform.windows?
       facts["yjit"] = true unless @platform.windows?
       assert_equal facts, JSON.parse(File.read(report))
@@ -1862,7 +1866,7 @@ class BuiltAppTest < Minitest::Test
 
   # What the windowed app's report says of the program that wrote it.
   def windowed_report_facts
-    { "ruby" => "4.1.0", "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
+    { "ruby" => runtime_ruby_constant, "platform" => expected_platform, "program" => "main.rb", "folder" => "app", "arguments" => 2 }
   end
 
   def check_disk_image(dir, installer)

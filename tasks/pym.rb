@@ -93,13 +93,23 @@ module Pym
   # takes a process that loads every test, 30 to 65 seconds, except those
   # whose code a test also runs (docs/contributors/design/project-tools.md,
   # "What rake misses leaves out"). With +processes+, pym runs that many
-  # processes of tests at once, in place of Pym.processes.
+  # processes of tests at once, in place of Pym.processes. With
+  # +longer_limits+, pym gives each change LONGER_LIMITS before it ends
+  # the change's tests with Timeout.
   class Verification
+    # Five times what a change's tests took in the green rabbit test, and
+    # 30 seconds, where pym gives 1.5 times and 5 seconds by default (pym's
+    # reference, "timeout-ms", at v0.2.7). On an x86_64 Linux computer on
+    # 2026-12-19, changes of runtime_contents.rb whose tests took 5.2 to
+    # 5.7 seconds in most runs ran past the default's 8.5 in a run where the
+    # computer's load rose from 11 to 21; these give them 41.
+    LONGER_LIMITS = %w[--timeout-factor 5 --timeout-ms 30000].freeze
+
     # What pym's exit statuses mean for a run that has written its log:
     # 0 and 1 both finished it, since no andon rate is set.
     FINISHED = [0, 1].freeze
 
-    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false, processes: nil)
+    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false, processes: nil, longer_limits: false)
       @tool = tool
       @root = root
       @files = files
@@ -108,6 +118,7 @@ module Pym
       @tests = tests
       @ignore_static = ignore_static
       @processes = processes
+      @longer_limits = longer_limits
     end
 
     # The words after pym that ask for this verification.
@@ -121,6 +132,7 @@ module Pym
         *@tests.flat_map { |pattern| ["--minitest.test-files", pattern] },
         *(@ignore_static ? ["--ignore-static"] : []),
         *(@processes ? ["--concurrency", @processes.to_s] : []),
+        *(@longer_limits ? LONGER_LIMITS : []),
         "--scope",
         *@files,
       ]

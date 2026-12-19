@@ -167,6 +167,16 @@ class PymTest < Minitest::Test
     refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--concurrency"
   end
 
+  # A verification can give each change more time before pym ends it
+  # with Timeout.
+  def test_a_verification_can_give_changes_longer_time_limits
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", longer_limits: true).arguments
+
+    assert_equal %w[--timeout-factor 5 --timeout-ms 30000], arguments[arguments.index("--timeout-factor"), 4]
+    assert_operator arguments.index("--timeout-factor"), :<, arguments.index("--scope")
+    refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--timeout-factor"
+  end
+
   # pym's reference, "concurrency", at v0.2.7: every processor of a
   # computer with 4 or fewer, and all but one of a computer with more.
   def test_one_verification_runs_the_processes_pym_runs_by_default

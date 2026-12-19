@@ -49,9 +49,22 @@ module Misses
     # misses, and the entry lists them so. A static change whose code a
     # test also runs isn't left out: the run measures it as any other.
     def with_left_out(base, changes)
-      room = changes.tally
-      kept = base.misses.select { |miss| (room[miss.drop(1)] = room.fetch(miss.drop(1), 0) - 1) >= 0 }
+      kept = base.among(changes)
       with(misses: (misses + kept).sort, static: (static + kept).sort)
+    end
+
+    # This entry, with each of +doubted+ (misses whose changes its run
+    # gave a status that tells nothing sure) that +again+, the entry of a
+    # run with longer time limits, finds missed, as +again+ has it.
+    def with_confirmed(doubted, again)
+      with(misses: (misses + again.among(doubted.map { |miss| miss.drop(1) })).sort)
+    end
+
+    # This entry's misses whose changes are among +changes+ (each as
+    # Pym::Report#changes shows it), each as often as both have it.
+    def among(changes)
+      room = changes.tally
+      misses.select { |miss| (room[miss.drop(1)] = room.fetch(miss.drop(1), 0) - 1) >= 0 }
     end
   end
 
@@ -600,23 +613,37 @@ module Misses
       Lanes.new(root: @root, files: checkout_files, git: git("rev-parse", "--absolute-git-dir").strip, at_once:)
     end
 
-    # The entries and misses of the run of +file+ that stands.
+    # The statuses pym gives a change whose run doesn't tell what its tests
+    # do with it: Timeout, past its time limit, which a busy computer can
+    # cause as surely as a change that never ends, and RuntimeError, whose
+    # process ended before its tests did.
+    UNSURE = %w[Timeout RuntimeError].freeze
+
+    # The entries and misses of the run of +file+ that stands, with each
+    # miss of the base whose change that run gave an UNSURE status put back
+    # when a run with longer time limits finds it missed.
     private def settle(file, limits, **where)
       tests = controls.of(file)
       run = measure([file], tests, limits, **where)
       unless tests == Pym::TEST_FILES || run.entries.fetch(file).misses.size <= base[file].misses.size
-        run = measure([file], Pym::TEST_FILES, limits, **where)
+        tests = Pym::TEST_FILES
+        run = measure([file], tests, limits, **where)
       end
-      [run.entries, run.misses]
+      doubted = base[file].among(run.report.changes(file, *UNSURE))
+      return [run.entries, run.misses] if doubted.empty?
+
+      again = measure([file], tests, limits, longer_limits: true, **where).entries.fetch(file)
+      [run.entries.merge(file => run.entries.fetch(file).with_confirmed(doubted, again)), run.misses]
     end
 
     # Verifies +files+ in full with pym started in the folder +root+, which
     # holds the code and the tests, and its log in tmp/misses/NAME.txt, in
-    # +processes+ processes, or as many as pym runs by default.
-    private def measure(files, tests, limits = {}, root: @root, name: "full", processes: nil)
+    # +processes+ processes, or as many as pym runs by default, and with
+    # Pym::Verification::LONGER_LIMITS when +longer_limits+.
+    private def measure(files, tests, limits = {}, root: @root, name: "full", processes: nil, longer_limits: false)
       return Run.new(entries: {}, misses: {}, report: Pym::Report.new({})) if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static, processes:).run(**limits)
+      log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static, processes:, longer_limits:).run(**limits)
       json = JSON.parse(File.read(File.join(root, "reports", "mutation", "mutation.json")))
       report = Pym::Report.new(json)
       entries = Measurement.new(log:, files:, json:).entries.to_h { |path, entry| [path, entry.with_left_out(base[path], report.changes(path, "Ignored"))] }

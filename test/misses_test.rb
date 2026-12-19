@@ -454,16 +454,21 @@ class MissesTest < Minitest::Test
   LOG_A = "[NoControls] BlockStatement\nlib/a.rb:2:3\n-   x\n+   nil\n\n"
   LOG_C = "[NoControls] StringLiteral\nlib/a.rb:5:3\n-   \"hi\"\n+   \"\"\n\n"
 
-  # pym's JSON log of a run that left out B's change in lib/a.rb, as it
-  # leaves out each static change under --ignore-static.
-  JSON_B_LEFT_OUT = JSON.generate(
-    "files" => {
-      "lib/a.rb" => {
-        "source" => "a >= b\n",
-        "mutants" => [{ "mutatorName" => "EqualityOperator", "replacement" => ">", "location" => { "start" => { "line" => 1, "column" => 3 }, "end" => { "line" => 1, "column" => 5 } }, "status" => "Ignored", "static" => true }],
+  # pym's JSON log of a run that gave B's change in lib/a.rb +status+.
+  def self.json_b(status)
+    JSON.generate(
+      "files" => {
+        "lib/a.rb" => {
+          "source" => "a >= b\n",
+          "mutants" => [{ "mutatorName" => "EqualityOperator", "replacement" => ">", "location" => { "start" => { "line" => 1, "column" => 3 }, "end" => { "line" => 1, "column" => 5 } }, "status" => status, "static" => status == "Ignored" }],
+        },
       },
-    },
-  )
+    )
+  end
+
+  # pym's JSON log of a run that left out B's change, as it leaves out each
+  # static change under --ignore-static.
+  JSON_B_LEFT_OUT = json_b("Ignored")
 
   def check_of(dir, pym, without_static: false) = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym, without_static:)
 
@@ -556,6 +561,73 @@ class MissesTest < Minitest::Test
 
       assert_equal 1, pym.full_calls.size
       assert_equal entry(B, static: [B]), judgment.kept.fetch("lib/a.rb")
+    end
+  end
+
+  LOG_B = "[FalselyAccepted] EqualityOperator\nlib/a.rb:1:3\n-   a >= b\n+   a > b\n\n"
+
+  # A pym whose runs with longer time limits print +longer+ and write
+  # +longer_json+, and whose other runs print +log+ and write +json+.
+  PatientPym = Struct.new(:log, :json, :longer, :longer_json) do
+    def command(*arguments)
+      calls << arguments
+      text, written = arguments.include?("--timeout-factor") ? [longer, longer_json] : [log, json]
+      [RbConfig.ruby, "-e", "require 'fileutils'; FileUtils.mkdir_p('reports/mutation'); File.write('reports/mutation/mutation.json', #{written.inspect}); print #{text.inspect}"]
+    end
+
+    def environment = {}
+
+    def calls = @calls ||= []
+  end
+
+  # A change past its time limit gets Timeout, which counts as detected,
+  # and a busy computer slows a change past it as surely as a change that
+  # never ends. So a miss of the base whose change got Timeout, or ended its
+  # process early (RuntimeError), is verified again with longer limits, and
+  # stays when that run finds it missed.
+  def test_a_miss_whose_change_ran_past_its_time_limit_stays_when_a_run_with_longer_limits_finds_it_missed
+    %w[Timeout RuntimeError].each do |status|
+      Dir.mktmpdir do |dir|
+        repository_with_a_static_miss(dir, entry(A, B))
+        pym = PatientPym.new(LOG_A, MissesTest.json_b(status), LOG_A + LOG_B, MissesTest.json_b("Survived"))
+
+        judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
+
+        assert_empty judgment.failures, status
+        assert_equal entry(B, A), judgment.kept.fetch("lib/a.rb"), status
+        longer = pym.calls.select { |words| words.include?("--timeout-factor") }
+        assert_equal 1, longer.size, status
+        assert_includes longer.first, "--ignore-static", status
+      end
+    end
+  end
+
+  # A change that never ends runs past any limit, and one the tests reject
+  # is rejected however long it may run: either way the miss is gone.
+  def test_a_miss_whose_change_a_run_with_longer_limits_detects_is_gone
+    %w[Timeout Killed].each do |status|
+      Dir.mktmpdir do |dir|
+        repository_with_a_static_miss(dir, entry(A, B))
+        pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), LOG_A, MissesTest.json_b(status))
+
+        judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
+
+        assert_equal entry(A), judgment.kept.fetch("lib/a.rb"), status
+      end
+    end
+  end
+
+  # Only a miss of the base can be lost to a busy computer, so a run whose
+  # changes past their limits were no misses there is verified once.
+  def test_a_change_past_its_time_limit_that_the_base_doesnt_list_as_a_miss_is_verified_once
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A))
+      pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), "", "{}")
+
+      judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
+
+      assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
+      refute(pym.calls.any? { |words| words.include?("--timeout-factor") })
     end
   end
 

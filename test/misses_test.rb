@@ -12,7 +12,7 @@ class MissesTest < Minitest::Test
   B = %w[FalselyAccepted EqualityOperator a\ >=\ b a\ >\ b].freeze
   C = %w[NoControls StringLiteral "hi" ""].freeze
 
-  def entry(*misses, tests: [], static: []) = Misses::Entry.new(misses:, tests:, static:)
+  def entry(*misses, tests: [], static: [], unsure: []) = Misses::Entry.new(misses:, tests:, static:, unsure:)
 
   def record(entries) = Misses::Record.new(entries)
 
@@ -58,6 +58,18 @@ class MissesTest < Minitest::Test
     assert_empty read["lib/b.rb"].static
     assert_includes written, "  static:\n  - #{JSON.generate(B)}\n"
     assert_equal 1, written.scan("  static:").size
+  end
+
+  # The changes whose tests end unsure even with longer time limits are
+  # listed apart from the misses, by their changes alone.
+  def test_the_record_reads_back_which_changes_end_unsure
+    written = record("lib/a.rb" => entry(A, unsure: [B.drop(1)]), "lib/b.rb" => entry(A)).dump
+    read = Misses::Record.parse(written)
+
+    assert_equal [B.drop(1)], read["lib/a.rb"].unsure
+    assert_empty read["lib/b.rb"].unsure
+    assert_includes written, "  unsure:\n  - #{JSON.generate(B.drop(1))}\n"
+    assert_equal 1, written.scan("  unsure:").size
   end
 
   def test_a_file_the_record_lacks_has_no_misses
@@ -612,7 +624,7 @@ class MissesTest < Minitest::Test
 
         judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
 
-        assert_equal entry(A), judgment.kept.fetch("lib/a.rb"), status
+        assert_equal entry(A).misses, judgment.kept.fetch("lib/a.rb").misses, status
       end
     end
   end
@@ -631,17 +643,72 @@ class MissesTest < Minitest::Test
     end
   end
 
-  # Only a miss of the base can be lost to a busy computer, so a run whose
-  # changes past their limits were no misses there is verified once.
-  def test_a_change_past_its_time_limit_that_the_base_doesnt_list_as_a_miss_is_verified_once
+  # A change that a push adds, which no record lists, can be a miss that a
+  # busy computer ends with Timeout, so it is verified again with longer
+  # limits, and a miss there fails the push, with its line, as it does on
+  # a computer fast enough to finish it the first time.
+  def test_a_change_the_base_doesnt_list_that_ran_past_its_time_limit_is_a_miss_when_a_run_with_longer_limits_finds_it_missed
     Dir.mktmpdir do |dir|
       repository_with_a_static_miss(dir, entry(A))
+      pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), LOG_A + LOG_B, MissesTest.json_b("Survived"))
+
+      judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal ["lib/a.rb has 2 misses, where #{Misses::PATH} allows 1. Those it lacks:", "  lib/a.rb:1:3: [FalselyAccepted] EqualityOperator: a >= b => a > b"], judgment.regressions
+      assert_equal 1, pym.calls.count { |words| words.include?("--timeout-factor") }
+    end
+  end
+
+  # A change that ends unsure even with longer limits, such as one that
+  # never ends, is listed as unsure, so that the next check knows it.
+  def test_a_change_unsure_with_longer_limits_too_is_listed_as_unsure
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A))
+      pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), LOG_A, MissesTest.json_b("Timeout"))
+
+      judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
+
+      assert_empty judgment.failures
+      assert_equal entry(A, unsure: [B.drop(1)]), judgment.kept.fetch("lib/a.rb")
+      assert_equal 1, pym.calls.count { |words| words.include?("--timeout-factor") }
+    end
+  end
+
+  # A change the base lists as unsure ended so with longer limits, so a
+  # run that ends it so again is verified once.
+  def test_a_change_the_base_lists_as_unsure_that_ran_past_its_time_limit_is_verified_once
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A, unsure: [B.drop(1)]))
       pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), "", "{}")
 
       judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
 
-      assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
+      assert_equal entry(A, unsure: [B.drop(1)]), judgment.kept.fetch("lib/a.rb")
       refute(pym.calls.any? { |words| words.include?("--timeout-factor") })
+    end
+  end
+
+  # A change the base lists as unsure that a run finishes is no longer
+  # unsure, and the entry follows.
+  def test_a_change_the_base_lists_as_unsure_that_a_run_finishes_leaves_the_list
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A, unsure: [B.drop(1)]))
+
+      judgment, = check_of(dir, PatientPym.new(LOG_A, MissesTest.json_b("Killed"), "", "{}")).judge_each(%w[lib/a.rb])
+
+      assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
+    end
+  end
+
+  # A check without static changes says nothing of the static changes it
+  # leaves out, so those the base lists as unsure stay listed.
+  def test_a_check_without_static_changes_keeps_the_unsure_changes_pym_left_out
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A, unsure: [B.drop(1)]))
+
+      judgment, = check_of(dir, FakePym.new("", LOG_A, JSON_B_LEFT_OUT), without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal entry(A, unsure: [B.drop(1)]), judgment.kept.fetch("lib/a.rb")
     end
   end
 

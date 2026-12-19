@@ -23,10 +23,12 @@ module Misses
   # What the record holds for one file of lib/: each miss's fingerprint
   # (Pym::Miss#fingerprint), sorted; the test files whose tests run
   # the file's code, which tells which files a change to a test can reach;
-  # and the fingerprints of the misses in static code, which are some of
-  # the misses.
-  Entry = Data.define(:misses, :tests, :static) do
-    def initialize(misses:, tests:, static: []) = super
+  # the fingerprints of the misses in static code, which are some of the
+  # misses; and the changes whose tests end unsure even with longer time
+  # limits (Check::UNSURE), each as Pym::Report#changes shows it, such as
+  # a change that never ends.
+  Entry = Data.define(:misses, :tests, :static, :unsure) do
+    def initialize(misses:, tests:, static: [], unsure: []) = super
     # The entry of a file the record lacks: a file that is new is tested
     # whole.
     def self.none = new(misses: [], tests: [])
@@ -44,17 +46,24 @@ module Misses
     # the base has them, for the check after the push to hold. pym leaves
     # out every static change under --ignore-static, so they are static
     # misses, and the entry lists them so. A static change whose code a
-    # test also runs isn't left out: the run measures it as any other.
+    # test also runs isn't left out: the run measures it as any other. The
+    # changes of +base+ that ended unsure and that the run left out stay
+    # unsure, for the same reason.
     def with_left_out(base, changes)
       kept = base.among(changes)
-      with(misses: (misses + kept).sort, static: (static + kept).sort)
+      with(misses: (misses + kept).sort, static: (static + kept).sort, unsure: (unsure + Misses.within(base.unsure, changes)).sort)
     end
 
-    # This entry, with each of +doubted+ (misses whose changes its run
-    # gave a status that tells nothing sure) that +again+, the entry of a
-    # run with longer time limits, finds missed, as +again+ has it.
-    def with_confirmed(doubted, again)
-      with(misses: (misses + again.among(doubted.map { |miss| miss.drop(1) })).sort)
+    # The changes that this entry's run ended unsure and that +base+, the
+    # entry at the base, doesn't list as unsure: those a busy computer can
+    # have slowed past their time limits.
+    def doubted(base) = Misses.without(unsure, base.unsure)
+
+    # This entry, with each of +doubted+ (changes that its run ended
+    # unsure) as +again+, the entry of a run with longer time limits, has
+    # it: a miss there is a miss, and one unsure there is unsure.
+    def with_settled(doubted, again)
+      with(misses: (misses + again.among(doubted)).sort, unsure: (Misses.without(unsure, doubted) + Misses.within(again.unsure, doubted)).sort)
     end
 
     # This entry's misses whose changes are among +changes+ (each as
@@ -69,6 +78,12 @@ module Misses
   def self.without(items, others)
     left = others.tally
     items.reject { |item| (left[item] = left.fetch(item, 0) - 1) >= 0 }
+  end
+
+  # The +items+ that +others+ has too, each as often as both have it.
+  def self.within(items, others)
+    room = others.tally
+    items.select { |item| (room[item] = room.fetch(item, 0) - 1) >= 0 }
   end
 
   # test/misses.yml: an Entry for each file of lib/, by its path.
@@ -86,7 +101,7 @@ module Misses
     # The record in +text+, the file's contents, or an empty record for nil.
     def self.parse(text)
       data = text ? YAML.safe_load(text) || {} : {}
-      new(data.to_h { |path, entry| [path, Entry.new(misses: entry.fetch("misses", []), tests: entry.fetch("tests", []), static: entry.fetch("static", []))] })
+      new(data.to_h { |path, entry| [path, Entry.new(misses: entry.fetch("misses", []), tests: entry.fetch("tests", []), static: entry.fetch("static", []), unsure: entry.fetch("unsure", []))] })
     end
 
     attr_reader :entries
@@ -115,9 +130,11 @@ module Misses
     # to one line.
     def dump
       HEADER + @entries.sort.map do |path, entry|
-        ["#{path}:", *list("misses", entry.misses.sort), *list("tests", entry.tests.sort), *(entry.static.empty? ? [] : list("static", entry.static.sort))].join("\n") << "\n"
+        ["#{path}:", *list("misses", entry.misses.sort), *list("tests", entry.tests.sort), *optional("static", entry.static), *optional("unsure", entry.unsure)].join("\n") << "\n"
       end.join
     end
+
+    private def optional(name, items) = items.empty? ? [] : list(name, items.sort)
 
     private def list(name, items)
       items.empty? ? ["  #{name}: []"] : ["  #{name}:", *items.map { |item| "  - #{JSON.generate(item)}" }]
@@ -634,15 +651,22 @@ module Misses
       settled(run, tests, limits, **where).then { |standing| [standing.entries, standing.misses] }
     end
 
-    # +run+, of the files it has entries for with +tests+, with each miss
-    # of the base whose change it gave an UNSURE status put back when a run
-    # of those files with longer time limits finds it missed.
+    # +run+, of the files it has entries for with +tests+, with each change
+    # it ended unsure that the base doesn't list as unsure (Entry#doubted)
+    # as a run of those files with longer time limits has it. A busy
+    # computer slows a change past its limit as surely as a change that
+    # never ends, so every check judges such a change by its status in a
+    # run with longer limits, however busy its computer was. The record
+    # lists each change that such a run ended unsure too, so a change that
+    # never ends costs a second run only until the base lists it.
     private def settled(run, tests, limits = {}, **where)
-      doubted = run.entries.keys.to_h { |file| [file, base[file].among(run.report.changes(file, *UNSURE))] }.reject { |_, misses| misses.empty? }
+      doubted = run.entries.to_h { |file, entry| [file, entry.doubted(base[file])] }.reject { |_, changes| changes.empty? }
       return run if doubted.empty?
 
-      again = measure(doubted.keys, tests, limits, longer_limits: true, **where).entries
-      run.with(entries: run.entries.merge(doubted.to_h { |file, misses| [file, run.entries.fetch(file).with_confirmed(misses, again.fetch(file))] }))
+      again = measure(doubted.keys, tests, limits, longer_limits: true, **where)
+      entries = doubted.to_h { |file, changes| [file, run.entries.fetch(file).with_settled(changes, again.entries.fetch(file))] }
+      misses = doubted.to_h { |file, changes| [file, run.misses.fetch(file, []) + again.misses.fetch(file, []).select { |miss| changes.include?(miss.fingerprint.drop(1)) }] }
+      run.with(entries: run.entries.merge(entries), misses: run.misses.merge(misses))
     end
 
     # Verifies +files+ in full with pym started in the folder +root+, which
@@ -655,7 +679,7 @@ module Misses
       log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static, processes:, longer_limits:).run(**limits)
       json = JSON.parse(File.read(File.join(root, "reports", "mutation", "mutation.json")))
       report = Pym::Report.new(json)
-      entries = Measurement.new(log:, files:, json:).entries.to_h { |path, entry| [path, entry.with_left_out(base[path], report.changes(path, "Ignored"))] }
+      entries = Measurement.new(log:, files:, json:).entries.to_h { |path, entry| [path, entry.with(unsure: report.changes(path, *UNSURE).sort).with_left_out(base[path], report.changes(path, "Ignored"))] }
       Run.new(entries:, misses: log.misses.group_by(&:path), report:)
     end
 

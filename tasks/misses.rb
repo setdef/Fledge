@@ -641,14 +641,17 @@ module Misses
     UNSURE = %w[Timeout RuntimeError].freeze
 
     # The entries and misses of the run of +file+ that stands, settled.
+    # The run with its controls is settled before its count is held to the
+    # base's, since a change a busy computer ended unsure can be a miss
+    # that only another test file rejects.
     private def settle(file, limits, **where)
       tests = controls.of(file)
-      run = measure([file], tests, limits, **where)
+      run = settled(measure([file], tests, limits, **where), tests, limits, **where)
       unless tests == Pym::TEST_FILES || run.entries.fetch(file).misses.size <= base[file].misses.size
         tests = Pym::TEST_FILES
-        run = measure([file], tests, limits, **where)
+        run = settled(measure([file], tests, limits, **where), tests, limits, **where)
       end
-      settled(run, tests, limits, **where).then { |standing| [standing.entries, standing.misses] }
+      [run.entries, run.misses]
     end
 
     # +run+, of the files it has entries for with +tests+, with each change

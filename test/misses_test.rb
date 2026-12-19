@@ -674,6 +674,43 @@ class MissesTest < Minitest::Test
     end
   end
 
+  # A pym that answers each run by +answers+, keyed by whether the run
+  # takes every unit test and whether it has longer time limits, with the
+  # clear-text log and the JSON log it writes.
+  ChoosyPym = Struct.new(:answers) do
+    def command(*arguments)
+      calls << arguments
+      tests = arguments.each_cons(2).select { |flag, _| flag == "--minitest.test-files" }.map(&:last)
+      text, written = answers.fetch([tests == Pym::TEST_FILES, arguments.include?("--timeout-factor")])
+      [RbConfig.ruby, "-e", "require 'fileutils'; FileUtils.mkdir_p('reports/mutation'); File.write('reports/mutation/mutation.json', #{written.inspect}); print #{text.inspect}"]
+    end
+
+    def environment = {}
+
+    def calls = @calls ||= []
+  end
+
+  # A busy computer can end a change of a file with Timeout in its run
+  # with its controls, which then shows no more misses than the base. The
+  # run with longer limits can find it missed there, and the file is
+  # verified again with every unit test, as on a computer that finished
+  # the change the first time.
+  def test_a_file_worse_with_its_controls_once_settled_is_verified_again_with_every_unit_test
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      pym = ChoosyPym.new({
+        [false, false] => ["", MissesTest.json_b("Timeout")],
+        [false, true] => [LOG_B, MissesTest.json_b("Survived")],
+        [true, false] => ["", MissesTest.json_b("Killed")],
+      })
+
+      judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
+
+      assert_empty judgment.failures
+      assert_equal entry(tests: []), judgment.kept.fetch("lib/a.rb").with(tests: [])
+    end
+  end
+
   # A change the base lists as unsure ended so with longer limits, so a
   # run that ends it so again is verified once.
   def test_a_change_the_base_lists_as_unsure_that_ran_past_its_time_limit_is_verified_once

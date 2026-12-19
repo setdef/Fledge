@@ -161,6 +161,10 @@ class MiseInstallTest < Minitest::Test
       "MISE_STATE_DIR" => File.join(dir, "state"),
       "MISE_CONFIG_DIR" => File.join(dir, "config"),
       "MISE_GLOBAL_CONFIG_FILE" => File.join(dir, "config", "none.toml"),
+      # mise also reads .config/mise/config.toml in each folder above the
+      # one it runs in, and a temporary folder can be inside a home folder
+      # that has one.
+      "MISE_CEILING_PATHS" => dir,
       "MISE_TRUSTED_CONFIG_PATHS" => work,
       "MISE_OFFLINE" => "1",
     )

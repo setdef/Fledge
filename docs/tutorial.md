@@ -6,7 +6,7 @@ You need:
 
 - a computer running Linux, macOS on Apple silicon, or Windows;
 - `fledge`, installed as [Install Fledge](how-to/install-fledge.md) shows;
-- Ruby 4.1, the Ruby of Fledge's runtimes, to run the program before we build it, and to lock the gem we add with Bundler. A preview of 4.1 will do. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews. On Windows, use RubyInstaller's Ruby 4.1, or, until it publishes one, the x64 or ARM64 build of [`rubyinstaller-head`](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), its daily build of Ruby's master.
+- Ruby 4.1, the Ruby of Fledge's runtimes, to run the program before we build it, and to lock the gem we add with Bundler. A preview or release candidate of 4.1 will do. [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/) lists the ways to install Ruby, and [Ruby's downloads page](https://www.ruby-lang.org/en/downloads/) has the source of its releases and previews. On Windows, use RubyInstaller's Ruby 4.1. RubyInstaller publishes no preview, so before Ruby 4.1's first release its one Ruby 4.1 is the x64 or ARM64 build of [`rubyinstaller-head`](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), its daily build of Ruby's master.
 
 The [platforms reference](reference/platforms.md#every-desktop) lists the rest of what a build can need, such as a compiler for a gem with a C extension.
 

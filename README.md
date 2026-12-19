@@ -147,7 +147,9 @@ fledge 0.30.3
 ```
 <!-- SPDX-SnippetEnd -->
 
-Wherever these pages write `fledge`, run `bundle exec fledge` in that project. The gem runs on your Ruby, which has to be 4.1: until Ruby 4.1 is released, a Ruby 4.1 preview, and on Windows, where RubyInstaller publishes no preview, [RubyInstaller's head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head). `fledge build` refuses another minor version, and says which Ruby to use. Bundler fetches the gem with Git, and compiles `bigdecimal`, which Fledge's `fledge.kdl` reader depends on, so installing it needs Git and a C compiler.
+Wherever these pages write `fledge`, run `bundle exec fledge` in that project. Bundler fetches the gem with Git, and compiles `bigdecimal`, which Fledge's `fledge.kdl` reader depends on, so installing it needs Git and a C compiler.
+
+The gem runs on your Ruby, which has to be a Ruby 4.1, a preview or release candidate of 4.1.0 included. `fledge build` refuses another minor version, and says which Ruby to use. On Windows, use RubyInstaller's Ruby 4.1. RubyInstaller publishes no preview, so before Ruby 4.1.0 its one Ruby 4.1 is [its head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), a daily build of Ruby's master.
 
 `Gemfile.lock` then ends with `BUNDLED WITH 4.1.1`, and `bundle` in the project runs Bundler 4.1.1. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
 

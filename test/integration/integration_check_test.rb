@@ -2,7 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../../tasks/integration_check"
-require_relative "../../tasks/integration_passes"
+require_relative "../../tasks/test_passes"
 require "stringio"
 
 # What the fast check before a push does with the integration tests it
@@ -74,7 +74,7 @@ class IntegrationCheckTest < Minitest::Test
     Dir.mkdir(used)
     test = write_test("used", child)
     Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
-    use = IntegrationPasses::Use.new(used)
+    use = TestPasses::Use.new(used)
     code = use.code(test)
 
     assert_equal [test], use.passed
@@ -90,7 +90,7 @@ class IntegrationCheckTest < Minitest::Test
     test = write_test("broken", "    assert false")
     Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
 
-    assert_empty IntegrationPasses::Use.new(used).passed
+    assert_empty TestPasses::Use.new(used).passed
   end
 
   def test_the_skips_of_a_file_are_written_down_under_its_file
@@ -98,7 +98,7 @@ class IntegrationCheckTest < Minitest::Test
     Dir.mkdir(used)
     test = write_test("windowed", "    skip 'no Simulator on this computer'")
     Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
-    use = IntegrationPasses::Use.new(used)
+    use = TestPasses::Use.new(used)
 
     assert_equal({ "no Simulator on this computer" => 1 }, use.skips(test))
     assert_equal 1, use.tests(test)

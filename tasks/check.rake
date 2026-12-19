@@ -15,7 +15,7 @@
 # test, unless each file the commits change is one that no integration
 # test reads (tasks/fast_check.rb), and of those only the files whose
 # last pass on this computer no longer holds, because an input of theirs
-# changed (tasks/integration_passes.rb). A test that needs what this computer
+# changed (tasks/test_passes.rb). A test that needs what this computer
 # lacks skips with a message that says what (tasks/integration_check.rb),
 # and the check lists each file's skips after its steps, for a file it
 # reuses as for a file it runs.
@@ -38,7 +38,7 @@ task :check, [:base] do |_task, arguments|
   require_relative "check_steps"
   require_relative "checkout_runtimes"
   require_relative "fast_check"
-  require_relative "integration_passes"
+  require_relative "test_passes"
   require_relative "ruby_header"
 
   root = File.expand_path("..", __dir__)
@@ -58,7 +58,7 @@ task :check, [:base] do |_task, arguments|
     puts "Leaving #{archive} out of the integration tests, because #{reason}"
   end
   runtimes.linked do |folder|
-    passes = IntegrationPasses.new(root:, environment: IntegrationPasses.environment(folder), ignored: FastCheck.method(:unread?))
+    passes = TestPasses.new(root:, store: TestPasses::INTEGRATION, environment: TestPasses.environment(folder), ignored: FastCheck.method(:unread?))
     before = passes.files
     reused = passes.reused(check.integration_tests)
     puts "Reusing the passes of #{reused.size} integration test file(s), whose inputs are as they were when each passed here" unless reused.empty?

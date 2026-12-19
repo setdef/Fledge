@@ -31,7 +31,7 @@ class CheckSteps
   # them, and where an executable is on the PATH, if it is. The
   # integration tests take their runtimes from the folder +runtimes+,
   # when it is named (CheckoutRuntimes), and leave out each file that
-  # +passes+ (IntegrationPasses), when given, says needn't run, writing
+  # +passes+ (TestPasses), when given, says needn't run, writing
   # the code they use into the folder +used_code+, when it is named.
   def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, runtimes: nil, passes: nil, used_code: nil)
     @check = check
@@ -62,7 +62,7 @@ class CheckSteps
 
   # The integration test files the check runs: those FastCheck chooses
   # (FastCheck#integration_tests) whose record of a pass, if any, no
-  # longer holds (IntegrationPasses#runs?).
+  # longer holds (TestPasses#runs?).
   def integration_tests
     @integration_tests ||= @check.integration_tests.select { |file| @passes.nil? || @passes.runs?(file) }
   end

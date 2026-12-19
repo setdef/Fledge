@@ -7,7 +7,7 @@ require "open3"
 require_relative "skip_line"
 require_relative "source_digest"
 
-# The integration test files that passed on this computer, each with what
+# The test files of a tier that passed on this computer, each with what
 # its run used, so that the check before a push (tasks/check.rake) runs
 # only the files whose inputs changed since they passed, as a build tool
 # reruns a step only when its inputs change. A file's record holds:
@@ -22,7 +22,7 @@ require_relative "source_digest"
 # - one digest of every other file the check reads, the rest;
 # - the digest of what the run had besides the repository's files: the
 #   runtimes, the Ruby, PATH, and the FLEDGE_ variables
-#   (IntegrationPasses.environment).
+#   (TestPasses.environment).
 #
 # A Ruby file that some record shows a test loading is code, which a test
 # uses only by loading it, so a test that didn't load it leaves it out of
@@ -30,9 +30,10 @@ require_relative "source_digest"
 # keeps every file in its rest, since a file added there changes what
 # it finds. Any other file is
 # data, which any test may read in any way, and is in every test's rest.
-class IntegrationPasses
-  # Where the records are, relative to the repository.
-  STORE = File.join("tmp", "integration-passes.json")
+class TestPasses
+  # Where the records of the integration tests' passes are, relative to
+  # the repository.
+  INTEGRATION = File.join("tmp", "integration-passes.json")
 
   # The digest of what a run has besides the repository's files: each
   # runtime archive in the folder +runtimes+ by name, size, and time, the
@@ -46,17 +47,18 @@ class IntegrationPasses
     Digest::SHA256.hexdigest(JSON.generate([archives, RbConfig.ruby, RUBY_DESCRIPTION, env.fetch("PATH", ""), variables]))
   end
 
-  # The records of the repository at +root+, for a run with the digest
-  # +environment+ (.environment), where +ignored+ answers whether no
-  # integration test reads a path (FastCheck.unread?).
-  def initialize(root:, environment:, ignored:)
+  # The records in +store+ (such as INTEGRATION) of the repository at
+  # +root+, for a run with the digest +environment+ (.environment), where
+  # +ignored+ answers whether no test of the tier reads a path
+  # (FastCheck.unread?).
+  def initialize(root:, store:, environment:, ignored:)
     @root = root
     @environment = environment
     @ignored = ignored
-    @store = File.join(root, STORE)
+    @store = File.join(root, store)
   end
 
-  # Whether +test+, an integration test file, has to run: it has no
+  # Whether +test+, a test file, has to run: it has no
   # record, its record lacks the skips (an earlier check wrote it), or an
   # input differs from its record's.
   def runs?(test)
@@ -100,7 +102,7 @@ class IntegrationPasses
   end
 
   # Each file of the repository that git tracks or would track, but for
-  # those no integration test reads, by its path, with git's object ID of
+  # those no test of the tier reads, by its path, with git's object ID of
   # its content now.
   def files
     paths = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0").uniq

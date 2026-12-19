@@ -7,7 +7,7 @@ require_relative "used_code"
 # A Minitest plugin that tells the record of used code
 # (tasks/used_code.rb) which test file holds each test, and notes how
 # many tests each file has, how each test ended, and what each skip said, so that the check
-# before a push (tasks/integration_passes.rb) knows which files passed
+# before a push (tasks/test_passes.rb) knows which files passed
 # whole. The check's integration step names it first among the files
 # rake test:integration loads (tasks/integration_check.rb), so that it
 # loads in a process that runs tests and in no other. What

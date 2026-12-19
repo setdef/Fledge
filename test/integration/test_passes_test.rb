@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
-require_relative "../../tasks/integration_passes"
+require_relative "../../tasks/test_passes"
 require "open3"
 
-# Which integration test files the check before a push runs again
-# (tasks/integration_passes.rb), in a repository git makes, after a run
+# Which test files the check before a push runs again
+# (tasks/test_passes.rb), in a repository git makes, after a run
 # whose use of code is written as tasks/used_code.rb writes it: one
 # process loads both test files and lib/a.rb, t_test.rb runs A#x, and
 # u_test.rb runs its own test and loads lib/b.rb.
-class IntegrationPassesTest < Minitest::Test
+class TestPassesTest < Minitest::Test
   A = "class A\n  LIMIT = 1\n\n  def x = 1\n\n  def y = 2\nend\n"
   U = "class U\n  def test_it = 1\nend\n"
   TESTS = %w[test/integration/t_test.rb test/integration/u_test.rb].freeze
@@ -39,7 +39,7 @@ class IntegrationPassesTest < Minitest::Test
     end
   end
 
-  def passes(environment: "here") = IntegrationPasses.new(root: @root, environment:, ignored: -> (path) { path == "README.md" })
+  def passes(environment: "here") = TestPasses.new(root: @root, store: TestPasses::INTEGRATION, environment:, ignored: -> (path) { path == "README.md" })
 
   # Writes a run's use of code: +extra+ lines for t_test.rb's process,
   # and t_test.rb's result.
@@ -75,11 +75,11 @@ class IntegrationPassesTest < Minitest::Test
     use
     File.write(File.join(@used, "10-notes.txt"), "tests 1 #{TESTS[0]}\ntests 1 #{TESTS[0]}\nresult passed #{TESTS[0]}\n")
 
-    assert_empty IntegrationPasses::Use.new(@used).passed
+    assert_empty TestPasses::Use.new(@used).passed
 
     File.write(File.join(@used, "10-notes.txt"), "result passed #{TESTS[0]}\n", mode: "a")
 
-    assert_equal TESTS.first(1), IntegrationPasses::Use.new(@used).passed
+    assert_equal TESTS.first(1), TestPasses::Use.new(@used).passed
   end
 
   def test_a_file_that_failed_runs_again
@@ -173,8 +173,8 @@ class IntegrationPassesTest < Minitest::Test
   def test_a_variable_of_fledges_changes_the_environment
     path = { "PATH" => "/bin" }
 
-    refute_equal IntegrationPasses.environment(nil, path), IntegrationPasses.environment(nil, path.merge("FLEDGE_REQUIRE_ANDROID" => "1"))
-    assert_equal IntegrationPasses.environment(nil, path), IntegrationPasses.environment(nil, path.merge("TERM_SESSION_ID" => "2"))
+    refute_equal TestPasses.environment(nil, path), TestPasses.environment(nil, path.merge("FLEDGE_REQUIRE_ANDROID" => "1"))
+    assert_equal TestPasses.environment(nil, path), TestPasses.environment(nil, path.merge("TERM_SESSION_ID" => "2"))
   end
 
   def test_a_file_edited_during_the_run_records_nothing
@@ -202,7 +202,7 @@ class IntegrationPassesTest < Minitest::Test
 
   def test_a_pass_recorded_without_skips_runs_again_so_that_its_skips_are_listed
     recorded(notes: skip_note("no Simulator"))
-    store = File.join(@root, IntegrationPasses::STORE)
+    store = File.join(@root, TestPasses::INTEGRATION)
     File.write(store, JSON.generate(JSON.parse(File.read(store)).transform_values { |record| record.except("skips") }))
 
     assert_equal TESTS, running

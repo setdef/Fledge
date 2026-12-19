@@ -69,7 +69,7 @@ class CheckStepsTest < Minitest::Test
       commands(steps(integration_tests: files).integration))
   end
 
-  # A file whose pass still holds (IntegrationPasses#runs?) is left out,
+  # A file whose pass still holds (TestPasses#runs?) is left out,
   # and every Ruby of the step writes the code it uses into the folder.
   def test_the_lane_leaves_out_the_files_whose_pass_holds_and_records_the_code_the_rest_use
     files = %w[test/integration/a_test.rb test/integration/b_test.rb test/integration/mobile_extensions_project_test.rb]

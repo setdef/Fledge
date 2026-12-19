@@ -4,7 +4,7 @@ require "digest"
 require "prism"
 
 # The digests of one Ruby file's code, for the check before a push
-# (tasks/integration_passes.rb): one of its outline, which is every token
+# (tasks/test_passes.rb): one of its outline, which is every token
 # outside its methods' definitions and the name of each method it defines,
 # and one of each method's definition, with the names of the classes and
 # modules around it. The names count for the outline because Ruby calls

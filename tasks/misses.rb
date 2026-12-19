@@ -408,12 +408,21 @@ module Misses
     # in (Selection#touched), while it runs over all of lib/ beside their
     # verifications, and the rest once it has ended.
     def chosen
-      touched = Selection.new(changed: @check.changed, base:, head:, present:).touched
       Enumerator.new do |files|
+        chosen_groups.each { |group| group.each { |file| files << file } }
+      end
+    end
+
+    # The same files in the two groups of that order, each as soon as it is
+    # known: the files the green rabbit test has no part in, while it runs
+    # beside their verifications, and the rest once it has ended.
+    def chosen_groups
+      touched = Selection.new(changed: @check.changed, base:, head:, present:).touched
+      Enumerator.new do |groups|
         green = Thread.new { selection }
         green.report_on_exception = false
-        touched.each { |file| files << file }
-        (green.value.prioritized - touched).each { |file| files << file }
+        groups << touched
+        groups << (green.value.prioritized - touched)
       ensure
         green&.kill&.join
       end

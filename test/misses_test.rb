@@ -567,6 +567,23 @@ class MissesTest < Minitest::Test
     end
   end
 
+  # What a check that verifies several files at once needs: the files the
+  # change touches, which wait for nothing, and the rest, which wait for
+  # the green rabbit test.
+  def test_the_chosen_files_come_in_two_groups_the_touched_files_first
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      File.write(File.join(dir, "lib", "b.rb"), "z\n")
+      git(dir, "add", "lib/b.rb")
+      git(dir, "commit", "-q", "-m", "b")
+      green = "[NoControls] BlockStatement\nlib/b.rb:1:1\n-   z\n+   nil\n\n"
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: FakePym.new(green, "", "{}"))
+
+      assert_equal [%w[lib/a.rb], %w[lib/b.rb]], check.chosen_groups.to_a
+      assert_equal %w[lib/a.rb lib/b.rb], check.chosen.to_a
+    end
+  end
+
   # A check that stops, as when a verification fails, leaves no green
   # rabbit test running.
   def test_a_check_that_stops_ends_the_green_rabbit_test

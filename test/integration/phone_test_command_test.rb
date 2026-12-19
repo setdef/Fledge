@@ -43,8 +43,16 @@ class PhoneTestCommandTest < Minitest::Test
     ios_missing("Xcode builds an iOS app on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"
     runtimes("ios")
     simulator do |udid|
-      assert_passes fledge_test("ios", "-d", udid, VIEWS), runs: 1
-      assert_passes fledge_test("ios", "-d", udid, PASSES), runs: 1, warns: true
+      # Quarantined for #533 until its cause is found: on CI's arm64 macOS the launch of
+      # a run once failed with simctl's answer that the app "did launch, but has since
+      # exited or crashed", after its Simulator took 374 seconds to boot and the app to
+      # build. The failure message holds what the run wrote.
+      quarantined(issue: 533, on: Gem::Platform.local.to_s) do
+        assert_passes fledge_test("ios", "-d", udid, VIEWS), runs: 1
+      end
+      quarantined(issue: 533, on: Gem::Platform.local.to_s) do
+        assert_passes fledge_test("ios", "-d", udid, PASSES), runs: 1, warns: true
+      end
       # Quarantined for #399 until its cause is found: on CI's arm64 macOS this run once
       # exited 1 and printed nothing to standard output. The failure message holds
       # what the run wrote to standard output and standard error. This computer's

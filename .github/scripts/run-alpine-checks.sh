@@ -11,14 +11,14 @@
 # its default and opt-in runtimes, which the container sees as /runtimes.
 # The checkout is mounted at /fledge, and the download folder
 # ($XDG_CACHE_HOME/fledge/downloads) at /cache/fledge/downloads. When the
-# checkout's .git is a file, as in a git worktree or a build machine's
-# workspace, the repository's git directory is mounted at its own path
-# too. So is each object folder that the repository borrows from
-# (objects/info/alternates), read-only, since git in the container reads
-# those paths as written. The script passes TESTS, RUBY_SPEC, OPT_IN, and
-# BUNDLE_FROZEN to alpine-checks.sh as they are. A folder the container
-# writes reports to is mounted when the step gives it: RUBY_SPEC_DIR at /ruby-spec, with
-# RUBY_SPEC_OUT=/ruby-spec in the container, and FLEDGE_APP_DIR at
+# checkout's .git is a file, as in a git worktree, the repository's git
+# directory is mounted at its own path too. So is each object folder that
+# the repository borrows from (objects/info/alternates, as in a clone made
+# with --shared), read-only, since git in the container reads those paths
+# as written. The script passes TESTS, RUBY_SPEC, OPT_IN, and BUNDLE_FROZEN
+# to alpine-checks.sh as they are. It mounts the folders the container
+# writes reports to when the step gives them: RUBY_SPEC_DIR at /ruby-spec,
+# with RUBY_SPEC_OUT=/ruby-spec in the container, and FLEDGE_APP_DIR at
 # /fledge-app, with FLEDGE_APP_OUT=/fledge-app. GITHUB_STEP_SUMMARY, when
 # set, is mounted at /summary.
 #

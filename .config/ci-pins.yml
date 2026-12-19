@@ -13,14 +13,14 @@
 # architecture, a single program, by the SHA-256 that GitHub records for
 # the asset.
 mise:
-  version: 2026.12.13
+  version: 2026.12.14
   hosts:
     x86_64-linux-musl:
-      url: https://github.com/jdx/mise/releases/download/v2026.12.13/mise-v2026.12.13-linux-x64-musl
-      sha256: c1a69e60a850dd2b35cf6ab781e450a469e91c3276360481df8b49286953cf62
+      url: https://github.com/jdx/mise/releases/download/v2026.12.14/mise-v2026.12.14-linux-x64-musl
+      sha256: 46491100ac629d2f9c1419c19c54384d0cc6e1b432a93cca792591dbc7c210a0
     aarch64-linux-musl:
-      url: https://github.com/jdx/mise/releases/download/v2026.12.13/mise-v2026.12.13-linux-arm64-musl
-      sha256: 866ff5a0ab32200761366ca2e3e68e3c111e5e8a789e2f55f424038c445725d2
+      url: https://github.com/jdx/mise/releases/download/v2026.12.14/mise-v2026.12.14-linux-arm64-musl
+      sha256: c6d5b49b9b11d80c833deb0e41d1230d9d489c6a65d32ea8d988d0c70392d132
 
 # pym, the command of setdef/PokaYokeMutation, which rake misses runs
 # (tasks/pym.rb): its platform gem for each platform mise.toml installs it

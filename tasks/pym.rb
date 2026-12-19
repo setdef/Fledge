@@ -81,19 +81,26 @@ module Pym
   # to +log+. With +green+, pym stops after it has run the tests once on
   # the unchanged code, and finds only the changes that no test runs;
   # without it, it runs each other change through the tests that run its
-  # code, which takes far longer.
+  # code, which takes far longer. With +ignore_static+, pym runs none of the
+  # changes in code that runs once, as its file loads, each of which takes a
+  # process that loads every test, 30 to 65 seconds. With +reuse+, a number,
+  # a process runs that many changes, where it runs one by default; a
+  # change can then get a status other than the one it gets in a process of
+  # its own (docs/contributors/design/project-tools.md, "Running pym").
   class Verification
     # What pym's exit statuses mean for a run that has written its log:
     # 0 and 1 both finished it, since no andon rate is set.
     FINISHED = [0, 1].freeze
 
-    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES)
+    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false, reuse: nil)
       @tool = tool
       @root = root
       @files = files
       @log = log
       @green = green
       @tests = tests
+      @ignore_static = ignore_static
+      @reuse = reuse
     end
 
     # The words after pym that ask for this verification.
@@ -105,6 +112,8 @@ module Pym
         @green ? "clear-text" : "clear-text,json",
         *(@green ? ["--green-rabbit-test-only"] : []),
         *@tests.flat_map { |pattern| ["--minitest.test-files", pattern] },
+        *(@ignore_static ? ["--ignore-static"] : []),
+        *(@reuse ? ["--max-test-runner-reuse", @reuse.to_s] : []),
         "--scope",
         *@files,
       ]

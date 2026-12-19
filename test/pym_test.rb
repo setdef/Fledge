@@ -107,6 +107,27 @@ class PymTest < Minitest::Test
     assert_equal %w[test/a_test.rb], arguments.each_cons(2).select { |flag, _| flag == "--minitest.test-files" }.map(&:last)
   end
 
+  # A change in code that runs as its file loads takes a process that
+  # loads every test, so a verification can leave those changes out.
+  def test_a_verification_can_leave_out_static_changes
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", ignore_static: true).arguments
+
+    assert_includes arguments, "--ignore-static"
+    assert_operator arguments.index("--ignore-static"), :<, arguments.index("--scope")
+    refute_includes arguments, "--max-test-runner-reuse"
+    refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--ignore-static"
+  end
+
+  # A process runs one change by default, and a verification can ask for
+  # more.
+  def test_a_verification_can_reuse_a_test_process_for_many_changes
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", reuse: 20).arguments
+
+    assert_equal %w[--max-test-runner-reuse 20], arguments.each_cons(2).find { |words| words.first == "--max-test-runner-reuse" }
+    assert_operator arguments.index("--max-test-runner-reuse"), :<, arguments.index("--scope")
+    refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--max-test-runner-reuse"
+  end
+
   # pym writes no JSON log of a verification that ends after the green
   # rabbit test, and lists the changes no test runs in the clear-text one.
   def test_a_green_verification_stops_after_the_green_rabbit_test_with_the_clear_text_log_alone

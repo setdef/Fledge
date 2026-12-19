@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "open3"
+require "rake"
 require "tmpdir"
 require_relative "../tasks/parity"
 
@@ -554,12 +554,24 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # rake parity[PLATFORM,KIND] passes both to the task, which refuses
-  # a word that names no kind of runtime before it builds anything.
+  # rake parity[PLATFORM,KIND] passes both to tasks/parity.rb, which
+  # refuses a word that names no kind of runtime before it builds
+  # anything (RuntimeBuilder, tested in runtime_builder_test.rb). The task
+  # runs in a Rake application of its own and only says the command it
+  # would run: a bundle started from a test would take the Bundler that
+  # pym set up for the test's process, and a Ruby with two copies of that
+  # Bundler's version fails it.
   def test_the_rake_task_passes_the_kind_of_runtime_to_the_check
-    out, status = Open3.capture2e("bundle", "exec", "rake", "parity[x86_64-linux,copyleft]", chdir: File.expand_path("..", __dir__))
+    _, err = capture_io do
+      Rake.with_application(Rake::Application.new) do
+        load File.join(File.expand_path("..", __dir__), "tasks", "parity.rake")
+        Rake::FileUtilsExt.nowrite(true)
+        Rake::Task[:parity].invoke("x86_64-linux", "copyleft")
+      ensure
+        Rake::FileUtilsExt.nowrite(false)
+      end
+    end
 
-    refute_predicate status, :success?
-    assert_includes out, "copyleft is not a kind of runtime"
+    assert_match(%r{ tasks/parity\.rb x86_64-linux copyleft$}, err)
   end
 end

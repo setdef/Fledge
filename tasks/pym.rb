@@ -81,12 +81,14 @@ module Pym
   # to +log+. With +green+, pym stops after it has run the tests once on
   # the unchanged code, and finds only the changes that no test runs;
   # without it, it runs each other change through the tests that run its
-  # code, which takes far longer. With +ignore_static+, pym runs none of the
-  # changes in code that runs once, as its file loads, each of which takes a
-  # process that loads every test, 30 to 65 seconds. With +reuse+, a number,
-  # a process runs that many changes, where it runs one by default; a
-  # change can then get a status other than the one it gets in a process of
-  # its own (docs/contributors/design/project-tools.md, "Running pym").
+  # code, which takes far longer. With +ignore_static+, pym runs through no
+  # test the changes in code that runs once, as its file loads, each of which
+  # takes a process that loads every test, 30 to 65 seconds, except those
+  # whose code a test also runs. With +reuse+, a number, a process runs that
+  # many changes, where it runs one by default; a change can then get a
+  # status other than the one it gets in a process of its own
+  # (docs/contributors/design/project-tools.md, "What rake misses leaves
+  # out").
   class Verification
     # What pym's exit statuses mean for a run that has written its log:
     # 0 and 1 both finished it, since no andon rate is set.

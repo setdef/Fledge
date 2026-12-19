@@ -22,8 +22,9 @@
 # - ruby/spec's comparison when its pin moves or the Ruby Fledge releases
 #   with does.
 # - Fledge built as an app on each platform, and tested, in a releasing
-#   run on a leg that checks something else, and on every leg in a
-#   release commit's run (issue 513).
+#   run on a leg that checks something else, and on every leg in a run
+#   Cutter releases from: one whose files state the release's version
+#   (issue 513).
 #
 # A leg the plan calls for nothing has only to hand on the runtimes
 # earlier runs built, so it runs on ubuntu-24.04 instead of its own kind

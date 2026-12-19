@@ -27,6 +27,8 @@ class CIPlanTest < Minitest::Test
     "zlib:\n  url: https://zlib.net/zlib-1.3.1.tar.gz\n"
   CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- One thing.\n\n## [0.1.0] - 2026-01-01\n\n- Old.\n"
 
+  VERSION_RB = "module Fledge\n  VERSION = \"%s\"\nend\n"
+
   def setup
     @dir = Dir.mktmpdir
     git("init", "-q")
@@ -34,6 +36,7 @@ class CIPlanTest < Minitest::Test
     git("config", "user.name", "Test")
     write("runtime/sources.yml", SOURCES)
     write("CHANGELOG.md", CHANGELOG)
+    write("lib/fledge/version.rb", format(VERSION_RB, "0.1.0"))
     write("examples/hello/main.rb", "puts 1\n")
     commit("before")
     commit("the push", allow_empty: true)
@@ -292,6 +295,34 @@ class CIPlanTest < Minitest::Test
 
     assert_equal %w[linux-x64 macos], answers.select { |_, outputs| outputs.fetch("fledge-app") }.keys
     assert_equal %w[linux-arm64 windows-x64 windows-arm64], CIPlan.idle(answers)
+  end
+
+  # Cutter releases the first commit whose run passes after the commit that
+  # writes the version, whatever its subject, so that run publishes an app
+  # for every platform, and every leg builds one, on a runner of its own.
+  def test_a_run_whose_files_state_the_releases_version_builds_the_fledge_app_on_every_leg
+    released = "HEAD~3"
+    add_entry("Another.")
+    write("lib/fledge/version.rb", format(VERSION_RB, "0.1.1"))
+    commit("chore: write v0.1.1 into the version files")
+    commit("a later push", allow_empty: true)
+    passed = every_check_passed
+    answers = CIPlan.every_leg(**context(passed:, released:))
+
+    refute plan(released:).release?
+    assert plan(released:).publishes?
+    assert(answers.values.all? { |outputs| outputs.fetch("release") && outputs.fetch("fledge-app") && outputs.fetch("works") })
+    assert_empty CIPlan.idle(answers)
+  end
+
+  # Until the commit that writes the version, a run Cutter would release
+  # from only after that commit builds the app where it checks anyway.
+  def test_a_releasing_run_whose_files_state_the_last_releases_version_is_not_a_run_that_releases
+    add_entry("Another.")
+    commit("a later push", allow_empty: true)
+
+    assert plan(released: "HEAD~2").releasing?
+    refute plan(released: "HEAD~2").publishes?
   end
 
   def test_a_run_cutter_would_not_release_builds_no_fledge_app

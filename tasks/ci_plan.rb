@@ -40,8 +40,10 @@ require_relative "unreleased_entries"
 #   that built it otherwise; its license checks run when it is built or
 #   when the audit's own files changed.
 # - Fledge built as an app on each of the leg's platforms, and tested,
-#   in a release commit's run on every leg, and in any other releasing
-#   run on a leg that does something else.
+#   in the run of a commit that a passing run releases (a version
+#   commit, or any commit whose files state the release's version) on
+#   every leg, and in any other releasing run on a leg that does
+#   something else.
 #
 # A leg that does none of it (works=false) has nothing left to do but
 # hand on the runtimes earlier runs built, which any runner can, so it
@@ -57,7 +59,7 @@ require_relative "unreleased_entries"
 # GITHUB_OUTPUT takes; idle, a JSON array of the legs that do nothing;
 # base, the commit it compared with, which the check of what lib/'s
 # tests miss compares with too (tasks/misses.rb); and release, whether
-# Cutter releases from the commit's run. A leg's answers are, for each
+# Cutter releases from the commit's run (#publishes?). A leg's answers are, for each
 # check it may do, CHECK (true or false), CHECK-from (the run whose pass is reused), and
 # CHECK-marker (the artifact a pass uploads); the run's kind; gate,
 # whether the leg runs the lint gate; fledge-app, whether it builds
@@ -178,6 +180,10 @@ class CIPlan
   # The files ruby/spec's pins and comparison are in.
   RUBY_SPEC = %w[tasks/ruby_spec.rb tasks/ruby_spec].freeze
 
+  # The file that states Fledge's version, which Cutter writes
+  # (.config/cutter.yml).
+  VERSION_FILE = "lib/fledge/version.rb"
+
   # A commit whose run a release publishes from.
   RELEASE_SUBJECT = /\Achore: (release |write v)/
 
@@ -227,6 +233,15 @@ class CIPlan
   # Whether the commit is a release commit, whose run Cutter releases from.
   def release?
     @release ||= @git.call("log", "-1", "--format=%s").strip.match?(RELEASE_SUBJECT)
+  end
+
+  # Whether a passing run of the commit publishes a release. Cutter
+  # releases the commit when it is releasing and its files state the
+  # version the release has (Cutter's docs/reference/release.md), and that
+  # is the commit that writes the version, or, when its run failed, the
+  # next commit whose run passes, whatever its subject (issue 513).
+  def publishes?
+    release? || (releasing? && states_a_new_version?)
   end
 
   # Whether the push moves the Ruby Fledge releases with.
@@ -282,7 +297,7 @@ class CIPlan
     plan = plan.to_h { |check, answer| [check, answer.merge(run: false, from: check.start_with?("runtime-") ? proven : answer.fetch(:from))] } if proven
     built = plan.filter_map { |check, answer| check.delete_prefix("runtime-") if check.start_with?("runtime-") && answer.fetch(:run) }
     kind = {
-"release" => release?,
+"release" => publishes?,
 "releasing" => releasing?,
 "breaking" => breaking?,
 "ruby-moved" => ruby_moved?,
@@ -309,8 +324,12 @@ class CIPlan
   # and still builds the app on each platform's runner, since the app
   # holds the version that commit writes (issue 513).
   private def fledge_app?(checking)
-    release? || (releasing? && checking)
+    publishes? || (releasing? && checking)
   end
+
+  # Whether lib/fledge/version.rb states another version than it did at
+  # the last release.
+  private def states_a_new_version? = show("HEAD", VERSION_FILE) != show(@released, VERSION_FILE)
 
   # Whether the leg does anything but hand on runtimes, given whether any
   # of its checks runs: the gate, the apps' builds, and ruby/spec run

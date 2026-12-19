@@ -238,7 +238,7 @@ module Misses
   # this file's, and the unit test files the change touches. A static
   # change runs as its file loads, so any test can reject it; the check
   # verifies again with every unit test a file these show worse
-  # (Check#judge_each). A change to anything else that a test reads, such
+  # (Check#settle). A change to anything else that a test reads, such
   # as a test helper or a fixture, can change what any test runs, and then
   # each verification runs every unit test (Pym::TEST_FILES), as it does
   # for a file that none of these test files is left for.

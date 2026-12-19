@@ -11,7 +11,9 @@
 # reports what a child Ruby sees: Parity-PLATFORM.zip, a lone script, for
 # hello, and ParityBundle-PLATFORM.zip, the probe as a gem-shaped app's
 # program (Parity.gem_probe), for my_cool_app. PLATFORM is x64-mingw-ucrt,
-# and LINE the one line the app must print. WORK is the one folder the
+# and LINE the one line the app must print, where @RUBY_VERSION@ stands
+# for the version of the Ruby the app was built on, which app-ruby.ps1
+# reads from the app. WORK is the one folder the
 # script writes in, where it unpacks the apps and keeps what the runs
 # leave: RUNNER_TEMP on a runner, and the system's temporary folder
 # elsewhere, so that on a person's own computer it writes nowhere else.
@@ -37,6 +39,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
+. (Join-Path $PSScriptRoot 'app-ruby.ps1')
 $expected = $Expected
 
 function Fail([string] $message) {
@@ -125,6 +128,7 @@ if (-not $entry) { Fail "$root\fledge.cfg names no entry" }
 if (-not (Test-Path -LiteralPath $app -PathType Leaf)) { Fail "$app is missing after unpacking $Archive" }
 if ((Get-Subsystem $app) -ne 'console') { Fail "$app is not a console program (Windows runs it as $(Get-Subsystem $app))" }
 Write-Host "Unpacked to $root"
+$expected = $expected.Replace('@RUBY_VERSION@', (Get-AppRubyVersion $root))
 
 # A console app carries version information too: Task Manager
 # and Explorer name it by its FileDescription and ProductName, which

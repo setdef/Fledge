@@ -47,6 +47,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'app-ruby.ps1')
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # Windows' Appx module is Windows PowerShell's; PowerShell 7 reaches it
@@ -141,6 +142,10 @@ foreach ($entry in 'AppxManifest.xml', 'AppxBlockMap.xml', 'Assets/StoreLogo.png
 if (-not ($entries | Where-Object { $_ -match '^Hello(%20| )Window\.exe$' })) { Fail 'the package has no Hello Window.exe' }
 if ($entries -contains 'AppxSignature.p7x') { Fail 'the unsigned package has a signature' }
 Write-Host 'ok: the unsigned package holds the manifest, the logos, the program, and the app, and no signature'
+# The Ruby the app was built on, which its reports must name.
+$rbconfigs = @($entries | Where-Object { $_ -match '^ruby/lib/ruby/\d[^/]*/[^/]+/rbconfig\.rb$' })
+if ($rbconfigs.Count -ne 1) { Fail "the package holds no one ruby/lib/ruby/ABI/ARCH/rbconfig.rb: $($rbconfigs -join ', ')" }
+$rubyVersion = Get-RbconfigRubyVersion (EntryText $Package $rbconfigs[0]) $rbconfigs[0]
 [xml] $manifest = EntryText $Package 'AppxManifest.xml'
 $identity = $manifest.Package.Identity
 Expect 'the identity' "$($identity.Name) $($identity.Publisher) $($identity.Version) $($identity.ProcessorArchitecture)" "$Identifier $Publisher, OID.2.25.311729368913984317654407730594956997722=1 1.2.3.0 $architecture"
@@ -237,7 +242,7 @@ try {
   WaitFor { Test-Path -LiteralPath $report } 'the app writing its report after starting from its package'
   Start-Sleep -Seconds 3
   $facts = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-  Expect "the report's Ruby" $facts.ruby '4.1.0'
+  Expect "the report's Ruby" $facts.ruby $rubyVersion
   Expect "the report's platform" $facts.platform $platform
   Expect 'whether it had a console' $facts.console $false
   Expect 'the package it ran in' $facts.package $installed.PackageFullName

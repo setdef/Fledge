@@ -34,6 +34,7 @@
 
 set -eu
 
+checks=$(cd "$(dirname "$0")" && pwd)
 deb=$1
 shift
 name="Hello Window"
@@ -117,6 +118,8 @@ desktop="/usr/share/applications/$identifier.desktop"
 [ -x "$program" ] || fail "$program is not executable"
 expect "the program's owner" "$(stat -c %U:%G "$program")" root:root
 grep -q "^This app was built with Fledge" "$lib/notices/NOTICES.txt" || fail "the app has no notices"
+# The Ruby the app was built on, which it must report.
+ruby=$("$checks/app-ruby.sh" "$lib")
 [ -f "$desktop" ] || fail "there is no $desktop"
 [ ! -e "$lib/$identifier.desktop" ] || fail "the desktop entry is in the app's folder as well"
 if [ "$tools" = yes ]; then
@@ -200,7 +203,7 @@ run() {
   set -e
   [ "$status" -eq 4 ] || { cat "$work/out" "$work/err"; fail "$label: exit status $status, not 4"; }
   [ ! -s "$work/err" ] || { cat "$work/err"; fail "$label: it wrote to standard error"; }
-  grep -q '"ruby":"4.1.0"' "$report" || fail "$label: the report says another Ruby: $(cat "$report")"
+  grep -qF "\"ruby\":\"$ruby\"" "$report" || fail "$label: the report says another Ruby than $ruby: $(cat "$report")"
   grep -q '"program":"main.rb","folder":"app"' "$report" || fail "$label: the report says another program: $(cat "$report")"
   echo "ok: $label ran and reported $(cat "$report")"
 }

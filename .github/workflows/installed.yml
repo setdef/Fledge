@@ -374,7 +374,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           .github/scripts/deliver.sh "$RUNNER_TEMP/dist/Hello-${{ matrix.platform }}.tar.gz" \
-            "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "Hello from Ruby 4.1.0 on $(.github/scripts/ruby-platform.sh ${{ matrix.platform }})"
+            "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "Hello from Ruby @RUBY_VERSION@ on $(.github/scripts/ruby-platform.sh ${{ matrix.platform }})"
           .github/scripts/deliver.sh "$RUNNER_TEMP/dist/MyCoolApp-${{ matrix.platform }}.tar.gz" \
             "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "$(cat "$RUNNER_TEMP/my_cool_app.expected")"
 
@@ -431,7 +431,7 @@ jobs:
           pwsh -NoProfile -File .github/scripts/deliver.ps1
           -Archive "$env:RUNNER_TEMP/dist/Hello-${{ matrix.platform }}.zip"
           -Probe "$env:RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.zip" -Platform ${{ matrix.platform }}
-          -Expected "Hello from Ruby 4.1.0 on ${{ matrix.platform }}"
+          -Expected "Hello from Ruby @RUBY_VERSION@ on ${{ matrix.platform }}"
 
       - name: Run MyCoolApp.exe as someone with no Ruby would
         if: matrix.platform == 'x64-mingw-ucrt'
@@ -871,7 +871,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           .github/scripts/deliver.sh "$RUNNER_TEMP/dist/Hello-${{ matrix.platform }}.tar.gz" \
-            "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "Hello from Ruby 4.1.0 on $(.github/scripts/ruby-platform.sh ${{ matrix.platform }})"
+            "$RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.tar.gz" "Hello from Ruby @RUBY_VERSION@ on $(.github/scripts/ruby-platform.sh ${{ matrix.platform }})"
 
       - name: Install desktop-file-validate
         if: runner.os == 'Linux'
@@ -912,7 +912,7 @@ jobs:
           pwsh -NoProfile -File .github/scripts/deliver.ps1
           -Archive "$env:RUNNER_TEMP/dist/Hello-${{ matrix.platform }}.zip"
           -Probe "$env:RUNNER_TEMP/dist/Parity-${{ matrix.platform }}.zip" -Platform ${{ matrix.platform }}
-          -Expected "Hello from Ruby 4.1.0 on ${{ matrix.platform }}"
+          -Expected "Hello from Ruby @RUBY_VERSION@ on ${{ matrix.platform }}"
 
   # Says that every check of the tag passed, by its name, which a later
   # scheduled run looks for (the tag job, above).

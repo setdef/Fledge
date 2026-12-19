@@ -19,6 +19,7 @@
 
 set -eu
 
+checks=$(cd "$(dirname "$0")" && pwd)
 dmg=$1
 name="Hello Window"
 identifier=com.setdef.fledge.HelloWindow
@@ -48,6 +49,8 @@ echo "ok: the volume is named $name"
 echo "ok: the image links to /Applications"
 codesign --verify --strict --deep --verbose=2 "$mount/$name.app" || fail "codesign does not verify $name.app in the image"
 echo "ok: codesign verifies $name.app in the image"
+# The Ruby the app was built on, which it must report.
+ruby=$("$checks/app-ruby.sh" "$mount/$name.app/Contents/Resources")
 
 empty="$work/empty-path"
 mkdir -p "$empty"
@@ -65,7 +68,7 @@ run_report() {
   set -e
   [ "$status" -eq 4 ] || { cat "$work/out" "$work/err"; fail "$1: exit status $status, not 4"; }
   [ ! -s "$work/err" ] || { cat "$work/err"; fail "$1: it wrote to standard error"; }
-  grep -q '"ruby":"4.1.0"' "$report" || fail "$1: the report says another Ruby: $(cat "$report")"
+  grep -qF "\"ruby\":\"$ruby\"" "$report" || fail "$1: the report says another Ruby than $ruby: $(cat "$report")"
   echo "ok: $1 ran and reported $(cat "$report")"
 }
 
@@ -83,7 +86,7 @@ echo "ok: codesign verifies the installed $name.app, signed for $identifier"
 run_report "the installed app" "$applications/$name.app/Contents/MacOS/$name"
 report="$work/report-open.json"
 open -n -W "$applications/$name.app" --args "$report" 4 || fail "open could not start the installed $name.app"
-grep -q '"ruby":"4.1.0"' "$report" || fail "open -W: no report from the installed app"
+grep -qF "\"ruby\":\"$ruby\"" "$report" || fail "open -W: no report from the installed app, or one that says another Ruby than $ruby"
 echo "ok: open -W started the installed app, which reported $(cat "$report")"
 
 echo "Delivered: $name, from its disk image"

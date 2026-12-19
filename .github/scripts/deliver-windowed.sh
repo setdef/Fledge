@@ -24,6 +24,7 @@
 
 set -eu
 
+checks=$(cd "$(dirname "$0")" && pwd)
 archive=$1
 name="Hello Window"
 identifier=com.setdef.fledge.HelloWindow
@@ -48,6 +49,12 @@ place="$work/My Apps/Ünïcödé 日本"
 mkdir -p "$place"
 tar -xzf "$archive" -C "$place"
 root="$place/$folder"
+# The Ruby the app was built on, which it must report: in the bundle's
+# Resources on macOS, and in the app's folder on Linux.
+case "$(uname -s)" in
+  Darwin) ruby=$("$checks/app-ruby.sh" "$root/$name.app/Contents/Resources") ;;
+  *) ruby=$("$checks/app-ruby.sh" "$root") ;;
+esac
 
 empty="$work/empty-path"
 mkdir -p "$empty"
@@ -71,7 +78,7 @@ run_report() {
 
 # check_report LABEL REPORT
 check_report() {
-  grep -q '"ruby":"4.1.0"' "$2" || fail "$1: the report says another Ruby: $(cat "$2")"
+  grep -qF "\"ruby\":\"$ruby\"" "$2" || fail "$1: the report says another Ruby than $ruby: $(cat "$2")"
   grep -q '"program":"main.rb","folder":"app"' "$2" || fail "$1: the report says another program: $(cat "$2")"
   echo "ok: $1 ran and reported $(cat "$2")"
 }

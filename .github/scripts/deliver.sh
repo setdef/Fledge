@@ -14,9 +14,12 @@
 # lone script, for hello, and ParityBundle-PLATFORM.tar.gz, the probe as
 # a gem-shaped app's program (Parity.gem_probe), for my_cool_app. EXPECTED
 # is the one line the app must print: for hello, "Hello from Ruby
-# RUBY_VERSION on RUBY_PLATFORM"; for my_cool_app, what bundle exec exe/my_cool_app
-# printed on the computer that built it. With --no-ruby-installed, the
-# computer itself must have no Ruby on its PATH (a fresh container);
+# @RUBY_VERSION@ on RUBY_PLATFORM"; for my_cool_app, what bundle exec exe/my_cool_app
+# printed on the computer that built it. @RUBY_VERSION@ stands for the
+# version of the Ruby the app was built on, which app-ruby.sh reads from
+# the app, so that no move of Ruby needs an edit here. With
+# --no-ruby-installed, the computer itself must have no Ruby on its PATH
+# (a fresh container);
 # without it, the app still runs with a PATH that holds no Ruby, whatever
 # the runner has installed.
 #
@@ -74,6 +77,8 @@ entry=$(sed -n 's/^entry = //p' "$root/fledge.cfg")
 set -- "$root"/lib/ruby/[0-9]*.*
 [ $# -eq 1 ] && [ -d "$1" ] || fail "$root/lib/ruby holds no one folder named for a Ruby version: $*"
 abi=$(basename "$1")
+ruby=$("$checks/app-ruby.sh" "$root")
+expected=$(printf '%s\n' "$expected" | sed "s/@RUBY_VERSION@/$ruby/g")
 
 # The app carries the notices the license audit wrote: every
 # component and license text, and the SBOM.

@@ -26,6 +26,7 @@
 
 set -eu
 
+checks=$(cd "$(dirname "$0")" && pwd)
 appimage=$1
 mode=$2
 name="Hello Window"
@@ -43,6 +44,12 @@ mkdir -p "$place"
 image="$place/$(basename "$appimage")"
 cp "$appimage" "$image"
 chmod +x "$image"
+
+# The Ruby the app was built on, which it must report, read from the
+# AppDir the image unpacks.
+(cd "$work" && "$image" --appimage-extract >/dev/null) || fail "--appimage-extract failed"
+root="$work/squashfs-root"
+ruby=$("$checks/app-ruby.sh" "$root")
 
 # A PATH with nothing on it but, where there is FUSE, its fusermount.
 empty="$work/empty-path"
@@ -77,7 +84,7 @@ run() {
   set -e
   [ "$status" -eq 4 ] || { cat "$work/out" "$work/err"; fail "$label: exit status $status, not 4"; }
   [ ! -s "$work/err" ] || { cat "$work/err"; fail "$label: it wrote to standard error"; }
-  grep -q '"ruby":"4.1.0"' "$report" || fail "$label: the report says another Ruby: $(cat "$report")"
+  grep -qF "\"ruby\":\"$ruby\"" "$report" || fail "$label: the report says another Ruby than $ruby: $(cat "$report")"
   grep -q '"program":"main.rb","folder":"app"' "$report" || fail "$label: the report says another program: $(cat "$report")"
   grep -q "\"appdir\":\"$where" "$report" || fail "$label: it did not run from a $where folder: $(cat "$report")"
   echo "ok: $label ran from $where..., and reported $(cat "$report")"
@@ -120,8 +127,6 @@ while leftover=$(find "$work" -maxdepth 1 -name '.mount_*' | head -n 1) && [ -n 
 done
 echo "ok: the AppImage's mount went away"
 
-(cd "$work" && "$image" --appimage-extract >/dev/null) || fail "--appimage-extract failed"
-root="$work/squashfs-root"
 [ "$(readlink "$root/AppRun")" = "$name" ] || fail "AppRun is not a link to $name"
 [ -x "$root/$name" ] || fail "$name is not executable in the AppDir"
 [ -f "$root/$identifier.desktop" ] || fail "the AppDir has no $identifier.desktop at its top"

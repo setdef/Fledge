@@ -24,6 +24,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'app-ruby.ps1')
 # Expand-Archive draws a progress bar for each file it unpacks, which cost
 # 51 seconds for 3,077 files against 15 without it, in a job nobody watches.
 $ProgressPreference = 'SilentlyContinue'
@@ -95,7 +96,7 @@ $report = Join-Path $Work 'windowed report.json'
 $process = Start-Process -FilePath $app -ArgumentList "`"$report`"", '4' -WorkingDirectory $system -Wait -PassThru
 Expect 'the exit status' $process.ExitCode 4
 $facts = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-Expect "the report's Ruby" $facts.ruby '4.1.0'
+Expect "the report's Ruby" $facts.ruby (Get-AppRubyVersion $root)
 Expect "the report's platform" $facts.platform $platform
 Expect "the report's program" $facts.program 'main.rb'
 Expect 'whether it had a console' $facts.console $false

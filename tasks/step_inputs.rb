@@ -106,6 +106,7 @@ class StepInputs
     lib/fledge/config/file_association.rb
     test/fixtures/windowed_app/**/*
     .github/scripts/deliver-deb.sh
+    .github/scripts/app-ruby.sh
     .github/scripts/deb-packages.rb
     tasks/download_cache.rb
   ].freeze
@@ -148,6 +149,7 @@ class StepInputs
     test/fixtures/windowed_app/**/*
     .github/scripts/check-msix.ps1
     .github/scripts/deliver-msix.ps1
+    .github/scripts/app-ruby.ps1
   ].freeze
 
   # The globs of each kind of check, by the first word of its name.

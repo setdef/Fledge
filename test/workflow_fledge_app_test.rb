@@ -42,9 +42,9 @@ class WorkflowFledgeAppTest < Minitest::Test
     alpine = named("Run the tests, check parity, and run ruby/spec in Alpine").first
 
     assert_includes alpine.fetch("if"), PLANNED
-    assert_equal "${{ steps.plan.outputs.fledge-app == 'true' && '/fledge-app' || '' }}", alpine.dig("env", "FLEDGE_APP_OUT")
-    assert_includes alpine.fetch("run"), %(-v "$RUNNER_TEMP/fledge-app/$MUSL:/fledge-app")
-    assert_includes alpine.fetch("run"), "-e FLEDGE_APP_OUT"
+    assert_equal "${{ steps.plan.outputs.fledge-app == 'true' && format('{0}/fledge-app/{1}', runner.temp, matrix.musl) || '' }}",
+      alpine.dig("env", "FLEDGE_APP_DIR")
+    assert_includes alpine.fetch("run"), ".github/scripts/run-alpine-checks.sh"
     assert_includes named("Give the run the Fledge app").last.dig("with", "path"), "${{ runner.temp }}/fledge-app/${{ matrix.musl }}/"
   end
 

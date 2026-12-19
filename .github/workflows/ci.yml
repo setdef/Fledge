@@ -775,12 +775,10 @@ jobs:
       # on the opt-in runtime too when its files differ, and ruby/spec in
       # an app built on its default runtime, as the glibc legs run it, when
       # the plan says it is due, and Fledge built as an app there when the
-      # plan says so: in the pinned Alpine image with docker run,
-      # inside this leg, since a job whose container is Alpine would take a
-      # runner of its own (tasks/ci_plan.rb). The checkout and the
-      # downloads are mounted as the container's, and the musl runtimes as
-      # /runtimes, ruby/spec's reports as /ruby-spec, and the job's summary
-      # as /summary.
+      # plan says so: in the pinned Alpine image
+      # (.github/scripts/run-alpine-checks.sh, which rake runtime:prove
+      # runs too), inside this leg, since a job whose container is Alpine
+      # would take a runner of its own (tasks/ci_plan.rb).
       - name: Run the tests, check parity, and run ruby/spec in Alpine (${{ matrix.musl }})
         if: matrix.musl && (steps.plan.outputs[format('tests-{0}', matrix.musl)] == 'true' || steps.plan.outputs.ruby-spec == 'true' || steps.plan.outputs.fledge-app == 'true')
         timeout-minutes: 60
@@ -789,14 +787,9 @@ jobs:
           TESTS: ${{ steps.plan.outputs[format('tests-{0}', matrix.musl)] }}
           RUBY_SPEC: ${{ steps.plan.outputs.ruby-spec }}
           OPT_IN: ${{ steps.compare-musl.outputs.differs }}
-          FLEDGE_APP_OUT: ${{ steps.plan.outputs.fledge-app == 'true' && '/fledge-app' || '' }}
-        run: |
-          mkdir -p "$HOME/.cache/fledge/downloads" "$RUNNER_TEMP/ruby-spec/$MUSL" "$RUNNER_TEMP/fledge-app/$MUSL"
-          docker run --rm -v "$GITHUB_WORKSPACE:/fledge" -v "$HOME/.cache/fledge/downloads:/cache/fledge/downloads" \
-            -v "$RUNNER_TEMP/runtimes/$MUSL:/runtimes" -v "$RUNNER_TEMP/ruby-spec/$MUSL:/ruby-spec" -v "$GITHUB_STEP_SUMMARY:/summary" \
-            -v "$RUNNER_TEMP/fledge-app/$MUSL:/fledge-app" \
-            -w /fledge -e XDG_CACHE_HOME=/cache -e RUBY_SPEC_OUT=/ruby-spec -e GITHUB_STEP_SUMMARY=/summary -e TESTS -e RUBY_SPEC -e OPT_IN -e BUNDLE_FROZEN \
-            -e FLEDGE_APP_OUT -e FLEDGE_OWNER="$(id -u):$(id -g)" "$ALPINE_RUBY" .github/scripts/alpine-checks.sh "$MUSL"
+          RUBY_SPEC_DIR: ${{ runner.temp }}/ruby-spec/${{ matrix.musl }}
+          FLEDGE_APP_DIR: ${{ steps.plan.outputs.fledge-app == 'true' && format('{0}/fledge-app/{1}', runner.temp, matrix.musl) || '' }}
+        run: .github/scripts/run-alpine-checks.sh "$MUSL" "$RUNNER_TEMP/runtimes/$MUSL"
 
       - if: matrix.musl && steps.plan.outputs.fledge-app == 'true'
         name: Give the run the Fledge app (${{ matrix.musl }})

@@ -111,6 +111,8 @@ The runner doesn't change what a runtime holds: one commit's default x86_64 glib
 
 A computer with neither Docker nor Podman, where AppArmor confines bubblewrap's children as above, still stops at apk's trigger.
 
+The checks of apps built on a musl runtime run in the same image, through `.github/scripts/run-alpine-checks.sh`: it mounts the checkout, the downloads, and the runtimes, and starts `alpine-checks.sh` with the first of `docker` and rootless `podman` the computer has, with `FLEDGE_OWNER` for Docker only, as `linux-runtime.sh` does. ci.yml's step calls it, so that the container's command is written once. `linux-runtime.sh` keeps a copy of the choice of program, since a change to that script builds every Linux runtime again (`StepInputs::RUNTIME`).
+
 ## The tasks
 
 | Task | What it does |

@@ -13,11 +13,21 @@ lib/fledge/app.rb:
   - ["FalselyAccepted","CallExpression","Bundler.reset_settings_and_root!","nil"]
   - ["FalselyAccepted","CallExpression","Bundler.reset_settings_and_root!","nil"]
   - ["FalselyAccepted","ConditionalExpression","project = (name_for(config, gemspec, root) if File.directory?(full) || listed.any? { |program| program.name.nil? })","project = (name_for(config, gemspec, root) if true)"]
+  - ["FalselyAccepted","ConditionalExpression","return only if executables.size == 1 && File.file?(File.join(root, only))","return only if true && File.file?(File.join(root, only))"]
+  - ["FalselyAccepted","LogicalOperator","return only if executables.size == 1 && File.file?(File.join(root, only))","return only if executables.size == 1 || File.file?(File.join(root, only))"]
   - ["FalselyAccepted","MethodExpression","index = listed.index { |program| program.path == relative(full, root) }","index = listed.rindex { |program| program.path == relative(full, root) }"]
   - ["FalselyAccepted","MethodExpression","only = executables.first.to_s","only = executables.last.to_s"]
   - ["FalselyAccepted","MethodExpression","path = File.join(root, paths.first.to_s)","path = File.join(root, paths.last.to_s)"]
   - ["FalselyAccepted","MethodExpression","programs.group_by { |program| program.name.downcase }.each_value do |same|","programs.group_by { |program| program.name.upcase }.each_value do |same|"]
+  - ["FalselyAccepted","MethodExpression","raise Error, \"#{what} is empty. #{fix}\" if name.strip.empty?","raise Error, \"#{what} is empty. #{fix}\" if name.empty?"]
   - ["FalselyAccepted","OptionalChaining","raise Error, \"#{file}: #{same.map(&:entry).join(' and ')} are both named #{same.first&.name}; give each its own\"","raise Error, \"#{file}: #{same.map(&:entry).join(' and ')} are both named #{same.first.name}; give each its own\""]
+  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i"]
+  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\D|lpt\\d)(?:\\..*)?\\z/i"]
+  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\D)(?:\\..*)?\\z/i"]
+  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..)?\\z/i"]
+  - ["FalselyAccepted","Regex","name.split(/[^[:alnum:]]+/).reject(&:empty?).map { |part| part[0].to_s.upcase + part[1..].to_s }.join","name.split(/[^[:alnum:]]/).reject(&:empty?).map { |part| part[0].to_s.upcase + part[1..].to_s }.join"]
+  - ["FalselyAccepted","StringLiteral","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"gems.locked\" }.freeze","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"\" => \"gems.locked\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"gems.locked\" }.freeze","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"\" }.freeze"]
   - ["NoControls","BlockStatement","raise Error, \"Bundler can't evaluate #{gemfile} and #{path}:\\n#{e.message.rstrip}\"","nil"]
   - ["NoControls","MethodExpression","raise Error, \"Bundler can't evaluate #{gemfile} and #{path}:\\n#{e.message.rstrip}\"","raise Error, \"Bundler can't evaluate #{gemfile} and #{path}:\\n#{e.message.lstrip}\""]
   - ["NoControls","NullLiteral","nil","\"pym was here!\""]
@@ -141,6 +151,8 @@ lib/fledge/app_gems.rb:
   - ["FalselyAccepted","Regex","running = runtime.gems.filter_map { |name| name[/\\Abundler-(\\d[^-]*)\\z/, 1] }.first.to_s","running = runtime.gems.filter_map { |name| name[/\\Abundler-(\\d[^-]*)/, 1] }.first.to_s"]
   - ["FalselyAccepted","Regex","running = runtime.gems.filter_map { |name| name[/\\Abundler-(\\d[^-]*)\\z/, 1] }.first.to_s","running = runtime.gems.filter_map { |name| name[/bundler-(\\d[^-]*)\\z/, 1] }.first.to_s"]
   - ["FalselyAccepted","StringLiteral","@visual_c_runtime = (way == \"central\") ? linkage.visual_c_libraries.map(&:downcase).sort : []","@visual_c_runtime = (way == \"\") ? linkage.visual_c_libraries.map(&:downcase).sort : []"]
+  - ["FalselyAccepted","StringLiteral","PROJECT = \"app/\"","PROJECT = \"\""]
+  - ["FalselyAccepted","StringLiteral","READOBJ = \"llvm-readobj.exe\"","READOBJ = \"\""]
   - ["FalselyAccepted","StringLiteral","[*(1..(parts.size)).map { |count| Entry.directory(parts.first(count).join(\"/\")) }, Entry.file(\"#{path}/gem.build_complete\", \"\")]","[*(1..(parts.size)).map { |count| Entry.directory(parts.first(count).join(\"\")) }, Entry.file(\"#{path}/gem.build_complete\", \"\")]"]
   - ["FalselyAccepted","StringLiteral","[*(1..(parts.size)).map { |count| Entry.directory(parts.first(count).join(\"/\")) }, Entry.file(\"#{path}/gem.build_complete\", \"\")]","[*(1..(parts.size)).map { |count| Entry.directory(parts.first(count).join(\"/\")) }, Entry.file(\"#{path}/gem.build_complete\", \"pym was here!\")]"]
   - ["FalselyAccepted","StringLiteral","redistributable = VisualCRuntime.new((way == \"local\") ? linkage.visual_c_libraries : [], folder: @system32, readers:)","redistributable = VisualCRuntime.new((way == \"\") ? linkage.visual_c_libraries : [], folder: @system32, readers:)"]
@@ -198,11 +210,13 @@ lib/fledge/app_gems.rb:
   - "test/mobile_gem_host_test.rb"
 lib/fledge/app_image.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","MKFS_TIME = %w[-mkfs-time 0].freeze","MKFS_TIME = [].freeze"]
   - ["FalselyAccepted","BlockStatement","Command.run(\"mksquashfs\", appdir, to, \"-offset\", File.size(runtime).to_s, *OPTIONS, *(ENV.key?(\"SOURCE_DATE_EPOCH\") ? [] : MKFS_TIME), install: INSTALL)","Command.run(\"mksquashfs\", appdir, to, \"-offset\", File.size(runtime).to_s, *OPTIONS, *(ENV.key?(\"SOURCE_DATE_EPOCH\") ? [] : nil), install: INSTALL)"]
   - ["FalselyAccepted","BlockStatement","Command.run(\"mksquashfs\", appdir, to, \"-offset\", File.size(runtime).to_s, *OPTIONS, *(ENV.key?(\"SOURCE_DATE_EPOCH\") ? [] : MKFS_TIME), install: INSTALL)","Command.run(\"mksquashfs\", appdir, to, \"-offset\", File.size(runtime).to_s, *OPTIONS, *(ENV.key?(\"SOURCE_DATE_EPOCH\") ? nil : MKFS_TIME), install: INSTALL)"]
   - ["FalselyAccepted","BooleanLiteral","FileUtils.cp_r(folder, appdir, preserve: true)","FileUtils.cp_r(folder, appdir, preserve: false)"]
   - ["FalselyAccepted","ConditionalExpression","Command.run(\"mksquashfs\", appdir, to, \"-offset\", File.size(runtime).to_s, *OPTIONS, *(ENV.key?(\"SOURCE_DATE_EPOCH\") ? [] : MKFS_TIME), install: INSTALL)","Command.run(\"mksquashfs\", appdir, to, \"-offset\", File.size(runtime).to_s, *OPTIONS, *(true ? [] : MKFS_TIME), install: INSTALL)"]
   - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\"fledge-appimage\") do |work|","Dir.mktmpdir(\"\") do |work|"]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"Install squashfs-tools 4.4 or newer, such as with sudo apt install squashfs-tools or sudo dnf install squashfs-tools.\"","INSTALL = \"\""]
   tests:
   - "test/app_image_test.rb"
   - "test/assembly_test.rb"
@@ -223,6 +237,7 @@ lib/fledge/archive.rb:
   - ["FalselyAccepted","ObjectLiteral","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"1\" }, chdir: parent, install: INSTALL)","Command.run(tar, *format, file, File.basename(folder), env: {}, chdir: parent, install: INSTALL)"]
   - ["FalselyAccepted","StringLiteral","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"1\" }, chdir: parent, install: INSTALL)","Command.run(tar, *format, file, File.basename(folder), env: { \"\" => \"1\" }, chdir: parent, install: INSTALL)"]
   - ["FalselyAccepted","StringLiteral","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"1\" }, chdir: parent, install: INSTALL)","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"\" }, chdir: parent, install: INSTALL)"]
+  - ["FalselyAccepted","StringLiteral","PACK_ZIP = \"$ErrorActionPreference = 'Stop'; \" \\","PACK_ZIP = \"\""]
   - ["FalselyAccepted","StringLiteral","return [\"--owner=0\", \"--group=0\", \"--numeric-owner\"] if version.include?(\"GNU tar\")","return [\"--owner=0\", \"--group=0\", \"--numeric-owner\"] if version.include?(\"\")"]
   - ["NoControls","ArrayDeclaration","[\"--uid\", \"0\", \"--gid\", \"0\", \"--numeric-owner\"]","[]"]
   - ["NoControls","ArrayDeclaration","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = zip ? [] : [\"-cz\", *neutral_owner, \"-f\"]"]
@@ -327,6 +342,7 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","OptionalChaining","@log&.puts \"fledge build: warning: the icon has no #{files.join(', ')}, so Linux desktops scale the nearest size there is\"","@log.puts \"fledge build: warning: the icon has no #{files.join(', ')}, so Linux desktops scale the nearest size there is\""]
   - ["FalselyAccepted","OptionalChaining","files = missing.map { |size| \"#{icon&.name}-#{size}.png\" }","files = missing.map { |size| \"#{icon.name}-#{size}.png\" }"]
   - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\".fledge-build-\", @out) do |work|","Dir.mktmpdir(\"\", @out) do |work|"]
+  - ["FalselyAccepted","StringLiteral","EARLIER_OPT_IN = \"# Built on its platform's copyleft runtime.\"","EARLIER_OPT_IN = \"\""]
   - ["FalselyAccepted","SymbolLiteral","mac_signing&.notary&.notarize(folder, bundle: bundle&.path, image:)","mac_signing&.notary&.notarize(folder, bundle: bundle&.path, pym_was_here: image)"]
   - ["FalselyAccepted","SymbolLiteral","mac_signing&.notary&.notarize(folder, bundle: bundle&.path, image:)","mac_signing&.notary&.notarize(folder, pym_was_here: bundle&.path, image:)"]
   - ["NoControls","BlockStatement","(@platform.windows? && program.identity.windowed?) ? WINDOWED_LAUNCHER : LAUNCHER","(@platform.windows? && program.identity.windowed?) ? nil : LAUNCHER"]
@@ -388,6 +404,8 @@ lib/fledge/assembly/runtime_folder.rb:
   - ["FalselyAccepted","MethodExpression","names = Dir.children(@top).sort - launchers - [TOOLS, RuntimeContents::DESCRIPTION]","names = Dir.children(@top) - launchers - [TOOLS, RuntimeContents::DESCRIPTION]"]
   - ["FalselyAccepted","MethodExpression","top = names.first.to_s[%r{\\A[^/]+}]","top = names.last.to_s[%r{\\A[^/]+}]"]
   - ["FalselyAccepted","NullLiteral","File.directory?(path) ? path : nil","File.directory?(path) ? path : \"pym was here!\""]
+  - ["FalselyAccepted","Regex","RUBYS_OWN_LIBRARY = /\\A(?:libruby.*-static|lib.*-ruby.*\\.dll)\\.a\\z/","RUBYS_OWN_LIBRARY = /(?:libruby.*-static|lib.*-ruby.*\\.dll)\\.a\\z/"]
+  - ["FalselyAccepted","Regex","RUBYS_OWN_LIBRARY = /\\A(?:libruby.*-static|lib.*-ruby.*\\.dll)\\.a\\z/","RUBYS_OWN_LIBRARY = /\\A(?:libruby.*-static|lib.*-ruby.*\\.dll)\\.a/"]
   - ["FalselyAccepted","Regex","top = names.first.to_s[%r{\\A[^/]+}]","top = names.first.to_s[%r{[^/]+}]"]
   - ["FalselyAccepted","Regex","top = names.first.to_s[%r{\\A[^/]+}]","top = names.first.to_s[%r{\\A[/]+}]"]
   - ["FalselyAccepted","Regex","top = names.first.to_s[%r{\\A[^/]+}]","top = names.first.to_s[%r{\\A[^/]}]"]
@@ -401,6 +419,7 @@ lib/fledge/assembly/runtime_folder.rb:
   - "test/gem_app_build_test.rb"
 lib/fledge/binary.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack(\"C*\").freeze","UNIVERSAL = [].pack(\"C*\").freeze"]
   - ["FalselyAccepted","ArrayDeclaration","new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,","new(format: :archive, needed: [], rpaths: [\"pym was here\"], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,"]
   - ["FalselyAccepted","ArrayDeclaration","new(format: :archive, needed: [], rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: nil,","new(format: :archive, needed: [], rpaths: [], assemblies: [\"pym was here\"], macos_minimum: nil, symbol_versions: {}, subsystem: nil,"]
   - ["FalselyAccepted","ArrayDeclaration","soname: nil, architectures: [])","soname: nil, architectures: [\"pym was here\"])"]
@@ -416,8 +435,14 @@ lib/fledge/binary.rb:
   - ["FalselyAccepted","NullLiteral","soname: nil, architectures: [])","soname: \"pym was here!\", architectures: [])"]
   - ["FalselyAccepted","NumberLiteral","machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(5) == 2) ? \"n\" : \"v\")","machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(0) == 2) ? \"n\" : \"v\")"]
   - ["FalselyAccepted","NumberLiteral","machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(5) == 2) ? \"n\" : \"v\")","machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(5) == 0) ? \"n\" : \"v\")"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0, 0xFE]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0]].map { |bytes| bytes.pack(\"C*\") },"]
   - ["FalselyAccepted","NumberLiteral","return binary if header.bytesize < 20","return binary if header.bytesize < 0"]
+  - ["FalselyAccepted","Regex","ASSEMBLY = /<dependentAssembly>\\s*<assemblyIdentity[^>]*name=\"([^\"]+)\"/m","ASSEMBLY = /<dependentAssembly>\\S*<assemblyIdentity[^>]*name=\"([^\"]+)\"/m"]
   - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\"fledge-binary\") do |dir|","Dir.mktmpdir(\"\") do |dir|"]
+  - ["FalselyAccepted","StringLiteral","UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack(\"C*\").freeze","UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack(\"\").freeze"]
   - ["NoControls","BlockStatement","binary.with(architectures: [ELF_MACHINES.fetch(machine) { \"e_machine #{machine}\" }])","binary.with(architectures: [ELF_MACHINES.fetch(machine) { nil }])"]
   - ["NoControls","BlockStatement","machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(5) == 2) ? \"n\" : \"v\")","machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(5) == 2) ? nil : \"v\")"]
   - ["NoControls","BlockStatement","return binary if header.bytesize < 20","nil if header.bytesize < 20"]
@@ -474,6 +499,12 @@ lib/fledge/binary/objdump.rb:
   - ["FalselyAccepted","NumberLiteral","references = section[/^Version References:\\s*\\n(.*?)(?:\\n\\s*\\n|\\z)/m, 1].to_s","references = section[/^Version References:\\s*\\n(.*?)(?:\\n\\s*\\n|\\z)/m, 0].to_s"]
   - ["FalselyAccepted","Regex","Binary.new(format: :elf, needed: section.scan(/^\\s+NEEDED\\s+(\\S+)\\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],","Binary.new(format: :elf, needed: section.scan(/\\s+NEEDED\\s+(\\S+)\\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],"]
   - ["FalselyAccepted","Regex","Binary.new(format: :elf, needed: section.scan(/^\\s+NEEDED\\s+(\\S+)\\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],","Binary.new(format: :elf, needed: section.scan(/^\\s+NEEDED\\s+(\\S+)\\S*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\S*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)\\s*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]\\))?:(?:\\s+file format .+?)?\\s*\\z/"]
   - ["FalselyAccepted","Regex","case command[/^\\s*cmd (\\S+)\\s*$/, 1]","case command[/\\A\\s*cmd (\\S+)\\s*$/, 1]"]
   - ["FalselyAccepted","Regex","case command[/^\\s*cmd (\\S+)\\s*$/, 1]","case command[/\\s*cmd (\\S+)\\s*$/, 1]"]
   - ["FalselyAccepted","Regex","case command[/^\\s*cmd (\\S+)\\s*$/, 1]","case command[/^\\s*cmd (\\S+)\\S*$/, 1]"]
@@ -529,6 +560,11 @@ lib/fledge/binary/objdump.rb:
   - ["FalselyAccepted","Regex","when \"LC_BUILD_VERSION\" then command[/^\\s*minos (\\S+)\\s*$/, 1] if command[/^\\s*platform (\\S+)\\s*$/, 1] == \"macos\"","when \"LC_BUILD_VERSION\" then command[/^\\s*minos (\\S+)\\s*$/, 1] if command[/^\\s*platform (\\S+)\\S*$/, 1] == \"macos\""]
   - ["FalselyAccepted","Regex","when \"LC_BUILD_VERSION\" then command[/^\\s*minos (\\S+)\\s*$/, 1] if command[/^\\s*platform (\\S+)\\s*$/, 1] == \"macos\"","when \"LC_BUILD_VERSION\" then command[/^\\s*minos (\\S+)\\s*$/, 1] if command[/^\\s*platform (\\S+)\\s*/, 1] == \"macos\""]
   - ["FalselyAccepted","Regex","when \"LC_BUILD_VERSION\" then command[/^\\s*minos (\\S+)\\s*$/, 1] if command[/^\\s*platform (\\S+)\\s*$/, 1] == \"macos\"","when \"LC_BUILD_VERSION\" then command[/^\\s*minos (\\S+)\\s*/, 1] if command[/^\\s*platform (\\S+)\\s*$/, 1] == \"macos\""]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"\" => \"i386\", \"ARM\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"\", \"ARM\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","commands.filter_map { |command| command[/^\\s*path (.+?) \\(offset \\d+\\)\\s*$/, 1] if command[/^\\s*cmd (\\S+)\\s*$/, 1] == \"LC_RPATH\" }","commands.filter_map { |command| command[/^\\s*path (.+?) \\(offset \\d+\\)\\s*$/, 1] if command[/^\\s*cmd (\\S+)\\s*$/, 1] == \"\" }"]
   - ["FalselyAccepted","StringLiteral","when \"LC_VERSION_MIN_MACOSX\" then command[/^\\s*version (\\S+)\\s*$/, 1]","when \"\" then command[/^\\s*version (\\S+)\\s*$/, 1]"]
   - ["NoControls","BlockStatement","commands.filter_map { |command| command[/^\\s*path (.+?) \\(offset \\d+\\)\\s*$/, 1] if command[/^\\s*cmd (\\S+)\\s*$/, 1] == \"LC_RPATH\" }","commands.filter_map { |command| nil if command[/^\\s*cmd (\\S+)\\s*$/, 1] == \"LC_RPATH\" }"]
@@ -737,6 +773,8 @@ lib/fledge/built_app.rb:
   - ["FalselyAccepted","Regex","@system_typelibs = config[/^system_typelibs = (.+)$/, 1].to_s.split","@system_typelibs = config[/system_typelibs = (.+)$/, 1].to_s.split"]
   - ["FalselyAccepted","Regex","@visual_c_runtime = config[/^visual_c_runtime = (.+)$/, 1].to_s.split","@visual_c_runtime = config[/^visual_c_runtime = (.+)/, 1].to_s.split"]
   - ["FalselyAccepted","Regex","@visual_c_runtime = config[/^visual_c_runtime = (.+)$/, 1].to_s.split","@visual_c_runtime = config[/visual_c_runtime = (.+)$/, 1].to_s.split"]
+  - ["FalselyAccepted","Regex","GLIBC = /^# Needs glibc (\\S+) or newer/","GLIBC = /# Needs glibc (\\S+) or newer/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A# Written by fledge build (\\S+) for (\\S+):/","HEADER = /# Written by fledge build (\\S+) for (\\S+):/"]
   - ["FalselyAccepted","StringLiteral","\"android\" => config.android,","\"\" => config.android,"]
   - ["FalselyAccepted","StringLiteral","\"ios\" => config.ios,","\"\" => config.ios,"]
   - ["FalselyAccepted","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"darwin\"","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"\""]
@@ -858,6 +896,7 @@ lib/fledge/bundle.rb:
   - "test/mobile_gem_host_test.rb"
 lib/fledge/bundle/gemspec_loads.rb:
   misses:
+  - ["FalselyAccepted","StringLiteral","SCRIPT = <<~RUBY","SCRIPT = \"\""]
   - ["NoControls","ArrayDeclaration","env = ENV.keys.grep(NativeBuild::SCRUBBED).to_h { |name| [name, nil] } # : Hash[String, String?]","env = ENV.keys.grep(NativeBuild::SCRUBBED).to_h { |name| [] } # : Hash[String, String?]"]
   - ["NoControls","BlockStatement","env = ENV.keys.grep(NativeBuild::SCRUBBED).to_h { |name| [name, nil] } # : Hash[String, String?]","env = ENV.keys.grep(NativeBuild::SCRUBBED).to_h { |name| nil } # : Hash[String, String?]"]
   - ["NoControls","BlockStatement","env = ENV.keys.grep(NativeBuild::SCRUBBED).to_h { |name| [name, nil] } # : Hash[String, String?]","nil"]
@@ -1202,15 +1241,20 @@ lib/fledge/compiled_gem.rb:
   - "test/native_build_built_files_test.rb"
 lib/fledge/config.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","PHONES = %w[ios android].freeze","PHONES = [].freeze"]
+  - ["FalselyAccepted","LogicalOperator","return value unless value && node && block_given?","return value unless value || node && block_given?"]
   - ["FalselyAccepted","MethodExpression","base = value.sub(/\\.[^.]+\\z/, \"\")","base = value.gsub(/\\.[^.]+\\z/, \"\")"]
   - ["FalselyAccepted","MethodExpression","misplaced = PER_PROGRAM.filter_map { |name| nodes.one(name) }.first","misplaced = PER_PROGRAM.filter_map { |name| nodes.one(name) }.last"]
   - ["FalselyAccepted","MethodExpression","programs.group_by { |program| value.call(program).downcase }.each_value do |same|","programs.group_by { |program| value.call(program).upcase }.each_value do |same|"]
   - ["FalselyAccepted","OptionalChaining","\"build another on its own, with fledge build #{windowed.last&.path}\"","\"build another on its own, with fledge build #{windowed.last.path}\""]
   - ["FalselyAccepted","Regex","base = value.sub(/\\.[^.]+\\z/, \"\")","base = value.sub(/\\.[^.]+/, \"\")"]
   - ["FalselyAccepted","StringLiteral","copyright: text(nodes, \"copyright\", 'copyright \"© 2026 Example, Inc.\"'),","copyright: text(nodes, \"copyright\", \"\"),"]
+  - ["FalselyAccepted","StringLiteral","description: text(nodes, \"description\", 'description \"Keeps your notes\"') { |value, node| description(value, node) },","description: text(nodes, \"description\", \"\") { |value, node| description(value, node) },"]
   - ["FalselyAccepted","StringLiteral","homepage: text(nodes, \"homepage\", 'homepage \"https://example.com/cool-app\"') { |value, node| homepage(value, node) },","homepage: text(nodes, \"homepage\", \"\") { |value, node| homepage(value, node) },"]
   - ["FalselyAccepted","StringLiteral","identifier: text(nodes, \"identifier\", 'identifier \"com.example.CoolApp\"') { |value, node| identifier(value, node) },","identifier: text(nodes, \"identifier\", \"\") { |value, node| identifier(value, node) },"]
   - ["FalselyAccepted","StringLiteral","license_file: text(nodes, \"license-file\", 'license-file \"LICENSE.txt\"') { |value, node| file(value, node, 'license-file \"LICENSE.txt\"') },","license_file: text(nodes, \"license-file\", \"\") { |value, node| file(value, node, 'license-file \"LICENSE.txt\"') },"]
+  - ["FalselyAccepted","StringLiteral","long_description: text(nodes, \"long-description\", 'long-description \"Cool App keeps your notes.\"'),","long_description: text(nodes, \"long-description\", \"\"),"]
+  - ["FalselyAccepted","StringLiteral","publisher: text(nodes, \"publisher\", 'publisher \"Example, Inc.\"'),","publisher: text(nodes, \"publisher\", \"\"),"]
   - ["FalselyAccepted","StringLiteral","value = node.only.one('version \"1.2.3\"')","value = node.only.one(\"\")"]
   tests:
   - "test/app_gems_test.rb"
@@ -1236,7 +1280,6 @@ lib/fledge/config.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/additional_license_obligations.rb:
   misses: []
   tests:
@@ -1282,11 +1325,11 @@ lib/fledge/config/build.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/document.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","hint = said.include?(\"cannot be a literal\") ? \"; KDL 2 writes true, false, and null as #true, #false, and #null\" : \"\"","hint = said.include?(\"cannot be a literal\") ? \"; KDL 2 writes true, false, and null as #true, #false, and #null\" : nil"]
   - ["FalselyAccepted","BooleanLiteral","::KDL.parse(text, version: 2, parse_types: false).nodes","::KDL.parse(text, version: 2, parse_types: true).nodes"]
+  - ["FalselyAccepted","MethodExpression","broken = text.lines.index { |line| !line.valid_encoding? }","broken = text.lines.rindex { |line| !line.valid_encoding? }"]
   tests:
   - "test/app_test.rb"
   - "test/assembly_test.rb"
@@ -1307,7 +1350,6 @@ lib/fledge/config/document.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/file_association.rb:
   misses:
   - ["FalselyAccepted","StringLiteral","value = node.text_property(\"role\", \"role=editor\")","value = node.text_property(\"role\", \"\")"]
@@ -1315,10 +1357,11 @@ lib/fledge/config/file_association.rb:
   - "test/build_from_test.rb"
   - "test/config_test.rb"
   - "test/fledge_kdl_schema_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/libraries.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","\"Write #{AdditionalLicenseObligations.block(\"libraries #{names}\".strip)} at the top level of the file, and delete this line\")","\"Write #{AdditionalLicenseObligations.block(\"libraries #{names}\")} at the top level of the file, and delete this line\")"]
+  - ["FalselyAccepted","Regex","LINUX = /\\.so(?:\\.|\\z)/","LINUX = /\\.so(?:\\.|)/"]
+  - ["FalselyAccepted","Regex","WINDOWS = /\\.dll\\z/i","WINDOWS = /\\.dll/i"]
   tests:
   - "test/app_test.rb"
   - "test/assembly_test.rb"
@@ -1337,9 +1380,11 @@ lib/fledge/config/libraries.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/linux.rb:
-  misses: []
+  misses:
+  - ["FalselyAccepted","Regex","SONAME = /\\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\\.so(?:\\.[0-9]+)*\\z/","SONAME = /\\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\\.so(?:\\.[0-9])*\\z/"]
+  - ["FalselyAccepted","Regex","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]+\\.[0-9]+\\z/","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]+\\.[0-9]\\z/"]
+  - ["FalselyAccepted","Regex","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]+\\.[0-9]+\\z/","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]\\.[0-9]+\\z/"]
   tests:
   - "test/app_test.rb"
   - "test/assembly_test.rb"
@@ -1358,13 +1403,14 @@ lib/fledge/config/linux.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/node.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","def only(properties: [], children: [])","def only(properties: [\"pym was here\"], children: [])"]
   - ["FalselyAccepted","BlockStatement","refuse(\"takes no property #{unknown}=#{properties.empty? ? '' : \"; it takes #{Node.sentence(properties.map { |key| \"#{key}=\" })}\"}\")","refuse(\"takes no property #{unknown}=#{properties.empty? ? nil : \"; it takes #{Node.sentence(properties.map { |key| \"#{key}=\" })}\"}\")"]
   - ["FalselyAccepted","BlockStatement","when false then \"#false\"","when false then nil"]
   - ["FalselyAccepted","BooleanLiteral","when false then \"#false\"","when true then \"#false\""]
   - ["FalselyAccepted","MethodExpression","return value if value.is_a?(String) && !value.strip.empty?","return value if value.is_a?(String) && !value.empty?"]
+  - ["FalselyAccepted","MethodExpression","return values.first if values.size == 1","return values.last if values.size == 1"]
   - ["FalselyAccepted","StringLiteral","when false then \"#false\"","when false then \"\""]
   tests:
   - "test/app_test.rb"
@@ -1389,7 +1435,6 @@ lib/fledge/config/node.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/nodes.rb:
   misses:
   - ["NoControls","BlockStatement","one(name)&.text(example)","nil"]
@@ -1412,7 +1457,6 @@ lib/fledge/config/nodes.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/opt_in_components.rb:
   misses: []
   tests:
@@ -1433,7 +1477,6 @@ lib/fledge/config/opt_in_components.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/phone.rb:
   misses:
   - ["FalselyAccepted","OptionalChaining","node&.refuse(\"gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}\")","node.refuse(\"gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}\")"]
@@ -1455,7 +1498,6 @@ lib/fledge/config/phone.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/program.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","unless value.is_a?(String) && !value.strip.empty?","unless value.is_a?(String) && !value.empty?"]
@@ -1489,7 +1531,6 @@ lib/fledge/config/visual_c_runtime.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/config/windows.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","return [] if msix.nil?","return [\"pym was here\"] if msix.nil?"]
@@ -1498,6 +1539,14 @@ lib/fledge/config/windows.rb:
   - ["FalselyAccepted","OptionalChaining","msix&.refuse(\"name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, \" \\","msix.refuse(\"name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, \" \\"]
   - ["FalselyAccepted","OptionalChaining","msix&.refuse(\"publisher= must be a distinguished name, such as \\\"CN=Example\\\": Partner Center's \" \\","msix.refuse(\"publisher= must be a distinguished name, such as \\\"CN=Example\\\": Partner Center's \" \\"]
   - ["FalselyAccepted","OptionalChaining","node&.refuse(\"must be central, for computers that have the Visual C++ Redistributable, not #{value.inspect}; \" \\","node.refuse(\"must be central, for computers that have the Visual C++ Redistributable, not #{value.inspect}; \" \\"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\D{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\D{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\D{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\D{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\D|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
+  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
   - ["FalselyAccepted","StringLiteral","value = msix&.text_property(\"name\", 'name=\"Example.CoolApp\"')","value = msix&.text_property(\"name\", \"\")"]
   tests:
   - "test/app_test.rb"
@@ -1517,7 +1566,6 @@ lib/fledge/config/windows.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
-  - "test/windowed_apps_test.rb"
 lib/fledge/deb.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","(bytes / 1024.0).ceil","(bytes * 1024.0).ceil"]
@@ -1540,6 +1588,7 @@ lib/fledge/deb.rb:
   - ["FalselyAccepted","Regex","text.gsub(/\\s+/, \" \").strip","text.gsub(/\\s/, \" \").strip"]
   - ["FalselyAccepted","StringLiteral","Command.run(\"gzip\", \"-n\", \"-9\", File.join(doc, \"changelog\"), install: \"Install gzip, which every Linux distribution has.\")","Command.run(\"gzip\", \"-n\", \"-9\", File.join(doc, \"changelog\"), install: \"\")"]
   - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\"fledge-deb\") do |work|","Dir.mktmpdir(\"\") do |work|"]
+  - ["FalselyAccepted","StringLiteral","SHLIBDEPS = \"Install dpkg-dev, which has it, such as with sudo apt install dpkg-dev (build-essential brings it).\"","SHLIBDEPS = \"\""]
   - ["FalselyAccepted","StringLiteral","root = File.join(work, \"root\")","root = File.join(work, \"\")"]
   - ["NoControls","ArithmeticOperator","(binaries.filter_map(&:soname).uniq - libraries).filter_map do |soname|","(binaries.filter_map(&:soname).uniq + libraries).filter_map do |soname|"]
   - ["NoControls","ArrayDeclaration","return [] if needing.empty?","return [\"pym was here\"] if needing.empty?"]
@@ -1634,6 +1683,13 @@ lib/fledge/desktop_entry.rb:
   - "test/desktop_entry_test.rb"
 lib/fledge/dmg.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","WAITS = [2, 4, 8, 16].freeze","WAITS = [].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [2, 4, 8, 16].freeze","WAITS = [0, 4, 8, 16].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [2, 4, 8, 16].freeze","WAITS = [2, 0, 8, 16].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [2, 4, 8, 16].freeze","WAITS = [2, 4, 0, 16].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [2, 4, 8, 16].freeze","WAITS = [2, 4, 8, 0].freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLICATIONS = \"Applications\"","APPLICATIONS = \"\""]
+  - ["FalselyAccepted","StringLiteral","BUSY = \"Resource busy\"","BUSY = \"\""]
   - ["NoControls","BlockStatement","Command.run(\"ditto\", bundle, File.join(stage, File.basename(bundle)), install: MacBundle::INSTALL)","nil"]
   - ["NoControls","BlockStatement","Command.run(\"hdiutil\", \"create\", \"-volname\", name, \"-srcfolder\", stage, \"-fs\", \"HFS+\", \"-format\", \"UDZO\", \"-ov\", to,","nil"]
   - ["NoControls","BlockStatement","Dir.mktmpdir(\"fledge-dmg\") do |stage|","nil"]
@@ -1732,6 +1788,7 @@ lib/fledge/entry.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","[*folders.uniq.map { |path| directory(path) }, *paths.uniq.map { |path| from_disk(File.join(full, path), path, &read) }].sort_by(&:path)","[*folders.uniq.map { |path| directory(path) }, *paths.map { |path| from_disk(File.join(full, path), path, &read) }].sort_by(&:path)"]
   - ["FalselyAccepted","MethodExpression","parent = File.join(root, *parents.first(index + 1))","parent = File.join(root, *parents.last(index + 1))"]
+  - ["FalselyAccepted","MethodExpression","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","return false if path.empty? || path.end_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")"]
   - ["FalselyAccepted","NumberLiteral","new(path:, type: :symlink, mode: 0o777, content: \"\", link:)","new(path:, type: :symlink, mode: 0, content: \"\", link:)"]
   - ["FalselyAccepted","RangeOperator","parents = path.split(\"/\")[0...-1] || []","parents = path.split(\"/\")[0..-1] || []"]
   - ["FalselyAccepted","StringLiteral","def initialize(path:, type:, mode:, content: \"\", link: \"\")","def initialize(path:, type:, mode:, content: \"\", link: \"pym was here!\")"]
@@ -1864,6 +1921,7 @@ lib/fledge/gem_folder.rb:
 lib/fledge/gem_package.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","Entry.symlink(path, entry.header.linkname)","nil"]
+  - ["FalselyAccepted","CallExpression","attr_reader :path","nil"]
   - ["FalselyAccepted","CallExpression","package.verify","nil"]
   - ["FalselyAccepted","ConditionalExpression","@contents ||= @files.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }","@contents ||= @files.select { |entry| true }.to_h { |entry| [entry.path, entry.content.to_s] }"]
   - ["FalselyAccepted","ConditionalExpression","elsif entry.symlink?","elsif false"]
@@ -1874,6 +1932,7 @@ lib/fledge/gem_package.rb:
   - ["FalselyAccepted","NullLiteral","data = nil # : String?","data = \"pym was here!\" # : String?"]
   - ["FalselyAccepted","StringLiteral","path = entry.full_name.delete_prefix(\"./\").delete_suffix(\"/\")","path = entry.full_name.delete_prefix(\"\").delete_suffix(\"/\")"]
   - ["FalselyAccepted","StringLiteral","path = entry.full_name.delete_prefix(\"./\").delete_suffix(\"/\")","path = entry.full_name.delete_prefix(\"./\").delete_suffix(\"\")"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :path","attr_reader :pym_was_here"]
   - ["NoControls","BlockStatement","Entry.directory(path)","nil"]
   - ["NoControls","BlockStatement","raise Error, \"#{@path} holds no data.tar.gz\" unless data","nil unless data"]
   - ["NoControls","BlockStatement","return nil if path.empty?","nil if path.empty?"]
@@ -1904,6 +1963,15 @@ lib/fledge/gem_wrapper.rb:
 lib/fledge/git_checkout.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","@cache = cache","nil # : Hash[[String, String], String]"]
+  - ["FalselyAccepted","NullLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => \"pym was here!\", \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","NullLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => \"pym was here!\", \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","NullLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => \"pym was here!\", \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","ObjectLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = {}.freeze"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => nil, \"\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"\" => \"0\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"0\" }.freeze","ENVIRONMENT = { \"GIT_DIR\" => nil, \"GIT_WORK_TREE\" => nil, \"GIT_INDEX_FILE\" => nil, \"GIT_TERMINAL_PROMPT\" => \"\" }.freeze"]
   - ["NoControls","ArrayDeclaration","@checkouts[[gem.uri, gem.revision]] ||= begin","@checkouts[[]] ||= begin"]
   - ["NoControls","AssignmentOperator","@checkouts[[gem.uri, gem.revision]] ||= begin","@checkouts[[gem.uri, gem.revision]] &&= begin"]
   - ["NoControls","BlockStatement","@checkouts[[gem.uri, gem.revision]] ||= begin","nil"]
@@ -2059,6 +2127,14 @@ lib/fledge/git_package.rb:
 lib/fledge/icon.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","pngs.empty? ? { LINUX.first => png(LINUX.first) } : pngs","pngs.empty? ? { LINUX.last => png(LINUX.first) } : pngs"]
+  - ["FalselyAccepted","NumberLiteral","IOS = 1024","IOS = 0"]
+  - ["FalselyAccepted","StringLiteral","\"ico\" => \"Make it with the sizes Windows shows, 16, 32, 48, 64, and 256 pixels a side.\",","\"\" => \"Make it with the sizes Windows shows, 16, 32, 48, 64, and 256 pixels a side.\","]
+  - ["FalselyAccepted","StringLiteral","\"ico\" => \"Make it with the sizes Windows shows, 16, 32, 48, 64, and 256 pixels a side.\",","\"ico\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"ios\" => \"iOS apps take one PNG of #{IOS} pixels a side, -#{IOS}, from which Xcode makes the rest.\",","\"\" => \"iOS apps take one PNG of #{IOS} pixels a side, -#{IOS}, from which Xcode makes the rest.\","]
+  - ["FalselyAccepted","StringLiteral","\"ios\" => \"iOS apps take one PNG of #{IOS} pixels a side, -#{IOS}, from which Xcode makes the rest.\",","\"ios\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","ANDROID = { \"mdpi\" => 48, \"hdpi\" => 72, \"xhdpi\" => 96, \"xxhdpi\" => 144, \"xxxhdpi\" => 192 }.freeze","ANDROID = { \"mdpi\" => 48, \"hdpi\" => 72, \"\" => 96, \"xxhdpi\" => 144, \"xxxhdpi\" => 192 }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ANDROID = { \"mdpi\" => 48, \"hdpi\" => 72, \"xhdpi\" => 96, \"xxhdpi\" => 144, \"xxxhdpi\" => 192 }.freeze","ANDROID = { \"mdpi\" => 48, \"hdpi\" => 72, \"xhdpi\" => 96, \"\" => 144, \"xxxhdpi\" => 192 }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ANDROID = { \"mdpi\" => 48, \"hdpi\" => 72, \"xhdpi\" => 96, \"xxhdpi\" => 144, \"xxxhdpi\" => 192 }.freeze","ANDROID = { \"mdpi\" => 48, \"hdpi\" => 72, \"xhdpi\" => 96, \"xxhdpi\" => 144, \"\" => 192 }.freeze"]
   tests:
   - "test/app_image_test.rb"
   - "test/assembly_test.rb"
@@ -2073,6 +2149,8 @@ lib/fledge/identity.rb:
   - ["FalselyAccepted","MethodExpression","app = app.empty? ? \"MyCoolApp\" : app.sub(/\\A(?=\\d)/, \"App\")","app = app.empty? ? \"MyCoolApp\" : app.gsub(/\\A(?=\\d)/, \"App\")"]
   - ["FalselyAccepted","MethodExpression","text.unicode_normalize(:nfkd).gsub(/\\p{Mn}/, \"\").gsub(/[^A-Za-z0-9]/, \"\")","text.unicode_normalize(:nfkd).sub(/\\p{Mn}/, \"\").gsub(/[^A-Za-z0-9]/, \"\")"]
   - ["FalselyAccepted","Regex","app = app.empty? ? \"MyCoolApp\" : app.sub(/\\A(?=\\d)/, \"App\")","app = app.empty? ? \"MyCoolApp\" : app.sub(/(?=\\d)/, \"App\")"]
+  - ["FalselyAccepted","Regex","github_owner: gemspec&.homepage.to_s[%r{\\Ahttps?://github\\.com/([A-Za-z0-9-]+)/}, 1]","github_owner: gemspec&.homepage.to_s[%r{\\Ahttps://github\\.com/([A-Za-z0-9-]+)/}, 1]"]
+  - ["FalselyAccepted","Regex","github_owner: gemspec&.homepage.to_s[%r{\\Ahttps?://github\\.com/([A-Za-z0-9-]+)/}, 1]","github_owner: gemspec&.homepage.to_s[%r{https?://github\\.com/([A-Za-z0-9-]+)/}, 1]"]
   tests:
   - "test/app_image_test.rb"
   - "test/app_test.rb"
@@ -2102,6 +2180,8 @@ lib/fledge/identity.rb:
   - "test/windows_resources_test.rb"
 lib/fledge/ignored_files.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","LIST = %w[ls-files --others --ignored --directory -z].freeze","LIST = [].freeze"]
+  - ["FalselyAccepted","ArrayDeclaration","OPTIONS = %w[-c core.fsmonitor=false -c core.longpaths=true].freeze","OPTIONS = [].freeze"]
   - ["FalselyAccepted","ArrayDeclaration","return [] unless in_repository?(folder) || gitignore?(folder)","return [\"pym was here\"] unless in_repository?(folder) || gitignore?(folder)"]
   - ["FalselyAccepted","BlockStatement","!Dir.glob(\"**/.gitignore\", File::FNM_DOTMATCH, base: folder).empty?","nil"]
   - ["FalselyAccepted","BlockStatement","@holders.fetch(path) { @holders[path] = find_holder(path) }","@holders.fetch(path) { nil }"]
@@ -2128,7 +2208,18 @@ lib/fledge/ignored_files.rb:
   - ["FalselyAccepted","LogicalOperator","Pathname(folder).expand_path.ascend.any? { |above| File.file?(above.join(\".git\")) || File.exist?(above.join(\".git/HEAD\")) }","Pathname(folder).expand_path.ascend.any? { |above| File.file?(above.join(\".git\")) && File.exist?(above.join(\".git/HEAD\")) }"]
   - ["FalselyAccepted","LogicalOperator","return [] unless in_repository?(folder) || gitignore?(folder)","return [] unless in_repository?(folder) && gitignore?(folder)"]
   - ["FalselyAccepted","MethodExpression","Pathname(folder).expand_path.ascend.any? { |above| File.file?(above.join(\".git\")) || File.exist?(above.join(\".git/HEAD\")) }","Pathname(folder).expand_path.ascend.all? { |above| File.file?(above.join(\".git\")) || File.exist?(above.join(\".git/HEAD\")) }"]
+  - ["FalselyAccepted","NullLiteral","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => \"pym was here!\", \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze"]
+  - ["FalselyAccepted","NullLiteral","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => \"pym was here!\", \"LC_ALL\" => \"C\").freeze"]
+  - ["FalselyAccepted","NullLiteral","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => nil, \"GIT_OBJECT_DIRECTORY\" => nil,","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => \"pym was here!\", \"GIT_OBJECT_DIRECTORY\" => nil,"]
+  - ["FalselyAccepted","NullLiteral","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => nil, \"GIT_OBJECT_DIRECTORY\" => nil,","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => nil, \"GIT_OBJECT_DIRECTORY\" => \"pym was here!\","]
+  - ["FalselyAccepted","StringLiteral","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze","\"\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze"]
+  - ["FalselyAccepted","StringLiteral","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"\" => nil, \"LC_ALL\" => \"C\").freeze"]
+  - ["FalselyAccepted","StringLiteral","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"\" => \"C\").freeze"]
+  - ["FalselyAccepted","StringLiteral","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"C\").freeze","\"GIT_ALTERNATE_OBJECT_DIRECTORIES\" => nil, \"GIT_PREFIX\" => nil, \"LC_ALL\" => \"\").freeze"]
   - ["FalselyAccepted","StringLiteral","(folder == \".\" || File.exist?(File.join(@root, folder, \".git\"))) ? folder : repository(File.dirname(folder))","(folder == \".\" || File.exist?(File.join(@root, folder, \"\"))) ? folder : repository(File.dirname(folder))"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => nil, \"GIT_OBJECT_DIRECTORY\" => nil,","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"\" => nil, \"GIT_OBJECT_DIRECTORY\" => nil,"]
+  - ["FalselyAccepted","StringLiteral","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => nil, \"GIT_OBJECT_DIRECTORY\" => nil,","ENVIRONMENT = GitCheckout::ENVIRONMENT.merge(\"GIT_COMMON_DIR\" => nil, \"\" => nil,"]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"An app leaves out the files git ignores, and only git can say which those are. Install git (https://git-scm.com), \" \\","INSTALL = \"\""]
   - ["FalselyAccepted","StringLiteral","Pathname(folder).expand_path.ascend.any? { |above| File.file?(above.join(\".git\")) || File.exist?(above.join(\".git/HEAD\")) }","Pathname(folder).expand_path.ascend.any? { |above| File.file?(above.join(\"\")) || File.exist?(above.join(\".git/HEAD\")) }"]
   - ["FalselyAccepted","StringLiteral","folder = (repository == \".\") ? @root : File.join(@root, repository)","folder = (repository == \"\") ? @root : File.join(@root, repository)"]
   - ["FalselyAccepted","StringLiteral","list(\".\")","list(\"\")"]
@@ -2214,6 +2305,7 @@ lib/fledge/ignored_files.rb:
   - "test/project_files_test.rb"
 lib/fledge/install_name_tool.rb:
   misses:
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"Install Xcode's command line tools (xcode-select --install), which have install_name_tool and codesign.\"","INSTALL = \"\""]
   - ["NoControls","BlockStatement","Dir.mktmpdir(\"fledge-install-name-tool\") do |dir|","nil"]
   - ["NoControls","BlockStatement","file = File.join(dir, name)","nil"]
   - ["NoControls","CallExpression","File.binread(file)","nil"]
@@ -2269,10 +2361,17 @@ lib/fledge/installers.rb:
   - "test/installers_test.rb"
 lib/fledge/license_policy.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","\"LLVM-exception\" => %w[Apache-2.0],","\"LLVM-exception\" => [],"]
   - ["FalselyAccepted","ArrayDeclaration","ruled_for = EXCEPTIONS.fetch(@tokens.shift.to_s, [])","ruled_for = EXCEPTIONS.fetch(@tokens.shift.to_s, [\"pym was here\"])"]
   - ["FalselyAccepted","BlockStatement","return nil if @tokens.empty?","nil if @tokens.empty?"]
   - ["FalselyAccepted","ConditionalExpression","return nil if @tokens.empty?","return nil if false"]
+  - ["FalselyAccepted","MethodExpression","RULINGS.index(ruling) || RULINGS.size","RULINGS.rindex(ruling) || RULINGS.size"]
   - ["FalselyAccepted","MethodExpression","ruled_for = EXCEPTIONS.fetch(@tokens.shift.to_s, [])","ruled_for = EXCEPTIONS.fetch(@tokens.pop.to_s, [])"]
+  - ["FalselyAccepted","NullLiteral","\"GCC-exception-2.0-note\" => nil,","\"GCC-exception-2.0-note\" => \"pym was here!\","]
+  - ["FalselyAccepted","StringLiteral","\"GCC-exception-2.0-note\" => nil,","\"\" => nil,"]
+  - ["FalselyAccepted","StringLiteral","\"LLVM-exception\" => %w[Apache-2.0],","\"\" => %w[Apache-2.0],"]
+  - ["FalselyAccepted","StringLiteral","ALIASES = { \"BSDL\" => \"BSD-2-Clause\", \"PSFL\" => \"PSF-2.0\" }.freeze","ALIASES = { \"BSDL\" => \"BSD-2-Clause\", \"\" => \"PSF-2.0\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ALIASES = { \"BSDL\" => \"BSD-2-Clause\", \"PSFL\" => \"PSF-2.0\" }.freeze","ALIASES = { \"BSDL\" => \"BSD-2-Clause\", \"PSFL\" => \"\" }.freeze"]
   tests:
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
@@ -2285,12 +2384,12 @@ lib/fledge/license_policy.rb:
   - "test/mobile_build_test.rb"
   - "test/mobile_runtime_test.rb"
   - "test/release_files_test.rb"
-  - "test/runtime_builder_key_test.rb"
   - "test/runtime_builder_test.rb"
   - "test/runtime_contents_test.rb"
   - "test/sbom_test.rb"
 lib/fledge/linkage.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [],"]
   - ["FalselyAccepted","ArrayDeclaration","@needed = [] # : Array[String]","@needed = [\"pym was here\"] # : Array[String]"]
   - ["FalselyAccepted","ArrayDeclaration","@shipped = (os == \"darwin\") ? shipped : []","@shipped = (os == \"darwin\") ? shipped : [\"pym was here\"]"]
   - ["FalselyAccepted","ArrayDeclaration","def initialize(os:, cpu: nil, provided: [], system: [], readers: Binary::Readers.local(os), visual_c_runtime: nil, shipped: [])","def initialize(os:, cpu: nil, provided: [\"pym was here\"], system: [], readers: Binary::Readers.local(os), visual_c_runtime: nil, shipped: [])"]
@@ -2326,8 +2425,37 @@ lib/fledge/linkage.rb:
   - ["FalselyAccepted","MethodExpression","needs.flat_map { |path, library| found_beside(path, binaries.fetch(path), library, beside) }.uniq","needs.flat_map { |path, library| found_beside(path, binaries.fetch(path), library, beside) }"]
   - ["FalselyAccepted","MethodExpression","return [binaries.sort.to_h, added.sort] if wanted.empty?","return [binaries.sort.to_h, added] if wanted.empty?"]
   - ["FalselyAccepted","MethodExpression","return names.first.to_s if names.one?","return names.last.to_s if names.one?"]
+  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],"]
+  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{/System/Library/Frameworks/}],"]
+  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib}, %r{\\A/System/Library/Frameworks/}],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll/i],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[^a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","/\\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,","/(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,"]
+  - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,"]
+  - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)/,"]
+  - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/\\Ald-linux[-\\w.]*\\.so\\.\\d/,"]
+  - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/ld-linux[-\\w.]*\\.so\\.\\d\\z/,"]
+  - ["FalselyAccepted","Regex","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i","GCC_RUNTIME = /(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i"]
+  - ["FalselyAccepted","Regex","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll/i"]
+  - ["FalselyAccepted","Regex","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll\\z/i","RUBY_DLL = /[\\w-]*-ruby\\d+\\.dll\\z/i"]
+  - ["FalselyAccepted","Regex","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll\\z/i","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll/i"]
+  - ["FalselyAccepted","Regex","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i","VISUAL_C_RUNTIME = /(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i"]
+  - ["FalselyAccepted","Regex","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll/i"]
   - ["FalselyAccepted","StringLiteral","dyld = Dyld.new(binaries) if @os == \"darwin\"","dyld = Dyld.new(binaries) if @os == \"\""]
   - ["FalselyAccepted","StringLiteral","if @os == \"darwin\"","if @os == \"\""]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :pym_was_here, :folder, :removed)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :searched, :folder, :pym_was_here)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :searched, :pym_was_here, :removed)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :pym_was_here, :searched, :folder, :removed)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:pym_was_here, :copies, :searched, :folder, :removed)"]
   - ["FalselyAccepted","SymbolLiteral","elsif dyld && !@provided.map(&:downcase).include?(File.basename(library).downcase)","elsif dyld && !@provided.map(&:pym_was_here).include?(File.basename(library).downcase)"]
   - ["NoControls","ArrayDeclaration","[:refuse_unreached, Carried.new(library, copies, dyld.run_paths(path), folder, removed)]","[]"]
   - ["NoControls","ArrayDeclaration","none = [] # : Array[String]","none = [\"pym was here\"] # : Array[String]"]
@@ -2424,6 +2552,7 @@ lib/fledge/linkage/dyld.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","@chains[target] = @chains.fetch(target) + added","@chains[target] = @chains.fetch(target) - added"]
   - ["FalselyAccepted","ArithmeticOperator","added = @chains.fetch(path) - @chains.fetch(target)","added = @chains.fetch(path) + @chains.fetch(target)"]
+  - ["FalselyAccepted","ArrayDeclaration","PREFIXES = %w[@rpath/ @loader_path/ @executable_path/].freeze","PREFIXES = [].freeze"]
   - ["FalselyAccepted","ArrayDeclaration","def initialize(binaries, others: [])","def initialize(binaries, others: [\"pym was here\"])"]
   - ["FalselyAccepted","ArrayDeclaration","resolve_through(@chains.fetch(path, []), path, library)","resolve_through(@chains.fetch(path, [\"pym was here\"]), path, library)"]
   - ["FalselyAccepted","BlockStatement",":unknown","nil"]
@@ -2487,7 +2616,8 @@ lib/fledge/linkage/dyld.rb:
   - "test/linkage_test.rb"
   - "test/precompiled_gems_test.rb"
 lib/fledge/linux_floor.rb:
-  misses: []
+  misses:
+  - ["FalselyAccepted","StringLiteral","compiler: \"GCC, gcc-c++\")","compiler: \"\")"]
   tests:
   - "test/build_from_test.rb"
   - "test/gem_app_build_test.rb"
@@ -2540,6 +2670,7 @@ lib/fledge/mac_bundle.rb:
   - ["FalselyAccepted","StringLiteral","\"CFBundlePackageType\" => \"APPL\",","\"\" => \"APPL\","]
   - ["FalselyAccepted","StringLiteral","\"CFBundlePackageType\" => \"APPL\",","\"CFBundlePackageType\" => \"\","]
   - ["FalselyAccepted","StringLiteral","\"NSHighResolutionCapable\" => true,","\"\" => true,"]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"It comes with macOS, in /usr/bin.\"","INSTALL = \"\""]
   - ["FalselyAccepted","StringLiteral","new(identity, folder:) if platform.os == \"darwin\" && identity.windowed?","new(identity, folder:) if platform.os == \"\" && identity.windowed?"]
   - ["NoControls","ArrayDeclaration","def finish(launcher, helpers: [], signing: nil)","def finish(launcher, helpers: [\"pym was here\"], signing: nil)"]
   - ["NoControls","BlockStatement","\"#{@identity.name}.icns\"","nil"]
@@ -2611,14 +2742,25 @@ lib/fledge/mac_bundle.rb:
 lib/fledge/mac_signing.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","(@identity == \"-\") ? %w[] : %w[--timestamp]","(@identity == \"-\") ? [\"pym was here\"] : %w[--timestamp]"]
+  - ["FalselyAccepted","ArrayDeclaration","TIMESTAMP_FAILURES = [\"The timestamp service is not available.\", \"A timestamp was expected but was not found.\"].freeze","TIMESTAMP_FAILURES = [].freeze"]
+  - ["FalselyAccepted","ArrayDeclaration","WAITS = [5, 10, 20, 40].freeze","WAITS = [].freeze"]
   - ["FalselyAccepted","BlockStatement","(@identity == \"-\") ? %w[] : %w[--timestamp]","(@identity == \"-\") ? nil : %w[--timestamp]"]
+  - ["FalselyAccepted","CallExpression","attr_reader :identity","nil"]
   - ["FalselyAccepted","ConditionalExpression","header.bytesize == 16 && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1","header.bytesize == 16 && true && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1"]
   - ["FalselyAccepted","ConditionalExpression","header.bytesize == 16 && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1","true && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1"]
   - ["FalselyAccepted","ConditionalExpression","header.bytesize == 16 && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1","true && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1"]
   - ["FalselyAccepted","LogicalOperator","header.bytesize == 16 && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1","header.bytesize == 16 || header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1"]
   - ["FalselyAccepted","NullLiteral","def initialize(identity, waits: WAITS, notary: nil)","def initialize(identity, waits: WAITS, notary: \"pym was here!\")"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [5, 10, 20, 40].freeze","WAITS = [0, 10, 20, 40].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [5, 10, 20, 40].freeze","WAITS = [5, 0, 20, 40].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [5, 10, 20, 40].freeze","WAITS = [5, 10, 0, 40].freeze"]
+  - ["FalselyAccepted","NumberLiteral","WAITS = [5, 10, 20, 40].freeze","WAITS = [5, 10, 20, 0].freeze"]
   - ["FalselyAccepted","NumberLiteral","header.bytesize == 16 && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1","header.bytesize == 16 && header.unpack1(\"N\") != 0 && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1"]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"It comes with macOS, in /usr/bin.\"","INSTALL = \"\""]
+  - ["FalselyAccepted","StringLiteral","TIMESTAMP_FAILURES = [\"The timestamp service is not available.\", \"A timestamp was expected but was not found.\"].freeze","TIMESTAMP_FAILURES = [\"\", \"A timestamp was expected but was not found.\"].freeze"]
+  - ["FalselyAccepted","StringLiteral","TIMESTAMP_FAILURES = [\"The timestamp service is not available.\", \"A timestamp was expected but was not found.\"].freeze","TIMESTAMP_FAILURES = [\"The timestamp service is not available.\", \"\"].freeze"]
   - ["FalselyAccepted","StringLiteral","header.bytesize == 16 && header.unpack1(\"N\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1","header.bytesize == 16 && header.unpack1(\"\") != 0xCAFEBABE && header.byteslice(12, 4).to_s.unpack1(\"V\") == 1"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :identity","attr_reader :pym_was_here"]
   - ["NoControls","ArrayDeclaration","def sign_bundle(path, identifier:, helpers: [])","def sign_bundle(path, identifier:, helpers: [\"pym was here\"])"]
   - ["NoControls","BlockStatement","Command.run(\"codesign\", *, install: INSTALL)","nil"]
   - ["NoControls","BlockStatement","codesign(\"--force\", \"--sign\", @identity, *timestamp, path)","nil"]
@@ -2856,6 +2998,20 @@ lib/fledge/mobile_extensions.rb:
 lib/fledge/mobile_extensions/built_for.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","@ndk = ndk","nil"]
+  - ["FalselyAccepted","ObjectLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = {}.freeze"]
+  - ["FalselyAccepted","ObjectLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = {}.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"\" => \"Mac Catalyst\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"\" => \"x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"\" }.freeze"]
   - ["NoControls","BlockStatement","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : nil} #{MACHINES.fetch(machine, machine)}\""]
   - ["NoControls","BlockStatement","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\s+0x/) ? nil : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
   - ["NoControls","BlockStatement","Open3.capture2e(*command)","nil"]
@@ -3166,6 +3322,7 @@ lib/fledge/mobile_extensions/linking.rb:
   - ["FalselyAccepted","Regex","when /\\A-Wl,-(?:weak_)?framework,[^,]+\\z/, /\\A-l./ then flags << token","when /-Wl,-(?:weak_)?framework,[^,]+\\z/, /\\A-l./ then flags << token"]
   - ["FalselyAccepted","Regex","when /\\A-Wl,-(?:weak_)?framework,[^,]+\\z/, /\\A-l./ then flags << token","when /\\A-Wl,-(?:weak_)?framework,[^,]+/, /\\A-l./ then flags << token"]
   - ["FalselyAccepted","Regex","when /\\A-Wl,-(?:weak_)?framework,[^,]+\\z/, /\\A-l./ then flags << token","when /\\A-Wl,-(?:weak_)?framework,[^,]+\\z/, /-l./ then flags << token"]
+  - ["FalselyAccepted","StringLiteral","LOCAL_LIBS_MARK = \"FLEDGE_LOCAL_LIBS=\"","LOCAL_LIBS_MARK = \"\""]
   - ["FalselyAccepted","StringLiteral","folders = flags.filter_map { |flag| flag.delete_prefix(\"-L\") if flag.start_with?(\"-L\") }","folders = flags.filter_map { |flag| flag.delete_prefix(\"\") if flag.start_with?(\"-L\") }"]
   - ["FalselyAccepted","StringLiteral","folders = flags.filter_map { |flag| flag.delete_prefix(\"-L\") if flag.start_with?(\"-L\") }","folders = flags.filter_map { |flag| flag.delete_prefix(\"-L\") if flag.start_with?(\"\") }"]
   - ["FalselyAccepted","StringLiteral","folders = flags.filter_map { |flag| flag.delete_prefix(\"-L\") if flag.start_with?(\"-L\") }","folders = flags.filter_map { |flag| flag.delete_prefix(\"-L\") if flag.start_with?(\"\") }"]
@@ -3183,6 +3340,9 @@ lib/fledge/mobile_extensions/ndk.rb:
   - ["FalselyAccepted","MethodExpression","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"Library\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"Library\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]"]
   - ["FalselyAccepted","Regex","newest = candidates.max_by { |folder| Gem::Version.new(File.basename(folder)[/\\A[\\d.]+/] || \"0\") }","newest = candidates.max_by { |folder| Gem::Version.new(File.basename(folder)[/[\\d.]+/] || \"0\") }"]
   - ["FalselyAccepted","Regex","newest = candidates.max_by { |folder| Gem::Version.new(File.basename(folder)[/\\A[\\d.]+/] || \"0\") }","newest = candidates.max_by { |folder| Gem::Version.new(File.basename(folder)[/\\A[\\d.]/] || \"0\") }"]
+  - ["FalselyAccepted","StringLiteral","RECOMMENDED = \"30.0.16248370\"","RECOMMENDED = \"\""]
+  - ["FalselyAccepted","StringLiteral","TAGS = { \"arm64-darwin\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze","TAGS = { \"\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","TAGS = { \"arm64-darwin\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze","TAGS = { \"arm64-darwin\" => \"\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"Library\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]","[env[\"ANDROID_HOME\"], env[\"\"], File.join(home, \"Library\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]"]
   - ["FalselyAccepted","StringLiteral","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"Library\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]"]
   - ["FalselyAccepted","StringLiteral","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"Library\", \"Android\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]","[env[\"ANDROID_HOME\"], env[\"ANDROID_SDK_ROOT\"], File.join(home, \"Library\", \"\", \"sdk\"), File.join(home, \"Android\", \"Sdk\")]"]
@@ -3216,12 +3376,17 @@ lib/fledge/mobile_extensions/rake_build.rb:
   - ["FalselyAccepted","ConditionalExpression","return tools if target.abi","return tools if false"]
   - ["FalselyAccepted","ConditionalExpression","return tools if target.abi","return tools if true"]
   - ["FalselyAccepted","MethodExpression","places = spec.require_paths.reject { |path| File.absolute_path?(path) }.map { |path| File.join(root, path) }","places = spec.require_paths.select { |path| File.absolute_path?(path) }.map { |path| File.join(root, path) }"]
+  - ["FalselyAccepted","Regex","SHARED = /\\.(?:so|bundle|dylib)(?:\\.\\d+)*\\z/","SHARED = /\\.(?:so|bundle|dylib)(?:\\.\\D+)*\\z/"]
+  - ["FalselyAccepted","Regex","SHARED = /\\.(?:so|bundle|dylib)(?:\\.\\d+)*\\z/","SHARED = /\\.(?:so|bundle|dylib)(?:\\.\\d)*\\z/"]
+  - ["FalselyAccepted","Regex","SHARED = /\\.(?:so|bundle|dylib)(?:\\.\\d+)*\\z/","SHARED = /\\.(?:so|bundle|dylib)(?:\\.\\d+)*/"]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_REPORT\" => report, \"FLEDGE_RUBY\" => @ruby, \"RUBY\" => @ruby,","\"\" => report, \"FLEDGE_RUBY\" => @ruby, \"RUBY\" => @ruby,"]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_REPORT\" => report, \"FLEDGE_RUBY\" => @ruby, \"RUBY\" => @ruby,","\"FLEDGE_REPORT\" => report, \"\" => @ruby, \"RUBY\" => @ruby,"]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_REPORT\" => report, \"FLEDGE_RUBY\" => @ruby, \"RUBY\" => @ruby,","\"FLEDGE_REPORT\" => report, \"FLEDGE_RUBY\" => @ruby, \"\" => @ruby,"]
   - ["FalselyAccepted","StringLiteral","\"Leave the gem out of the app's #{target.abi ? 'android' : 'ios'} build (gem \\\"#{gem.name}\\\", platforms: [...] in the Gemfile).\"","\"\""]
   - ["FalselyAccepted","StringLiteral","@run.call(env, @ruby, \"--disable=rubyopt\", write(folder, \"build.rb\", BUILD), extension, dest, File.join(root, File.dirname(extension)),","@run.call(env, @ruby, \"\", write(folder, \"build.rb\", BUILD), extension, dest, File.join(root, File.dirname(extension)),"]
+  - ["FalselyAccepted","StringLiteral","BUILD = <<~RUBY","BUILD = \"\""]
   - ["FalselyAccepted","StringLiteral","FileUtils.mkdir_p(dest = File.join(folder, \"install\"))","FileUtils.mkdir_p(dest = File.join(folder, \"\"))"]
+  - ["FalselyAccepted","StringLiteral","HOOK = <<~'RUBY'","HOOK = \"\""]
   - ["FalselyAccepted","StringLiteral","folder = File.join(@work, target.name, \"#{spec.full_name}-rake\")","folder = File.join(@work, target.name, \"\")"]
   - ["FalselyAccepted","StringLiteral","report = File.join(folder, \"extensions.jsonl\")","report = File.join(folder, \"\")"]
   - ["FalselyAccepted","StringLiteral","what = \"building #{gem}'s extension #{extension} for #{target.name}\"","what = \"\""]
@@ -3310,6 +3475,7 @@ lib/fledge/mobile_extensions/runner.rb:
   - "test/mobile_extensions_test.rb"
 lib/fledge/mobile_extensions/rust.rb:
   misses:
+  - ["FalselyAccepted","StringLiteral","SHIM = <<~'RUBY'","SHIM = \"\""]
   - ["FalselyAccepted","StringLiteral","TRIPLES.fetch(name) { raise Error, \"Fledge knows no Rust target for #{name}\" }","TRIPLES.fetch(name) { raise Error, \"\" }"]
   - ["FalselyAccepted","StringLiteral","folder, _, status = Open3.capture3(env, \"rustc\", \"--print\", \"target-libdir\", \"--target\", rust)","folder, _, status = Open3.capture3(env, \"\", \"--print\", \"target-libdir\", \"--target\", rust)"]
   - ["FalselyAccepted","StringLiteral","folder, _, status = Open3.capture3(env, \"rustc\", \"--print\", \"target-libdir\", \"--target\", rust)","folder, _, status = Open3.capture3(env, \"rustc\", \"\", \"target-libdir\", \"--target\", rust)"]
@@ -3338,6 +3504,10 @@ lib/fledge/mobile_extensions/sources.rb:
   - "test/mobile_extensions_test.rb"
 lib/fledge/mobile_extensions/targets.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","IOS_SLICES = %w[ios-arm64 ios-arm64-simulator].freeze","IOS_SLICES = [].freeze"]
+  - ["FalselyAccepted","StringLiteral","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze","ANDROID_ABIS = { \"\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"\" => \"x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","IOS_DLDFLAGS = \"-Wl,-headerpad_max_install_names\"","IOS_DLDFLAGS = \"\""]
   - ["NoControls","ArrayDeclaration","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\")].join(File::PATH_SEPARATOR),","\"PATH\" => [].join(File::PATH_SEPARATOR),"]
   - ["NoControls","ArrayDeclaration","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact","tools = %w[CC CXX AR RANLIB].to_h { |name| [] }.compact"]
   - ["NoControls","ArrayDeclaration","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact","tools = [].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact"]
@@ -3505,7 +3675,10 @@ lib/fledge/mobile_extensions/targets.rb:
   - ["NoControls","SymbolLiteral","Target.new(name: slice, root:, arch_dir:, libdir: root, environment: with_tools(environment), abi: nil)","Target.new(pym_was_here: slice, root:, arch_dir:, libdir: root, environment: with_tools(environment), abi: nil)"]
   tests: []
 lib/fledge/mobile_platform.rb:
-  misses: []
+  misses:
+  - ["FalselyAccepted","ArrayDeclaration","\"android\" => %w[aarch64-linux-android x86_64-linux-android],","\"android\" => [],"]
+  - ["FalselyAccepted","ArrayDeclaration","\"ios\" => %w[arm64-darwin],","\"ios\" => [],"]
+  - ["FalselyAccepted","StringLiteral","\"ios\" => %w[arm64-darwin],","\"\" => %w[arm64-darwin],"]
   tests:
   - "test/app_gems_test.rb"
   - "test/mobile_build_test.rb"
@@ -3606,6 +3779,7 @@ lib/fledge/mobile_project/android.rb:
   - ["FalselyAccepted","MethodExpression","names = Dir.children(bin).sort","names = Dir.children(bin)"]
   - ["FalselyAccepted","MethodExpression","text.gsub(\"\\\\\") { \"\\\\\\\\\" }.gsub(\"'\") { \"\\\\'\" }","text.gsub(\"\\\\\") { \"\\\\\\\\\" }.sub(\"'\") { \"\\\\'\" }"]
   - ["FalselyAccepted","MethodExpression","text.gsub(\"\\\\\") { \"\\\\\\\\\" }.gsub(\"'\") { \"\\\\'\" }","text.sub(\"\\\\\") { \"\\\\\\\\\" }.gsub(\"'\") { \"\\\\'\" }"]
+  - ["FalselyAccepted","Regex","APPLICATION_ID = /\\A[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+\\z/","APPLICATION_ID = /[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+\\z/"]
   - ["FalselyAccepted","StringLiteral","\"LOAD_EXTENSIONS\" => \"\",","\"LOAD_EXTENSIONS\" => \"pym was here!\","]
   - ["FalselyAccepted","StringLiteral","escaped.gsub(\"&\", \"&amp;\").gsub(\"<\", \"&lt;\").gsub(\">\", \"&gt;\")","escaped.gsub(\"&\", \"&amp;\").gsub(\"<\", \"\").gsub(\">\", \"&gt;\")"]
   - ["FalselyAccepted","StringLiteral","escaped.gsub(\"&\", \"&amp;\").gsub(\"<\", \"&lt;\").gsub(\">\", \"&gt;\")","escaped.gsub(\"&\", \"&amp;\").gsub(\"<\", \"&lt;\").gsub(\">\", \"\")"]
@@ -3633,6 +3807,10 @@ lib/fledge/mobile_project/android_libraries.rb:
   - ["FalselyAccepted","ConditionalExpression","return name if name.match?(SAFE)","return name if true"]
   - ["FalselyAccepted","ConditionalExpression","write_cxx_runtime_notice(ruby_root, carried) unless carried.empty?","write_cxx_runtime_notice(ruby_root, carried) unless false"]
   - ["FalselyAccepted","ConditionalExpression","write_cxx_runtime_notice(ruby_root, carried) unless carried.empty?","write_cxx_runtime_notice(ruby_root, carried) unless true"]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME = \"libc++_shared.so\"","CXX_RUNTIME = \"\""]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME_LICENSE = \"NOTICE\"","CXX_RUNTIME_LICENSE = \"\""]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME_NOTICE = \"libc++_shared.txt\"","CXX_RUNTIME_NOTICE = \"\""]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME_TEXT = <<~TEXT","CXX_RUNTIME_TEXT = \"\""]
   - ["FalselyAccepted","StringLiteral","abi if carry_cxx_runtime_for(build, File.join(project, \"src\", \"main\", \"jniLibs\", abi))","abi if carry_cxx_runtime_for(build, File.join(project, \"\", \"main\", \"jniLibs\", abi))"]
   - ["FalselyAccepted","StringLiteral","abi if carry_cxx_runtime_for(build, File.join(project, \"src\", \"main\", \"jniLibs\", abi))","abi if carry_cxx_runtime_for(build, File.join(project, \"src\", \"\", \"jniLibs\", abi))"]
   - ["FalselyAccepted","StringLiteral","abi if carry_cxx_runtime_for(build, File.join(project, \"src\", \"main\", \"jniLibs\", abi))","abi if carry_cxx_runtime_for(build, File.join(project, \"src\", \"main\", \"\", abi))"]
@@ -3684,6 +3862,7 @@ lib/fledge/mobile_project/android_libraries.rb:
 lib/fledge/mobile_project/android_linkage.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","Linkage.new(os: \"android\", cpu:, provided: RUNTIME + carried, system: @host, readers: @readers).tap { |made| @linkages << made }","Linkage.new(os: \"android\", cpu:, provided: RUNTIME - carried, system: @host, readers: @readers).tap { |made| @linkages << made }"]
+  - ["FalselyAccepted","ArrayDeclaration","RUNTIME = %w[libruby.so libfledgeruby.so].freeze","RUNTIME = [].freeze"]
   - ["FalselyAccepted","ArrayDeclaration","carried = File.directory?(folder) ? Dir.children(folder).select { |name| name.end_with?(\".so\") } : [] # : Array[String]","carried = File.directory?(folder) ? Dir.children(folder).select { |name| name.end_with?(\".so\") } : [\"pym was here\"] # : Array[String]"]
   - ["FalselyAccepted","ArrayDeclaration","linkages = @linkages.empty? ? [check_for(nil, [])] : @linkages","linkages = @linkages.empty? ? [] : @linkages"]
   - ["FalselyAccepted","ArrayDeclaration","linkages = @linkages.empty? ? [check_for(nil, [])] : @linkages","linkages = @linkages.empty? ? [check_for(nil, [\"pym was here\"])] : @linkages"]
@@ -3730,6 +3909,13 @@ lib/fledge/mobile_project/android_packaging.rb:
   - ["FalselyAccepted","MethodExpression","case setting(text.sub(APPLIES) { script })","case setting(text.gsub(APPLIES) { script })"]
   - ["FalselyAccepted","MethodExpression","text.gsub(COMMENTS, \"\").gsub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }","text.gsub(COMMENTS, \"\").sub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }"]
   - ["FalselyAccepted","MethodExpression","text.gsub(COMMENTS, \"\").gsub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }","text.sub(COMMENTS, \"\").gsub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }"]
+  - ["FalselyAccepted","Regex","COMMENTS = %r{/\\*.*?\\*/|//[^\\n]*}m","COMMENTS = %r{/\\*.*?\\*/|//[\\n]*}m"]
+  - ["FalselyAccepted","Regex","COMMENTS = %r{/\\*.*?\\*/|//[^\\n]*}m","COMMENTS = %r{/\\*.*?\\*/|//[^\\n]}m"]
+  - ["FalselyAccepted","Regex","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]*/","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\S*\\.\\s*useLegacyPackaging\\b[^\\n]*/"]
+  - ["FalselyAccepted","Regex","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]*/","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\S*useLegacyPackaging\\b[^\\n]*/"]
+  - ["FalselyAccepted","Regex","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]*/","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[\\n]*/"]
+  - ["FalselyAccepted","Regex","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]*/","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]/"]
+  - ["FalselyAccepted","Regex","DEX = /\\bdex\\s*\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]*/","DEX = /\\bdex\\s\\{[^{}]*\\}|\\bdex\\s*\\.\\s*useLegacyPackaging\\b[^\\n]*/"]
   - ["FalselyAccepted","StringLiteral","text.gsub(COMMENTS, \"\").gsub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }","text.gsub(COMMENTS, \"\").gsub(DEX, \"pym was here!\").scan(SETTING) { found = ::Regexp.last_match(1) }"]
   - ["FalselyAccepted","StringLiteral","text.gsub(COMMENTS, \"\").gsub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }","text.gsub(COMMENTS, \"pym was here!\").gsub(DEX, \"\").scan(SETTING) { found = ::Regexp.last_match(1) }"]
   - ["NoControls","BooleanLiteral","def initialize(extensions, runtime: false)","def initialize(extensions, runtime: true)"]
@@ -3881,6 +4067,7 @@ lib/fledge/mobile_project/ios_libraries.rb:
 lib/fledge/mobile_project/ios_ruby_extensions.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","found = frameworks","nil"]
+  - ["FalselyAccepted","CallExpression","attr_reader :indexes","nil"]
   - ["FalselyAccepted","CallExpression","found.keys","nil"]
   - ["FalselyAccepted","ConditionalExpression","paths[name.to_s] << path.to_s if path","paths[name.to_s] << path.to_s if true"]
   - ["FalselyAccepted","MethodExpression","(names.values.first || []).to_h do |name|","(names.values.last || []).to_h do |name|"]
@@ -3888,6 +4075,8 @@ lib/fledge/mobile_project/ios_ruby_extensions.rb:
   - ["FalselyAccepted","MethodExpression","names = lines.transform_values { |paths| (paths.keys - [LIBRARY]).sort }","names = lines.transform_values { |paths| (paths.keys - [LIBRARY]) }"]
   - ["FalselyAccepted","MethodExpression","slices.any? { |slice| File.directory?(File.join(@runtime, slice, RUBY)) }","slices.all? { |slice| File.directory?(File.join(@runtime, slice, RUBY)) }"]
   - ["FalselyAccepted","NumberLiteral","name, path = line.split(\"\\t\", 2)","name, path = line.split(\"\\t\", 0)"]
+  - ["FalselyAccepted","StringLiteral","INDEXES = \"fledge.xcframeworks\"","INDEXES = \"\""]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :indexes","attr_reader :pym_was_here"]
   - ["NoControls","BlockStatement","IOSFrameworks.xcframeworks(project, found.map { |name, files| xcframework(name, files) }, identifier:, version:)","IOSFrameworks.xcframeworks(project, found.map { |name, files| nil }, identifier:, version:)"]
   - ["NoControls","BlockStatement","IOSFrameworks::Framework.new(name, files, manifests(name), index(name))","nil"]
   tests:
@@ -3906,6 +4095,9 @@ lib/fledge/msix.rb:
   - ["FalselyAccepted","OptionalChaining","listed = (@windows&.msix_dependencies || []).map do |dependency|","listed = (@windows.msix_dependencies || []).map do |dependency|"]
   - ["FalselyAccepted","Regex","File.binread(File.join(@folder, CONFIG)).match?(/^visual_c_runtime = /)","File.binread(File.join(@folder, CONFIG)).match?(/visual_c_runtime = /)"]
   - ["FalselyAccepted","Regex","config.gsub(/^(?:identifier|visual_c_runtime) = [^\\n]*\\n/, \"\")","config.gsub(/(?:identifier|visual_c_runtime) = [^\\n]*\\n/, \"\")"]
+  - ["FalselyAccepted","StringLiteral","\"xmlns\" => \"http://schemas.microsoft.com/appx/manifest/foundation/windows10\",","\"xmlns\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"xmlns:rescap\" => \"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\",","\"xmlns:rescap\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"xmlns:uap\" => \"http://schemas.microsoft.com/appx/manifest/uap/windows10\",","\"xmlns:uap\" => \"\","]
   - ["FalselyAccepted","StringLiteral","%(<?xml version=\"1.0\" encoding=\"utf-8\"?>),","\"\","]
   - ["FalselyAccepted","StringLiteral","[\"[Files]\", *lines, \"\"].join(\"\\r\\n\")","[\"[Files]\", *lines, \"pym was here!\"].join(\"\\r\\n\")"]
   - ["FalselyAccepted","StringLiteral","].join(\"\\r\\n\")","].join(\"\")"]
@@ -3937,13 +4129,18 @@ lib/fledge/msix.rb:
   - "test/msix_test.rb"
 lib/fledge/native_build.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","LOGS = %w[gem_make.out mkmf.log].freeze","LOGS = [].freeze"]
   - ["FalselyAccepted","BlockStatement","@platform = platform","nil"]
   - ["FalselyAccepted","BlockStatement","base = package.is_a?(CompiledGem) ? package.package : package","nil"]
   - ["FalselyAccepted","BlockStatement","jobs = packages.filter_map { |gem, package| stub_job(gem, package) }","jobs = packages.filter_map { |gem, package| nil }"]
   - ["FalselyAccepted","ConditionalExpression","base = package.is_a?(CompiledGem) ? package.package : package","base = false ? package.package : package"]
   - ["FalselyAccepted","ConditionalExpression","return nil if base.spec.executables.empty?","return nil if true"]
   - ["FalselyAccepted","ConditionalExpression","return {} if jobs.empty?","return {} if true"]
+  - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
+  - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
+  - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)/i"]
   - ["FalselyAccepted","StringLiteral","@work = File.join(work, \"native-#{platform}\")","@work = File.join(work, \"\")"]
+  - ["FalselyAccepted","StringLiteral","STUBS = <<~RUBY","STUBS = \"\""]
   - ["NoControls","ArithmeticOperator","loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions","loaded = BuiltFiles.loaded(built, package.spec.require_paths) - extensions"]
   - ["NoControls","ArithmeticOperator","problems: Floors.problems(gem, loaded, platform), warnings: Floors.warnings(gem, loaded, platform, floor: @floor) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded),","problems: Floors.problems(gem, loaded, platform), warnings: Floors.warnings(gem, loaded, platform, floor: @floor) - Skipped.warnings(gem.to_s, package.spec.extensions, loaded),"]
   - ["NoControls","ArrayDeclaration","File.directory?(folder) ? Entry.walk(folder) : []","File.directory?(folder) ? Entry.walk(folder) : [\"pym was here\"]"]
@@ -4105,6 +4302,8 @@ lib/fledge/native_build/built_files.rb:
   - ["FalselyAccepted","ConditionalExpression","inside = copy.entries(candidates).reject { |entry| entry.type == :directory }","inside = copy.entries(candidates).reject { |entry| false }"]
   - ["FalselyAccepted","MethodExpression","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| path.start_with?(\"#{folder}/\") } }","candidates = trees.select { |path| path.match?(LIBRARY) || folders.all? { |folder| path.start_with?(\"#{folder}/\") } }"]
   - ["FalselyAccepted","MethodExpression","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| path.start_with?(\"#{folder}/\") } }","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| path.end_with?(\"#{folder}/\") } }"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)\\z/","LIBRARY = /\\.(?:so(?:\\.\\d)*|bundle|dylib|dll)\\z/"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)\\z/","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)/"]
   - ["FalselyAccepted","SymbolLiteral","inside = copy.entries(candidates).reject { |entry| entry.type == :directory }","inside = copy.entries(candidates).reject { |entry| entry.type == :pym_was_here }"]
   tests:
   - "test/app_gems_test.rb"
@@ -4140,6 +4339,7 @@ lib/fledge/native_build/gcc_runtime.rb:
   - "test/native_build_gcc_runtime_test.rb"
 lib/fledge/native_build/msys2.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","DRIVES = %w[c:].freeze","DRIVES = [].freeze"]
   - ["FalselyAccepted","ArrayDeclaration","[IO.popen([command, \"prefix\", \"msys2\"], &:read).strip]","[]"]
   - ["FalselyAccepted","BlockStatement","**(lang ? { \"LANG\" => lang.include?(\"UTF-8\") ? lang.strip : \"C\" } : {}),","**(lang ? { \"LANG\" => lang.include?(\"UTF-8\") ? lang.strip : \"C\" } : nil),"]
   - ["FalselyAccepted","BlockStatement","**(variable(env, \"TMP\")&.match?(/\\A[ -~]*\\z/) ? {} : { \"TMP\" => windows(File.join(root, \"tmp\")) }),","**(variable(env, \"TMP\")&.match?(/\\A[ -~]*\\z/) ? nil : { \"TMP\" => windows(File.join(root, \"tmp\")) }),"]
@@ -4152,11 +4352,15 @@ lib/fledge/native_build/msys2.rb:
   - ["FalselyAccepted","Regex","listing.split(/\\r?\\n\\s*\\r?\\n/).filter_map do |entry|","listing.split(/\\r\\n\\s*\\r?\\n/).filter_map do |entry|"]
   - ["FalselyAccepted","Regex","values = entry.scan(/^\\s+(\\S.*?) {4}REG_\\w+ {4}(.*?)\\r?$/).to_h","values = entry.scan(/\\s+(\\S.*?) {4}REG_\\w+ {4}(.*?)\\r?$/).to_h"]
   - ["FalselyAccepted","Regex","values = entry.scan(/^\\s+(\\S.*?) {4}REG_\\w+ {4}(.*?)\\r?$/).to_h","values = entry.scan(/^\\s+(\\S.*?) {4}REG_\\w+ {4}(.*?)\\r$/).to_h"]
+  - ["FalselyAccepted","StringLiteral","\"SOFTWARE\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\",","\"\","]
+  - ["FalselyAccepted","StringLiteral","\"SOFTWARE\\\\WOW6432Node\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\",","\"\","]
+  - ["FalselyAccepted","StringLiteral","\"aarch64-mingw-ucrt\" => { folder: \"clangarm64\", carch: \"aarch64\", package_prefix: \"mingw-w64-clang-aarch64\" },","\"aarch64-mingw-ucrt\" => { folder: \"clangarm64\", carch: \"aarch64\", package_prefix: \"\" },"]
   - ["FalselyAccepted","StringLiteral","**(lang ? { \"LANG\" => lang.include?(\"UTF-8\") ? lang.strip : \"C\" } : {}),","**(lang ? { \"LANG\" => lang.include?(\"\") ? lang.strip : \"C\" } : {}),"]
   - ["FalselyAccepted","StringLiteral","IO.popen([File.join(msys_bin, \"locale\"), \"-uU\"], &:read)","IO.popen([File.join(msys_bin, \"\"), \"-uU\"], &:read)"]
   - ["FalselyAccepted","StringLiteral","IO.popen([File.join(msys_bin, \"locale\"), \"-uU\"], &:read)","IO.popen([File.join(msys_bin, \"locale\"), \"\"], &:read)"]
   - ["FalselyAccepted","StringLiteral","IO.popen([command, \"query\", key, \"/s\"], err: File::NULL, &:read).to_s","IO.popen([command, \"\", key, \"/s\"], err: File::NULL, &:read).to_s"]
   - ["FalselyAccepted","StringLiteral","IO.popen([command, \"query\", key, \"/s\"], err: File::NULL, &:read).to_s","IO.popen([command, \"query\", key, \"\"], err: File::NULL, &:read).to_s"]
+  - ["FalselyAccepted","StringLiteral","MISSING = \"MSYS2 could not be found. Please run 'ridk install'\\nor download and install MSYS2 manually from https://msys2.org/\"","MISSING = \"\""]
   - ["FalselyAccepted","StringLiteral","[IO.popen([command, \"prefix\", \"msys2\"], &:read).strip]","[IO.popen([command, \"\", \"msys2\"], &:read).strip]"]
   - ["FalselyAccepted","StringLiteral","[IO.popen([command, \"prefix\", \"msys2\"], &:read).strip]","[IO.popen([command, \"prefix\", \"\"], &:read).strip]"]
   - ["FalselyAccepted","StringLiteral","places.lazy.flat_map(&:call).find { |place| !place.empty? && File.exist?(File.join(place, \"usr\", \"bin\", \"msys-2.0.dll\")) }","places.lazy.flat_map(&:call).find { |place| !place.empty? && File.exist?(File.join(place, \"usr\", \"bin\", \"\")) }"]
@@ -4227,6 +4431,9 @@ lib/fledge/native_build/skipped.rb:
   - "test/native_build_skipped_test.rb"
 lib/fledge/notary.rb:
   misses:
+  - ["FalselyAccepted","NumberLiteral","NO_PROFILE = 69","NO_PROFILE = 0"]
+  - ["FalselyAccepted","StringLiteral","ACCEPTED = \"Accepted\"","ACCEPTED = \"\""]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"They come with Xcode, and with its Command Line Tools (xcode-select --install).\"","INSTALL = \"\""]
   - ["NoControls","ArrayDeclaration","%w[staple validate].each { |action| Command.run(\"xcrun\", \"stapler\", action, name, install: INSTALL, chdir: File.dirname(path)) }","[].each { |action| Command.run(\"xcrun\", \"stapler\", action, name, install: INSTALL, chdir: File.dirname(path)) }"]
   - ["NoControls","ArrayDeclaration","[\"  #{issue['severity']}: #{issue['path']}: #{issue['message']}\", issue[\"docUrl\"]].compact.join(\" \")","[].compact.join(\" \")"]
   - ["NoControls","ArrayDeclaration","[]","[\"pym was here\"]"]
@@ -4355,6 +4562,7 @@ lib/fledge/nsis.rb:
   - ["FalselyAccepted","ConditionalExpression","separator ? full.tr(\"/\", separator) : full","false ? full.tr(\"/\", separator) : full"]
   - ["FalselyAccepted","MethodExpression","Dir.glob(\"**/*\", File::FNM_DOTMATCH, base: @folder).sort.each do |path|","Dir.glob(\"**/*\", File::FNM_DOTMATCH, base: @folder).each do |path|"]
   - ["FalselyAccepted","NullLiteral","def initialize(identity:, folder:, platform:, to:, compressor: COMPRESSOR, signing: nil, license: nil, redistributable: nil)","def initialize(identity:, folder:, platform:, to:, compressor: COMPRESSOR, signing: nil, license: \"pym was here!\", redistributable: nil)"]
+  - ["FalselyAccepted","NumberLiteral","BOM = [0xFEFF].pack(\"U\").freeze","BOM = [0].pack(\"U\").freeze"]
   - ["FalselyAccepted","NumberLiteral","file = [\"BM\", 54 + pixels.bytesize, 0, 0, 54].pack(\"a2Vv2V\")","file = [\"BM\", 54 + pixels.bytesize, 0, 1, 54].pack(\"a2Vv2V\")"]
   - ["FalselyAccepted","NumberLiteral","file = [\"BM\", 54 + pixels.bytesize, 0, 0, 54].pack(\"a2Vv2V\")","file = [\"BM\", 54 + pixels.bytesize, 1, 0, 54].pack(\"a2Vv2V\")"]
   - ["FalselyAccepted","NumberLiteral","info = [40, SIDEBAR_WIDTH, SIDEBAR_HEIGHT, 1, 24, 0, pixels.bytesize, 2835, 2835, 0, 0].pack(\"Vl<2v2V2l<2V2\")","info = [40, SIDEBAR_WIDTH, SIDEBAR_HEIGHT, 1, 24, 0, pixels.bytesize, 0, 2835, 0, 0].pack(\"Vl<2v2V2l<2V2\")"]
@@ -4364,6 +4572,7 @@ lib/fledge/nsis.rb:
   - ["FalselyAccepted","NumberLiteral","size = 0","size = 1"]
   - ["FalselyAccepted","Regex","File.binread(config)[/^visual_c_runtime = (.+)$/, 1].to_s.split","File.binread(config)[/^visual_c_runtime = (.+)/, 1].to_s.split"]
   - ["FalselyAccepted","Regex","File.binread(config)[/^visual_c_runtime = (.+)$/, 1].to_s.split","File.binread(config)[/visual_c_runtime = (.+)$/, 1].to_s.split"]
+  - ["FalselyAccepted","StringLiteral","BOM = [0xFEFF].pack(\"U\").freeze","BOM = [0xFEFF].pack(\"\").freeze"]
   - ["FalselyAccepted","StringLiteral","nsis = tools && File.join(tools, \"nsis\")","nsis = tools && File.join(tools, \"\")"]
   - ["NoControls","ArrayDeclaration","command = [File.join(nsis, MAKENSIS), \"-V2\", \"-NOCD\", \"-NOCONFIG\", \"-INPUTCHARSET\", \"UTF8\", Nsis.host_path(script_path)]","command = []"]
   - ["NoControls","BlockStatement","@redistributable = redistributable || REDISTRIBUTABLES.fetch(platform.name) { raise Error, \"an nsis installer is for Windows, and #{platform.name} is not\" }","@redistributable = redistributable || REDISTRIBUTABLES.fetch(platform.name) { nil }"]
@@ -4580,6 +4789,7 @@ lib/fledge/nsis/script.rb:
   - ["FalselyAccepted","StringLiteral","\"VIAddVersionKey FileVersion #{quote(@identity.version)}\",","\"\","]
   - ["FalselyAccepted","StringLiteral","\"VIAddVersionKey ProductName #{quote(@identity.name)}\",","\"\","]
   - ["FalselyAccepted","StringLiteral","\"VIFileVersion #{numbers.join('.')}\",","\"\","]
+  - ["FalselyAccepted","StringLiteral","QUOTES = [\"'\", \"`\", '\"'].freeze","QUOTES = [\"'\", \"`\", \"\"].freeze"]
   - ["FalselyAccepted","StringLiteral","lines + [\"\", *aumid_macro, \"\"]","lines + [\"\", *aumid_macro, \"pym was here!\"]"]
   - ["FalselyAccepted","StringLiteral","lines + [\"\", *aumid_macro, \"\"]","lines + [\"pym was here!\", *aumid_macro, \"\"]"]
   - ["FalselyAccepted","StringLiteral","lines << \"VIAddVersionKey CompanyName #{quote(@identity.publisher.to_s)}\" if @identity.publisher","lines << \"\" if @identity.publisher"]
@@ -4625,6 +4835,7 @@ lib/fledge/path_package.rb:
   - ["FalselyAccepted","CallExpression","FileUtils.mkdir_p(destination)","nil"]
   - ["FalselyAccepted","CallExpression","FileUtils.rm_rf(destination)","nil"]
   - ["FalselyAccepted","CallExpression","FileUtils.rm_rf(destination)","nil"]
+  - ["FalselyAccepted","CallExpression","attr_reader :folder","nil"]
   - ["FalselyAccepted","ConditionalExpression","[relative, spec] if spec&.name == gem.name","[relative, spec] if true"]
   - ["FalselyAccepted","ConditionalExpression","built.each { |entry| files[@gem.in_project(entry.path)] = entry.content.to_s if entry.type == :file }","built.each { |entry| files[@gem.in_project(entry.path)] = entry.content.to_s if true }"]
   - ["FalselyAccepted","ConditionalExpression","entry = entry.with(content: gemspecs.fetch(entry.path)) if gemspecs.key?(entry.path)","entry = entry.with(content: gemspecs.fetch(entry.path)) if false"]
@@ -4643,6 +4854,7 @@ lib/fledge/path_package.rb:
   - ["FalselyAccepted","OptionalChaining","[relative, spec] if spec&.name == gem.name","[relative, spec] if spec.name == gem.name"]
   - ["FalselyAccepted","StringLiteral","@folder = \".\"","@folder = \"\""]
   - ["FalselyAccepted","StringLiteral","folders = spec.require_paths.map { |path| (path == \".\") ? \"\" : File.join(path, \"\") }","folders = spec.require_paths.map { |path| (path == \"\") ? \"\" : File.join(path, \"\") }"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :folder","attr_reader :pym_was_here"]
   - ["FalselyAccepted","SymbolLiteral","next entry if entry.type != :file","next entry if entry.type != :pym_was_here"]
   - ["NoControls","ArrayDeclaration","@contents ||= required.to_h { |path| [path, @files.read(path)] }","@contents ||= required.to_h { |path| [] }"]
   - ["NoControls","ArrayDeclaration","[] # : Array[Entry]","[\"pym was here\"] # : Array[Entry]"]
@@ -4686,11 +4898,18 @@ lib/fledge/phone_run.rb:
 lib/fledge/phone_run/android.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","@adb = [adb, *(serial ? [\"-s\", serial] : [])]","@adb = [adb, *(serial ? [\"-s\", serial] : nil)]"]
+  - ["FalselyAccepted","CallExpression","attr_reader :name","nil"]
   - ["FalselyAccepted","ConditionalExpression","@adb = [adb, *(serial ? [\"-s\", serial] : [])]","@adb = [adb, *(false ? [\"-s\", serial] : [])]"]
   - ["FalselyAccepted","ConditionalExpression","next unless priority && message && [tag, \"#{tag}#{HOST}\"].include?(logged_tag)","next unless true && [tag, \"#{tag}#{HOST}\"].include?(logged_tag)"]
   - ["FalselyAccepted","LogicalOperator","next unless priority && message && [tag, \"#{tag}#{HOST}\"].include?(logged_tag)","next unless priority || message && [tag, \"#{tag}#{HOST}\"].include?(logged_tag)"]
   - ["FalselyAccepted","MethodExpression","text = message.gsub(NUL, \"\\0\".b).force_encoding(Encoding::UTF_8)","text = message.sub(NUL, \"\\0\".b).force_encoding(Encoding::UTF_8)"]
   - ["FalselyAccepted","NullLiteral","@pid = nil # : String?","@pid = \"pym was here!\" # : String?"]
+  - ["FalselyAccepted","Regex","LINE = %r{\\A([VDIWEF])/(.*?) *: ?(.*)\\z}","LINE = %r{([VDIWEF])/(.*?) *: ?(.*)\\z}"]
+  - ["FalselyAccepted","Regex","LINE = %r{\\A([VDIWEF])/(.*?) *: ?(.*)\\z}","LINE = %r{\\A([VDIWEF])/(.*?) *: (.*)\\z}"]
+  - ["FalselyAccepted","Regex","LINE = %r{\\A([VDIWEF])/(.*?) *: ?(.*)\\z}","LINE = %r{\\A([VDIWEF])/(.*?) *: ?(.*)}"]
+  - ["FalselyAccepted","StringLiteral","ACTIVITY = \"org.setdef.fledge.host.MainActivity\"","ACTIVITY = \"\""]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"Install the Android SDK, with its platform tools, and set ANDROID_HOME to it.\"","INSTALL = \"\""]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :name","attr_reader :pym_was_here"]
   - ["NoControls","ArrayDeclaration","@adb = [adb, *(serial ? [\"-s\", serial] : [])]","@adb = [adb, *(serial ? [] : [])]"]
   - ["NoControls","AssignmentOperator","@pid ||= Open3.capture2e(*@adb, \"shell\", \"pidof\", @identifier).first.split.first","@pid &&= Open3.capture2e(*@adb, \"shell\", \"pidof\", @identifier).first.split.first"]
   - ["NoControls","BlockStatement","(found && File.file?(found)) ? found : \"adb\"","(found && File.file?(found)) ? found : nil"]
@@ -4771,6 +4990,7 @@ lib/fledge/phone_run/ios.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","@since = (@launched - 2).strftime(\"%Y-%m-%d %H:%M:%S\")","@since = (@launched + 2).strftime(\"%Y-%m-%d %H:%M:%S\")"]
   - ["FalselyAccepted","BlockStatement","false","nil"]
+  - ["FalselyAccepted","CallExpression","attr_reader :name","nil"]
   - ["FalselyAccepted","ConditionalExpression","[process, category.to_s, type.to_s, text, stamp.to_s] if process.is_a?(Integer) && text.is_a?(String)","[process, category.to_s, type.to_s, text, stamp.to_s] if true"]
   - ["FalselyAccepted","ConditionalExpression","lines << Line.new(text:, error: type == \"Error\" || category != \"ruby\")","lines << Line.new(text:, error: type == \"Error\" || false)"]
   - ["FalselyAccepted","ConditionalExpression","return unless parsed.is_a?(Hash)","return unless true"]
@@ -4789,6 +5009,7 @@ lib/fledge/phone_run/ios.rb:
   - ["FalselyAccepted","Regex","@pid = Integer(launched[/: (\\d+)\\s*\\z/, 1] || raise(Error, \"simctl launch printed no process ID: #{launched}\"), 10)","@pid = Integer(launched[/: (\\d+)\\s\\z/, 1] || raise(Error, \"simctl launch printed no process ID: #{launched}\"), 10)"]
   - ["FalselyAccepted","StringLiteral","@since = \"\"","@since = \"pym was here!\""]
   - ["FalselyAccepted","StringLiteral","@since = (@launched - 2).strftime(\"%Y-%m-%d %H:%M:%S\")","@since = (@launched - 2).strftime(\"\")"]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"Install Xcode from the App Store, and run it once.\"","INSTALL = \"\""]
   - ["FalselyAccepted","StringLiteral","launched = simctl(\"launch\", \"--terminate-running-process\", @udid, @identifier)","launched = simctl(\"launch\", \"\", @udid, @identifier)"]
   - ["FalselyAccepted","StringLiteral","simctl(\"install\", @udid, bundle)","simctl(\"\", @udid, bundle)"]
   - ["FalselyAccepted","StringLiteral","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"--predicate\", \"subsystem == \\\"#{@identifier}\\\"\")","simctl(\"spawn\", @udid, \"\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"--predicate\", \"subsystem == \\\"#{@identifier}\\\"\")"]
@@ -4799,6 +5020,7 @@ lib/fledge/phone_run/ios.rb:
   - ["FalselyAccepted","StringLiteral","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"--predicate\", \"subsystem == \\\"#{@identifier}\\\"\")","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"\", \"--predicate\", \"subsystem == \\\"#{@identifier}\\\"\")"]
   - ["FalselyAccepted","StringLiteral","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"--predicate\", \"subsystem == \\\"#{@identifier}\\\"\")","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"\", \"subsystem == \\\"#{@identifier}\\\"\")"]
   - ["FalselyAccepted","StringLiteral","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"--predicate\", \"subsystem == \\\"#{@identifier}\\\"\")","simctl(\"spawn\", @udid, \"log\", \"show\", \"--start\", @since, \"--style\", \"ndjson\", \"--info\", \"--predicate\", \"\")"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :name","attr_reader :pym_was_here"]
   - ["NoControls","BlockStatement","Open3.capture2e(\"xcrun\", \"simctl\", \"terminate\", @udid, @identifier)","nil"]
   - ["NoControls","BlockStatement","Process.kill(0, pid)","nil"]
   - ["NoControls","BlockStatement","SIMCTL = -> (*arguments) { Command.run(\"xcrun\", \"simctl\", *arguments, install: INSTALL) }","SIMCTL = -> (*arguments) { nil }"]
@@ -4841,6 +5063,8 @@ lib/fledge/phone_run/ios.rb:
 lib/fledge/platform.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","false","nil"]
+  - ["FalselyAccepted","ConditionalExpression","return \"#{cpu}-linux\" if os == \"linux\" && [nil, \"gnu\"].include?(version)","return \"#{cpu}-linux\" if true && [nil, \"gnu\"].include?(version)"]
+  - ["FalselyAccepted","NullLiteral","return \"#{cpu}-linux\" if os == \"linux\" && [nil, \"gnu\"].include?(version)","return \"#{cpu}-linux\" if os == \"linux\" && [\"pym was here!\", \"gnu\"].include?(version)"]
   tests:
   - "test/app_gems_test.rb"
   - "test/appimage_runtime_test.rb"
@@ -4889,7 +5113,9 @@ lib/fledge/platform.rb:
 lib/fledge/project_files.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","def entries(skip: [], needs: [])","def entries(skip: [\"pym was here\"], needs: [])"]
+  - ["FalselyAccepted","ArrayDeclaration","def entries(skip: [], needs: [])","def entries(skip: [], needs: [\"pym was here\"])"]
   - ["FalselyAccepted","ArrayDeclaration","def initialize(app, ignored: IgnoredFiles.new(app.root), skip: [])","def initialize(app, ignored: IgnoredFiles.new(app.root), skip: [\"pym was here\"])"]
+  - ["FalselyAccepted","CallExpression","@ignored.ask","nil"]
   tests:
   - "test/app_gems_test.rb"
   - "test/assembly_test.rb"
@@ -4937,16 +5163,30 @@ lib/fledge/run_paths.rb:
   - ["FalselyAccepted","BlockStatement","return [] unless loaded?(content)","nil unless loaded?(content)"]
   - ["FalselyAccepted","BlockStatement","return [nil, []] if kept == folders","nil if kept == folders"]
   - ["FalselyAccepted","BlockStatement","return if fresh.empty?","nil if fresh.empty?"]
+  - ["FalselyAccepted","BlockStatement","return unless @format == :macho","nil"]
+  - ["FalselyAccepted","BlockStatement","return unless @format == :macho","nil unless @format == :macho"]
+  - ["FalselyAccepted","BooleanLiteral","return unless @format == :macho","return if @format == :macho"]
+  - ["FalselyAccepted","CallExpression","read_rpaths(files)","nil"]
+  - ["FalselyAccepted","ConditionalExpression","files = entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }","files = entries.select { |entry| true }.to_h { |entry| [entry.path, entry.content.to_s] }"]
   - ["FalselyAccepted","ConditionalExpression","fresh = files.select { |_, content| loaded?(content) && !universal?(content) }","fresh = files.select { |_, content| false }"]
   - ["FalselyAccepted","ConditionalExpression","next [content, []] unless runpath || rpath","next [content, []] unless true"]
   - ["FalselyAccepted","ConditionalExpression","patcher.rpath = rpath if rpath","patcher.rpath = rpath if true"]
   - ["FalselyAccepted","ConditionalExpression","patcher.runpath = runpath if runpath","patcher.runpath = runpath if true"]
+  - ["FalselyAccepted","ConditionalExpression","return [] unless loaded?(content)","return [] unless true"]
   - ["FalselyAccepted","ConditionalExpression","return [nil, []] if kept == folders","return [nil, []] if false"]
   - ["FalselyAccepted","ConditionalExpression","return if fresh.empty?","return if false"]
   - ["FalselyAccepted","ConditionalExpression","return if fresh.empty?","return if true"]
+  - ["FalselyAccepted","ConditionalExpression","return unless @format == :macho","return unless false"]
+  - ["FalselyAccepted","ConditionalExpression","return unless @format == :macho","return unless true"]
+  - ["FalselyAccepted","EqualityOperator","return unless @format == :macho","return unless @format != :macho"]
   - ["FalselyAccepted","MethodExpression","fresh = files.select { |_, content| loaded?(content) && !universal?(content) }","fresh = files.select { |_, content| loaded?(content) && !universal?(content) }"]
+  - ["FalselyAccepted","Regex","LOADER_RELATIVE = %r{\\A@loader_path(?:/|\\z)}","LOADER_RELATIVE = %r{@loader_path(?:/|\\z)}"]
+  - ["FalselyAccepted","Regex","LOADER_RELATIVE = %r{\\A@loader_path(?:/|\\z)}","LOADER_RELATIVE = %r{\\A@loader_path(?:/|)}"]
+  - ["FalselyAccepted","Regex","RELATIVE = %r{\\A\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|\\z)}","RELATIVE = %r{\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|\\z)}"]
+  - ["FalselyAccepted","Regex","RELATIVE = %r{\\A\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|\\z)}","RELATIVE = %r{\\A\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|)}"]
   - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\"fledge-run-paths\") do |dir|","Dir.mktmpdir(\"\") do |dir|"]
   - ["FalselyAccepted","StringLiteral","[(kept.empty? ? [OWN_FOLDER] : kept).join(\":\"), folders - kept]","[(kept.empty? ? [OWN_FOLDER] : kept).join(\"\"), folders - kept]"]
+  - ["FalselyAccepted","SymbolLiteral","return unless @format == :macho","return unless @format == :pym_was_here"]
   - ["FalselyAccepted","SymbolLiteral","when :macho then @done[Digest::SHA256.digest(content)] ||= universal?(content) ? universal(path, content) : macho(path, content)","when :pym_was_here then @done[Digest::SHA256.digest(content)] ||= universal?(content) ? universal(path, content) : macho(path, content)"]
   - ["NoControls","ArrayDeclaration",".to_h { |path, content| [Digest::SHA256.digest(content), [path, content]] }",".to_h { |path, content| [Digest::SHA256.digest(content), []] }"]
   - ["NoControls","ArrayDeclaration",".to_h { |path, content| [Digest::SHA256.digest(content), [path, content]] }",".to_h { |path, content| [] }"]
@@ -5033,9 +5273,48 @@ lib/fledge/run_paths.rb:
   - "test/shipped_libraries_test.rb"
 lib/fledge/runtime_contents.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","inside_all = [] # : Array[String]","inside_all = [\"pym was here\"] # : Array[String]"]
+  - ["FalselyAccepted","ArrayDeclaration","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [\"pym was here\"], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")"]
+  - ["FalselyAccepted","ArrayDeclaration","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [\"pym was here\"], binaries: [], extension_api: \"\")"]
+  - ["FalselyAccepted","ArrayDeclaration","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [\"pym was here\"], extension_api: \"\")"]
+  - ["FalselyAccepted","BlockStatement","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| nil }"]
+  - ["FalselyAccepted","BooleanLiteral","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.start_with?(prefix) && inside.end_with?(\"/\") }"]
+  - ["FalselyAccepted","BooleanLiteral","shared = false","shared = true"]
+  - ["FalselyAccepted","CallExpression","inside_all << inside","nil"]
+  - ["FalselyAccepted","ConditionalExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| false }"]
+  - ["FalselyAccepted","ConditionalExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| true }"]
   - ["FalselyAccepted","ConditionalExpression","name ? \"#{version}.#{name}\" : version","true ? \"#{version}.#{name}\" : version"]
+  - ["FalselyAccepted","LogicalOperator","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.start_with?(prefix) || !inside.end_with?(\"/\") }"]
+  - ["FalselyAccepted","MethodExpression","[gem_dir.sub(%r{/?lib/ruby/gems/[^/]+\\z}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")","[gem_dir.gsub(%r{/?lib/ruby/gems/[^/]+\\z}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")"]
+  - ["FalselyAccepted","MethodExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.reject { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }"]
+  - ["FalselyAccepted","MethodExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.end_with?(prefix) && !inside.end_with?(\"/\") }"]
   - ["FalselyAccepted","MethodExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.start_with?(\"/\") }"]
+  - ["FalselyAccepted","MethodExpression","contents.with(patchlevel:, libraries: found.map { |library| File.basename(library) }.uniq.sort.freeze, arch: arch.to_s,","contents.with(patchlevel:, libraries: found.map { |library| File.basename(library) }.sort.freeze, arch: arch.to_s,"]
+  - ["FalselyAccepted","MethodExpression","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.last.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")"]
+  - ["FalselyAccepted","MethodExpression","plugins: plugins.sort.freeze, binaries: binaries.sort.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")","plugins: plugins.freeze, binaries: binaries.sort.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")"]
+  - ["FalselyAccepted","MethodExpression","plugins: plugins.sort.freeze, binaries: binaries.sort.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")","plugins: plugins.sort.freeze, binaries: binaries.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")"]
+  - ["FalselyAccepted","NullLiteral","arch = nil # : String?","arch = \"pym was here!\" # : String?"]
+  - ["FalselyAccepted","Regex","ARCH = /^\\s*CONFIG\\[\"arch\"\\] = \"([^\"]+)\"/","ARCH = /\\s*CONFIG\\[\"arch\"\\] = \"([^\"]+)\"/"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d)*|dylib|dll)\\z/i"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)/i"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d+)|dylib|dll)\\z/i"]
+  - ["FalselyAccepted","Regex","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}","PLUGIN = %r{(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}"]
+  - ["FalselyAccepted","Regex","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+}"]
+  - ["FalselyAccepted","Regex","RBCONFIG = %r{\\A(?:[^/]+/)*lib/ruby/\\d[^/]*/[^/]+/rbconfig\\.rb\\z}","RBCONFIG = %r{(?:[^/]+/)*lib/ruby/\\d[^/]*/[^/]+/rbconfig\\.rb\\z}"]
+  - ["FalselyAccepted","Regex","RBCONFIG = %r{\\A(?:[^/]+/)*lib/ruby/\\d[^/]*/[^/]+/rbconfig\\.rb\\z}","RBCONFIG = %r{\\A(?:[^/]+/)*lib/ruby/\\d[^/]*/[^/]+/rbconfig\\.rb}"]
+  - ["FalselyAccepted","Regex","SHARED = /^\\s*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/","SHARED = /\\s*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/"]
+  - ["FalselyAccepted","Regex","SHARED = /^\\s*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/","SHARED = /^\\S*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/"]
+  - ["FalselyAccepted","Regex","SPECIFICATION = %r{\\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec\\z}","SPECIFICATION = %r{(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec\\z}"]
+  - ["FalselyAccepted","Regex","SPECIFICATION = %r{\\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec\\z}","SPECIFICATION = %r{\\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec}"]
+  - ["FalselyAccepted","Regex","VERSION_PARTS = /^\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d+)\"/","VERSION_PARTS = /\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d+)\"/"]
+  - ["FalselyAccepted","Regex","VERSION_PARTS = /^\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d+)\"/","VERSION_PARTS = /^\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d)\"/"]
+  - ["FalselyAccepted","Regex","[gem_dir.sub(%r{/?lib/ruby/gems/[^/]+\\z}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")","[gem_dir.sub(%r{/?lib/ruby/gems/[^/]+}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")"]
   - ["FalselyAccepted","StringLiteral","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"\") }"]
+  - ["FalselyAccepted","StringLiteral","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"pym was here!\")"]
+  - ["FalselyAccepted","StringLiteral","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"pym was here!\", path:, plugins: [], binaries: [], extension_api: \"\")"]
+  - ["FalselyAccepted","StringLiteral","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"pym was here!\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")"]
+  - ["FalselyAccepted","StringLiteral","patchlevel = \"\"","patchlevel = \"pym was here!\""]
+  - ["FalselyAccepted","StringLiteral","prefix = \"#{contents.bin_dir}/\"","prefix = \"\""]
   - ["NoControls","BlockStatement","entry = Archive.names(path).find { |candidate| candidate.split(\"/\", 2).last == \"tools/#{name}\" } or return nil","entry = Archive.names(path).find { |candidate| nil } or return nil"]
   - ["NoControls","BlockStatement","entry = Archive.names(path).find { |candidate| candidate.split(\"/\", 2).last == \"tools/#{name}\" } or return nil","nil"]
   - ["NoControls","BlockStatement","name ? \"#{version}.#{name}\" : version","name ? \"#{version}.#{name}\" : nil"]
@@ -5070,7 +5349,10 @@ lib/fledge/runtimes.rb:
   - ["FalselyAccepted","NullLiteral","sha256 = kept_sums&.fetch(name, nil)","sha256 = kept_sums&.fetch(name, \"pym was here!\")"]
   - ["FalselyAccepted","OptionalChaining","@log&.puts \"#{cached} does not match the v#{VERSION} release's #{SUMS}; downloading it again\"","@log.puts \"#{cached} does not match the v#{VERSION} release's #{SUMS}; downloading it again\""]
   - ["FalselyAccepted","OptionalChaining","@log&.puts \"#{name} in FLEDGE_RUNTIME_DIR (#{directory}) is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set\"","@log.puts \"#{name} in FLEDGE_RUNTIME_DIR (#{directory}) is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set\""]
+  - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /(?<sha256>\\h{64}) [ *](?<name>.+)\\z/"]
+  - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)/"]
   - ["FalselyAccepted","Regex","mirror = @env[\"FLEDGE_RUNTIME_MIRROR\"].to_s.sub(%r{/+\\z}, \"\")","mirror = @env[\"FLEDGE_RUNTIME_MIRROR\"].to_s.sub(%r{/\\z}, \"\")"]
+  - ["FalselyAccepted","StringLiteral","RELEASES = \"https://github.com/setdef/Fledge/releases/download\"","RELEASES = \"\""]
   - ["NoControls","BlockStatement","next if line.strip.empty?","nil if line.strip.empty?"]
   tests:
   - "test/app_gems_test.rb"
@@ -5242,6 +5524,8 @@ lib/fledge/shipped_libraries.rb:
   - "test/shipped_libraries_test.rb"
 lib/fledge/shipped_libraries/app_files.rb:
   misses:
+  - ["FalselyAccepted","CallExpression","attr_reader :sources","nil"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :sources","attr_reader :pym_was_here"]
   - ["NoControls","ArrayDeclaration","[*kept, *copies.map { |path| Entry.file(path, changed.fetch(path)) }]","[]"]
   - ["NoControls","ArrayDeclaration","entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }","entries.select { |entry| entry.type == :file }.to_h { |entry| [] }"]
   - ["NoControls","AssignmentOperator","@changed ||= @plan.files","@changed &&= @plan.files"]
@@ -5285,6 +5569,7 @@ lib/fledge/shipped_libraries/app_files.rb:
 lib/fledge/sign_command.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","@command.match?(PLACEHOLDER) ? @command.gsub(PLACEHOLDER) { quoted } : \"#{@command} #{quoted}\"","@command.match?(PLACEHOLDER) ? @command.sub(PLACEHOLDER) { quoted } : \"#{@command} #{quoted}\""]
+  - ["FalselyAccepted","StringLiteral","CMD = \"IF 1==1 \"","CMD = \"\""]
   - ["NoControls","BlockStatement","WindowsSigning.files(folder).each { |path| sign(path) }","WindowsSigning.files(folder).each { |path| nil }"]
   - ["NoControls","BlockStatement","WindowsSigning.files(folder).each { |path| sign(path) }","nil"]
   - ["NoControls","BlockStatement","output, status = Open3.capture2e(Gem.win_platform? ? \"#{CMD}#{line(path)}\" : line(path))","nil"]
@@ -5400,6 +5685,7 @@ lib/fledge/windows_resources.rb:
   - ["FalselyAccepted","Regex","parts = version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(4).map(&:to_i)","parts = version.split(\".\").take_while { |part| part.match?(/\\d+\\z/) }.first(4).map(&:to_i)"]
   - ["FalselyAccepted","StringLiteral","\"LegalCopyright\" => identity.copyright,","\"\" => identity.copyright,"]
   - ["FalselyAccepted","StringLiteral","Command.run(copy, *, install: \"Windows runtimes from Fledge 0.0.1.pre.8 on carry it.\")","Command.run(copy, *, install: \"\")"]
+  - ["FalselyAccepted","StringLiteral","RCEDIT = \"rcedit.exe\"","RCEDIT = \"\""]
   - ["FalselyAccepted","StringLiteral","arguments += [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]","arguments += [\"\", identity.version, \"--set-product-version\", identity.version]"]
   - ["FalselyAccepted","StringLiteral","arguments += [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]","arguments += [\"--set-file-version\", identity.version, \"\", identity.version]"]
   - ["FalselyAccepted","StringLiteral","arguments = strings(identity, File.basename(program)).flat_map { |key, value| [\"--set-version-string\", key, value] }","arguments = strings(identity, File.basename(program)).flat_map { |key, value| [\"\", key, value] }"]
@@ -5445,8 +5731,6 @@ lib/fledge/windows_signing.rb:
   tests:
   - "test/nsis_test.rb"
   - "test/signing_test.rb"
-  static:
-  - ["FalselyAccepted","ArrayDeclaration","EXTENSIONS = %w[.exe .dll .so].freeze","EXTENSIONS = [].freeze"]
 lib/fledge/xcode.rb:
   misses: []
   tests: []

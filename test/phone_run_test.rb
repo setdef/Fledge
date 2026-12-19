@@ -135,6 +135,14 @@ class PhoneRunTest < Minitest::Test
     The request was denied by service delegate (SBMainWorkspace).
   DENIAL
 
+  # What simctl says when the app's process ended before SpringBoard
+  # answered, as run 50534772316 printed it for PhoneTests.
+  EXITED = <<~EXITED
+    An error was encountered processing the command (domain=FBSOpenApplicationServiceErrorDomain, code=3):
+    Simulator device failed to launch com.example.Basket.
+    The request to open "com.example.Basket" failed. The process did launch, but has since exited or crashed.
+  EXITED
+
   # A Simulator that answers +launch+ (a process ID, or simctl's failure
   # as Fledge::Command raises it) and whose log holds +logs+, one read
   # each, the last again once they run out, for PhoneRun::IOS. Returns
@@ -187,6 +195,25 @@ class PhoneRunTest < Minitest::Test
 
     assert_equal 0, device.logged.status
     assert_equal ["1 runs, 0 failures"], device.logged.lines.map(&:text)
+    assert_equal [12], asked
+  end
+
+  # SpringBoard answers that the process "did launch, but has since
+  # exited or crashed" when the app's process ended before it answered,
+  # as a program that ends at once ends it: the same race as the denial,
+  # in another answer (issue 533).
+  def test_ios_follows_the_process_the_log_shows_when_the_system_says_the_app_exited_before_it_answered
+    exited = Fledge::Error.new("xcrun failed (pid 1 exit 3):\n#{EXITED}")
+    ran = ndjson(
+      { "processID" => 12, "category" => "ruby", "messageType" => "Default", "eventMessage" => "1 runs, 0 failures", "timestamp" => stamp(2) },
+      { "processID" => 12, "category" => "app", "messageType" => "Default", "eventMessage" => "Basket exited with status 0", "timestamp" => stamp(2) },
+    )
+    device, asked = ios_device(launch: exited, logs: [ran])
+
+    device.launch("Basket.app")
+    device.running?
+
+    assert_equal 0, device.logged.status
     assert_equal [12], asked
   end
 

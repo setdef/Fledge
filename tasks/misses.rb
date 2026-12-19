@@ -366,8 +366,8 @@ module Misses
     # What a verification is limited to, as Pym::Verification#run takes it.
     def limits = { deadline:, clock: }
 
-    # The budget of rake misses, which verifies every file it chooses,
-    # however long that takes.
+    # The budget of a check that verifies every file it chooses, however
+    # long that takes.
     UNLIMITED = Data.define do
       def fits?(_path, _root) = true
       def limits = {}
@@ -645,7 +645,8 @@ if $PROGRAM_NAME == __FILE__
   require_relative "fast_check"
 
   # CI's steps. check judges the commits since BASE as rake misses does,
-  # within Misses::Budget, the surest files first, names each file it had
+  # but one file at a time, within Misses::Budget, the surest files first,
+  # names each file it had
   # no time for, and writes nothing (ci.yml's x86_64 Linux leg); schedule writes to
   # GITHUB_OUTPUT every file of lib/ in groups of at most LINES lines
   # (shards, a JSON array of lines of paths), and verify verifies FILES in

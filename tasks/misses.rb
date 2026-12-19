@@ -461,19 +461,21 @@ module Misses
 
     private def controls = @controls ||= Controls.new(changed: @check.changed, base:, root: @root)
 
-    private def settle(file, limits)
+    private def settle(file, limits, **where)
       tests = controls.of(file)
-      entries, found = measure([file], tests, limits)
+      entries, found = measure([file], tests, limits, **where)
       return [entries, found] if tests == Pym::TEST_FILES || entries.fetch(file).misses.size <= base[file].misses.size
 
-      measure([file], Pym::TEST_FILES, limits)
+      measure([file], Pym::TEST_FILES, limits, **where)
     end
 
-    private def measure(files, tests, limits = {})
+    # Verifies +files+ in full with pym started in the folder +root+, which
+    # holds the code and the tests, and its log in tmp/misses/NAME.txt.
+    private def measure(files, tests, limits = {}, root: @root, name: "full")
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:, ignore_static: @without_static).run(**limits)
-      json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
+      log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static).run(**limits)
+      json = JSON.parse(File.read(File.join(root, "reports", "mutation", "mutation.json")))
       [entries_of(log, files, json), log.misses.group_by(&:path)]
     end
 

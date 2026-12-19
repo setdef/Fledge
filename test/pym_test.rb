@@ -117,6 +117,22 @@ class PymTest < Minitest::Test
     refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--ignore-static"
   end
 
+  # Verifications that run at the same time share the computer's
+  # processors, so each says how many processes pym may run.
+  def test_a_verification_can_say_how_many_processes_pym_runs
+    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", processes: 3).arguments
+
+    assert_equal %w[--concurrency 3], arguments.each_cons(2).find { |words| words.first == "--concurrency" }
+    assert_operator arguments.index("--concurrency"), :<, arguments.index("--scope")
+    refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--concurrency"
+  end
+
+  # pym's reference, "concurrency", at v0.2.7: every processor of a
+  # computer with 4 or fewer, and all but one of a computer with more.
+  def test_one_verification_runs_the_processes_pym_runs_by_default
+    assert_equal [1, 4, 4, 23], [1, 4, 5, 24].map { |processors| Pym.processes(processors:) }
+  end
+
   # pym writes no JSON log of a verification that ends after the green
   # rabbit test, and lists the changes no test runs in the clear-text one.
   def test_a_green_verification_stops_after_the_green_rabbit_test_with_the_clear_text_log_alone

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "json"
 require "open3"
 require "yaml"
@@ -172,6 +173,10 @@ module Misses
     # files the change touches, then those whose entry it changes.
     def touched = [@changed.grep(LIB), @head.changed_since(@base)].flat_map(&:sort).uniq & @present
 
+    # Every file the green rabbit test has no part in: those the change
+    # touches, then those a test file it changes reaches.
+    def reached = (touched + reached_by_tests.sort).uniq & @present
+
     # The files of lib/ the record lists that are no longer there.
     def gone = (@base.entries.keys | @head.entries.keys) - @present
 
@@ -303,6 +308,14 @@ module Misses
   # runs pym. A change to nothing else leaves the check nothing to do.
   MEASURED = %r{\A(?:lib/|test/|Gemfile\.lock\z|mise\.toml\z|tasks/(?:pym|misses)\.rb\z)}
 
+  # The processes of tests that each of +runs+ verifications at the same
+  # time runs, so that together they run the +processes+ of one, or one
+  # each where there are fewer: the larger shares first.
+  def self.shares(runs, processes: Pym.processes)
+    each, more = processes.divmod(runs)
+    (Array.new(more, each + 1) + Array.new(runs - more, each)).map { |share| [share, 1].max }
+  end
+
   # The files of +files+ in groups of at most +lines+ lines each,
   # the longest first, by their lines under +root+; a longer file is a
   # group by itself.
@@ -361,12 +374,95 @@ module Misses
     end.new
   end
 
+  # A copy of a checkout, in which a verification runs beside others. pym
+  # writes its JSON log under reports/ in the folder it starts in, and
+  # runs the tests there, so verifications that share a folder would
+  # overwrite each other's log. The copy has the files git lists in the
+  # working tree (tracked, and untracked but not ignored), as they are
+  # there; .git, as a file with the path of the checkout's repository
+  # (+git+), since tests read the repository with git; and .bundle, which
+  # says where the gems are.
+  module Copy
+    # Copies +files+ of +root+, with .bundle, into +into+, which it empties
+    # first and removes once the block, given the copy's path, ends.
+    def self.within(root, files, git:, into:)
+      FileUtils.rm_rf(into)
+      [*files, ".bundle"].each do |file|
+        from = File.join(root, file)
+        next unless File.exist?(from)
+
+        FileUtils.mkdir_p(File.dirname(File.join(into, file)))
+        FileUtils.copy_entry(from, File.join(into, file), true)
+      end
+      File.write(File.join(into, ".git"), "gitdir: #{git}\n")
+      yield into
+    ensure
+      FileUtils.rm_rf(into)
+    end
+  end
+
+  # Verifications that run at the same time, +at_once+ at most, each in a
+  # separate lane: a thread with a Copy of the checkout at +root+ (of
+  # +files+, as git lists them, with the repository +git+) and its share
+  # of the processes of one
+  # verification (Misses.shares). Each lane takes the next path, the
+  # longest file first, until none is left, so a lane that drew a short
+  # file takes another while a long one runs.
+  class Lanes
+    def initialize(root:, files:, git:, at_once:)
+      @root = root
+      @files = files
+      @git = git
+      @at_once = at_once
+    end
+
+    # What +verify+ answers for each of +paths+, in no order. It gets the
+    # path, and as root:, name:, and processes: the lane's copy, a name for
+    # its log, and its share. The first that raises raises here, and the
+    # other lanes end, each once its pym and its copy are gone.
+    def run(paths, &verify)
+      return [] if paths.empty?
+
+      queue = Queue.new
+      paths.sort_by { |path| [-File.foreach(File.join(@root, path)).count, path] }.each { |path| queue << path }
+      queue.close
+      done = Queue.new
+      threads = Misses.shares([@at_once, paths.size].min).each_with_index.map do |processes, index|
+        Thread.new { done << lane(index, queue, processes, verify) }
+      end
+      Array.new(threads.size) { done.pop.tap { |result| raise result if result.is_a?(Exception) } }.flatten(1)
+    ensure
+      threads&.each(&:kill)&.each(&:join)
+    end
+
+    private def lane(index, queue, processes, verify)
+      Copy.within(@root, @files, git: @git, into: File.join(@root, "tmp", "misses", "copy-#{index}")) do |copy|
+        results = []
+        while (path = queue.pop)
+          results << verify.call(path, root: copy, name: "full-#{index}", processes:)
+        end
+        results
+      end
+    rescue => e
+      e
+    end
+  end
+
   # The check of the commits since a base (+check+, a FastCheck), and of
   # the working tree, in the repository at +root+, with pym (+tool+, a
   # Pym::Tool). Its logs go to tmp/misses. A check +without_static+ leaves out
   # every static change, so it holds each file's other misses to the
   # record and leaves the static ones the record lists as they are.
   class Check
+    # How many files rake misses verifies at the same time. Each
+    # verification runs its tests once, in one process, before it runs any
+    # change, and runs its last changes in fewer processes than it has, so
+    # verifications one after another leave most processors idle. Of 2, 3,
+    # and 4 at a time, 4 took the least time
+    # (docs/contributors/design/project-tools.md, "Several files at a
+    # time").
+    AT_ONCE = 4
+
     def initialize(root:, check:, tool: Pym::Tool.new(root:), without_static: false)
       @root = root
       @check = check
@@ -417,6 +513,36 @@ module Misses
       end
     end
 
+    # The files to verify in full, in two sets: those the green rabbit test
+    # has no part in (Selection#reached), while it runs over all of lib/
+    # beside their verifications, and the rest once it has ended.
+    def phases
+      reached = Selection.new(changed: @check.changed, base:, head:, present:).reached
+      Enumerator.new do |sets|
+        green = Thread.new { selection }
+        green.report_on_exception = false
+        sets << reached
+        sets << (green.value.prioritized - reached)
+      ensure
+        green&.kill&.join
+      end
+    end
+
+    # The Judgment of the files of each of +sets+, each file settled as
+    # judge_each settles it, +at_once+ at a time (Lanes). A set waits for
+    # the one before it.
+    def judge_together(sets, at_once: AT_ONCE)
+      measured = {}
+      misses = {}
+      sets.each do |files|
+        lanes(at_once).run(files) { |file, **where| settle(file, {}, **where) }.each do |entries, found|
+          measured.merge!(entries)
+          misses.merge!(found)
+        end
+      end
+      Judgment.new(measured:, base:, head:, misses:, gone: selection.gone)
+    end
+
     # The Judgment of +files+, verified in full in one run of every unit
     # test, with +gone+ the files of the record no longer in lib/.
     def judge(files, gone: selection.gone)
@@ -459,6 +585,14 @@ module Misses
 
     private def controls = @controls ||= Controls.new(changed: @check.changed, base:, root: @root)
 
+    # Lanes in copies of the checkout as it is now. settle reads the base's
+    # record and the Controls from every lane, so both are read first.
+    private def lanes(at_once)
+      base
+      controls
+      Lanes.new(root: @root, files: checkout_files, git: git("rev-parse", "--absolute-git-dir").strip, at_once:)
+    end
+
     private def settle(file, limits, **where)
       tests = controls.of(file)
       entries, found = measure([file], tests, limits, **where)
@@ -468,11 +602,12 @@ module Misses
     end
 
     # Verifies +files+ in full with pym started in the folder +root+, which
-    # holds the code and the tests, and its log in tmp/misses/NAME.txt.
-    private def measure(files, tests, limits = {}, root: @root, name: "full")
+    # holds the code and the tests, and its log in tmp/misses/NAME.txt, in
+    # +processes+ processes, or as many as pym runs by default.
+    private def measure(files, tests, limits = {}, root: @root, name: "full", processes: nil)
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static).run(**limits)
+      log = Pym::Verification.new(tool: @tool, root:, files:, log: log(name), tests:, ignore_static: @without_static, processes:).run(**limits)
       json = JSON.parse(File.read(File.join(root, "reports", "mutation", "mutation.json")))
       [entries_of(log, files, json), log.misses.group_by(&:path)]
     end

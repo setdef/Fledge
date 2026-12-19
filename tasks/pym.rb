@@ -2,6 +2,7 @@
 
 require "bundler"
 require "digest"
+require "etc"
 require "fileutils"
 require "rbconfig"
 require "rubygems/package"
@@ -24,6 +25,12 @@ module Pym
   # The unit tests pym runs: every test file but the integration tier's
   # (tasks/test_tiers.rb) and the fixtures', which test the fixtures' apps.
   TEST_FILES = %w[test/**/*_test.rb !test/integration/**/* !test/fixtures/**/*].freeze
+
+  # How many processes of tests pym runs in a verification it isn't told
+  # the number for, on a computer with +processors+: every processor of a
+  # computer with 4 or fewer, and all but one of a computer with more
+  # (pym's reference, "concurrency", at v0.2.7).
+  def self.processes(processors: Etc.nprocessors) = (processors <= 4) ? processors : processors - 1
 
   # The gem of pym's at the path +gem+, unpacked under +root+'s tmp/pym, and
   # the command that starts it.
@@ -85,13 +92,14 @@ module Pym
   # test the changes in code that runs once, as its file loads, each of which
   # takes a process that loads every test, 30 to 65 seconds, except those
   # whose code a test also runs (docs/contributors/design/project-tools.md,
-  # "What rake misses leaves out").
+  # "What rake misses leaves out"). With +processes+, pym runs that many
+  # processes of tests at once, in place of Pym.processes.
   class Verification
     # What pym's exit statuses mean for a run that has written its log:
     # 0 and 1 both finished it, since no andon rate is set.
     FINISHED = [0, 1].freeze
 
-    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false)
+    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false, processes: nil)
       @tool = tool
       @root = root
       @files = files
@@ -99,6 +107,7 @@ module Pym
       @green = green
       @tests = tests
       @ignore_static = ignore_static
+      @processes = processes
     end
 
     # The words after pym that ask for this verification.
@@ -111,6 +120,7 @@ module Pym
         *(@green ? ["--green-rabbit-test-only"] : []),
         *@tests.flat_map { |pattern| ["--minitest.test-files", pattern] },
         *(@ignore_static ? ["--ignore-static"] : []),
+        *(@processes ? ["--concurrency", @processes.to_s] : []),
         "--scope",
         *@files,
       ]

@@ -151,6 +151,28 @@ class MissesTest < Minitest::Test
     assert_equal %w[lib/a.rb lib/b.rb lib/c.rb lib/d.rb], chosen.files
   end
 
+  # The files the change touches, and those a test file it changes reaches
+  # by the base's record, are known without the green rabbit test; the
+  # files whose unrun code moved are not.
+  def test_the_files_reached_without_the_green_rabbit_test_are_those_touched_and_those_a_changed_test_reaches
+    base = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]), "lib/b.rb" => entry(B), "lib/c.rb" => entry(C))
+    head = record("lib/a.rb" => entry(tests: %w[test/a_test.rb]), "lib/b.rb" => entry, "lib/c.rb" => entry(C))
+    present = %w[lib/a.rb lib/b.rb lib/c.rb lib/d.rb]
+
+    chosen = selection(changed: %w[test/a_test.rb lib/d.rb], base:, head:, present:, uncontrolled: { "lib/c.rb" => [] })
+
+    assert_equal %w[lib/d.rb lib/b.rb lib/a.rb], chosen.reached
+  end
+
+  # Runs at the same time share the processes of one run, the larger
+  # shares first, and none goes without.
+  def test_runs_at_the_same_time_share_the_processes_of_one
+    assert_equal [6, 6, 6, 5], Misses.shares(4, processes: 23)
+    assert_equal [23], Misses.shares(1, processes: 23)
+    assert_equal [1, 1, 1], Misses.shares(3, processes: 3)
+    assert_equal [1, 1], Misses.shares(2, processes: 1)
+  end
+
   # The guess: 45 seconds to set up, and a second and a half for each line.
   def test_a_file_fits_the_budget_by_its_lines
     Dir.mktmpdir do |dir|
@@ -587,6 +609,131 @@ class MissesTest < Minitest::Test
       end
 
       assert_raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(pid))) }
+    end
+  end
+
+  # The files a changed test file reaches go first with those the change
+  # touches, beside the green rabbit test, which only the files whose
+  # unrun code moved wait for.
+  def test_the_files_a_changed_test_reaches_come_while_the_green_rabbit_test_runs
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      git(dir, "checkout", "-q", "--", "lib/a.rb")
+      File.write(File.join(dir, "lib", "b.rb"), "z\n")
+      git(dir, "add", "lib/b.rb")
+      git(dir, "commit", "-q", "-m", "b")
+      File.write(File.join(dir, "test", "a_test.rb"), "# changed\n")
+      marker = File.join(dir, "verifying")
+      green = "[NoControls] BlockStatement\nlib/b.rb:1:1\n-   z\n+   nil\n\n"
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: WaitingPym.new(marker, green))
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      sets = check.phases.map do |files|
+        File.write(marker, "")
+        [files, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started]
+      end
+
+      assert_equal [%w[lib/a.rb], %w[lib/b.rb]], sets.map(&:first)
+      assert_operator sets.first.last, :<, 5
+    end
+  end
+
+  # A pym that notes in +notes+ (a folder) where it runs, what it was
+  # asked, and what it finds there, and waits until +meeting+ runs have
+  # noted, which runs one after another never do, before it writes +json+
+  # and prints +log+. A file named fail in +notes+ makes the run of
+  # lib/a.rb fail.
+  MeetingPym = Struct.new(:notes, :meeting, :log, :json) do
+    def command(*arguments)
+      script = <<~RUBY
+        require "fileutils"; require "json"
+        File.write(File.join(#{notes.inspect}, "\#{Process.pid}.json"), JSON.generate(cwd: Dir.pwd, arguments: ARGV, a: File.read("lib/a.rb"), git: system("git", "rev-parse", "--verify", "-q", "HEAD", out: File::NULL), bundle: File.exist?(".bundle/config"), removed: File.exist?("lib/removed.rb")))
+        exit 2 if File.exist?(File.join(#{notes.inspect}, "fail")) && ARGV.last == "lib/a.rb"
+        100.times { break if Dir.children(#{notes.inspect}).count { |name| name.end_with?(".json") } >= #{meeting}; sleep 0.1 }
+        FileUtils.mkdir_p("reports/mutation")
+        File.write("reports/mutation/mutation.json", #{json.inspect})
+        print #{log.inspect}
+      RUBY
+      [RbConfig.ruby, "-e", script, *arguments]
+    end
+
+    def environment = {}
+
+    # What each run noted, in no order.
+    def runs = Dir.children(notes).grep(/\.json\z/).map { |name| JSON.parse(File.read(File.join(notes, name))) }
+  end
+
+  # A repository whose record lists lib/a.rb and lib/b.rb, and whose working
+  # tree changes both and removes a tracked file, with a .bundle folder
+  # that git ignores.
+  def two_changed_files(dir)
+    git(dir, "init", "-q")
+    FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "test"), File.join(dir, ".bundle")])
+    File.write(File.join(dir, ".gitignore"), "/.bundle/\n/tmp/\n")
+    File.write(File.join(dir, ".bundle", "config"), "---\n")
+    %w[a b removed].each { |name| File.write(File.join(dir, "lib", "#{name}.rb"), "x\n") }
+    File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => entry, "lib/b.rb" => entry).dump)
+    git(dir, "add", "-A")
+    git(dir, "commit", "-q", "-m", "base")
+    %w[a b].each { |name| File.write(File.join(dir, "lib", "#{name}.rb"), "y\n") }
+    FileUtils.rm(File.join(dir, "lib", "removed.rb"))
+  end
+
+  def meeting_pym(dir, meeting, log: "")
+    notes = File.join(dir, "notes")
+    FileUtils.mkdir_p(notes)
+    MeetingPym.new(notes, meeting, log, "{}")
+  end
+
+  # pym writes its JSON log under reports/ in the folder it starts in, and
+  # runs the tests there, so each run beside another starts in a copy of
+  # the checkout as the working tree has it, and takes its share of the
+  # processes one run would have.
+  def test_files_verified_at_the_same_time_each_start_pym_in_a_copy_of_the_checkout_with_a_share_of_the_processes
+    Dir.mktmpdir do |dir|
+      two_changed_files(dir)
+      pym = meeting_pym(dir, 2)
+
+      judgment = check_of(dir, pym).judge_together([%w[lib/a.rb lib/b.rb]])
+
+      runs = pym.runs.reject { |run| run["arguments"].include?("--green-rabbit-test-only") }
+      assert_equal %w[lib/a.rb lib/b.rb], runs.map { |run| run["arguments"].last }.sort
+      assert_equal 2, runs.map { |run| run["cwd"] }.uniq.size
+      assert(runs.all? { |run| run["cwd"].start_with?(File.join(File.realpath(dir), "tmp", "misses", "copy-")) })
+      assert(runs.all? { |run| run["a"] == "y\n" && run["git"] && run["bundle"] && !run["removed"] })
+      assert_equal Misses.shares(2).sort, runs.map { |run| Integer(run["arguments"][run["arguments"].index("--concurrency") + 1]) }.sort
+      assert_empty Dir.glob(File.join(dir, "tmp", "misses", "copy-*"))
+      assert_equal %w[lib/a.rb lib/b.rb], judgment.kept.keys.sort
+    end
+  end
+
+  # Whether a file ran beside another changes nothing that is judged.
+  def test_files_verified_at_the_same_time_are_judged_as_one_after_another
+    Dir.mktmpdir do |dir|
+      two_changed_files(dir)
+      together = check_of(dir, meeting_pym(dir, 1, log: LOG_A)).judge_together([%w[lib/a.rb], [], %w[lib/b.rb]])
+      one_by_one, = check_of(dir, FakePym.new("", LOG_A, "{}")).judge_each(%w[lib/a.rb lib/b.rb])
+
+      assert_equal one_by_one.kept, together.kept
+      assert_equal one_by_one.failures, together.failures
+    end
+  end
+
+  # A verification that fails ends those beside it, and no copy is left.
+  def test_a_failed_verification_ends_the_ones_beside_it_and_leaves_no_copy
+    Dir.mktmpdir do |dir|
+      two_changed_files(dir)
+      pym = meeting_pym(dir, 99)
+      File.write(File.join(pym.notes, "fail"), "")
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      assert_raises(Pym::Error) { check_of(dir, pym).judge_together([%w[lib/b.rb lib/a.rb]]) }
+
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 8
+      assert_empty Dir.glob(File.join(dir, "tmp", "misses", "copy-*"))
+      Dir.children(pym.notes).grep(/\A\d+\.json\z/).each do |name|
+        assert_raises(Errno::ESRCH) { Process.kill(0, Integer(name.delete_suffix(".json"))) }
+      end
     end
   end
 

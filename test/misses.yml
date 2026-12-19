@@ -60,6 +60,10 @@ lib/fledge/app.rb:
   - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..)?\\z/i"]
   - ["FalselyAccepted","StringLiteral","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"gems.locked\" }.freeze","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"\" => \"gems.locked\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"gems.locked\" }.freeze","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"\" }.freeze"]
+  unsure:
+  - ["BlockStatement","return folder if marked?(folder)","nil"]
+  - ["BlockStatement","return nil if parent == folder","nil if parent == folder"]
+  - ["ConditionalExpression","return nil if parent == folder","return nil if false"]
 lib/fledge/app/program.rb:
   misses: []
   tests: []
@@ -218,6 +222,8 @@ lib/fledge/app_gems.rb:
   static:
   - ["FalselyAccepted","StringLiteral","PROJECT = \"app/\"","PROJECT = \"\""]
   - ["FalselyAccepted","StringLiteral","READOBJ = \"llvm-readobj.exe\"","READOBJ = \"\""]
+  unsure:
+  - ["BooleanLiteral","until names.empty?","while names.empty?"]
 lib/fledge/app_image.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","MKFS_TIME = %w[-mkfs-time 0].freeze","MKFS_TIME = [].freeze"]
@@ -628,6 +634,20 @@ lib/fledge/binary/objdump.rb:
   - "test/run_paths_test.rb"
   - "test/runtime_builder_test.rb"
   - "test/shipped_libraries_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\S*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)\\s*\\z/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A(.+?)(?: \\(architecture [^)]+\\))?:(?:\\s+file format .+?)?\\s*\\z/","HEADER = /\\A(.+?)(?: \\(architecture [^)]\\))?:(?:\\s+file format .+?)?\\s*\\z/"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"\" => \"i386\", \"ARM\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"\", \"ARM\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"\" => \"arm\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"arm\" }.freeze","MACHO_CPUS = { \"X86_64\" => \"x86_64\", \"ARM64\" => \"aarch64\", \"I386\" => \"i386\", \"ARM\" => \"\" }.freeze"]
+  unsure:
+  - ["NumberLiteral","current = found[1].to_s if found && known.key?(found[1].to_s)","current = found[0].to_s if found && known.key?(found[1].to_s)"]
 lib/fledge/binary/readers.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","commands.key?(format)","nil"]
@@ -680,6 +700,12 @@ lib/fledge/binary/readers.rb:
   - "test/shipped_libraries_test.rb"
   - "test/test_readers_test.rb"
   - "test/visual_c_runtime_test.rb"
+  unsure:
+  - ["BlockStatement","batch = pending.first(BATCH)","nil"]
+  - ["BlockStatement","pending = pending.reject { |path| found.key?(path) }","pending = pending.reject { |path| nil }"]
+  - ["BlockStatement","refused.each { |path| found[path] = nil }","refused.each { |path| nil }"]
+  - ["BlockStatement","sections.each { |path, section| found[path] = dialect.binary(section) }","sections.each { |path, section| nil }"]
+  - ["MethodExpression","pending = pending.reject { |path| found.key?(path) }","pending = pending.select { |path| found.key?(path) }"]
 lib/fledge/binary/readobj.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","rpaths: [], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: subsystem&.to_i(16), soname: nil,","rpaths: [\"pym was here\"], assemblies: [], macos_minimum: nil, symbol_versions: {}, subsystem: subsystem&.to_i(16), soname: nil,"]
@@ -832,6 +858,11 @@ lib/fledge/built_app.rb:
   - ["NoControls","SymbolLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"darwin\"","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", copy, pym_was_here: MacBundle::INSTALL) if @platform.os == \"darwin\""]
   tests:
   - "test/build_from_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","GLIBC = /^# Needs glibc (\\S+) or newer/","GLIBC = /# Needs glibc (\\S+) or newer/"]
+  - ["FalselyAccepted","Regex","HEADER = /\\A# Written by fledge build (\\S+) for (\\S+):/","HEADER = /# Written by fledge build (\\S+) for (\\S+):/"]
+  unsure:
+  - ["BlockStatement","Dir.rmdir(File.join(folder, parent))","nil"]
 lib/fledge/bundle.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","@groups = [] # : Array[Symbol]","@groups = [\"pym was here\"] # : Array[Symbol]"]
@@ -1797,6 +1828,14 @@ lib/fledge/download.rb:
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/runtimes_test.rb"
+  unsure:
+  - ["BlockStatement","raise unless wait","nil unless wait"]
+  - ["BooleanLiteral","raise unless wait","raise if wait"]
+  - ["ConditionalExpression","raise unless wait","raise unless true"]
+  - ["ConditionalExpression","use_ssl: uri.scheme == \"https\", ignore_eof: false, read_timeout: pace.seconds) do |http|","use_ssl: true, ignore_eof: false, read_timeout: pace.seconds) do |http|"]
+  - ["EqualityOperator","use_ssl: uri.scheme == \"https\", ignore_eof: false, read_timeout: pace.seconds) do |http|","use_ssl: uri.scheme != \"https\", ignore_eof: false, read_timeout: pace.seconds) do |http|"]
+  - ["NumberLiteral","tries += 1","tries += 0"]
+  - ["SymbolLiteral","use_ssl: uri.scheme == \"https\", ignore_eof: false, read_timeout: pace.seconds) do |http|","use_ssl: uri.scheme == \"https\", ignore_eof: false, pym_was_here: pace.seconds) do |http|"]
 lib/fledge/download/meter.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","\" of #{megabytes(total)} (#{@bytes * 100 / total}%)\"","\" of #{megabytes(total)} (#{@bytes * 100 * total}%)\""]
@@ -1933,6 +1972,14 @@ lib/fledge/gem_files.rb:
   - "test/gem_app_build_test.rb"
   - "test/gem_files_test.rb"
   - "test/mobile_gem_host_test.rb"
+  unsure:
+  - ["AssignmentOperator","found += leading","found -= leading"]
+  - ["BlockStatement","leading = others.select { |path| !found.include?(path) && found.include?(lead(folder.root, path)) }","nil"]
+  - ["BlockStatement","return found.sort if leading.empty?","nil if leading.empty?"]
+  - ["BooleanLiteral","leading = others.select { |path| !found.include?(path) && found.include?(lead(folder.root, path)) }","leading = others.select { |path| found.include?(path) && found.include?(lead(folder.root, path)) }"]
+  - ["ConditionalExpression","leading = others.select { |path| !found.include?(path) && found.include?(lead(folder.root, path)) }","leading = others.select { |path| true }"]
+  - ["ConditionalExpression","return found.sort if leading.empty?","return found.sort if false"]
+  - ["MethodExpression","leading = others.select { |path| !found.include?(path) && found.include?(lead(folder.root, path)) }","leading = others.reject { |path| !found.include?(path) && found.include?(lead(folder.root, path)) }"]
 lib/fledge/gem_folder.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","def initialize(root, leave_out: -> (_path) { false })","def initialize(root, leave_out: -> (_path) { nil })"]
@@ -2589,6 +2636,41 @@ lib/fledge/linkage.rb:
   - "test/mobile_gem_host_test.rb"
   - "test/mobile_template_contract_test.rb"
   - "test/precompiled_gems_test.rb"
+  static:
+  - ["FalselyAccepted","ArrayDeclaration","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [],"]
+  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],"]
+  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{/System/Library/Frameworks/}],"]
+  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib}, %r{\\A/System/Library/Frameworks/}],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll/i],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[^a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
+  - ["FalselyAccepted","Regex","/\\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,","/(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,"]
+  - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,"]
+  - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)/,"]
+  - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/\\Ald-linux[-\\w.]*\\.so\\.\\d/,"]
+  - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/ld-linux[-\\w.]*\\.so\\.\\d\\z/,"]
+  - ["FalselyAccepted","Regex","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i","GCC_RUNTIME = /(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i"]
+  - ["FalselyAccepted","Regex","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll/i"]
+  - ["FalselyAccepted","Regex","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll\\z/i","RUBY_DLL = /[\\w-]*-ruby\\d+\\.dll\\z/i"]
+  - ["FalselyAccepted","Regex","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll\\z/i","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll/i"]
+  - ["FalselyAccepted","Regex","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i","VISUAL_C_RUNTIME = /(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i"]
+  - ["FalselyAccepted","Regex","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll/i"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :pym_was_here, :folder, :removed)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :searched, :folder, :pym_was_here)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :searched, :pym_was_here, :removed)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :pym_was_here, :searched, :folder, :removed)"]
+  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:pym_was_here, :copies, :searched, :folder, :removed)"]
+  unsure:
+  - ["BlockStatement","return [binaries.sort.to_h, added.sort] if wanted.empty?","nil if wanted.empty?"]
+  - ["BlockStatement","wanted = loaded_beside(binaries, beside)","nil"]
+  - ["ConditionalExpression","return [binaries.sort.to_h, added.sort] if wanted.empty?","return [binaries.sort.to_h, added.sort] if false"]
 lib/fledge/linkage/dyld.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","@chains[target] = @chains.fetch(target) + added","@chains[target] = @chains.fetch(target) - added"]
@@ -2656,6 +2738,13 @@ lib/fledge/linkage/dyld.rb:
   tests:
   - "test/linkage_test.rb"
   - "test/precompiled_gems_test.rb"
+  static:
+  - ["FalselyAccepted","ArrayDeclaration","PREFIXES = %w[@rpath/ @loader_path/ @executable_path/].freeze","PREFIXES = [].freeze"]
+  unsure:
+  - ["BlockStatement","break if grown.zero?","nil if grown.zero?"]
+  - ["BlockStatement","grown = @binaries.sum do |path, binary|","nil"]
+  - ["ConditionalExpression","break if grown.zero?","break if false"]
+  - ["NumberLiteral","next 0 unless target.is_a?(String) && target != path && @chains.key?(target)","next 1 unless target.is_a?(String) && target != path && @chains.key?(target)"]
 lib/fledge/linux_floor.rb:
   misses:
   - ["FalselyAccepted","StringLiteral","compiler: \"GCC, gcc-c++\")","compiler: \"\")"]
@@ -3325,6 +3414,8 @@ lib/fledge/mobile_extensions/host_gems.rb:
   - ["FalselyAccepted","LogicalOperator","next if gem.nil? || found.key?(gem)","next if gem.nil? && found.key?(gem)"]
   tests:
   - "test/mobile_host_gems_test.rb"
+  unsure:
+  - ["BlockStatement","gem = by_name[names.shift.to_s]","nil"]
 lib/fledge/mobile_extensions/left_files.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","(first || []).select { |entry| sets.all? { |set| set.include?(entry) } }","(first || []).select { |entry| sets.any? { |set| set.include?(entry) } }"]
@@ -3374,6 +3465,10 @@ lib/fledge/mobile_extensions/linking.rb:
   - "test/mobile_build_test.rb"
   - "test/mobile_extensions_test.rb"
   - "test/mobile_template_contract_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","LOCAL_LIBS_MARK = \"FLEDGE_LOCAL_LIBS=\"","LOCAL_LIBS_MARK = \"\""]
+  unsure:
+  - ["BlockStatement","token = tokens.shift.to_s","nil"]
 lib/fledge/mobile_extensions/ndk.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","\"#{looked.map { |sdk| File.join(sdk, 'ndk') }.join(', ')}.\"","\"#{looked.map { |sdk| nil }.join(', ')}.\""]
@@ -4176,8 +4271,11 @@ lib/fledge/msix.rb:
   tests:
   - "test/msix_test.rb"
   static:
+  - ["FalselyAccepted","StringLiteral","\"xmlns\" => \"http://schemas.microsoft.com/appx/manifest/foundation/windows10\",","\"xmlns\" => \"\","]
   - ["FalselyAccepted","StringLiteral","\"xmlns:rescap\" => \"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\",","\"xmlns:rescap\" => \"\","]
   - ["FalselyAccepted","StringLiteral","\"xmlns:uap\" => \"http://schemas.microsoft.com/appx/manifest/uap/windows10\",","\"xmlns:uap\" => \"\","]
+  unsure:
+  - ["BlockStatement","number += 1","nil"]
 lib/fledge/native_build.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","LOGS = %w[gem_make.out mkmf.log].freeze","LOGS = [].freeze"]
@@ -4954,6 +5052,16 @@ lib/fledge/phone_run.rb:
   - ["NoControls","NumberLiteral","status || 1","status || 0"]
   tests:
   - "test/phone_run_test.rb"
+  unsure:
+  - ["BlockStatement","@sleeper.call(@interval)","nil"]
+  - ["BlockStatement","break if later.lines.size == logged.lines.size","nil if later.lines.size == logged.lines.size"]
+  - ["BlockStatement","logged = device.logged","nil"]
+  - ["BlockStatement","logged = device.logged","nil"]
+  - ["BlockStatement","return finish(device, logged, shown) if logged.status","nil if logged.status"]
+  - ["ConditionalExpression","break if later.lines.size == logged.lines.size","break if false"]
+  - ["ConditionalExpression","return finish(device, logged, shown) if logged.status","return finish(device, logged, shown) if false"]
+  - ["ConditionalExpression","unless device.running?","unless true"]
+  - ["EqualityOperator","break if later.lines.size == logged.lines.size","break if later.lines.size != logged.lines.size"]
 lib/fledge/phone_run/android.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","@adb = [adb, *(serial ? [\"-s\", serial] : [])]","@adb = [adb, *(serial ? [\"-s\", serial] : nil)]"]
@@ -5127,6 +5235,10 @@ lib/fledge/phone_run/ios.rb:
   - ["FalselyAccepted","CallExpression","attr_reader :name","nil"]
   - ["FalselyAccepted","StringLiteral","INSTALL = \"Install Xcode from the App Store, and run it once.\"","INSTALL = \"\""]
   - ["FalselyAccepted","SymbolLiteral","attr_reader :name","attr_reader :pym_was_here"]
+  unsure:
+  - ["BlockStatement","pid = IOS.process(log, @launched)","nil"]
+  - ["BlockStatement","raise Error, \"The Simulator denied the launch of #{@name}, and it logged nothing in #{DENIED_WAIT} seconds:\\n#{refusal}\" if @clock.call > deadline","nil if @clock.call > deadline"]
+  - ["ConditionalExpression","raise Error, \"The Simulator denied the launch of #{@name}, and it logged nothing in #{DENIED_WAIT} seconds:\\n#{refusal}\" if @clock.call > deadline","raise Error, \"The Simulator denied the launch of #{@name}, and it logged nothing in #{DENIED_WAIT} seconds:\\n#{refusal}\" if false"]
 lib/fledge/platform.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","false","nil"]
@@ -5606,6 +5718,8 @@ lib/fledge/shipped_libraries.rb:
   - ["NoControls","SymbolLiteral","binaries = Binary.parse(files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :macho }, readers: @readers)","binaries = Binary.parse(files.select { |_, content| Binary.format_of(content.byteslice(0, 8).to_s) == :pym_was_here }, readers: @readers)"]
   tests:
   - "test/shipped_libraries_test.rb"
+  unsure:
+  - ["BlockStatement","need, owner, chain, needer = queue.shift","nil"]
 lib/fledge/shipped_libraries/app_files.rb:
   misses:
   - ["FalselyAccepted","CallExpression","attr_reader :sources","nil"]

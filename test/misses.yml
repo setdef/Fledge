@@ -21,13 +21,7 @@ lib/fledge/app.rb:
   - ["FalselyAccepted","MethodExpression","programs.group_by { |program| program.name.downcase }.each_value do |same|","programs.group_by { |program| program.name.upcase }.each_value do |same|"]
   - ["FalselyAccepted","MethodExpression","raise Error, \"#{what} is empty. #{fix}\" if name.strip.empty?","raise Error, \"#{what} is empty. #{fix}\" if name.empty?"]
   - ["FalselyAccepted","OptionalChaining","raise Error, \"#{file}: #{same.map(&:entry).join(' and ')} are both named #{same.first&.name}; give each its own\"","raise Error, \"#{file}: #{same.map(&:entry).join(' and ')} are both named #{same.first.name}; give each its own\""]
-  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i"]
-  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\D|lpt\\d)(?:\\..*)?\\z/i"]
-  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\D)(?:\\..*)?\\z/i"]
-  - ["FalselyAccepted","Regex","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..*)?\\z/i","RESERVED = /\\A(?:con|prn|aux|nul|com\\d|lpt\\d)(?:\\..)?\\z/i"]
   - ["FalselyAccepted","Regex","name.split(/[^[:alnum:]]+/).reject(&:empty?).map { |part| part[0].to_s.upcase + part[1..].to_s }.join","name.split(/[^[:alnum:]]/).reject(&:empty?).map { |part| part[0].to_s.upcase + part[1..].to_s }.join"]
-  - ["FalselyAccepted","StringLiteral","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"gems.locked\" }.freeze","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"\" => \"gems.locked\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"gems.locked\" }.freeze","LOCKFILES = { \"Gemfile\" => \"Gemfile.lock\", \"gems.rb\" => \"\" }.freeze"]
   - ["NoControls","BlockStatement","raise Error, \"Bundler can't evaluate #{gemfile} and #{path}:\\n#{e.message.rstrip}\"","nil"]
   - ["NoControls","MethodExpression","raise Error, \"Bundler can't evaluate #{gemfile} and #{path}:\\n#{e.message.rstrip}\"","raise Error, \"Bundler can't evaluate #{gemfile} and #{path}:\\n#{e.message.lstrip}\""]
   - ["NoControls","NullLiteral","nil","\"pym was here!\""]
@@ -1283,6 +1277,7 @@ lib/fledge/config.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
   static:
   - ["FalselyAccepted","ArrayDeclaration","PHONES = %w[ios android].freeze","PHONES = [].freeze"]
 lib/fledge/config/additional_license_obligations.rb:
@@ -1330,6 +1325,7 @@ lib/fledge/config/build.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/document.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","hint = said.include?(\"cannot be a literal\") ? \"; KDL 2 writes true, false, and null as #true, #false, and #null\" : \"\"","hint = said.include?(\"cannot be a literal\") ? \"; KDL 2 writes true, false, and null as #true, #false, and #null\" : nil"]
@@ -1355,6 +1351,7 @@ lib/fledge/config/document.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/file_association.rb:
   misses:
   - ["FalselyAccepted","StringLiteral","value = node.text_property(\"role\", \"role=editor\")","value = node.text_property(\"role\", \"\")"]
@@ -1365,8 +1362,6 @@ lib/fledge/config/file_association.rb:
 lib/fledge/config/libraries.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","\"Write #{AdditionalLicenseObligations.block(\"libraries #{names}\".strip)} at the top level of the file, and delete this line\")","\"Write #{AdditionalLicenseObligations.block(\"libraries #{names}\")} at the top level of the file, and delete this line\")"]
-  - ["FalselyAccepted","Regex","LINUX = /\\.so(?:\\.|\\z)/","LINUX = /\\.so(?:\\.|)/"]
-  - ["FalselyAccepted","Regex","WINDOWS = /\\.dll\\z/i","WINDOWS = /\\.dll/i"]
   tests:
   - "test/app_test.rb"
   - "test/assembly_test.rb"
@@ -1385,11 +1380,9 @@ lib/fledge/config/libraries.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/linux.rb:
-  misses:
-  - ["FalselyAccepted","Regex","SONAME = /\\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\\.so(?:\\.[0-9]+)*\\z/","SONAME = /\\A[A-Za-z0-9_+-][A-Za-z0-9._+-]*\\.so(?:\\.[0-9])*\\z/"]
-  - ["FalselyAccepted","Regex","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]+\\.[0-9]+\\z/","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]+\\.[0-9]\\z/"]
-  - ["FalselyAccepted","Regex","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]+\\.[0-9]+\\z/","TYPELIB = /\\A[A-Za-z_][A-Za-z0-9_]*-[0-9]\\.[0-9]+\\z/"]
+  misses: []
   tests:
   - "test/app_test.rb"
   - "test/assembly_test.rb"
@@ -1408,6 +1401,7 @@ lib/fledge/config/linux.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/node.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","def only(properties: [], children: [])","def only(properties: [\"pym was here\"], children: [])"]
@@ -1440,6 +1434,7 @@ lib/fledge/config/node.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/nodes.rb:
   misses:
   - ["NoControls","BlockStatement","one(name)&.text(example)","nil"]
@@ -1462,6 +1457,7 @@ lib/fledge/config/nodes.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/opt_in_components.rb:
   misses: []
   tests:
@@ -1482,6 +1478,7 @@ lib/fledge/config/opt_in_components.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/phone.rb:
   misses:
   - ["FalselyAccepted","OptionalChaining","node&.refuse(\"gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}\")","node.refuse(\"gem= must be the name of a gem the app locks, such as #{example}, not #{value.inspect}\")"]
@@ -1503,6 +1500,7 @@ lib/fledge/config/phone.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/program.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","unless value.is_a?(String) && !value.strip.empty?","unless value.is_a?(String) && !value.empty?"]
@@ -1536,6 +1534,7 @@ lib/fledge/config/visual_c_runtime.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/config/windows.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","return [] if msix.nil?","return [\"pym was here\"] if msix.nil?"]
@@ -1544,14 +1543,6 @@ lib/fledge/config/windows.rb:
   - ["FalselyAccepted","OptionalChaining","msix&.refuse(\"name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, \" \\","msix.refuse(\"name= must be 3 to 50 letters, digits, periods, and hyphens, as an MSIX package's name is, \" \\"]
   - ["FalselyAccepted","OptionalChaining","msix&.refuse(\"publisher= must be a distinguished name, such as \\\"CN=Example\\\": Partner Center's \" \\","msix.refuse(\"publisher= must be a distinguished name, such as \\\"CN=Example\\\": Partner Center's \" \\"]
   - ["FalselyAccepted","OptionalChaining","node&.refuse(\"must be central, for computers that have the Visual C++ Redistributable, not #{value.inspect}; \" \\","node.refuse(\"must be central, for computers that have the Visual C++ Redistributable, not #{value.inspect}; \" \\"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\D{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\D{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\D{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\D{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\D|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
-  - ["FalselyAccepted","Regex","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/","VERSION = /\\A(?<part>0|[1-9]\\d{0,3}|[1-5]\\d|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])(?:\\.\\g<part>){3}\\z/"]
   - ["FalselyAccepted","StringLiteral","value = msix&.text_property(\"name\", 'name=\"Example.CoolApp\"')","value = msix&.text_property(\"name\", \"\")"]
   tests:
   - "test/app_test.rb"
@@ -1571,6 +1562,7 @@ lib/fledge/config/windows.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  - "test/windowed_apps_test.rb"
 lib/fledge/deb.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","(bytes / 1024.0).ceil","(bytes * 1024.0).ceil"]
@@ -5100,6 +5092,8 @@ lib/fledge/platform.rb:
   - ["FalselyAccepted","NullLiteral","return \"#{cpu}-linux\" if os == \"linux\" && [nil, \"gnu\"].include?(version)","return \"#{cpu}-linux\" if os == \"linux\" && [\"pym was here!\", \"gnu\"].include?(version)"]
   tests:
   - "test/app_gems_test.rb"
+  - "test/app_name_script_test.rb"
+  - "test/app_test.rb"
   - "test/appimage_runtime_test.rb"
   - "test/assembly_build_tools_test.rb"
   - "test/assembly_test.rb"
@@ -5113,6 +5107,7 @@ lib/fledge/platform.rb:
   - "test/fledge_app_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/installers_test.rb"
+  - "test/licensing_page_test.rb"
   - "test/linkage_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_extensions_test.rb"

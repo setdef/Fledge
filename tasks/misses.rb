@@ -39,6 +39,18 @@ module Misses
 
     # The misses of the changes no test runs.
     def uncontrolled = misses.select { |miss| miss.first == "NoControls" }
+
+    # This entry, measured by a run that left out static changes, with the
+    # static misses of +base+ that the run didn't list added: that run says
+    # nothing of them, so they stay as the record at the base has them, for
+    # the check after the push to hold. A static change whose code a test
+    # also runs isn't left out, so the run lists it, and it isn't added
+    # again.
+    def with_static_of(base)
+      unlisted = base.static.tally
+      misses.each { |miss| unlisted[miss] -= 1 if unlisted.fetch(miss, 0).positive? }
+      with(misses: misses + unlisted.flat_map { |miss, count| [miss] * count }, static: base.static)
+    end
   end
 
   # test/misses.yml: an Entry for each file of lib/, by its path.
@@ -254,8 +266,16 @@ module Misses
 
     private def lags
       kept.sort.reject { |path, entry| @head[path].misses.sort == entry.misses.sort }.flat_map do |path, entry|
-        ["#{path}: its entry in #{PATH} isn't what pym measured; run rake misses, and commit #{PATH}", *differences(@head[path], entry)]
+        ["#{path}: its entry in #{PATH} isn't what pym measured; run rake misses, and commit #{PATH}", *differences(@head[path], entry), *static_hint(@head[path], entry)]
       end
+    end
+
+    # rake misses leaves out every static change, so it can't bring up a
+    # record whose static misses differ from what pym measured.
+    private def static_hint(recorded, entry)
+      return [] if recorded.static.sort == entry.static.sort
+
+      ["  run rake \"misses[,static]\", which runs static changes, and commit #{PATH}"]
     end
 
     # The lines that say how the measured +entry+ differs from the +recorded+
@@ -344,12 +364,21 @@ module Misses
 
   # The check of the commits since a base (+check+, a FastCheck), and of
   # the working tree, in the repository at +root+, with pym (+tool+, a
-  # Pym::Tool). Its logs go to tmp/misses.
+  # Pym::Tool). Its logs go to tmp/misses. A check +without_static+ leaves out
+  # every static change, so it holds each file's other misses to the
+  # record and leaves the static ones the record lists as they are, and a
+  # file's first verification reuses test processes (REUSE), which stands
+  # only when it finds the misses the record lists.
   class Check
-    def initialize(root:, check:, tool: Pym::Tool.new(root:))
+    # How many changes a test process of pym's runs in the first verification
+    # of a file, for a check without static changes.
+    REUSE = 20
+
+    def initialize(root:, check:, tool: Pym::Tool.new(root:), without_static: false)
       @root = root
       @check = check
       @tool = tool
+      @without_static = without_static
     end
 
     # The record at the base, or, at a base from before the record existed,
@@ -440,18 +469,34 @@ module Misses
 
     private def settle(file, limits)
       tests = controls.of(file)
-      entries, found = measure([file], tests, limits)
-      return [entries, found] if tests == Pym::TEST_FILES || entries.fetch(file).misses.size <= base[file].misses.size
+      entries, found = measure([file], tests, limits, reuse: (REUSE if @without_static))
+      return [entries, found] if settled?(file, tests, entries.fetch(file))
 
       measure([file], Pym::TEST_FILES, limits)
     end
 
-    private def measure(files, tests, limits = {})
+    # Whether a verification of +file+ with +tests+ stands as measured. With
+    # reuse, a change can get either status in place of the other, so the
+    # result stands only when it is what the record lists. Otherwise, a file
+    # no worse with its controls is no worse with every unit test, which
+    # can only reject more.
+    private def settled?(file, tests, entry)
+      return entry.misses.sort == base[file].misses.sort if @without_static
+
+      tests == Pym::TEST_FILES || entry.misses.size <= base[file].misses.size
+    end
+
+    private def measure(files, tests, limits = {}, reuse: nil)
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:).run(**limits)
+      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:, ignore_static: @without_static, reuse:).run(**limits)
       json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
-      [Measurement.new(log:, files:, json:).entries, log.misses.group_by(&:path)]
+      [entries_of(log, files, json), log.misses.group_by(&:path)]
+    end
+
+    private def entries_of(log, files, json)
+      entries = Measurement.new(log:, files:, json:).entries
+      @without_static ? entries.to_h { |path, entry| [path, entry.with_static_of(base[path])] } : entries
     end
 
     private def path = File.join(@root, PATH)

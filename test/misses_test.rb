@@ -275,6 +275,18 @@ class MissesTest < Minitest::Test
     assert_equal lines, judgment(measured, base:).failures
   end
 
+  # A run of rake misses leaves out static changes, so a record that
+  # lags behind a static miss can only be brought up with a run that does.
+  def test_a_file_whose_static_misses_differ_says_which_run_follows_them
+    base = record("lib/a.rb" => entry(A, B, static: [B]))
+    measured = { "lib/a.rb" => entry(A, C, static: [C]) }
+
+    failures = judgment(measured, base:).failures
+
+    assert_equal "  run rake \"misses[,static]\", which runs static changes, and commit #{Misses::PATH}", failures.last
+    refute_includes judgment({ "lib/a.rb" => entry(A, C) }, base: record("lib/a.rb" => entry(A, B))).failures.join, "static"
+  end
+
   # The list of test files chooses the tests that verify a file, and a file
   # that shows more misses under them is verified again with every unit
   # test, so a list that differs alone can't pass a miss.
@@ -304,6 +316,7 @@ class MissesTest < Minitest::Test
   # the folder it runs in. It keeps the test files each full run was given.
   FakePym = Struct.new(:green, :full, :json, :narrow) do
     def command(*arguments)
+      calls << arguments
       text = arguments.include?("--green-rabbit-test-only") ? green : full_run(arguments)
       script = "require 'fileutils'; FileUtils.mkdir_p('reports/mutation'); File.write('reports/mutation/mutation.json', #{json.inspect}); print #{text.inspect}"
       [RbConfig.ruby, "-e", script]
@@ -312,6 +325,12 @@ class MissesTest < Minitest::Test
     def environment = {}
 
     def runs = @runs ||= []
+
+    # The words after pym of each run, in order.
+    def calls = @calls ||= []
+
+    # Those that aren't a run that stops after the green rabbit test.
+    def full_calls = calls.reject { |words| words.include?("--green-rabbit-test-only") }
 
     private def full_run(arguments)
       tests = arguments.each_cons(2).select { |flag, _| flag == "--minitest.test-files" }.map(&:last)
@@ -394,6 +413,114 @@ class MissesTest < Minitest::Test
 
       assert_equal [%w[test/a_test.rb], Pym::TEST_FILES], pym.runs
       assert_empty judgment.failures
+    end
+  end
+
+  # A repository whose record lists lib/a.rb with the misses A and B, B in
+  # static code, and whose working tree changes lib/a.rb.
+  def repository_with_a_static_miss(dir)
+    git(dir, "init", "-q")
+    FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "test")])
+    File.write(File.join(dir, "lib", "a.rb"), "x\n")
+    File.write(File.join(dir, Misses::PATH), record("lib/a.rb" => entry(A, B, static: [B])).dump)
+    git(dir, "add", "-A")
+    git(dir, "commit", "-q", "-m", "base")
+    File.write(File.join(dir, "lib", "a.rb"), "y\n")
+  end
+
+  LOG_A = "[NoControls] BlockStatement\nlib/a.rb:2:3\n-   x\n+   nil\n\n"
+  LOG_C = "[NoControls] StringLiteral\nlib/a.rb:5:3\n-   \"hi\"\n+   \"\"\n\n"
+
+  def check_of(dir, pym, without_static: false) = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym, without_static:)
+
+  # A run that leaves static changes out lists none of them, so the misses the
+  # record lists as static stay as the base has them: pym says nothing of
+  # them, and the file isn't read as improved.
+  def test_a_check_without_static_changes_keeps_the_static_misses_the_record_lists
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+      pym = FakePym.new("", LOG_A, "{}")
+
+      judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_empty judgment.failures
+      assert_equal entry(A, B, static: [B]), judgment.kept.fetch("lib/a.rb")
+      assert_equal 1, pym.full_calls.size
+      assert_includes pym.full_calls.first, "--ignore-static"
+      assert_includes pym.full_calls.first, "--max-test-runner-reuse"
+    end
+  end
+
+  # A static change whose code a test also runs isn't left out: pym runs
+  # it through the tests that run its code, so the run lists it, and the
+  # record's static list must not add it a second time.
+  def test_a_check_without_static_changes_counts_a_static_miss_that_the_run_lists_once
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+      log = "#{LOG_A}[FalselyAccepted] EqualityOperator\nlib/a.rb:4:3\n-   a >= b\n+   a > b\n\n"
+
+      judgment, = check_of(dir, FakePym.new("", log, "{}"), without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_empty judgment.failures
+      assert_equal [A, B].sort, judgment.kept.fetch("lib/a.rb").misses.sort
+    end
+  end
+
+  # Reusing a process can give a change either status in place of the
+  # other, so a result that isn't what the record lists is measured again
+  # in a process for each change, which decides.
+  def test_a_check_without_static_changes_verifies_again_without_reuse_when_it_finds_other_misses_than_the_record
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+      pym = FakePym.new("", LOG_A + LOG_C, "{}")
+
+      judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal 2, pym.full_calls.size
+      assert_includes pym.full_calls.last, "--ignore-static"
+      refute_includes pym.full_calls.last, "--max-test-runner-reuse"
+      assert_equal [Pym::TEST_FILES], pym.runs.last(1)
+      assert_includes judgment.regressions.first, "lib/a.rb has 3 misses"
+    end
+  end
+
+  # Without the option, the same log is an improvement, which the record
+  # follows: a static miss that pym doesn't list is a miss it no longer
+  # finds.
+  def test_a_check_with_static_changes_runs_them
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+      pym = FakePym.new("", LOG_A, "{}")
+
+      judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
+
+      refute_includes pym.calls.flatten, "--ignore-static"
+      refute_empty judgment.failures
+      assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
+    end
+  end
+
+  # A check without static changes that finds a miss the base lacks fails the file as any
+  # run does, counting the static misses the base lists.
+  def test_a_check_without_static_changes_fails_a_file_with_a_new_miss
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+
+      judgment, = check_of(dir, FakePym.new("", LOG_A + LOG_C, "{}"), without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal ["lib/a.rb has 3 misses, where #{Misses::PATH} allows 2. Those it lacks:"], judgment.regressions.first(1)
+    end
+  end
+
+  # The green rabbit test runs no change, so it has nothing to leave out.
+  def test_a_check_without_static_changes_runs_the_green_rabbit_test_as_any_other
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir)
+      pym = FakePym.new("", "", "{}")
+
+      check_of(dir, pym, without_static: true).selection
+
+      refute_includes pym.calls.flatten, "--ignore-static"
     end
   end
 

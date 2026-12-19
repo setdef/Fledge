@@ -447,7 +447,7 @@ class MissesTest < Minitest::Test
       assert_equal entry(B, A, static: [B]), judgment.kept.fetch("lib/a.rb")
       assert_equal 1, pym.full_calls.size
       assert_includes pym.full_calls.first, "--ignore-static"
-      assert_equal [Misses::Check::REUSE.to_s], pym.full_calls.first.each_cons(2).filter_map { |flag, value| value if flag == "--max-test-runner-reuse" }
+      refute_includes pym.full_calls.first, "--max-test-runner-reuse"
     end
   end
 
@@ -466,24 +466,6 @@ class MissesTest < Minitest::Test
     end
   end
 
-  # Reusing a process can give a change either status in place of the
-  # other, so a result that isn't what the record lists is measured again
-  # in a process for each change, which decides.
-  def test_a_check_without_static_changes_verifies_again_without_reuse_when_it_finds_other_misses_than_the_record
-    Dir.mktmpdir do |dir|
-      repository_with_a_static_miss(dir)
-      pym = FakePym.new("", LOG_A + LOG_C, "{}")
-
-      judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
-
-      assert_equal 2, pym.full_calls.size
-      assert_includes pym.full_calls.last, "--ignore-static"
-      refute_includes pym.full_calls.last, "--max-test-runner-reuse"
-      assert_equal [Pym::TEST_FILES], pym.runs.last(1)
-      assert_includes judgment.regressions.first, "lib/a.rb has 3 misses"
-    end
-  end
-
   # Without the option, the same log is an improvement, which the record
   # follows: a static miss that pym doesn't list is a miss it no longer
   # finds.
@@ -495,24 +477,38 @@ class MissesTest < Minitest::Test
       judgment, = check_of(dir, pym).judge_each(%w[lib/a.rb])
 
       refute_includes pym.calls.flatten, "--ignore-static"
-      refute_includes pym.calls.flatten, "--max-test-runner-reuse"
       refute_empty judgment.failures
       assert_equal entry(A), judgment.kept.fetch("lib/a.rb")
     end
   end
 
-  # A result that has fewer misses than the record, or as many other ones,
-  # may be reuse's doing as well as a test's, so it is measured again too.
-  def test_a_check_without_static_changes_verifies_again_when_it_finds_fewer_misses_than_the_record
+  # A file with fewer misses than the record is no worse, with the test
+  # files that run its code as with every unit test, so one verification
+  # stands.
+  def test_a_check_without_static_changes_verifies_once_a_file_that_finds_fewer_misses_than_the_record
     Dir.mktmpdir do |dir|
       repository_with_a_static_miss(dir)
       pym = FakePym.new("", "", "{}")
 
       judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
 
-      assert_equal 2, pym.full_calls.size
-      refute_includes pym.full_calls.last, "--max-test-runner-reuse"
+      assert_equal 1, pym.full_calls.size
       assert_equal entry(B, static: [B]), judgment.kept.fetch("lib/a.rb")
+    end
+  end
+
+  # A file worse with its controls is measured again with every unit test,
+  # and neither run gives pym the static changes.
+  def test_a_check_without_static_changes_verifies_again_with_every_unit_test_a_file_worse_with_its_controls
+    Dir.mktmpdir do |dir|
+      changed_repository(dir)
+      pym = FakePym.new("", "", JSON_A, LOG_C)
+
+      judgment, = check_of(dir, pym, without_static: true).judge_each(%w[lib/a.rb])
+
+      assert_equal [%w[test/a_test.rb], Pym::TEST_FILES], pym.runs
+      assert(pym.full_calls.all? { |words| words.include?("--ignore-static") })
+      assert_empty judgment.failures
     end
   end
 

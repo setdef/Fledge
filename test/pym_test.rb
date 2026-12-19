@@ -114,18 +114,7 @@ class PymTest < Minitest::Test
 
     assert_includes arguments, "--ignore-static"
     assert_operator arguments.index("--ignore-static"), :<, arguments.index("--scope")
-    refute_includes arguments, "--max-test-runner-reuse"
     refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--ignore-static"
-  end
-
-  # A process runs one change by default, and a verification can ask for
-  # more.
-  def test_a_verification_can_reuse_a_test_process_for_many_changes
-    arguments = Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log", reuse: 20).arguments
-
-    assert_equal %w[--max-test-runner-reuse 20], arguments.each_cons(2).find { |words| words.first == "--max-test-runner-reuse" }
-    assert_operator arguments.index("--max-test-runner-reuse"), :<, arguments.index("--scope")
-    refute_includes Pym::Verification.new(tool: nil, root: "/r", files: %w[lib/a.rb], log: "/r/log").arguments, "--max-test-runner-reuse"
   end
 
   # pym writes no JSON log of a verification that ends after the green

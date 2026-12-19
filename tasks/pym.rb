@@ -84,17 +84,14 @@ module Pym
   # code, which takes far longer. With +ignore_static+, pym runs through no
   # test the changes in code that runs once, as its file loads, each of which
   # takes a process that loads every test, 30 to 65 seconds, except those
-  # whose code a test also runs. With +reuse+, a number, a process runs that
-  # many changes, where it runs one by default; a change can then get a
-  # status other than the one it gets in a process of its own
-  # (docs/contributors/design/project-tools.md, "What rake misses leaves
-  # out").
+  # whose code a test also runs (docs/contributors/design/project-tools.md,
+  # "What rake misses leaves out").
   class Verification
     # What pym's exit statuses mean for a run that has written its log:
     # 0 and 1 both finished it, since no andon rate is set.
     FINISHED = [0, 1].freeze
 
-    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false, reuse: nil)
+    def initialize(tool:, root:, files:, log:, green: false, tests: TEST_FILES, ignore_static: false)
       @tool = tool
       @root = root
       @files = files
@@ -102,7 +99,6 @@ module Pym
       @green = green
       @tests = tests
       @ignore_static = ignore_static
-      @reuse = reuse
     end
 
     # The words after pym that ask for this verification.
@@ -115,7 +111,6 @@ module Pym
         *(@green ? ["--green-rabbit-test-only"] : []),
         *@tests.flat_map { |pattern| ["--minitest.test-files", pattern] },
         *(@ignore_static ? ["--ignore-static"] : []),
-        *(@reuse ? ["--max-test-runner-reuse", @reuse.to_s] : []),
         "--scope",
         *@files,
       ]

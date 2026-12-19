@@ -366,14 +366,8 @@ module Misses
   # the working tree, in the repository at +root+, with pym (+tool+, a
   # Pym::Tool). Its logs go to tmp/misses. A check +without_static+ leaves out
   # every static change, so it holds each file's other misses to the
-  # record and leaves the static ones the record lists as they are, and a
-  # file's first verification reuses test processes (REUSE), which stands
-  # only when it finds the misses the record lists.
+  # record and leaves the static ones the record lists as they are.
   class Check
-    # How many changes a test process of pym's runs in the first verification
-    # of a file, for a check without static changes.
-    REUSE = 20
-
     def initialize(root:, check:, tool: Pym::Tool.new(root:), without_static: false)
       @root = root
       @check = check
@@ -469,27 +463,16 @@ module Misses
 
     private def settle(file, limits)
       tests = controls.of(file)
-      entries, found = measure([file], tests, limits, reuse: (REUSE if @without_static))
-      return [entries, found] if settled?(file, tests, entries.fetch(file))
+      entries, found = measure([file], tests, limits)
+      return [entries, found] if tests == Pym::TEST_FILES || entries.fetch(file).misses.size <= base[file].misses.size
 
       measure([file], Pym::TEST_FILES, limits)
     end
 
-    # Whether a verification of +file+ with +tests+ stands as measured. With
-    # reuse, a change can get either status in place of the other, so the
-    # result stands only when it is what the record lists. Otherwise, a file
-    # no worse with its controls is no worse with every unit test, which
-    # can only reject more.
-    private def settled?(file, tests, entry)
-      return entry.misses.sort == base[file].misses.sort if @without_static
-
-      tests == Pym::TEST_FILES || entry.misses.size <= base[file].misses.size
-    end
-
-    private def measure(files, tests, limits = {}, reuse: nil)
+    private def measure(files, tests, limits = {})
       return [{}, {}] if files.empty?
 
-      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:, ignore_static: @without_static, reuse:).run(**limits)
+      log = Pym::Verification.new(tool: @tool, root: @root, files:, log: log("full"), tests:, ignore_static: @without_static).run(**limits)
       json = JSON.parse(File.read(File.join(@root, "reports", "mutation", "mutation.json")))
       [entries_of(log, files, json), log.misses.group_by(&:path)]
     end

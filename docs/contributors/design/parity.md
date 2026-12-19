@@ -11,6 +11,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 | `Parity::Justification`, and the lists of them for desktops and for phones (`Parity::MOBILE_JUSTIFIED`) | the differences that are right, each with its reason and the platforms it holds on |
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
 | `tasks/mobile_parity.rb` and `MobileParity::IOS`, `::Android` | builds the phone probes and apps, runs them on the Simulator and emulators, reads their reports from the log, and compares them with `ruby main.rb` (the time zone app's, with `bundle exec ruby main.rb`) |
+| `MobileParity::IOS::Device`, `IOSSimulators` (`test/support/ios.rb`) | a Simulator device that a process made, named for it, and shut down and deleted by it; the integration tests that run an app in the Simulator share one for their process |
 | `tasks/ruby_spec.rb`, `rake ruby_spec` | runs ruby/spec in a built app with the specs of its Ruby's source, and fails on any failure; a phone's run takes the failures that may happen and the files and examples that never run from Outfit's set for the phone, and a musl Linux platform's run the failures that may happen from its set (`RubySpec::OutfitSet`), and compiles the extensions of `optional`'s specs of the C API before the app is built (`RubySpec::CApiExtensions`) |
 
 ## What a report holds
@@ -45,6 +46,19 @@ The specs are the ones in the source of the Ruby revision the app's ruby is buil
 The set is never copied into this repository. The `outfit-build-tools` pin is the archive of the builder at the commit that the pinned release's `.github/workflows/ci.yml` calls `rubies.yml` at, which the pin watch moves with the `outfit` pin (`PinWatch::BuildToolsRevision`) and stops when the workflow calls `rubies.yml` at no commit or at more than one. `RubySpec::OutfitSet` downloads the archive and runs `outfit_set_reader.rb` on it in a separate Ruby process, which loads the builder's `tasks/ruby_spec.rb` and prints the two lists as JSON. Nothing of the builder loads into Fledge's Ruby, because its code is AGPL-3.0-or-later and Fledge neither copies nor ports it. The archive lacks a submodule that file requires last, after both lists exist, so the reader goes on past that `LoadError` and fails, saying where loading stopped, only when a list is missing. The check fails when the set has no list of failures for a phone or a musl Linux platform, or no list of what never runs for a phone. Outfit's set leaves nothing out on a musl Linux platform, so its run loads every spec file. A list may be empty: a phone with nothing that never runs, as Outfit's set has for Android, runs every file.
 
 Nothing says how many examples a ruby should run: each system's guards leave out another set, and a count recorded per platform would go stale with every move of the pin. A run can leave out examples unseen in two ways. It can skip a spec file, so a directory passes only when MSpec loaded every `*_spec.rb` the directory holds. MSpec can filter examples out, so a phone's run leaves out each example of Outfit's set by a pattern anchored at both ends of its whole description (`-P`), since `-E` would also leave out every example whose description holds the one given. A guard that leaves out an example is the specification's own say, an error in a hook is an error, and a process that stops never prints its totals.
+
+## The Simulator's devices
+
+Every run on a Mac shares the account's Simulator devices, so a process shuts down and deletes each device it made and leaves every other alone. `MobileParity::IOS::Device` is such a device: `Device.create` makes it and starts `simctl bootstatus -b`, which boots it and goes on in the background, and `#ready` waits for the boot. The parity check makes a device for each family and runs every app on it, then disposes of it.
+
+The three integration tests that run an app in the Simulator (`MobileBuiltFilesTest`, `MobileFfiExtconfTest`, `MobileLinkedSymbolsTest`) share one iPhone for the test process (`IOSSimulators`, which `test/support/ios.rb` defines). The first test to ask for it creates it and starts its boot, before it writes its project and builds its app, so the boot runs while the test builds. Each test installs its app, runs it, and uninstalls it, and `Minitest.after_run` shuts the device down and deletes it. The check's integration lane runs these files in one process, so it boots once where a device for each test would boot three times; on a loaded Mac, `simctl bootstatus -b` took 75 to 111 seconds (2026-12-19). A process that ends with SIGKILL leaves its device behind, which carries the ID of the process that made it in its name.
+
+The options weighed, against the requirement that the check a phone change needs finishes in about a minute:
+
+- **One device for each test process, shared,** chosen.
+- **A device kept booted from one check to the next:** each run on a Mac shuts down what it boots and deletes what it creates, so a device left over would be one that another run might shut down or delete, and its state would carry from one check to the next.
+- **The tests at once:** on a loaded Mac, two of them took 316 seconds started together and about 304 one after the other.
+- **One app for the three tests:** a failure of one would hide the others.
 
 ## Traps
 

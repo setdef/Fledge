@@ -35,13 +35,14 @@ class MobileFfiExtconfTest < Minitest::Test
   def test_an_ios_app_opens_through_fiddle_a_library_an_extconf_rb_built
     ios_missing("Xcode builds an iOS app on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"
     runtimes = runtimes("ios")
+    device = simulator("iPhone")
     app = app("FfiExtconfIOS")
     project = MobileParity.projects("ios", runtimes:, out: File.join(@dir, "dist"), apps: [app]).fetch(app)
     FileUtils.mkdir_p(File.join(@dir, "ios"))
     ios = MobileParity::IOS.new(runtimes:, work: File.join(@dir, "ios"), out: StringIO.new)
     bundle = ios.build_app(app, project)
     printed = nil
-    ios.on_simulator("iPhone", { app => bundle }) { |_, logged, _| printed = logged }
+    ios.on_simulator("iPhone", { app => bundle }, device:) { |_, logged, _| printed = logged }
 
     refute_nil printed, "the Simulator ran #{app.name}"
     assert_said "bundle", printed

@@ -54,12 +54,13 @@ class MobileLinkedSymbolsTest < Minitest::Test
     ios_missing("Xcode builds an iOS app on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"
     app = app("LinkedSymbols", clash_gem("clash_a", 1), clash_gem("clash_b", 2), same_gem("same_a", 3), same_gem("same_b", 4), yaml_gem)
     runtimes = runtimes("ios")
+    device = simulator("iPhone")
     FileUtils.mkdir_p(File.join(@dir, "ios"))
     ios = MobileParity::IOS.new(runtimes:, work: File.join(@dir, "ios"), out: StringIO.new)
     project = MobileParity.projects("ios", runtimes:, out: File.join(@dir, "dist"), apps: [app]).fetch(app)
     bundle = ios.build_app(app, project)
     printed = everything = nil
-    ios.on_simulator("iPhone", { app => bundle }) { |_, logged, _| printed, everything = said(logged), logged.entries }
+    ios.on_simulator("iPhone", { app => bundle }, device:) { |_, logged, _| printed, everything = said(logged), logged.entries }
 
     assert_equal ["clash_a 1 100 10", "clash_b 2 200 20", "same_a 3 30", "same_b 4 40"], printed.first(4),
       "The app logged:\n#{Array(everything).last(40).join("\n")}"

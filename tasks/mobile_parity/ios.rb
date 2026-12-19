@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "open3"
 require_relative "ios_archive"
+require_relative "ios_device"
 
 class MobileParity
   # The check in the iOS Simulator, on an iPhone and an iPad: each app's
@@ -194,41 +195,28 @@ class MobileParity
         "its privacy manifest names #{needed.keys.join(' and ')}"
     end
 
-    # Runs each of +apps+, a Hash from App to its built bundle, on a new
-    # simulator of +family+, allowing each +timeout+ seconds, yields
-    # each app, what it logged (Logged), and the device's name to the
-    # block that checks them, and returns whether every check passed.
-    def on_simulator(family, apps, timeout: TIMEOUT)
-      runtime, device_type = newest(family)
-      udid = capture("xcrun", "simctl", "create", "fledge-mobile-#{family}", device_type, runtime).strip
+    # Runs each of +apps+, a Hash from App to its built bundle, on a
+    # +device+ (Device) or, with none, on a new simulator of +family+
+    # that it shuts down and deletes afterward, allowing each +timeout+
+    # seconds, installing each app and uninstalling it after its run, and
+    # yields each app, what it logged (Logged), and the device's name to
+    # the block that checks them, and returns whether every check passed.
+    def on_simulator(family, apps, timeout: TIMEOUT, device: nil)
+      own = device.nil?
+      device ||= Device.create(family, label: "fledge-mobile-#{family}")
       begin
-        system("xcrun", "simctl", "bootstatus", udid, "-b", out: File::NULL, exception: true)
-        name = "#{family} (#{device_type.split('.').last}, #{runtime.split('.').last})"
+        device.ready
         apps.map do |app, bundle|
-          system("xcrun", "simctl", "install", udid, bundle, exception: true)
-          yield app, launch(udid, app, timeout), name
+          device.install(bundle)
+          begin
+            yield app, launch(device.udid, app, timeout), device.name
+          ensure
+            device.uninstall(app.identifier)
+          end
         end.all?
       ensure
-        system("xcrun", "simctl", "shutdown", udid, out: File::NULL, err: File::NULL)
-        system("xcrun", "simctl", "delete", udid, out: File::NULL, err: File::NULL)
+        device.dispose if own
       end
-    end
-
-    # The newest available iOS runtime, and a device type of +family+
-    # for it: that of the first simulator of the family Xcode set up for
-    # the runtime, which is a current model, or else the last the runtime
-    # supports.
-    private def newest(family)
-      runtimes = JSON.parse(capture("xcrun", "simctl", "list", "runtimes", "-j")).fetch("runtimes")
-      runtime = runtimes.select { |candidate| candidate["platform"] == "iOS" && candidate["isAvailable"] }
-        .max_by { |candidate| Gem::Version.new(candidate.fetch("version")) } or raise "this Mac has no iOS Simulator runtime"
-      identifier = runtime.fetch("identifier")
-      devices = JSON.parse(capture("xcrun", "simctl", "list", "devices", "available", "-j")).fetch("devices").fetch(identifier, [])
-      set_up = devices.map { |device| device.fetch("deviceTypeIdentifier") }
-      types = runtime.fetch("supportedDeviceTypes").select { |candidate| candidate["productFamily"] == family }
-      type = types.find { |candidate| set_up.include?(candidate.fetch("identifier")) } || types.last or
-        raise "#{identifier} supports no #{family}"
-      [identifier, type.fetch("identifier")]
     end
 
     # Launches +app+ on the booted simulator +udid+, and returns the lines

@@ -62,6 +62,17 @@ class WorkflowMiseInstallTest < Minitest::Test
     end
   end
 
+  # Outfit's ruby brings no MSYS2, which compiles a gem's C on Windows, so
+  # a Windows job that installs Ruby names the MSYS2 beside it.
+  def test_every_windows_job_outside_ci_installs_ruby_with_the_msys2
+    fast = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "fast.yml"), aliases: true).dig("jobs", "unit-windows", "steps")
+    spec = File.read(File.join(ROOT, ".github", "workflows", "ruby-spec.yml")).scan(/"os":"windows[^}]*\}/)
+
+    assert(fast.any? { |step| step["run"].to_s.strip == ".github/scripts/mise-install.sh ruby http:msys2" })
+    assert_equal 2, spec.size
+    spec.each { |entry| assert_includes entry, '"mise":"ruby http:msys2"' }
+  end
+
   private def mise_action?(step) = step["uses"].to_s.start_with?("jdx/mise-action@")
 
   private def mise_actions = steps.select { |_, step| mise_action?(step) }

@@ -57,19 +57,21 @@ class WorkflowLayoutTest < Minitest::Test
   end
 
   # Every leg takes the Ruby mise.toml pins from mise, as every other tool:
-  # Outfit's prebuilt ruby on Linux and macOS, whose pin the pin watch
-  # moves, and RubyInstaller's build on Windows. No action that lists the
-  # Rubies it knows installs one, so no new release of Ruby waits for a
-  # person to move such an action's pin.
+  # Outfit's prebuilt ruby on every system, whose pin the pin watch moves.
+  # No action that lists the Rubies it knows installs one, so no new
+  # release of Ruby waits for a person to move such an action's pin. A
+  # Windows leg also names the MSYS2 that compiles its gems' C, which
+  # Outfit's ruby doesn't bring.
   def test_each_leg_takes_its_ruby_from_mise
     check = jobs.fetch("check")
 
     refute(check.fetch("steps").any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
     assert_nil check.dig("env", "MISE_DISABLE_TOOLS")
-    legs.reject { |leg| leg.fetch("system") == "Windows" }.each do |leg|
+    legs.each do |leg|
       tools = leg.fetch("mise").split
 
       assert tools.empty? || tools.include?("ruby"), "#{leg.fetch('leg')} installs every tool, or names ruby"
+      assert_includes tools, "http:msys2", leg.fetch("leg") if leg.fetch("system") == "Windows"
     end
   end
 

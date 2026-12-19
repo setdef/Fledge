@@ -564,9 +564,10 @@ module Misses
     end
 
     # The Judgment of +files+, verified in full in one run of every unit
-    # test, with +gone+ the files of the record no longer in lib/.
+    # test and settled, with +gone+ the files of the record no longer in
+    # lib/.
     def judge(files, gone: selection.gone)
-      run = measure(files, Pym::TEST_FILES)
+      run = settled(measure(files, Pym::TEST_FILES), Pym::TEST_FILES)
       Judgment.new(measured: run.entries, base:, head:, misses: run.misses, gone:)
     end
 

@@ -617,6 +617,20 @@ class MissesTest < Minitest::Test
     end
   end
 
+  # misses.yml's daily run verifies a group of files in one run, which a
+  # busy runner slows as it slows a run of one file.
+  def test_the_daily_runs_verification_of_a_group_settles_a_miss_whose_change_ran_past_its_time_limit
+    Dir.mktmpdir do |dir|
+      repository_with_a_static_miss(dir, entry(A, B))
+      pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), LOG_A + LOG_B, MissesTest.json_b("Survived"))
+
+      judgment = check_of(dir, pym).judge(%w[lib/a.rb], gone: [])
+
+      assert_empty judgment.failures
+      assert_equal 1, pym.calls.count { |words| words.include?("--timeout-factor") }
+    end
+  end
+
   # Only a miss of the base can be lost to a busy computer, so a run whose
   # changes past their limits were no misses there is verified once.
   def test_a_change_past_its_time_limit_that_the_base_doesnt_list_as_a_miss_is_verified_once

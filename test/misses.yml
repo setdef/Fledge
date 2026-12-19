@@ -208,6 +208,9 @@ lib/fledge/app_gems.rb:
   - "test/gem_app_build_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","PROJECT = \"app/\"","PROJECT = \"\""]
+  - ["FalselyAccepted","StringLiteral","READOBJ = \"llvm-readobj.exe\"","READOBJ = \"\""]
 lib/fledge/app_image.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","MKFS_TIME = %w[-mkfs-time 0].freeze","MKFS_TIME = [].freeze"]
@@ -1280,6 +1283,8 @@ lib/fledge/config.rb:
   - "test/parity_test.rb"
   - "test/phone_command_test.rb"
   - "test/project_files_test.rb"
+  static:
+  - ["FalselyAccepted","ArrayDeclaration","PHONES = %w[ios android].freeze","PHONES = [].freeze"]
 lib/fledge/config/additional_license_obligations.rb:
   misses: []
   tests:
@@ -2319,6 +2324,8 @@ lib/fledge/install_name_tool.rb:
   - ["NoControls","SymbolLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", file, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", file, pym_was_here: INSTALL)"]
   - ["NoControls","SymbolLiteral","Command.run(\"install_name_tool\", *, file, install: INSTALL)","Command.run(\"install_name_tool\", *, file, pym_was_here: INSTALL)"]
   tests: []
+  static:
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"Install Xcode's command line tools (xcode-select --install), which have install_name_tool and codesign.\"","INSTALL = \"\""]
 lib/fledge/installers.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","signing.is_a?(MacSigning) ? nil : signing","nil"]
@@ -3354,6 +3361,8 @@ lib/fledge/mobile_extensions/ndk.rb:
   - ["NoControls","StringLiteral","raise Error, \"#{name} names #{folder}, which has no NDK toolchain for #{host}: #{ndk.bin} is missing.\"","raise Error, \"\""]
   tests:
   - "test/mobile_extensions_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","RECOMMENDED = \"30.0.16248370\"","RECOMMENDED = \"\""]
 lib/fledge/mobile_extensions/rake_build.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","return FfiLibrary.new(gem: gem.name, file:, path:, links: []) if system == wanted","return FfiLibrary.new(gem: gem.name, file:, path:, links: [\"pym was here\"]) if system == wanted"]
@@ -3859,6 +3868,11 @@ lib/fledge/mobile_project/android_libraries.rb:
   tests:
   - "test/mobile_build_test.rb"
   - "test/mobile_template_contract_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME = \"libc++_shared.so\"","CXX_RUNTIME = \"\""]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME_LICENSE = \"NOTICE\"","CXX_RUNTIME_LICENSE = \"\""]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME_NOTICE = \"libc++_shared.txt\"","CXX_RUNTIME_NOTICE = \"\""]
+  - ["FalselyAccepted","StringLiteral","CXX_RUNTIME_TEXT = <<~TEXT","CXX_RUNTIME_TEXT = \"\""]
 lib/fledge/mobile_project/android_linkage.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","Linkage.new(os: \"android\", cpu:, provided: RUNTIME + carried, system: @host, readers: @readers).tap { |made| @linkages << made }","Linkage.new(os: \"android\", cpu:, provided: RUNTIME - carried, system: @host, readers: @readers).tap { |made| @linkages << made }"]
@@ -4127,6 +4141,9 @@ lib/fledge/msix.rb:
   - ["NoControls","SymbolLiteral","install: WindowsSdk::INSTALL)","pym_was_here: WindowsSdk::INSTALL)"]
   tests:
   - "test/msix_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","\"xmlns:rescap\" => \"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\",","\"xmlns:rescap\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"xmlns:uap\" => \"http://schemas.microsoft.com/appx/manifest/uap/windows10\",","\"xmlns:uap\" => \"\","]
 lib/fledge/native_build.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","LOGS = %w[gem_make.out mkmf.log].freeze","LOGS = [].freeze"]
@@ -4309,6 +4326,9 @@ lib/fledge/native_build/built_files.rb:
   - "test/app_gems_test.rb"
   - "test/mobile_extensions_left_files_test.rb"
   - "test/native_build_built_files_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)\\z/","LIBRARY = /\\.(?:so(?:\\.\\d)*|bundle|dylib|dll)\\z/"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)\\z/","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)/"]
 lib/fledge/native_build/floors.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","return [] unless floor","nil unless floor"]
@@ -4804,6 +4824,8 @@ lib/fledge/nsis/script.rb:
   tests:
   - "test/installers_test.rb"
   - "test/nsis_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","QUOTES = [\"'\", \"`\", '\"'].freeze","QUOTES = [\"'\", \"`\", \"\"].freeze"]
 lib/fledge/obligations_report.rb:
   misses: []
   tests:
@@ -4879,6 +4901,9 @@ lib/fledge/path_package.rb:
   - "test/mobile_extensions_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/native_build_built_files_test.rb"
+  static:
+  - ["FalselyAccepted","CallExpression","attr_reader :folder","nil"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :folder","attr_reader :pym_was_here"]
 lib/fledge/phone_run.rb:
   misses:
   - ["FalselyAccepted","BooleanLiteral","unless device.running?","if device.running?"]
@@ -4986,6 +5011,10 @@ lib/fledge/phone_run/android.rb:
   - ["NoControls","SymbolLiteral","Command.run(gradlew, \"--project-dir\", project, \"assembleDebug\", install: INSTALL)","Command.run(gradlew, \"--project-dir\", project, \"assembleDebug\", pym_was_here: INSTALL)"]
   tests:
   - "test/phone_run_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","LINE = %r{\\A([VDIWEF])/(.*?) *: ?(.*)\\z}","LINE = %r{\\A([VDIWEF])/(.*?) *: (.*)\\z}"]
+  - ["FalselyAccepted","StringLiteral","ACTIVITY = \"org.setdef.fledge.host.MainActivity\"","ACTIVITY = \"\""]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :name","attr_reader :pym_was_here"]
 lib/fledge/phone_run/ios.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","@since = (@launched - 2).strftime(\"%Y-%m-%d %H:%M:%S\")","@since = (@launched + 2).strftime(\"%Y-%m-%d %H:%M:%S\")"]
@@ -5060,6 +5089,10 @@ lib/fledge/phone_run/ios.rb:
   - ["NoControls","SymbolLiteral","SIMCTL = -> (*arguments) { Command.run(\"xcrun\", \"simctl\", *arguments, install: INSTALL) }","SIMCTL = -> (*arguments) { Command.run(\"xcrun\", \"simctl\", *arguments, pym_was_here: INSTALL) }"]
   tests:
   - "test/phone_run_test.rb"
+  static:
+  - ["FalselyAccepted","CallExpression","attr_reader :name","nil"]
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"Install Xcode from the App Store, and run it once.\"","INSTALL = \"\""]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :name","attr_reader :pym_was_here"]
 lib/fledge/platform.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","false","nil"]
@@ -5271,6 +5304,11 @@ lib/fledge/run_paths.rb:
   - "test/run_paths_systems_test.rb"
   - "test/run_paths_test.rb"
   - "test/shipped_libraries_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","LOADER_RELATIVE = %r{\\A@loader_path(?:/|\\z)}","LOADER_RELATIVE = %r{@loader_path(?:/|\\z)}"]
+  - ["FalselyAccepted","Regex","LOADER_RELATIVE = %r{\\A@loader_path(?:/|\\z)}","LOADER_RELATIVE = %r{\\A@loader_path(?:/|)}"]
+  - ["FalselyAccepted","Regex","RELATIVE = %r{\\A\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|\\z)}","RELATIVE = %r{\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|\\z)}"]
+  - ["FalselyAccepted","Regex","RELATIVE = %r{\\A\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|\\z)}","RELATIVE = %r{\\A\\$(?:ORIGIN|\\{ORIGIN\\})(?:/|)}"]
 lib/fledge/runtime_contents.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","inside_all = [] # : Array[String]","inside_all = [\"pym was here\"] # : Array[String]"]
@@ -5341,6 +5379,11 @@ lib/fledge/runtime_contents.rb:
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/runtime_contents_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d)*|dylib|dll)\\z/i"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)/i"]
+  - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d+)|dylib|dll)\\z/i"]
+  - ["FalselyAccepted","Regex","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+}"]
 lib/fledge/runtimes.rb:
   misses:
   - ["FalselyAccepted","ConditionalExpression","next if line.strip.empty?","next if false"]
@@ -5383,6 +5426,10 @@ lib/fledge/runtimes.rb:
   - "test/runtimes_test.rb"
   - "test/unpacked_runtimes_test.rb"
   - "test/workflow_artifacts_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /(?<sha256>\\h{64}) [ *](?<name>.+)\\z/"]
+  - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)/"]
+  - ["FalselyAccepted","StringLiteral","RELEASES = \"https://github.com/setdef/Fledge/releases/download\"","RELEASES = \"\""]
 lib/fledge/sbom.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","raise TypeError unless document.is_a?(Hash) && document.fetch(\"packages\").is_a?(Array)","nil unless document.is_a?(Hash) && document.fetch(\"packages\").is_a?(Array)"]
@@ -5566,6 +5613,9 @@ lib/fledge/shipped_libraries/app_files.rb:
   - ["NoControls","SymbolLiteral","entries.select { |entry| entry.type == :file }.to_h { |entry| [entry.path, entry.content.to_s] }","entries.select { |entry| entry.type == :pym_was_here }.to_h { |entry| [entry.path, entry.content.to_s] }"]
   - ["NoControls","SymbolLiteral","kept = @entries.map { |entry| changed.key?(entry.path) ? entry.with(content: changed.fetch(entry.path)) : entry }","kept = @entries.map { |entry| changed.key?(entry.path) ? entry.with(pym_was_here: changed.fetch(entry.path)) : entry }"]
   tests: []
+  static:
+  - ["FalselyAccepted","CallExpression","attr_reader :sources","nil"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :sources","attr_reader :pym_was_here"]
 lib/fledge/sign_command.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","@command.match?(PLACEHOLDER) ? @command.gsub(PLACEHOLDER) { quoted } : \"#{@command} #{quoted}\"","@command.match?(PLACEHOLDER) ? @command.sub(PLACEHOLDER) { quoted } : \"#{@command} #{quoted}\""]
@@ -5593,6 +5643,8 @@ lib/fledge/sign_command.rb:
   tests:
   - "test/nsis_test.rb"
   - "test/sign_command_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","CMD = \"IF 1==1 \"","CMD = \"\""]
 lib/fledge/signing.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","Dir.glob(\"**/*\", File::FNM_DOTMATCH, base: folder).sort.filter_map do |path|","Dir.glob(\"**/*\", File::FNM_DOTMATCH, base: folder).filter_map do |path|"]
@@ -5705,6 +5757,8 @@ lib/fledge/windows_resources.rb:
   - "test/msix_test.rb"
   - "test/nsis_test.rb"
   - "test/windows_resources_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","RCEDIT = \"rcedit.exe\"","RCEDIT = \"\""]
 lib/fledge/windows_sdk.rb:
   misses: []
   tests:
@@ -5731,6 +5785,8 @@ lib/fledge/windows_signing.rb:
   tests:
   - "test/nsis_test.rb"
   - "test/signing_test.rb"
+  static:
+  - ["FalselyAccepted","ArrayDeclaration","EXTENSIONS = %w[.exe .dll .so].freeze","EXTENSIONS = [].freeze"]
 lib/fledge/xcode.rb:
   misses: []
   tests: []

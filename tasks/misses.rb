@@ -33,10 +33,7 @@ module Misses
 
     # This entry's misses that +other+ lacks, counting each fingerprint
     # as often as it occurs, as when a line repeats in a file.
-    def beyond(other)
-      left = other.misses.tally
-      misses.reject { |miss| (left[miss] = left.fetch(miss, 0) - 1) >= 0 }
-    end
+    def beyond(other) = Misses.without(misses, other.misses)
 
     # The misses of the changes no test runs.
     def uncontrolled = misses.select { |miss| miss.first == "NoControls" }
@@ -66,6 +63,12 @@ module Misses
       room = changes.tally
       misses.select { |miss| (room[miss.drop(1)] = room.fetch(miss.drop(1), 0) - 1) >= 0 }
     end
+  end
+
+  # The +items+ that +others+ lacks, counting each as often as it occurs.
+  def self.without(items, others)
+    left = others.tally
+    items.reject { |item| (left[item] = left.fetch(item, 0) - 1) >= 0 }
   end
 
   # test/misses.yml: an Entry for each file of lib/, by its path.

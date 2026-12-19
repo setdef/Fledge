@@ -27,7 +27,7 @@ class SourceDigest
   # The digest of every token outside the definitions of methods, with the
   # magic comments and the name of each method, in the order they appear.
   def outline
-    @outline ||= digest(parse.magic_comments.map { |comment| "#{comment.key}:#{comment.value}" } + definitions.map(&:last), tokens.reject { |token, _| inside?(token) })
+    @outline ||= digest(parse.magic_comments.map { |comment| "#{comment.key}:#{comment.value}" } + definitions.map(&:last), owned.fetch(nil, []))
   end
 
   # The digest of each method's definition, by the line and column where
@@ -35,7 +35,7 @@ class SourceDigest
   def methods
     @methods ||= definitions.to_h do |node, nesting|
       location = node.location
-      within = tokens.select { |token, _| token.location.start_offset.between?(location.start_offset, location.end_offset - 1) }
+      within = owned.fetch(outermost(location.start_offset)).select { |token, _| inside?(token, location) }
       [[location.start_line, location.start_column], digest([nesting], within)]
     end
   end
@@ -46,9 +46,28 @@ class SourceDigest
     @tokens ||= Prism.lex(@source).value.reject { |token, _| IGNORED.include?(token.type) }
   end
 
-  private def inside?(token)
-    offset = token.location.start_offset
-    definitions.any? { |node, _| offset.between?(node.location.start_offset, node.location.end_offset - 1) }
+  private def inside?(token, location) = token.location.start_offset.between?(location.start_offset, location.end_offset - 1)
+
+  # The tokens in lexing order, by the outermost method definition each is
+  # in, or nil, so that a file of many methods takes one pass over its
+  # tokens and not a pass for each method.
+  private def owned
+    @owned ||= tokens.group_by { |token, _| outermost(token.location.start_offset) }
+  end
+
+  # The index among the outermost definitions (#outer) of the one around
+  # +offset+, or nil.
+  private def outermost(offset)
+    index = outer.bsearch_index { |location| location.end_offset > offset }
+    index if index && outer[index].start_offset <= offset
+  end
+
+  # Where each definition that no other contains is, in order: two
+  # definitions are apart or one holds the other, so these never overlap.
+  private def outer
+    @outer ||= definitions.map { |node, _| node.location }.sort_by(&:start_offset).each_with_object([]) do |location, kept|
+      kept << location unless kept.last && location.start_offset < kept.last.end_offset
+    end
   end
 
   # Each method's definition and the names of what it is defined in.

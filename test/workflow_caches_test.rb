@@ -53,9 +53,9 @@ class WorkflowCachesTest < Minitest::Test
     end
   end
 
-  # On Windows mise.toml installs the RubyInstaller build and the MSYS2 that
-  # compiles the bundle's extensions, which RUBY_VERSION does not name,
-  # and nothing of the runner image's builds them.
+  # On Windows mise.toml installs Outfit's ruby and the MSYS2 that compiles
+  # the bundle's extensions, which RUBY_VERSION does not name, and nothing
+  # of the runner image's builds them.
   def test_installed_gems_on_windows_are_keyed_by_the_tools_mise_pins_and_no_image
     windows = gems_caches.select { |_, job, step| windows?(job, step) }
 

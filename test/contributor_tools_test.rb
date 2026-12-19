@@ -272,8 +272,8 @@ class ContributorToolsTest < Minitest::Test
   # jobs install, with the standard library of every phone target, which
   # a Rust gem's extension is compiled for (MobileExtensions::Rust). On
   # x64 Windows, under MISE_ENV=rust, it is the same release for Rust's
-  # GNU host, as CI's x64 Windows leg asks for it, with RubyInstaller's
-  # MinGW Ruby; mise.rust.toml's Rust replaces mise.toml's, so it begins
+  # GNU host, as CI's x64 Windows leg asks for it, with Outfit's MinGW
+  # Ruby; mise.rust.toml's Rust replaces mise.toml's, so it begins
   # with mise.toml's entry, unchanged. That leg reads the release from
   # mise.toml as it runs.
   def test_mise_installs_cis_rust_with_every_phone_target

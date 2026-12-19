@@ -16,7 +16,7 @@
 # Rust here replaces mise.toml's entry for it, so its first entry is
 # mise.toml's, unchanged, and Linux and macOS keep their Rust under
 # MISE_ENV=rust. On x64 Windows the toolchain's name carries its host,
-# Rust's GNU target, since RubyInstaller's Ruby is a MinGW build and
+# Rust's GNU target, since Windows' Ruby is a MinGW build and
 # rb-sys refuses MSVC's, and rustup, which mise starts with MSVC's host
 # there, would otherwise install MSVC's. ARM64 Windows would take
 # aarch64-pc-windows-gnullvm, which nothing of Fledge's has tried, so

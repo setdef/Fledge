@@ -370,13 +370,13 @@ FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | 
 # RubyInstaller user's has: RI_DEVKIT here, the variables that depend on
 # the architecture in .config/mise/windows-ARCH.env (no file exists for
 # another system, and mise reads none). PATH gets the compiler's folder
-# from the msys2 tool above and MSYS2's own usr/bin from msys2-usr, which
-# Fledge's builds add themselves (Fledge::NativeBuild). Elsewhere mise
-# sets the two variables below empty, and only fledge build and
-# RubyInstaller read them. A leg that
-# installs only some of this file's tools (install_args in ci.yml's
-# matrix) has no path for the others, and mise cannot render a path
-# it lacks, so each variable is empty there too.
+# from the msys2 tool above and MSYS2's own usr/bin from msys2-usr.
+# Fledge's builds put usr/bin on PATH themselves (Fledge::NativeBuild).
+# Elsewhere mise sets the two variables below empty, and only fledge
+# build and RubyInstaller read them. A leg that installs only some of
+# this file's tools (mise in ci.yml's matrix) has no path for the
+# others, and mise cannot render a path it lacks, so each variable is
+# empty there too.
 _.file = [
   { path = ".config/mise/{{ os() }}-{{ arch() }}.env", tools = true },
   { path = '.config/mise/{% if tools["http:libclang"] is defined or tools["http:llvm"] is defined %}libclang{% else %}none{% endif %}.env', tools = true, expand = true },

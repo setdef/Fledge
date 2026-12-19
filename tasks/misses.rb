@@ -166,10 +166,7 @@ module Misses
     # has time for only some: those the change touches, those whose entry
     # it changes, those whose unrun code differs from the record, then
     # those that only a changed test file reaches; each tier sorted.
-    def prioritized
-      tests = @changed.select { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
-      (touched + [escaped, @base.reached_by(tests)].flat_map(&:sort)).uniq & @present
-    end
+    def prioritized = (touched + [escaped, reached_by_tests].flat_map(&:sort)).uniq & @present
 
     # The first of those, which the green rabbit test has no part in: the
     # files the change touches, then those whose entry it changes.
@@ -177,6 +174,8 @@ module Misses
 
     # The files of lib/ the record lists that are no longer there.
     def gone = (@base.entries.keys | @head.entries.keys) - @present
+
+    private def reached_by_tests = @base.reached_by(@changed.select { |path| path.start_with?("test/") && path.end_with?("_test.rb") })
 
     private def escaped
       return [] unless @uncontrolled
@@ -390,8 +389,7 @@ module Misses
 
     # The Ruby files of lib/, tracked or not, that are there.
     def present
-      @present ||= git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "lib").split("\0")
-        .grep(/\.rb\z/).select { |file| File.file?(File.join(@root, file)) }.uniq.sort
+      @present ||= checkout_files("lib").grep(/\.rb\z/).select { |file| File.file?(File.join(@root, file)) }.sort
     end
 
     # The Selection, after a green rabbit test over every file of lib/.
@@ -491,6 +489,12 @@ module Misses
     private def show(object)
       out, _err, status = Open3.capture3("git", "show", object, chdir: @root)
       out if status.success?
+    end
+
+    # The files git lists under +paths+, or in the whole checkout: tracked,
+    # and untracked but not ignored.
+    private def checkout_files(*paths)
+      git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths).split("\0").uniq
     end
 
     private def git(*arguments)

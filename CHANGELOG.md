@@ -16,10 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Each release publishes `fledge` as an app for every desktop platform, built with Fledge from the release's commit on the platform's default runtime: `fledge-PLATFORM.tar.gz`, or `fledge-PLATFORM.zip` on Windows, beside the release's `SHA256SUMS`. Unpack it and put its folder on your `PATH`, or install it with mise: it needs no Ruby, Bundler, or compiler, and installing it compiles nothing ([Install Fledge](docs/how-to/install-fledge.md)). A project then needs no `fledge` line in its `Gemfile`, and a program with no `Gemfile` needs no Ruby to build. Fledge is still a gem from its release tag on GitHub, for a project that keeps it in its `Gemfile`.
 
-### Changed
-
-- Outfit's rubies 0.3.6, from 0.3.2.
-
 ## [0.30.1] - 2026-12-18
 
 ### Added

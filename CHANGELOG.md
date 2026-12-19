@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** a release no longer publishes `fledge-VERSION.gem`. Install the `fledge` app that each release publishes for your platform, as [Install Fledge](docs/how-to/install-fledge.md) says.
+
 ## [0.30.3] - 2026-12-19
 
 ### Changed

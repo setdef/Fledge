@@ -64,7 +64,7 @@ class WorkflowReleaseTest < Minitest::Test
     refute_nil write
     assert_operator download, :<, write
     assert_operator write, :<, gather
-    assert_includes steps.fetch(gather).fetch("run"), '"$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/fledge-$version.gem" docs/reference/licensing.md "$RUNNER_TEMP/release"'
+    assert_includes steps.fetch(gather).fetch("run"), '"$RUNNER_TEMP/runtimes" docs/reference/licensing.md "$RUNNER_TEMP/release"'
   end
 
   # GitHub refuses the run's token a tag at a commit whose workflow files

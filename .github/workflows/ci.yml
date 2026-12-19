@@ -51,11 +51,11 @@
 # every runtime from that run, named for this run's version, for a
 # runtime holds no version of Fledge's. Each leg builds Fledge as an app
 # on its own kind of runner, since the app holds the version the commit
-# writes, and the release-files job builds the gem.
+# writes.
 #
 # The release job, last, releases a run's commit with Cutter's release
 # workflow when every other job passed and CHANGELOG.md lists something
-# new, publishing the runtimes, gem, and Fledge apps this run made.
+# new, publishing the runtimes and Fledge apps this run made.
 # Cutter never picks 1.0.0: a person pushes the tag v1.0.0 on a commit
 # whose run on trunk passed, and the tag's run releases it
 # (docs/contributors/design/project-tools.md, "1.0.0"). Nothing here
@@ -1493,10 +1493,9 @@ jobs:
 
   # The files a release publishes, from this run's legs, in the one
   # artifact Cutter's release job takes: exactly the runtimes this
-  # commit's Fledge downloads, the gem built from the commit, the
-  # licensing page written from those runtimes, and, in a run Cutter
-  # releases from, each desktop platform's Fledge app, which every leg
-  # builds there (tasks/release_files.rb).
+  # commit's Fledge downloads, the licensing page written from those
+  # runtimes, and, in a run Cutter releases from, each desktop platform's
+  # Fledge app, which every leg builds there (tasks/release_files.rb).
   # First, the Actions cache entries no step restores any more, which
   # the legs just made older entries of, are deleted, so that GitHub's
   # 10 GiB evicts no live one (tasks/stale_caches.rb): here, since its
@@ -1576,15 +1575,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Build the gem, and gather the release's files
+      - name: Gather the release's files
         env:
           RELEASE: ${{ needs.plan.outputs.release }}
         run: |
-          version=$(ruby -Ilib -rfledge/version -e 'print Fledge::VERSION')
-          gem build fledge.gemspec --output "$RUNNER_TEMP/fledge-$version.gem"
           apps=()
           if [ "$RELEASE" = true ]; then apps=("$RUNNER_TEMP/apps"); fi
-          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" "$RUNNER_TEMP/fledge-$version.gem" docs/reference/licensing.md "$RUNNER_TEMP/release" "${apps[@]}"
+          bundle exec ruby tasks/release_files.rb "$RUNNER_TEMP/runtimes" docs/reference/licensing.md "$RUNNER_TEMP/release" "${apps[@]}"
           du -ch "$RUNNER_TEMP"/release/* | tail -1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -5,12 +5,14 @@ require "open3"
 
 class MobileParity
   class IOS
-    # A device of the iOS Simulator that the process made, named so that
-    # no other run on the Mac mistakes it for its own: made and booted by
-    # Device.create, the apps installed on it and uninstalled from it one
-    # at a time, and shut down and deleted by #dispose. The parity check
-    # makes one for each family (IOS#on_simulator), and the integration
-    # tests of a process share one for each (IOSSimulators).
+    # A device of the iOS Simulator that a process made and deletes: made
+    # and booted by Device.create, the apps installed on it and
+    # uninstalled from it one at a time, and shut down and deleted by
+    # #dispose. Every run on the Mac shares the account's devices, so a
+    # process disposes only of the devices it made. The parity check makes
+    # one for each family (IOS#on_simulator), called fledge-mobile-FAMILY
+    # in every run, and the integration tests of a process share one for
+    # each (IOSSimulators), whose name holds the process's ID.
     class Device
       # Runs xcrun's simctl, which drives the Simulator.
       class Simctl
@@ -22,9 +24,9 @@ class MobileParity
           out
         end
 
-        # Whether simctl succeeded, which it may have done with an error
-        # that matters to nobody, such as shutting down a device that
-        # isn't booted.
+        # Whether simctl succeeded. A caller may ignore a failure that
+        # matters to nobody, such as shutting down a device that isn't
+        # booted.
         def run(*command) = system("xcrun", "simctl", *command, out: File::NULL, err: File::NULL)
 
         # The ID of a process that runs simctl while the caller goes on.

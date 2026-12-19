@@ -20,39 +20,6 @@ min_version = "2026.10.11"
 fetch_remote_versions_timeout = "5m"
 
 [tools]
-# Fledge runs on Ruby 4.1's newest preview, the Ruby its runtimes are built
-# from (runtime/sources.yml's ruby), at an exact version. The pin watch
-# moves it with them (runtime/upstreams.yml, ruby), through each later
-# preview and release candidate to 4.1.0 and each patch of it. On macOS
-# and Linux mise installs it, from jdx/ruby's build where it finds one
-# and by compiling it where it does not.
-# RubyInstaller publishes no 4.1 preview, so the rubyinstaller-head table
-# below installs its head build on Windows; the table goes once
-# RubyInstaller publishes Ruby 4.1.0, and mise's own ruby installs that
-# release on Windows too.
-#
-# The depends and install_env options give a stock Mac what compiling
-# takes. Linux has it:
-# GitHub's runner images list libyaml-dev and a Ruby 3.2 to bootstrap
-# with, and Linux computers with those packages built it. On macOS mise
-# installs them from conda, without root, before it builds Ruby, and
-# the depends option puts their folders on the build's PATH (mise 2026.4.4
-# added depends, and 2026.10.3 gave it to ruby-build):
-#
-# - a Ruby 3.1 or later, since configure refuses the Mac's own 2.6 as the
-#   BASERUBY that generates Ruby's headers;
-# - libyaml (conda's yaml), since Psych does not build without yaml.h, and
-#   RDoc, which make install runs, needs Psych. install_env hands
-#   configure its folder, and an rpath to it, since mise renders no
-#   tools[] in install_env: the folder is where mise installs conda:yaml,
-#   and the rpath keeps psych.bundle loading libyaml.
-#
-# The conda Ruby does not shadow the one that builds: mise x puts
-# the pinned Ruby's bin first. Those tools install on macOS only; elsewhere
-# install_env renders empty.
-ruby = { version = "4.1.0-preview2", os = ["linux", "macos"], depends = ["conda:yaml", "conda:ruby"], install_env = { RUBY_CONFIGURE_OPTS = "{% if os() == 'macos' %}--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5{% endif %}", LDFLAGS = "{% if os() == 'macos' %}-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/0.2.5/lib{% endif %}" } }
-"conda:yaml" = { version = "0.2.5", os = ["macos"] }
-"conda:ruby" = { version = "4.0.10", os = ["macos"] }
 python = "3.12"
 uv = "0.13.4"
 # The REUSE tool checks licensing (rake reuse:lint). charset-normalizer, pure
@@ -90,6 +57,26 @@ jq = "1.8.2"
 # its os, so CI's mise install ruby rust on Linux and macOS would try
 # Windows's toolchain and fail. Each tool here has one entry.
 rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
+
+# Fledge's tools, its tests, and CI's jobs run on Outfit's default ruby
+# from the release of runtime/sources.yml's outfit pin, the ruby every
+# runtime is built from, so fledge build runs on its runtime's Ruby. mise
+# checks each archive against the SHA-256 that sources.yml holds for the
+# same file. The pin watch's move of outfit rewrites the version, URLs,
+# and SHA-256s here with sources.yml's (runtime/upstreams.yml, outfit), so
+# this Ruby moves to a new release of Ruby in the commit that moves the
+# runtimes. Outfit builds no ruby for an Intel Mac, so os leaves one out,
+# as for Alibi. On Windows, Fledge runs on RubyInstaller's Ruby
+# (http:rubyinstaller-head below), as the developers who build Windows
+# apps do.
+[tools."http:outfit-ruby"]
+version = "0.3.2"
+os = ["linux", "macos/arm64"]
+strip_components = 1
+bin_path = "bin"
+platforms.linux-x64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.x86_64_linux.tar.gz", checksum = "sha256:fe6e2b6f95905843f435b586924aaef0e4df7d7ecebcc81e79b836a80db6f1fc" }
+platforms.linux-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.arm64_linux.tar.gz", checksum = "sha256:741bd7a42595c349b6fda5b260e96b691fa3e87f8bf97b5d0f60c718e72ee77b" }
+platforms.macos-arm64 = { url = "https://github.com/outfit-rb/builds/releases/download/v0.3.2/ruby-4.1.0-preview2.macos.tar.gz", checksum = "sha256:af81ad98836a497f0749a89c1570b691b8210e89588d54ae7836aaf72ee61796" }
 
 # Alibi fails the gate on a banned way of switching a check off, such as a
 # steep:ignore comment, that has no alibi (rake lint:alibi, .config/alibi/).

@@ -104,11 +104,12 @@ class IntegrationReadsTest < Minitest::Test
     assert_empty reads(apart: %w[test/integration/a_test.rb]).readers("docs/guide.md")
   end
 
-  # #424: bin/check passed a commit that appended `exit 3` to
-  # .github/scripts/ruby-pin.sh, and ruby_pin_test.rb failed it.
+  # #424: bin/check passed a commit that appended `exit 3` to a script an
+  # integration test runs, .github/scripts/ruby-pin.sh, since removed, and
+  # that test failed it. .github/scripts/mise-install.sh is such a script.
   def test_the_search_finds_the_reads_that_the_check_once_passed_unrun
     reads = IntegrationReads.new(root: ROOT, apart: APART)
-    paths = %w[.github/scripts/ruby-pin.sh runtime/sources.yml docs/reference/fledge-kdl.md docs/reference/fledge.usage.kdl mise.toml .github/workflows/ruby-spec.yml]
+    paths = %w[.github/scripts/mise-install.sh runtime/sources.yml docs/reference/fledge-kdl.md docs/reference/fledge.usage.kdl mise.toml .github/workflows/ruby-spec.yml]
 
     assert_equal [], paths.select { |path| reads.readers(path).empty? }
   end

@@ -62,16 +62,6 @@ class WorkflowMiseInstallTest < Minitest::Test
     end
   end
 
-  def test_no_workflow_names_a_tool_ruby_depends_on
-    depends = File.read(File.join(ROOT, "mise.toml"))[/^ruby = \{.*depends = \[([^\]]*)\]/, 1].to_s.scan(/"([^"]+)"/).flatten
-
-    refute_empty depends
-    Dir[File.join(ROOT, ".github", "workflows", "*.yml")].each do |file|
-      text = File.read(file)
-      depends.each { |tool| refute text.include?(tool), "#{File.basename(file)} names #{tool}, which mise.toml lists in ruby's depends" }
-    end
-  end
-
   private def mise_action?(step) = step["uses"].to_s.start_with?("jdx/mise-action@")
 
   private def mise_actions = steps.select { |_, step| mise_action?(step) }

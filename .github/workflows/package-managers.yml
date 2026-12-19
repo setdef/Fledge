@@ -88,22 +88,12 @@ jobs:
           version: 2026.10.11
           install: false
 
-      # The tag's own mise.toml, read as .github/scripts/ruby-pin.sh reads
-      # it, which a tag before that script lacks, in either of the forms
-      # a tag's mise.toml has pinned Ruby in: RubyInstaller builds no Ruby
-      # preview, so for one Windows takes head.
-      - name: Read the Ruby pin
-        if: runner.os == 'Windows'
-        id: pins
-        run: |
-          pin=$(sed -n -e 's/^ruby = "\(.*\)"$/\1/p' -e 's/^ruby = { version = "\([^"]*\)".*/\1/p' mise.toml)
-          case "$pin" in *-*) pin="head" ;; esac
-          echo "ruby=$pin" >> "$GITHUB_OUTPUT"
-
+      # On Windows, RubyInstaller's head build, the Ruby mise.toml gives
+      # Windows, with the MSYS2 that compiles gems for it.
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         if: runner.os == 'Windows'
         with:
-          ruby-version: ${{ steps.pins.outputs.ruby }}
+          ruby-version: head
 
       - name: Install Fledge from the tag, and build hello with the release's runtime
         env:

@@ -58,6 +58,50 @@ class MiseInstallTest < Minitest::Test
     assert_equal %w[ruby], installed
   end
 
+  # ruby names whichever tool holds this system's Ruby, so a workflow
+  # names it the same way whatever mise.toml it reads.
+  def test_ruby_names_the_tool_that_holds_this_systems_ruby
+    installed, output, status = install(<<~TOML, "ruby", "usage")
+      [tools]
+      usage = "7.4.1"
+      [tools."http:outfit-ruby"]
+      version = "0.3.2"
+      os = ["#{HERE}"]
+      [tools."http:rubyinstaller-head"]
+      version = "head"
+      os = ["#{ELSEWHERE}"]
+    TOML
+
+    assert_predicate status, :success?, output
+    assert_equal %w[http:outfit-ruby usage], installed
+  end
+
+  def test_ruby_names_rubyinstallers_head_build_where_it_is_this_systems_ruby
+    installed, output, status = install(<<~TOML, "ruby")
+      [tools."http:outfit-ruby"]
+      version = "0.3.2"
+      os = ["#{ELSEWHERE}"]
+      [tools."http:rubyinstaller-head"]
+      version = "head"
+      os = ["#{HERE}"]
+    TOML
+
+    assert_predicate status, :success?, output
+    assert_equal %w[http:rubyinstaller-head], installed
+  end
+
+  def test_it_stops_when_mise_toml_gives_this_system_no_ruby
+    installed, output, status = install(<<~TOML, "ruby")
+      [tools."http:outfit-ruby"]
+      version = "0.3.2"
+      os = ["#{ELSEWHERE}"]
+    TOML
+
+    refute_predicate status, :success?
+    assert_nil installed
+    assert_includes output, "mise.toml gives this system no Ruby"
+  end
+
   def test_with_no_tool_named_it_installs_every_tool
     installed, output, status = install(%([tools]\nruby = "3.4.1"\n))
 

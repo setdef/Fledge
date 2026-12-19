@@ -39,8 +39,9 @@ git config --global --add safe.directory /fledge
 bundle install
 export FLEDGE_RUNTIME_DIR=/runtimes FLEDGE_RUNTIME_DIR_UNCHECKED=1
 
-# mise trusts this checkout's mise.toml, and leaves Ruby to the image.
-export MISE_TRUSTED_CONFIG_PATHS=/fledge MISE_DISABLE_TOOLS=ruby
+# mise trusts this checkout's mise.toml, and leaves Ruby to the image:
+# Outfit's Linux ruby, which mise.toml pins, links glibc.
+export MISE_TRUSTED_CONFIG_PATHS=/fledge MISE_DISABLE_TOOLS=http:outfit-ruby
 mise=$(ruby .github/scripts/fetch_pin.rb mise hosts "$platform")
 install -m 755 "$mise" /usr/local/bin/mise
 .github/scripts/mise-install.sh usage

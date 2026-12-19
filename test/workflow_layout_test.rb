@@ -46,56 +46,51 @@ class WorkflowLayoutTest < Minitest::Test
     assert_equal "ruby tasks/ci_plan.rb plan", plan.fetch("steps").last.fetch("run")
   end
 
-  # The plan runs on a prebuilt Ruby of the line mise.toml pins, as
-  # setup-ruby names it, since every leg waits for the plan (#351).
-  def test_the_plan_takes_a_prebuilt_ruby_of_the_line_mise_toml_pins
+  # The plan runs on the Ruby mise.toml pins, a prebuilt one, and installs
+  # no other tool, since every leg waits for the plan (#351).
+  def test_the_plan_takes_the_ruby_mise_toml_pins_alone
     steps = jobs.dig("plan", "steps")
-    pin = steps.find { |step| step["id"] == "pin" }
-    setup = steps.find { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") }
+    installs = steps.select { |step| step["run"].to_s.include?("mise-install.sh") }
 
-    refute(steps.any? { |step| step["uses"].to_s.start_with?("jdx/mise-action@") }, "the plan installs no tool with mise")
-    assert_includes pin.fetch("run"), ".github/scripts/ruby-pin.sh"
-    assert_equal "${{ steps.pin.outputs.ruby }}", setup.dig("with", "ruby-version")
-    assert_equal "none", setup.dig("with", "bundler")
+    refute(steps.any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
+    assert_equal [".github/scripts/mise-install.sh ruby"], installs.map { |step| step.fetch("run").strip }
   end
 
-  # A leg takes a prebuilt Ruby of the line mise.toml pins from
-  # setup-ruby (#353): every leg but a checking Windows leg, which takes
-  # RubyInstaller's build from mise. mise installs no ruby on any leg.
-  def test_each_leg_takes_a_prebuilt_ruby_and_mise_compiles_none
+  # Every leg takes the Ruby mise.toml pins from mise, as every other tool:
+  # Outfit's prebuilt ruby on Linux and macOS, whose pin the pin watch
+  # moves, and RubyInstaller's build on Windows. No action that lists the
+  # Rubies it knows installs one, so no new release of Ruby waits for a
+  # person to move such an action's pin.
+  def test_each_leg_takes_its_ruby_from_mise
     check = jobs.fetch("check")
-    steps = check.fetch("steps")
-    setup = steps.find { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") }
-    pin = steps.find { |step| step["id"] == "pin" }
-    wanted = "matrix.system != 'Windows' || steps.plan.outputs.works != 'true'"
 
-    assert_equal "${{ steps.pin.outputs.ruby }}", setup.dig("with", "ruby-version")
-    assert_includes pin.fetch("run"), ".github/scripts/ruby-pin.sh"
-    assert_equal [wanted, wanted], [setup["if"], pin["if"]]
-    assert_equal "ruby", check.dig("env", "MISE_DISABLE_TOOLS")
-    legs.each { |leg| refute_includes leg.fetch("mise").split, "ruby", leg.fetch("leg") }
+    refute(check.fetch("steps").any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
+    assert_nil check.dig("env", "MISE_DISABLE_TOOLS")
+    legs.reject { |leg| leg.fetch("system") == "Windows" }.each do |leg|
+      tools = leg.fetch("mise").split
+
+      assert tools.empty? || tools.include?("ruby"), "#{leg.fetch('leg')} installs every tool, or names ruby"
+    end
   end
 
-  # release-files takes setup-ruby's Ruby too, and installs nothing with
-  # mise (#353).
-  def test_release_files_takes_a_prebuilt_ruby_and_no_mise
+  # release-files takes Ruby alone from mise.
+  def test_release_files_takes_ruby_alone_from_mise
     steps = jobs.dig("release-files", "steps")
-    setup = steps.find { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") }
-    pin = steps.find { |step| step["id"] == "pin" }
 
-    refute(steps.any? { |step| step["uses"].to_s.start_with?("jdx/mise-action@") || step["run"].to_s.include?("mise-install.sh") })
-    assert_equal "${{ steps.pin.outputs.ruby }}", setup.dig("with", "ruby-version")
-    assert_includes pin.fetch("run"), ".github/scripts/ruby-pin.sh"
+    refute(steps.any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
+    assert(steps.any? { |step| step["run"].to_s.strip == ".github/scripts/mise-install.sh ruby" })
   end
 
   # An idle leg hands on runtimes with Ruby alone.
-  def test_an_idle_leg_installs_no_tool_with_mise
+  def test_an_idle_leg_installs_ruby_alone_with_mise
     mise_steps = jobs.dig("check", "steps").select do |step|
       step["uses"].to_s.start_with?("jdx/mise-action@") || step["run"].to_s.include?("mise-install.sh")
     end
+    install = mise_steps.find { |step| step["run"].to_s.include?("mise-install.sh") }
 
     assert_equal 3, mise_steps.size
-    mise_steps.each { |step| assert_equal "steps.plan.outputs.works == 'true'", step["if"], step["name"] }
+    mise_steps.each { |step| assert_nil step["if"], step["name"] }
+    assert_equal "${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}", install.dig("env", "TOOLS")
   end
 
   # A leg checks its own kind of system wherever it runs: a step's

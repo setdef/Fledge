@@ -42,14 +42,11 @@ class WorkflowMissesTest < Minitest::Test
   # isn't a control"), so a run with fewer tools than the leg that wrote
   # the record measures other misses.
   def test_the_daily_run_has_the_ruby_and_the_tools_of_the_leg
-    pin = setup_steps.find { |each| each["run"].to_s.include?("ruby-pin.sh") }
-    ruby = setup_steps.find { |each| each["uses"].to_s.start_with?("ruby/setup-ruby@") }
     install = setup_steps.find { |each| each["run"].to_s.include?(".github/scripts/mise-install.sh") }
-    leg_ruby = leg_steps.find { |each| each["uses"].to_s.start_with?("ruby/setup-ruby@") }
 
-    assert_equal leg_ruby.fetch("uses"), ruby.fetch("uses")
-    assert_equal "${{ steps.#{pin.fetch('id')}.outputs.ruby }}", ruby.dig("with", "ruby-version")
-    assert_equal ".github/scripts/mise-install.sh", install.fetch("run"), "no tool named, so mise installs every tool of this system, as the leg does"
-    assert_equal ci.dig("jobs", "check", "env", "MISE_DISABLE_TOOLS"), install.dig("env", "MISE_DISABLE_TOOLS")
+    refute(setup_steps.any? { |each| each["uses"].to_s.start_with?("ruby/setup-ruby@") })
+    assert_equal ".github/scripts/mise-install.sh", install.fetch("run"), "no tool named, so mise installs every tool of this system, Ruby among them, as the leg does"
+    assert_nil install.dig("env", "MISE_DISABLE_TOOLS")
+    assert_nil ci.dig("jobs", "check", "env", "MISE_DISABLE_TOOLS")
   end
 end

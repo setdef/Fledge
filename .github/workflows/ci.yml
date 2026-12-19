@@ -142,18 +142,26 @@ jobs:
           fetch-depth: 10
           persist-credentials: false
 
-      # The plan's Ruby is setup-ruby's prebuilt build of the Ruby mise.toml
-      # pins, the line the plan's tests run on: every leg waits for the
-      # plan (#351). The plan runs only the standard library, so it takes
-      # no bundle and no other tool.
-      - name: Read the Ruby pin
-        id: pin
-        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
-
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      # The plan's Ruby is the one mise.toml pins, Outfit's prebuilt ruby,
+      # which installs in seconds: every leg waits for the plan (#351). The
+      # plan runs only the standard library, so it takes no bundle and no
+      # other tool.
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          ruby-version: ${{ steps.pin.outputs.ruby }}
-          bundler: none
+          cache: false
+          version: 2026.10.11
+          install: false
+          env: false
+
+      - name: Install the Ruby mise.toml pins
+        run: .github/scripts/mise-install.sh ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
 
       # A version commit whose parent's run passed every job proves
       # nothing new (tasks/version_commit.rb), waiting for that run, which
@@ -208,7 +216,7 @@ jobs:
             # The musl Linux platform of this processor, whose runtimes
             # this leg builds and tests in Alpine (tasks/ci_plan.rb).
             musl: x86_64-linux-musl
-            # Every tool mise.toml pins but ruby: the gate runs here.
+            # Every tool mise.toml pins: the gate runs here.
             mise: ""
             minutes: 180
             apps: >-
@@ -221,7 +229,7 @@ jobs:
             system: Linux
             platform: aarch64-linux
             musl: aarch64-linux-musl
-            mise: usage rust http:cmake http:ccache
+            mise: ruby usage rust http:cmake http:ccache
             minutes: 150
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -232,7 +240,7 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            mise: usage rust http:cmake http:ccache
+            mise: ruby usage rust http:cmake http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -270,7 +278,6 @@ jobs:
               test/fixtures/windowed_app test/fixtures/programs test/fixtures/cpp_extension
     env:
       PLATFORM: ${{ matrix.platform }}
-      MISE_DISABLE_TOOLS: ruby
     # After the setup, each leg's checks run in the order of how often each
     # failed on trunk per minute it took, highest first, over the 877 runs
     # of 2026-11-07 to 2026-12-07 (issue 307, requirement 3), each after
@@ -294,38 +301,20 @@ jobs:
           [ -n "$PLAN" ] || { echo "::error::the plan has no answers for the leg $LEG"; exit 1; }
           printf '%s\n' "$PLAN" | tee -a "$GITHUB_OUTPUT"
 
-      # The Ruby mise.toml pins, as setup-ruby's prebuilt build, in place
-      # of mise's (#353, #358). On Windows, a checking
-      # leg takes RubyInstaller's head build from mise below. An idle
-      # leg, which runs on Linux whatever its system, needs only Ruby,
-      # to hand on its runtimes, and no other tool.
-      - name: Read the Ruby pin (${{ matrix.platform }})
-        id: pin
-        if: matrix.system != 'Windows' || steps.plan.outputs.works != 'true'
-        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
-
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        name: Install Ruby (${{ matrix.platform }})
-        if: matrix.system != 'Windows' || steps.plan.outputs.works != 'true'
-        with:
-          ruby-version: ${{ steps.pin.outputs.ruby }}
-          bundler: none
-
-      # mise.toml's other pins, as on a contributor's computer; on
-      # Windows, RubyInstaller's head build, which Fledge runs on there,
-      # with the MSYS2 that compiles gems for it, which fledge build
-      # finds as RubyInstaller does (MSYS2_PATH, which mise sets, first).
-      # The leg names its tools, and .github/scripts/mise-install.sh adds
-      # what each depends on. The job's MISE_DISABLE_TOOLS keeps mise from
-      # taking ruby, which a leg that names every tool would compile, and
-      # from asking for it later. mise-action runs twice, since it
-      # exports the tools' environment only after an install of its own:
-      # once for mise, and once, after the install, for the environment.
-      # There PATH holds the tools' own folders, not mise's shims, so
-      # that ruby.exe is RubyInstaller's.
+      # mise.toml's pins, as on a contributor's computer: on Linux and
+      # macOS, Outfit's ruby, the Ruby of the runtimes; on Windows,
+      # RubyInstaller's head build, which Fledge runs on there, with the
+      # MSYS2 that compiles gems for it, which fledge build finds as
+      # RubyInstaller does (MSYS2_PATH, which mise sets, first). The leg
+      # names its tools, and .github/scripts/mise-install.sh adds what each
+      # depends on. An idle leg, which runs on Linux whatever its system,
+      # needs only Ruby, to hand on its runtimes. mise-action runs twice,
+      # since it exports the tools' environment only after an install of
+      # its own: once for mise, and once, after the install, for the
+      # environment. On Windows PATH then holds the tools' own folders,
+      # not mise's shims, so that ruby.exe is RubyInstaller's.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         name: Install mise (${{ matrix.platform }})
-        if: steps.plan.outputs.works == 'true'
         # mise-action unpacks mise under os.tmpdir(), which is TEMP on
         # Windows, then renames it into mise_dir; a rename cannot leave
         # its drive, so the unpacking happens on mise_dir's drive too.
@@ -341,16 +330,14 @@ jobs:
           env: false
 
       - name: Install the tools mise.toml pins (${{ matrix.platform }})
-        if: steps.plan.outputs.works == 'true'
         env:
-          TOOLS: ${{ matrix.mise }}
+          TOOLS: ${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}
         run: |
           read -ra tools <<< "$TOOLS"
           .github/scripts/mise-install.sh "${tools[@]}"
 
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         name: Take the environment of the tools mise installed (${{ matrix.platform }})
-        if: steps.plan.outputs.works == 'true'
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
@@ -1514,16 +1501,23 @@ jobs:
         with:
           persist-credentials: false
 
-      # Ruby alone, as setup-ruby's prebuilt build of the line mise.toml
-      # pins (#353).
-      - name: Read the Ruby pin
-        id: pin
-        run: echo "ruby=$(.github/scripts/ruby-pin.sh)" >> "$GITHUB_OUTPUT"
-
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      # Ruby alone, the one mise.toml pins.
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
-          ruby-version: ${{ steps.pin.outputs.ruby }}
-          bundler: none
+          cache: false
+          version: 2026.10.11
+          install: false
+          env: false
+
+      - name: Install the Ruby mise.toml pins
+        run: .github/scripts/mise-install.sh ruby
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.10.11
+          install: false
 
       - name: Delete the Actions cache entries no step restores any more
         env:

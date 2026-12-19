@@ -9,6 +9,12 @@
 #
 # A tool whose name holds a dot gets no depends here: mise config get
 # reads the dots as the path to the key.
+#
+# ruby names the Ruby that mise.toml gives this system, whichever tool
+# holds it: http:outfit-ruby on Linux and macOS, http:rubyinstaller-head
+# on Windows, or mise's own ruby in the mise.toml of a tag from before
+# those, which installed.yml and package-managers.yml check out. A
+# workflow names it the same way for every commit, tag, and system.
 set -euo pipefail
 
 # Prints the depends of TOOL's entry in mise.toml, one a line, and
@@ -32,13 +38,35 @@ depends_of() {
 }
 
 # The tools of this system, one a line, as mise lists them, asked for
-# only once some tool has depends, since mise resolves every tool's
+# only once some tool needs them, since mise resolves every tool's
 # version to list them.
 configured=""
 listed=false
 
+# Whether TOOL is one of this system's tools.
+here() {
+  if [ "$listed" = false ]; then
+    configured=$(mise ls --current --no-header | awk '{ print $1 }')
+    listed=true
+  fi
+  printf '%s\n' "$configured" | grep -qxF -- "$1"
+}
+
+queue=()
+for tool in "$@"; do
+  if [ "$tool" = ruby ]; then
+    for candidate in http:outfit-ruby http:rubyinstaller-head ruby; do
+      if here "$candidate"; then
+        tool=$candidate
+        break
+      fi
+    done
+    here "$tool" || { echo "mise-install.sh: mise.toml gives this system no Ruby" >&2; exit 1; }
+  fi
+  queue+=("$tool")
+done
+
 tools=()
-queue=("$@")
 while [ "${#queue[@]}" -gt 0 ]; do
   tool=${queue[0]}
   queue=("${queue[@]:1}")
@@ -46,12 +74,8 @@ while [ "${#queue[@]}" -gt 0 ]; do
   tools+=("$tool")
   depends=$(depends_of "$tool")
   [ -n "$depends" ] || continue
-  if [ "$listed" = false ]; then
-    configured=$(mise ls --current --no-header | awk '{ print $1 }')
-    listed=true
-  fi
   for dependency in $depends; do
-    if printf '%s\n' "$configured" | grep -qxF -- "$dependency"; then
+    if here "$dependency"; then
       queue+=("$dependency")
     fi
   done

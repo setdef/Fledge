@@ -15,11 +15,11 @@
 # the launcher and bin/ruby. Its Ruby is the one Outfit's release built:
 # Ruby's newest release, previews and release candidates included.
 #
-# ruby is the release of Ruby 4.1 that mise installs to run Fledge's own
-# tools and CI's jobs (.github/scripts/ruby-pin.sh): its newest preview or
-# release candidate until Ruby 4.1.0, and then that release and each patch
-# of it. The pin watch moves it with mise.toml's Ruby (runtime/upstreams.yml,
-# ruby). No runtime takes it.
+# ruby is the release of Ruby 4.1 whose Alpine image, images.alpine-ruby,
+# runs Fledge's tools in Alpine: its newest preview or release candidate
+# until Ruby 4.1.0, and then that release and each patch of it. The pin
+# watch moves the two together (runtime/upstreams.yml, ruby). No runtime
+# takes it, and Fledge's tools run elsewhere on Outfit's ruby (mise.toml).
 ruby:
   version: 4.1.0-preview2
 

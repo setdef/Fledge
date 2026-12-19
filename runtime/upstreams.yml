@@ -175,15 +175,13 @@
 watched:
   # Ruby itself, from Ruby's own index of every release it has published,
   # which gives each tarball's SHA-256. Ruby's minor versions are lines:
-  # a move to the next one is a planned change. The release is the one
-  # mise installs to run Fledge's own tools and CI's jobs, and the pin
-  # watch moves it through each later preview, release candidate, 4.1.0,
-  # and patch of 4.1; no pin is Ruby's master. A move also moves
-  # mise.toml's Ruby, and images.alpine-ruby to Docker Hub's Alpine build
-  # of the same release, so that what runs in Alpine runs the Ruby
-  # mise.toml pins; the move takes that tag's digest from Docker Hub, and
-  # fails, so that the watch doesn't take it, while Docker Hub has no
-  # such tag.
+  # a move to the next one is a planned change. The pin watch moves it
+  # through each later preview, release candidate, 4.1.0, and patch of
+  # 4.1; no pin is Ruby's master. A move also moves images.alpine-ruby to
+  # Docker Hub's Alpine build of the same release, whose Ruby runs
+  # Fledge's tools in Alpine; the move takes that tag's digest from Docker
+  # Hub, and fails, so that the watch doesn't take it, while Docker Hub
+  # has no such tag.
   ruby:
     pins: [ruby, images.alpine-ruby]
     page: https://cache.ruby-lang.org/pub/ruby/index.txt
@@ -192,9 +190,7 @@ watched:
     line: 2
     names: [Ruby]
     ships: false
-    named: [docs/contributors/adr/110.md]
-    also:
-      mise.toml: ['^ruby = \{ version = "(?<version>[^"]+)"']
+    named: [docs/contributors/adr/110.md, mise.toml]
   # Outfit's rubies (ADR 110), from outfit-rb/builds' releases, each of
   # which holds Ruby's newest release, previews and release candidates
   # included, so the pin reaches 4.1.0 and each release after it with no
@@ -205,7 +201,9 @@ watched:
   # so a release of another minor version of Ruby is a breaking move, which
   # the watch makes with a breaking entry. A release whose Linux rubies
   # need a newer glibc than their runtimes' floors is one the move's check
-  # refuses (tasks/pin_check.rb).
+  # refuses (tasks/pin_check.rb). A move also moves mise.toml's Ruby, the
+  # default rubies of Linux and macOS, which Fledge's tools and CI's jobs
+  # run on there.
   outfit:
     pins: [outfit, outfit-ruby-source, outfit-build-tools]
     github: outfit-rb/builds
@@ -227,6 +225,8 @@ watched:
       uses: 'outfit-rb/build-tools/\.github/workflows/rubies\.yml@(\h{40})'
       archive: https://github.com/outfit-rb/build-tools/archive/{revision}.tar.gz
     names: [Outfit's rubies]
+    also:
+      mise.toml: ['\[tools\."http:outfit-ruby"\]\nversion = "(?<version>[^"]+)"']
     breaking:
       capture: ruby
       line: 2

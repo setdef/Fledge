@@ -26,8 +26,8 @@ class IntegrationReads
   # Where the search starts.
   SEEDS = %r{\A(?:test/(?:integration|support)/|lib/|exe/|test/test_helper\.rb\z)}
   # Where a file's name alone, quoted, reaches the file: a script a test
-  # runs is found by "ruby-pin.sh" in File.join(ROOT, ".github", "scripts",
-  # "ruby-pin.sh").
+  # runs is found by "mise-install.sh" in File.join(ROOT, ".github",
+  # "scripts", "mise-install.sh").
   SCRIPTS = %r{\A(?:tasks/|\.github/scripts/|runtime/|bin/)}
 
   # The search of the repository at +root+ (files git tracks), leaving out

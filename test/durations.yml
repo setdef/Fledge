@@ -85,7 +85,6 @@ aarch64-linux:
   test/integration/parity_probe_test.rb: 5.5
   test/integration/phone_test_command_test.rb: 0.0
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_pin_test.rb: 0.0
   test/integration/ruby_spec_pick_test.rb: 1.4
   test/integration/rubygems_defaults_test.rb: 0.0
   test/integration/runtime_hardening_test.rb: 0.2
@@ -261,7 +260,6 @@ aarch64-mingw-ucrt:
   test/integration/parity_probe_test.rb: 9.9
   test/integration/phone_test_command_test.rb: 0.0
   test/integration/pin_member_test.rb: 0.3
-  test/integration/ruby_pin_test.rb: 0.2
   test/integration/ruby_spec_pick_test.rb: 7.1
   test/integration/rubygems_defaults_test.rb: 0.1
   test/integration/runtime_hardening_test.rb: 0.0
@@ -437,7 +435,6 @@ arm64-darwin:
   test/integration/parity_probe_test.rb: 5.8
   test/integration/phone_test_command_test.rb: 0.0
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_pin_test.rb: 0.0
   test/integration/ruby_spec_pick_test.rb: 1.8
   test/integration/rubygems_defaults_test.rb: 0.0
   test/integration/runtime_hardening_test.rb: 0.5
@@ -613,7 +610,6 @@ x64-mingw-ucrt:
   test/integration/parity_probe_test.rb: 9.0
   test/integration/phone_test_command_test.rb: 0.0
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_pin_test.rb: 0.1
   test/integration/ruby_spec_pick_test.rb: 5.2
   test/integration/rubygems_defaults_test.rb: 0.1
   test/integration/runtime_hardening_test.rb: 0.0
@@ -789,7 +785,6 @@ x86_64-linux:
   test/integration/parity_probe_test.rb: 4.2
   test/integration/phone_test_command_test.rb: 0.0
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_pin_test.rb: 0.0
   test/integration/ruby_spec_pick_test.rb: 1.0
   test/integration/rubygems_defaults_test.rb: 0.0
   test/integration/runtime_hardening_test.rb: 0.2

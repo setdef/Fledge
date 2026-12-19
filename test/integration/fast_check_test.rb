@@ -157,7 +157,7 @@ class FastCheckTest < Minitest::Test
       test/test_helper.rb
       test/unit_test.rb
       test/integration/one_test.rb
-      .github/scripts/ruby-pin.sh
+      .github/scripts/mise-install.sh
       .github/workflows/ruby-spec.yml
       runtime/sources.yml
       docs/reference/fledge-kdl.md

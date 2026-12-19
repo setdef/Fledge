@@ -6,10 +6,8 @@ require "tmpdir"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
-# Each is pinned by SHA-256, but the Ruby, which is the release the runtimes'
-# Ruby is built from: mise installs it on macOS and Linux, and on Windows
-# installs RubyInstaller's own head build, since RubyInstaller publishes no
-# 4.1 preview.
+# Each is pinned by SHA-256 but RubyInstaller's head build, Windows' Ruby,
+# which RubyInstaller publishes at one URL every day.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -23,35 +21,40 @@ class ContributorToolsTest < Minitest::Test
 "windows-arm64" => "aarch64-mingw-ucrt",
 }.freeze
 
+  # Each platform mise.toml installs Outfit's ruby on, by mise's name, with
+  # the platform of runtime/sources.yml's outfit pin whose default ruby it
+  # is.
+  OUTFIT_PLATFORMS = {
+"linux-x64" => "x86_64-linux",
+"linux-arm64" => "aarch64-linux",
+"macos-arm64" => "arm64-darwin",
+}.freeze
+
   def mise_toml = File.read(File.join(ROOT, "mise.toml"))
   def sources = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml"))
-  def ruby_pins = sources.fetch("ruby")
 
-  def test_mise_installs_the_runtimes_ruby_on_macos_and_linux_only
-    assert_match(/^ruby = \{ version = "#{Regexp.escape(ruby_pins.fetch('version'))}", os = \["linux", "macos"\], depends = /, mise_toml)
+  # The pin watch's move of outfit rewrites mise.toml's ruby by replacing
+  # each URL and SHA-256 of sources.yml's with the new one, so the two
+  # name the same files, and the move fails on a version mise.toml
+  # doesn't give.
+  def test_mise_installs_the_runtimes_ruby_on_macos_and_linux
+    table = mise_toml[/^\[tools\."http:outfit-ruby"\]\n(?:[^\[\n].*\n)+/]
+    outfit = sources.fetch("outfit")
+
+    refute_nil table
+    assert_includes table, %(version = "#{outfit.fetch('version')}"\n)
+    assert_includes table, %(os = ["linux", "macos/arm64"]\n)
+    OUTFIT_PLATFORMS.each do |mise, platform|
+      ruby = outfit.dig("platforms", platform, "default")
+
+      assert_includes table, %(platforms.#{mise} = { url = "#{ruby.fetch('url')}", checksum = "sha256:#{ruby.fetch('sha256')}" }), mise
+    end
   end
 
-  # A stock Mac lacks what a Ruby takes to build: a Ruby 3.1 or later for
-  # configure's BASERUBY, and libyaml for Psych, which make install's RDoc
-  # needs. mise installs them from conda on macOS only, before it builds
-  # Ruby, and hands configure libyaml's folder, where conda:yaml is
-  # installed.
-  def test_mise_installs_on_macos_only_what_ruby_is_built_with
-    tools = %w[conda:yaml conda:ruby]
-    ruby = mise_toml[/^ruby = .*$/]
-
-    assert_includes ruby, %(depends = [#{tools.map { |tool| %("#{tool}") }.join(', ')}])
-    tools.each { |tool| assert_match(/^"#{tool}" = \{ version = "[\d.]+", os = \["macos"\] \}$/, mise_toml) }
-    yaml = mise_toml[/^"conda:yaml" = \{ version = "([\d.]+)"/, 1]
-
-    assert_includes ruby, "--with-libyaml-dir={{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/#{yaml}"
-    assert_includes ruby, "-Wl,-rpath,{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ '/mise') }}/installs/conda-yaml/#{yaml}/lib"
-  end
-
-  # mise finds jdx/ruby's build of the release itself, and compiles Ruby
-  # where it finds none, so a setting that names jdx/ruby's downloads or
-  # forbids compiling would fail one of the two.
+  # Every Ruby is a table of its own, which mise's own ruby, and its
+  # settings, would only shadow.
   def test_mise_gives_ruby_no_settings
+    refute_match(/^ruby = /, mise_toml)
     refute_match(/^ruby\./, mise_toml)
   end
 

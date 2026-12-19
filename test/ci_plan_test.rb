@@ -325,6 +325,19 @@ class CIPlanTest < Minitest::Test
     refute plan(released: "HEAD~2").publishes?
   end
 
+  # Cutter releases only what the changelog lists as new, so a version file
+  # that differs from the last release's, with nothing new listed, starts
+  # no runner for the app.
+  def test_a_run_whose_files_state_another_version_but_lists_nothing_new_is_not_a_run_that_releases
+    write("lib/fledge/version.rb", format(VERSION_RB, "0.1.1"))
+    commit("raise the version by hand")
+    answers = CIPlan.every_leg(**context)
+
+    refute plan.releasing?
+    refute plan.publishes?
+    assert(answers.values.none? { |outputs| outputs.fetch("release") || outputs.fetch("fledge-app") })
+  end
+
   def test_a_run_cutter_would_not_release_builds_no_fledge_app
     answers = CIPlan.every_leg(**context)
 

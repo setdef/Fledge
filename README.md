@@ -128,7 +128,7 @@ Fledge is also a gem, which Bundler installs from Fledge's repository on GitHub,
   SPDX-License-Identifier: MIT-0
 -->
 ```ruby
-gem "fledge", github: "setdef/Fledge", tag: "v0.30.2"
+gem "fledge", github: "setdef/Fledge", tag: "v0.30.3"
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -143,7 +143,7 @@ Then, with Ruby 4.1, install it with Bundler 4.1.1, the Bundler in every desktop
 $ gem install bundler -v 4.1.1
 $ bundle _4.1.1_ install
 $ bundle exec fledge --version
-fledge 0.30.2
+fledge 0.30.3
 ```
 <!-- SPDX-SnippetEnd -->
 

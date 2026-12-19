@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.2] - 2026-12-19
+
 ### Added
 
 - Each release publishes `fledge` as an app for every desktop platform, built with Fledge from the release's commit on the platform's default runtime: `fledge-PLATFORM.tar.gz`, or `fledge-PLATFORM.zip` on Windows, beside the release's `SHA256SUMS`. Unpack it and put its folder on your `PATH`, or install it with mise: it needs no Ruby, Bundler, or compiler, and installing it compiles nothing ([Install Fledge](docs/how-to/install-fledge.md)). A project then needs no `fledge` line in its `Gemfile`, and a program with no `Gemfile` needs no Ruby to build. Fledge is still a gem from its release tag on GitHub, for a project that keeps it in its `Gemfile`.
@@ -860,7 +862,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.30.2...HEAD
+[0.30.2]: https://github.com/setdef/Fledge/releases/tag/v0.30.2
 [0.30.1]: https://github.com/setdef/Fledge/releases/tag/v0.30.1
 [0.30.0]: https://github.com/setdef/Fledge/releases/tag/v0.30.0
 [0.29.0]: https://github.com/setdef/Fledge/releases/tag/v0.29.0

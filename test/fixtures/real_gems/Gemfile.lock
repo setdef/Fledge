@@ -28,11 +28,7 @@ DEPENDENCIES
   shared!
 
 CHECKSUMS
-  bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
   greeter (1.0.0)
   palette (1.0.0) sha256=0ea6fcb0756fddc1a4d2a8503a3325a3b3d2848c70b2f212bbd2c6c5bbf5e927
   relay (1.0.0) sha256=db619f9ddb32a386b0134765ce363f387a64206663c20c3f330e2d897b5838d9
   shared (1.0.0)
-
-BUNDLED WITH
-  4.1.1

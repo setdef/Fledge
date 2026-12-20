@@ -14,8 +14,4 @@ DEPENDENCIES
   chores (= 1.0.0)
 
 CHECKSUMS
-  bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
   chores (1.0.0) sha256=1ae72c76848b972144c271ec36844644dbbe6caf2ab9975b8f9e6ff317853e3b
-
-BUNDLED WITH
-  4.1.1

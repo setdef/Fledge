@@ -3,12 +3,13 @@
 require "yaml"
 require_relative "test_helper"
 
-# Every fixture's Gemfile.lock holds the Bundler version that Fledge's
-# Gemfile.lock holds, with the same checksum, and that is the Bundler every
-# runtime's Ruby ships, so a build of a fixture ships no Bundler of its
-# own. Only test/fixtures/bundled_with locks another, to test that a build
-# ships the locked Bundler, and keeps its .gem file in vendor/cache, where
-# no server is asked for it.
+# No fixture's Gemfile.lock locks a Bundler, so that a build of one ships
+# the Bundler every runtime's Ruby ships, and a move of Outfit's rubies to
+# a release with another Bundler leaves every fixture as it is. Only
+# test/fixtures/bundled_with locks one, to test that a build ships the
+# locked Bundler, and keeps its .gem file in vendor/cache, where no server
+# is asked for it. Fledge's own Gemfile.lock locks the Bundler of Outfit's
+# rubies, which a move of them rewrites (tasks/pin_move.rb).
 #
 # Every Gemfile and Gemfile.lock of a fixture names a gem server only by
 # the host no name server answers for. A fixture that named RubyGems.org,
@@ -31,14 +32,13 @@ class FixtureLockfilesTest < Minitest::Test
     assert_equal shipped, locked_bundler(File.join(ROOT, "Gemfile.lock"))[/\Abundler (\S+) /, 1]
   end
 
-  def test_every_fixture_but_one_locks_the_bundler_fledge_locks
-    fledges = locked_bundler(File.join(ROOT, "Gemfile.lock"))
+  def test_every_fixture_but_one_locks_no_bundler
     lockfiles = Dir.glob(File.join(ROOT, "test", "fixtures", "*", "Gemfile.lock"))
     refute_empty lockfiles
 
-    others = lockfiles.to_h { |path| [path.delete_prefix("#{ROOT}/"), locked_bundler(path)] }.reject { |_, bundler| bundler == fledges }
+    locking = lockfiles.map { |path| path.delete_prefix("#{ROOT}/") }.select { |path| locks_bundler?(File.read(File.join(ROOT, path))) }
 
-    assert_equal [OTHER_BUNDLER], others.keys, "fixtures that lock another Bundler than Fledge's Gemfile.lock, #{fledges}"
+    assert_equal [OTHER_BUNDLER], locking, "fixtures whose Gemfile.lock has a BUNDLED WITH or a checksum for bundler"
   end
 
   def test_the_fixture_that_locks_another_bundler_keeps_its_gem_file
@@ -59,6 +59,12 @@ class FixtureLockfilesTest < Minitest::Test
     end
 
     assert_empty servers.reject { |_, server| server == NO_SERVER }, "fixtures that name a gem server other than #{NO_SERVER}"
+  end
+
+  # Whether +lockfile+, a Gemfile.lock's text, names a Bundler under
+  # BUNDLED WITH or in its CHECKSUMS.
+  private def locks_bundler?(lockfile)
+    lockfile.match?(/^BUNDLED WITH\r?$/) || lockfile.match?(BUNDLER)
   end
 
   # The version under BUNDLED WITH in the lockfile at +path+, and the

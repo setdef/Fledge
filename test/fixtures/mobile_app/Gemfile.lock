@@ -22,10 +22,6 @@ DEPENDENCIES
   mobile_app!
 
 CHECKSUMS
-  bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
   glossary (1.0.0) sha256=7d9433316d3e33d7fb7785444c1ae3be22b305e74bd4a8d4cacf24c6d7f13e94
   mobile_app (1.2.3)
   phrasebook (1.0.0) sha256=2fe8a57d85f8420ada7a81ed626c15175821efe1de3ce453214e16af6fd7ee31
-
-BUNDLED WITH
-  4.1.1

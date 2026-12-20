@@ -10,8 +10,4 @@ DEPENDENCIES
   zonedata (= 1.0.0)
 
 CHECKSUMS
-  bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
   zonedata (1.0.0) sha256=b4b275b3dc30e5f340d980ea4647f7fc086c6fa063cccc483d25cbb790eb0034
-
-BUNDLED WITH
-  4.1.1

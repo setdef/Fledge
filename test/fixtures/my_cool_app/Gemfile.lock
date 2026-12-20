@@ -44,7 +44,6 @@ DEPENDENCIES
   my_cool_app!
 
 CHECKSUMS
-  bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
   chores (1.0.0) sha256=1ae72c76848b972144c271ec36844644dbbe6caf2ab9975b8f9e6ff317853e3b
   cookbook (1.0.0) sha256=ba8ec2f7cf854594d3949808db6e030bf5fcc1456435757037006662e076d291
   glossary (1.0.0) sha256=7d9433316d3e33d7fb7785444c1ae3be22b305e74bd4a8d4cacf24c6d7f13e94
@@ -57,6 +56,3 @@ CHECKSUMS
   ledger (1.0.0-x86_64-linux-musl) sha256=e4b60fc4502a6b1414ce879cd5730ee1943bc3bbf265fca5ec665ba43c2400ba
   my_cool_app (0.1.0)
   phrasebook (1.0.0) sha256=2fe8a57d85f8420ada7a81ed626c15175821efe1de3ce453214e16af6fd7ee31
-
-BUNDLED WITH
-  4.1.1

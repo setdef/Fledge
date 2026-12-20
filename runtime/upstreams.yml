@@ -218,7 +218,7 @@ watched:
       named: '\((?<revision>\h{7,40})\)\z'
       bundler:
         package: '\Abundler \(default gem\)\z'
-        pages: [README.md, README.rdoc, docs/tutorial.md]
+        pages: [README.md, docs/tutorial.md]
     build_tools:
       pin: outfit-build-tools
       workflow: https://raw.githubusercontent.com/outfit-rb/builds/v{version}/.github/workflows/ci.yml

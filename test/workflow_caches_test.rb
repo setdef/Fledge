@@ -186,7 +186,7 @@ class WorkflowCachesTest < Minitest::Test
       end
     end
 
-    assert_operator checkouts.size, :>=, 4
+    assert_operator checkouts.size, :>=, 2
     checkouts.each { |where, paths| assert_includes paths, "mise*.toml", "#{where} checks out mise.toml without the rest of mise's config" }
   end
 

@@ -678,7 +678,6 @@ class PinMoveTest < Minitest::Test
   # a Fledge version and a line with a Ruby's, which a move leaves.
   OUTFIT_PAGES = {
     "README.md" => "Install it with Bundler #{OUTFIT_OLD_BUNDLER} in Fledge 0.19.1:\n\n$ gem install bundler -v #{OUTFIT_OLD_BUNDLER}\n\nRuby #{OUTFIT_OLD_BUNDLER}\n",
-    "README.rdoc" => "  $ bundle _#{OUTFIT_OLD_BUNDLER}_ install\n",
     "docs/tutorial.md" => "It ends with `BUNDLED WITH #{OUTFIT_OLD_BUNDLER}`, so `bundle` runs Bundler #{OUTFIT_OLD_BUNDLER}.\n",
   }.freeze
 
@@ -1015,7 +1014,6 @@ class PinMoveTest < Minitest::Test
       assert_equal OUTFIT_NEW_BUNDLER, YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit-ruby-source", "bundler")
       moved = {
         "README.md" => "Install it with Bundler 4.1.2 in Fledge 0.19.1:\n\n$ gem install bundler -v 4.1.2\n\nRuby 4.1.1\n",
-        "README.rdoc" => "  $ bundle _4.1.2_ install\n",
         "docs/tutorial.md" => "It ends with `BUNDLED WITH 4.1.2`, so `bundle` runs Bundler 4.1.2.\n",
       }
 

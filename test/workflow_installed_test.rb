@@ -30,7 +30,7 @@ class WorkflowInstalledTest < Minitest::Test
       refute_nil step, "#{job} installs no app"
       assert_equal "${{ needs.tag.outputs.tag }}", step.dig("env", "TAG"), job
       assert_equal "${{ github.token }}", step.dig("env", "GH_TOKEN"), job
-      assert_match(/install-fledge-app\.sh "\$TAG" "\$PLATFORM" "\$RUNNER_TEMP\/fledge"\z/, step["run"].strip, job)
+      assert_match(%r{install-fledge-app\.sh "\$TAG" "\$PLATFORM" "\$RUNNER_TEMP/fledge"\z}, step["run"].strip, job)
     end
   end
 
@@ -38,7 +38,7 @@ class WorkflowInstalledTest < Minitest::Test
     assert_equal "${{ matrix.platform }}", workflow.dig("jobs", "installed", "steps").find { |step| step["run"].to_s.include?("install-fledge-app.sh") }.dig("env", "PLATFORM")
     mobile = workflow.dig("jobs", "installed-mobile")
 
-    assert_equal "${{ matrix.platform }}", mobile.dig("steps").find { |step| step["run"].to_s.include?("install-fledge-app.sh") }.dig("env", "PLATFORM")
+    assert_equal "${{ matrix.platform }}", mobile["steps"].find { |step| step["run"].to_s.include?("install-fledge-app.sh") }.dig("env", "PLATFORM")
     assert_equal({ "ios" => "arm64-darwin", "android" => "x86_64-linux" }, mobile.dig("strategy", "matrix", "include").to_h { |leg| [leg.fetch("phone"), leg.fetch("platform")] })
   end
 
@@ -79,7 +79,7 @@ class WorkflowInstalledTest < Minitest::Test
     output, status, path = run_install_script
 
     assert_predicate status, :success?, output
-    assert_match(%r{fledge-x86_64-linux\n\z}, path)
+    assert_match(/fledge-x86_64-linux\n\z/, path)
   end
 
   def test_the_script_refuses_an_archive_that_is_not_the_one_the_release_lists

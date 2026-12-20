@@ -1,4 +1,6 @@
-# The mise CI runs, the oldest known to read this file. Since 2026.8.9,
+# The mise CI runs, the oldest known to read this file; it installs only
+# the entries of a tool, such as rust, whose os is the computer's when a
+# job names the tool, where 2026.10.11 installed every entry. Since 2026.8.9,
 # mise install and mise exec trust the config they load, as mise trust
 # would, because running them is already a decision to run the project
 # (mise's CHANGELOG, "implicitly trust config for execution commands",
@@ -7,7 +9,7 @@
 # that has never trusted this folder, with no prompt. An older mise
 # stops here and says to upgrade, where it would otherwise stop at
 # trust, or at a key it does not know.
-min_version = "2026.10.11"
+min_version = "2026.11.10"
 
 # fetch_remote_versions_timeout is how long mise waits to list a tool's
 # versions, 20 seconds unless set, and it ends an install of Ruby with
@@ -59,11 +61,9 @@ jq = "1.8.2"
 # rust). On Windows the toolchain's name carries Rust's GNU target for the
 # processor, the one rb-sys compiles for Outfit's Ruby, a MinGW build:
 # rustup, which mise starts with MSVC's host there, would otherwise
-# install MSVC's, and rb-sys refuses it. No CI job names rust to mise:
-# mise 2026.10.11, the release CI pins, installs every entry of a tool
-# named on its command line whatever its os. A job that needs Rust
-# installs every tool of its system, and x64 Windows's, which names its
-# tools, takes the release from here and installs it itself (ci.yml).
+# install MSVC's, and rb-sys refuses it. A job that names rust to mise
+# installs the entry for its own system alone, as mise does since the
+# release min_version names.
 rust = [
   { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] },
   { version = "1.100.1-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },

@@ -4,7 +4,7 @@
 # among the tools of this system. With no tool named, mise installs
 # every tool of this system, and orders the depends itself. Each
 # workflow lists only the tools its job uses, and only mise.toml lists
-# what each depends on: mise 2026.10.11 installs only the tools on its command line, and
+# what each depends on: mise installs only the tools on its command line, and
 # refuses one whose depends are not installed (src/install_context.rs).
 #
 # A tool whose name holds a dot gets no depends here: mise config get

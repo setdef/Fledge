@@ -126,7 +126,7 @@ jobs:
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -137,7 +137,7 @@ jobs:
         name: Take the environment of the tools mise installed
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       # Every file the release holds matches the SHA-256 its SHA256SUMS
@@ -218,7 +218,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -231,7 +231,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       # On Windows, RubyInstaller's head build, the Ruby README.md tells a
@@ -495,7 +495,7 @@ jobs:
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -506,7 +506,7 @@ jobs:
         name: Take the environment of the tools mise installed
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       - name: Select the pinned Xcode, and install XcodeGen, pinned by SHA-256
@@ -671,7 +671,7 @@ jobs:
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -682,7 +682,7 @@ jobs:
         name: Take the environment of the tools mise installed
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       - name: Build the gem from what the tag tracks
@@ -747,7 +747,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -760,7 +760,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       # On Windows, RubyInstaller's head build, the Ruby README.md tells a

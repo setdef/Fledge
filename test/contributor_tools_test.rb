@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "open3"
-require "tmpdir"
 require "yaml"
 
 # The tools mise installs for a contributor from mise.toml (mise run setup).
@@ -271,35 +269,30 @@ class ContributorToolsTest < Minitest::Test
   # macOS, which a Rust gem's extension is compiled for
   # (MobileExtensions::Rust). On Windows the toolchain's name carries
   # Rust's GNU target for the processor, as Outfit's MinGW Ruby needs.
-  # CI's x64 Windows leg, which names its tools to mise, reads the release
-  # from the entry for x64 Windows, and installs the same toolchain.
   def test_mise_installs_the_pinned_rust_with_every_phone_target_and_windows_gnu_hosts
     rust = sources.dig("rust", "version")
     entries = mise_toml[/^rust = \[\n(.*?)^\]\n/m, 1] or flunk "mise.toml installs no Rust"
     targets = Fledge::MobileExtensions::Rust::TRIPLES.values.join(",")
-    steps = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true).dig("jobs", "check", "steps")
-    toolchain = steps.find { |step| step["uses"].to_s.start_with?("dtolnay/rust-toolchain@") }.dig("with", "toolchain")
 
     assert_equal [
       %(  { version = "#{rust}", profile = "minimal", targets = "#{targets}", os = ["linux", "macos"] },\n),
       %(  { version = "#{rust}-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },\n),
       %(  { version = "#{rust}-aarch64-pc-windows-gnullvm", profile = "minimal", os = ["windows/arm64"] },\n),
     ], entries.lines
-    assert_equal rust, rust_pin_ci_reads(steps.find { |step| step["id"] == "rust" })
-    assert_equal "${{ steps.rust.outputs.version }}-x86_64-pc-windows-gnu", toolchain
   end
 
-  # mise 2026.10.11, the release CI pins, installs every entry of a tool
-  # named on its command line whatever its os, so no job names rust to
-  # mise: a job's mise list is empty, which installs every tool of its
-  # system, or names other tools.
-  def test_no_ci_job_names_rust_to_mise
+  # Every leg that needs Rust takes it from mise.toml, by naming rust to
+  # the mise whose pin is at least the one that installs only the entries
+  # of a tool that suit its system, which min_version holds; no action
+  # installs a toolchain beside it.
+  def test_every_leg_takes_its_rust_from_mise_toml
     ci = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true)
     legs = ci.dig("jobs", "check", "strategy", "matrix", "include")
+    named = legs.reject { |leg| leg.fetch("mise").empty? }
 
-    refute_empty legs
-    legs.each { |leg| refute_includes leg.fetch("mise").split, "rust", leg.fetch("leg") }
-    Dir[File.join(ROOT, ".github", "workflows", "*.yml")].each { |workflow| refute_match(/mise-install\.sh\b.*\brust\b|MISE_ENV: rust/, File.read(workflow), workflow) }
+    named.each { |leg| assert_includes leg.fetch("mise").split, "rust", leg.fetch("leg") if leg["system"] == "Windows" }
+    refute(ci.dig("jobs", "check", "steps").any? { |step| step["uses"].to_s.start_with?("dtolnay/rust-toolchain@") })
+    assert_includes legs.find { |leg| leg.fetch("leg") == "windows-x64" }.fetch("mise").split, "http:llvm"
   end
 
   # rustup and cargo ask Windows for the account's profile folder and
@@ -386,18 +379,5 @@ class ContributorToolsTest < Minitest::Test
     end
     refute_empty pins
     pins.each { |pin| assert_operator Gem::Version.new(pin), :>=, Gem::Version.new(minimum) }
-  end
-
-  # The version +step+ writes to GITHUB_OUTPUT, run as the leg runs it,
-  # in this checkout.
-  private def rust_pin_ci_reads(step)
-    Dir.mktmpdir do |dir|
-      outputs = File.join(dir, "outputs")
-      output, status = Open3.capture2e({ "GITHUB_OUTPUT" => outputs }, "bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.fetch("run"),
-        chdir: ROOT)
-
-      assert_predicate status, :success?, output
-      File.read(outputs)[/\Aversion=(.+)\n\z/, 1] or flunk "the step wrote #{File.read(outputs).inspect}"
-    end
   end
 end

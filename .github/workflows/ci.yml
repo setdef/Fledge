@@ -149,7 +149,7 @@ jobs:
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -160,7 +160,7 @@ jobs:
         name: Take the environment of the tools mise installed
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       # A version commit whose parent's run passed every job proves
@@ -229,10 +229,7 @@ jobs:
             system: Linux
             platform: aarch64-linux
             musl: aarch64-linux-musl
-            # Every tool mise.toml pins for this system, Rust among them,
-            # since naming rust to mise installs its entries for every
-            # system.
-            mise: ""
+            mise: ruby usage rust http:cmake http:ccache
             minutes: 150
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -243,10 +240,7 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            # Every tool mise.toml pins for this system, Rust among them,
-            # since naming rust to mise installs its entries for every
-            # system.
-            mise: ""
+            mise: ruby usage rust http:cmake http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -260,7 +254,7 @@ jobs:
             os: windows-latest
             system: Windows
             platform: x64-mingw-ucrt
-            mise: ruby http:msys2 usage http:cmake http:ninja http:ccache
+            mise: ruby http:msys2 usage rust http:llvm http:cmake http:ninja http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -277,7 +271,7 @@ jobs:
             os: windows-11-arm
             system: Windows
             platform: aarch64-mingw-ucrt
-            mise: ruby http:msys2 usage http:cmake http:ninja http:ccache
+            mise: ruby http:msys2 usage rust http:cmake http:ninja http:ccache
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https
@@ -328,7 +322,7 @@ jobs:
           TMP: ${{ runner.temp }}
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
           install: false
@@ -348,7 +342,7 @@ jobs:
           TMP: ${{ runner.temp }}
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           add_shims_to_path: ${{ runner.os != 'Windows' }}
           mise_dir: ${{ runner.os == 'Windows' && format('{0}\mise', runner.temp) || '' }}
           install: false
@@ -853,29 +847,10 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.ios-tests-marker }}
 
-      # The Rust release mise.toml pins for x64 Windows, read from there so
-      # that the pin watch moves Rust without changing a file under .github
-      # (runtime/upstreams.yml, rust). This leg names its tools to mise,
-      # which would install Rust's entries for every system were rust one
-      # of them, so Rust comes from here and not from mise.
-      - name: Read the Rust that mise.toml pins (x64-mingw-ucrt)
-        id: rust
-        if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths')
-        run: |
-          version=$(sed -n 's/^  { version = "\([^"]*\)-x86_64-pc-windows-gnu".*/\1/p' mise.toml)
-          [ -n "$version" ] || { echo "::error::mise.toml pins no Rust for x64 Windows"; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
       # The apps whose files changed, each built with fledge build as a
       # developer builds them, from this platform's runtime, in one
       # process per CPU, each into a folder of its own
       # (tasks/parallel_runs.rb).
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
-        name: Install Rust's x86_64-pc-windows-gnu toolchain for rust_lengths (x64-mingw-ucrt)
-        if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths')
-        with:
-          toolchain: ${{ steps.rust.outputs.version }}-x86_64-pc-windows-gnu
-
       - name: Build the apps whose files changed (${{ matrix.platform }})
         if: steps.plan.outputs.apps != ''
         env:
@@ -1514,7 +1489,7 @@ jobs:
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -1525,7 +1500,7 @@ jobs:
         name: Take the environment of the tools mise installed
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       - name: Delete the Actions cache entries no step restores any more

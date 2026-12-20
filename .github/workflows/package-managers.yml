@@ -72,7 +72,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
           env: false
 
@@ -85,7 +85,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           cache: false
-          version: 2026.10.11
+          version: 2026.11.10
           install: false
 
       # On Windows, RubyInstaller's head build, the Ruby README.md tells a

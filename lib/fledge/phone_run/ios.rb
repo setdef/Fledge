@@ -42,11 +42,13 @@ module Fledge
       SLEEPER = -> (seconds) { sleep(seconds) }
 
       # What simctl prints when SpringBoard denied its request to launch
-      # an app (FBSOpenApplicationServiceErrorDomain's code 1), or
-      # answered that the process did launch but has since exited or
-      # crashed (code 3). For an app that ends at once, either can come
-      # when its process ended before SpringBoard replied, and the log
-      # then shows the process.
+      # an app (FBSOpenApplicationServiceErrorDomain's code 1), or when
+      # SpringBoard launched it but its process had ended by the time the
+      # Simulator's CoreSimulatorBridge, which asks SpringBoard on
+      # simctl's behalf, handled the answer (code 3, "The process did
+      # launch, but has since exited or crashed"). An app whose program
+      # ends at once can end before either answer on a busy Mac, and the
+      # log then shows the process.
       DENIED = /domain=FBSOpenApplicationServiceErrorDomain, code=[13]\b/
 
       # The seconds a launch SpringBoard denied waits for the app's

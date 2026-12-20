@@ -7,7 +7,7 @@ require_relative "parallel_runs"
 # as commands that tasks/parallel_runs.rb runs in lanes at once: the
 # unit tests in one, those whose pass no longer holds where the check
 # keeps their passes (tasks/unit_check.rb); and every lint, the type
-# checks, and the package check, one after another, in the second. A
+# checks, one after another, in the second. A
 # step is a command of its own, and not a rake task run in this process,
 # so that its output is whole and apart from the other lanes', and so
 # that stopping the check can end it.
@@ -51,7 +51,7 @@ class CheckSteps
 
   # Every other step, in the order they run.
   def lints
-    @lints ||= [*rubocop, *shellcheck, *clang_format, *usage, reuse, alibi, *typed, *documented, package]
+    @lints ||= [*rubocop, *shellcheck, *clang_format, *usage, reuse, alibi, *typed, *documented]
   end
 
   # What stops the check from running a step it would run, as sentences
@@ -115,6 +115,4 @@ class CheckSteps
   private def documented
     @check.documented? ? [job("rake rdoc:coverage", *rake("rdoc:coverage"))] : []
   end
-
-  private def package = job("rake package:check", *rake("package:check"))
 end

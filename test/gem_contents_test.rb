@@ -4,9 +4,9 @@ require_relative "test_helper"
 require "open3"
 
 # What the built .gem holds, which is only what the gemspec's file list
-# packs. A git checkout has every file, so installing from a tag cannot
-# show a file the list forgot; a gem from RubyGems.org can. rake package:check
-# installs the gem and runs it; this names what the code reads beside itself.
+# packs, and so what the app of Fledge is built from (tasks/fledge_app.rb).
+# A git checkout has every file, so it cannot show a file the list forgot;
+# this names what the code reads beside itself.
 class GemContentsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   PACKED = Gem::Specification.load(File.join(ROOT, "fledge.gemspec")).files.freeze

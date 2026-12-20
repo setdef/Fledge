@@ -84,7 +84,7 @@ class CheckStepsTest < Minitest::Test
   end
 
   def test_a_change_to_nothing_runs_only_the_checks_that_read_the_whole_repository
-    assert_equal ["reuse lint", "rake lint:alibi", "rake package:check"], steps.lints.map(&:name)
+    assert_equal ["reuse lint", "rake lint:alibi"], steps.lints.map(&:name)
   end
 
   def test_rubocop_reads_only_the_ruby_files_a_change_touches
@@ -113,7 +113,6 @@ class CheckStepsTest < Minitest::Test
     assert_equal %w[bundle exec steep check], jobs.fetch("steep check")
     assert_equal %w[bundle exec rake lint:rbs], jobs.fetch("rake lint:rbs")
     assert_equal %w[bundle exec rake rdoc:coverage], jobs.fetch("rake rdoc:coverage")
-    assert_equal "rake package:check", steps(typed: true).lints.last.name
   end
 
   def test_a_changed_shell_script_and_workflow_are_checked_with_the_shellcheck_that_which_finds

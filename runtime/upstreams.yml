@@ -80,11 +80,14 @@
 #   package, a pattern for the name of the package for it in the same
 #   SBOMs, whose version is the Bundler's; and pages, those that tell a
 #   developer to install it, which give its version on each line that
-#   names Bundler. The pin is a version, which the watch compares as it
-#   does the files', the revision, the archive's url and sha256, and
-#   bundler. The move writes the Bundler's version into the pin and into
-#   those pages, and fails when the SBOMs name more than one revision of
-#   Ruby, or lack Bundler, or list more than one version of it.
+#   names Bundler; lockfile, the Gemfile.lock that locks it, which the
+#   move writes its version and gem file's SHA-256 into; and gem, the URL
+#   of a release's gem file, with {version}. The pin is a version, which
+#   the watch compares as it does the files', the revision, the archive's
+#   url and sha256, and bundler. The move writes the Bundler's version
+#   into the pin, those pages, and the lockfile, and fails when the SBOMs
+#   name more than one revision of Ruby, or lack Bundler, or list more
+#   than one version of it.
 # build_tools: for an upstream whose release was made by a builder's
 #   workflow at a commit, the pin that keeps that commit's archive beside
 #   the files (PinWatch::BuildToolsRevision): pin, its key in
@@ -219,6 +222,8 @@ watched:
       bundler:
         package: '\Abundler \(default gem\)\z'
         pages: [README.md, docs/tutorial.md]
+        lockfile: Gemfile.lock
+        gem: https://rubygems.org/gems/bundler-{version}.gem
     build_tools:
       pin: outfit-build-tools
       workflow: https://raw.githubusercontent.com/outfit-rb/builds/v{version}/.github/workflows/ci.yml

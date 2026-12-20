@@ -58,12 +58,14 @@ class PinWatch
     # runtime/sources.yml). A line of a page gives it when the line
     # names Bundler (Bundler, bundle _4.1.1_, BUNDLED WITH), and then
     # every version on it must be the recorded one, so a page that words
-    # the step another way is still held to it.
+    # the step another way is still held to it. Fledge's own lockfile locks
+    # it too, with the SHA-256 of the gem file at +gem+, the URL of a
+    # release of Bundler, with {version}.
     #
     #   bundled = PinWatch::SourceRevision::Bundled.from(entry["source"]["bundler"])
     #   bundled.version(File.read("ruby-4.1.0.macos.spdx.json")) # => "4.1.1"
     #   bundled.versions_in("$ gem install bundler -v 4.1.1\n") # => ["4.1.1"]
-    class Bundled < Data.define(:package, :pages)
+    class Bundled < Data.define(:package, :pages, :lockfile, :gem)
       # A version: three numbers or more, the last of which may have a
       # suffix, such as 4.1.0.beta2.
       VERSION = /\d+(?:\.[0-9A-Za-z]+){2,}/
@@ -73,7 +75,12 @@ class PinWatch
 
       # The rule +rule+, the bundler of a source in runtime/upstreams.yml.
       def self.from(rule)
-        new(package: Regexp.new(rule.fetch("package")), pages: rule.fetch("pages"))
+        new(package: Regexp.new(rule.fetch("package")), pages: rule.fetch("pages"), lockfile: rule.fetch("lockfile"), gem: rule.fetch("gem"))
+      end
+
+      # The URL of the gem file of the release +version+ of Bundler.
+      def gem_url(version)
+        gem.gsub("{version}", version)
       end
 
       # The version of Bundler that the SBOM +body+, the one at +url+,
@@ -96,6 +103,17 @@ class PinWatch
       # name Bundler.
       def moved(page, from, to)
         page.lines.map { |line| NAMING.match?(line) ? line.gsub(VERSION) { |found| (found == from) ? to : found } : line }.join
+      end
+
+      # +lockfile+, the text of a Gemfile.lock, with the Bundler +from+
+      # that it locks written as +to+, whose gem file has the SHA-256
+      # +sha256+: under BUNDLED WITH, and in the CHECKSUMS entry for
+      # bundler. A lockfile that locks another Bundler is left as it is.
+      def locked(lockfile, from, to, sha256)
+        version = Regexp.escape(from)
+        lockfile
+          .sub(/^(BUNDLED WITH\r?\n\s+)#{version}(?=\r?$)/) { "#{Regexp.last_match(1)}#{to}" }
+          .sub(/^(  bundler \()#{version}(\) sha256=)\h{64}/) { "#{Regexp.last_match(1)}#{to}#{Regexp.last_match(2)}#{sha256}" }
       end
     end
   end

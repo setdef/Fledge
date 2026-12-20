@@ -121,9 +121,10 @@ class PinMove
   # Moves the pin of the source of the Ruby that the files of +upstream+'s
   # release hold (PinWatch::SourceRevision), if it has one, to the
   # revision their SBOMs name, as GitHub archives it, and to that archive's
-  # SHA-256; and moves the Bundler the pin records, and the pages that give
-  # it, to the one their SBOMs list. A release whose SBOMs name two
-  # revisions, or lack Bundler, or list two versions of it moves nothing.
+  # SHA-256; and moves the Bundler the pin records, the pages that give it,
+  # and the one Fledge's Gemfile.lock locks, to the one their SBOMs list.
+  # A release whose SBOMs name two revisions, or lack Bundler, or list two
+  # versions of it moves nothing.
   private def source(upstream, changed)
     rule = upstream.source or return
     text = read("runtime/sources.yml")
@@ -143,7 +144,18 @@ class PinMove
       lines[index] = lines[index].sub(/\A(\s*(#{values.keys.join('|')}): )\S+/) { "#{Regexp.last_match(1)}#{values.fetch(Regexp.last_match(2))}" }
     end
     write("runtime/sources.yml", lines.join, changed)
-    rule.bundler.pages.each { |path| write(path, rule.bundler.moved(read(path), sources.dig(rule.pin, "bundler"), values.fetch("bundler")), changed) }
+    from = sources.dig(rule.pin, "bundler")
+    rule.bundler.pages.each { |path| write(path, rule.bundler.moved(read(path), from, values.fetch("bundler")), changed) }
+    lock_bundler(rule.bundler, from, values.fetch("bundler"), changed)
+  end
+
+  # Moves the Bundler that +bundled+'s lockfile locks, if it locks the
+  # one the pin recorded, +from+, to +to+, with the SHA-256 of its gem
+  # file. A move that leaves the Bundler as it is asks for no file.
+  private def lock_bundler(bundled, from, to, changed)
+    return if from == to
+
+    write(bundled.lockfile, bundled.locked(read(bundled.lockfile), from, to, @fetch.sha256(bundled.gem_url(to))), changed)
   end
 
   # Moves the pin of the code that built the release +to+ of +upstream+

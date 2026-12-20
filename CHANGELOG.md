@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `fledge ios run` reads a program's output and exit status when simctl says the app "did launch, but has since exited or crashed". On a busy Mac, simctl says so for an app whose program ran to its end before simctl read the Simulator's answer, and the run failed with that message.
+
 ## [0.31.0] - 2026-12-19
 
 ### Removed

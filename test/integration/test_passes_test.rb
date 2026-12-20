@@ -39,7 +39,10 @@ class TestPassesTest < Minitest::Test
     end
   end
 
-  def passes(environment: "here") = TestPasses.new(root: @root, store: TestPasses::INTEGRATION, environment:, ignored: -> (path) { path == "README.md" })
+  # The passes of the integration tier, or, with @whole set, of one that
+  # holds a test whose reads no record shows to every file, as the unit
+  # tier does.
+  def passes(environment: "here") = TestPasses.new(root: @root, store: TestPasses::INTEGRATION, environment:, ignored: -> (path) { path == "README.md" }, whole: @whole)
 
   # Writes a run's use of code: +extra+ lines for t_test.rb's process,
   # and t_test.rb's result.
@@ -153,6 +156,32 @@ class TestPassesTest < Minitest::Test
     File.delete(File.join(@root, "lib/b.rb"))
 
     assert_equal TESTS, running
+  end
+
+  # A test that lists a folder can read what it finds in ways no record
+  # shows, as RubyVM::InstructionSequence.compile_file does.
+  def test_a_file_that_lists_folders_of_code_runs_after_an_edit_inside_any_method_where_its_tier_holds_it_to_every_file
+    @whole = true
+    recorded(extra: ["lists"])
+    write("lib/a.rb" => A.sub("def y = 2", "def y = 3"))
+
+    assert_equal TESTS.first(1), running
+  end
+
+  # git ls-files --eol, run in the repository, reads every file's bytes.
+  def test_a_file_that_started_a_process_about_the_repository_runs_after_any_edit_where_its_tier_holds_it_to_every_file
+    @whole = true
+    recorded(extra: ["starts"])
+    write("lib/a.rb" => A.sub("class A", "# The letter A.\nclass A"))
+
+    assert_equal TESTS.first(1), running
+  end
+
+  def test_the_integration_tier_holds_a_file_that_started_a_process_to_its_record
+    recorded(extra: ["starts"])
+    write("lib/a.rb" => A.sub("class A", "# The letter A.\nclass A"))
+
+    assert_empty running
   end
 
   def test_a_file_that_read_code_as_text_runs_when_its_text_changes

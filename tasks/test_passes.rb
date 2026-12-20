@@ -30,6 +30,9 @@ require_relative "source_digest"
 # keeps every file in its rest, since a file added there changes what
 # it finds. Any other file is
 # data, which any test may read in any way, and is in every test's rest.
+# A tier can hold to every file, code included, a test that listed a
+# folder of code or started a process about the repository, which may
+# have read any file in a way no record shows.
 class TestPasses
   # Where the records of the integration tests' passes are, relative to
   # the repository.
@@ -50,11 +53,14 @@ class TestPasses
   # The records in +store+ (such as INTEGRATION) of the repository at
   # +root+, for a run with the digest +environment+ (.environment), where
   # +ignored+ answers whether no test of the tier reads a path
-  # (FastCheck.unread?).
-  def initialize(root:, store:, environment:, ignored:)
+  # (FastCheck.unread?), and +whole+ whether a test that listed a folder
+  # of code or started a process about the repository keeps every file in
+  # its rest.
+  def initialize(root:, store:, environment:, ignored: -> (_) { false }, whole: false)
     @root = root
     @environment = environment
     @ignored = ignored
+    @whole = whole
     @store = File.join(root, store)
   end
 
@@ -210,6 +216,7 @@ class TestPasses
     {
       "environment" => @environment,
       "lists" => used.lists?(test),
+      "starts" => used.starts?(test),
       "code" => code(used.code(test)),
       "text" => text,
       "tests" => used.tests(test),
@@ -247,12 +254,15 @@ class TestPasses
 
   # The digest of every file but the code and text +record+ lists, and,
   # unless the record's test lists folders of code, the code any record
-  # lists. Most records leave out the same files, so each set of files
-  # left out is digested once.
+  # lists; or of every file, when the record's test may have read what no
+  # record shows (#unseen?). Most records leave out the same files, so
+  # each set of files left out is digested once.
   private def rest(record)
-    left_out = [record["lists"] ? record["code"].keys : code_of_every_record, record["text"].keys]
+    left_out = unseen?(record) ? [] : [record["lists"] ? record["code"].keys : code_of_every_record, record["text"].keys]
     (@rests ||= {})[left_out] ||= Digest::SHA256.hexdigest(JSON.generate(current.except(*left_out.flatten).sort))
   end
+
+  private def unseen?(record) = @whole && (record["lists"] || record["starts"])
 
   private def code_of_every_record = @code_of_every_record ||= records.values.flat_map { |entry| entry["code"].keys }.uniq
 

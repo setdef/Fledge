@@ -347,7 +347,7 @@ watched:
     tag: '\Av(?<version>\d{4}\.\d+\.\d+)\z'
     names: [mise]
     ships: false
-    named: [mise.toml, .github/scripts/mise-install.sh, tasks/setup.rb, test/contributor_tools_test.rb]
+    named: [mise.toml, .github/scripts/mise-install.sh, test/contributor_tools_test.rb]
   llvm-mingw:
     pins: [llvm-mingw]
     github: mstorsjo/llvm-mingw

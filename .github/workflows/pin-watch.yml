@@ -95,7 +95,7 @@ jobs:
       - name: Set the checkout up
         env:
           BUNDLE_FROZEN: "true"
-        run: ruby tasks/setup.rb
+        run: mise run setup
 
       # The token raises GitHub's limit for reading public releases from
       # 60 requests an hour, which runners share, to the token's own.

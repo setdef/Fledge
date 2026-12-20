@@ -12,7 +12,7 @@ AllCops:
   Exclude:
     # Build staging directory
     - "tmp/**/*"
-    # The gems tasks/setup.rb installs here on CI
+    # The gems a bundle installed into the checkout
     - "vendor/bundle/**/*"
     # What fledge build writes
     - "dist/**/*"

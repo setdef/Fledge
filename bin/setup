@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# The two lines CONTRIBUTING.md gives, for a habit's sake: tasks/setup.rb
-# holds every step, on every system.
+# Sets the checkout up on every system: mise.toml's setup task installs
+# the gems Gemfile.lock locks, once mise has installed the tools it pins.
 mise trust -q mise.toml
-exec mise x -- ruby tasks/setup.rb
+exec mise run setup

@@ -11,7 +11,7 @@ alibi ".rubocop.yml" {
     Exclude:
       # Build staging directory
       - "tmp/**/*"
-      # The gems tasks/setup.rb installs here on CI
+      # The gems a bundle installed into the checkout
       - "vendor/bundle/**/*"
       # What fledge build writes
       - "dist/**/*"
@@ -21,7 +21,7 @@ alibi ".rubocop.yml" {
     """#
   reason """
     `tmp/`, `vendor/bundle/`, and `dist/` are files `.gitignore` lists: what
-    a build writes, and the gems CI installs. No check judges them
+    a build writes, and the gems a bundle installed into the checkout. No check judges them
     (tasks/lint_files.rb passes RuboCop only the files git tracks), but
     RuboCop run on its own lists them unless it excludes them, and this
     RuboCop has no setting that reads `.gitignore`.

@@ -3,7 +3,7 @@
 # would, because running them is already a decision to run the project
 # (mise's CHANGELOG, "implicitly trust config for execution commands",
 # jdx/mise#12107; https://mise.jdx.dev/security.html, "Implicit
-# trust"), so tasks/setup.rb and mise x -- ruby bin/check run on a computer
+# trust"), so mise run setup and mise x -- ruby bin/check run on a computer
 # that has never trusted this folder, with no prompt. An older mise
 # stops here and says to upgrade, where it would otherwise stop at
 # trust, or at a key it does not know.
@@ -18,6 +18,13 @@ min_version = "2026.10.11"
 # job's timeout-minutes bounds the whole.
 [settings]
 fetch_remote_versions_timeout = "5m"
+
+# Setup installs the gems Gemfile.lock locks. mise run installs the tools
+# this file pins before it runs a task, so bin/setup is mise run setup.
+[tasks.setup]
+description = "Install the gems Gemfile.lock locks, after mise installs the tools"
+run = "bundle install --quiet"
+quiet = true
 
 [tools]
 python = "3.12"

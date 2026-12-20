@@ -5,7 +5,7 @@ require "open3"
 require "tmpdir"
 require "yaml"
 
-# The tools mise installs for a contributor from mise.toml (tasks/setup.rb).
+# The tools mise installs for a contributor from mise.toml (mise run setup).
 # Each is pinned by SHA-256.
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
@@ -231,11 +231,11 @@ class ContributorToolsTest < Minitest::Test
     downloads.each { |line| assert_match(/checksum = "sha256:\h{64}"/, line) }
   end
 
-  # tasks/setup.rb runs mise install, naming no tool, so that with
-  # MISE_ENV=android on x86-64 Linux it installs every tool this file
-  # pins (ten, when the issue 14 run installed them from nothing on
-  # 2026-11-23): each is for linux/x64 alone and has its download for
-  # it, so no tool is skipped there, and none is installed elsewhere.
+  # mise run setup installs the tools mise.toml pins, naming no tool, so
+  # that with MISE_ENV=android on x86-64 Linux it installs every tool this
+  # file pins (ten, when the issue 14 run installed them from nothing on
+  # 2026-11-23): each is for linux/x64 alone and has its download for it,
+  # so no tool is skipped there, and none is installed elsewhere.
   def test_every_tool_mise_android_toml_pins_installs_on_x86_64_linux_and_only_there
     sections = android_toml.split(/^(?=\[tools\.")/).drop(1)
 

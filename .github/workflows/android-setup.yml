@@ -1,5 +1,5 @@
 # The Android setup, from nothing, on a Linux runner: what a person types
-# to set up Android on Linux, MISE_ENV=android with tasks/setup.rb, which installs every tool mise.android.toml pins (a JDK,
+# to set up Android on Linux, MISE_ENV=android with mise run setup, which installs every tool mise.android.toml pins (a JDK,
 # the NDK, platform-tools, a platform, two build-tools, the
 # emulator, two system images: about 5 GB, from Adoptium and Google),
 # then bin/android-sdk, which lays the SDK out of them. No other
@@ -25,7 +25,6 @@ on:
       - ".github/scripts/check-android-sdk.sh"
       - "bin/android-sdk"
       - "mise.android.toml"
-      - "tasks/setup.rb"
   schedule:
     # Mondays, at a minute when few other schedules start.
     - cron: "41 5 * * 1"
@@ -54,8 +53,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only mise and the Ruby setup.rb runs on; no cache of mise's
-      # downloads, so the setup starts from nothing as a person's does.
+      # Only mise, which installs the Ruby that setup runs on; no cache of
+      # mise's downloads, so the setup starts from nothing as a person's does.
       - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
         with:
           version: 2026.10.11
@@ -79,7 +78,7 @@ jobs:
       - name: Run the setup
         env:
           MISE_ENV: android
-        run: mise x -- ruby tasks/setup.rb
+        run: mise run setup
 
       - name: Lay out the SDK
         env:

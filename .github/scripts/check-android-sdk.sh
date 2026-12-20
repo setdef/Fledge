@@ -2,7 +2,7 @@
 
 # Checks that the Android SDK bin/android-sdk laid out holds what the
 # runtime's build and an emulator need, and that the tools mise.android.toml
-# pins run. Run under MISE_ENV=android, after tasks/setup.rb and
+# pins run. Run under MISE_ENV=android, after mise run setup and
 # bin/android-sdk:
 #
 #   MISE_ENV=android mise x -- .github/scripts/check-android-sdk.sh

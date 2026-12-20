@@ -10,7 +10,7 @@ class TokenJobTest < Minitest::Test
   include TokenJob
 
   def test_the_check_finds_code_from_the_checkout
-    ["ruby tasks/setup.rb", "bundle exec rake", "mise x -- git push", ".github/scripts/pin-push.sh", "bash x.sh", ". ./env"].each do |script|
+    ["mise run setup", "bundle exec rake", "mise x -- git push", ".github/scripts/pin-push.sh", "bash x.sh", ". ./env"].each do |script|
       assert_match FROM_THE_CHECKOUT, script
     end
   end

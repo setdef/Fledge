@@ -144,7 +144,6 @@ aarch64-linux:
   test/runtime_proof_test.rb: 0.0
   test/runtime_task_test.rb: 0.0
   test/runtimes_test.rb: 0.0
-  test/setup_test.rb: 0.2
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
@@ -319,7 +318,6 @@ aarch64-mingw-ucrt:
   test/runtime_proof_test.rb: 0.1
   test/runtime_task_test.rb: 0.0
   test/runtimes_test.rb: 0.6
-  test/setup_test.rb: 0.2
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
@@ -494,7 +492,6 @@ arm64-darwin:
   test/runtime_proof_test.rb: 0.0
   test/runtime_task_test.rb: 0.0
   test/runtimes_test.rb: 0.0
-  test/setup_test.rb: 0.2
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
@@ -669,7 +666,6 @@ x64-mingw-ucrt:
   test/runtime_proof_test.rb: 0.0
   test/runtime_task_test.rb: 0.0
   test/runtimes_test.rb: 0.5
-  test/setup_test.rb: 0.2
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
@@ -844,7 +840,6 @@ x86_64-linux:
   test/runtime_proof_test.rb: 0.0
   test/runtime_task_test.rb: 0.0
   test/runtimes_test.rb: 0.0
-  test/setup_test.rb: 0.2
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0

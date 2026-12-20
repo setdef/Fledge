@@ -12,11 +12,12 @@
 # mise.toml pins, installing first whatever tool is missing
 # (https://mise.jdx.dev/cli/exec.html), so the command finds that Ruby
 # with no shell mise has activated, and before anything is installed.
-# The script sets the checkout up (tasks/setup.rb, the same file on every
-# system), then runs rake check (tasks/check.rake) with the Ruby and
-# tools mise.toml pins, of the commits since BASE, which defaults to the
-# upstream, or else origin/trunk; a checkout with neither (one cloned
-# without its remote, say) needs it passed.
+# The script sets the checkout up (mise run setup, which installs the
+# tools mise.toml pins and then the gems), then runs rake check
+# (tasks/check.rake) with the Ruby and tools mise.toml pins, of the
+# commits since BASE, which defaults to the upstream, or else
+# origin/trunk; a checkout with neither (one cloned without its remote,
+# say) needs it passed.
 #
 #   mise x -- ruby bin/check --runtime[=PLATFORM] [BASE]
 #
@@ -36,7 +37,6 @@ unless proof.empty?
   tasks << "runtime:prove[#{platform},#{arguments.first}]"
 end
 
-require_relative "../tasks/setup"
-Setup.new.run.zero? or abort "❌ bin/check: tasks/setup.rb failed"
+system("mise", "run", "setup") or abort "❌ bin/check: mise run setup failed"
 
 exec "mise", "x", "--", "bundle", "exec", "rake", *tasks

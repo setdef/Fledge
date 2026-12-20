@@ -6,7 +6,7 @@
 
 | File | Role |
 | - | - |
-| `setup.rb` (`bin/setup`) | installs the tools `mise.toml` pins and the bundle, quietly, under a lock so two setups don't race, and builds the docs; on CI, puts the gems in the workspace |
+| the `setup` task of `mise.toml` (`bin/setup`, which `bin/check` runs first) | installs the gems `Gemfile.lock` locks with `bundle install`, after `mise run` has installed the tools `mise.toml` pins ([Setting up](#setting-up)) |
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), and which files they changed |
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
 | `check_steps.rb` | the steps of that check, each a command: the unit tests in one lane, or those whose pass no longer holds; and in a second, one after another, the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, Alibi, and the package check |
@@ -23,6 +23,15 @@
 | `misses.rb` (`rake misses`) | holds each file of `lib/` to `test/misses.yml`, the record of what the unit tests miss: chooses the files a change can have made worse, verifies them with pym, several at a time before a push, fails for each that got worse, and writes the record |
 | `adr_digest.rb` (`rake adr:digest`) | prints each ADR's title, problem, drivers, and chosen option |
 | `windows_dlls.rb` | writes `lib/fledge/linkage/windows.yml`, the DLLs every Windows has, from a pinned list |
+
+### Setting up
+
+`mise run setup` installs the tools `mise.toml` pins that are missing, as `mise run` does before any task, and then runs `bundle install`. It does nothing else:
+
+- **No lock around the installs.** Two setups at once had no recorded failure that the lock prevented.
+- **No documentation.** Nothing in setup or the check reads it, and `rake rdoc` builds it.
+- **No gems in the workspace.** A workflow that wants them elsewhere sets `BUNDLE_PATH` itself (`ci.yml`, `fast.yml`). Runs that shared one Ruby on one computer raced to install the Bundler a lockfile locks into that Ruby; every lockfile now locks the Bundler the Ruby ships, so none installs one, and a `BUNDLE_PATH` setting prevents any other such race.
+- **No `.gem` file of a locked Bundler.** A build of a fixture ships no Bundler, so it needs none ([Traps](#traps)).
 
 ### How the check takes about as long as its longest lane
 

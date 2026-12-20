@@ -48,6 +48,27 @@ class ParallelRunsTest < Minitest::Test
     assert_empty ParallelRuns.test_names("#{text}class OtherTest < Minitest::Test\n  def test_c = nil\nend\n")
   end
 
+  def test_each_group_of_files_is_a_job_named_by_its_place_among_them
+    files = %w[test/parallel_runs_test.rb test/check_steps_test.rb test/test_durations_test.rb]
+    jobs = ParallelRuns.test_jobs(files, { files[0] => 2.0, files[1] => 1.0, files[2] => 1.0 }, 2, %w[--verbose], root: File.expand_path("..", __dir__))
+
+    assert_equal ["tests 1 of 2", "tests 2 of 2"], jobs.map(&:name)
+    assert_equal ParallelRuns.test_command([files[0]], %w[--verbose]), jobs.first.command
+    assert_includes jobs.last.command[4], "test/check_steps_test.rb"
+    assert_includes jobs.last.command[4], "test/test_durations_test.rb"
+  end
+
+  def test_a_platform_s_seconds_are_its_own_in_the_durations_file_and_none_when_it_has_none
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "durations.yml")
+      File.write(path, YAML.dump("x64-mingw-ucrt" => { "test/a_test.rb" => 1.5 }))
+
+      assert_equal({ "test/a_test.rb" => 1.5 }, ParallelRuns.durations("x64-mingw-ucrt", path))
+      assert_empty ParallelRuns.durations("arm64-darwin", path)
+      assert_empty ParallelRuns.durations("x64-mingw-ucrt", File.join(dir, "missing.yml"))
+    end
+  end
+
   def test_a_group_runs_in_one_ruby_as_minitests_task_runs_it
     command = ParallelRuns.test_command(%w[test/a_test.rb], %w[--verbose])
 

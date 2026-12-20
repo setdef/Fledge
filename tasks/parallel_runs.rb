@@ -116,6 +116,23 @@ class ParallelRuns
     [RbConfig.ruby, "-w", "-I#{%w[lib test .].join(File::PATH_SEPARATOR)}", "-e", requires, "--", *options, *excluded]
   end
 
+  # Each test file's seconds on +platform+ (DURATIONS), none for a
+  # platform it doesn't list.
+  def self.durations(platform, path = DURATIONS)
+    File.exist?(path) ? YAML.safe_load_file(path).fetch(platform, {}) : {}
+  end
+
+  # The jobs that run +files+ in +count+ processes, split by their
+  # +seconds+ (.balance and .units), passing +options+ to Minitest. The
+  # files are relative to +root+, and a job runs in the folder it is
+  # started in, which holds them as +root+ does.
+  def self.test_jobs(files, seconds, count, options = [], root: Dir.pwd)
+    tests = files.to_h { |file| [file, test_names(File.read(File.join(root, file)))] }
+    units = units(files, seconds, count, tests)
+    groups = balance(units.keys, units, count)
+    groups.each_with_index.map { |group, index| Job.new(name: "tests #{index + 1} of #{groups.size}", command: test_command(group, options, tests)) }
+  end
+
   # How many processes #run starts at once. #run_lanes starts one for
   # each lane, however many that is.
   attr_reader :processes
@@ -240,13 +257,9 @@ if $PROGRAM_NAME == __FILE__
   when "tests"
     platform = rest.shift
     rest.shift if rest.first == "--"
-    durations = File.exist?(ParallelRuns::DURATIONS) ? YAML.safe_load_file(ParallelRuns::DURATIONS).fetch(platform, {}) : {}
     files = TestTiers.files(:all, Dir.pwd)
     alone = ParallelRuns::ALONE & files
-    tests = (files - alone).to_h { |file| [file, ParallelRuns.test_names(File.read(file))] }
-    units = ParallelRuns.units(files - alone, durations, runs.processes, tests)
-    groups = ParallelRuns.balance(units.keys, units, runs.processes)
-    jobs = groups.each_with_index.map { |group, index| ParallelRuns::Job.new(name: "tests #{index + 1} of #{groups.size}", command: ParallelRuns.test_command(group, rest, tests)) }
+    jobs = ParallelRuns.test_jobs(files - alone, ParallelRuns.durations(platform), runs.processes, rest)
     passed = Dir.mktmpdir("built-apps") do |builds|
       ENV[ParallelRuns::BUILDS] = builds
       results = runs.run(jobs)

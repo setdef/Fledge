@@ -530,4 +530,4 @@ unwatched:
 # in this file, which the watch writes whole.
 reverted:
   agp: {version: "9.5.3", run: "https://github.com/setdef/Fledge/actions/runs/48241335581", revert: "153b205eb2d13124c342b79b5c28b64aa3165ac3"}
-  outfit: {version: "0.3.7", run: "https://github.com/setdef/Fledge/actions/runs/50499282777", revert: "5b8df6bc81aa86e9083a93f72f57c9f73410697a"}
+  outfit: {version: "0.3.8", run: "https://github.com/setdef/Fledge/actions/runs/50665635969", revert: "e617a8aa2f8e2a096161fbfcbcde5d4bbe34bb77"}

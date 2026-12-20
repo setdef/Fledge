@@ -217,7 +217,7 @@ cmd "build" effect="write" help="Build the app for this computer" {
             dist/Greet-x86_64-linux, or its .app bundle. fledge keeps APP's runtime, gems,
             Gemfile, and lockfile, and takes the rest of the project from PATH. It reads
             no lockfile, compiles no gem, and downloads no runtime, so an app that carries
-            Fledge as a gem can build a new app from itself on a computer with no Ruby.
+            Fledge's gems can build a new app from itself on a computer with no Ruby.
 
             The project at PATH may hold no Gemfile, gemspec, or file that APP takes, and its
             fledge.kdl may not name programs or change the runtime or gems. On Windows, APP

@@ -1430,6 +1430,8 @@ jobs:
             tmp/mobile-parity/ios/*.ndjson
             tmp/mobile-parity/ios/*.log
             tmp/mobile-parity/ios/*.ips
+            tmp/ruby-spec-ios-work/ios/*.ndjson
+            tmp/ruby-spec-ios-work/ios/*.ips
             tmp/mobile-parity/android/logcat-*.txt
             tmp/mobile-parity/android/gradle-*.log
           if-no-files-found: ignore

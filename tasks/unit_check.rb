@@ -17,9 +17,9 @@ class UnitCheck
   FORKS = File.expand_path("file_forks.rb", __dir__)
 
   # Whether the check can keep the passes of the unit tests of the
-  # repository at +root+: this Ruby forks, which Windows' can't, and
-  # +root+'s path has no space, at which Ruby splits RUBYOPT.
-  def self.possible?(root) = Process.respond_to?(:fork) && !root.match?(/\s/)
+  # repository at +root+: this Ruby forks (+forks+), which Windows' can't,
+  # and +root+'s path has no space, at which Ruby splits RUBYOPT.
+  def self.possible?(root, forks: Process.respond_to?(:fork)) = forks && !root.match?(/\s/)
 
   # The record of the passes of the unit tests of the repository at
   # +root+. A unit test reads any file, those no integration test reads

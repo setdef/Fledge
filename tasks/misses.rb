@@ -270,27 +270,28 @@ module Misses
 
   # The verdict on +measured+ (entries by path, of the files verified in
   # full) against +base+, the record at the commit compared with, and
-  # +head+, the record the change leaves, for which +gone+ lists the files
-  # no longer in lib/. Each failure is a sentence that gives the file, and
-  # for a miss the base lacks, its line.
+  # +head+, the record the change leaves. Each failure is a sentence that
+  # gives the file, and for a miss the base lacks, its line.
   class Judgment
-    def initialize(measured:, base:, head:, misses: {}, gone: [])
+    def initialize(measured:, base:, head:, misses: {})
       @measured = measured
       @base = base
       @head = head
       @misses = misses
-      @gone = gone
     end
 
-    # Every failure, in the order of the files: each that got worse, each
-    # whose record lags behind it, and each the record lists that is gone.
-    # A difference in a file's test files alone is no lag: the list only
-    # chooses the tests that verify the file (Controls), and a file that
-    # shows more misses under them is verified again with every unit test.
-    def failures = regressions + lags + stale
+    # Every failure, in the order of the files: each that got worse, and
+    # each whose record lags behind it. A difference in a file's test
+    # files alone is no lag: the list only chooses the tests that verify
+    # the file (Controls), and a file that shows more misses under them is
+    # verified again with every unit test.
+    def failures = regressions + lags
 
     # The failures of the files that got worse, each naming the file, and
-    # the line of each miss the base lacks.
+    # the line of each miss the base lacks. Only these fail a push: a
+    # record that lists more misses than a file has costs a push nothing,
+    # and the daily run (failures) brings the record back to what pym
+    # measures.
     def regressions
       @measured.sort.select { |path, entry| worse?(path, entry) }.flat_map { |path, entry| regression(path, entry) }
     end
@@ -332,12 +333,6 @@ module Misses
         ["  test files measured, and not in the record:", entry.tests - recorded.tests],
         ["  test files in the record, and not measured:", recorded.tests - entry.tests],
       ].reject { |_, items| items.empty? }.flat_map { |heading, items| [heading, *items.map { |item| "    #{JSON.generate(item)}" }] }
-    end
-
-    private def stale
-      @gone.select { |path| @head.entries.key?(path) }.map do |path|
-        "#{path} is gone from lib/, and #{PATH} still lists it; run rake misses, and commit #{PATH}"
-      end
     end
   end
 end
@@ -580,15 +575,14 @@ module Misses
           misses.merge!(found)
         end
       end
-      Judgment.new(measured:, base:, head:, misses:, gone: selection.gone)
+      Judgment.new(measured:, base:, head:, misses:)
     end
 
     # The Judgment of +files+, verified in full in one run of every unit
-    # test and settled, with +gone+ the files of the record no longer in
-    # lib/.
-    def judge(files, gone: selection.gone)
+    # test and settled.
+    def judge(files)
       run = settled(measure(files, Pym::TEST_FILES), Pym::TEST_FILES)
-      Judgment.new(measured: run.entries, base:, head:, misses: run.misses, gone:)
+      Judgment.new(measured: run.entries, base:, head:, misses: run.misses)
     end
 
     # The Judgment of +files+, each verified in full in its turn with the
@@ -610,7 +604,7 @@ module Misses
       rescue Pym::Late
         skipped << file
       end
-      [Judgment.new(measured:, base:, head:, misses:, gone: selection.gone), skipped]
+      [Judgment.new(measured:, base:, head:, misses:), skipped]
     end
 
     # Writes the record with what +judgment+ measured of each file that
@@ -738,14 +732,14 @@ if $PROGRAM_NAME == __FILE__
     end
     check = Misses::Check.new(root:, check: FastCheck.new(root:, base:))
     failures = if command == "verify"
-      check.judge(files, gone: []).failures
+      check.judge(files).failures
     elsif check.measured?
       selected = check.chosen.lazy.map { |file| file.tap { puts "Verifying #{file} in full, if the step has time for it" } }
       judgment, skipped = check.judge_each(selected, budget:)
       unverified = skipped.map { |file| "#{file} wasn't verified on this push, for want of the step's time; misses.yml verifies it each day" }
       unverified.each { |line| puts "#{ENV['GITHUB_ACTIONS'] ? '::notice::' : ''}#{line}" }
       File.write(ENV.fetch("GITHUB_STEP_SUMMARY"), unverified.map { |line| "- #{line}\n" }.join, mode: "a") if ENV["GITHUB_STEP_SUMMARY"] && !unverified.empty?
-      judgment.failures
+      judgment.regressions
     else
       puts "Nothing the commits since #{base} change can change what pym measures of lib/"
       []

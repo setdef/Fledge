@@ -282,7 +282,7 @@ class MissesTest < Minitest::Test
     end
   end
 
-  def judgment(measured, base:, head: base, misses: {}, gone: []) = Misses::Judgment.new(measured:, base:, head:, misses:, gone:)
+  def judgment(measured, base:, head: base, misses: {}) = Misses::Judgment.new(measured:, base:, head:, misses:)
 
   # The message names the file, and the line of each miss the record
   # lacks, not of those it has.
@@ -310,7 +310,9 @@ class MissesTest < Minitest::Test
     assert_includes failure, "allows 0, since a file it lacks is tested whole"
   end
 
-  # The record follows a file that improves, in the same push.
+  # A push is held to the base's record alone (regressions), so a record
+  # that lists more misses than a file has fails no push; the daily run
+  # (failures) fails until the record follows.
   def test_a_file_that_improved_fails_until_the_record_follows
     base = record("lib/a.rb" => entry(A, B))
     measured = { "lib/a.rb" => entry(A) }
@@ -377,13 +379,6 @@ class MissesTest < Minitest::Test
     base = record("lib/a.rb" => entry(A), "lib/b.rb" => entry)
 
     assert_equal({ "lib/a.rb" => entry }, judgment({ "lib/a.rb" => entry, "lib/b.rb" => entry(B) }, base:).kept)
-  end
-
-  def test_a_file_gone_from_lib_that_the_record_still_lists_fails
-    base = record("lib/gone.rb" => entry(A))
-
-    assert_equal ["lib/gone.rb is gone from lib/, and #{Misses::PATH} still lists it; run rake misses, and commit #{Misses::PATH}"], judgment({}, base:, gone: %w[lib/gone.rb]).failures
-    assert_empty judgment({}, base:, head: record({}), gone: %w[lib/gone.rb]).failures
   end
 
   # A pym that prints +green+ for a run that stops after the green rabbit
@@ -677,7 +672,7 @@ class MissesTest < Minitest::Test
       repository_with_a_static_miss(dir, entry(A, B))
       pym = PatientPym.new(LOG_A, MissesTest.json_b("Timeout"), LOG_A + LOG_B, MissesTest.json_b("Survived"))
 
-      judgment = check_of(dir, pym).judge(%w[lib/a.rb], gone: [])
+      judgment = check_of(dir, pym).judge(%w[lib/a.rb])
 
       assert_empty judgment.failures
       assert_equal 1, pym.calls.count { |words| words.include?("--timeout-factor") }

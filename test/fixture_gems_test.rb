@@ -17,6 +17,15 @@ class FixtureGemsTest < Minitest::Test
     assert_includes folders, "mirror"
   end
 
+  def test_the_gem_file_of_bundler_a_fixture_keeps_is_no_gem_written_for_the_tests
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "vendor", "cache"))
+      %w[bundler-4.0.20.gem ledger-1.0.0.gem].each { |name| FileUtils.touch(File.join(dir, "vendor", "cache", name)) }
+
+      assert_equal [File.join(dir, "vendor", "cache", "ledger-1.0.0.gem")], FixtureGems.kept([dir])
+    end
+  end
+
   def test_a_kept_gems_lockfile_is_its_fixtures
     assert_equal "/f/my_cool_app/Gemfile.lock", FixtureGems.lockfile("/f/my_cool_app/vendor/cache/ledger-1.0.0.gem")
     assert_equal "/f/real_gems/Gemfile.lock", FixtureGems.lockfile("/f/real_gems/mirror/relay-1.0.0.gem")

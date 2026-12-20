@@ -158,11 +158,11 @@ class MobileBuiltFilesTest < Minitest::Test
         tabled!
 
       CHECKSUMS
-        bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
+        bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
         tabled (1.0.0)
 
       BUNDLED WITH
-        4.0.20
+        4.1.1
     LOCK
     File.write(File.join(root, "fledge.kdl"), "name #{name.inspect}\nidentifier \"com.setdef.fledge.#{name}\"\n")
     target = " for \#{(Tabled::ARCH == RbConfig::CONFIG['arch']) ? 'its own target' : Tabled::ARCH}" if own

@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
+require "yaml"
 require_relative "test_helper"
 
 # Every fixture's Gemfile.lock holds the Bundler version that Fledge's
-# Gemfile.lock holds, with the same checksum. No runtime's Ruby ships that
-# Bundler, so a build of a fixture ships it, and takes its .gem file from
-# where Fledge's setup installed it, among RubyGems' caches, instead of
-# from RubyGems.org (setdef/Fledge#323).
+# Gemfile.lock holds, with the same checksum, and that is the Bundler every
+# runtime's Ruby ships, so a build of a fixture ships no Bundler of its
+# own. Only test/fixtures/bundled_with locks another, to test that a build
+# ships the locked Bundler, and keeps its .gem file in vendor/cache, where
+# no server is asked for it.
 #
 # Every Gemfile and Gemfile.lock of a fixture names a gem server only by
 # the host no name server answers for. A fixture that named RubyGems.org,
@@ -18,15 +20,34 @@ class FixtureLockfilesTest < Minitest::Test
   NO_SERVER = "https://gems.fledge.invalid"
   SERVER = %r{^\s*(?:source\s+["']|remote:\s+)(https?://[^/"'\s]+)}
   BUNDLER = /^  bundler \((?<version>[^)]+)\) sha256=(?<sha256>\h{64})\r?$/
+  # The fixture that locks a Bundler no runtime ships.
+  OTHER_BUNDLER = "test/fixtures/bundled_with/Gemfile.lock"
 
-  def test_every_fixture_locks_the_bundler_fledge_locks
+  # The Bundler every desktop runtime holds is the one runtime/sources.yml
+  # records for Outfit's rubies.
+  def test_fledge_locks_the_bundler_the_runtimes_ship
+    shipped = YAML.safe_load_file(File.join(ROOT, "runtime", "sources.yml")).dig("outfit-ruby-source", "bundler")
+
+    assert_equal shipped, locked_bundler(File.join(ROOT, "Gemfile.lock"))[/\Abundler (\S+) /, 1]
+  end
+
+  def test_every_fixture_but_one_locks_the_bundler_fledge_locks
     fledges = locked_bundler(File.join(ROOT, "Gemfile.lock"))
     lockfiles = Dir.glob(File.join(ROOT, "test", "fixtures", "*", "Gemfile.lock"))
     refute_empty lockfiles
 
     others = lockfiles.to_h { |path| [path.delete_prefix("#{ROOT}/"), locked_bundler(path)] }.reject { |_, bundler| bundler == fledges }
 
-    assert_empty others, "fixtures that lock another Bundler than Fledge's Gemfile.lock, #{fledges}"
+    assert_equal [OTHER_BUNDLER], others.keys, "fixtures that lock another Bundler than Fledge's Gemfile.lock, #{fledges}"
+  end
+
+  def test_the_fixture_that_locks_another_bundler_keeps_its_gem_file
+    path = File.join(ROOT, OTHER_BUNDLER)
+    bundler = locked_bundler(path)
+    version, sum = bundler.match(/\Abundler (\S+) sha256=(\h{64})\z/).captures
+    gem = File.join(File.dirname(path), "vendor", "cache", "bundler-#{version}.gem")
+
+    assert_equal sum, Digest::SHA256.file(gem).hexdigest
   end
 
   def test_no_fixture_names_a_gem_server_a_name_server_answers_for

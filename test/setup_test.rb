@@ -44,7 +44,6 @@ class SetupTest < Minitest::Test
   MISE_INSTALL = %w[mise install].freeze
   BUNDLE_CHECK = %w[mise x -- bundle check].freeze
   BUNDLE_INSTALL = %w[mise x -- bundle install].freeze
-  BUNDLER_GEM = %w[mise x -- bundle exec ruby tasks/bundler_gem.rb].freeze
   RDOC = %w[mise x -- bundle exec rake rdoc].freeze
 
   def setup
@@ -68,7 +67,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new
 
     assert_equal 0, run_setup(runner: recorder)
-    assert_equal [MISSING, BUNDLE_CHECK, BUNDLER_GEM, RDOC], recorder.commands
+    assert_equal [MISSING, BUNDLE_CHECK, RDOC], recorder.commands
     assert_equal "", @out.string
     assert_equal "", @err.string
   end
@@ -87,7 +86,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new(fail_on: [BUNDLE_CHECK], output: { BUNDLE_INSTALL => ["Bundle complete!\n"] })
 
     assert_equal 0, run_setup(runner: recorder)
-    assert_equal [MISSING, BUNDLE_CHECK, BUNDLE_INSTALL, BUNDLER_GEM, RDOC], recorder.commands
+    assert_equal [MISSING, BUNDLE_CHECK, BUNDLE_INSTALL, RDOC], recorder.commands
     assert_equal "+ mise x -- bundle install\nBundle complete!\n", @out.string
   end
 
@@ -104,16 +103,8 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new(output: { MISSING => ["ruby 4.1.0-preview1 (missing)\n"], MISE_INSTALL => ["mise ruby@4.1.0-preview1 install\n"] })
 
     assert_equal 0, run_setup(runner: recorder)
-    assert_equal [MISSING, MISE_INSTALL, BUNDLE_CHECK, BUNDLER_GEM, RDOC], recorder.commands
+    assert_equal [MISSING, MISE_INSTALL, BUNDLE_CHECK, RDOC], recorder.commands
     assert_equal "+ mise install\nmise ruby@4.1.0-preview1 install\n", @out.string
-  end
-
-  def test_the_locked_bundlers_gem_file_is_placed_after_the_gems_and_a_failure_of_that_step_stops_setup
-    recorder = Recorder.new(fail_on: [BUNDLER_GEM], output: { BUNDLER_GEM => ["no route to rubygems.org\n"] })
-
-    assert_equal 1, run_setup(runner: recorder)
-    assert_equal [MISSING, BUNDLE_CHECK, BUNDLER_GEM], recorder.commands
-    assert_equal "+ mise x -- bundle exec ruby tasks/bundler_gem.rb\nno route to rubygems.org\n", @out.string
   end
 
   def test_the_docs_are_built_quietly_and_shown_only_when_they_fail
@@ -129,7 +120,7 @@ class SetupTest < Minitest::Test
     path = File.join(@root, "vendor", "bundle")
 
     assert_equal 0, run_setup(env: { "CI" => "true" }, runner: recorder)
-    assert_equal [MISSING, ["mise", "x", "--", "bundle", "config", "set", "--local", "path", path], BUNDLE_CHECK, BUNDLER_GEM], recorder.commands
+    assert_equal [MISSING, ["mise", "x", "--", "bundle", "config", "set", "--local", "path", path], BUNDLE_CHECK], recorder.commands
     assert(recorder.environments.all? { |env| env == { "BUNDLE_PATH" => path } })
     assert_equal "+ mise x -- bundle config set --local path #{path}\n", @out.string
   end
@@ -138,7 +129,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new
     run_setup(env: { "CI" => "true", "BUNDLE_PATH" => File.join(@cache, "gems") }, runner: recorder)
 
-    assert_equal [MISSING, BUNDLE_CHECK, BUNDLER_GEM], recorder.commands
+    assert_equal [MISSING, BUNDLE_CHECK], recorder.commands
     assert(recorder.environments.all?(&:empty?))
   end
 
@@ -176,7 +167,7 @@ class SetupTest < Minitest::Test
     recorder = Recorder.new(lock_path:)
     run_setup(runner: recorder)
 
-    assert_equal [true, true, true, false], recorder.locked
+    assert_equal [true, true, false], recorder.locked
   end
 
   def test_a_second_setup_waits_for_the_first

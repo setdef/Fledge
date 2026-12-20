@@ -83,9 +83,12 @@ module FixtureGems
   FIXTURES = File.join(ROOT, "test", "fixtures")
 
   # The path of each .gem file the fixtures in +fixtures+ (by default
-  # every fixture) keep.
+  # every fixture) keep, but for the .gem file of Bundler itself, which
+  # test/fixtures/bundled_with keeps because its lockfile locks a Bundler
+  # no runtime ships: that is a release of Bundler, not a gem written for
+  # the tests, and test/fixture_lockfiles_test.rb checks its SHA-256.
   def self.kept(fixtures = Dir.glob(File.join(FIXTURES, "*")))
-    fixtures.flat_map { |fixture| FOLDERS.flat_map { |folder| Dir.glob(File.join(fixture, folder, "*.gem")) } }
+    fixtures.flat_map { |fixture| FOLDERS.flat_map { |folder| Dir.glob(File.join(fixture, folder, "*.gem")) } }.grep_v(%r{/bundler-[^/]+\.gem\z})
   end
 
   # The Gemfile.lock that checks the kept file at +path+.

@@ -270,7 +270,7 @@ class Parity
   # lockfile names, and returns the bundle program.
   private def install_bundle(env, reference)
     bundle = File.join(File.dirname(@ruby), "bundle")
-    install_bundler(env)
+    install_bundler(env, reference)
     system(developer(env).merge("BUNDLE_FROZEN" => "true"), @ruby, bundle, "install", "--quiet", chdir: reference, unsetenv_others: true, exception: true)
     bundle
   end
@@ -301,29 +301,25 @@ class Parity
     run([@ruby, bundle, "exec", @ruby, "main.rb"], reference, developer(env))
   end
 
-  # Installs into the person's GEM_HOME the Bundler every fixture locks,
-  # which a developer's bundle install would download from RubyGems.org and
-  # install there, from the .gem file Fledge's setup installed it from
-  # (Parity.bundler_gem), so the check reaches no server
-  # (setdef/Fledge#314). It runs RubyGems' command as Ruby's bin/gem does,
-  # since Ruby's own MinGW build installs that command as gem.cmd alone,
-  # which only cmd.exe runs.
-  private def install_bundler(env)
+  # Installs into the person's GEM_HOME the Bundler that +project+ keeps
+  # a .gem file of in its vendor/cache, which a developer's bundle install
+  # would download from RubyGems.org and install there, so the check
+  # reaches no server (setdef/Fledge#314). A project whose lockfile locks
+  # the Bundler the Ruby ships keeps none. It runs RubyGems' command as
+  # Ruby's bin/gem does, since Ruby's own MinGW build installs that
+  # command as gem.cmd alone, which only cmd.exe runs.
+  private def install_bundler(env, project)
+    gem = Parity.bundler_gem(project) or return
     system(developer(env), @ruby, "-e", "require 'rubygems/gem_runner'; Gem::GemRunner.new.run(ARGV)",
-      "install", "--local", "--no-document", "--quiet", Parity.bundler_gem, unsetenv_others: true, exception: true)
+      "install", "--local", "--no-document", "--quiet", gem, unsetenv_others: true, exception: true)
   end
 
-  # The .gem file of the Bundler that +lockfile+ (Fledge's Gemfile.lock)
-  # locks, which every fixture locks too (test/fixture_lockfiles_test.rb),
-  # in the first cache of a folder of RubyGems' +path+ that holds it. It is
-  # the Bundler running Fledge's bundle under bundle exec, which starts
-  # the locked one; a process that sets the bundle up in itself runs the
-  # Ruby's own Bundler, whose .gem file may not exist, so the lockfile
-  # says which to look for.
-  def self.bundler_gem(lockfile: File.join(ROOT, "Gemfile.lock"), path: Gem.path)
-    name = "bundler-#{Bundler::LockfileParser.new(File.read(lockfile)).bundler_version}.gem"
-    path.map { |folder| File.join(folder, "cache", name) }.find { |file| File.file?(file) } or
-      raise "no #{name} in a cache of RubyGems' path, where Fledge's setup leaves the Bundler Gemfile.lock locks; run bin/setup"
+  # The .gem file of the Bundler that +project+'s Gemfile.lock locks, in
+  # its vendor/cache, or nil when it keeps none there.
+  def self.bundler_gem(project)
+    version = Bundler::LockfileParser.new(File.read(File.join(project, "Gemfile.lock"))).bundler_version
+    file = File.join(project, "vendor", "cache", "bundler-#{version}.gem")
+    file if File.file?(file)
   end
 
   # On Windows, whose variable names ignore case, the gem-shaped check

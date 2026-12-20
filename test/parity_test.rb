@@ -483,40 +483,26 @@ class ParityTest < Minitest::Test
     assert_equal ["tried: '<prefix>/lib/k.dll'", "/w/A.app/Contents/MacOS/A"], [normalized.fetch("error"), normalized.fetch("$0")]
   end
 
-  # The gem-shaped checks install the Bundler their lockfiles name from
-  # the .gem file Fledge's setup left in a cache of RubyGems' path: the
-  # Bundler Fledge's own Gemfile.lock locks, which is the one running
-  # these tests under bundle exec, and not the one a process that sets
-  # the bundle up with the Ruby's own Bundler runs.
-  def test_the_bundler_gem_is_the_one_fledges_gemfile_lock_locks
-    path = Parity.bundler_gem
-    locked = File.read(File.join(Parity::ROOT, "Gemfile.lock"))[/^BUNDLED WITH\n\s+(\S+)$/, 1]
-
-    assert_equal ["bundler-#{locked}.gem", locked], [File.basename(path), Gem::Package.new(path).spec.version.to_s]
-  end
-
-  def test_the_bundler_gem_is_found_in_the_first_cache_of_the_path_that_holds_it
+  # A project whose lockfile locks a Bundler other than the Ruby's own
+  # keeps that Bundler's .gem file in its vendor/cache, which the
+  # gem-shaped checks install, so that no server is asked for it.
+  def test_the_bundler_gem_is_the_file_in_the_projects_cache_named_for_its_lockfiles_bundler
     Dir.mktmpdir do |dir|
-      lockfile = File.join(dir, "Gemfile.lock")
-      File.write(lockfile, "GEM\n\nBUNDLED WITH\n   9.8.7\n")
-      [%w[a 9.8.6], %w[b 9.8.7], %w[c 9.8.7]].each do |folder, version|
-        FileUtils.mkdir_p(File.join(dir, folder, "cache"))
-        File.write(File.join(dir, folder, "cache", "bundler-#{version}.gem"), folder)
-      end
-      path = %w[a b c].map { |folder| File.join(dir, folder) }
+      File.write(File.join(dir, "Gemfile.lock"), "GEM\n\nBUNDLED WITH\n   9.8.7\n")
+      FileUtils.mkdir_p(File.join(dir, "vendor", "cache"))
+      %w[9.8.6 9.8.7].each { |version| File.write(File.join(dir, "vendor", "cache", "bundler-#{version}.gem"), version) }
 
-      assert_equal File.join(dir, "b", "cache", "bundler-9.8.7.gem"), Parity.bundler_gem(lockfile:, path:)
+      assert_equal File.join(dir, "vendor", "cache", "bundler-9.8.7.gem"), Parity.bundler_gem(dir)
     end
   end
 
-  def test_a_bundler_gem_no_cache_holds_is_an_error_that_says_to_run_setup
+  def test_a_project_that_keeps_no_gem_of_its_lockfiles_bundler_has_none_to_install
     Dir.mktmpdir do |dir|
-      lockfile = File.join(dir, "Gemfile.lock")
-      File.write(lockfile, "BUNDLED WITH\n   9.8.7\n")
+      File.write(File.join(dir, "Gemfile.lock"), "BUNDLED WITH\n   9.8.7\n")
 
-      error = assert_raises(RuntimeError) { Parity.bundler_gem(lockfile:, path: [dir]) }
-
-      assert_equal "no bundler-9.8.7.gem in a cache of RubyGems' path, where Fledge's setup leaves the Bundler Gemfile.lock locks; run bin/setup", error.message
+      assert_nil Parity.bundler_gem(dir)
+      assert_equal File.join(Parity::BUNDLED_WITH_APP, "vendor", "cache", "bundler-4.0.20.gem"), Parity.bundler_gem(Parity::BUNDLED_WITH_APP)
+      assert_nil Parity.bundler_gem(Parity::GEM_APP)
     end
   end
 

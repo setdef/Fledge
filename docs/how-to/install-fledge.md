@@ -187,7 +187,7 @@ linux-arm64 = { asset_pattern = "fledge-aarch64-linux-musl.tar.gz" }
 
 Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile` as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. That is no longer a way to install Fledge, so a project that has the line moves to the app:
 
-1. Install the app of the release the line's tag names, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the mise recipe [above](#install-it-with-mise), in the project's `mise.toml`.
+1. Install the app of the release the line's tag names, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the recipe in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
 2. Take the `fledge` line out of the project's `Gemfile`, and lock the project again, so that `Gemfile.lock` holds only your program's gems. fledge refuses a lockfile the `Gemfile` has moved past.
 
    <!-- SPDX-SnippetBegin -->

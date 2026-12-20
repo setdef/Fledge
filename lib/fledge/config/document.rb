@@ -9,13 +9,13 @@ module Fledge
     # A project's <tt>fledge.kdl</tt>, read as a {KDL 2}[https://kdl.dev]
     # document into Config::Node values.
     #
-    # The +kdl+ gem parses the text, through its public interface
-    # (<tt>KDL.parse</tt>), and a message about a node names it by its
-    # path (Config::Node), since the gem's nodes carry no line. It works
-    # around none of the gem's faults: the gem's refusal is the refusal,
-    # and so is a refusal of a text the gem raises a Ruby exception for.
-    # The gem loads with the first file this class reads, so a build of a
-    # project with no <tt>fledge.kdl</tt> loads none of it.
+    # The +ferro-kdl+ gem parses the text (<tt>KdlDocument.parse_v2</tt>),
+    # and a message about a node names it by its path (Config::Node), since
+    # a node carries no line. A text the gem refuses is refused at the
+    # line and column where the gem's first diagnostic points, which this
+    # class counts from the diagnostic's byte span. The gem loads with the
+    # first file this class reads, so a build of a project with no
+    # <tt>fledge.kdl</tt> loads none of it.
     #
     # It refuses a type annotation, such as <tt>(u8)5</tt>, which nothing
     # in the file takes, and a file that is not UTF-8.
@@ -41,15 +41,13 @@ module Fledge
     #++
     class Document
       # The nodes of the file at +path+, a Config::Nodes. Raises
-      # Fledge::Error, naming the file and the line, when the file is not
-      # UTF-8, or is not KDL 2, and the line and column too for the gem's
-      # own refusal; and naming the node when it has a type annotation.
+      # Fledge::Error, naming the file, the line, and the column, when the
+      # file is not UTF-8 or is not KDL 2; and naming the node when it has
+      # a type annotation.
       def self.read(path)
-        # The kdl gem, and the gems it loads, load with the first file
-        # read, so that a build of a project with no fledge.kdl runs on
-        # Ruby's standard library alone, as on a computer whose Ruby has
-        # none of Fledge's gems installed.
-        require "kdl"
+        # The gem loads with the first file read, so that a build of a
+        # project with no fledge.kdl loads none of it.
+        require "ferro/kdl"
         text = File.binread(path).force_encoding(Encoding::UTF_8)
         broken = text.lines.index { |line| !line.valid_encoding? }
         raise Error, "#{path}:#{broken + 1}: #{File.basename(path)} must be UTF-8 text, and this line is not" if broken
@@ -59,25 +57,54 @@ module Fledge
 
       # The gem's nodes for +text+, read from +path+.
       private_class_method def self.parse(text, path) # :nodoc:
-        ::KDL.parse(text, version: 2, parse_types: false).nodes
-      rescue ::KDL::ParseError => e
-        said = e.message.delete_suffix(" (#{e.line}:#{e.column})")
-        hint = said.include?("cannot be a literal") ? "; KDL 2 writes true, false, and null as #true, #false, and #null" : ""
-        raise Error, "#{path}:#{e.line}: this is not KDL 2: #{said} at column #{e.column}#{hint}"
-      rescue => e
-        raise Error, "#{path}: this is not KDL 2: the kdl gem could not read it (#{e.class}: #{e.message})"
+        ::Ferro::Kdl::KdlDocument.parse_v2(text).nodes
+      rescue ::Ferro::Kdl::KdlError => e
+        raise Error, "#{path}:#{where(text, e.diagnostics.first)}: this is not KDL 2: #{said(e)}"
+      end
+
+      # The line and column, counted in characters from 1, where the
+      # +diagnostic+'s byte span starts in +text+.
+      private_class_method def self.where(text, diagnostic) # :nodoc:
+        before = diagnostic ? text.byteslice(0, diagnostic.span.begin).to_s : ""
+        line = before.count("\n") + 1
+        "#{line}:#{before.length - (before.rindex("\n") || -1)}"
+      end
+
+      # What the gem says of +error+: its first diagnostic's message, and
+      # a hint when it points at a KDL 1 literal.
+      private_class_method def self.said(error) # :nodoc:
+        diagnostic = error.diagnostics.first
+        return error.message unless diagnostic
+
+        message = diagnostic.message || error.message
+        literal = diagnostic.span && error.input.byteslice(diagnostic.span).to_s.match?(/\A(?:true|false|null)\b/)
+        literal ? "#{message}; KDL 2 writes true, false, and null as #true, #false, and #null" : message
       end
 
       # The Config::Node for the gem's +node+, read from the file at
       # +path+, held by the nodes of +trail+.
       private_class_method def self.convert(node, path, trail = []) # :nodoc:
-        values = node.arguments.map(&:value)
-        subject = Node.subject(node.name, values)
-        converted = Node.new(name: node.name, trail:, values:, properties: node.properties.transform_values(&:value),
-          children: Nodes.new(list: node.children.map { |child| convert(child, path, [*trail, subject]) }, file: path), file: path)
-        typed = [node, *node.arguments, *node.properties.values].find(&:type)
-        converted.refuse("has the type annotation (#{typed.type}), which nothing in #{File.basename(path)} takes; leave it out") if typed
+        name = node.name.value
+        entries = node.entries
+        values = entries.reject(&:name).map { |entry| plain(entry.value) }
+        subject = Node.subject(name, values)
+        children = (node.children&.nodes || []).map { |child| convert(child, path, [*trail, subject]) }
+        converted = Node.new(name:, trail:, values:, properties: entries.filter_map { |entry| (key = entry.name) && [key.value, plain(entry.value)] }.to_h,
+          children: Nodes.new(list: children, file: path), file: path)
+        annotation = [node, *entries].filter_map(&:ty).first
+        converted.refuse("has the type annotation (#{annotation.value}), which nothing in #{File.basename(path)} takes; leave it out") if annotation
         converted
+      end
+
+      # The Ruby value of the gem's +value+: a String, an Integer, a
+      # Float, true, false, or nil.
+      private_class_method def self.plain(value) # :nodoc:
+        return value.as_string if value.is_string
+        return value.as_integer if value.is_integer
+        return value.as_float if value.is_float
+        return value.as_bool if value.is_bool
+
+        nil
       end
     end
   end

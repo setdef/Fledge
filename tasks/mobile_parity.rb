@@ -59,7 +59,7 @@ require_relative "parity"
 #   ruby tasks/mobile_parity.rb android-bundle AAB APP
 #
 # Run every command under bundle exec: android-check and android-bundle
-# read fledge.kdl with the kdl gem, which a plain Ruby may not have.
+# read fledge.kdl with the ferro-kdl gem, which a plain Ruby may not have.
 #
 # APPS=PATH,... in the environment builds and runs only the apps of
 # those paths, such as APPS=examples/basket, to prove one app alone.

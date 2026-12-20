@@ -64,7 +64,7 @@ module FledgeKdlContract
 
       lines[(index + 1)..].take_while { |line| line.strip != "```" }.join
     end
-    blocks.flat_map { |text| KDL.parse(text, version: 2, parse_types: false).nodes.map { |node| read(node) } }.uniq.group_by(&:name)
+    blocks.flat_map { |text| KdlTree.parse(text).map { |node| read(node) } }.uniq.group_by(&:name)
   end
 
   def self.read(node)
@@ -299,7 +299,7 @@ module FledgeKdlContract
     # schema's choices for it, EDGES, and +given+ bent at either end by each
     # of BENDS, cut short at either end, and in capitals.
     private def tries(check, given)
-      taken = PROBES.select { |probe| check.nil? || check.fault(KDL::Value.new(probe)).nil? }
+      taken = PROBES.select { |probe| check.nil? || check.fault(KdlTree::Value.new(value: probe, type: nil)).nil? }
       bent = given.is_a?(String) ? [*BENDS.flat_map { |bend| ["#{bend}#{given}", "#{given}#{bend}"] }, given[1..], given[0...-1], given.upcase] : []
       [*taken, *check&.choices, *EDGES, *bent].uniq
     end

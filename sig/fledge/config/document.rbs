@@ -3,9 +3,15 @@ module Fledge
     class Document
       def self.read: (String path) -> Config::Nodes
 
-      private def self.parse: (String text, String path) -> Array[KDL::Node]
+      private def self.parse: (String text, String path) -> Array[Ferro::Kdl::KdlNode]
 
-      private def self.convert: (KDL::Node node, String path, ?Array[String] trail) -> Config::Node
+      private def self.where: (String text, Ferro::Kdl::KdlDiagnostic? diagnostic) -> String
+
+      private def self.said: (Ferro::Kdl::KdlError error) -> String
+
+      private def self.convert: (Ferro::Kdl::KdlNode node, String path, ?Array[String] trail) -> Config::Node
+
+      private def self.plain: (Ferro::Kdl::KdlValue value) -> (String | Integer | Float | bool | nil)
     end
   end
 end

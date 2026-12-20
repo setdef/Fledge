@@ -790,27 +790,28 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # A project whose Gemfile takes Fledge from git, as the README's line
-  # does, here from this checkout's commit, builds, and its app runs
+  # A project whose Gemfile takes Fledge from git, and ferro-kdl, which
+  # no gem server holds, from Ferro's tag, here from this checkout's commit, builds, and its app runs
   # with the files Fledge's gemspec lists in it: the
   # program requires fledge, which Bundler sets up with the gems it
-  # depends on, and reads its own fledge.kdl with the kdl gem those
+  # depends on, and reads its own fledge.kdl with the ferro-kdl gem those
   # bring. On macOS the build signs every Mach-O
   # file the app carries.
-  def test_an_app_whose_gemfile_carries_fledge_as_the_readme_says_builds_and_runs
+  def test_an_app_whose_gemfile_carries_fledge_and_ferro_kdl_builds_and_runs
     root = File.expand_path("../..", __dir__)
     revision = IO.popen(["git", "-C", root, "rev-parse", "HEAD"], &:read).strip
     Dir.mktmpdir do |dir|
       project = bundled_gem_project(dir, "greeter",
         "require \"fledge\"\nputs \"fledge \#{Fledge::VERSION} reads \#{Fledge::Config.load(__dir__).name}\"\n")
       File.write(File.join(project, "fledge.kdl"), "name Greeter\n")
+      ferro = File.read(File.join(root, "Gemfile"))[/^gem "ferro-kdl".*$/] or flunk "Gemfile names no ferro-kdl"
       File.write(File.join(project, "Gemfile"),
-        "source \"https://rubygems.org\"\n\ngem \"fledge\", git: #{root.inspect}, ref: #{revision.inspect}\n")
+        "source \"https://rubygems.org\"\n\ngem \"fledge\", git: #{root.inspect}, ref: #{revision.inspect}\n#{ferro}\n")
       platforms = [*Fledge::Platform.names, "ruby"].sort
-      specs, checksums = fledges_own_gems(root)
-      File.write(File.join(project, "Gemfile.lock"), "GIT\n  remote: #{root}\n  revision: #{revision}\n  ref: #{revision}\n  specs:\n" \
-        "    fledge (#{Fledge::VERSION})\n      kdl (~> 2.2.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}\n" \
-        "PLATFORMS\n#{platforms.map { |platform| "  #{platform}\n" }.join}\nDEPENDENCIES\n  fledge!\n\n" \
+      git, specs, checksums = fledges_own_gems(root)
+      File.write(File.join(project, "Gemfile.lock"), "#{git}\nGIT\n  remote: #{root}\n  revision: #{revision}\n  ref: #{revision}\n  specs:\n" \
+        "    fledge (#{Fledge::VERSION})\n      ferro-kdl (~> 0.6)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}\n" \
+        "PLATFORMS\n#{platforms.map { |platform| "  #{platform}\n" }.join}\nDEPENDENCIES\n  ferro-kdl!\n  fledge!\n\n" \
         "CHECKSUMS\n#{checksums}  fledge (#{Fledge::VERSION})\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
 
       out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, project))
@@ -820,16 +821,18 @@ class BuiltAppTest < Minitest::Test
   end
 
   # The gems Fledge depends on, and those they depend on, as the
-  # checkout's Gemfile.lock locks them: their lines of the lockfile's
-  # GEM specs, and of its CHECKSUMS, each as one text.
+  # checkout's Gemfile.lock locks them: the GIT block of ferro-kdl, which
+  # no gem server holds, and the lines of the lockfile's GEM specs and of
+  # its CHECKSUMS, each as one text.
   def fledges_own_gems(root)
     lock = File.read(File.join(root, "Gemfile.lock"))
+    git = lock[/^GIT\n  remote: \S*Ferro\.git\n.*?\n\n/m] or flunk "Gemfile.lock locks no ferro-kdl"
     blocks = lock[/^GEM\n.*?^  specs:\n(.*?)\n\n/m, 1].to_s.scan(/^    \S.*\n(?:^      .*\n)*/)
     by_name = blocks.to_h { |block| [block[/\A    (\S+)/, 1], block] }
-    names = ["kdl"]
+    names = ["rb_sys"]
     names.each { |name| names |= by_name.fetch(name).lines.drop(1).map { |line| line[/\A      (\S+)/, 1] } }
-    checksums = names.sort.map { |name| lock[/^  #{Regexp.escape(name)} \(.*\n/] }
-    [names.sort.map { |name| by_name.fetch(name) }.join, checksums.join]
+    checksums = ["ferro-kdl", *names].sort.map { |name| lock[/^  #{Regexp.escape(name)} \(.*\n/] }
+    [git, names.sort.map { |name| by_name.fetch(name) }.join, checksums.join]
   end
 
   # A project in +dir+ named +name+ whose main.rb is +program+, with a

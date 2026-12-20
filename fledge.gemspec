@@ -40,9 +40,9 @@ Gem::Specification.new do |spec|
   spec.files = IO.popen(["git", "ls-files", "-z", "--", *packaged], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true)
   end
-  # Reads fledge.kdl, which is KDL 2 (Fledge::Config::Document), through the
-  # gem's public interface: KDL.parse alone.
-  spec.add_dependency "kdl", "~> 2.2"
+  # Reads fledge.kdl, which is KDL 2 (Fledge::Config::Document). No gem
+  # server holds it: Gemfile takes it from a tag of Ferro's repository.
+  spec.add_dependency "ferro-kdl", "~> 0.6"
   # Edits the RUNPATH of an ELF file a gem's build wrote, in pure Ruby
   # (Fledge::NativeBuild::RunPaths).
   spec.add_dependency "patchelf", "~> 1.7"

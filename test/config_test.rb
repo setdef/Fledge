@@ -188,7 +188,7 @@ class ConfigTest < Minitest::Test
   def test_refuses_what_it_cannot_use
     known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
-      "name [\n" => /\Afledge\.kdl:1: this is not KDL 2: .* at column 6\z/,
+      "name [\n" => /\Afledge\.kdl:1:6: this is not KDL 2: .*\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
       "name x\nlicenses {\n    gem MIT\n}\n" => /\Afledge\.kdl: licenses is not a node Fledge knows\. #{known}\z/,
       "long_description x\n" => /\Afledge\.kdl: long_description is not a node Fledge knows\./,

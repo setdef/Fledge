@@ -3,6 +3,12 @@
 source "https://rubygems.org"
 
 # Specify your gem's dependencies in fledge.gemspec
+
+# The gem of the gemspec's that no gem server holds, from one of Ferro's
+# tags, which Bundler compiles where it installs it: mise.toml installs
+# the Rust and libclang that takes. The Fledge app's build compiles it
+# once, so a person who installs the app compiles nothing.
+gem "ferro-kdl", github: "setdef/Ferro", tag: "ferro-kdl/v0.6.0", glob: "gems/kdl/*.gemspec"
 gemspec
 
 # The tools that test, lint, and document Fledge. A computer that only

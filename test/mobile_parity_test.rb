@@ -1083,7 +1083,7 @@ class MobileParityTest < Minitest::Test
     assert_includes android.fetch("run"), 'mobile_parity.rb android-build "$RUNNER_TEMP/runtimes/phone" optin'
   end
 
-  # android-check and android-bundle read fledge.kdl through the kdl gem,
+  # android-check and android-bundle read fledge.kdl through the ferro-kdl gem,
   # which the x64 Windows leg's Ruby has only inside the bundle, so every
   # line of ci.yml that runs the mobile check runs it under bundle exec.
   def test_every_line_of_ci_that_runs_the_mobile_check_runs_it_under_bundle_exec

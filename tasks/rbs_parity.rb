@@ -257,9 +257,9 @@ if $PROGRAM_NAME == __FILE__
     parser.on("--allow KEY") { |key| options[:allow] << key }
   end.parse!
 
-  # Fledge loads the kdl gem with the first fledge.kdl it reads, and
-  # sig/shims/kdl.rbs declares it, so it loads here too.
-  require "kdl"
+  # Fledge loads the ferro-kdl gem with the first fledge.kdl it reads, and
+  # Steep reads its signatures, so it loads here too.
+  require "ferro/kdl"
   # Fledge loads the patchelf gem when a build first rewrites a file, and
   # sig/shims/patchelf.rbs declares it, so it loads here too.
   require "patchelf"

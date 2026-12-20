@@ -1,24 +1,24 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "kdl"
+require_relative "support/kdl_tree"
 require "stringio"
 require "fledge/cli"
 
 # The exit statuses that docs/reference/fledge.usage.kdl lists in its
 # exit_code nodes are the ones the command returns. usage explain cannot
 # show a status, so test/integration/command_line_contract_test.rb leaves
-# them to this test, which reads the spec with the kdl gem and runs the
+# them to this test, which reads the spec with ferro-kdl and runs the
 # CLI in this process.
 class CommandLineExitCodesTest < Minitest::Test
-  SPEC = KDL.parse(File.read(File.expand_path("../docs/reference/fledge.usage.kdl", __dir__)))
+  SPEC = KdlTree.parse(File.read(File.expand_path("../docs/reference/fledge.usage.kdl", __dir__)))
   EXE = File.expand_path("../exe/fledge", __dir__)
 
   # One command line for each status fledge itself returns.
   SCENARIOS = { 0 => ["--version"], 1 => ["build", "no-such-program.rb"], 2 => ["frobnicate"] }.freeze
 
   def test_the_spec_lists_the_statuses_the_command_returns
-    assert_equal SCENARIOS.keys, codes(SPEC.nodes)
+    assert_equal SCENARIOS.keys, codes(SPEC)
   end
 
   def test_each_status_is_what_the_command_line_that_has_it_returns
@@ -32,7 +32,7 @@ class CommandLineExitCodesTest < Minitest::Test
   # fledge could not build or run it.
   def test_each_command_lists_statuses_the_program_lists
     commands.each do |path, node|
-      assert_empty codes(node.children) - codes(SPEC.nodes), path.join(" ")
+      assert_empty codes(node.children) - codes(SPEC), path.join(" ")
     end
     runs = commands.select { |path, _| path.last == "run" }
 
@@ -67,7 +67,7 @@ class CommandLineExitCodesTest < Minitest::Test
   private def codes(nodes) = nodes.select { |node| node.name == "exit_code" }.map { |node| node.arguments.first.value }.sort
 
   # Each command of the spec, by the words that name it.
-  private def commands(nodes = SPEC.nodes, path = [])
+  private def commands(nodes = SPEC, path = [])
     nodes.select { |node| node.name == "cmd" }.each_with_object({}) do |node, found|
       words = [*path, node.arguments.first.value]
       found[words] = node

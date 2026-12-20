@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require "kdl"
+require_relative "kdl_tree"
 
 # A reader of the part of KDL Schema 1.0.0 (kdl-org/kdl's SCHEMA-SPEC.md)
 # that docs/reference/fledge-kdl.schema.kdl uses, and a judge of whether a
 # KDL document conforms to it. No maintained KDL Schema validator exists for
-# Ruby, and kdl-rb has none, so the tests carry this one. It refuses a
+# Ruby, and the kdl gem has none, so the tests carry this one. It refuses a
 # schema node it does not read, so that no constraint goes unchecked.
 #
 # Readings the specification leaves open, which the schema's header states:
@@ -63,7 +63,7 @@ module KdlSchema
   # +choices+ of an enum, its +patterns+, its +longest+ length, and the
   # +tag+ patterns its type annotation must match.
   Check = Data.define(:types, :choices, :patterns, :longest, :tag) do
-    # Why +value+, a KDL::Value, fails the check, or nil.
+    # Why +value+, a KdlTree::Value, fails the check, or nil.
     def fault(value)
       raw = value.value
       return "has the type annotation (#{value.type})" if value.type && !tag&.all? { |pattern| value.type.match?(pattern) }
@@ -99,7 +99,7 @@ module KdlSchema
   # The schema: the definitions of the document's own nodes.
   class Schema
     def self.load(path = PATH)
-      new(Reader.new.definitions(KDL.parse(File.read(path), version: 2, parse_types: false).nodes))
+      new(Reader.new.definitions(KdlTree.parse(File.read(path))))
     end
 
     def initialize(definitions)
@@ -111,7 +111,7 @@ module KdlSchema
     # Every fault of +text+, a KDL 2 document, each with where it is; empty
     # when the document conforms.
     def faults(text)
-      level(KDL.parse(text, version: 2, parse_types: false).nodes, @definitions, [], top: true)
+      level(KdlTree.parse(text), @definitions, [], top: true)
     end
 
     private def level(nodes, definitions, trail, top: false)

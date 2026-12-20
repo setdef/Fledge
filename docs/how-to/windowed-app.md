@@ -44,7 +44,7 @@ and put each system's file beside it: `icons/app.icns` for macOS, `icons/app.ico
 
 ## Build on each desktop
 
-`bundle exec fledge build` on each computer prints the archive, and then each installer. On a Mac:
+`fledge build` on each computer prints the archive, and then each installer. On a Mac:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -52,7 +52,7 @@ and put each system's file beside it: `icons/app.icns` for macOS, `icons/app.ico
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build
+$ fledge build
 Compiling native gems for arm64-darwin with the runtime's Ruby
 Building native extensions. This could take a while...
 Writing the gems' executables for arm64-darwin

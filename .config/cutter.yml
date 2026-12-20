@@ -32,28 +32,12 @@ version-files:
   - path: docs/reference/fledge.usage.kdl
     before: "MIRROR/v"
     after: "/NAME"
-  - path: README.md
-    before: 'tag: "v'
-    after: '"'
-  - path: README.md
-    below: "$ bundle exec fledge --version"
-    before: "fledge "
-    after: ""
-  - path: README.rdoc
-    before: 'tag: "v'
-    after: '"'
   - path: docs/README.md
     before: "These pages describe Fledge "
     after: " for the developers"
   - path: docs/tutorial.md
     before: "# Written by fledge build "
     after: " for x86_64-linux"
-  - path: docs/how-to/smaller-apps.md
-    before: 'tag: "v'
-    after: '"'
-  - path: docs/how-to/smaller-apps.md
-    before: '>   gem "fledge", github: "setdef/Fledge", tag: "v'
-    after: '"'
   - path: docs/how-to/runtimes.md
     before: "releases/tag/v"
     after: ")"

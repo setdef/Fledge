@@ -29,7 +29,7 @@ With no identity, fledge signs a windowed app's bundle ad hoc, which lets it run
      SPDX-License-Identifier: MIT-0
    -->
    ```console
-   $ bundle exec fledge build --sign "Developer ID Application: Example, Inc. (ABCDE12345)"
+   $ fledge build --sign "Developer ID Application: Example, Inc. (ABCDE12345)"
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -61,7 +61,7 @@ Notarizing sends the app to Apple, which checks it and issues a ticket. fledge s
      SPDX-License-Identifier: MIT-0
    -->
    ```console
-   $ bundle exec fledge build --sign "Developer ID Application: Example, Inc. (ABCDE12345)" --notarize notary
+   $ fledge build --sign "Developer ID Application: Example, Inc. (ABCDE12345)" --notarize notary
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -101,7 +101,7 @@ $ spctl --assess --type execute --verbose "dist/Cool App-arm64-darwin/Cool App.a
      SPDX-License-Identifier: MIT-0
    -->
    ```console
-   > bundle exec fledge build --sign 0123456789ABCDEF0123456789ABCDEF01234567
+   > fledge build --sign 0123456789ABCDEF0123456789ABCDEF01234567
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -117,7 +117,7 @@ For a signing service, a hardware token, or a cloud key that `signtool` alone ca
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-> bundle exec fledge build --sign-command "C:\signing\sign.cmd %1"
+> fledge build --sign-command "C:\signing\sign.cmd %1"
 ```
 <!-- SPDX-SnippetEnd -->
 

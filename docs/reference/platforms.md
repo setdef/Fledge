@@ -43,7 +43,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 Every runtime of Fledge 0.31.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release or, before Ruby 4.1.0, its newest preview or release candidate. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 
-[Installed as an app](../how-to/install-fledge.md), `fledge` runs on the Ruby of its release's runtimes, which it carries. [Installed as a gem](../../README.md#as-a-gem), it runs on your Ruby, which has to be Ruby 4.1, the runtimes' minor version. fledge compares only the minor version: it refuses to build with another, such as 4.0, and says which Ruby to use, and it builds with any Ruby 4.1, 4.1.0-preview1 and 4.1.0-rc1 alike.
+[Installed as an app](../how-to/install-fledge.md), `fledge` runs on the Ruby of its release's runtimes, which it carries.
 
 ## What the computer that builds needs
 
@@ -53,7 +53,7 @@ A project with a `Gemfile` needs Ruby and Bundler to lock its gems, since a buil
 
 - `tar`, which macOS, Linux, and Windows 11 have, to unpack runtimes and pack archives.
 - `git` on `PATH`, for a gem the `Gemfile` takes from git, and for a project in a git repository or with a `.gitignore`, since fledge asks git [what to leave out](built-app.md#the-projects-files).
-- A C compiler, for a gem compiled from source: see [Ship gems with C extensions](../how-to/native-gems.md). [Fledge installed as a gem](../../README.md#as-a-gem) needs one to install, too, since Bundler compiles `bigdecimal` for its KDL reader.
+- A C compiler, for a gem compiled from source: see [Ship gems with C extensions](../how-to/native-gems.md).
 - The network the first time, to download the runtime and gems, unless you [build without reaching GitHub](../how-to/runtimes.md).
 
 ### macOS

@@ -46,7 +46,7 @@ Each phone's project is written on a computer whose tools build it:
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge ios project
+$ fledge ios project
 /Users/you/basket/dist/Basket-ios
 ```
 <!-- SPDX-SnippetEnd -->
@@ -57,7 +57,7 @@ $ bundle exec fledge ios project
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge android project
+$ fledge android project
 /Users/you/basket/dist/Basket-android
 ```
 <!-- SPDX-SnippetEnd -->
@@ -82,7 +82,7 @@ For the icon, iOS takes one 1024-pixel PNG (`icons/basket-1024.png`) and Android
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge ios run test/phone.rb
+$ fledge ios run test/phone.rb
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -92,7 +92,7 @@ $ bundle exec fledge ios run test/phone.rb
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge android run test/phone.rb
+$ fledge android run test/phone.rb
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -191,7 +191,7 @@ fledge takes the host from the version of the gem that `Gemfile.lock` locks, and
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge android project
+$ fledge android project
 cool_views's phone/android replaces Fledge's build.gradle, src/main/java/org/setdef/fledge/host/MainActivity.java
 /Users/you/basket/dist/Basket-android
 ```

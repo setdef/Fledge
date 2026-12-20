@@ -2,7 +2,7 @@
 
 In this guide, you download `fledge` from a release of Fledge, check the download, and run it. Each release has an archive of `fledge` for every desktop platform, built with Fledge itself: the archive holds `fledge`, the Ruby it runs on, and Fledge's gems, in one folder. You need no Ruby, Bundler, or compiler to install it or to run it.
 
-To keep Fledge in a project's `Gemfile` instead, as a gem from Fledge's repository on GitHub, see [Installation](../../README.md#as-a-gem) in the README.
+Fledge is installed only as this app. A project that keeps Fledge in its `Gemfile` moves to it, as [Move a project from the gem](#move-a-project-from-the-gem) says.
 
 ## Pick the archive for your computer
 
@@ -182,6 +182,28 @@ linux-x64 = { asset_pattern = "fledge-x86_64-linux-musl.tar.gz" }
 linux-arm64 = { asset_pattern = "fledge-aarch64-linux-musl.tar.gz" }
 ```
 <!-- SPDX-SnippetEnd -->
+
+## Move a project from the gem
+
+Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile` as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. That is no longer a way to install Fledge, so a project that has the line moves to the app:
+
+1. Install the app of the release the line's tag names, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the mise recipe [above](#install-it-with-mise), in the project's `mise.toml`.
+2. Take the `fledge` line out of the project's `Gemfile`, and lock the project again, so that `Gemfile.lock` holds only your program's gems. fledge refuses a lockfile the `Gemfile` has moved past.
+
+   <!-- SPDX-SnippetBegin -->
+   <!--
+     SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+     SPDX-License-Identifier: MIT-0
+   -->
+   ```sh
+   bundle install
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   A project that kept Fledge in a separate `Gemfile`, such as `build/Gemfile`, to keep it out of the app, deletes that file and its `Gemfile.lock`.
+3. Run `fledge build` where you ran `bundle exec fledge build`, in scripts and CI jobs too: the app is no part of the project's bundle.
+
+The app then holds only the gems your program's `Gemfile.lock` locks, with none of Fledge's, and no longer pins your program's `bigdecimal` and `base64` to the older versions that Fledge's KDL reader needed.
 
 ## Upgrade or remove it
 

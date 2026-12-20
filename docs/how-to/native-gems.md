@@ -73,7 +73,7 @@ A Linux with glibc 2.28 can have a libstdc++ no newer than `GLIBCXX_3.4.24` and 
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build
+$ fledge build
 fledge build: warning: census 1.0.0's lib/census/census.so needs GLIBCXX_3.4.29 of libstdc++, so the app for x86_64-linux may not start on a Linux with glibc 2.28, the oldest Fledge's runtime runs on, where libstdc++ may have no newer than GLIBCXX_3.4.24 and CXXABI_1.3.11. Fledge compiled it on this computer: build the app on AlmaLinux 8 with its gcc-toolset compiler, such as gcc-toolset-14-gcc-c++, to lower that.
 ```
 <!-- SPDX-SnippetEnd -->
@@ -90,7 +90,7 @@ To keep an app running there, on x86-64 or on ARM64's opt-in runtime, build it o
 ```console
 $ dnf install gcc-toolset-14-gcc-c++
 $ source /opt/rh/gcc-toolset-14/enable
-$ bundle exec fledge build
+$ fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 

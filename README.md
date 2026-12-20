@@ -118,42 +118,7 @@ fledge --version
 
 To upgrade, install the newer release's archive in place of the old one, and build your apps again: an app keeps the runtime it was built with. [The changelog](CHANGELOG.md) lists what changed in each release, and marks each breaking change.
 
-### As a gem
-
-Fledge is also a gem, which Bundler installs from Fledge's repository on GitHub, at a release's tag, for a project that keeps the Fledge it builds with in its `Gemfile`. Add it to your project's `Gemfile`:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```ruby
-gem "fledge", github: "setdef/Fledge", tag: "v0.31.0"
-```
-<!-- SPDX-SnippetEnd -->
-
-Then, with Ruby 4.1, install it with Bundler 4.1.1, the Bundler in every desktop runtime, and check that it runs:
-
-<!-- SPDX-SnippetBegin -->
-<!--
-  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
-  SPDX-License-Identifier: MIT-0
--->
-```console
-$ gem install bundler -v 4.1.1
-$ bundle _4.1.1_ install
-$ bundle exec fledge --version
-fledge 0.31.0
-```
-<!-- SPDX-SnippetEnd -->
-
-Wherever these pages write `fledge`, run `bundle exec fledge` in that project. Bundler fetches the gem with Git, and compiles `bigdecimal`, which Fledge's `fledge.kdl` reader depends on, so installing it needs Git and a C compiler.
-
-The gem runs on your Ruby, which has to be a Ruby 4.1, a preview or release candidate of 4.1.0 included. `fledge build` refuses another minor version, and says which Ruby to use. On Windows, use RubyInstaller's Ruby 4.1. RubyInstaller publishes no preview, so before Ruby 4.1.0 its one Ruby 4.1 is [its head build](https://github.com/oneclick/rubyinstaller2/releases/tag/rubyinstaller-head), a daily build of Ruby's master.
-
-`Gemfile.lock` then ends with `BUNDLED WITH 4.1.1`, and `bundle` in the project runs Bundler 4.1.1. The app runs with the Bundler `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does, so it uses the runtime's. When `Gemfile.lock` lists another, fledge ships that one in the app too, and needs its checksum in `Gemfile.lock`, as [The Bundler version](docs/how-to/gem-sources.md#the-bundler-version) says.
-
-A release's tag gives you the Fledge that downloads that release's runtimes. A gem in your `Gemfile` ships in the app, Fledge too. To keep Fledge and its gems out of the app, put the line in a separate `Gemfile`, in another folder, as [Make your app smaller](docs/how-to/smaller-apps.md) shows. To upgrade, change the tag to a newer release's, run `bundle install`, and build the app again.
+A project that keeps Fledge in its `Gemfile`, as a gem from a release's tag, moves to the app: [Move a project from the gem](docs/how-to/install-fledge.md#move-a-project-from-the-gem) says how. Fledge is installed only as the app.
 
 ## Usage
 

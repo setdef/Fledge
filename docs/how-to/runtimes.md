@@ -28,7 +28,7 @@ To keep runtimes with a project, or on a shared drive, download them from [Fledg
 -->
 ```console
 $ export FLEDGE_RUNTIME_DIR=/srv/fledge-runtimes
-$ bundle exec fledge build
+$ fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -45,7 +45,7 @@ A company that proxies downloads can serve the release's files from its own serv
 -->
 ```console
 $ export FLEDGE_RUNTIME_MIRROR=https://artifacts.example.com/fledge
-$ bundle exec fledge build
+$ fledge build
 Downloading fledge-runtime-0.17.0-x86_64-linux.tar.gz from https://artifacts.example.com/fledge/v0.17.0
 ```
 <!-- SPDX-SnippetEnd -->
@@ -79,7 +79,7 @@ A Fledge release may have to be withdrawn, or a runtime in it. When GitHub answe
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build
+$ fledge build
 fledge build: could not download https://github.com/setdef/Fledge/releases/download/v0.28.0/fledge-runtime-0.28.0-x86_64-linux.tar.gz: 404 Not Found. Fledge 0.28.0's fledge-runtime-0.28.0-x86_64-linux.tar.gz is no longer available there. Upgrade Fledge: its releases are listed at https://github.com/setdef/Fledge/releases. To build on runtimes you built yourself (rake runtime), set FLEDGE_RUNTIME_DIR to a folder of them and FLEDGE_RUNTIME_DIR_UNCHECKED=1.
 ```
 <!-- SPDX-SnippetEnd -->

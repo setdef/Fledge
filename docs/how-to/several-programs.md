@@ -29,7 +29,7 @@ Then build the project:
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build
+$ fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -68,7 +68,7 @@ To build one of the listed programs as an app of its own, name its file:
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build bin/rocket-run-server
+$ fledge build bin/rocket-run-server
 ```
 <!-- SPDX-SnippetEnd -->
 

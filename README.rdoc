@@ -27,15 +27,9 @@ on your +PATH+. It needs no Ruby, and compiles nothing:
 {Install Fledge}[https://github.com/setdef/Fledge/blob/trunk/docs/how-to/install-fledge.md]
 names the archive for each computer, and covers Linux, Windows, and mise.
 
-Fledge is also a gem, which Bundler installs from its release tag on
-GitHub into a project's +Gemfile+:
-
-  gem "fledge", github: "setdef/Fledge", tag: "v0.31.0"
-
-With Ruby 4.1, install it with Bundler 4.1.1, the Bundler every desktop app
-carries, and run it as <tt>bundle exec fledge</tt>. Bundler fetches it with
-+git+, and compiles +bigdecimal+, which Fledge's KDL reader needs, so a C
-compiler has to be on your +PATH+ too.
+Fledge is installed only as this app. A project that keeps Fledge in its
++Gemfile+ moves to it: {Move a project from the gem}[https://github.com/setdef/Fledge/blob/trunk/docs/how-to/install-fledge.md#move-a-project-from-the-gem]
+says how.
 
 == Use
 

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** Fledge is installed only as the `fledge` app that each release publishes. A project no longer keeps Fledge in its `Gemfile`, as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`, and the pages stop telling a developer to. To move a project that does, take the line out of its `Gemfile`, run `bundle install`, install the app of that release or a newer one (0.30.3 is the first with an app), and run `fledge build` where you ran `bundle exec fledge build` ([Move a project from the gem](docs/how-to/install-fledge.md#move-a-project-from-the-gem)).
+
 ### Fixed
 
 - `fledge ios run` reads a program's output and exit status when simctl says the app "did launch, but has since exited or crashed". On a busy Mac, simctl says so for an app whose program ran to its end before simctl read the Simulator's answer, and the run failed with that message.

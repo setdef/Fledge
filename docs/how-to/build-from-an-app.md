@@ -28,7 +28,7 @@ Build it from the engine:
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build --from dist/Engine-x86_64-linux ../rocket-run
+$ fledge build --from dist/Engine-x86_64-linux ../rocket-run
 ```
 <!-- SPDX-SnippetEnd -->
 

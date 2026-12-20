@@ -6,6 +6,7 @@ require "json"
 require "open3"
 require_relative "skip_line"
 require_relative "source_digest"
+require_relative "used_code"
 
 # The test files of a tier that passed on this computer, each with what
 # its run used, so that the check before a push (tasks/check.rake) runs
@@ -37,6 +38,8 @@ class TestPasses
   # Where the records of the integration tests' passes are, relative to
   # the repository.
   INTEGRATION = File.join("tmp", "integration-passes.json")
+  # Where the records of the unit tests' passes are.
+  UNIT = File.join("tmp", "unit-passes.json")
 
   # The digest of what a run has besides the repository's files: each
   # runtime archive in the folder +runtimes+ by name, size, and time, the
@@ -144,15 +147,13 @@ class TestPasses
     # How many tests of +test+ skipped for each message.
     def skips(test) = @skips[test].dup
 
-    # Whether a process of +test+ listed a folder that can hold code.
-    def lists?(test) = parts(test).any? { |part| part[:lists] }
+    # The folders of the repository that a process of +test+ listed ("" for
+    # the repository's own).
+    def listed(test) = parts(test).flat_map { |part| part[:lists] }.uniq.sort
 
     # Whether a process of +test+ started a process in the repository, or
-    # named a path in it to one. What a process starts before it runs any
-    # test file counts for none: that is Bundler evaluating fledge.gemspec,
-    # which lists the gem's files with git, in the process that forks the
-    # unit tests (tasks/file_forks.rb), and a record holds every path.
-    def starts?(test) = own(test).any? { |part| part[:starts] }
+    # named a path in it to one.
+    def starts?(test) = parts(test).any? { |part| part[:starts] }
 
     # The Ruby files of the repository that a process of +test+ read as
     # text.
@@ -183,11 +184,12 @@ class TestPasses
     end
 
     private def part(lines)
-      part = { pid: lines[0].delete_prefix("pid "), test: lines[1].delete_prefix("test").strip, lists: lines.include?("lists"), starts: lines.include?("starts"), read: [], load: [], ran: [] }
+      part = { pid: lines[0].delete_prefix("pid "), test: lines[1].delete_prefix("test").strip, lists: [], starts: lines.include?("starts"), read: [], load: [], ran: [] }
       lines.drop(2).each do |line|
         kind, rest = line.split(" ", 2)
         part[:load] << rest if kind == "load"
         part[:read] << rest if kind == "read"
+        part[:lists] << rest.to_s if kind == "lists"
         part[:ran] << rest.split(" ", 3).then { |number, column, path| [Integer(number), Integer(column), path] } if kind == "ran"
       end
       @parts << part
@@ -215,7 +217,7 @@ class TestPasses
     text = used.read(test).to_h { |path| [path, before[path]] }
     {
       "environment" => @environment,
-      "lists" => used.lists?(test),
+      "lists" => used.listed(test).any? { |folder| code_in?(folder, before) },
       "starts" => used.starts?(test),
       "code" => code(used.code(test)),
       "text" => text,
@@ -261,6 +263,11 @@ class TestPasses
     left_out = unseen?(record) ? [] : [record["lists"] ? record["code"].keys : code_of_every_record, record["text"].keys]
     (@rests ||= {})[left_out] ||= Digest::SHA256.hexdigest(JSON.generate(current.except(*left_out.flatten).sort))
   end
+
+  # Whether +folder+, a folder of the repository ("" for its own), holds a
+  # Ruby file among +files+ (#files); a listing of any other can't have
+  # found code.
+  private def code_in?(folder, files) = files.each_key.any? { |path| UsedCode.code?(path) && (folder.empty? || path.start_with?("#{folder}/")) }
 
   private def unseen?(record) = @whole && (record["lists"] || record["starts"])
 

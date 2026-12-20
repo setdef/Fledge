@@ -43,16 +43,26 @@ class CheckStepsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
   def steps(changed: [], typed: false, documented: false, restyled: false, integration_tests: [], shellcheck: "/bin/shellcheck", rubocop_inspects: nil, runtimes: nil,
-    passes: nil, used_code: nil
+    passes: nil, used_code: nil, unit: nil
   )
     change = Change.new(changed, typed, documented, restyled, integration_tests)
-    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:, runtimes:, passes:, used_code:)
+    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:, runtimes:, passes:, used_code:, unit:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
 
   def test_the_unit_tests_are_a_lane_of_one_step_that_rake_runs
     assert_equal({ "rake test" => %w[bundle exec rake test] }, commands(steps.tests))
+  end
+
+  # Where the check keeps the unit tests' passes (UnitCheck), their lane
+  # runs the files whose pass no longer holds, and is empty when every
+  # pass holds.
+  def test_the_unit_tests_whose_passes_the_check_keeps_are_the_steps_of_their_lane
+    step = ParallelRuns::Job.new(name: "the unit tests of 1 file(s)", command: %w[ruby file_forks.rb test/a_test.rb])
+
+    assert_equal [step], steps(unit: Struct.new(:jobs).new([step])).tests
+    assert_empty steps(unit: Struct.new(:jobs).new([])).tests
   end
 
   def test_a_change_to_no_integration_test_leaves_their_lane_empty

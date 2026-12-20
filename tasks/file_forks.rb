@@ -51,6 +51,9 @@ module FileForks
   # printing to +out+, and answers whether every file's tests passed.
   def self.run(files, out: $stdout)
     UsedCode.flush if defined?(UsedCode) && UsedCode.started?
+    # Compacts and ages the heap, so that each forked process copies fewer
+    # of this one's pages as it collects garbage.
+    Process.warmup
     seed = ENV["SEED"] ||= (Random.new_seed % 0xFFFF).to_s
     out.print "Run options: --seed #{seed}\n\n# Running:\n\n"
     out.flush

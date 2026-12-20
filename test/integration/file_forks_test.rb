@@ -68,13 +68,27 @@ class FileForksTest < Minitest::Test
       "popen" => "  def test_it = assert(IO.popen(['cat', #{File.join(ROOT, 'lib', 'fledge.rb').inspect}], &:read))",
       "loading" => "  TRACKED = IO.popen(['git', 'ls-files'], chdir: #{ROOT.inspect}, &:read)\n  def test_it = refute_empty(TRACKED)",
     }.map { |name, body| write_test(name, body, head: "require 'open3'\n") }
+    # This Ruby, with the record's variables, writes down what it reads.
+    reader = write_test("reader", "  def test_it = assert(system(RbConfig.ruby, '-e', 'File.read(ARGV[0])', #{File.join(ROOT, 'tasks', 'fast_check.rb').inspect}))")
     # A build machine's temporary folder can sit beside the checkout, with
     # a name that starts with the checkout's.
     elsewhere = write_test("elsewhere", "  def test_it = assert(system('git', 'init', '-q', Dir.pwd) && system('true', #{"#{ROOT}.tmp/a".inspect}))")
-    use = recorded(*started, elsewhere)
+    use = recorded(*started, elsewhere, reader)
 
     assert_equal [], started.reject { |test| use.starts?(test) }
-    refute use.starts?(elsewhere), "Bundler's git ls-files for fledge.gemspec, as the forking process sets up, counts for no test"
+    refute use.starts?(reader)
+    assert_includes use.read(reader), "tasks/fast_check.rb"
+    refute use.starts?(elsewhere), "fledge.gemspec's git ls-files, as Bundler sets up each process, counts for no test"
+    assert_empty use.listed(elsewhere), "Bundler's search for gemspecs, as it sets up each process, counts for no test"
+  end
+
+  # A listing matters when what it finds can be code.
+  def test_a_listing_of_a_folder_that_holds_ruby_is_written_down_and_of_one_that_holds_none_is_not
+    code = write_test("code", "  def test_it = refute_empty(Dir.glob('tasks/*.rb', base: #{ROOT.inspect}))")
+    workflows = write_test("workflows", "  def test_it = refute_empty(Dir.glob('.github/workflows/*.yml', base: #{ROOT.inspect}))")
+    use = recorded(code, workflows)
+
+    assert_equal [["tasks"], [".github/workflows"]], [use.listed(code), use.listed(workflows)]
   end
 
   def test_files_whose_tests_pass_pass_with_the_counts_of_them_all

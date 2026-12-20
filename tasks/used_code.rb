@@ -25,14 +25,15 @@ module UsedCode
   # The process that starts the tests, which records nothing (.start).
   RUNNER = "FLEDGE_USED_CODE_RUNNER"
 
-  # The variables that start the record, into the folder +folder+, in
-  # every Ruby a step of the check starts: the step's first Ruby is the
-  # +runner+, which starts the tests and records nothing, unless the
-  # runner is given ("none" names no process).
-  def self.environment(folder, runner: nil)
+  # The variables that start the record of what the repository at +root+
+  # holds, into the folder +folder+, in every Ruby a step of the check
+  # starts: the step's first Ruby is the +runner+, which starts the tests
+  # and records nothing, unless the runner is given ("none" names no
+  # process).
+  def self.environment(folder, runner: nil, root: File.expand_path("..", __dir__))
     {
       OUT => folder,
-      ROOT => File.expand_path("..", __dir__),
+      ROOT => root,
       RUBY => RbConfig.ruby,
       RUNNER => runner,
       # A test that runs such a step runs it inside a test of its own.
@@ -106,7 +107,7 @@ module UsedCode
     @out = ENV.fetch(OUT)
     @count = 0
     @read = {}
-    @lists = false
+    @lists = {}
     @starts = false
     IO.singleton_class.prepend(Reads)
     File.prepend(Opens)
@@ -128,7 +129,7 @@ module UsedCode
   # file named now, and starts counting again.
   def self.flush
     lines = ["pid #{Process.pid}", "test #{ENV.fetch(TEST, '')}"]
-    lines << "lists" if @lists
+    @lists.each_key { |folder| lines << "lists #{folder}" }
     lines << "starts" if @starts
     @read.each_key { |path| lines << "read #{path}" }
     Coverage.result(stop: false, clear: true).each do |path, coverage|
@@ -138,7 +139,7 @@ module UsedCode
       coverage.fetch(:methods, {}).each { |(_, _, line, column), count| lines << "ran #{line} #{column} #{relative}" if count.positive? }
     end
     @read = {}
-    @lists = false
+    @lists = {}
     @starts = false
     File.write(File.join(@out, "#{Process.pid}-#{@count += 1}.txt"), "#{lines.join("\n")}\n")
   end
@@ -155,13 +156,13 @@ module UsedCode
   end
 
   # Notes a listing of +pattern+'s folder, under +base+ when given, when
-  # that folder can hold a Ruby file of the repository.
+  # that folder is the repository's and can hold a Ruby file of it.
   def self.list(pattern, base)
     return unless pattern.is_a?(String) || pattern.respond_to?(:to_path)
 
     folder = File.expand_path(pattern.to_s[/\A[^*?\[{]*/].sub(%r{[^/]*\z}, ""), base || Dir.pwd)
     relative = inside(File.join(folder, ""))&.chomp("/")
-    @lists = true if relative && !relative.match?(DATA)
+    @lists[relative] = true if relative && !relative.match?(DATA) && !setup?
   end
 
   # Notes a process started with +arguments+ and +options+, as
@@ -169,17 +170,37 @@ module UsedCode
   # arguments, or a variable given it names a path in the repository:
   # git, a shell, or tar there reads files that no record shows.
   def self.started(arguments, options)
+    return if recorded?(arguments, options) || setup?
+
     given = [*arguments, options].flatten.flat_map { |part| part.is_a?(Hash) ? part.values : [part] }.flatten
     folder = [*arguments, options].grep(Hash).filter_map { |hash| hash[:chdir] }.last || Dir.pwd
     @starts = true if [File.expand_path(folder.to_s), *given].any? { |word| (word.is_a?(String) || word.respond_to?(:to_path)) && word.to_s.match?(@named) }
   end
 
-  private_class_method def self.inside(path)
-    path.delete_prefix(@root) if path.start_with?(@root)
+  # Whether Bundler is setting up this process (bundler/setup, which
+  # RUBYOPT loads in every process bundle exec starts). It reads Gemfile,
+  # Gemfile.lock, and fledge.gemspec, which lists the gem's files with
+  # git, and it finds the gemspecs and the folders of manual pages by
+  # their names. Those files are in every test's rest
+  # (tasks/test_passes.rb), and the paths it finds are too, so what it
+  # lists or starts counts for no test.
+  private_class_method def self.setup? = caller_locations.any? { |location| location.path.end_with?("/bundler/setup.rb") }
+
+  # Whether +relative+, a path in the repository, is a Ruby file of it.
+  def self.code?(relative) = (relative.end_with?(".rb") || relative == "exe/fledge") && !relative.match?(DATA)
+
+  # Whether a process started with +arguments+ and +options+ is the Ruby
+  # the record is for, with the record's variables, which writes down what
+  # it does itself, under the test that started it.
+  private_class_method def self.recorded?(arguments, options)
+    words = arguments.flatten
+    given = words.first.is_a?(Hash) ? words.shift : {}
+    kept = [*words.grep(Hash), options].none? { |hash| hash[:unsetenv_others] } && (given.keys & [OUT, ROOT, RUBY, TEST, RUNNER, "RUBYOPT"]).empty?
+    kept && words.first == ENV[RUBY] && ENV.fetch("RUBYOPT", "").include?("-r#{File.expand_path(__FILE__)}")
   end
 
-  private_class_method def self.code?(relative)
-    (relative.end_with?(".rb") || relative == "exe/fledge") && !relative.match?(DATA)
+  private_class_method def self.inside(path)
+    path.delete_prefix(@root) if path.start_with?(@root)
   end
 end
 

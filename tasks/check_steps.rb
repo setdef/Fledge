@@ -6,7 +6,8 @@ require_relative "parallel_runs"
 
 # The steps of the fast check before a push (bin/check, tasks/check.rake),
 # as commands that tasks/parallel_runs.rb runs in lanes at once: the
-# unit tests in one, which take as long as the lints together; every
+# unit tests in one, those whose pass no longer holds where the check
+# keeps their passes (tasks/unit_check.rb); every
 # lint, the type checks, and the package check, one after another, in
 # the second; and the integration tests, when the commits change a file
 # that any reads, in the third, and each one that runs apart in a lane
@@ -32,13 +33,16 @@ class CheckSteps
   # integration tests take their runtimes from the folder +runtimes+,
   # when it is named (CheckoutRuntimes), and leave out each file that
   # +passes+ (TestPasses), when given, says needn't run, writing
-  # the code they use into the folder +used_code+, when it is named.
-  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, runtimes: nil, passes: nil, used_code: nil)
+  # the code they use into the folder +used_code+, when it is named. The
+  # unit tests are +unit+'s steps (UnitCheck), where the check keeps their
+  # passes, and rake test's otherwise.
+  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, runtimes: nil, passes: nil, used_code: nil, unit: nil)
     @check = check
     @root = root
     @runtimes = runtimes
     @passes = passes
     @used_code = used_code
+    @unit = unit
     @lint_files = lint_files
     @rubocop_inspects = rubocop_inspects
 
@@ -55,9 +59,10 @@ class CheckSteps
     results
   end
 
-  # The unit tests, the first lane.
+  # The unit tests, the first lane: those whose pass no longer holds
+  # (UnitCheck#jobs), or every one through rake test.
   def tests
-    [job("rake test", *rake("test"))]
+    @unit ? @unit.jobs : [job("rake test", *rake("test"))]
   end
 
   # The integration test files the check runs: those FastCheck chooses

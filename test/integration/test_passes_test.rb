@@ -168,6 +168,18 @@ class TestPassesTest < Minitest::Test
     assert_equal TESTS.first(1), running
   end
 
+  # Only a folder that holds a Ruby file can show a test code it didn't
+  # load.
+  def test_a_file_that_lists_a_folder_without_ruby_runs_only_as_a_file_that_lists_none_would
+    @whole = true
+    write("config/a.yml" => "a: 1\n")
+    git("add", "--all")
+    recorded(extra: ["lists config"])
+    write("lib/a.rb" => A.sub("def y = 2", "def y = 3"))
+
+    assert_empty running
+  end
+
   # git ls-files --eol, run in the repository, reads every file's bytes.
   def test_a_file_that_started_a_process_about_the_repository_runs_after_any_edit_where_its_tier_holds_it_to_every_file
     @whole = true

@@ -137,6 +137,10 @@ Rejected:
 - **Holding each file to everything its process ran before it:** a file would run again after an edit inside any method that a file before it ran, and the last file after an edit inside any method at all.
 - **Holding to every file a test that starts any process:** a run of the unit tier starts git 1,102 times and `tar` about 1,000 times (issue 435), and every test that starts one would run again after every change.
 - **The unit tests in several processes** (issue 435): the loaded Mac has no idle processors for them.
+- **A part of the record for each test,** as the integration step first wrote: for the unit tier it took 5,345 parts and 63 MB, and 9 seconds of a 56-second run on x86_64 Linux. A pass is kept for a file, so a part for each file holds all the record needs.
+- **Leaving out only what the forking process lists and starts:** each Ruby a test starts under `bundle exec` sets up Bundler too, and the test would count as one that started git in the repository.
+- **Leaving out every listing and start with Bundler's code on the stack:** a test that has Bundler run a command, as `Bundler.with_unbundled_env { system(...) }` does, would go unseen.
+- **Keeping in a test's rest only the data it read:** `File.exist?` and `File.size` read what a file is without opening it, so a test's verdict can rest on a file no record shows it read.
 
 ### Which runtimes the check's integration tests take
 

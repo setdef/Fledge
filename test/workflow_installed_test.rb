@@ -115,7 +115,8 @@ class WorkflowInstalledTest < Minitest::Test
       File.write(File.join(app, "fledge"), "#!/bin/sh\necho 'fledge #{version}'\n")
       File.chmod(0o755, File.join(app, "fledge"))
       archive = File.join(release, "fledge-x86_64-linux.tar.gz")
-      _, tar = Open3.capture2e("tar", "-czf", archive, "-C", File.join(dir, "app"), "fledge-x86_64-linux")
+      # GNU tar reads a drive letter's colon as a host, so tar gets relative paths.
+      _, tar = Open3.capture2e("tar", "-czf", "release/fledge-x86_64-linux.tar.gz", "-C", "app", "fledge-x86_64-linux", chdir: dir)
       raise "tar failed" unless tar.success?
 
       File.write(File.join(release, "SHA256SUMS"), listed ? "#{sum || Digest::SHA256.file(archive).hexdigest}  fledge-x86_64-linux.tar.gz\n" : "#{'0' * 64}  fledge-runtime-0.19.1-x86_64-linux.tar.gz\n")

@@ -49,7 +49,6 @@ class StepInputs
     fledge.gemspec
     Rakefile
     mise.toml
-    mise.rust.toml
     mise.android.toml
   ].freeze
 

@@ -45,18 +45,23 @@ jq = "1.8.2"
 # Rust compiles the Rust gems of the examples and fixtures: rust_phone's
 # for each phone's targets, whose standard libraries rustup adds (the
 # iOS device and Simulator, and Android's arm64-v8a and x86_64), and
-# rust_lengths' for the desktop. CI's x64 Windows leg reads its release
-# here, and the pin watch moves it with runtime/sources.yml's rust
-# (runtime/upstreams.yml, rust). mise
-# installs it with rustup, which checks every component it downloads
-# against the SHA-256 that release's manifest lists
-# (channel-rust-1.100.1.toml). x64 Windows's Rust is in mise.rust.toml,
-# with the LLVM that compiling a Rust gem needs there, and not here as
-# a second entry for Windows: mise 2026.10.11, the release CI pins,
-# installs every entry of a tool named on its command line whatever
-# its os, so CI's mise install ruby rust on Linux and macOS would try
-# Windows's toolchain and fail. Each tool here has one entry.
-rust = { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] }
+# rust_lengths' for the desktop. mise installs it with rustup, which
+# checks every component it downloads against the SHA-256 that release's
+# manifest lists (channel-rust-1.100.1.toml). The pin watch moves all
+# three entries with runtime/sources.yml's rust (runtime/upstreams.yml,
+# rust). On Windows the toolchain's name carries Rust's GNU target for the
+# processor, the one rb-sys compiles for Outfit's Ruby, a MinGW build:
+# rustup, which mise starts with MSVC's host there, would otherwise
+# install MSVC's, and rb-sys refuses it. No CI job names rust to mise:
+# mise 2026.10.11, the release CI pins, installs every entry of a tool
+# named on its command line whatever its os. A job that needs Rust
+# installs every tool of its system, and x64 Windows's, which names its
+# tools, takes the release from here and installs it itself (ci.yml).
+rust = [
+  { version = "1.100.1", profile = "minimal", targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,x86_64-linux-android", os = ["linux", "macos"] },
+  { version = "1.100.1-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },
+  { version = "1.100.1-aarch64-pc-windows-gnullvm", profile = "minimal", os = ["windows/arm64"] },
+]
 
 # Fledge's tools, its tests, and CI's jobs run on Outfit's default ruby
 # from the release of runtime/sources.yml's outfit pin, the ruby every
@@ -315,6 +320,20 @@ os = ["linux"]
 platforms.linux-x64 = { url = "https://files.pythonhosted.org/packages/1d/fc/716c1e62e512ef1c160e7984a73a5fc7df45166f2ff3f254e71c58076f7c/libclang-18.1.1-py2.py3-none-manylinux2010_x86_64.whl", checksum = "sha256:c533091d8a3bbf7460a00cb6c1a71da93bffe148f172c7d03b1c31fbf8aa2a0b", format = "zip" }
 platforms.linux-arm64 = { url = "https://files.pythonhosted.org/packages/3c/3d/f0ac1150280d8d20d059608cf2d5ff61b7c3b7f7bcf9c0f425ab92df769a/libclang-18.1.1-py2.py3-none-manylinux2014_aarch64.whl", checksum = "sha256:54dda940a4a0491a9d1532bf071ea3ef26e6dbaf03b5000ed94dd7174e8f9592", format = "zip" }
 
+# On x64 Windows, the libclang that bindgen loads is LLVM's own release,
+# with clang's headers beside it, as CI's Windows runners have it, by the
+# SHA-256 GitHub records for the asset. The wheel above lacks those
+# headers, and MSYS2's GCC, whose headers Linux lends the wheel, begins
+# its stdarg.h and stddef.h with an #include_next that clang cannot
+# follow. The MSYS2 above has no libclang for x64, but its CLANGARM64
+# environment has libclang and clang's headers, so ARM64 Windows
+# downloads no LLVM, and macOS finds Xcode's. It runs at build time only,
+# and no runtime or app carries it.
+[tools."http:llvm"]
+version = "23.1.6"
+os = ["windows/x64"]
+platforms.windows-x64 = { url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang%2Bllvm-23.1.6-x86_64-pc-windows-msvc.tar.zst", checksum = "sha256:7623f582089983c1cb51030cf1996514b19464e5669099571b399e8543770155", strip_components = 1 }
+
 # On macOS and Linux, LLVM's llvm-objdump and llvm-readobj, which read
 # the PE files of Windows runtimes and the other formats that the
 # computer's tools can't (Fledge::Binary::Readers.llvm), so that the
@@ -348,18 +367,17 @@ FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"
 # that a person or CI has set wins. Elsewhere the variable is empty,
 # which the tests read as unset.
 FLEDGE_LLVM = { value = '{% if get_env(name="FLEDGE_LLVM", default="") != "" %}{{ get_env(name="FLEDGE_LLVM") }}{% elif tools["http:llvm-mingw"] is defined %}{{ tools["http:llvm-mingw"].path }}/bin{% endif %}', tools = true }
-# Where the libclang wheel is installed, or on Windows the LLVM of
-# mise.rust.toml, bindgen loads its libclang: LIBCLANG_PATH, which
+# Where the libclang wheel is installed, or on Windows LLVM (x64) or the
+# MSYS2 of ARM64, bindgen loads its libclang: LIBCLANG_PATH, which
 # .config/mise/libclang.env sets from FLEDGE_LIBCLANG, names its folder,
 # with forward slashes, and clang-sys then searches that folder alone.
-# Where neither is, as on a Mac or in CI's legs that install only some
-# tools, mise
-# reads no such file and FLEDGE_LIBCLANG is empty, and clang-sys finds
-# the computer's own libclang as before. An empty LIBCLANG_PATH would
-# hide that one, and an empty LIBRARY_PATH, which clang-sys searches
-# too, puts the current folder first in GCC's search for libraries, so
-# neither is set at all there.
-FLEDGE_LIBCLANG = { value = '{% if tools["http:libclang"] is defined %}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native{% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\", to="/") }}/bin{% endif %}', tools = true }
+# Where none is, as on a Mac or in CI's legs that install only some
+# tools, mise reads no such file and FLEDGE_LIBCLANG is empty, and
+# clang-sys finds the computer's own libclang as before. An empty
+# LIBCLANG_PATH would hide that one, and an empty LIBRARY_PATH, which
+# clang-sys searches too, puts the current folder first in GCC's search
+# for libraries, so neither is set at all there.
+FLEDGE_LIBCLANG = { value = '{% if tools["http:libclang"] is defined %}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native{% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\", to="/") }}/bin{% elif os() == "windows" and arch() == "arm64" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path | replace(from="\\", to="/") }}/clangarm64/bin{% endif %}', tools = true }
 # On Windows, mise's data folder, where .config/mise/rust-homes.env puts
 # rustup's and cargo's homes, since they would otherwise ask Windows for
 # the account's profile folder and share one store with every workspace.
@@ -379,7 +397,7 @@ FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | 
 # empty there too.
 _.file = [
   { path = ".config/mise/{{ os() }}-{{ arch() }}.env", tools = true },
-  { path = '.config/mise/{% if tools["http:libclang"] is defined or tools["http:llvm"] is defined %}libclang{% else %}none{% endif %}.env', tools = true, expand = true },
+  { path = '.config/mise/{% if tools["http:libclang"] is defined or tools["http:llvm"] is defined or (os() == "windows" and arch() == "arm64" and tools["http:msys2"] is defined) %}libclang{% else %}none{% endif %}.env', tools = true, expand = true },
   { path = '.config/mise/{% if os() == "windows" %}rust-homes{% else %}none{% endif %}.env', expand = true },
 ]
 MSYS2_PATH = { value = '{% if os() == "windows" and tools["http:msys2"] is defined %}{{ tools["http:msys2"].path }}{% endif %}', tools = true }

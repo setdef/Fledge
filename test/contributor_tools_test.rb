@@ -172,34 +172,32 @@ class ContributorToolsTest < Minitest::Test
     assert_includes line, expected
   end
 
-  def rust_toml = File.read(File.join(ROOT, "mise.rust.toml"))
-
   # On x64 Windows, where neither the wheel nor the C compiler's headers
   # serve, mise installs LLVM's own release, which carries libclang with
-  # clang's headers, as CI's Windows runners have it, by its SHA-256; but
-  # only with MISE_ENV=rust, since it is 4 GB unpacked, and every download
-  # that file names is pinned so too.
-  def test_mise_installs_llvm_for_bindgen_on_x64_windows_with_mise_env_rust
-    downloads = rust_toml.lines.grep(/\burl = "/)
+  # clang's headers, as CI's Windows runners have it, by its SHA-256.
+  def test_mise_installs_llvm_for_bindgen_on_x64_windows
+    block = mise_toml[/^\[tools\."http:llvm"\]\n.*?^$/m] or flunk "mise.toml installs no LLVM"
+    downloads = block.lines.grep(/\burl = "/)
 
     assert_equal 1, downloads.size
     assert_match(%r{\Aplatforms\.windows-x64 = \{ url = "https://github\.com/llvm/llvm-project/releases/download/llvmorg-23\.1\.6/clang%2Bllvm-23\.1\.6-x86_64-pc-windows-msvc\.tar\.zst", checksum = "sha256:\h{64}", strip_components = 1 \}\n\z}, downloads.first)
-    assert_includes rust_toml, %([tools."http:llvm"]\nversion = "23.1.6"\nos = ["windows/x64"]\n)
-    refute_includes mise_toml, %([tools."http:llvm"])
+    assert_includes block, %([tools."http:llvm"]\nversion = "23.1.6"\nos = ["windows/x64"]\n)
   end
 
-  # LIBCLANG_PATH names the folder of the wheel's libclang, or of LLVM's,
-  # only where one is installed, through a file mise reads only there;
+  # LIBCLANG_PATH names the folder of the wheel's libclang, of LLVM's, or
+  # of MSYS2's on ARM64 Windows, only where one is installed, through a file mise reads only there;
   # elsewhere neither it nor LIBRARY_PATH is set at all, since an empty
   # one would hide the computer's own libclang, or put the current folder
   # in GCC's search for libraries. bindgen splits the variable's words as
   # a shell would, so LLVM's Windows path has forward slashes.
   def test_libclang_path_names_the_wheel_or_llvm_only_where_one_is_installed
     wheel = %({% if tools["http:libclang"] is defined %})
-    either = %({% if tools["http:libclang"] is defined or tools["http:llvm"] is defined %})
+    msys2 = %(os() == "windows" and arch() == "arm64" and tools["http:msys2"] is defined)
+    either = %({% if tools["http:libclang"] is defined or tools["http:llvm"] is defined or (#{msys2}) %})
     llvm = %({% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\\\", to="/") }}/bin)
+    arm64 = %({% elif #{msys2} %}{{ tools["http:msys2"].path | replace(from="\\\\", to="/") }}/clangarm64/bin)
 
-    assert_includes mise_toml, %(FLEDGE_LIBCLANG = { value = '#{wheel}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native#{llvm}{% endif %}', tools = true }\n)
+    assert_includes mise_toml, %(FLEDGE_LIBCLANG = { value = '#{wheel}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native#{llvm}#{arm64}{% endif %}', tools = true }\n)
     assert_includes mise_toml, %({ path = '.config/mise/#{either}libclang{% else %}none{% endif %}.env', tools = true, expand = true },\n)
     assert_match(/^LIBCLANG_PATH=\$\{FLEDGE_LIBCLANG\}$/, File.read(File.join(ROOT, ".config", "mise", "libclang.env")))
     refute_path_exists File.join(ROOT, ".config", "mise", "none.env")
@@ -268,38 +266,40 @@ class ContributorToolsTest < Minitest::Test
     assert_equal pinned.sort, laid_out.sort
   end
 
-  # The Rust a contributor's mise installs is the release CI's desktop
-  # jobs install, with the standard library of every phone target, which
-  # a Rust gem's extension is compiled for (MobileExtensions::Rust). On
-  # x64 Windows, under MISE_ENV=rust, it is the same release for Rust's
-  # GNU host, as CI's x64 Windows leg asks for it, with Outfit's MinGW
-  # Ruby; mise.rust.toml's Rust replaces mise.toml's, so it begins
-  # with mise.toml's entry, unchanged. That leg reads the release from
-  # mise.toml as it runs.
-  def test_mise_installs_cis_rust_with_every_phone_target
+  # The Rust a contributor's mise installs is the release runtime/sources.yml
+  # pins, with the standard library of every phone target on Linux and
+  # macOS, which a Rust gem's extension is compiled for
+  # (MobileExtensions::Rust). On Windows the toolchain's name carries
+  # Rust's GNU target for the processor, as Outfit's MinGW Ruby needs.
+  # CI's x64 Windows leg, which names its tools to mise, reads the release
+  # from the entry for x64 Windows, and installs the same toolchain.
+  def test_mise_installs_the_pinned_rust_with_every_phone_target_and_windows_gnu_hosts
+    rust = sources.dig("rust", "version")
+    entries = mise_toml[/^rust = \[\n(.*?)^\]\n/m, 1] or flunk "mise.toml installs no Rust"
+    targets = Fledge::MobileExtensions::Rust::TRIPLES.values.join(",")
     steps = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true).dig("jobs", "check", "steps")
-    rust = rust_pin_ci_reads(steps.find { |step| step["id"] == "rust" })
     toolchain = steps.find { |step| step["uses"].to_s.start_with?("dtolnay/rust-toolchain@") }.dig("with", "toolchain")
-    windows = toolchain.delete_prefix("${{ steps.rust.outputs.version }}")
-    desktop = mise_toml[/^rust = (\{.*\})\n/, 1] or flunk "mise.toml installs no Rust"
-    entries = rust_toml[/^rust = \[\n(.*?)^\]\n/m, 1] or flunk "mise.rust.toml installs no Rust"
 
-    assert_includes desktop, %(version = "#{rust}")
-    assert_includes desktop, %(targets = "#{Fledge::MobileExtensions::Rust::TRIPLES.values.join(',')}")
-    assert_includes desktop, %(os = ["linux", "macos"])
-    assert_equal [%(  #{desktop},\n), %(  { version = "#{rust}#{windows}", profile = "minimal", os = ["windows/x64"] },\n)], entries.lines
+    assert_equal [
+      %(  { version = "#{rust}", profile = "minimal", targets = "#{targets}", os = ["linux", "macos"] },\n),
+      %(  { version = "#{rust}-x86_64-pc-windows-gnu", profile = "minimal", os = ["windows/x64"] },\n),
+      %(  { version = "#{rust}-aarch64-pc-windows-gnullvm", profile = "minimal", os = ["windows/arm64"] },\n),
+    ], entries.lines
+    assert_equal rust, rust_pin_ci_reads(steps.find { |step| step["id"] == "rust" })
+    assert_equal "${{ steps.rust.outputs.version }}-x86_64-pc-windows-gnu", toolchain
   end
 
   # mise 2026.10.11, the release CI pins, installs every entry of a tool
-  # named on its command line whatever its os, and CI's Linux and macOS
-  # jobs run mise install ruby rust. So mise.toml gives each tool one
-  # entry, and a second one for another system, Windows's Rust, waits in
-  # mise.rust.toml, which no CI job reads.
-  def test_mise_toml_gives_each_tool_one_entry
-    tools = mise_toml[/^\[tools\]\n(.*?)^\[/m, 1] or flunk "mise.toml has no [tools]"
+  # named on its command line whatever its os, so no job names rust to
+  # mise: a job's mise list is empty, which installs every tool of its
+  # system, or names other tools.
+  def test_no_ci_job_names_rust_to_mise
+    ci = YAML.safe_load_file(File.join(ROOT, ".github", "workflows", "ci.yml"), aliases: true)
+    legs = ci.dig("jobs", "check", "strategy", "matrix", "include")
 
-    refute_match(/^[^#\s][^=]* = \[/, tools)
-    Dir[File.join(ROOT, ".github", "workflows", "*.yml")].each { |workflow| refute_includes File.read(workflow), "MISE_ENV: rust" }
+    refute_empty legs
+    legs.each { |leg| refute_includes leg.fetch("mise").split, "rust", leg.fetch("leg") }
+    Dir[File.join(ROOT, ".github", "workflows", "*.yml")].each { |workflow| refute_match(/mise-install\.sh\b.*\brust\b|MISE_ENV: rust/, File.read(workflow), workflow) }
   end
 
   # rustup and cargo ask Windows for the account's profile folder and
@@ -374,7 +374,6 @@ class ContributorToolsTest < Minitest::Test
     end
   end
 
-  # CI's Windows legs read the pin from mise.toml with this script.
   # mise.toml's min_version names the oldest mise that reads it, the one
   # whose mise install and mise exec trust it on a computer that has
   # never run mise in this folder. Every mise CI pins satisfies it, or

@@ -23,7 +23,7 @@ class RustLengthsTest < Minitest::Test
   FIXTURE = File.expand_path("../fixtures/rust_lengths", __dir__)
 
   # The Rust mise.toml pins.
-  RUST = File.read(File.expand_path("../../mise.toml", __dir__))[/^rust = \{ version = "([^"]+)"/, 1]
+  RUST = File.read(File.expand_path("../../mise.toml", __dir__))[/^rust = \[\n  \{ version = "([^"]+)"/, 1]
 
   # What the app says on a platform whose rb_len_t is +width+ bytes wide.
   def self.expected(width) = "RustLengths binds rb_len_t in #{width} bytes, finds 3 at -1 of [1, 2, 3], " \

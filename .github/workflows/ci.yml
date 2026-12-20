@@ -229,7 +229,10 @@ jobs:
             system: Linux
             platform: aarch64-linux
             musl: aarch64-linux-musl
-            mise: ruby usage rust http:cmake http:ccache
+            # Every tool mise.toml pins for this system, Rust among them,
+            # since naming rust to mise installs its entries for every
+            # system.
+            mise: ""
             minutes: 150
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -240,7 +243,10 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            mise: ruby usage rust http:cmake http:ccache
+            # Every tool mise.toml pins for this system, Rust among them,
+            # since naming rust to mise installs its entries for every
+            # system.
+            mise: ""
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -847,15 +853,17 @@ jobs:
         with:
           marker: ${{ steps.plan.outputs.ios-tests-marker }}
 
-      # The Rust release mise.toml pins, read from there so that the pin
-      # watch moves Rust without changing a file under .github
-      # (runtime/upstreams.yml, rust).
+      # The Rust release mise.toml pins for x64 Windows, read from there so
+      # that the pin watch moves Rust without changing a file under .github
+      # (runtime/upstreams.yml, rust). This leg names its tools to mise,
+      # which would install Rust's entries for every system were rust one
+      # of them, so Rust comes from here and not from mise.
       - name: Read the Rust that mise.toml pins (x64-mingw-ucrt)
         id: rust
         if: matrix.leg == 'windows-x64' && contains(steps.plan.outputs.apps, 'test/fixtures/rust_lengths')
         run: |
-          version=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)
-          [ -n "$version" ] || { echo "::error::mise.toml pins no Rust"; exit 1; }
+          version=$(sed -n 's/^  { version = "\([^"]*\)-x86_64-pc-windows-gnu".*/\1/p' mise.toml)
+          [ -n "$version" ] || { echo "::error::mise.toml pins no Rust for x64 Windows"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The apps whose files changed, each built with fledge build as a

@@ -166,7 +166,7 @@
 # named: files that name the version for itself and not as the pin: a
 #   fact about that release, a source cited at it, a test's own data,
 #   another build's copy of the same input (mise.toml's MSYS2 zlib), or
-#   the same release used for another purpose (mise.rust.toml's LLVM). A
+#   the same release used for another purpose (mise.toml's LLVM for x64 Windows). A
 #   move leaves them as they are, and they stay true.
 #
 # A version that Ruby's Gem::Version calls a prerelease (one with a
@@ -347,7 +347,7 @@ watched:
     tag: '\Av(?<version>\d{4}\.\d+\.\d+)\z'
     names: [mise]
     ships: false
-    named: [mise.toml, mise.rust.toml, .github/scripts/mise-install.sh, tasks/setup.rb, test/contributor_tools_test.rb]
+    named: [mise.toml, .github/scripts/mise-install.sh, tasks/setup.rb, test/contributor_tools_test.rb]
   llvm-mingw:
     pins: [llvm-mingw]
     github: mstorsjo/llvm-mingw
@@ -367,7 +367,7 @@ watched:
     names: [llvm-readobj, LLVM]
     member: path
     licenses: [llvm-readobj]
-    named: [mise.rust.toml, test/contributor_tools_test.rb]
+    named: [mise.toml, test/contributor_tools_test.rb]
     linked:
       url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-{version}/llvm/utils/release/build_llvm_release.bat
       zlib-llvm-readobj: '^set zlib_version=(?<version>\S+)'
@@ -382,8 +382,7 @@ watched:
     names: [Rust]
     ships: false
     also:
-      mise.toml: ['^rust = \{ version = "(?<version>[\d.]+)"', 'channel-rust-(?<version>[\d.]+)\.toml']
-      mise.rust.toml: ['^  \{ version = "(?<version>[\d.]+)", profile', '^  \{ version = "(?<version>[\d.]+)-x86_64-pc-windows-gnu"']
+      mise.toml: ['^  \{ version = "(?<version>[\d.]+)", profile', '^  \{ version = "(?<version>[\d.]+)-x86_64-pc-windows-gnu"', '^  \{ version = "(?<version>[\d.]+)-aarch64-pc-windows-gnullvm"', 'channel-rust-(?<version>[\d.]+)\.toml']
   # continuous is its rolling tag, and old its archive.
   appimage-runtime:
     pins: [appimage-runtime]

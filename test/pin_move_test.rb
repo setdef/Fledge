@@ -351,9 +351,9 @@ class PinMoveTest < Minitest::Test
   YAML
 
   RUST_FILES = {
-    "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] }\n",
-    "mise.rust.toml" => "rust = [\n  { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] },\n" \
-      "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n]\n",
+    "mise.toml" => "# (channel-rust-1.99.1.toml).\nrust = [\n  { version = \"1.99.1\", profile = \"minimal\", os = [\"linux\", \"macos\"] },\n" \
+      "  { version = \"1.99.1-x86_64-pc-windows-gnu\", profile = \"minimal\", os = [\"windows/x64\"] },\n" \
+      "  { version = \"1.99.1-aarch64-pc-windows-gnullvm\", profile = \"minimal\", os = [\"windows/arm64\"] },\n]\n",
   }.freeze
 
   # The Alpine Ruby that runs a musl platform's tests is Docker Hub's
@@ -1250,7 +1250,7 @@ class PinMoveTest < Minitest::Test
 
   # That test reads the tree it runs in, and a move runs it on the tree
   # it moved, where the pin holds the new version. A file that names
-  # that version for another purpose, by chance (mise.rust.toml's LLVM,
+  # that version for another purpose, by chance (mise.toml's LLVM,
   # for bindgen's libclang, when llvm-readobj moved to that release, and
   # a design document's table of zlib's newest release, when zlib's pin
   # moved to it), failed the move's proof, with no person there to list

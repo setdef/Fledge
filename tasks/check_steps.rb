@@ -1,18 +1,13 @@
 # frozen_string_literal: true
 
-require_relative "integration_check"
 require_relative "lint_files"
 require_relative "parallel_runs"
 
 # The steps of the fast check before a push (bin/check, tasks/check.rake),
 # as commands that tasks/parallel_runs.rb runs in lanes at once: the
 # unit tests in one, those whose pass no longer holds where the check
-# keeps their passes (tasks/unit_check.rb); every
-# lint, the type checks, and the package check, one after another, in
-# the second; and the integration tests, when the commits change a file
-# that any reads, in the third, and each one that runs apart in a lane
-# of its own. The integration tests that need the
-# desktop to themselves run one at a time once the lanes have ended. A
+# keeps their passes (tasks/unit_check.rb); and every lint, the type
+# checks, and the package check, one after another, in the second. A
 # step is a command of its own, and not a rake task run in this process,
 # so that its output is whole and apart from the other lanes', and so
 # that stopping the check can end it.
@@ -29,19 +24,12 @@ class CheckSteps
   # What the steps answer to: +check+ (a FastCheck) says what changed, and
   # +lint_files+ (LintFiles) which files in +root+, the repository, each
   # lint reads, the files RuboCop inspects (+rubocop_inspects+) among
-  # them, and where an executable is on the PATH, if it is. The
-  # integration tests take their runtimes from the folder +runtimes+,
-  # when it is named (CheckoutRuntimes), and leave out each file that
-  # +passes+ (TestPasses), when given, says needn't run, writing
-  # the code they use into the folder +used_code+, when it is named. The
-  # unit tests are +unit+'s steps (UnitCheck), where the check keeps their
+  # them, and where an executable is on the PATH, if it is. The unit
+  # tests are +unit+'s steps (UnitCheck), where the check keeps their
   # passes, and rake test's otherwise.
-  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, runtimes: nil, passes: nil, used_code: nil, unit: nil)
+  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, unit: nil)
     @check = check
     @root = root
-    @runtimes = runtimes
-    @passes = passes
-    @used_code = used_code
     @unit = unit
     @lint_files = lint_files
     @rubocop_inspects = rubocop_inspects
@@ -49,47 +37,16 @@ class CheckSteps
     @problems = []
   end
 
-  # Runs the steps with +runs+ (a ParallelRuns): the lanes at once, then
-  # the steps that need the desktop to themselves one after another, when
-  # there are any. Answers each step's result, in that order.
+  # Runs the steps with +runs+ (a ParallelRuns): the lanes at once.
+  # Answers each step's result, in the lanes' order.
   def run(runs)
-    lanes = [tests, lints, integration, *apart].reject(&:empty?)
-    results = runs.run_lanes(lanes)
-    results += runs.run_lanes([alone]) unless alone.empty?
-    results
+    runs.run_lanes([tests, lints].reject(&:empty?))
   end
 
   # The unit tests, the first lane: those whose pass no longer holds
   # (UnitCheck#jobs), or every one through rake test.
   def tests
     @unit ? @unit.jobs : [job("rake test", *rake("test"))]
-  end
-
-  # The integration test files the check runs: those FastCheck chooses
-  # (FastCheck#integration_tests) whose record of a pass, if any, no
-  # longer holds (TestPasses#runs?).
-  def integration_tests
-    @integration_tests ||= @check.integration_tests.select { |file| @passes.nil? || @passes.runs?(file) }
-  end
-
-  # The integration tests the check runs, but for those that need the
-  # desktop to themselves, and those that run apart, or none.
-  def integration
-    files = integration_tests - ParallelRuns::ALONE - ParallelRuns::APART
-    files.empty? ? [] : [integration_job(files)]
-  end
-
-  # The lanes of the integration tests that run in a process of their own
-  # (ParallelRuns::APART), a lane for each, beside the integration lane.
-  def apart
-    (integration_tests & ParallelRuns::APART).map { |file| [integration_job([file])] }
-  end
-
-  # The integration tests that need the desktop to themselves, a step
-  # for each, which run one at a time once every lane has ended, as CI
-  # runs them (ParallelRuns::ALONE).
-  def alone
-    (integration_tests & ParallelRuns::ALONE).map { |file| integration_job([file]) }
   end
 
   # Every other step, in the order they run.
@@ -105,8 +62,6 @@ class CheckSteps
   end
 
   private def rake(*tasks) = ["bundle", "exec", "rake", *tasks]
-
-  private def integration_job(files) = IntegrationCheck.new(files:, runtimes: @runtimes, used_code: @used_code).job
 
   private def job(name, *command) = ParallelRuns::Job.new(name:, command:)
 

@@ -2,12 +2,11 @@
 
 require "open3"
 require_relative "lint_files"
-require_relative "test_tiers"
 
 # What the fast check before a push (bin/check, rake check;
 # CONTRIBUTING.md, "Committing to the trunk") reads from git: the commits about to
 # be pushed, and the files they and the working tree change, which decide
-# what it lints and whether it runs the integration tests.
+# what it lints.
 # The commits are those since the base: the commit named, or else where
 # HEAD left its upstream, or else origin/trunk. With none of these
 # known, nothing says which commits are about to be pushed, so the check
@@ -24,37 +23,8 @@ class FastCheck
   # The files that change what RuboCop asks of every file: its
   # configuration, and the lockfile that pins it and its plugins.
   RESTYLING = /\A(?:\.rubocop.*\.yml|Gemfile\.lock)\z/
-  # The files and folders (with a trailing slash) that no integration test
-  # reads: a change to nothing else runs the integration tests. The check
-  # lists what the tests leave alone, because a list of what they read
-  # falls behind each time a test starts reading another file, and then
-  # passes a commit that the gate fails (#424). A test that starts reading
-  # a path on this list fails test/integration/integration_reads_test.rb.
-  UNREAD = %w[
-    AGENTS.md
-    CLAUDE.md
-    CONTRIBUTING.md
-    SECURITY.md
-    REUSE.toml
-    .clang-format
-    .rubocop.yml
-    Steepfile
-    vendor/goodcop/
-    .config/alibi/
-    .config/cutter.yml
-    .config/workflow-pins.yml
-    docs/contributors/design/
-    docs/explanation/
-    test/misses.yml
-  ].freeze
   # The refs tried, in order, for a base no one names.
   BASES = %w[@{upstream} origin/trunk].freeze
-
-  # Whether no integration test reads +path+, relative to the root
-  # (UNREAD).
-  def self.unread?(path)
-    UNREAD.any? { |entry| entry.end_with?("/") ? path.start_with?(entry) : path == entry }
-  end
 
   # A check of the repository at +root+, of the commits since +base+
   # (a commit or ref), or since BASES' first.
@@ -105,13 +75,6 @@ class FastCheck
   # Whether a change can change what RuboCop finds in files it does not
   # touch, so that RuboCop inspects every file.
   def restyled? = touches?(RESTYLING)
-
-  # The integration test files the check runs: every one, unless each
-  # file the commits and the working tree change is one that none reads
-  # (UNREAD), and then none.
-  def integration_tests
-    (changed.all? { |path| FastCheck.unread?(path) }) ? [] : TestTiers.files(:integration, @root)
-  end
 
   # The changed files among +targets+, the files a lint reads.
   def among(targets)

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
-require_relative "../../tasks/fast_check"
 require_relative "../../tasks/test_passes"
 require_relative "../../tasks/unit_check"
 require "open3"
@@ -19,9 +18,8 @@ require "stringio"
 # file of a folder, without loading it.
 class UnitCheckTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
-  # A file no integration test reads, whose name the integration tests
-  # may not hold (test/integration/integration_reads_test.rb).
-  RULES = FastCheck::UNREAD.find { |entry| entry.end_with?(".md") }
+  # A file that only data reads.
+  RULES = "AGENTS.md"
   SHOP = <<~RUBY
     require "yaml"
 
@@ -109,7 +107,7 @@ class UnitCheckTest < Minitest::Test
 
   # The test files whose tests fail in a run of every file.
   def self.failing(repo)
-    TestTiers.files(:unit, repo) - TestPasses::Use.new(step(repo, TestPasses.new(root: repo, store: "tmp/none.json", environment: "none"))).passed
+    TestTiers.files(:unit, repo) - TestPasses::Use.new(step(repo, TestPasses.new(root: repo, environment: "none"))).passed
   end
 
   # The files the check runs again after +change+, which every file whose

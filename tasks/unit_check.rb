@@ -22,11 +22,8 @@ class UnitCheck
   def self.possible?(root, forks: Process.respond_to?(:fork)) = forks && !root.match?(/\s/)
 
   # The record of the passes of the unit tests of the repository at
-  # +root+. A unit test reads any file, those no integration test reads
-  # among them, so the record ignores none, and it holds to every file a
-  # test that listed a folder of code or started a process about the
-  # repository (TestPasses).
-  def self.passes(root) = TestPasses.new(root:, store: TestPasses::UNIT, environment: TestPasses.environment(nil), whole: true)
+  # +root+ (TestPasses).
+  def self.passes(root) = TestPasses.new(root:)
 
   # The unit tests of the repository at +root+, those whose pass +passes+
   # (TestPasses) says holds left out, writing the code they use into the

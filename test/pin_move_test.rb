@@ -1222,10 +1222,7 @@ class PinMoveTest < Minitest::Test
   # Android Gradle plugin or of Gradle regenerates
   # (tasks/gradle_dependencies.rb). The design document of the project's
   # tools names the release of pym each of its measurements was made with,
-  # which a move leaves true; runtime/upstreams.yml's named can't list it,
-  # since integration tests read that file, and the check before a push
-  # leaves them unrun for a change to the design documents alone
-  # (FastCheck::UNREAD).
+  # which a move leaves true.
   RECORDS = Pins::FILES + %w[
     CHANGELOG.md
     docs/contributors/design/project-tools.md

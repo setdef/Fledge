@@ -176,10 +176,10 @@ class PinWatchScriptTest < Minitest::Test
     assert_includes File.read(File.join(@dir, "bundle.log")), "exec rake\n"
   end
 
-  # Minitest prints each failure before the lines of the integration
-  # tests that skipped, which can be more than the 80 lines the job shows
-  # of the gate's end, so the job says each failed test and its message
-  # itself, and keeps the gate's whole output for a person to read.
+  # Minitest prints each failure before the lines that follow it, which
+  # can be more than the 80 lines the job shows of the gate's end, so the
+  # job says each failed test and its message itself, and keeps the
+  # gate's whole output for a person to read.
   def test_a_move_that_fails_the_gate_shows_each_failed_test_and_message_and_keeps_the_whole_output
     report("zlib" => "newer")
     FileUtils.touch(File.join(@dir, "fail.gate.zlib"))
@@ -199,7 +199,7 @@ class PinWatchScriptTest < Minitest::Test
 
       2 runs, 2 assertions, 1 failures, 1 errors, 0 skips
 
-      #{(1..100).map { |number| "test/file_#{number}_test.rb: 1 of 1 tests skipped, so only CI runs them: no runtime" }.join("\n")}
+      #{(1..100).map { |number| "a line of the output that follows, number #{number}" }.join("\n")}
     OUTPUT
 
     out, status = watch

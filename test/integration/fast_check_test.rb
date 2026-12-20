@@ -126,63 +126,6 @@ class FastCheckTest < Minitest::Test
     refute_predicate check, :documented?
   end
 
-  # 81da613d changed an integration test that failed on a Mac, 334b0cd4
-  # removed a method that one called, and a line added to
-  # .github/scripts/ruby-pin.sh failed another (#401, #422, #424), and the
-  # check passed each unrun. So it runs the whole tier, unless every file
-  # a change touches is one no integration test reads (FastCheck::UNREAD).
-  def test_a_change_to_files_no_integration_test_reads_runs_none
-    write("docs/contributors/design/tools.md" => "1\n", "AGENTS.md" => "1\n", "test/integration/one_test.rb" => "1\n")
-    git("update-ref", "refs/remotes/origin/trunk", commit("docs: start\n\n#{FOOTER}\n"))
-    write("docs/contributors/design/tools.md" => "2\n", "AGENTS.md" => "2\n", "docs/contributors/design/new.md" => "1\n")
-
-    assert_empty FastCheck.new(root: @root).integration_tests
-  end
-
-  def test_a_change_to_nothing_runs_none
-    write("test/integration/one_test.rb" => "1\n")
-    git("update-ref", "refs/remotes/origin/trunk", commit("test: add a test\n\n#{FOOTER}\n"))
-
-    assert_empty FastCheck.new(root: @root).integration_tests
-  end
-
-  def test_a_change_to_any_other_file_runs_every_integration_test
-    write("test/integration/one_test.rb" => "1\n", "test/integration/two_test.rb" => "1\n", "test/unit_test.rb" => "1\n")
-    git("update-ref", "refs/remotes/origin/trunk", commit("test: add tests\n\n#{FOOTER}\n"))
-    changed = %w[
-      lib/fledge.rb
-      exe/fledge
-      tasks/check.rake
-      test/support/helper.rb
-      test/test_helper.rb
-      test/unit_test.rb
-      test/integration/one_test.rb
-      .github/scripts/mise-install.sh
-      .github/workflows/ruby-spec.yml
-      runtime/sources.yml
-      docs/reference/fledge-kdl.md
-      mise.toml
-      examples/hello/main.rb
-      notes.txt
-    ]
-
-    runs = changed.map do |path|
-      kept = File.exist?(File.join(@root, path))
-      write(path => "2\n")
-      FastCheck.new(root: @root).integration_tests.tap { kept ? write(path => "1\n") : File.delete(File.join(@root, path)) }
-    end
-
-    assert_equal [%w[test/integration/one_test.rb test/integration/two_test.rb]] * changed.size, runs
-  end
-
-  def test_one_file_an_integration_test_reads_among_files_none_reads_runs_every_one
-    write("test/integration/one_test.rb" => "1\n")
-    git("update-ref", "refs/remotes/origin/trunk", commit("test: add a test\n\n#{FOOTER}\n"))
-    write("docs/contributors/design/tools.md" => "1\n", "mise.toml" => "1\n")
-
-    assert_equal %w[test/integration/one_test.rb], FastCheck.new(root: @root).integration_tests
-  end
-
   def test_a_base_it_is_given_comes_before_origin_trunk
     first, second = two_commits
 

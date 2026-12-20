@@ -123,8 +123,6 @@ class RuntimeProof
       "tasks/runtime_builder/recipe.rb",
       "tasks/runtime_builder/windows.rb",
       "tasks/runtime_proof.rb",
-      "tasks/skip_line.rb",
-      "tasks/skip_summary.rb",
       "test/integration/licensing_page_test.rb",
       "test/support/**/*",
       "test/test_helper.rb",

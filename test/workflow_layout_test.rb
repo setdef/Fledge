@@ -75,12 +75,13 @@ class WorkflowLayoutTest < Minitest::Test
     end
   end
 
-  # release-files takes Ruby alone from mise.
-  def test_release_files_takes_ruby_alone_from_mise
+  # release-files takes Ruby, and the Rust that compiles ferro-kdl where
+  # it installs Fledge's gems, from mise.
+  def test_release_files_takes_ruby_and_rust_alone_from_mise
     steps = jobs.dig("release-files", "steps")
 
     refute(steps.any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
-    assert(steps.any? { |step| step["run"].to_s.strip == ".github/scripts/mise-install.sh ruby" })
+    assert(steps.any? { |step| step["run"].to_s.strip == ".github/scripts/mise-install.sh ruby rust" })
   end
 
   # An idle leg hands on runtimes with Ruby alone.

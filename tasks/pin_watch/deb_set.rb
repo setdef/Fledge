@@ -37,7 +37,7 @@ class PinWatch
 
     # The name of the package whose file is at +path+, as Debian names a
     # package's file: NAME_VERSION_ARCHITECTURE.deb.
-    def self.name(path) = File.basename(path).split("_").first
+    def self.package(path) = File.basename(path).split("_").first
 
     # The packages the indexes name now in place of each that +pins+
     # holds, by platform, then by the path the pin holds. +read+ answers
@@ -45,7 +45,7 @@ class PinWatch
     def newest(pins, &read)
       pins.fetch("packages").to_h do |platform, files|
         served = served(pins.fetch("archives").fetch(platform), platform, read)
-        [platform, files.keys.to_h { |path| [path, one(served, DebSet.name(path), platform)] }]
+        [platform, files.keys.to_h { |path| [path, one(served, DebSet.package(path), platform)] }]
       end
     end
 

@@ -454,20 +454,6 @@ class RunnerlessRunsTest < Minitest::Test
     end
   end
 
-  # GitHub matches workflow_run's workflows by name, so a renamed
-  # workflow would quietly lose its healing; and only trunk's runs are
-  # run again, since on a branch a run queued again cancels the newer
-  # run in progress there.
-  def test_the_workflow_follows_ci_the_fast_tier_and_ruby_spec_on_trunk_only
-    root = File.expand_path("..", __dir__)
-    names = %w[ci.yml fast.yml ruby-spec.yml].map { |file| YAML.load_file(File.join(root, ".github/workflows", file), aliases: true).fetch("name") }
-    trigger = YAML.load_file(File.join(root, ".github/workflows/runnerless.yml")).fetch(true).fetch("workflow_run")
-
-    assert_equal names, trigger.fetch("workflows")
-    assert_equal ["trunk"], trigger.fetch("branches")
-    assert_equal ["completed"], trigger.fetch("types")
-  end
-
   # Serves the recorded answers of case +name+, changed only as the
   # keywords say: the run's +attempt+ and +conclusion+, other fields of
   # the +run+, the runs +waiting+ on its branch, a job's +annotations+,

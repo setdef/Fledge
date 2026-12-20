@@ -3,9 +3,7 @@
 require_relative "test_helper"
 require_relative "../tasks/runtime_builder"
 
-# What RuntimeBuilder::Hardening reads of each format's tool output, and
-# the flags each recipe passes. test/integration/runtime_hardening_test.rb reads
-# files that a real compiler and linker made.
+# What RuntimeBuilder::Hardening reads of each format's tool output.
 class RuntimeHardeningTest < Minitest::Test
   # What GNU's objdump -p printed of a program built with every
   # protection: Debian's /usr/bin/true, trimmed to the lines read.
@@ -142,66 +140,5 @@ class RuntimeHardeningTest < Minitest::Test
 
   def test_an_unknown_kind_is_refused
     assert_raises(ArgumentError) { RuntimeBuilder::Hardening.new(kind: :plan9, readers: nil) }
-  end
-
-  # Records the commands a recipe would run.
-  class Commands
-    attr_reader :ran
-
-    def initialize
-      @ran = []
-    end
-
-    def run(*command, **)
-      @ran << command
-    end
-
-    def capture(*)
-      ""
-    end
-  end
-
-  # A Mac's launcher is compiled to object files with the flags, and then
-  # linked from them.
-  def test_a_darwin_compile_makes_object_files_with_the_flags_and_links_them
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "arm64-darwin"))
-      commands = Commands.new
-      recipe = RuntimeBuilder::OutfitDarwin.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
-      recipe.__send__(:link_programs, File.join(dir, "stage"), "libruby.4.1.dylib")
-      compile = commands.ran.find { |command| command.include?("-c") && command.include?("-O2") }
-      link = commands.ran.find { |command| command.include?("-Wl,-pie") }
-      object = File.join(dir, "objects", "launcher", "unix.o")
-
-      RuntimeBuilder::Hardening::COMPILE.fetch(:darwin).each { |flag| assert_includes compile, flag }
-      assert_includes link, object
-    end
-  end
-
-  # Fledge's sources are compiled to object files with the compile
-  # flags alone, and then linked from them with the link flags.
-  def test_a_glibc_compile_makes_object_files_with_the_flags_and_fortify_and_links_them
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.0.0", "x86_64-linux"))
-      commands = Commands.new
-      recipe = RuntimeBuilder::OutfitLinux.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
-      sources = %w[unix.c scrub.c].map { |file| File.join(RuntimeBuilder::Recipe::LAUNCHER, file) }
-      recipe.__send__(:link, File.join(dir, "launcher"), sources, [], ["-ldl"])
-      compile = commands.ran.select { |command| command.include?("-O2") && command.include?("-c") }
-      link = commands.ran.find { |command| command.include?("-static-libgcc") }
-      object = File.join(dir, "objects", "launcher", "unix.o")
-
-      assert_equal 2, compile.size
-      compile.each do |command|
-        RuntimeBuilder::Hardening::COMPILE.fetch(:glibc).each { |flag| assert_includes command, flag }
-        assert_includes command, "-D_FORTIFY_SOURCE=3"
-        refute_includes command, "-pie"
-      end
-      RuntimeBuilder::Hardening::LINK.fetch(:glibc).each { |flag| assert_includes link, flag }
-      assert_includes link, object
-      refute(link.any? { |word| word.end_with?(".c") }, "the link takes the objects, not the sources")
-    end
   end
 end

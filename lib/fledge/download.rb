@@ -164,10 +164,12 @@ module Fledge
     #
     # A download that fails with Fledge::Download::Unavailable or
     # Fledge::Download::Unreachable is tried again from its first byte
-    # after each of +waits+, in seconds, saying so on +log+ when one is
-    # given, and the last failure is raised when they run out. Any other
+    # after each of +waits+, in seconds, which it gives to +sleeper+ (by
+    # default Kernel#sleep), saying so on +log+ when one is given, and the
+    # last failure is raised when they run out. Any other
     # failure is raised at once, and every try is checked against
-    # +sha256+. A try held below +pace+ (a Pace, by default PACE) raises
+    # +sha256+. A try held below +pace+ (a Pace, by default PACE), timed
+    # by +clock+ (by default the monotonic clock, in seconds), raises
     # Fledge::Download::Stalled, an Unreachable, and one that takes long
     # says on +log+ how far it got.
     #
@@ -187,14 +189,16 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.save(url, to:, sha256:, credentials: nil, waits: WAITS, log: nil, pace: PACE, env: ENV)
+    def self.save(url, to:, sha256:, credentials: nil, waits: WAITS, log: nil, pace: PACE, env: ENV, sleeper: Kernel.method(:sleep),
+      clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+    )
       FileUtils.mkdir_p(File.dirname(to))
       locked(to, log) do
         next if File.file?(to) && Digest::SHA256.file(to).hexdigest == sha256.downcase
 
         partial = "#{to}.part"
         begin
-          verify(url, again(waits, log) { stream(url, partial, credentials, pace, log, env) }, sha256)
+          verify(url, again(waits, log, sleeper) { stream(url, partial, credentials, pace, log, env, clock) }, sha256)
           File.rename(partial, to)
         ensure
           FileUtils.rm_f(partial)
@@ -221,11 +225,11 @@ module Fledge
 
     # Writes the body at +url+ to +partial+, from its first byte, held to
     # +pace+ and reporting on +log+, and returns its SHA-256.
-    private_class_method def self.stream(url, partial, credentials, pace, log, env) # :nodoc:
+    private_class_method def self.stream(url, partial, credentials, pace, log, env, clock) # :nodoc:
       digest = Digest::SHA256.new
       File.open(partial, "wb") do |file|
         get(url, credentials:, pace:, env:) do |response|
-          meter = Meter.new(url, pace, response.content_length, log)
+          meter = Meter.new(url, pace, response.content_length, log, clock)
           response.read_body do |chunk|
             digest << chunk
             file.write(chunk)
@@ -238,7 +242,7 @@ module Fledge
 
     # The block's result, called again after each of +waits+ while it
     # raises Unavailable or Unreachable, which a moment may cure.
-    private_class_method def self.again(waits, log) # :nodoc:
+    private_class_method def self.again(waits, log, sleeper = Kernel.method(:sleep)) # :nodoc:
       tries = 1
       begin
         yield
@@ -248,7 +252,7 @@ module Fledge
 
         tries += 1
         log&.puts "#{e.message}; trying again in #{wait} seconds (#{tries} of #{waits.size + 1})"
-        sleep(wait)
+        sleeper.call(wait)
         retry
       end
     end

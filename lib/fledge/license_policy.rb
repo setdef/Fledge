@@ -7,10 +7,11 @@ module Fledge
   # Outfit rules each license it has considered "both", which a default
   # ruby may contain, or "opt-in only", which only an opt-in ruby may
   # (https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md,
-  # read at RULINGS_COMMIT). Fledge adds nothing under a license that
-  # has no ruling there, since Fledge makes no rulings of its own, so
-  # this module answers with Outfit's ruling on an SPDX license
-  # expression, and with none for what Outfit hasn't ruled on.
+  # read at commit 41c47cbf49b6786614a40a9e991de54a1d4e2950). Fledge adds
+  # nothing under a license that has no ruling there, since Fledge makes
+  # no rulings of its own, so this module answers with Outfit's ruling on
+  # an SPDX license expression, and with none for what Outfit hasn't ruled
+  # on.
   #
   # An expression is read as SPDX 2.3, annex D, reads one: +OR+ takes the
   # most permissive alternative, +AND+ the strictest part, and
@@ -34,10 +35,6 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   module LicensePolicy
-    # The commit of outfit-rb/build-tools whose docs/contributors/licensing.md
-    # the tables below were read from.
-    RULINGS_COMMIT = "41c47cbf49b6786614a40a9e991de54a1d4e2950"
-
     # The licenses Outfit rules "both", by the SPDX identifier of each
     # license its rulings name. Outfit rules Ruby's license "both, as
     # BSD-2-Clause", and its MinGW-w64 runtime license by that name,

@@ -41,9 +41,10 @@ module Fledge
     #++
     class Document
       # The nodes of the file at +path+, a Config::Nodes. Raises
-      # Fledge::Error, naming the file, the line, and the column, when the
-      # file is not UTF-8 or is not KDL 2; and naming the node when it has
-      # a type annotation.
+      # Fledge::Error, naming the file, when it is not KDL 2, with the error
+      # the ferro-kdl gem raises; naming the file and the first line that is
+      # not UTF-8, when one isn't; and naming the node when it has a type
+      # annotation.
       def self.read(path)
         # The gem loads with the first file read, so that a build of a
         # project with no fledge.kdl loads none of it.
@@ -59,26 +60,7 @@ module Fledge
       private_class_method def self.parse(text, path) # :nodoc:
         ::Ferro::Kdl::KdlDocument.parse_v2(text).nodes
       rescue ::Ferro::Kdl::KdlError => e
-        raise Error, "#{path}:#{where(text, e.diagnostics.first)}: this is not KDL 2: #{said(e)}"
-      end
-
-      # The line and column, counted in characters from 1, where the
-      # +diagnostic+'s byte span starts in +text+.
-      private_class_method def self.where(text, diagnostic) # :nodoc:
-        before = diagnostic ? text.byteslice(0, diagnostic.span.begin).to_s : ""
-        line = before.count("\n") + 1
-        "#{line}:#{before.length - (before.rindex("\n") || -1)}"
-      end
-
-      # What the gem says of +error+: its first diagnostic's message, and
-      # a hint when it points at a KDL 1 literal.
-      private_class_method def self.said(error) # :nodoc:
-        diagnostic = error.diagnostics.first
-        return error.message unless diagnostic
-
-        message = diagnostic.message || error.message
-        literal = diagnostic.span && error.input.byteslice(diagnostic.span).to_s.match?(/\A(?:true|false|null)\b/)
-        literal ? "#{message}; KDL 2 writes true, false, and null as #true, #false, and #null" : message
+        raise Error, "#{path}: this is not KDL 2: #{e.message}"
       end
 
       # The Config::Node for the gem's +node+, read from the file at

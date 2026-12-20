@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/stand_in_program"
 
 class InstallersTest < Minitest::Test
   MACOS = Fledge::Platform.find("arm64-darwin")
@@ -126,19 +127,40 @@ class InstallersTest < Minitest::Test
     end
   end
 
-  # Of NSIS's compression modules, only LZMA's license (CPL-1.0) is one
-  # Outfit rules opt-in only, so a build on a default runtime compresses
-  # with bzip2, and a build on an opt-in runtime with LZMA.
-  def test_a_setup_program_is_compressed_with_lzma_only_on_an_opt_in_runtime
-    [["", "SetCompressor /SOLID bzip2"], ["accept-additional-license-obligations { opt-in-components }\n", "SetCompressor /SOLID lzma"]].each do |opt_in, line|
-      Dir.mktmpdir do |dir|
-        windowed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\n#{opt_in}")
-        folder = File.join(dir, "out")
-        FileUtils.mkdir_p(folder)
-        setup = Fledge::Installers.__send__(:nsis, windowed, identity: windowed.identity, folder:, platform: WINDOWS, to: "#{folder}-setup.exe", signing: nil)
+  # What the setup program Installers.write has the runtime's makensis
+  # compile, for an app whose fledge.kdl ends with +kdl+, signed with
+  # +signing+: a stand-in makensis prints the script back and fails, as
+  # makensis does for a script it refuses, which the error then shows.
+  def setup_script(dir, kdl, signing: nil)
+    windowed = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\n#{kdl}")
+    folder = FileUtils.mkdir_p(File.join(dir, "Hello-x64-mingw-ucrt")).first
+    tools = File.join(dir, "tools")
+    StandInProgram.write(File.join(tools, "nsis", "Bin", "makensis.exe"), "print File.binread(ARGV.last)\nexit 1\n")
 
-        assert_includes setup.script(icon: nil).lines.map(&:chomp), line
-      end
+    assert_raises(Fledge::Error) { Fledge::Installers.write("nsis", app: windowed, folder:, platform: WINDOWS, tools:, signing:) }.message
+  end
+
+  # LZMA's compressor is under the CPL-1.0, which only an opt-in runtime
+  # may hold.
+  def test_a_setup_program_is_compressed_with_lzma_only_on_an_opt_in_runtime
+    Dir.mktmpdir do |dir|
+      default = setup_script(File.join(dir, "default"), "")
+      opted = setup_script(File.join(dir, "opted"), "accept-additional-license-obligations { opt-in-components }\n")
+
+      assert_includes default.lines.map(&:chomp), "SetCompressor /SOLID bzip2"
+      assert_includes opted.lines.map(&:chomp), "SetCompressor /SOLID lzma"
+    end
+  end
+
+  # A Mac's signing identity, which a build passes to every installer,
+  # signs no setup program.
+  def test_a_setup_program_is_signed_with_a_windows_signer_alone
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "signtool.exe"), "")
+      windows = Fledge::WindowsSigning.new("0123456789ABCDEF0123456789ABCDEF01234567", env: { "PATH" => dir })
+
+      assert_includes setup_script(File.join(dir, "windows"), "", signing: windows), "!finalize '#{windows.command_line}' = 0"
+      refute_includes setup_script(File.join(dir, "mac"), "", signing: Fledge::MacSigning.new("Developer ID Application: Example")), "finalize"
     end
   end
 

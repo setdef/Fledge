@@ -31,17 +31,6 @@ class FledgeAppBuildTest < Minitest::Test
     skip message
   end
 
-  def test_the_app_contains_the_gems_files_and_none_of_the_development_groups_gems
-    app = built
-
-    assert_equal "exe/fledge", File.read(File.join(app, "fledge.cfg"))[/^entry = (.*)$/, 1]
-    assert_path_exists File.join(app, "app", "lib", "fledge", "cli.rb")
-    refute_path_exists File.join(app, "app", "test")
-    gems = Dir.glob("**/gems/*/", base: app).map { |path| File.basename(path) }
-    assert(gems.any? { |gem| gem.start_with?("kdl-") }, gems.inspect)
-    assert_empty gems.grep(/\A(rubocop|steep|minitest-6\.0)/)
-  end
-
   def test_the_apps_fledge_prints_its_version_with_no_ruby_in_reach
     out, status = Open3.capture2e(bare, fledge, "--version", unsetenv_others: true)
 

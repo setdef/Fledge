@@ -29,7 +29,6 @@ aarch64-linux:
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
   test/gem_app_build_test.rb: 0.5
-  test/gem_contents_test.rb: 0.0
   test/gem_fetcher_test.rb: 0.0
   test/gem_files_test.rb: 0.0
   test/gem_package_test.rb: 0.0
@@ -87,7 +86,6 @@ aarch64-linux:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_spec_pick_test.rb: 1.4
   test/integration/rubygems_defaults_test.rb: 0.0
-  test/integration/runtime_hardening_test.rb: 0.2
   test/integration/rust_lengths_test.rb: 0.5
   test/integration/sign_command_signer_test.rb: 0.0
   test/integration/tier_test.rb: 0.0
@@ -147,14 +145,12 @@ aarch64-linux:
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
-  test/test_readers_test.rb: 0.0
   test/test_task_test.rb: 0.0
   test/version_commit_test.rb: 0.0
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_apt_test.rb: 0.0
   test/workflow_artifacts_test.rb: 0.0
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.2
@@ -167,13 +163,11 @@ aarch64-linux:
   test/workflow_installed_test.rb: 0.0
   test/workflow_keepalive_test.rb: 0.1
   test/workflow_proven_test.rb: 0.1
-  test/workflow_release_gem_test.rb: 0.0
   test/workflow_release_test.rb: 0.1
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_system_opengl_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
 aarch64-mingw-ucrt:
   test/adr_citations_test.rb: 0.2
@@ -203,7 +197,6 @@ aarch64-mingw-ucrt:
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.1
   test/gem_app_build_test.rb: 2.1
-  test/gem_contents_test.rb: 0.2
   test/gem_fetcher_test.rb: 1.0
   test/gem_files_test.rb: 0.1
   test/gem_package_test.rb: 0.1
@@ -261,7 +254,6 @@ aarch64-mingw-ucrt:
   test/integration/pin_member_test.rb: 0.3
   test/integration/ruby_spec_pick_test.rb: 7.1
   test/integration/rubygems_defaults_test.rb: 0.1
-  test/integration/runtime_hardening_test.rb: 0.0
   test/integration/rust_lengths_test.rb: 0.5
   test/integration/sign_command_signer_test.rb: 0.2
   test/integration/tier_test.rb: 0.0
@@ -321,14 +313,12 @@ aarch64-mingw-ucrt:
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
-  test/test_readers_test.rb: 0.0
   test/test_task_test.rb: 0.3
   test/version_commit_test.rb: 0.6
   test/version_test.rb: 0.1
   test/visual_c_runtime_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_apt_test.rb: 0.0
   test/workflow_artifacts_test.rb: 0.0
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.2
@@ -341,13 +331,11 @@ aarch64-mingw-ucrt:
   test/workflow_installed_test.rb: 0.0
   test/workflow_keepalive_test.rb: 0.1
   test/workflow_proven_test.rb: 0.4
-  test/workflow_release_gem_test.rb: 0.0
   test/workflow_release_test.rb: 0.1
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.1
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_system_opengl_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
 arm64-darwin:
   test/adr_citations_test.rb: 0.2
@@ -377,7 +365,6 @@ arm64-darwin:
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
   test/gem_app_build_test.rb: 1.9
-  test/gem_contents_test.rb: 0.0
   test/gem_fetcher_test.rb: 0.0
   test/gem_files_test.rb: 0.0
   test/gem_package_test.rb: 0.0
@@ -435,7 +422,6 @@ arm64-darwin:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_spec_pick_test.rb: 1.8
   test/integration/rubygems_defaults_test.rb: 0.0
-  test/integration/runtime_hardening_test.rb: 0.5
   test/integration/rust_lengths_test.rb: 0.1
   test/integration/sign_command_signer_test.rb: 0.1
   test/integration/tier_test.rb: 0.0
@@ -495,14 +481,12 @@ arm64-darwin:
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
-  test/test_readers_test.rb: 0.0
   test/test_task_test.rb: 0.1
   test/version_commit_test.rb: 0.2
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_apt_test.rb: 0.0
   test/workflow_artifacts_test.rb: 0.0
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.2
@@ -515,13 +499,11 @@ arm64-darwin:
   test/workflow_installed_test.rb: 0.0
   test/workflow_keepalive_test.rb: 0.0
   test/workflow_proven_test.rb: 0.1
-  test/workflow_release_gem_test.rb: 0.0
   test/workflow_release_test.rb: 0.1
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_system_opengl_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
 x64-mingw-ucrt:
   test/adr_citations_test.rb: 0.2
@@ -551,7 +533,6 @@ x64-mingw-ucrt:
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
   test/gem_app_build_test.rb: 1.4
-  test/gem_contents_test.rb: 0.1
   test/gem_fetcher_test.rb: 0.8
   test/gem_files_test.rb: 0.1
   test/gem_package_test.rb: 0.1
@@ -609,7 +590,6 @@ x64-mingw-ucrt:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_spec_pick_test.rb: 5.2
   test/integration/rubygems_defaults_test.rb: 0.1
-  test/integration/runtime_hardening_test.rb: 0.0
   test/integration/rust_lengths_test.rb: 0.5
   test/integration/sign_command_signer_test.rb: 0.1
   test/integration/tier_test.rb: 0.0
@@ -669,14 +649,12 @@ x64-mingw-ucrt:
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
-  test/test_readers_test.rb: 0.0
   test/test_task_test.rb: 0.2
   test/version_commit_test.rb: 0.4
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_apt_test.rb: 0.0
   test/workflow_artifacts_test.rb: 0.0
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.2
@@ -689,13 +667,11 @@ x64-mingw-ucrt:
   test/workflow_installed_test.rb: 0.0
   test/workflow_keepalive_test.rb: 0.1
   test/workflow_proven_test.rb: 0.2
-  test/workflow_release_gem_test.rb: 0.0
   test/workflow_release_test.rb: 0.1
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_system_opengl_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
 x86_64-linux:
   test/adr_citations_test.rb: 0.0
@@ -725,7 +701,6 @@ x86_64-linux:
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
   test/gem_app_build_test.rb: 0.4
-  test/gem_contents_test.rb: 0.0
   test/gem_fetcher_test.rb: 0.0
   test/gem_files_test.rb: 0.0
   test/gem_package_test.rb: 0.0
@@ -783,7 +758,6 @@ x86_64-linux:
   test/integration/pin_member_test.rb: 0.1
   test/integration/ruby_spec_pick_test.rb: 1.0
   test/integration/rubygems_defaults_test.rb: 0.0
-  test/integration/runtime_hardening_test.rb: 0.2
   test/integration/rust_lengths_test.rb: 0.5
   test/integration/sign_command_signer_test.rb: 0.0
   test/integration/tier_test.rb: 0.0
@@ -843,14 +817,12 @@ x86_64-linux:
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
   test/system_opengl_test.rb: 0.0
-  test/test_readers_test.rb: 0.0
   test/test_task_test.rb: 0.0
   test/version_commit_test.rb: 0.0
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_apt_test.rb: 0.0
   test/workflow_artifacts_test.rb: 0.0
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.1
@@ -863,11 +835,9 @@ x86_64-linux:
   test/workflow_installed_test.rb: 0.0
   test/workflow_keepalive_test.rb: 0.1
   test/workflow_proven_test.rb: 0.1
-  test/workflow_release_gem_test.rb: 0.0
   test/workflow_release_test.rb: 0.1
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_system_opengl_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0

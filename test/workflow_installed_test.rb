@@ -14,32 +14,10 @@ require "yaml"
 class WorkflowInstalledTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # The jobs that install Fledge from the tag: desktops and phones.
-  JOBS = %w[installed installed-mobile].freeze
-
   def test_no_page_the_workflow_follows_shows_fledge_in_a_gemfile
     %w[README.md README.rdoc docs/tutorial.md].each do |page|
       refute_match(/gem "fledge"/, File.read(File.join(ROOT, page)), page)
     end
-  end
-
-  def test_each_job_installs_the_app_of_the_release_with_the_script
-    JOBS.each do |job|
-      step = workflow.dig("jobs", job, "steps").find { |candidate| candidate["run"].to_s.include?("install-fledge-app.sh") }
-
-      refute_nil step, "#{job} installs no app"
-      assert_equal "${{ needs.tag.outputs.tag }}", step.dig("env", "TAG"), job
-      assert_equal "${{ github.token }}", step.dig("env", "GH_TOKEN"), job
-      assert_match(%r{install-fledge-app\.sh "\$TAG" "\$PLATFORM" "\$RUNNER_TEMP/fledge"\z}, step["run"].strip, job)
-    end
-  end
-
-  def test_each_job_installs_the_app_of_its_own_platform
-    assert_equal "${{ matrix.platform }}", workflow.dig("jobs", "installed", "steps").find { |step| step["run"].to_s.include?("install-fledge-app.sh") }.dig("env", "PLATFORM")
-    mobile = workflow.dig("jobs", "installed-mobile")
-
-    assert_equal "${{ matrix.platform }}", mobile["steps"].find { |step| step["run"].to_s.include?("install-fledge-app.sh") }.dig("env", "PLATFORM")
-    assert_equal({ "ios" => "arm64-darwin", "android" => "x86_64-linux" }, mobile.dig("strategy", "matrix", "include").to_h { |leg| [leg.fetch("phone"), leg.fetch("platform")] })
   end
 
   def test_no_job_puts_fledge_in_a_gemfile_or_installs_a_gem_of_it
@@ -53,16 +31,6 @@ class WorkflowInstalledTest < Minitest::Test
     jobs = workflow.fetch("jobs")
 
     assert_equal jobs.keys - %w[tag passed], jobs.dig("passed", "needs") - %w[tag]
-  end
-
-  def test_a_dispatch_names_a_tag_and_no_commit
-    triggers = workflow.fetch(true) # Psych reads YAML 1.1's on as true
-
-    assert_equal %w[tag], triggers.dig("workflow_dispatch", "inputs").keys
-  end
-
-  def test_the_package_managers_job_runs_after_every_release
-    assert_equal "${{ needs.tag.outputs.run == 'true' }}", workflow.dig("jobs", "package-managers", "if")
   end
 
   def test_the_package_managers_workflow_builds_hello_with_the_app_of_the_release

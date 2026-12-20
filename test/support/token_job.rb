@@ -33,11 +33,4 @@ module TokenJob
     scripts.each { |script| refute_match FROM_THE_CHECKOUT, script.gsub(/^\s*#.*$/, "") }
     assert_empty steps.filter_map { |each| each["shell"] }
   end
-
-  # Fails when +job+ names an environment, or reads a secret or mints the
-  # App's token: only the job that pushes may.
-  def refute_environment_and_secret(job)
-    refute job.key?("environment"), "the job runs in an environment"
-    refute_match(/secrets\.|create-github-app-token/, YAML.dump(job))
-  end
 end

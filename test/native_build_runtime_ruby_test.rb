@@ -2,9 +2,10 @@
 
 require_relative "test_helper"
 require "stringio"
+require_relative "support/stand_in_program"
 
-# The environment Fledge::NativeBuild runs the runtime's Ruby in, read
-# by RubyGems' own path rules; no Ruby is started.
+# The runtime's Ruby that Fledge::NativeBuild runs, and the environment it
+# runs in, read by RubyGems' own path rules.
 class NativeBuildRuntimeRubyTest < Minitest::Test
   def env(from, prefix: "/rubies/4.1.0")
     ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new(env: {}),
@@ -59,102 +60,6 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     assert_equal({ "PKG_CONFIG_PATH" => nil }, found.slice("PKG_CONFIG_PATH"))
   end
 
-  # A runtime that holds the headers, static libraries, and pkg-config
-  # files of the OpenSSL and libyaml its Ruby was built with puts them
-  # before the computer's, for a gem that asks pkg-config and for one
-  # that looks for a header by name, as Puma does for each.
-  def test_the_runtimes_libraries_for_gems_come_before_the_computers
-    Dir.mktmpdir do |dir|
-      runtime = File.join(dir, "fledge-runtime")
-      FileUtils.mkdir_p([File.join(runtime, "lib", "pkgconfig"), File.join(runtime, "include", "openssl"), File.join(runtime, "bin")])
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new(env: {}),
-        work: dir, log: StringIO.new, env: { "PKG_CONFIG_PATH" => "/opt/homebrew/lib/pkgconfig", "CPATH" => "/opt/include" },
-        prefix: "/rubies/4.1.0")
-      ruby.instance_variable_set(:@ruby, File.join(runtime, "bin", "ruby"))
-
-      found = ruby.env
-
-      assert_equal [File.join(runtime, "lib", "pkgconfig"), "/opt/homebrew/lib/pkgconfig"].join(File::PATH_SEPARATOR), found.fetch("PKG_CONFIG_PATH")
-      assert_equal [File.join(runtime, "include"), "/opt/include"].join(File::PATH_SEPARATOR), found.fetch("CPATH")
-    end
-  end
-
-  # With neither search path set, the runtime's folder is all of each.
-  def test_the_runtimes_libraries_for_gems_are_the_search_paths_when_none_is_set
-    Dir.mktmpdir do |dir|
-      runtime = File.join(dir, "fledge-runtime")
-      FileUtils.mkdir_p([File.join(runtime, "lib", "pkgconfig"), File.join(runtime, "include", "openssl"), File.join(runtime, "bin")])
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new(env: {}),
-        work: dir, log: StringIO.new, env: {}, prefix: "/rubies/4.1.0")
-      ruby.instance_variable_set(:@ruby, File.join(runtime, "bin", "ruby"))
-
-      found = ruby.env
-
-      assert_equal [File.join(runtime, "lib", "pkgconfig"), File.join(runtime, "include")], found.values_at("PKG_CONFIG_PATH", "CPATH")
-    end
-  end
-
-  # A Windows runtime holds them in its ruby folder, beside bin\ruby.exe,
-  # and a gem's build finds them there as on every other desktop.
-  def test_a_windows_runtimes_libraries_for_gems_come_before_the_computers
-    Dir.mktmpdir do |dir|
-      ruby_folder = File.join(dir, "fledge-runtime", "ruby")
-      FileUtils.mkdir_p([File.join(ruby_folder, "lib", "pkgconfig"), File.join(ruby_folder, "include", "openssl"), File.join(ruby_folder, "bin")])
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), runtimes: Fledge::Runtimes.new(env: {}),
-        work: dir, log: StringIO.new, env: { "PKG_CONFIG_PATH" => "C:/tools/pkgconfig", "CPATH" => "C:/tools/include" }, prefix: "C:/Ruby")
-      ruby.instance_variable_set(:@ruby, File.join(ruby_folder, "bin", "ruby.exe"))
-
-      found = ruby.env
-
-      assert_equal [File.join(ruby_folder, "lib", "pkgconfig"), "C:/tools/pkgconfig"].join(File::PATH_SEPARATOR), found.fetch("PKG_CONFIG_PATH")
-      assert_equal [File.join(ruby_folder, "include"), "C:/tools/include"].join(File::PATH_SEPARATOR), found.fetch("CPATH")
-    end
-  end
-
-  def test_a_runtime_with_no_libraries_for_gems_leaves_the_search_paths_alone
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "fledge-runtime", "bin"))
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new(env: {}),
-        work: dir, log: StringIO.new, env: { "CPATH" => "/opt/include" }, prefix: "/rubies/4.1.0")
-      ruby.instance_variable_set(:@ruby, File.join(dir, "fledge-runtime", "bin", "ruby"))
-
-      refute_includes ruby.env.keys, "CPATH"
-      refute_includes ruby.env.keys, "PKG_CONFIG_PATH"
-    end
-  end
-
-  # A prelude that has NativeBuild::SCRIPT set up Windows' build on any
-  # system, with no MSYS2 named by this computer's environment.
-  ON_WINDOWS = <<~RUBY
-    def Gem.win_platform? = true
-    Object.send(:remove_const, :RUBY_PLATFORM)
-    RUBY_PLATFORM = "x64-mingw-ucrt"
-    ENV.delete("MSYS2_PATH")
-  RUBY
-
-  # What ends the same script: the folder of the MSYS2 it found, as the
-  # run's one result.
-  FOUND = %(File.write(plan.fetch("result"), JSON.generate([ENV.fetch("RI_DEVKIT")]))\n)
-
-  # RubyInstaller keeps MSYS2 in the developer's Ruby's folder, where
-  # bundle install finds it. The runtime's Ruby runs the script that
-  # compiles gems, and its folder never holds one, so a build that looks
-  # there takes another MSYS2 of the computer's, or finds none.
-  def test_a_windows_build_finds_the_msys2_in_the_developers_rubys_folder
-    Dir.mktmpdir do |dir|
-      msys2 = File.join(dir, "Ruby41-x64", "msys64")
-      FileUtils.mkdir_p(File.join(msys2, "usr", "bin"))
-      File.write(File.join(msys2, "usr", "bin", "msys-2.0.dll"), "")
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x64-mingw-ucrt"), runtimes: Fledge::Runtimes.new(env: {}),
-        work: dir, log: StringIO.new, env: ENV, prefix: File.dirname(msys2))
-      ruby.instance_variable_set(:@ruby, RbConfig.ruby)
-
-      found = ruby.run([], source: ON_WINDOWS + Fledge::NativeBuild::SCRIPT + FOUND)
-
-      assert_equal [msys2.tr("/", "\\")], found
-    end
-  end
-
   # A folder whose name only begins with the prefix's is another one.
   def test_a_folder_beside_the_developers_ruby_stays
     path = "/rubies/4.1.0-other/lib/pkgconfig"
@@ -188,5 +93,129 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
   # RubyGems 4.0 did (gems.md, "Compiling native gems").
   def test_rubygems_reads_a_gems_metadata_with_psych_whatever_the_developer_set
     assert_equal "true", env({ "RUBYGEMS_USE_PSYCH" => "false" }).fetch("RUBYGEMS_USE_PSYCH")
+  end
+
+  # The runtimes a RuntimeRuby takes its runtime from: one archive, for
+  # this computer's platform, as Fledge::Runtimes finds it.
+  StandInRuntimes = Data.define(:file) do
+    def archive(_platform) = file
+    def linux_floor(_platform) = nil
+  end
+
+  # This computer's platform, and runtimes of one runtime for it whose
+  # Ruby is a stand-in that loads the script it is given with this
+  # process's Ruby, and which holds the pkg-config and include folders of
+  # the libraries its Ruby was built with when +libraries+ is true.
+  def runtime_with_a_ruby(dir, libraries: true)
+    platform = Fledge::Platform.local
+    top = File.join(dir, "runtime", "fledge-runtime")
+    prefix = platform.windows? ? File.join(top, "ruby") : top
+    StandInProgram.write(File.join(prefix, "bin", platform.executable("ruby")), "$0 = ARGV.shift\nload $0\n")
+    FileUtils.mkdir_p([File.join(prefix, "lib", "pkgconfig"), File.join(prefix, "include")]) if libraries
+    [platform, StandInRuntimes.new(Fledge::Archive.pack(top, to: File.join(dir, "runtime.tar.gz")))]
+  end
+
+  # What the runtime's Ruby, unpacked into +work+, holds at +path+.
+  def unpacked(work, platform, *path)
+    File.join(work, "ruby", "fledge-runtime", *(platform.windows? ? ["ruby"] : []), *path)
+  end
+
+  # A script for RuntimeRuby#run that answers the PKG_CONFIG_PATH and
+  # CPATH it ran with.
+  SEARCH_PATHS = <<~RUBY
+    require "json"
+    plan = JSON.parse(File.read(ARGV.fetch(0)))
+    File.write(plan.fetch("result"), JSON.generate(ENV.values_at("PKG_CONFIG_PATH", "CPATH")))
+  RUBY
+
+  def test_the_runtimes_libraries_for_gems_come_before_the_computers
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir)
+      work = File.join(dir, "work")
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work:, log: StringIO.new,
+        env: ENV.to_h.merge("PKG_CONFIG_PATH" => "/opt/homebrew/lib/pkgconfig", "CPATH" => "/opt/include"), glibc: nil)
+
+      found = ruby.run([], source: SEARCH_PATHS)
+
+      assert_equal [
+        [unpacked(work, platform, "lib", "pkgconfig"), "/opt/homebrew/lib/pkgconfig"].join(File::PATH_SEPARATOR),
+        [unpacked(work, platform, "include"), "/opt/include"].join(File::PATH_SEPARATOR),
+      ], found
+    end
+  end
+
+  def test_the_runtimes_libraries_for_gems_are_the_search_paths_when_none_is_set
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir)
+      work = File.join(dir, "work")
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work:, log: StringIO.new, env: ENV.to_h.except("PKG_CONFIG_PATH", "CPATH"),
+        glibc: nil)
+
+      assert_equal [unpacked(work, platform, "lib", "pkgconfig"), unpacked(work, platform, "include")], ruby.run([], source: SEARCH_PATHS)
+    end
+  end
+
+  def test_a_runtime_with_no_libraries_for_gems_leaves_the_search_paths_alone
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir, libraries: false)
+      kept = %w[PKG_CONFIG_PATH CPATH].to_h { |name| [name, ENV[name]] }
+      ENV.update("PKG_CONFIG_PATH" => "/opt/homebrew/lib/pkgconfig", "CPATH" => "/opt/include")
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil)
+
+      assert_equal ["/opt/homebrew/lib/pkgconfig", "/opt/include"], ruby.run([], source: SEARCH_PATHS)
+    ensure
+      ENV.update(kept) if kept
+    end
+  end
+
+  # NativeBuild's own script, with no gem to compile, answers that it
+  # compiled none. Where it would put a Windows build's MSYS2 tools or
+  # GCC's static C++ runtime where the gems link it, it finds an MSYS2
+  # of no libraries and no compiler, so it copies nothing into this
+  # process's Ruby.
+  def test_the_build_script_with_no_gem_to_compile_compiles_none_and_says_what_it_does
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir)
+      msys2 = File.join(dir, "msys64")
+      Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
+      kept = %w[PATH MSYS2_PATH].to_h { |name| [name, ENV[name]] }
+      ENV.update("PATH" => archivers_alone(dir), "MSYS2_PATH" => msys2)
+      log = StringIO.new
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log:, env: ENV.to_h, glibc: nil)
+
+      assert_equal [], ruby.run([])
+      assert_equal "Compiling native gems for #{platform} with the runtime's Ruby\n", log.string
+    ensure
+      ENV.update(kept) if kept
+    end
+  end
+
+  # A folder for PATH that holds links to the tar and gzip on PATH, which
+  # unpack a runtime, and no compiler. Windows' tar, in System32, needs
+  # none.
+  def archivers_alone(dir)
+    folder = FileUtils.mkdir_p(File.join(dir, "archivers")).first
+    return folder if Gem.win_platform?
+
+    %w[tar gzip].each do |tool|
+      found = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |each| File.join(each, tool) }.find { |path| File.executable?(path) }
+      File.symlink(found, File.join(folder, tool)) if found
+    end
+    folder
+  end
+
+  # A build that fails raises the failure it is given, and what the
+  # runtime's Ruby printed is on the log.
+  def test_a_build_that_fails_says_so_after_the_rubys_own_output
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir)
+      log = StringIO.new
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log:, env: ENV.to_h, glibc: nil)
+
+      error = assert_raises(Fledge::Error) { ruby.run([], source: "puts \"mkmf gave up\"\nexit 1\n", message: "Building", failure: "nothing built") }
+
+      assert_equal "nothing built", error.message
+      assert_equal "Building\nmkmf gave up\n", log.string
+    end
   end
 end

@@ -72,8 +72,8 @@ module FileForks
       FileForks.tally = tally
       path = File.expand_path(file)
       require path
-      # A file that loads another test file for its classes, as
-      # test_readers_test.rb does, runs only the tests it defines.
+      # A file that loads another test file for its classes runs only the
+      # tests it defines.
       Minitest::Runnable.runnables.select! { |runnable| runnable.name && Object.const_source_location(runnable.name)&.first == path }
       # Minitest's autorun runs the tests as this process exits.
     end

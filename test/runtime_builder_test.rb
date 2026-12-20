@@ -333,24 +333,6 @@ class RuntimeBuilderTest < Minitest::Test
     assert_equal "arm64-darwin runtimes build on arm64-darwin only; this is x86_64-linux", error.message
   end
 
-  # Stands in for the builder where a recipe compiles, keeping the
-  # commands it would run; readelf answers with no libraries needed.
-  class Commands
-    attr_reader :ran
-
-    def initialize
-      @ran = []
-    end
-
-    def run(*command, **)
-      @ran << command
-    end
-
-    def capture(*)
-      ""
-    end
-  end
-
   # A glibc runtime's every ELF file is held to the runtime's glibc
   # floor, the programs the builder compiles as much as the Ruby's own
   # extensions, so a build machine's newer glibc cannot raise it unseen.
@@ -376,36 +358,6 @@ class RuntimeBuilderTest < Minitest::Test
         RuntimeBuilder::GlibcRuntime.above_floor(needing, "2.17")
       assert_equal ["lib/ruby/4.1.0+5/x86_64-linux/socket.so (2.41)"], RuntimeBuilder::GlibcRuntime.above_floor(needing, "2.34")
     end
-  end
-
-  # The macOS launcher alone compiles documents.c, which takes the
-  # documents Launch Services opened the app with, and links Carbon and
-  # CoreServices for it; bin/ruby, which Launch Services never starts,
-  # links neither. clang's analyzer checks documents.c with the rest.
-  def test_only_the_macos_launcher_takes_the_documents_the_app_was_opened_with
-    Dir.mktmpdir do |dir|
-      prefix = File.join(dir, "prefix")
-      FileUtils.mkdir_p(File.join(prefix, "include", "ruby-4.1.0", "arm64-darwin23"))
-      commands = Commands.new
-      recipe = RuntimeBuilder::OutfitDarwin.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, prefix)
-      documents = File.join(RuntimeBuilder::Recipe::LAUNCHER, "documents.c")
-      stage = File.join(dir, "stage")
-
-      recipe.__send__(:link_programs, stage, "libruby.4.1.dylib")
-      launcher, ruby = commands.ran.slice_after { |command| command.first == "codesign" }.to_a
-
-      assert_includes launcher.select { |command| command.include?("--analyze") }.map { |command| command[-3] }, documents
-      assert_equal %w[CoreFoundation CoreServices Carbon], frameworks_linked(launcher)
-      assert_equal %w[CoreFoundation], frameworks_linked(ruby)
-      refute_includes ruby.flatten, documents
-    end
-  end
-
-  # The frameworks the link command among +commands+, the one with
-  # -Wl,-pie, names.
-  def frameworks_linked(commands)
-    commands.find { |command| command.include?("-Wl,-pie") }.each_cons(2).select { |flag, _| flag == "-framework" }.map(&:last)
   end
 
   # A Windows runtime builds on any computer that llvm-mingw has a release

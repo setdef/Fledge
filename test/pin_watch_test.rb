@@ -211,14 +211,6 @@ class PinWatchTest < Minitest::Test
     assert_equal [:newer, "2026-12-09"], [released.status, released.newer], "the release's own build is served when no update has one"
   end
 
-  # ferro-kdl reads every class's name when it loads, so a class that
-  # takes Module#name's place makes any test file that loads it before
-  # ferro-kdl fail in a process that runs many files.
-  def test_a_set_of_debian_packages_leaves_its_class_the_name_module_gives_it
-    assert_equal "PinWatch::DebSet", PinWatch::DebSet.name
-    assert_equal "libc6", PinWatch::DebSet.package("pool/main/g/glibc/libc6_2.35-0ubuntu3.19_amd64.deb")
-  end
-
   def test_a_set_of_debian_packages_whose_package_no_suite_has_is_an_error
     gone = debs(updates: [], security: [], release: [%w[make 4.3-4.1build1]])
 

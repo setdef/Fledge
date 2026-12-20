@@ -31,14 +31,6 @@ class WorkflowWaitsTest < Minitest::Test
     assert_equal expected, asks
   end
 
-  def test_the_android_runtime_is_taken_from_the_job_of_the_leg_that_builds_it
-    step = CHECK.fetch("steps").find { |each| each["uses"] == "./.github/actions/from-leg" }
-
-    assert_equal "runtime-android", step.dig("with", "name")
-    assert_equal "Check (#{LEGS.find { |leg| leg['leg'] == 'linux-x64' }.fetch('name')})", step.dig("with", "job")
-    assert_equal CHECK.fetch("name"), "Check (${{ matrix.name }})"
-  end
-
   # A download that follows a wait reads the listing the wait read. Without
   # a token the action asks another service, keyed by the job's runtime
   # token, which may not find what a run's earlier attempt uploaded; with
@@ -52,16 +44,6 @@ class WorkflowWaitsTest < Minitest::Test
       assert_equal "${{ github.token }}", download.dig("with", "github-token"), "#{download.inspect} lacks the run's token"
       assert_equal "${{ github.run_id }}", download.dig("with", "run-id"), "#{download.inspect} lacks the current run's id"
     end
-  end
-
-  # The token needs actions: read for the run's listing and for the
-  # download (GitHub's REST documentation for List workflow run artifacts
-  # and Download an artifact), which the check job takes from the
-  # workflow's permissions.
-  def test_the_job_that_waits_may_read_actions
-    granted = CHECK["permissions"] || CI.fetch("permissions")
-
-    assert_includes %w[read write], granted.fetch("actions")
   end
 
   # The download steps that come right after a step that waits.

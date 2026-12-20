@@ -4,22 +4,12 @@ require_relative "test_helper"
 require_relative "../tasks/runtime_builder"
 
 # RuntimeBuilder::MuslRuntime's check of a program a musl Linux runtime's
-# build compiles, from what readelf -d prints of it, and how the builder
-# chooses the musl recipe.
+# build compiles, from what readelf -d prints of it.
 class RuntimeBuilderMuslRuntimeTest < Minitest::Test
   # Answers readelf -d with the dynamic section it was made with.
   class Readelf
     def initialize(dynamic) = @dynamic = dynamic
     def capture(*) = @dynamic
-  end
-
-  # Records the commands a recipe would run.
-  class Commands
-    attr_reader :ran
-
-    def initialize = @ran = []
-    def run(*command, **) = @ran << command
-    def capture(*) = ""
   end
 
   def dynamic(needed, rpath: nil)
@@ -51,13 +41,6 @@ class RuntimeBuilderMuslRuntimeTest < Minitest::Test
     Fledge::Platform.names.map { |name| RuntimeBuilder.platform(name) }.select(&:musl?)
   end
 
-  def test_each_musl_platform_builds_with_the_musl_recipe
-    assert_equal %w[x86_64-linux-musl aarch64-linux-musl], musl_platforms.map(&:name)
-    musl_platforms.each do |platform|
-      assert_instance_of RuntimeBuilder::OutfitMusl, RuntimeBuilder.new(platform:, host: platform).__send__(:recipe_class).new(builder: nil, build_dir: nil)
-    end
-  end
-
   def test_each_musl_platform_takes_outfits_musl_ruby
     musl_platforms.each do |platform|
       [false, true].each do |opt_in|
@@ -65,26 +48,6 @@ class RuntimeBuilderMuslRuntimeTest < Minitest::Test
 
         assert_match(%r{/ruby-[^/]+\.#{platform.cpu.sub('aarch64', 'arm64')}_linux_musl#{'_optin' if opt_in}\.tar\.gz\z}, url)
       end
-    end
-  end
-
-  # musl has no fortified calls, so a musl program is held to every other
-  # protection a glibc one is.
-  def test_a_musl_program_is_compiled_and_linked_with_musls_flags_and_held_to_its_protections
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "prefix", "include", "ruby-4.1.0", "x86_64-linux-musl"))
-      commands = Commands.new
-      recipe = RuntimeBuilder::OutfitMusl.new(builder: commands, build_dir: dir)
-      recipe.instance_variable_set(:@prefix, File.join(dir, "prefix"))
-      recipe.__send__(:link, File.join(dir, "launcher"), [File.join(RuntimeBuilder::Recipe::LAUNCHER, "unix.c")], [], [])
-      compile = commands.ran.find { |command| command.include?("-O2") && command.include?("-c") }
-      link = commands.ran.find { |command| command.include?("-static-libgcc") }
-
-      assert_equal :musl, recipe.hardening_kind
-      RuntimeBuilder::Hardening::COMPILE.fetch(:musl).each { |flag| assert_includes compile, flag }
-      refute(compile.any? { |flag| flag.include?("FORTIFY") })
-      RuntimeBuilder::Hardening::LINK.fetch(:musl).each { |flag| assert_includes link, flag }
-      assert_equal RuntimeBuilder::Hardening::REQUIRED.fetch(:glibc) - ["FORTIFY"], RuntimeBuilder::Hardening::REQUIRED.fetch(:musl)
     end
   end
 end

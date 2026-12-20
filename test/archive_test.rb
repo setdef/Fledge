@@ -44,8 +44,22 @@ class ArchiveTest < Minitest::Test
     end
   end
 
-  def test_the_message_for_a_computer_without_tar_names_windows_11_as_the_oldest_windows_with_one
-    assert_equal "Every macOS, Linux, and Windows 11 or newer has one; install tar.", Fledge::Archive::INSTALL
+  # A computer with no tar where Fledge looks for one (on PATH, or in
+  # Windows' System32) is told that every macOS, Linux, and Windows 11 has
+  # one.
+  def test_a_computer_without_tar_is_told_which_systems_have_one
+    Dir.mktmpdir do |dir|
+      folder = File.join(dir, "Spiel")
+      FileUtils.mkdir_p(folder)
+      kept = %w[PATH SystemRoot].to_h { |name| [name, ENV[name]] }
+      ENV.update("PATH" => File.join(dir, "empty"), "SystemRoot" => File.join(dir, "empty"))
+
+      error = assert_raises(Fledge::Error) { Fledge::Archive.pack(folder, to: File.join(dir, "Spiel.tar.gz")) }
+
+      assert_match(/\Afledge could not run tar(\.exe)? \(.*\)\. Every macOS, Linux, and Windows 11 or newer has one; install tar\.\z/, error.message)
+    ensure
+      ENV.update(kept) if kept
+    end
   end
 
   # A relative archive path names a file in the folder fledge build runs

@@ -2,7 +2,6 @@ module Fledge
   module LicensePolicy
     type ruling = :both | :opt_in_only
 
-    RULINGS_COMMIT: String
     BOTH: Array[String]
     OPT_IN_ONLY: Array[String]
     EXCEPTIONS: Hash[String, Array[String]?]

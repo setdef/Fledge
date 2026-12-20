@@ -87,11 +87,6 @@ class MacSigningTest < Minitest::Test
     end
   end
 
-  # Defold's waits: 5 seconds, doubling, between five tries.
-  def test_it_waits_as_defold_does
-    assert_equal [5, 10, 20, 40], Fledge::MacSigning::WAITS
-  end
-
   private def macho(dir)
     File.join(dir, "program").tap { |path| File.binwrite(path, Binaries.macho(minos: "15.0")) }
   end

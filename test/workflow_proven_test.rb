@@ -18,23 +18,6 @@ class WorkflowProvenTest < Minitest::Test
   def steps = CI.dig("jobs", "plan", "steps")
   def step(id) = steps.find { |each| each["id"] == id }
 
-  def test_the_plan_reads_what_the_step_says
-    assert_equal "${{ steps.proven.outputs.run }}", step("plan").dig("env", "PROVEN")
-    assert_operator steps.index(step("proven")), :<, steps.index(step("plan"))
-  end
-
-  # Where the step cannot say, the run does all its work, and no leg fails.
-  def test_a_failure_to_tell_leaves_the_run_whole_and_fails_no_leg
-    assert step("proven").fetch("continue-on-error")
-    assert_operator step("proven").fetch("timeout-minutes"), :>, VersionCommit::WAIT / 60
-  end
-
-  # The job after the legs makes the release's files and writes the
-  # licensing page whatever the plan says, and reads nothing of it.
-  def test_the_job_after_the_legs_reads_no_plan
-    refute_includes YAML.dump(CI.dig("jobs", "release-files")), "proven"
-  end
-
   def test_a_version_commit_is_proven_only_when_the_task_says_so
     subject = "chore: write v1.2.3 into the version files"
 

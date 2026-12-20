@@ -11,8 +11,7 @@ class ConfigTest < Minitest::Test
   end
 
   # Each document's refusal, as the message after the file's name. A node
-  # is refused by its path and has no line; only text that is not KDL 2
-  # has one, the line the gem reports. Every document that is not
+  # is refused by its path and has no line. Every document that is not
   # refused as given is reported together.
   def assert_refusals(refusals)
     wrong = refusals.filter_map do |kdl, message|
@@ -22,7 +21,7 @@ class ConfigTest < Minitest::Test
       rescue Fledge::Error => e
         e.message.sub(/\A.*fledge\.kdl/, "fledge.kdl")
       end
-      lined = actual.match?(/fledge\.kdl:\d/) && !actual.include?("this is not KDL 2")
+      lined = actual.match?(/fledge\.kdl:\d/)
       "#{kdl.inspect}\n  wanted #{message.inspect}\n  got    #{actual.inspect}" unless message.match?(actual) && !lined
     end
     assert_empty wrong, "refused as given:\n#{wrong.join("\n")}"
@@ -188,7 +187,7 @@ class ConfigTest < Minitest::Test
   def test_refuses_what_it_cannot_use
     known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
-      "name [\n" => /\Afledge\.kdl:1:6: this is not KDL 2: .*\z/,
+      "name [\n" => /\Afledge\.kdl: this is not KDL 2: Failed to parse KDL document\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
       "name x\nlicenses {\n    gem MIT\n}\n" => /\Afledge\.kdl: licenses is not a node Fledge knows\. #{known}\z/,
       "long_description x\n" => /\Afledge\.kdl: long_description is not a node Fledge knows\./,

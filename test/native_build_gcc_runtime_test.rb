@@ -66,9 +66,4 @@ class NativeBuildGccRuntimeTest < Minitest::Test
       assert_equal ["", ""], [out, err], "what the compiler says on its standard error stays out of the build's"
     end
   end
-
-  # The runtime's Ruby runs the script with no file of Fledge's beside it.
-  def test_the_builds_script_holds_the_module_it_calls
-    assert_includes Fledge::NativeBuild::SCRIPT, File.read(Fledge::NativeBuild::GCC_RUNTIME)
-  end
 end

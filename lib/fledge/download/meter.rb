@@ -10,8 +10,10 @@ module Fledge
     # that a person or a CI log would otherwise see nothing for minutes.
     class Meter # :nodoc:
       # A meter for the body of +url+, of +total+ bytes (or +nil+ when the
-      # server did not say), held to +pace+, and reporting on +log+.
-      def initialize(url, pace, total, log)
+      # server did not say), held to +pace+ by the seconds +clock+ gives,
+      # and reporting on +log+.
+      def initialize(url, pace, total, log, clock)
+        @clock = clock
         @url = url
         @pace = pace
         @total = total
@@ -63,7 +65,7 @@ module Fledge
       end
 
       private def now
-        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        @clock.call
       end
     end
   end

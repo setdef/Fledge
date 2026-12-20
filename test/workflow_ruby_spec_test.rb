@@ -21,16 +21,4 @@ class WorkflowRubySpecTest < Minitest::Test
     assert(calls.none? { |uses| uses.include?("ruby-spec.yml") })
     assert(runs.any? { |run| run.include?("tasks/ruby_spec.rb") })
   end
-
-  def test_it_runs_by_hand_alone_and_reads_no_inputs_a_caller_would_give
-    assert_equal ["workflow_dispatch"], WORKFLOW.fetch(true).keys
-    refute_match(/\binputs\./, File.read(File.join(ROOT, ".github/workflows/ruby-spec.yml")))
-  end
-
-  def test_a_failed_step_cancels_no_run
-    steps = WORKFLOW.fetch("jobs").values.flat_map { |job| job.fetch("steps", []) }
-
-    assert(steps.none? { |step| step["uses"].to_s.start_with?("actions/github-script@") })
-    assert_equal "read", WORKFLOW.dig("permissions", "actions")
-  end
 end

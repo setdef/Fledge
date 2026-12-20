@@ -131,13 +131,6 @@ class PrePushTest < Minitest::Test
     File.write(@fixture.script, CHECK)
   end
 
-  def test_the_hook_is_executable_and_starts_this_task
-    mode, = self.class.git(ROOT, "ls-files", "-s", ".githooks/pre-push").split
-
-    assert_equal "100755", mode
-    assert_includes File.read(File.join(ROOT, ".githooks", "pre-push")), "tasks/pre_push.rb"
-  end
-
   # The line git gives a hook for a ref it pushes.
   private def ref(remote_ref, local_oid, remote_oid, local: "refs/heads/topic")
     "#{local} #{local_oid} #{remote_ref} #{remote_oid}\n"

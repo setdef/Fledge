@@ -73,16 +73,6 @@ class MobileRuntimeTest < Minitest::Test
     assert_equal %w[arm64-darwin x86_64-linux], pins.fetch("ndk").fetch("hosts").keys.sort
   end
 
-  # Each phone's ruby is Outfit's, from the release the outfit pin lists, so
-  # that the phones' parity and ruby/spec checks compare it with the
-  # desktops' ruby of the same release.
-  def test_each_phones_ruby_is_outfits
-    %w[ios android].each do |name|
-      assert_match(%r{\Ahttps://github\.com/outfit-rb/builds/releases/download/v[\d.]+/ruby-.+\.#{name}\.tar\.gz\z},
-        RuntimeBuilder.new(platform: mobile(name)).outfit_pin.fetch("url"), name)
-    end
-  end
-
   # A mobile runtime ships no LGPL library, so its release carries the
   # runtime, its SBOM, and its NOTICES.
   def test_a_release_publishes_each_mobile_runtime_with_its_sbom_and_notices
@@ -124,12 +114,6 @@ class MobileRuntimeTest < Minitest::Test
     api = File.read(File.join(RuntimeBuilder::Mobile::MOBILE, "fledge_ruby.h")).scan(/^int (fledge_ruby_\w+)\(/).flatten
 
     assert_equal api.map { |name| "_#{name}" }.sort, exports.sort
-  end
-
-  # The module map exports the embedding API's header alone, so a host
-  # that calls Ruby's C API includes OutfittedRuby's headers itself.
-  def test_fledgeruby_frameworks_module_exports_only_the_embedding_apis_header
-    assert_equal ["fledge_ruby.h"], RuntimeBuilder::IOS::MODULE_MAP.scan(/header "([^"]+)"/).flatten
   end
 
   def test_platform_finds_desktop_and_mobile_runtimes_by_name

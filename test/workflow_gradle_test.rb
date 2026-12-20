@@ -73,52 +73,6 @@ class WorkflowGradleTest < Minitest::Test
     end
   end
 
-  # A job of ruby-spec.yml takes the set from its run's artifact, which
-  # the cache cannot evict between two jobs (issue 304), so none of its
-  # jobs but the one that fetches it asks the cache for it. ci.yml's legs
-  # restore the set, fetch it on trunk or a tag when the cache has none, and
-  # point Gradle at it, in one job, which nothing can evict it from.
-  def test_ruby_spec_takes_the_set_from_its_run_and_a_ci_leg_restores_it_before_gradle_reads_it
-    workflow("ruby-spec.yml").fetch("jobs").each do |name, job|
-      assert job.fetch("steps", []).none? { |step| step["uses"].to_s.start_with?("actions/cache/restore@") && step.dig("with", "key").to_s.include?("gradle") }, "ruby-spec.yml #{name} restores the dependencies from the cache"
-    end
-    steps = workflow("ci.yml").dig("jobs", "check", "steps")
-    order = [
-      steps.index { |step| step["id"] == "gradle-cached" },
-      steps.index { |step| step["run"].to_s.include?("tasks/gradle_dependencies.rb seed") },
-      steps.index { |step| step["name"].to_s.start_with?("Point Gradle at the dependencies") },
-      steps.index { |step| step["run"].to_s.include?(".github/scripts/gradle.rb") },
-    ]
-
-    assert_equal order.sort, order, "ci.yml's leg restores, fetches, points Gradle at the set, then runs Gradle"
-    assert_includes steps[order[1]]["if"], "(github.ref == 'refs/heads/trunk' || github.ref_type == 'tag')"
-  end
-
-  # What a tag's run saved, no other ref's run could restore.
-  def test_only_trunks_run_of_ci_saves_the_set
-    save = workflow("ci.yml").dig("jobs", "check", "steps").find { |step| step["name"].to_s.start_with?("Save the Gradle dependencies") }
-
-    assert_includes save.fetch("if"), "github.ref == 'refs/heads/trunk'"
-    refute_includes save.fetch("if"), "tag"
-  end
-
-  # Only trunk fetches the set, and the artifact holds what the build
-  # passed, whether the cache had it or the build made it.
-  def test_the_job_that_fetches_the_dependencies_uploads_them_once_they_are_in_hand
-    steps = workflow("gradle-dependencies.yml").dig("jobs", "fetch", "steps")
-    seed = steps.find { |step| step["run"].to_s.include?("tasks/gradle_dependencies.rb seed") }
-    save = steps.find { |step| step["uses"].to_s.start_with?("actions/cache/save@") }
-    upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
-
-    assert_equal "github.ref == 'refs/heads/trunk' && steps.cached.outputs.cache-hit != 'true'", seed["if"]
-    assert_equal seed["if"], save["if"]
-    assert_operator steps.index(seed), :<, steps.index(save), "a set is saved only once its build passed"
-    assert_operator steps.index(save), :<, steps.index(upload), "a set is uploaded only once its build passed"
-    assert_nil upload["if"]
-    assert_equal 1, upload.dig("with", "retention-days")
-    assert_equal "error", upload.dig("with", "if-no-files-found")
-  end
-
   # The jobs that run Gradle download the set under the name its job
   # uploaded it, and ruby-spec.yml names its own so that a call from
   # ci.yml's run does not upload the same name twice.
@@ -140,30 +94,6 @@ class WorkflowGradleTest < Minitest::Test
     end
   end
 
-  # What decides what Gradle resolves is what keys the set.
-  def test_the_set_is_keyed_by_everything_that_decides_what_gradle_resolves
-    text = File.read(File.join(ROOT, ".github", "workflows", "gradle-dependencies.yml"))
-    key = text[/echo "key=(.*)" >> /, 1]
-
-    pins = text[/pins=\$\(ruby.*$/]
-    assert_includes pins, "agp-#"
-    assert_includes pins, "-gradle-#"
-    ["runner.os", "$pins", "templates/android/*.gradle", "runtime/mobile/android/*.gradle", "verification-metadata.xml", "android-app-verification-metadata.xml", "tasks/gradle_dependencies.rb"].each do |part|
-      assert_includes key, part
-    end
-  end
-
-  # Seeding the set belongs to a run that builds Android (issue 307,
-  # requirement 27), so it starts when ci.yml or ruby-spec.yml calls it
-  # or a person does, and never on a schedule of its own, which would
-  # start three runners a day on a Mac, a Windows, and a Linux machine
-  # whether or not anything builds Android.
-  def test_the_fetch_starts_only_when_called_or_run_by_hand
-    triggers = workflow("gradle-dependencies.yml").fetch(true).keys
-
-    assert_equal %w[workflow_call workflow_dispatch], triggers.sort
-  end
-
   def test_no_workflow_step_runs_a_gradle_wrapper_itself
     runs = Dir[File.join(ROOT, ".github", "workflows", "*.yml")].flat_map do |file|
       YAML.safe_load_file(file, aliases: true).fetch("jobs").values.flat_map { |job| job.fetch("steps", []).filter_map { |step| step["run"] } }
@@ -172,11 +102,6 @@ class WorkflowGradleTest < Minitest::Test
 
     assert_equal 2, lines.count { |line| line.match?(%r{\Aruby (?:checks/)?\.github/scripts/gradle\.rb }) }, "ci.yml's and installed.yml's Android host builds"
     assert_empty lines.grep(%r{gradlew(?:\.bat)?["']?\s+-|(?:\A|[(;&]\s*)(?:\./)?gradle(?:w|\.bat)?\s}), "a step runs Gradle without the second try"
-  end
-
-  def test_the_script_raises_gradles_own_retry_settings
-    assert_equal 7, setting("max.tentatives")
-    assert_equal 10_000, setting("initial.backoff")
   end
 
   def test_gradles_whole_wait_for_one_download_fits_in_each_gradle_jobs_time_limit

@@ -245,6 +245,38 @@ class DownloadTest < Minitest::Test
     server&.stop
   end
 
+  # A download that moves fewer than 10 kB a second over 30 seconds has
+  # stalled, as the clock it is given tells.
+  def test_a_download_slower_than_ten_kilobytes_a_second_for_thirty_seconds_has_stalled
+    server = LoopbackServer.new({ "/file" => [200, {}, BODY] })
+    times = [0.0]
+    Dir.mktmpdir do |dir|
+      error = assert_raises(Fledge::Download::Stalled) do
+        Fledge::Download.save(server.url("/file"), to: File.join(dir, "f"), sha256: SHA, waits: [], clock: -> { times.shift || 31.0 })
+      end
+
+      assert_equal "could not download #{server.url('/file')}: less than 10000 bytes a second for 30 seconds", error.message
+    end
+  ensure
+    server&.stop
+  end
+
+  # Four tries in all, as Bundler makes by default, each wait twice the
+  # one before.
+  def test_a_server_that_keeps_failing_for_a_moment_is_asked_again_after_two_four_and_eight_seconds
+    answers = [[503, {}, ""], [503, {}, ""], [503, {}, ""], [200, {}, BODY]]
+    server = LoopbackServer.new({ "/file" => -> { answers.shift } })
+    slept = []
+    Dir.mktmpdir do |dir|
+      Fledge::Download.save(server.url("/file"), to: File.join(dir, "f"), sha256: SHA, sleeper: slept.method(:push))
+
+      assert_equal [2, 4, 8], slept
+      assert_equal %w[/file] * 4, server.requests
+    end
+  ensure
+    server&.stop
+  end
+
   # A body cut short, which Net::HTTP reads as the end of the file before
   # its Content-Length: the bytes already written are thrown away, not
   # added to.
@@ -359,13 +391,6 @@ class DownloadTest < Minitest::Test
     server&.stop
   end
 
-  # curl gives up below 1 byte a second for 30 seconds once asked to,
-  # and Cargo below 10; Fledge's files are tens to hundreds of
-  # megabytes, where 10 kB a second already means hours.
-  def test_a_download_slower_than_ten_kilobytes_a_second_for_thirty_seconds_is_stalled_and_reports_every_fifteen
-    assert_equal Fledge::Download::Pace.new(bytes: 10_000, seconds: 30, report: 15), Fledge::Download::PACE
-  end
-
   def test_a_server_still_failing_after_every_wait_fails_with_its_last_answer
     server = LoopbackServer.new({ "/file" => [502, {}, ""] })
     Dir.mktmpdir do |dir|
@@ -415,12 +440,6 @@ class DownloadTest < Minitest::Test
     end
   ensure
     server&.stop
-  end
-
-  # Bundler's default, three retries (BUNDLE_RETRY), with waits that
-  # double from two seconds, as Fledge::Dmg's do.
-  def test_a_download_waits_two_four_and_eight_seconds
-    assert_equal [2, 4, 8], Fledge::Download::WAITS
   end
 
   def test_only_http_and_https_are_downloaded

@@ -1,6 +1,7 @@
 module Fledge
   module Download
     class Meter
+      @clock: _Clock
       @url: String
       @pace: Pace
       @total: Integer?
@@ -12,7 +13,7 @@ module Fledge
       @bytes: Integer
       @window_bytes: Integer
 
-      def initialize: (String url, Pace pace, Integer? total, CLI::_Output? log) -> void
+      def initialize: (String url, Pace pace, Integer? total, CLI::_Output? log, _Clock clock) -> void
 
       def add: (Integer size) -> void
 

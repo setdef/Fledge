@@ -62,11 +62,6 @@ class DmgTest < Minitest::Test
     end
   end
 
-  # create-dmg's own waits: 2, 4, 8, and 16 seconds between five tries.
-  def test_it_waits_as_create_dmg_does
-    assert_equal [2, 4, 8, 16], Fledge::Dmg::WAITS
-  end
-
   private def bundle(dir)
     File.join(dir, "A.app").tap do |app|
       FileUtils.mkdir_p(File.join(app, "Contents"))

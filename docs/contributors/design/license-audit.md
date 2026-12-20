@@ -4,7 +4,7 @@ Every app carries a runtime, so a runtime's licenses are every app developer's. 
 
 ## What licenses Fledge may ship
 
-`Fledge::LicensePolicy` is Outfit's ruling on an SPDX license expression: "both", "opt-in only", or none. Its tables hold the licenses Outfit's [`licensing.md`](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) rules on, as the commit named in `LicensePolicy::RULINGS_COMMIT` has them. Fledge makes no rulings of its own, so a license that Outfit hasn't ruled on has none, and Fledge adds nothing under it.
+`Fledge::LicensePolicy` is Outfit's ruling on an SPDX license expression: "both", "opt-in only", or none. Its tables hold the licenses Outfit's [`licensing.md`](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) rules on, as the commit that `lib/fledge/license_policy.rb` names has them. Fledge makes no rulings of its own, so a license that Outfit hasn't ruled on has none, and Fledge adds nothing under it.
 
 The audit judges each component Fledge adds by that ruling and by the runtime it is in:
 

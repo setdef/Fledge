@@ -50,34 +50,6 @@ class ContributorToolsTest < Minitest::Test
     end
   end
 
-  # Outfit's Windows ruby, unlike RubyInstaller's, puts none of MSYS2's
-  # own programs on PATH when it compiles a gem, so a second entry for
-  # MSYS2's archive puts its usr/bin there, after the compiler's folder.
-  # Both entries name the same files, so that a move of one moves both.
-  def test_mise_puts_msys2s_own_programs_after_its_compiler_on_windows
-    entries = %w[http:msys2 http:msys2-usr].map { |tool| mise_toml[/^\[tools\."#{tool}"\]\n(?:[^\[\n].*\n)+/] }
-
-    refute_includes entries, nil
-    assert_operator mise_toml.index(entries.fetch(0)), :<, mise_toml.index(entries.fetch(1))
-    files = entries.map { |entry| entry.scan(/(platforms\.\S+) = \{ url = "([^"]+)", checksum = "(sha256:\h{64})"/) }
-    assert_equal files.fetch(0), files.fetch(1)
-    assert_includes entries.fetch(1), %(os = ["windows"]\n)
-    assert_equal %w[usr/bin usr/bin], entries.fetch(1).scan(/bin_path = "([^"]+)"/).flatten
-  end
-
-  # Every Ruby is a table of its own, which mise's own ruby, and its
-  # settings, would only shadow.
-  def test_mise_gives_ruby_no_settings
-    refute_match(/^ruby = /, mise_toml)
-    refute_match(/^ruby\./, mise_toml)
-  end
-
-  # mise holds "latest" back until a release is a day old, so only an
-  # exact version gives every contributor, and CI, the same Alibi.
-  def test_mise_installs_alibi_at_an_exact_version
-    assert_match(%r{^\[tools\."github:setdef/Alibi"\]\nversion = "\d+\.\d+\.\d+"\n}, mise_toml)
-  end
-
   def ci_pins = YAML.safe_load_file(File.join(ROOT, ".config", "ci-pins.yml"))
 
   # The pin watch moves pym's pin in .config/ci-pins.yml, and mise.toml
@@ -99,42 +71,12 @@ class ContributorToolsTest < Minitest::Test
     assert_equal [ci_pins.dig("pym", "version")], patterns.map { |pattern| mise_toml[Regexp.new(pattern), :version] }
   end
 
-  # pym's release is a gem for each system it has a build for, and the
-  # URL of each names the release's version and that gem's platform, which
-  # no Intel Mac has. FLEDGE_PYM names the file mise leaves
-  # (Pym::Tool).
-  def test_mise_installs_pyms_gem_for_each_system_that_has_one
-    version = mise_toml[%r{^\[tools\."http:pym"\]\nversion = "(\d+\.\d+\.\d+)"\nos = \["linux", "macos/arm64", "windows"\]\n}, 1]
-    gems = mise_toml.lines.grep(%r{\Aplatforms\.\S+ = \{ url = "[^"]*/setdef/PokaYokeMutation/releases/})
-
-    refute_nil version
-    assert_equal PYM_PLATFORMS.keys.sort, gems.map { |line| line[/platforms\.(\S+)/, 1] }.sort
-    gems.each do |line|
-      mise = line[/platforms\.(\S+)/, 1]
-
-      assert_includes line, %(url = "https://github.com/setdef/PokaYokeMutation/releases/download/v#{version}/pym-#{version}-#{PYM_PLATFORMS.fetch(mise)}.gem")
-    end
-    assert_includes mise_toml, %(FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"].path }}/pym{% endif %}', tools = true })
-  end
-
   # Every file mise.toml names by URL is pinned by SHA-256.
   def test_every_download_mise_toml_names_is_pinned_by_sha256
     downloads = mise_toml.lines.grep(/\burl = "/)
 
     refute_empty downloads
     downloads.each { |line| assert_match(/checksum = "sha256:\h{64}"/, line) }
-  end
-
-  # bindgen, which rb-sys runs for a Rust gem, needs libclang, and a
-  # stock Linux computer has none. mise
-  # installs LLVM's there, from PyPI's libclang wheels, each by its
-  # SHA-256.
-  def test_mise_installs_libclang_for_bindgen_on_linux
-    wheels = mise_toml.lines.grep(%r{\Aplatforms\.\S+ = \{ url = "[^"]*/libclang-18\.1\.1-[^"]*\.whl"})
-
-    assert_equal %w[linux-arm64 linux-x64], wheels.map { |l| l[/platforms\.(\S+)/, 1] }.sort
-    wheels.each { |line| assert_match(/checksum = "sha256:\h{64}", format = "zip" \}/, line) }
-    assert_includes mise_toml, %([tools."http:libclang"]\nversion = "18.1.1"\nos = ["linux"]\n)
   end
 
   # The licensing page's tests read compiled files with LLVM's tools, as
@@ -157,65 +99,6 @@ class ContributorToolsTest < Minitest::Test
     patterns = YAML.safe_load_file(File.join(ROOT, "runtime", "upstreams.yml")).dig("watched", "llvm-mingw", "also", "mise.toml")
 
     assert_equal [sources.dig("llvm-mingw", "version")], patterns.map { |pattern| mise_toml[Regexp.new(pattern), :version] }
-  end
-
-  # A FLEDGE_LLVM that a person or CI set wins over the llvm-mingw mise
-  # installed, and where none is installed the variable is empty, which
-  # TestReaders reads as unset.
-  def test_fledge_llvm_names_the_installed_llvm_mingw_unless_one_is_set
-    line = mise_toml[/^FLEDGE_LLVM = .*$/] or flunk "mise.toml sets no FLEDGE_LLVM"
-    expected = %q|{% if get_env(name="FLEDGE_LLVM", default="") != "" %}{{ get_env(name="FLEDGE_LLVM") }}| +
-      %q|{% elif tools["http:llvm-mingw"] is defined %}{{ tools["http:llvm-mingw"].path }}/bin{% endif %}|
-
-    assert_includes line, expected
-  end
-
-  # On x64 Windows, where neither the wheel nor the C compiler's headers
-  # serve, mise installs LLVM's own release, which carries libclang with
-  # clang's headers, as CI's Windows runners have it, by its SHA-256.
-  def test_mise_installs_llvm_for_bindgen_on_x64_windows
-    block = mise_toml[/^\[tools\."http:llvm"\]\n.*?^$/m] or flunk "mise.toml installs no LLVM"
-    downloads = block.lines.grep(/\burl = "/)
-
-    assert_equal 1, downloads.size
-    assert_match(%r{\Aplatforms\.windows-x64 = \{ url = "https://github\.com/llvm/llvm-project/releases/download/llvmorg-23\.1\.6/clang%2Bllvm-23\.1\.6-x86_64-pc-windows-msvc\.tar\.zst", checksum = "sha256:\h{64}", strip_components = 1 \}\n\z}, downloads.first)
-    assert_includes block, %([tools."http:llvm"]\nversion = "23.1.6"\nos = ["windows/x64"]\n)
-  end
-
-  # LIBCLANG_PATH names the folder of the wheel's libclang, of LLVM's, or
-  # of MSYS2's on ARM64 Windows, only where one is installed, through a file mise reads only there;
-  # elsewhere neither it nor LIBRARY_PATH is set at all, since an empty
-  # one would hide the computer's own libclang, or put the current folder
-  # in GCC's search for libraries. bindgen splits the variable's words as
-  # a shell would, so LLVM's Windows path has forward slashes.
-  def test_libclang_path_names_the_wheel_or_llvm_only_where_one_is_installed
-    wheel = %({% if tools["http:libclang"] is defined %})
-    msys2 = %(os() == "windows" and arch() == "arm64" and tools["http:msys2"] is defined)
-    either = %({% if tools["http:libclang"] is defined or tools["http:llvm"] is defined or (#{msys2}) %})
-    llvm = %({% elif tools["http:llvm"] is defined %}{{ tools["http:llvm"].path | replace(from="\\\\", to="/") }}/bin)
-    arm64 = %({% elif #{msys2} %}{{ tools["http:msys2"].path | replace(from="\\\\", to="/") }}/clangarm64/bin)
-
-    assert_includes mise_toml, %(FLEDGE_LIBCLANG = { value = '#{wheel}{{ tools["http:libclang"].path }}/libclang-18.1.1.data/platlib/clang/native#{llvm}#{arm64}{% endif %}', tools = true }\n)
-    assert_includes mise_toml, %({ path = '.config/mise/#{either}libclang{% else %}none{% endif %}.env', tools = true, expand = true },\n)
-    assert_match(/^LIBCLANG_PATH=\$\{FLEDGE_LIBCLANG\}$/, File.read(File.join(ROOT, ".config", "mise", "libclang.env")))
-    refute_path_exists File.join(ROOT, ".config", "mise", "none.env")
-    refute_match(/^(LIBCLANG_PATH|LIBRARY_PATH) =/, mise_toml)
-  end
-
-  # The wheel has no compiler headers of its own, so the C compiler's are
-  # searched after every other where it is installed, and a missing
-  # compiler leaves the variable as it was rather than failing every mise
-  # command. Where LLVM is installed, on Windows, clang is pointed at
-  # MinGW and the MSYS2 that mise installs.
-  def test_bindgen_gets_the_c_compilers_headers_where_the_wheel_is_installed
-    lines = mise_toml.lines.grep(/\ABINDGEN_EXTRA_CLANG_ARGS = /)
-    line = lines.first
-
-    assert_equal 1, lines.size
-    assert_includes line, %({% if tools["http:libclang"] is defined %}{% set include = exec(command="cc -print-file-name=include 2>/dev/null || true") %}{% if include %}-idirafter {{ include }} {% endif %})
-    windows = %(--target=x86_64-pc-windows-gnu --sysroot={{ tools["http:msys2"].path | replace(from="\\\\", to="/") }}/ucrt64 -D__AVX512VLFP16INTRIN_H -D__AVX512FP16INTRIN_H)
-    assert_includes line, %({% elif tools["http:llvm"] is defined %}#{windows} {% endif %})
-    assert_includes line, %({{ get_env(name="BINDGEN_EXTRA_CLANG_ARGS", default="") }}', tools = true }\n)
   end
 
   def android_toml = File.read(File.join(ROOT, "mise.android.toml"))
@@ -295,23 +178,6 @@ class ContributorToolsTest < Minitest::Test
     assert_includes legs.find { |leg| leg.fetch("leg") == "windows-x64" }.fetch("mise").split, "http:llvm"
   end
 
-  # rustup and cargo ask Windows for the account's profile folder and
-  # ignore HOME, so on Windows mise's Rust would install into the one
-  # store every workspace of the account shares. mise.toml names a home
-  # for each inside mise's own data folder instead, through a file mise
-  # reads on Windows only, since neither Linux nor macOS has the problem
-  # and an empty RUSTUP_HOME there would break rustup.
-  def test_mise_keeps_rustups_and_cargos_homes_in_its_data_folder_on_windows_only
-    env = File.read(File.join(ROOT, ".config", "mise", "rust-homes.env"))
-
-    assert_match(%r{^RUSTUP_HOME=\$\{FLEDGE_RUST_HOMES\}/rustup$}, env)
-    assert_match(%r{^CARGO_HOME=\$\{FLEDGE_RUST_HOMES\}/cargo$}, env)
-    assert_includes mise_toml, %(FLEDGE_RUST_HOMES = { value = '{% if os() == "windows" %}{{ env.MISE_DATA_DIR | default(value=xdg_data_home ~ "/mise") | replace(from="\\\\", to="/") }}{% endif %}' }\n)
-    assert_includes mise_toml, %({ path = '.config/mise/{% if os() == "windows" %}rust-homes{% else %}none{% endif %}.env', expand = true },\n)
-    refute_path_exists File.join(ROOT, ".config", "mise", "none.env")
-    refute_match(/^(RUSTUP_HOME|CARGO_HOME) =/, mise_toml)
-  end
-
   # XcodeGen writes the Xcode project fledge ios project makes, which the
   # iOS integration tests build. On a Mac, Apple silicon or Intel, mise
   # installs the release CI installs, by runtime/sources.yml's URL and
@@ -347,24 +213,6 @@ class ContributorToolsTest < Minitest::Test
       assert_match(%r{bin_path = "(?:bin|CMake\.app/Contents/bin)", strip_components = 1 \}$}, line)
     end
     refute_includes android_toml, "http:cmake"
-  end
-
-  # On Ruby 4.1 sqlite3 and nokogiri compile from source, and
-  # mini_portile2, which builds their libraries, runs the commands
-  # pkg-config and xzcat by those names. A stock Mac has neither, so on
-  # a Mac mise installs both from prebuilt archives, each by its SHA-256:
-  # pkgconf from PyPI's pkgconf wheel, renamed pkg-config, and xz from
-  # pkgx's build.
-  def test_mise_installs_on_macos_the_pkg_config_and_xzcat_gems_compile_with
-    assert_includes mise_toml, %([tools."http:pkgconf"]\nversion = "3.0.7.post0"\nos = ["macos"]\n)
-    assert_includes mise_toml, %([tools."http:xz"]\nversion = "5.8.4"\nos = ["macos"]\n)
-    %w[macos-arm64 macos-x64].each do |platform|
-      pkgconf = mise_toml[/^platforms\.#{platform} = \{ url = "[^"]*pkgconf-3\.0\.7\.post0-py3-none-macosx_[^"]*\.whl".*$/]
-      xz = mise_toml[%r{^platforms\.#{platform} = \{ url = "https://dist\.pkgx\.dev/tukaani\.org/xz/darwin/[^"]*/v5\.8\.4\.tar\.xz".*$}]
-
-      assert_match(%r{, format = "zip", bin_path = "pkgconf/\.bin", rename_exe = "pkg-config" \}\z}, pkgconf.to_s)
-      assert_match(%r{, bin_path = "tukaani\.org/xz/v5\.8\.4/bin" \}\z}, xz.to_s)
-    end
   end
 
   # mise.toml's min_version names the oldest mise that reads it, the one

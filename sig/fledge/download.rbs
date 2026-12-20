@@ -3,6 +3,16 @@ module Fledge
     REDIRECTS: Integer
     WAITS: Array[Integer]
 
+    # What waits the seconds it is called with, as Kernel#sleep does.
+    interface _Sleeper
+      def call: (Integer seconds) -> void
+    end
+
+    # What gives the time, in seconds, as the monotonic clock does.
+    interface _Clock
+      def call: () -> Float
+    end
+
     class Unsuccessful < Error
       attr_reader status: Integer
 
@@ -44,13 +54,13 @@ module Fledge
 
     def self.read: (String url, ?waits: Array[Integer], ?log: CLI::_Output?, ?env: Runtimes::_Env) -> String
 
-    def self.save: (String url, to: String, sha256: String, ?credentials: String?, ?waits: Array[Integer], ?log: CLI::_Output?, ?pace: Pace, ?env: Runtimes::_Env) -> String
+    def self.save: (String url, to: String, sha256: String, ?credentials: String?, ?waits: Array[Integer], ?log: CLI::_Output?, ?pace: Pace, ?env: Runtimes::_Env, ?sleeper: _Sleeper, ?clock: _Clock) -> String
 
     private def self.locked: (String to, CLI::_Output? log) { () -> void } -> void
 
-    private def self.stream: (String url, String partial, String? credentials, Pace pace, CLI::_Output? log, Runtimes::_Env env) -> String
+    private def self.stream: (String url, String partial, String? credentials, Pace pace, CLI::_Output? log, Runtimes::_Env env, _Clock clock) -> String
 
-    private def self.again: [T] (Array[Integer] waits, CLI::_Output? log) { () -> T } -> T
+    private def self.again: [T] (Array[Integer] waits, CLI::_Output? log, ?_Sleeper sleeper) { () -> T } -> T
 
     private def self.verify: (String url, String actual, String expected) -> void
 

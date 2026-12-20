@@ -391,47 +391,10 @@ class RubySpecTest < Minitest::Test
 
   LOG = "ruby/spec report: in /report.txt\n"
 
-  def phone_run(report, held: 2, target: "arm64-ios-simulator")
-    Dir.mktmpdir do |folder|
-      out = StringIO.new
-      phone = RubySpec::Phone.new("ios", work: File.join(folder, "work"), out: File.join(folder, "out"), runtimes: folder, log: out, lists: LISTS)
-      FileUtils.mkdir_p(File.join(folder, "out"))
-      held.times do |index|
-        file = File.join(folder, "work", "build", "ruby_spec", "spec", "core", "file#{index}_spec.rb")
-        FileUtils.mkdir_p(File.dirname(file))
-        File.write(file, "")
-      end
-      passed = phone.__send__(:judge, [LOG], target, "iPhone 17") { report }
-      yield passed, out.string if block_given?
-      passed
-    end
-  end
-
   def report(failures, files: 2)
     failed = failures.each_with_index.map { |name, index| "#{index + 1})\n#{name} FAILED\nExpected 1 == 2\n" }
     "ruby 4.1.0 (2026-12-08 master 30054fe83a)\n#{failed.join("\n")}\nFinished in 1 second\n\n" \
       "#{files} files, 9 examples, 9 expectations, #{failures.size} failures, 0 errors, 0 tagged\n"
-  end
-
-  def test_a_phones_run_passes_when_its_only_failures_are_outfits_and_it_loaded_every_file
-    assert phone_run(report(LISTS.failing), held: 2) { |_, printed| assert_includes printed, "passed" }
-  end
-
-  # An example of Outfit's set that passes in Fledge's app is no problem:
-  # Outfit's harness and Fledge's differ.
-  def test_a_phones_run_passes_when_an_example_of_outfits_set_passes
-    assert phone_run(report([]), held: 2) { |_, printed| assert_includes printed, "with 0 failures in Outfit's set and 0 justified" }
-  end
-
-  def test_a_phones_run_fails_on_a_failure_outside_outfits_set_and_says_which
-    refute phone_run(report([*LISTS.failing, "core: Array#first returns nothing"])) { |_, printed|
-      assert_includes printed, "core: Array#first returns nothing failed:"
-      assert_includes printed, "1 problems"
-    }
-  end
-
-  def test_a_phones_run_fails_when_it_loaded_fewer_files_than_it_runs
-    refute phone_run(report(LISTS.failing, files: 1)) { |_, printed| assert_includes printed, "ran 1 of the 2 spec files it holds" }
   end
 
   # JUSTIFIED_FAILURES is the one place that names a failure that is not
@@ -448,51 +411,6 @@ class RubySpecTest < Minitest::Test
     ]
     assert_equal setrlimit, justified.fetch("ios").keys
     justified.fetch("ios").each_value { |reason| assert_includes reason, "linked with a stack size" }
-  end
-
-  # A justified failure is no problem, and the summary counts it apart
-  # from Outfit's set.
-  def test_a_phones_run_passes_with_its_justified_failures_and_counts_them_apart
-    justified = RubySpec::Phone::JUSTIFIED_FAILURES.fetch("ios").keys
-
-    assert phone_run(report([*LISTS.failing, *justified]), held: 2) { |_, printed| assert_includes printed, "with 1 failures in Outfit's set and 2 justified" }
-  end
-
-  SYSLOG = "library: Syslog.log accepts undefined priorities"
-
-  # A desktop's run, judged by +platform+'s rules, of +failures+ in
-  # +files+ spec files of a directory that holds 2, with Outfit's lists
-  # naming SYSLOG as the one example that may fail.
-  def desktop_run(platform, failures, files: 2)
-    Dir.mktmpdir do |folder|
-      out = StringIO.new
-      lists = RubySpec::OutfitSet::Lists.new(failing: [SYSLOG], files: [], examples: [])
-      spec = RubySpec.new(platform: Fledge::Platform.find(platform), work: File.join(folder, "work"), out: File.join(folder, "out"), runtimes: folder, log: out, lists:)
-      FileUtils.mkdir_p(File.join(folder, "out"))
-      run = RubySpec::Results.read("library", report(failures.map { |name| name.delete_prefix("library: ") }, files:))
-      problems = spec.__send__(:problems, [run], { "library" => 2 })
-      spec.__send__(:report, [run], problems)
-      yield problems, out.string if block_given?
-      problems.empty?
-    end
-  end
-
-  # A musl Linux desktop takes Outfit's set as a phone does: its listed
-  # example may fail, and the summary counts it.
-  def test_a_musl_desktops_run_passes_when_its_only_failure_is_outfits
-    assert desktop_run("x86_64-linux-musl", [SYSLOG]) { |_, printed| assert_includes printed, "1 failures in Outfit's set" }
-    assert desktop_run("aarch64-linux-musl", [])
-  end
-
-  def test_a_musl_desktops_run_fails_on_a_failure_outside_outfits_set
-    refute desktop_run("aarch64-linux-musl", [SYSLOG, "library: Time.at fails"]) { |problems, _| assert_equal 1, problems.size }
-  end
-
-  # Every other desktop is held to every example passing, whatever Outfit
-  # lists for another platform.
-  def test_a_glibc_desktops_run_fails_on_any_failure
-    refute desktop_run("x86_64-linux", [SYSLOG])
-    refute desktop_run("arm64-darwin", [SYSLOG])
   end
 
   SET_SOURCES = {

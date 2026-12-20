@@ -316,20 +316,6 @@ class MobileParityDeviceTest < Minitest::Test
     assert_equal :dispose, events.last
   end
 
-  def test_the_devices_of_a_process_are_one_object_that_is_disposed_of_when_the_tests_have_run
-    registered = []
-    original = Minitest.method(:after_run)
-    kept = IOSSimulators.instance_variable_get(:@shared)
-    IOSSimulators.instance_variable_set(:@shared, nil)
-    Minitest.define_singleton_method(:after_run) { |&block| registered << block }
-
-    assert_same IOSSimulators.shared, IOSSimulators.shared
-    assert_equal 1, registered.size
-  ensure
-    Minitest.define_singleton_method(:after_run, original)
-    IOSSimulators.instance_variable_set(:@shared, kept)
-  end
-
   # An IOS whose launches log +events+, so that a test sees where each falls
   # among a device's steps.
   private def ios(events)

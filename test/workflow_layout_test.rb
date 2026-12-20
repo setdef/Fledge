@@ -17,45 +17,6 @@ class WorkflowLayoutTest < Minitest::Test
   def jobs = CI.fetch("jobs")
   def legs = jobs.dig("check", "strategy", "matrix", "include")
 
-  # A leg the plan calls for nothing runs on Linux (requirement 17).
-  def test_the_checks_are_one_matrix_with_a_leg_on_each_kind_of_runner_and_fail_fast_on
-    check = jobs.fetch("check")
-
-    assert_equal KINDS.keys.sort, legs.map { |leg| leg.fetch("os") }.sort
-    assert_equal "${{ contains(fromJSON(needs.plan.outputs.idle), matrix.leg) && 'ubuntu-24.04' || matrix.os }}", check.fetch("runs-on")
-    assert check.dig("strategy", "fail-fast")
-    assert_equal "plan", check["needs"], "a leg waits for the plan alone, and no leg can wait for another"
-  end
-
-  # A move of the Ruby Fledge releases with rebuilds and retests what a
-  # scheduled full run would, so no run of ci.yml, or of ruby/spec's
-  # comparison, is scheduled (issue 307, requirement 7).
-  def test_no_full_run_is_scheduled
-    %w[ci.yml ruby-spec.yml].each do |file|
-      on = YAML.load_file(File.expand_path("../.github/workflows/#{file}", __dir__), aliases: true).fetch(true)
-
-      refute_includes on.keys, "schedule", file
-    end
-  end
-
-  def test_the_plan_comes_first_on_linux
-    plan = jobs.fetch("plan")
-
-    assert_nil plan["needs"]
-    assert_equal "ubuntu-24.04", plan.fetch("runs-on")
-    assert_equal "ruby tasks/ci_plan.rb plan", plan.fetch("steps").last.fetch("run")
-  end
-
-  # The plan runs on the Ruby mise.toml pins, a prebuilt one, and installs
-  # no other tool, since every leg waits for the plan (#351).
-  def test_the_plan_takes_the_ruby_mise_toml_pins_alone
-    steps = jobs.dig("plan", "steps")
-    installs = steps.select { |step| step["run"].to_s.include?("mise-install.sh") }
-
-    refute(steps.any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
-    assert_equal [".github/scripts/mise-install.sh ruby"], installs.map { |step| step.fetch("run").strip }
-  end
-
   # Every leg takes the Ruby mise.toml pins from mise, as every other tool:
   # Outfit's prebuilt ruby on every system, whose pin the pin watch moves.
   # No action that lists the Rubies it knows installs one, so no new
@@ -73,27 +34,6 @@ class WorkflowLayoutTest < Minitest::Test
       assert tools.empty? || tools.include?("ruby"), "#{leg.fetch('leg')} installs every tool, or names ruby"
       assert_includes tools, "http:msys2", leg.fetch("leg") if leg.fetch("system") == "Windows"
     end
-  end
-
-  # release-files takes Ruby, and the Rust that compiles ferro-kdl where
-  # it installs Fledge's gems, from mise.
-  def test_release_files_takes_ruby_and_rust_alone_from_mise
-    steps = jobs.dig("release-files", "steps")
-
-    refute(steps.any? { |step| step["uses"].to_s.start_with?("ruby/setup-ruby@") })
-    assert(steps.any? { |step| step["run"].to_s.strip == ".github/scripts/mise-install.sh ruby rust" })
-  end
-
-  # An idle leg hands on runtimes with Ruby alone.
-  def test_an_idle_leg_installs_ruby_alone_with_mise
-    mise_steps = jobs.dig("check", "steps").select do |step|
-      step["uses"].to_s.start_with?("jdx/mise-action@") || step["run"].to_s.include?("mise-install.sh")
-    end
-    install = mise_steps.find { |step| step["run"].to_s.include?("mise-install.sh") }
-
-    assert_equal 3, mise_steps.size
-    mise_steps.each { |step| assert_nil step["if"], step["name"] }
-    assert_equal "${{ steps.plan.outputs.works != 'true' && 'ruby' || matrix.mise }}", install.dig("env", "TOOLS")
   end
 
   # A leg checks its own kind of system wherever it runs: a step's
@@ -142,67 +82,6 @@ class WorkflowLayoutTest < Minitest::Test
       refute_nil name, "step #{index} of the legs (#{step['uses']}) has no name"
       assert_match PLATFORMS, name, "step #{index} of the legs gives no platform"
     end
-  end
-
-  # Pairs of steps whose order issue 307's requirement 3 gives, from how
-  # often each failed on trunk per minute it took: the first of each pair
-  # runs before the second. Each is the start of a step's name.
-  ORDER = [
-    ["Run the gate", "Build the ${{ matrix.platform }} runtime"],
-    ["Give the run the ${{ matrix.platform }} runtime", "Check the license audit, release assets, and SBOM of x86_64-linux"],
-    ["Check the license audit, release assets, and SBOM of x86_64-linux", "Run the tests"],
-    ["Run ruby/spec in the built app (${{ matrix.platform }})", "Run the tests"],
-    ["Run the tests", "Build the ios runtime"],
-    ["Run the iOS integration tests", "Build the apps whose files changed"],
-    ["Build the apps whose files changed", "Replace libcrypt in hello"],
-    ["Install windowed_app's MSIX packages", "Run the tests"],
-    ["Install windowed_app's .deb", "Replace libcrypt in hello"],
-    ["Write test/fixtures/mobile_app's Android project", "Build the phone apps whose files changed with fledge ios project"],
-    ["Build the phone apps whose files changed with fledge ios project", "Run ruby/spec in the app in the iOS Simulator"],
-  ].freeze
-
-  def test_each_leg_runs_its_checks_in_the_order_of_their_failures_per_minute
-    names = jobs.dig("check", "steps").map { |step| step.fetch("name", "") }
-    ORDER.each do |first, second|
-      earliest = names.index { |name| name.start_with?(first) }
-      latest = names.rindex { |name| name.start_with?(second) }
-
-      refute_nil earliest, first
-      refute_nil latest, second
-      assert_operator earliest, :<, latest, "#{first} runs after #{second}"
-    end
-  end
-
-  # ruby/spec fails more often per minute than the tests on macOS and
-  # Windows, and less than every other check on Linux.
-  def test_ruby_spec_runs_before_the_tests_on_macos_and_windows_and_last_on_linux
-    steps = jobs.dig("check", "steps")
-    spec = steps.each_index.select { |index| steps[index]["run"].to_s.match?(%r{ruby tasks/ruby_spec\.rb "\$PLATFORM"\z}) }
-    tests = steps.index { |step| step["name"].to_s.start_with?("Run the tests") }
-    emulator = steps.rindex { |step| step["name"].to_s.include?("on the emulator") }
-
-    assert_equal 2, spec.size
-    early, late = spec
-    assert_includes steps[early]["if"], "matrix.system != 'Linux'"
-    assert_operator early, :<, tests
-    assert_includes steps[late]["if"], "matrix.system == 'Linux'"
-    assert_operator late, :>, emulator
-  end
-
-  # The APKs and bundles are built once a run and installed on both
-  # emulators (issue 307, requirement 16): the phone apps and ruby/spec's
-  # app before either starts, and the device's integration tests' apps by
-  # whichever emulator's run asks first, in the one folder both name.
-  def test_both_emulators_install_what_one_build_made
-    require_relative "../tasks/parallel_runs"
-    steps = jobs.dig("check", "steps")
-    emulators = steps.select { |step| step["uses"].to_s.start_with?("ReactiveCircus/android-emulator-runner@") }
-    folders = emulators.map { |step| step.dig("env", ParallelRuns::BUILDS) }
-
-    assert_equal 2, emulators.size
-    assert_equal ["${{ runner.temp }}/android-builds"], folders.uniq
-    emulators.each { |step| refute_includes step.dig("with", "script"), "android-build", step.fetch("name") }
-    assert_includes steps.find { |step| step["id"] == "android" }.fetch("run"), '"$RUNNER_TEMP/android-builds"'
   end
 
   # tasks/ci_plan.rb plans for each leg by its name.

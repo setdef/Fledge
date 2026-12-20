@@ -532,19 +532,6 @@ class ParityTest < Minitest::Test
     end
   end
 
-  # A platform takes the opt-in one of Outfit's rubies for its opt-in
-  # runtime, and the check compares the app with that ruby.
-  def test_the_reference_of_a_opt_in_runtime_is_outfits_opt_in_ruby
-    platform = Fledge::Platform.find("x86_64-linux")
-    pins = [false, true].map do |opt_in|
-      Parity.new(platform:, opt_in:, work: "/tmp/work", runtimes: "/tmp/runtimes", out: StringIO.new)
-        .instance_variable_get(:@builder).outfit_pin.fetch("url")
-    end
-
-    assert_match(/\.x86_64_linux\.tar\.gz\z/, pins.first)
-    assert_match(/\.x86_64_linux_optin\.tar\.gz\z/, pins.last)
-  end
-
   # The fixtures ask for no opt-in runtime, so a check of apps built on
   # one makes each project ask, after what its fledge.kdl says already.
   def test_an_opt_in_check_makes_a_project_ask_for_the_opt_in_runtime

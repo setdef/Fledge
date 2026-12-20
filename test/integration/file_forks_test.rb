@@ -126,7 +126,6 @@ class FileForksTest < Minitest::Test
     assert passed, out
   end
 
-  # test_readers_test.rb loads two other test files for their classes.
   def test_a_file_that_loads_another_test_file_runs_only_its_own_tests
     other = write_test("other", "  def test_it = assert(true)")
     out, passed = forks(other, write_test("loading", "  def test_it = assert(OtherTest)", head: "require #{other.inspect}\n"))

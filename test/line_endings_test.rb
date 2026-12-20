@@ -31,10 +31,4 @@ class LineEndingsTest < Minitest::Test
     refute_empty crlf
     crlf.each { |line| assert_includes line, "attr/-text", line }
   end
-
-  def test_rubocop_asks_for_lf_on_every_system
-    config = YAML.safe_load_file(File.join(ROOT, ".rubocop.yml"))
-
-    assert_equal "lf", config.dig("Layout/EndOfLine", "EnforcedStyle")
-  end
 end

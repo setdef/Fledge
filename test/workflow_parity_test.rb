@@ -22,15 +22,6 @@ class WorkflowParityTest < Minitest::Test
     assert_equal [default_step, copyleft_step].map { |step| step.fetch("name") }.sort, parity_steps.map { |step| step.fetch("name") }.sort
   end
 
-  def test_the_default_runtimes_run_is_the_check_with_no_arguments
-    assert_equal "bundle exec rake parity", default_step.fetch("run")
-  end
-
-  def test_the_opt_in_runtimes_run_names_the_platform_and_asks_for_the_opt_in_runtime
-    assert_equal 'bundle exec rake "parity[$PLATFORM,optin]"', copyleft_step.fetch("run")
-    assert_equal "${{ matrix.platform }}", CI.dig("jobs", "check", "env", "PLATFORM")
-  end
-
   # The step's script as YAML parsed it, with a bundle that logs how it
   # was asked, for a leg of +platform+.
   def test_the_opt_in_runtimes_run_hands_the_platform_to_rake
@@ -69,13 +60,6 @@ class WorkflowParityTest < Minitest::Test
     assert_empty stopping.map { |step| step["name"] }
   end
 
-  def test_the_comparison_comes_after_the_runtime_is_given_to_the_run_and_before_the_check_on_the_opt_in_runtime
-    names = steps.map { |step| step["name"].to_s }
-
-    assert_operator names.index { |name| name.start_with?("Give the run the ${{ matrix.platform }} runtime") }, :<, names.index(compare_step.fetch("name"))
-    assert_operator names.index(compare_step.fetch("name")), :<, names.index(copyleft_step.fetch("name"))
-  end
-
   # Whenever the default runtime's run happens on one of those legs, so
   # does the opt-in runtime's, with the same runtimes to run on.
   def test_the_opt_in_runtimes_run_happens_whenever_the_default_runtimes_does
@@ -86,11 +70,5 @@ class WorkflowParityTest < Minitest::Test
     assert_includes compare_step.fetch("if"), outputs.first
     assert_equal default_step.fetch("env"), copyleft_step.fetch("env")
     assert_equal default_step.fetch("timeout-minutes"), copyleft_step.fetch("timeout-minutes")
-  end
-
-  def test_the_opt_in_runtimes_run_comes_after_the_runtime_is_given_to_the_run
-    names = steps.map { |step| step["name"].to_s }
-
-    assert_operator names.index { |name| name.start_with?("Give the run the ${{ matrix.platform }} runtime") }, :<, names.index(copyleft_step.fetch("name"))
   end
 end

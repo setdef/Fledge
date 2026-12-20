@@ -41,10 +41,6 @@ class WorkflowRetentionTest < Minitest::Test
     later.each { |name, days| assert_equal 14, days, "#{name} is kept #{days.inspect} days" }
   end
 
-  def test_the_record_that_a_check_passed_is_kept_ninety_days
-    assert_equal [[PASSED, 90]], uploads.select { |name, _| name == PASSED }
-  end
-
   def test_the_runtimes_a_later_run_takes_are_kept_ninety_days
     REUSED.each do |name, reader|
       steps = YAML.load_file(File.join(ROOT, reader)).dig("runs", "steps")

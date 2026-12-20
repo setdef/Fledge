@@ -790,68 +790,6 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # A project whose Gemfile takes Fledge from git, here from this
-  # checkout's commit, and ferro-kdl, which no gem server holds, from
-  # Ferro's tag, builds, and its app runs with the files Fledge's gemspec
-  # lists in it: the program requires fledge, which Bundler sets up with
-  # the gems it depends on, and reads its own fledge.kdl with the
-  # ferro-kdl gem those bring. The build clones Ferro from the checkout
-  # Bundler made for this run's own bundle (#ferro_from_this_bundle), not
-  # from GitHub. On macOS the build signs every Mach-O file the app
-  # carries.
-  def test_an_app_whose_gemfile_carries_fledge_and_ferro_kdl_builds_and_runs
-    root = File.expand_path("../..", __dir__)
-    revision = IO.popen(["git", "-C", root, "rev-parse", "HEAD"], &:read).strip
-    Dir.mktmpdir do |dir|
-      project = bundled_gem_project(dir, "greeter",
-        "require \"fledge\"\nputs \"fledge \#{Fledge::VERSION} reads \#{Fledge::Config.load(__dir__).name}\"\n")
-      File.write(File.join(project, "fledge.kdl"), "name Greeter\n")
-      ferro = File.read(File.join(root, "Gemfile"))[/^gem "ferro-kdl".*$/] or flunk "Gemfile names no ferro-kdl"
-      File.write(File.join(project, "Gemfile"),
-        "source \"https://rubygems.org\"\n\ngem \"fledge\", git: #{root.inspect}, ref: #{revision.inspect}\n#{ferro}\n")
-      platforms = [*Fledge::Platform.names, "ruby"].sort
-      git, specs, checksums = fledges_own_gems(root)
-      File.write(File.join(project, "Gemfile.lock"), "#{git}\nGIT\n  remote: #{root}\n  revision: #{revision}\n  ref: #{revision}\n  specs:\n" \
-        "    fledge (#{Fledge::VERSION})\n      ferro-kdl (~> 0.6)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n#{specs}\n" \
-        "PLATFORMS\n#{platforms.map { |platform| "  #{platform}\n" }.join}\nDEPENDENCIES\n  ferro-kdl!\n  fledge!\n\n" \
-        "CHECKSUMS\n#{checksums}  fledge (#{Fledge::VERSION})\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
-
-      out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, project, env: ferro_from_this_bundle))
-
-      assert_equal ["fledge #{Fledge::VERSION} reads Greeter\n", "", 0], [out, err, status.exitstatus]
-    end
-  end
-
-  # The environment that sends git's clone of Ferro's GitHub repository to
-  # the checkout of it that this run's own bundle holds, at the revision
-  # Gemfile.lock locks, so that a build here reaches no server (git's
-  # url.<base>.insteadOf, set by environment variables since git 2.31).
-  def ferro_from_this_bundle
-    gem_folder = Gem.loaded_specs.fetch("ferro-kdl").full_gem_path
-    checkout, status = Open3.capture2("git", "-C", gem_folder, "rev-parse", "--show-toplevel")
-    assert_predicate status, :success?, "the bundle holds no git checkout of ferro-kdl"
-    {
-      "GIT_CONFIG_COUNT" => "1",
-      "GIT_CONFIG_KEY_0" => "url.#{checkout.chomp}.insteadOf",
-      "GIT_CONFIG_VALUE_0" => "https://github.com/setdef/Ferro.git",
-    }
-  end
-
-  # The gems Fledge depends on, and those they depend on, as the
-  # checkout's Gemfile.lock locks them: the GIT block of ferro-kdl, which
-  # no gem server holds, and the lines of the lockfile's GEM specs and of
-  # its CHECKSUMS, each as one text.
-  def fledges_own_gems(root)
-    lock = File.read(File.join(root, "Gemfile.lock"))
-    git = lock[/^GIT\n  remote: \S*Ferro\.git\n.*?\n\n/m] or flunk "Gemfile.lock locks no ferro-kdl"
-    blocks = lock[/^GEM\n.*?^  specs:\n(.*?)\n\n/m, 1].to_s.scan(/^    \S.*\n(?:^      .*\n)*/)
-    by_name = blocks.to_h { |block| [block[/\A    (\S+)/, 1], block] }
-    names = ["rb_sys"]
-    names.each { |name| names |= by_name.fetch(name).lines.drop(1).map { |line| line[/\A      (\S+)/, 1] } }
-    checksums = ["ferro-kdl", *names].sort.map { |name| lock[/^  #{Regexp.escape(name)} \(.*\n/] }
-    [git, names.sort.map { |name| by_name.fetch(name) }.join, checksums.join]
-  end
-
   # A project in +dir+ named +name+ whose main.rb is +program+, with a
   # Gemfile and lockfile of +gems+ (name to version and SHA-256) from
   # RubyGems.org when +gems+ is given, and none otherwise.

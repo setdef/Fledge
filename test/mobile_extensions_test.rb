@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/stand_in_program"
 require "stringio"
 require_relative "support/gems"
 
@@ -495,35 +496,73 @@ class MobileExtensionsTest < Minitest::Test
     root
   end
 
+  # The runtimes the build takes this computer's runtime from: one
+  # archive, as Fledge::Runtimes finds it.
+  StandInRuntimes = Data.define(:file) do
+    def archive(_platform) = file
+  end
+
+  # A phone Ruby's root for iOS, whose slices' rbconfig.rb records the
+  # compiler, and so the target, each was built with.
+  def ios_tree
+    tree = File.join(@dir, "phone")
+    { "ios-arm64" => "arm64-apple-ios15.0", "ios-arm64-simulator" => "arm64-apple-ios15.0-simulator" }.each do |slice, triple|
+      Fledge::Entry.file("OutfittedRuby.xcframework/#{slice}/lib/ruby/4.1.0/arm64-darwin/rbconfig.rb",
+        "module RbConfig\n  CONFIG = {}\n  CONFIG[\"CC\"] = \"clang -target #{triple}\"\nend\n").write_into(tree)
+    end
+    tree
+  end
+
+  # A build of +gem+'s +package+ for iOS on this computer, as +host+,
+  # whose runtime's Ruby is a stand-in that writes down what it was asked
+  # to run in +asked+ and fails, as an extconf.rb that can't configure
+  # fails. Xcode's xcrun is a stand-in too, which names an SDK and a
+  # compiler. Yields the build and its log.
+  def ios_build(gem, package, host, asked)
+    top = File.join(@dir, "runtime", "fledge-runtime-#{host}")
+    StandInProgram.write(File.join(top, "bin", "ruby"), "File.write(#{asked.dump}, ARGV.join(\"\\n\"))\nexit 1\n")
+    runtimes = StandInRuntimes.new(Fledge::Archive.pack(top, to: File.join(@dir, "runtime.tar.gz")))
+    tools = File.join(@dir, "tools")
+    StandInProgram.write(File.join(tools, Gem.win_platform? ? "xcrun.exe" : "xcrun"),
+      "puts(ARGV.include?(\"--show-sdk-path\") ? \"/Xcode/iPhoneOS.sdk\" : \"/Xcode/bin/\#{ARGV.last}\")\n")
+    kept = ENV.fetch("PATH")
+    ENV["PATH"] = [tools, kept].join(File::PATH_SEPARATOR)
+    log = StringIO.new
+    yield Fledge::MobileExtensions.new(platform: ios, packages: { gem => package }, build_args: {}, host:, runtimes:,
+      work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5"), log
+  ensure
+    ENV["PATH"] = kept if kept
+  end
+
+  # A gem's extension runs, through mkmf's shim, on the Ruby of this
+  # computer's runtime, unpacked into the build's folder.
+  def test_a_gems_extension_runs_on_the_ruby_of_this_computers_runtime
+    gem, package = native_gem
+    asked = File.join(@dir, "asked.txt")
+    ios_build(gem, package, Fledge::Platform.find("arm64-darwin"), asked) do |build, log|
+      error = assert_raises(Fledge::Error) { build.call(ios_tree) }
+
+      assert_equal "compiling native 1.0.0's extension extconf.rb for ios-arm64 failed; the tools' output is above", error.message
+      assert_equal "Compiling native 1.0.0's extension extconf.rb for ios-arm64\n", log.string
+      assert_equal ["--disable-gems", "extconf.rb"], File.readlines(asked, chomp: true).values_at(0, -1)
+    end
+  end
+
+  def test_a_windows_computer_compiles_no_extension_for_a_phone
+    gem, package = native_gem
+    asked = File.join(@dir, "asked.txt")
+    ios_build(gem, package, Fledge::Platform.find("x64-mingw-ucrt"), asked) do |build, _|
+      error = assert_raises(Fledge::Error) { build.call(ios_tree) }
+
+      assert_equal "Fledge compiles no extension for ios on Windows", error.message
+      refute_path_exists asked
+    end
+  end
+
   def test_a_gem_without_extensions_asks_for_no_compiler
     gem, package = native_gem(extensions: [], files: { "lib/pure.rb" => "" })
 
     assert_empty Fledge::MobileExtensions.problems(gem, package, ios, Fledge::Platform.find("arm64-darwin"))
-  end
-
-  # The runtime's Ruby that runs mkmf comes from the archive of this
-  # computer's runtime unpacked into the build's folder, or, when the
-  # caller unpacked one, from that folder, whose archive nothing reads.
-  def test_the_ruby_that_runs_a_build_is_in_the_runtime_unpacked_into_the_build_or_given
-    folder = File.join(@dir, "runtime", "fledge-runtime-arm64-darwin")
-    FileUtils.mkdir_p(File.join(folder, "bin"))
-    File.write(File.join(folder, "bin", "ruby"), "")
-    archive = Fledge::Archive.pack(folder, to: File.join(@dir, "runtime.tar.gz"))
-    runtimes = Object.new
-    runtimes.define_singleton_method(:archive) { |_host| archive }
-
-    unpacking = compiler(runtimes, work: File.join(@dir, "work"))
-    given = compiler(Object.new, work: File.join(@dir, "unused"), host_tree: folder)
-
-    assert_equal File.join(@dir, "work", "host", "fledge-runtime-arm64-darwin", "bin", "ruby"), unpacking.__send__(:ruby)
-    assert_path_exists unpacking.__send__(:ruby)
-    assert_equal File.join(folder, "bin", "ruby"), given.__send__(:ruby)
-    refute_path_exists File.join(@dir, "unused")
-  end
-
-  def compiler(runtimes, work:, host_tree: nil)
-    Fledge::MobileExtensions.new(platform: ios, packages: {}, build_args: {}, host: Fledge::Platform.find("arm64-darwin"), runtimes:, work:,
-      log: StringIO.new, gem_dir: "lib/ruby/gems/4.1.0+5", host_tree:)
   end
 
   # The Ruby that runs a gem's build is this computer's, which must load

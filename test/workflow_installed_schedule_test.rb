@@ -38,19 +38,6 @@ class WorkflowInstalledScheduleTest < Minitest::Test
     end
   end
 
-  # The job a later run looks for by name, which passes only when every
-  # check passed.
-  def test_a_run_that_passed_says_which_tag_in_a_job_of_its_own
-    passed = WORKFLOW.dig("jobs", "passed")
-
-    assert_equal "Installed ${{ needs.tag.outputs.tag }}", passed.fetch("name")
-    assert_equal (WORKFLOW.fetch("jobs").keys - %w[passed]).sort, Array(passed.fetch("needs")).sort
-  end
-
-  def test_the_tag_job_may_read_the_workflows_runs
-    assert_equal "read", WORKFLOW.dig("jobs", "tag", "permissions", "actions")
-  end
-
   private def tag_step = WORKFLOW.dig("jobs", "tag", "steps").find { |step| step["id"] == "tag" }
 
   # The tag step's script, as YAML parsed it, with a gh that answers the

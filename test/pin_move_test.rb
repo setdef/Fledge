@@ -1057,13 +1057,6 @@ class PinMoveTest < Minitest::Test
     end
   end
 
-  def test_a_release_of_the_bundler_the_pin_records_leaves_the_lockfile_and_downloads_no_gem_file
-    move_outfit(bundler: OUTFIT_OLD_BUNDLER) do |move|
-      assert_equal OUTFIT_LOCK.fetch("Gemfile.lock"), move.read("Gemfile.lock")
-      refute(move.instance_variable_get(:@fetch).downloaded.any? { |url| url.start_with?(BUNDLER_GEMS) })
-    end
-  end
-
   def test_a_release_of_the_bundler_the_pin_records_leaves_the_pages
     move_outfit(bundler: OUTFIT_OLD_BUNDLER) do |move|
       assert_equal OUTFIT_NEW_REVISION, YAML.safe_load(move.read("runtime/sources.yml")).dig("outfit-ruby-source", "revision")

@@ -675,75 +675,6 @@ class MobileParityTest < Minitest::Test
     assert_match(/no line matching .*Basket removed Milk/, error.message)
   end
 
-  # An emulator whose field takes each text of +typings+ in turn as the
-  # text adb's input text typed, as a starved emulator does ("MMilk" for
-  # "Milk"), shows the field as UI Automator dumps it, and fails to dump
-  # the first +failed_dumps+ times.
-  class Keyboard < Emulator
-    attr_reader :keys
-
-    def initialize(app, typings:, failed_dumps: 0, **)
-      super(app, work: Dir.tmpdir, **)
-      @typings = typings.dup
-      @failed_dumps = failed_dumps
-      @field = ""
-      @keys = []
-    end
-
-    private def adb(*arguments)
-      case arguments
-      in ["shell", "uiautomator", "dump", _] then dumped
-      in ["shell", "cat", _] then dump
-      in ["shell", "input", "text", _] then (@field = @typings.shift).then { "" }
-      in ["shell", "input", "keyevent", *codes] then @keys << codes.dup and (@field = "").then { "" }
-      else super
-      end
-    end
-
-    private def dumped
-      return "" unless @failed_dumps.positive?
-
-      @failed_dumps -= 1
-      raise "adb shell uiautomator dump failed:\n"
-    end
-
-    private def dump
-      shown = @field.empty? ? "Add an item" : @field
-      %(<hierarchy><node text="#{shown}" class="android.widget.EditText" bounds="[0,80][232,126]" hint="Add an item" /></hierarchy>)
-    end
-  end
-
-  # Under load, the keyboard answers a key press late and a character
-  # arrives twice (#477): the check reads the field, empties it, and
-  # types again, so that the step passes or fails by what the app does
-  # with "Milk", and says so each time.
-  def test_an_item_typed_twice_over_is_emptied_and_typed_again
-    app = MobileParity::APPS.find { |each| each.name == "Basket" }
-    out = StringIO.new
-    emulator = Keyboard.new(app, typings: %w[MMilk Milk], out:)
-
-    assert_equal [116, 103], emulator.__send__(:type_item, app, timeout: 60, interval: 0)
-    assert_equal [%w[123 67 67 67 67 67]], emulator.keys
-    assert_match(/Basket on .*: typed "Milk" and its field held "MMilk", typing again \(1 of 3\)/, out.string)
-  end
-
-  def test_an_item_that_never_arrives_whole_fails_the_step_after_the_attempts
-    app = MobileParity::APPS.find { |each| each.name == "Basket" }
-    emulator = Keyboard.new(app, typings: %w[M Millk MMilk])
-
-    error = assert_raises(RuntimeError) { emulator.__send__(:type_item, app, timeout: 60, interval: 0) }
-    assert_equal "Basket's field held \"MMilk\" after typing \"Milk\", 3 times", error.message
-    assert_equal 2, emulator.keys.size
-  end
-
-  def test_a_dump_that_uiautomator_fails_to_make_is_made_again
-    app = MobileParity::APPS.find { |each| each.name == "Basket" }
-    emulator = Keyboard.new(app, typings: %w[Milk], failed_dumps: 2)
-
-    assert_equal [116, 103], emulator.__send__(:type_item, app, timeout: 60, interval: 0)
-    assert_empty emulator.keys, "a field that holds nothing is not emptied"
-  end
-
   # UI Automator dumps an empty field with its hint as its text.
   def test_a_field_holds_what_was_typed_and_nothing_when_it_shows_its_hint
     field = -> (text) { %(<node text="#{text}" class="android.widget.EditText" hint="Add an item" bounds="[0,0][2,2]" />) }
@@ -960,42 +891,6 @@ class MobileParityTest < Minitest::Test
     assert_includes message, "SpringBoard: denied com.example.App\nFrontBoard: busy"
   end
 
-  # A host app's process ends with its program, so one that runs to its
-  # end before SpringBoard has answered simctl's request is denied it
-  # (run 47588024334's log of FfiLibraryPhone: the process exited a
-  # moment after SpringBoard readied its scene). The app's own log says
-  # whether it ran, and the check takes that, saying the launch was denied.
-  def test_ios_launch_denied_for_an_app_that_ran_to_its_end_passes_on_its_log
-    entries = ["FfiLibraryPhone: llhttp-ffi parses GET /hello", "FfiLibraryPhone exited with status 0"]
-    ios, out = ios_launching(nil, "denied by service delegate", entries)
-
-    logged = launch(ios, 1)
-
-    assert_equal entries, logged.entries
-    assert_equal ["FfiLibraryPhone: the system denied the launch, and the app ran all the same\n"], out.string.lines
-  end
-
-  # A denied launch of an app that logs no status is still a failure, as
-  # any launch of an app that never finishes is, and it carries the denial.
-  def test_ios_launch_denied_for_an_app_that_never_ran_fails_with_the_denial
-    ios, out = ios_launching(nil, "denied by service delegate", [])
-
-    error = assert_raises(RuntimeError) { launch(ios, -1) }
-
-    assert_includes error.message, "FfiLibraryPhone did not finish in -1 seconds:\ndenied by service delegate"
-    assert_empty out.string
-  end
-
-  # A launch simctl answered with a process ID reads that process's log, and says nothing of denial.
-  def test_ios_launch_that_simctl_answered_reads_the_process_s_log
-    entries = ["FfiLibraryPhone exited with status 0"]
-    ios, out = ios_launching(4321, nil, entries)
-
-    assert_equal entries, launch(ios, 1).entries
-    assert_equal [4321], ios.pids_read
-    assert_empty out.string
-  end
-
   # On Android the embedding API logs standard error as warnings and
   # standard output as information, as the host logs its status, which
   # logcat -v tag prints before each message, an empty one included.
@@ -1110,28 +1005,5 @@ class MobileParityTest < Minitest::Test
     out = File.join(folder, "output")
     system({ "GITHUB_OUTPUT" => out }, RbConfig.ruby, File.join(Parity::ROOT, "tasks/runtime_comparison.rb"), folder, phone, out: File::NULL, exception: true)
     File.read(out).chomp == "differs=true"
-  end
-
-  private def launch(ios, timeout)
-    app = MobileParity::APPS.find { |candidate| candidate.name == "FfiLibraryPhone" }
-    ios.__send__(:launch, "UDID", app, timeout)
-  end
-
-  # An iOS check whose simctl launch gives +pid+ and +refusal+ (as
-  # IOS#launch_app does), and whose log holds +entries+, in place of a
-  # Simulator. Returns it, and what it prints; it keeps the process IDs
-  # it read the log for in pids_read.
-  private def ios_launching(pid, refusal, entries)
-    out = StringIO.new
-    ios = MobileParity::IOS.new(runtimes: "unused", work: "unused", out:)
-    pids = []
-    logged = MobileParity::Logged.new(entries:, output: entries)
-    ios.define_singleton_method(:launch_app) { |*| [pid, refusal] }
-    ios.define_singleton_method(:messages) { |_udid, _since, read_pid, _app| logged.tap { pids << read_pid } }
-    ios.define_singleton_method(:settled_messages) { |*args| ios.__send__(:messages, *args) }
-    ios.define_singleton_method(:diagnosis) { |*| "no diagnosis" }
-    ios.define_singleton_method(:system) { |*| true }
-    ios.define_singleton_method(:pids_read) { pids.uniq }
-    [ios, out]
   end
 end

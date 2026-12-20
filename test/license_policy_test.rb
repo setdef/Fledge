@@ -87,10 +87,6 @@ class LicensePolicyTest < Minitest::Test
     assert_equal "NOASSERTION", Fledge::LicensePolicy.gem_license([])
   end
 
-  def test_names_the_commit_of_outfits_rulings_it_was_read_from
-    assert_match(/\A\h{40}\z/, Fledge::LicensePolicy::RULINGS_COMMIT)
-  end
-
   private def assert_ruling(ruling, expression)
     actual = Fledge::LicensePolicy.ruling(expression)
     ruling.nil? ? assert_nil(actual, expression) : assert_equal(ruling, actual, expression)

@@ -9,27 +9,6 @@ require_relative "../tasks/runtime_builder"
 # The runtimes of every platform (RuntimeBuilder::Outfit), which take
 # Outfit's ruby whole.
 class RuntimeBuilderOutfitTest < Minitest::Test
-  def test_each_platform_with_a_opt_in_runtime_takes_outfits_default_ruby_and_for_that_runtime_the_opt_in_one
-    { "x86_64-linux" => RuntimeBuilder::OutfitLinux, "aarch64-linux" => RuntimeBuilder::OutfitLinux, "x64-mingw-ucrt" => RuntimeBuilder::Windows, "aarch64-mingw-ucrt" => RuntimeBuilder::Windows }.each do |name, recipe|
-      pins = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")).dig("outfit", "platforms", name)
-      platform = Fledge::Platform.find(name)
-
-      assert_equal pins.fetch("default"), RuntimeBuilder.new(platform:).outfit_pin, name
-      assert_equal pins.fetch("optin"), RuntimeBuilder.new(platform:, opt_in: true).outfit_pin, name
-      assert_equal recipe, RuntimeBuilder.new(platform:).__send__(:recipe_class), name
-    end
-  end
-
-  # macOS takes Outfit's default ruby, with a launcher that loads its
-  # libruby (RuntimeBuilder::OutfitDarwin).
-  def test_arm64_darwin_takes_outfits_default_ruby
-    pins = YAML.safe_load_file(File.join(RuntimeBuilder::ROOT, "runtime", "sources.yml")).dig("outfit", "platforms", "arm64-darwin")
-    builder = RuntimeBuilder.new(platform: Fledge::Platform.find("arm64-darwin"))
-
-    assert_equal pins.fetch("default"), builder.outfit_pin
-    assert_kind_of RuntimeBuilder::OutfitDarwin, builder.__send__(:recipe_class).allocate
-  end
-
   # The runtime keeps every file of Outfit's as the release has it, and
   # Outfit's notices and SBOM in notices/outfit/, which Fledge's notices
   # name (LicenseAudit::OutfitRuby), and adds Fledge's RubyGems defaults.

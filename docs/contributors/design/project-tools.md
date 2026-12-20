@@ -87,7 +87,7 @@ The check runs an integration test file again only when an input of it changed s
 - one digest of every other file the check reads, its rest;
 - a digest of the runtimes it took, the Ruby, PATH, and each variable whose name starts with `FLEDGE_`, so that a pass with skips stands only while no `FLEDGE_REQUIRE_*` variable has changed.
 
-A Ruby file that some record shows loaded is code, and the check leaves it out of the rest of each test that didn't load it, so an edit inside one test file's tests runs that file alone, and a test added to it runs every file that ran in the same process. Every other file, such as a fixture, a template, or a script only a shell runs, is in every test's rest, so an edit to it runs every file. The rest of a test that lists a folder that can hold code keeps all of it, since a file gone from there changes what the test finds. A new file is in every rest.
+A Ruby file that some record shows loaded is code, and the check leaves it out of the rest of each test that didn't load it, so an edit inside one test file's tests runs that file alone, and a test added to it runs every file that ran in the same process. Every other file, such as a fixture, a template, or a script only a shell runs, is in every test's rest, so an edit to it runs every file. The rest of a test that lists a folder that holds a Ruby file keeps all of it, since a file gone from there changes what the test finds. A new file is in every rest.
 
 Ruby splits RUBYOPT at spaces and doesn't read quotes in it, so in a checkout whose path contains a space, the check doesn't record what the tests use, and runs every file.
 
@@ -96,7 +96,7 @@ Coverage of whole files can't narrow anything: every test loads all of `lib/` th
 What a record misses, which CI's run of every test after the push catches:
 
 - **A Ruby without the check's RUBYOPT:** a child a test starts with another environment (`unsetenv_others`, or another RUBYOPT), and a runtime's Ruby, which `used_code.rb` leaves alone. A file that only such a child loads is in every rest, since no record shows it loaded. A file that one test loads where the record sees it, and another test only where it doesn't, is missing from the second test's record.
-- **A read that `used_code.rb` doesn't wrap:** a shell, `git`, or `tar` reading a Ruby file, or Ruby reading one by a call other than `IO.read`, `binread`, `readlines`, `foreach`, and `open`.
+- **A read that `used_code.rb` doesn't wrap:** a shell, `git`, or `tar` reading a Ruby file, or Ruby reading one by a call other than `IO.read`, `binread`, `readlines`, `foreach`, and `open`, and `File.new`, `File.open`, and `Kernel#open`.
 - **A tool that changes in place,** such as Xcode, with PATH as it was, and an environment variable that doesn't start with `FLEDGE_`, such as `CC` or `ANDROID_HOME`.
 - **What a process keeps from one test for the next:** a test that takes what an earlier test of its process computed and kept, such as an archive that `FakeRuntime.pack` packed once, doesn't run the methods that computed it, so an edit inside one of them runs only the file whose test computed it in the recorded run.
 - **A test that passed by chance:** its pass stands until an input changes.

@@ -4,7 +4,7 @@
 # their methods run, which it reads as text, whether it lists a folder
 # that can hold one, and whether it starts a process in the repository or
 # names a path in it to one, for the check before a push
-# (tasks/test_passes.rb). The check's integration steps load it
+# (tasks/test_passes.rb). The check's steps of tests load it
 # into every Ruby they start through RUBYOPT, and every process those
 # start inherits RUBYOPT unless it is given another environment, so the
 # record covers each fledge build a test runs as well as the test's

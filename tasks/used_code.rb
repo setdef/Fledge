@@ -112,10 +112,12 @@ module UsedCode
     IO.singleton_class.prepend(Reads)
     File.prepend(Opens)
     Dir.singleton_class.prepend(Lists)
-    # Open3, system, and backquotes start a process through these.
-    Kernel.prepend(starts(%i[spawn system exec `], hidden: true))
-    Kernel.singleton_class.prepend(starts(%i[spawn system exec `]))
-    Process.singleton_class.prepend(starts(%i[spawn exec]))
+    # Open3, system, and backquotes start a process through these. exec is
+    # left out: it replaces this process without running at_exit, so a note
+    # of it would never be written.
+    Kernel.prepend(starts(%i[spawn system `], hidden: true))
+    Kernel.singleton_class.prepend(starts(%i[spawn system `]))
+    Process.singleton_class.prepend(starts(%i[spawn]))
     IO.singleton_class.prepend(starts(%i[popen]))
     at_exit { flush }
   rescue RuntimeError

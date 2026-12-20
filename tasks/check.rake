@@ -9,9 +9,7 @@
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
 # clang-format; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
 # and the RBS checks when typed code changes, RDoc's coverage when
-# documented code changes, the unit tests, and the package check
-# (tasks/package.rake), which loads Fledge as an installed gem with only
-# its gemspec's gems, as nothing else here does. Where this Ruby can
+# documented code changes, and the unit tests. Where this Ruby can
 # fork, only the unit test files whose last pass here no longer holds
 # run, each in a process of its own (tasks/unit_check.rb).
 # The unit tests run in one lane and every other step one after another

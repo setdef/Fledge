@@ -35,7 +35,7 @@
 
 ### How the check takes about as long as its longest lane
 
-The unit tests take as long as the lints together, and the steps use little of the computer beyond one processor, so `rake check` runs them in two lanes at once: the unit tests; and every lint, the type checks, and the package check, one after another. Starting every step at once would be no faster, since the longest lane still sets the time, and would put eight processes on the computer a person is typing on. Running the unit tests in several processes costs that computer the same, and the tests share their process's environment and folder. Where Ruby can fork, the unit lane runs only the files whose pass no longer holds ([Reusing a unit test file's pass](#reusing-a-unit-test-files-pass)).
+The unit tests take as long as the lints together, and the steps use little of the computer beyond one processor, so `rake check` runs them in two lanes at once: the unit tests; and every lint and the type checks, one after another. Starting every step at once would be no faster, since the longest lane still sets the time, and would put eight processes on the computer a person is typing on. Running the unit tests in several processes costs that computer the same, and the tests share their process's environment and folder. Where Ruby can fork, the unit lane runs only the files whose pass no longer holds ([Reusing a unit test file's pass](#reusing-a-unit-test-files-pass)).
 
 Each step is a command of its own and not a rake task run in the check's process, so that its output goes to a file and is printed whole when it ends, never among another's, and so that stopping the check can end it. A step that fails leaves the rest of its lane and the other lanes to run, and the check names the failed steps last.
 
@@ -52,7 +52,15 @@ Each step is a command of its own and not a rake task run in the check's process
 - **The check starts without the repository variables git gives a hook.** Git sets `GIT_DIR` in a hook's environment, and every test that runs git in a repository of its own then fails with "must be run in a work tree". The hook unsets each variable `git rev-parse --local-env-vars` lists.
 - **A failing check refuses the push.** `bin/check` prints which steps failed; the hook adds one line.
 
-On 2026-12-16, a push through the hook to a local remote, in a fresh workspace with setup included, took 49 seconds on an x86_64 Linux computer and 275 seconds on a Windows one, and the check passed on both.
+On 2026-12-20, at 1934b022, `bin/check` in a fresh workspace, after setup, took this long when it checked a commit that changes nothing, with no pass recorded, again with every pass recorded, and after an edit inside `Fledge::MobileExtensions.rake?`:
+
+| Computer | No pass recorded | Every pass recorded | After the edit |
+| - | - | - | - |
+| x86_64 Linux, 24 threads, 1-minute load 5 to 9 from other runs | 50 s | 4 s | 22 s |
+| x64 Windows 11, 32 threads | 234 s | 211 s | 231 s |
+| arm64 macOS, 10 CPUs, 1-minute load 190 to 440 | 443 s | 29 s | 177 s |
+
+On Windows, Ruby can't fork, so the check keeps no pass and `rake test` runs every unit test in one process: it took 207 to 229 of those seconds. At 0de97740, Minitest's `-v` gave 217 seconds for the 2,338 tests there, 104 of them in five classes (`DownloadCacheTest` 29, `CIPlanTest` 23, `FledgeKdlSchemaTest` 20, `DeliverNoticesTest` 17, `MissesTest` 16); a `git` started 24 milliseconds after its command and a `tar` 13. On that computer, the 209 unit test files in 4, 8, and 16 processes of `ParallelRuns`, with the files balanced by the seconds of that `-v` run, took 69, 43, and 34 seconds, and balanced by `test/durations.yml`, whose `x64-mingw-ucrt` seconds add up to 68 for the 209 files and give 166 of them the median, 156, 137, and 129.
 
 Rejected:
 

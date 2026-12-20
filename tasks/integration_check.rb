@@ -37,22 +37,10 @@ class IntegrationCheck
     # RUBYOPT splits its options at spaces, and quotes nothing, so a
     # checkout whose path holds one records nothing, and every file runs.
     if @used_code && !USED_CODE.match?(/\s/)
-      env.merge!(used_code)
+      env.merge!(UsedCode.environment(@used_code))
       env["TEST"] = [USED_CODE_TESTS, *@files].join(",")
     end
     ParallelRuns::Job.new(name: "rake test:integration on #{description}", command: [env, "bundle", "exec", "rake", "test:integration"])
-  end
-
-  private def used_code
-    {
-      UsedCode::OUT => @used_code,
-      UsedCode::ROOT => File.expand_path("..", __dir__),
-      UsedCode::RUBY => RbConfig.ruby,
-      # A test that runs this step runs it inside a test of its own.
-      UsedCode::RUNNER => nil,
-      UsedCode::TEST => nil,
-      "RUBYOPT" => ["-r#{USED_CODE}", ENV.fetch("RUBYOPT", nil)].compact.join(" "),
-    }
   end
 
   private def description = @files.one? ? @files.first : "#{@files.size} file(s)"

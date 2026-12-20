@@ -24,6 +24,22 @@ module UsedCode
   # The process that starts the tests, which records nothing (.start).
   RUNNER = "FLEDGE_USED_CODE_RUNNER"
 
+  # The variables that start the record, into the folder +folder+, in
+  # every Ruby a step of the check starts: the step's first Ruby is the
+  # +runner+, which starts the tests and records nothing, unless the
+  # runner is given ("none" names no process).
+  def self.environment(folder, runner: nil)
+    {
+      OUT => folder,
+      ROOT => File.expand_path("..", __dir__),
+      RUBY => RbConfig.ruby,
+      RUNNER => runner,
+      # A test that runs such a step runs it inside a test of its own.
+      TEST => nil,
+      "RUBYOPT" => ["-r#{File.expand_path(__FILE__)}", ENV.fetch("RUBYOPT", nil)].compact.join(" "),
+    }
+  end
+
   # The folders whose files are data a test copies, never code it loads.
   DATA = %r{\A(?:test/fixtures|examples|tmp)(?:/|\z)}
 

@@ -790,13 +790,15 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
-  # A project whose Gemfile takes Fledge from git, and ferro-kdl, which
-  # no gem server holds, from Ferro's tag, here from this checkout's commit, builds, and its app runs
-  # with the files Fledge's gemspec lists in it: the
-  # program requires fledge, which Bundler sets up with the gems it
-  # depends on, and reads its own fledge.kdl with the ferro-kdl gem those
-  # bring. On macOS the build signs every Mach-O
-  # file the app carries.
+  # A project whose Gemfile takes Fledge from git, here from this
+  # checkout's commit, and ferro-kdl, which no gem server holds, from
+  # Ferro's tag, builds, and its app runs with the files Fledge's gemspec
+  # lists in it: the program requires fledge, which Bundler sets up with
+  # the gems it depends on, and reads its own fledge.kdl with the
+  # ferro-kdl gem those bring. The build clones Ferro from the checkout
+  # Bundler made for this run's own bundle (#ferro_from_this_bundle), not
+  # from GitHub. On macOS the build signs every Mach-O file the app
+  # carries.
   def test_an_app_whose_gemfile_carries_fledge_and_ferro_kdl_builds_and_runs
     root = File.expand_path("../..", __dir__)
     revision = IO.popen(["git", "-C", root, "rev-parse", "HEAD"], &:read).strip
@@ -814,10 +816,25 @@ class BuiltAppTest < Minitest::Test
         "PLATFORMS\n#{platforms.map { |platform| "  #{platform}\n" }.join}\nDEPENDENCIES\n  ferro-kdl!\n  fledge!\n\n" \
         "CHECKSUMS\n#{checksums}  fledge (#{Fledge::VERSION})\n\nBUNDLED WITH\n  #{FakeProject.runtime_bundler}\n")
 
-      out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, project))
+      out, err, status = run_app({ "HOME" => dir }, build_and_unpack(dir, project, env: ferro_from_this_bundle))
 
       assert_equal ["fledge #{Fledge::VERSION} reads Greeter\n", "", 0], [out, err, status.exitstatus]
     end
+  end
+
+  # The environment that sends git's clone of Ferro's GitHub repository to
+  # the checkout of it that this run's own bundle holds, at the revision
+  # Gemfile.lock locks, so that a build here reaches no server (git's
+  # url.<base>.insteadOf, set by environment variables since git 2.31).
+  def ferro_from_this_bundle
+    gem_folder = Gem.loaded_specs.fetch("ferro-kdl").full_gem_path
+    checkout, status = Open3.capture2("git", "-C", gem_folder, "rev-parse", "--show-toplevel")
+    assert_predicate status, :success?, "the bundle holds no git checkout of ferro-kdl"
+    {
+      "GIT_CONFIG_COUNT" => "1",
+      "GIT_CONFIG_KEY_0" => "url.#{checkout.chomp}.insteadOf",
+      "GIT_CONFIG_VALUE_0" => "https://github.com/setdef/Ferro.git",
+    }
   end
 
   # The gems Fledge depends on, and those they depend on, as the
@@ -1942,8 +1959,8 @@ class BuiltAppTest < Minitest::Test
   # +name+ is the app's name, when the caller knows it; reading it from
   # the project would load a copy of my_cool_app's gemspec, and so its
   # version constant, again.
-  def build_and_unpack(dir, source, name: Fledge::App.at(source).name, place: unpacked_in(dir))
-    unpack_app(build_printed(dir, source).first, name, place)
+  def build_and_unpack(dir, source, name: Fledge::App.at(source).name, place: unpacked_in(dir), env: {})
+    unpack_app(build_printed(dir, source, env:).first, name, place)
   end
 
   # Where an app is unpacked in +dir+: under a path with spaces and
@@ -1962,10 +1979,10 @@ class BuiltAppTest < Minitest::Test
   # installer. A project of this checkout, which no test changes, is
   # built once a run (#shared_build); a project a test wrote in its own
   # folder is built into DIR/dist each time, since the test may change it.
-  def build_printed(dir, source)
+  def build_printed(dir, source, env: {})
     checkout = File.expand_path("../..", __dir__)
     relative = File.expand_path(source).delete_prefix("#{checkout}/")
-    return build_into(File.join(dir, "dist"), source) if relative == File.expand_path(source)
+    return build_into(File.join(dir, "dist"), source, env:) if relative == File.expand_path(source)
 
     shared_build(relative) { source }
   end
@@ -1987,8 +2004,8 @@ class BuiltAppTest < Minitest::Test
     shared_build("windowed_app on the default runtime") { |work| WindowedApps.default(File.join(work, "project")) }
   end
 
-  def build_into(out_dir, source)
-    out, err, status = fledge("build", "-o", out_dir, source)
+  def build_into(out_dir, source, env: {})
+    out, err, status = fledge("build", "-o", out_dir, source, env:)
     assert_predicate status, :success?, "#{err}\nA build here takes its gems only from its fixture's vendor/cache"
     out.lines.map { |line| File.expand_path(line.chomp, Dir.pwd) }
   end
@@ -1997,8 +2014,8 @@ class BuiltAppTest < Minitest::Test
   # as a person would, with this computer's runtime and OFFLINE, and
   # returns what it wrote on standard output and standard error, and its
   # status.
-  def fledge(*)
-    Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes, **OFFLINE }, RbConfig.ruby, "-I", LIB, EXE, *)
+  def fledge(*, env: {})
+    Open3.capture3({ "FLEDGE_RUNTIME_DIR" => @runtimes, **OFFLINE, **env }, RbConfig.ruby, "-I", LIB, EXE, *)
   end
 
   # Windows' own Expand-Archive for a .zip, as a person on Windows has

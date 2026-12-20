@@ -141,6 +141,13 @@ class TestPasses
     # Whether a process of +test+ listed a folder that can hold code.
     def lists?(test) = parts(test).any? { |part| part[:lists] }
 
+    # Whether a process of +test+ started a process in the repository, or
+    # named a path in it to one. What a process starts before it runs any
+    # test file counts for none: that is Bundler evaluating fledge.gemspec,
+    # which lists the gem's files with git, in the process that forks the
+    # unit tests (tasks/file_forks.rb), and a record holds every path.
+    def starts?(test) = own(test).any? { |part| part[:starts] }
+
     # The Ruby files of the repository that a process of +test+ read as
     # text.
     def read(test) = parts(test).flat_map { |part| part[:read] }.uniq.sort
@@ -154,19 +161,23 @@ class TestPasses
       end
     end
 
-    # What +test+'s processes wrote; what the process that ran its tests
-    # wrote outside any test, such as loading the test files; and what a
-    # process wrote that started outside every test of every process that
-    # ran tests, which may have been any test's.
-    private def parts(test)
-      runners = @every_runner ||= @runners.values.flatten.to_set
-      @parts.select do |part|
-        part[:test] == test || (part[:test].empty? && (@runners[test].include?(part[:pid]) || !runners.include?(part[:pid])))
-      end
+    # What +test+'s processes wrote (#own), and what a process wrote that
+    # started outside every test of every process that ran tests, which
+    # may have been any test's.
+    private def parts(test) = own(test) + shared
+
+    # What +test+'s processes wrote, and what the process that ran its
+    # tests wrote outside any test, such as loading the test files.
+    private def own(test)
+      @parts.select { |part| part[:test] == test || (part[:test].empty? && @runners[test].include?(part[:pid])) }
+    end
+
+    private def shared
+      @shared ||= @runners.values.flatten.to_set.then { |runners| @parts.select { |part| part[:test].empty? && !runners.include?(part[:pid]) } }
     end
 
     private def part(lines)
-      part = { pid: lines[0].delete_prefix("pid "), test: lines[1].delete_prefix("test").strip, lists: lines.include?("lists"), read: [], load: [], ran: [] }
+      part = { pid: lines[0].delete_prefix("pid "), test: lines[1].delete_prefix("test").strip, lists: lines.include?("lists"), starts: lines.include?("starts"), read: [], load: [], ran: [] }
       lines.drop(2).each do |line|
         kind, rest = line.split(" ", 2)
         part[:load] << rest if kind == "load"

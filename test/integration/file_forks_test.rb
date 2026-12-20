@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../../tasks/test_passes"
+require_relative "../../tasks/used_code"
 require "open3"
 
 # What tasks/file_forks.rb does with the test files it is given: it runs
@@ -33,6 +35,46 @@ class FileForksTest < Minitest::Test
     out, status = Open3.capture2e(env, RbConfig.ruby, "-w", "-I#{File.join(ROOT, 'lib')}", "-I#{File.join(ROOT, 'test')}", File.join(ROOT, "tasks", "file_forks.rb"),
       *files, chdir: ROOT)
     [out, status.success?]
+  end
+
+  # The use of code that a run of +files+ writes, as the check records it
+  # (tasks/used_code.rb), with no first process that runs no tests.
+  def recorded(*files)
+    used = File.join(@dir, "used")
+    Dir.mkdir(used)
+    out, passed = forks(*files, env: UsedCode.environment(used, runner: "none"))
+    assert passed, out
+    TestPasses::Use.new(used)
+  end
+
+  def test_what_each_files_tests_ran_is_written_down_under_that_file
+    finds = write_test("finds", "  def test_it = assert(Fledge::Runtimes.file_name(Fledge::Platform.find('x86_64-linux')))")
+    use = recorded(finds, write_test("plain", "  def test_it = assert(true)"))
+    line = Fledge::Runtimes.method(:file_name).source_location[1]
+
+    assert_equal [finds, File.join(@dir, "plain_test.rb")].sort, use.passed
+    assert_includes use.code(finds).fetch("lib/fledge/runtimes.rb").map(&:first), line
+    refute_includes use.code(File.join(@dir, "plain_test.rb")).fetch("lib/fledge/runtimes.rb").map(&:first), line
+  end
+
+  # git, a shell, or tar reads files that no record shows, so a process
+  # a test starts in the checkout, or about a path in it, is written
+  # down, and so is one a test file starts as it loads.
+  def test_a_process_started_in_the_checkout_or_about_it_is_written_down
+    started = {
+      "system" => "  def test_it = assert(system('git', 'ls-files', chdir: #{ROOT.inspect}, out: File::NULL))",
+      "open3" => "  def test_it = assert(Open3.capture2e('git', '-C', #{ROOT.inspect}, 'ls-files').last.success?)",
+      "backquotes" => "  def test_it = Dir.chdir(#{ROOT.inspect}) { refute_empty `git ls-files` }",
+      "popen" => "  def test_it = assert(IO.popen(['cat', #{File.join(ROOT, 'lib', 'fledge.rb').inspect}], &:read))",
+      "loading" => "  TRACKED = IO.popen(['git', 'ls-files'], chdir: #{ROOT.inspect}, &:read)\n  def test_it = refute_empty(TRACKED)",
+    }.map { |name, body| write_test(name, body, head: "require 'open3'\n") }
+    # A build machine's temporary folder can sit beside the checkout, with
+    # a name that starts with the checkout's.
+    elsewhere = write_test("elsewhere", "  def test_it = assert(system('git', 'init', '-q', Dir.pwd) && system('true', #{"#{ROOT}.tmp/a".inspect}))")
+    use = recorded(*started, elsewhere)
+
+    assert_equal [], started.reject { |test| use.starts?(test) }
+    refute use.starts?(elsewhere), "Bundler's git ls-files for fledge.gemspec, as the forking process sets up, counts for no test"
   end
 
   def test_files_whose_tests_pass_pass_with_the_counts_of_them_all

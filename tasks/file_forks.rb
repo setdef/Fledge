@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test/test_helper"
+require_relative "used_code_tests" if defined?(UsedCode) && UsedCode.started?
 require "json"
 require "stringio"
 require "tmpdir"
@@ -16,7 +17,10 @@ require "tmpdir"
 # Each process runs its file's tests through Minitest, as rake test does,
 # with the seed in SEED or one this process picks, and prints its
 # progress. This process prints each failure and the counts of them all
-# at the end, and fails when a file's process does.
+# at the end, and fails when a file's process does. When the check
+# records the code the tests use (tasks/used_code.rb), what this process
+# loaded counts for every file, and what each forked process ran for its
+# file alone.
 module FileForks
   # What a forked process tells the one that forked it, in the file at
   # +path+: its counts, and each failure as Minitest prints it.
@@ -46,6 +50,7 @@ module FileForks
   # Runs each of +files+ in a process of its own, one after another,
   # printing to +out+, and answers whether every file's tests passed.
   def self.run(files, out: $stdout)
+    UsedCode.flush if defined?(UsedCode) && UsedCode.started?
     seed = ENV["SEED"] ||= (Random.new_seed % 0xFFFF).to_s
     out.print "Run options: --seed #{seed}\n\n# Running:\n\n"
     out.flush

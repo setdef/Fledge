@@ -84,6 +84,22 @@ class IntegrationCheckTest < Minitest::Test
     assert_includes code, "lib/fledge/runtimes.rb"
   end
 
+  # The use of a run of +body+ as the test of a file of its own.
+  def use_of(body)
+    used = File.join(@dir, "used")
+    Dir.mkdir(used)
+    test = write_test("used", body)
+    Dir.chdir(ROOT) { ParallelRuns.new(out: StringIO.new, grouped: false).run_lanes([[IntegrationCheck.new(files: [test], used_code: used).job]]) }
+    [TestPasses::Use.new(used), test]
+  end
+
+  # Kernel#open and File.new open a file without IO's methods.
+  def test_a_ruby_file_opened_by_file_new_or_open_is_read
+    use, test = use_of("    File.new(#{File.join(ROOT, 'tasks', 'fast_check.rb').inspect}).close\n    open(#{File.join(ROOT, 'tasks', 'test_tiers.rb').inspect}, &:gets)")
+
+    assert_empty ["tasks/fast_check.rb", "tasks/test_tiers.rb"] - use.read(test)
+  end
+
   def test_a_file_whose_test_fails_is_not_written_down_as_passed
     used = File.join(@dir, "used")
     Dir.mkdir(used)

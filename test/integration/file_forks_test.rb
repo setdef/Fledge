@@ -65,6 +65,8 @@ class FileForksTest < Minitest::Test
       "system" => "  def test_it = assert(system('git', 'ls-files', chdir: #{ROOT.inspect}, out: File::NULL))",
       "open3" => "  def test_it = assert(Open3.capture2e('git', '-C', #{ROOT.inspect}, 'ls-files').last.success?)",
       "backquotes" => "  def test_it = Dir.chdir(#{ROOT.inspect}) { refute_empty `git ls-files` }",
+      "kernel_system" => "  def test_it = assert(Kernel.system('git', 'ls-files', chdir: #{ROOT.inspect}, out: File::NULL))",
+      "process_spawn" => "  def test_it = assert(Process.wait2(Process.spawn('git', 'ls-files', chdir: #{ROOT.inspect}, out: File::NULL)).last.success?)",
       "popen" => "  def test_it = assert(IO.popen(['cat', #{File.join(ROOT, 'lib', 'fledge.rb').inspect}], &:read))",
       "loading" => "  TRACKED = IO.popen(['git', 'ls-files'], chdir: #{ROOT.inspect}, &:read)\n  def test_it = refute_empty(TRACKED)",
     }.map { |name, body| write_test(name, body, head: "require 'open3'\n") }

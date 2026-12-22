@@ -1,0 +1,24 @@
+module Fledge
+  class CLI
+    class Settings
+      OFF: Regexp
+
+      @env: Runtimes::_Env
+      @props: Hash[String, Ferro::UsageLib::Spec::Config::SpecConfigProp]
+
+      def initialize: (Runtimes::_Env env, ?Ferro::UsageLib::Spec spec) -> void
+
+      def []: (String key) -> String?
+
+      def on?: (String key) -> bool
+
+      def every: (String key) -> Array[String]
+
+      def variable: (String key) -> String?
+
+      def set?: (String key) -> bool
+
+      private def variables: (String key) -> Array[String]
+    end
+  end
+end

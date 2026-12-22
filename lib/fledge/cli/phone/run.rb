@@ -8,6 +8,7 @@ require_relative "../../mobile_platform"
 require_relative "../../phone_run"
 require_relative "../build"
 require_relative "../command_line"
+require_relative "../settings"
 
 module Fledge
   class CLI
@@ -137,7 +138,7 @@ module Fledge
           else
             @err.puts "Building #{name}'s debug APK with Gradle"
             apk = PhoneRun::Android.build(project)
-            adb = PhoneRun::Android.adb(@env["ANDROID_HOME"] || @env["ANDROID_SDK_ROOT"])
+            adb = PhoneRun::Android.adb(Settings.new(@env)["android.sdk"])
             launched = PhoneRun::Android.new(name:, identifier:, adb:, serial: device)
             launched.launch(apk)
           end

@@ -22,11 +22,15 @@ module Fledge
         def self.new: () -> instance
       end
 
+      self.@spec: Ferro::UsageLib::Spec?
+
       @spec: Ferro::UsageLib::Spec
+
+      def self.spec: () -> Ferro::UsageLib::Spec
 
       def self.values_of: (Array[String] command, Array[String] argv) -> CLI::values
 
-      def initialize: (?String path) -> void
+      def initialize: (?Ferro::UsageLib::Spec spec) -> void
 
       def read: (Array[String] argv) -> (Invocation | Help | Version)
 

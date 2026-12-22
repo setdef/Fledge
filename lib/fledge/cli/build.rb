@@ -26,6 +26,7 @@ require_relative "../runtimes"
 require_relative "../signing"
 require_relative "build/options"
 require_relative "command_line"
+require_relative "settings"
 
 module Fledge
   class CLI
@@ -100,6 +101,7 @@ module Fledge
         @out = out
         @err = err
         @env = env
+        @settings = Settings.new(env)
         @host = host
         @ruby = ruby
         @sums = sums
@@ -180,27 +182,24 @@ module Fledge
       # as an environment variable gives a default an option overrides.
       private def signing(options, host)
         command = options.sign_command
-        command ||= @env["FLEDGE_SIGN_COMMAND"].to_s.then { |value| value unless value.strip.empty? } if host.windows? && !options.sign
+        command ||= @settings["sign.command"].then { |value| value unless value.to_s.strip.empty? } if host.windows? && !options.sign
         Signing.for(host, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
       end
 
       # Whether SOURCE_DATE_EPOCH is set, which mksquashfs reads itself.
       private def timestamped
-        !@env["SOURCE_DATE_EPOCH"].nil?
+        @settings.set?("appimage.timestamp")
       end
 
-      # The finder of runtimes, as the environment sets it.
+      # The finder of runtimes, as the settings have it.
       private def finder(**)
-        unchecked = !@env["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.match?(/\A(false|f|no|n|0|)\z/i)
-        Runtimes.new(folder: @env["FLEDGE_RUNTIME_DIR"], unchecked:, mirror: @env["FLEDGE_RUNTIME_MIRROR"],
-          cache_home: @env["XDG_CACHE_HOME"], log: @err, sums: @sums, env: @env, **)
+        Runtimes.new(folder: @settings["runtime.dir"], unchecked: @settings.on?("runtime.unchecked"), mirror: @settings["runtime.mirror"],
+          cache_home: @settings["cache.home"], log: @err, sums: @sums, env: @env, **)
       end
 
-      # Where the environment says to look for an Android NDK.
+      # Where the settings say to look for an Android NDK.
       private def ndk_places
-        variable = MobileExtensions::NDK::VARIABLES.find { |name| !@env[name].to_s.empty? }
-        sdks = [@env["ANDROID_HOME"], @env["ANDROID_SDK_ROOT"]].map(&:to_s)
-        MobileExtensions::NDK::Places.new(folder: variable && @env[variable], variable:, sdks:)
+        MobileExtensions::NDK::Places.new(folder: @settings["android.ndk"], variable: @settings.variable("android.ndk"), sdks: @settings.every("android.sdk"))
       end
 
       private def build(app, project, platform, out, signing)

@@ -27,6 +27,28 @@ module Ferro
       attr_accessor cmd: SpecCommand
 
       def self.from_str: (String text) -> instance
+
+      attr_accessor config: Config::SpecConfig
+
+      module Config
+        class SpecConfig
+          attr_accessor props: Hash[String, SpecConfigProp]
+        end
+
+        class SpecConfigProp
+          attr_accessor default: SpecConfigValue::variant?
+          attr_accessor envs: Array[String]
+        end
+
+        module SpecConfigValue
+          type variant = Bool
+
+          class Bool
+            include Model::Positional
+          end
+        end
+      end
+
     end
 
     class SpecCommand
@@ -47,6 +69,12 @@ module Ferro
 
     class SpecArg
       attr_accessor name: String
+    end
+
+    module Model
+      module Positional
+        def deconstruct: () -> Array[bool]
+      end
     end
 
     module Docs

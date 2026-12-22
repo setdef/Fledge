@@ -4,6 +4,7 @@ module Fledge
       @out: CLI::_Output
       @err: CLI::_Output
       @env: Runtimes::_Env
+      @settings: Settings
       @host: Gem::Platform
       @ruby: String
       @sums: String?

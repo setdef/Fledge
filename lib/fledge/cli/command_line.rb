@@ -51,9 +51,14 @@ module Fledge
         raise UsageError.new("takes no help or version here", command: ["fledge", *command].join(" "))
       end
 
-      # Creates a reader of the spec at +path+.
-      def initialize(path = SPEC)
-        @spec = Ferro::UsageLib::Spec.from_str(File.read(path, encoding: Encoding::UTF_8)).freeze
+      # The usage spec, read once.
+      def self.spec
+        @spec ||= Ferro::UsageLib::Spec.from_str(File.read(SPEC, encoding: Encoding::UTF_8)).freeze
+      end
+
+      # Creates a reader of +spec+.
+      def initialize(spec = CommandLine.spec)
+        @spec = spec
       end
 
       # What the words +argv+ after +fledge+ ask for: an Invocation, a

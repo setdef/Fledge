@@ -19,6 +19,7 @@ Each description is written in one place:
 | What | Where | Read when fledge runs? |
 | - | - | - |
 | what the command accepts, its help, and its usage | `fledge.usage.kdl` | yes, by `CLI::CommandLine` |
+| the settings the environment gives, their variables, order, types, and defaults | the `config` block of `fledge.usage.kdl` | yes, by `CLI::Settings` |
 | what the configuration file accepts | `Config` and its value classes | yes |
 | the configuration file, as a schema | `fledge-kdl.schema.kdl` | no: tools read it, and `test/fledge_kdl_schema_test.rb` holds it to what `fledge build` takes and to `fledge-kdl.md` (see [The schema](#the-schema)) |
 | the configuration file, for developers | `fledge-kdl.md` | no; `test/kdl_examples_test.rb` fails when one of its examples, or another page's, is not KDL 2 or doesn't conform to the schema |
@@ -73,6 +74,7 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | `exe/fledge` | the executable: it runs `Fledge::CLI` on `ARGV` |
 | `CLI` | runs what a line asks for: prints help or the version, or runs the entry of `COMMANDS` for the command, and turns a `UsageError` into status 2 with the command's usage |
 | `CLI::CommandLine` | reads a line by the usage spec into an `Invocation`, a `Help`, or a `Version`, and writes help and usage |
+| `CLI::Settings` | reads each setting from the environment, as the spec's `config` block describes it |
 | `CLI::CommandLine::Mistake` | the `UsageError` of a refused line, in fledge's words |
 | `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: takes an `Options` value and drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
@@ -224,5 +226,5 @@ The CLI never takes a desktop platform from the developer: a build is always `Pl
 
 ## What this part doesn't do
 
-- Read any configuration file but the project's. Every other setting comes from an environment variable, and the Usage spec's `config` block lists the ones a developer sets: where runtimes come from and whether they are checked, the cache folder, Windows' signing command, and the Android SDK and NDK.
+- Read any configuration file but the project's. Every other setting comes from an environment variable that the Usage spec's `config` block describes, and `CLI::Settings` reads: where runtimes come from and whether they are checked, the cache folder, Windows' signing command, and the Android SDK and NDK. The parts below `lib/fledge/cli` take plain values, a folder, a mirror, or a flag, so that none of them needs the reader of the spec: the build of a runtime loads `runtimes.rb` with no gems installed.
 - Prompt. Every input has a flag or a `fledge.kdl` node, so a build runs the same in a terminal and in CI.

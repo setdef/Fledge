@@ -35,7 +35,7 @@ Hello, Ada!
 ```
 <!-- SPDX-SnippetEnd -->
 
-The program follows the link back to its app folder, and starts the runtime that sits there. A link can be in any folder, `bin` included, and the app's folder can be anywhere, but the app's folder itself must not be named `bin` or `lib`: the program refuses to run from one, and says so.
+The program follows the link back to its app folder, and starts the runtime that sits there. A link can be in any folder, and the app's folder can be anywhere, with any name.
 
 ## When the shell can't find it
 

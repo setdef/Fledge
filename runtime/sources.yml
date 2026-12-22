@@ -367,6 +367,7 @@ alpine-packages:
   musl-dev: 1.2.6-r3
   pkgconf: 2.5.1-r0
   rust: 1.96.1-r0
+  rust-doc: 1.96.1-r0
   samurai: 1.2-r8
   squashfs-tools: 4.7.5-r0
   tar: 1.35-r5

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "extension_notices"
 
 # Fledge built as a Fledge app by this checkout's fledge (issue 513).
 #
@@ -11,7 +12,10 @@ require "fileutils"
 # project is staged in a folder of its own because fledge build ships a
 # project's whole folder, and the checkout's contains the tests, the
 # examples, and the documents, which the gem leaves out. The app gets the
-# gems of the default group alone, as fledge build gives any app.
+# gems of the default group alone, as fledge build gives any app. The
+# project also contains the notices of what is compiled into the
+# extensions of the app's Rust gems (tasks/extension_notices.rb), which
+# the gems' source has none of.
 #
 #   ruby tasks/fledge_app.rb OUT
 #
@@ -49,12 +53,20 @@ module FledgeApp
     (Gem::Specification.load(File.join(root, "fledge.gemspec")).files + PROJECT).uniq.sort
   end
 
+  # Writes the notices of what is compiled into the extensions of the
+  # app's Rust gems into the staged +project+, from the source of the gems
+  # in this process's bundle, which Gemfile.lock locks for the app too.
+  def self.write_notices(project)
+    ExtensionNotices.new(gems: Bundler.definition.specs_for([:default]), platform: Fledge::Platform.local).write(project)
+  end
+
   # Stages the project of the checkout at +root+ in the folder +work+,
-  # builds it into the folder +out+ with this checkout's fledge, given
+  # with the notices, builds it into the folder +out+ with this checkout's fledge, given
   # +env+, and returns fledge build's status, writing its paths to +out_io+
   # and the rest to +err+.
   def self.build(root:, work:, out:, env: ENV, out_io: $stdout, err: $stderr)
     project = stage(root:, to: File.join(work, "fledge"))
+    write_notices(project)
     Fledge::CLI::Build.new(out: out_io, err:, env:).call(["--out", out, project])
   end
 end

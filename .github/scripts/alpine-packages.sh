@@ -35,7 +35,10 @@
 #                               shared library: cargo can't build one for
 #                               rustup's musl target, which links
 #                               statically, and libclang, which bindgen
-#                               loads where Bundler compiles ferro-kdl
+#                               loads where Bundler compiles ferro-kdl;
+#                               and rust-doc, the notices of Rust's
+#                               standard library, which the Fledge app
+#                               contains (tasks/extension_notices.rb)
 #
 # Each package's version is pinned in runtime/sources.yml, under
 # alpine-packages, beside this script's checkout, where the pin move can
@@ -51,7 +54,7 @@ set -eu
 case "${1:?usage: alpine-packages.sh runtime|appimage|tests}" in
   runtime) names="build-base gcc musl-dev binutils tar" ;;
   appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
-  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc tzdata gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust cargo clang22-libclang" ;;
+  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc tzdata gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust rust-doc cargo clang22-libclang" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2
     exit 2

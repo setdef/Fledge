@@ -68,6 +68,43 @@ class FledgeAppBuildTest < Minitest::Test
     assert_equal [floor&.glibc], [config[Fledge::BuiltApp::GLIBC, 1]]
   end
 
+  # An extension written in Rust records the path of each crate's source
+  # whose code can panic, so it says which crates it contains, whatever
+  # the notices were written from.
+  def test_the_app_has_the_notices_of_what_its_rust_extensions_contain
+    refute_empty rust_extensions
+    rust_extensions.each do |extension|
+      crates = File.binread(extension).scan(%r{registry[/\\]src[/\\][^/\\]+[/\\]([\w.+-]+)[/\\]}n).flatten.uniq
+
+      refute_empty crates, extension
+      assert_empty crates.reject { |crate| notices.include?("\n#{crate.sub(/-(?=\d+\.)/, ' ')}\n") }, extension
+    end
+    texts = notices.scan(/^  License text: (.*)$/).flatten
+    assert_includes texts.join("\n"), "/COPYRIGHT-library.html"
+    assert_empty texts.reject { |text| File.file?(File.join(built, "app", text)) }
+  end
+
+  # Rust's panics unwind the stack, with the system's library on macOS
+  # and glibc Linux, which the extension then names, or else with one
+  # linked into the extension.
+  def test_the_notices_list_the_unwinder_where_an_extension_contains_one
+    linked = rust_extensions.reject { |extension| File.binread(extension).match?(/libgcc_s\.so\.1|libSystem\.B\.dylib/n) }
+
+    assert_equal linked.any?, notices.match?(/^(?:GCC|LLVM)'s .*unwind/)
+  end
+
+  # The notices of the app's Rust extensions.
+  private def notices = File.read(File.join(built, "app", "NOTICES.txt"))
+
+  # The compiled files of the app's gems that contain Rust's standard
+  # library, which records the paths of its source. The file in a .dSYM
+  # folder, which a Mac's linker writes, has an extension's name and
+  # those paths, but only its debug data.
+  private def rust_extensions
+    files = Dir.glob(File.join(built, "**", "gems", "**", "*.{so,bundle}")).reject { |file| file.include?(".dSYM/") }
+    files.select { |file| File.binread(file).match?(%r{library[/\\]std[/\\]src}n) }
+  end
+
   # The app's fledge program.
   private def fledge = File.join(built, @platform.executable("fledge"))
 

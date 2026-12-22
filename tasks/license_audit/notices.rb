@@ -78,7 +78,8 @@ class LicenseAudit
         checksums, and what each compiled file links.
 
         The app's own code, and the gems its developer added, are not listed
-        here: their licenses are for the app's developer to give.
+        here: their licenses are for the app's developer to give. Fledge's own
+        app gives them in app/NOTICES.txt.
 
       HEADER
       intro += outfit_header

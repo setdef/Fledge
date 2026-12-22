@@ -283,7 +283,18 @@ On glibc Linux the leg builds and tests the app in the manylinux image of the pl
 
 The image has a C compiler and binutils, and none of the other tools that build the app. The script installs `mise.toml`'s pins of Outfit's ruby, Rust, and libclang in the container, with the mise that `.config/ci-pins.yml` pins for musl Linux, a static program that runs on any glibc. So the app is compiled with the same Rust and libclang as on every other leg. Each app build downloads them again.
 
-Options that lost:
+A gem of the app's whose extension is written in Rust, as `ferro-kdl`'s is, is compiled from the gem's source, whose folder has the notices of the gem but not those of the crates in the extension. So the app's build finds each such gem in the bundle, by the `Cargo.toml` beside the file that builds its extension, and writes `NOTICES.txt` and a `notices` folder into the project it stages (`tasks/extension_notices.rb`): for each crate `cargo tree` says the extension links, the license files of the crate's package; for Rust's standard library and the crates in it, the notices that Rust's toolchain has; and for what the C compiler links in, such as GCC's unwinder on musl Linux and x64 Windows, the texts of its license. They are copies from the versions that this computer's cargo and rustc compile with, so a move of a gem or of Rust brings its notices with it, and a crate with no license file, or under a license Outfit doesn't rule "both", fails the build. Alpine's Rust is another version than `mise.toml`'s, and Alpine packages its notices apart, as `rust-doc`. The test compares the notices with the paths of crates' sources that every compiled file with Rust in it records, which the notices weren't written from.
+
+Rust's notices of its standard library list every crate of it for every system. One, `fortanix-sgx-abi`, is under the MPL-2.0, which Outfit rules "opt-in only". The library takes it only for `x86_64-fortanix-unknown-sgx` (`library/std/Cargo.toml`, Rust 1.100.1), so no app contains it, and `NOTICES.txt` says so.
+
+Options that lost for the notices:
+
+- **cargo-about** (0.9.3). It gathers license texts by comparing files with known licenses, and its scan has no rule for a `NOTICE` file, which the Apache-2.0 asks to go with `kdl`'s code. It knows nothing of the standard library or of what the C compiler links, and would be one more program to pin on each system, with a template and a configuration.
+- **cargo-bundle-licenses** (5.0.0). It publishes no build for ARM64 Linux or ARM64 Windows, and covers crates alone.
+- **Ferro's task,** which writes such a file for its precompiled gems. It is part of Ferro's repository and not of the gem, its license is the AGPL-3.0-or-later, and it covers crates alone.
+- **A notices file kept in this repository, which a test holds to the crates.** Someone would write it again at each move of a Rust gem or of Rust, and it can't be right for two versions of Rust.
+
+Options that lost for the image:
 
 - **Mounting the runner's installed tools into the container.** The container would depend on where the computer that starts it keeps mise's and rustup's folders.
 - **AlmaLinux's packages of Rust and clang.** `dnf` installs what AlmaLinux's repositories serve that day, and Fledge pins every external input.

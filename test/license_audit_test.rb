@@ -484,7 +484,7 @@ class LicenseAuditTest < Minitest::Test
     assert_equal "The Fledge runtime in this app", text.lines.first.chomp
     refute_includes text, "Third-party software in this app"
     assert_includes text.split("COMPONENTS").first.tr("\n", " "),
-      "The app's own code, and the gems its developer added, are not listed here"
+      "are not listed here: their licenses are for the app's developer to give. Fledge's own app gives them in app/NOTICES.txt."
     assert_match(/^This app was built with Fledge \(https:/, text, "installed.yml's delivery scripts find the notices by this line")
   end
 

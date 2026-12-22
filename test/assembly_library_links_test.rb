@@ -47,6 +47,12 @@ class AssemblyLibraryLinksTest < Minitest::Test
     assert_equal({ "libruby.4.1.dylib" => "ELF" }, lib_after("libruby.4.1.dylib", %w[libruby.dylib]))
   end
 
+  # A version before .dylib is part of the name a library gives itself, and
+  # no name a linker searches for.
+  def test_macoss_versioned_link_is_the_name_the_library_takes
+    assert_equal({ "libz.1.dylib" => "ELF" }, lib_after("libz.1.3.1.dylib", %w[libz.dylib libz.1.dylib]))
+  end
+
   def test_every_linked_library_is_left_under_its_own_name
     skip "a Unix runtime's symbolic links are made on macOS or Linux" if Gem.win_platform?
     Dir.mktmpdir do |lib|

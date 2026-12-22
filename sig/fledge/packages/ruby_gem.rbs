@@ -38,8 +38,6 @@ module Fledge
 
       private def build: (String staging, to: String) -> String
 
-      private def packaged?: (String path) -> bool
-
       private def silently: [T] () { () -> T } -> T
     end
   end

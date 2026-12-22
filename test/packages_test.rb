@@ -2,6 +2,7 @@
 
 require "open3"
 require "rubygems/package"
+require "zlib"
 require_relative "test_helper"
 require_relative "support/assembly"
 
@@ -133,6 +134,110 @@ class PackagesTest < Minitest::Test
 
       assert_equal ["greet-cli", ["greet"]], [spec.name, spec.executables]
     end
+  end
+
+  def test_each_platforms_gem_is_named_for_it
+    Dir.mktmpdir do |dir|
+      app = Fledge::App.at(project(dir, KDL))
+      names = [LINUX, MUSL, MACOS, WINDOWS].flat_map { |platform| Fledge::Packages.for(app, platform).file_names }
+
+      assert_equal %w[x86_64-linux-gnu x86_64-linux-musl arm64-darwin x64-mingw-ucrt].map { |platform| "alibi-2.0.0.pre.beta.1-#{platform}.gem" }, names
+    end
+  end
+
+  def test_a_gem_says_what_fledge_kdl_says_and_nothing_it_does_not
+    unix!
+    Dir.mktmpdir do |dir|
+      spec = Gem::Package.new(built(dir, project(dir, "description \"Checks alibis\"\npublisher \"x\"\npackages { rubygems \"alibi\" }\n")).first).spec
+
+      assert_equal ["Checks alibis", [], {}], [spec.description, spec.licenses, spec.metadata]
+    end
+  end
+
+  def test_the_long_description_is_the_gems_description_and_one_license_of_several_parts_is_one
+    unix!
+    Dir.mktmpdir do |dir|
+      kdl = "description \"Checks alibis\"\nlong-description \"Checks them all.\"\npublisher \"x\"\n" \
+        "license \"(MIT AND Zlib) OR Apache-2.0\"\npackages { rubygems \"alibi\" }\n"
+      spec = Gem::Package.new(built(dir, project(dir, kdl)).first).spec
+
+      assert_equal ["Checks alibis", "Checks them all.", ["(MIT AND Zlib) OR Apache-2.0"]], [spec.summary, spec.description, spec.licenses]
+    end
+  end
+
+  def test_a_gem_has_a_file_that_says_it_is_no_library
+    unix!
+    Dir.mktmpdir do |dir|
+      Gem::Package.new(built(dir, project(dir, KDL)).first).extract_files(File.join(dir, "installed"))
+
+      assert_equal "# Written by fledge build: alibi is the command this gem installs, and has no library.\n",
+        File.read(File.join(dir, "installed", "lib", "fledge_app", "alibi.rb"))
+    end
+  end
+
+  # What a developer's umask hides from others must not be hidden in the
+  # gem they publish, and the work folder's other files are no part of it.
+  def test_a_gem_holds_the_built_app_with_its_modes_and_nothing_else_of_the_work_folder
+    unix!
+    Dir.mktmpdir do |dir|
+      root = project(dir, KDL)
+      built(dir, root)
+      work = File.join(dir, "work")
+      FileUtils.mkdir_p(work)
+      File.write(File.join(work, "another-package"), "x")
+      umask = File.umask(0o077)
+      begin
+        gem = Fledge::Packages.for(Fledge::App.at(root), LINUX).write(File.join(dir, "dist", "Alibi-x86_64-linux"), work:).first
+      ensure
+        File.umask(umask)
+      end
+
+      modes = modes(gem)
+      assert_equal 0o755, modes.fetch("libexec/Alibi") & 0o777
+      assert_equal 0o644, modes.fetch("libexec/app/main.rb") & 0o777
+      refute_includes modes.keys, "another-package"
+      refute_includes modes.keys, "libexec"
+    end
+  end
+
+  # The mode of each entry of the gem at +path+, by its name.
+  def modes(path)
+    found = {}
+    File.open(path, "rb") do |file|
+      Gem::Package::TarReader.new(file) do |outer|
+        outer.seek("data.tar.gz") do |data|
+          Gem::Package::TarReader.new(Zlib::GzipReader.new(data)) { |inner| inner.each { |entry| found[entry.full_name] = entry.header.mode } }
+        end
+      end
+    end
+    found
+  end
+
+  def test_a_command_that_is_not_one_word_is_shown_the_word_to_give_it
+    Dir.mktmpdir do |dir|
+      alone = project(dir, "name \"Kitchen Timer\"\ndescription \"x\"\npublisher \"x\"\npackages { rubygems \"alibi\" }\n")
+
+      assert refusal(dir, alone).end_with?("such as name \"kitchen-timer\"."), refusal(dir, alone)
+    end
+    Dir.mktmpdir do |dir|
+      several = project(dir, "description \"x\"\npublisher \"x\"\npackages { rubygems \"alibi\" }\n" \
+        "program \"main.rb\" name=\"Kitchen Timer\"\nprogram \"bin/check\"\n")
+      FileUtils.mkdir_p(File.join(several, "bin"))
+      File.write(File.join(several, "bin/check"), "")
+
+      assert refusal(dir, several).end_with?("such as name \"kitchen-timer\", as name= on its program node."), refusal(dir, several)
+    end
+  end
+
+  # Windows has no exec, so its starter waits for the app.
+  def test_the_starter_is_the_platforms_own
+    program = Fledge::App::Program.new(name: "alibi", entry: "main.rb", identity: nil)
+    windows, linux = [WINDOWS, LINUX].map { |platform| Fledge::Packages::RubyStarter.new(program, platform, "../libexec").source }
+
+    assert_includes windows, "pid = spawn("
+    assert_includes windows, "Process.wait2(pid)"
+    assert_includes windows, "../libexec/alibi.exe"
+    assert linux.end_with?("exec([program, program], *ARGV)\n"), linux
   end
 
   def test_a_windowed_program_is_refused

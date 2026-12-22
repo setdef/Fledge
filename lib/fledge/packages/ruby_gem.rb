@@ -3,7 +3,6 @@
 require "fileutils"
 require "rubygems"
 require "rubygems/package"
-require "tmpdir"
 require_relative "../config"
 require_relative "../error"
 require_relative "command"
@@ -52,13 +51,13 @@ module Fledge
       # Writes the gem of the built app's +folder+ beside it, working in
       # the folder +work+, and returns its path in an Array.
       def write(folder, work:)
-        Dir.mktmpdir("rubygem-", work) do |staging|
-          FileUtils.cp_r(folder, File.join(staging, APP), preserve: true)
-          files = { File.join("lib", "fledge_app", "#{@name}.rb") => placeholder }
-          commands.each { |command| files[File.join(BIN, command.name)] = RubyStarter.new(command.program, @platform, "../#{APP}").source }
-          files.each { |path, content| write_file(File.join(staging, path), content) }
-          [build(staging, to: File.dirname(folder))]
-        end
+        staging = File.join(work, "rubygem-#{@name}")
+        FileUtils.mkdir_p(staging)
+        FileUtils.cp_r(folder, File.join(staging, APP), preserve: true)
+        files = { File.join("lib", "fledge_app", "#{@name}.rb") => placeholder }
+        commands.each { |command| files[File.join(BIN, command.name)] = RubyStarter.new(command.program, @platform, "../#{APP}").source }
+        files.each { |path, content| write_file(File.join(staging, path), content) }
+        [build(staging, to: File.dirname(folder))]
       end
 
       private def check_with_rubygems
@@ -86,7 +85,7 @@ module Fledge
           spec.platform = gem_platform
           spec.summary = identity.description
           spec.description = identity.long_description || identity.description
-          spec.authors = [identity.publisher].compact
+          spec.author = identity.publisher
           spec.homepage = identity.homepage
           spec.licenses = licenses
           spec.metadata = metadata
@@ -99,7 +98,7 @@ module Fledge
       # RubyGems matches x86_64-linux on musl as well as on glibc, so a
       # glibc app's gem says gnu.
       private def gem_platform
-        (@platform.os == "linux" && !@platform.musl?) ? "#{@platform}-gnu" : @platform.to_s
+        @platform.to_s.sub(/-linux\z/, "-linux-gnu")
       end
 
       # A gem's licenses are alternatives, so an expression that is one of
@@ -129,15 +128,11 @@ module Fledge
       # Gem::Package reads each file relative to the current folder.
       private def build(staging, to:)
         spec = specification
-        spec.files = Dir.glob("**/*", File::FNM_DOTMATCH, base: staging).select { |path| packaged?(File.join(staging, path)) }.sort
+        # RubyGems leaves the folders out as it checks the specification.
+        spec.files = Dir.glob("**/*", File::FNM_DOTMATCH, base: staging)
         built = silently { Dir.chdir(staging) { File.expand_path(Gem::Package.build(spec)) } }
         FileUtils.mv(built, File.join(to, spec.file_name))
         File.join(to, spec.file_name)
-      end
-
-      # A gem holds files and links, and no folder of its own.
-      private def packaged?(path)
-        File.symlink?(path) || File.file?(path)
       end
 
       private def silently(&)

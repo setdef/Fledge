@@ -69,6 +69,17 @@ class ConfigTest < Minitest::Test
     )
   end
 
+  # Each refusal shows what to write.
+  def test_a_link_or_package_written_wrong_is_shown_how_to_write_it
+    assert_refusals(
+      %(links "https://example.com"\n) => %r{links \{ source "https://example\.com/source" \}},
+      %(links { source #true }\n) => %r{source "https://example\.com/source"},
+      %(links { issues "example.com" }\n) => %r{"https://example\.com/issues"},
+      %(packages "alibi"\n) => /packages \{ rubygems "alibi" \}/,
+      %(packages { rubygems #true }\n) => /rubygems "alibi"/
+    )
+  end
+
   def test_reads_a_name
     assert_equal "CoolApp", load("name CoolApp\n").name
     assert_equal "Cool App", load(%(name "Cool App"\n)).name

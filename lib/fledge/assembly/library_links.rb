@@ -11,7 +11,7 @@ module Fledge
     class LibraryLinks # :nodoc:
       # A name a linker searches for: libfoo.so, or a .dylib with no
       # version before the suffix.
-      FOR_LINKERS = /\.so\z|(?<!\.\d)\.dylib\z/
+      FOR_LINKERS = /(?:\.so|(?<!\.\d)\.dylib)\z/
 
       # The libraries in +lib+, the app's lib folder.
       def initialize(lib)

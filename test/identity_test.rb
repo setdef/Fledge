@@ -58,6 +58,13 @@ class IdentityTest < Minitest::Test
     assert_equal "Keeps your TODO list", Fledge::Identity.from(config:, gemspec: spec, name: "A", root: "/x").description
   end
 
+  def test_a_gemspecs_one_license_is_the_license_as_written
+    spec = gemspec
+    spec.licenses = ["MIT AND Zlib"]
+
+    assert_equal "MIT AND Zlib", Fledge::Identity.from(config:, gemspec: spec, name: "A", root: "/x").license
+  end
+
   def test_alternatives_that_join_parts_are_kept_apart
     spec = gemspec
     spec.licenses = ["MIT AND Zlib", "Apache-2.0"]

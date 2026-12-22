@@ -37,7 +37,8 @@ module Fledge
       # licenses as alternatives, or +nil+ for none.
       def license
         licenses = @gemspec&.licenses.to_a.select { |license| LicenseExpression.valid?(license) && license != "Nonstandard" }
-        return licenses.first if licenses.size < 2
+        one, *others = licenses
+        return one if others.empty?
 
         licenses.map { |license| license.include?(" AND ") ? "(#{license})" : license }.join(" OR ")
       end

@@ -301,19 +301,22 @@ class DownloadTest < Minitest::Test
   # and tried again, as curl's --speed-limit and --speed-time, and
   # Cargo's http.low-speed-limit, give one up.
   def test_a_download_that_trickles_is_given_up_and_tried_again
-    trickle = -> (client) { BODY.each_char.each_slice(10) { |bytes| client.write(bytes.join) && sleep(0.02) } }
+    trickle = -> (client) { client.write(BODY[0, 1000]) }
     answers = [[200, { "Content-Length" => BODY.bytesize.to_s }, trickle], [200, {}, BODY]]
     server = LoopbackServer.new({ "/file" => -> { answers.shift } })
     log = StringIO.new
+    # The window has passed by the first try's first bytes, and no more
+    # time passes after them.
+    times = [0.0]
     Dir.mktmpdir do |dir|
       to = File.join(dir, "f")
-      pace = Fledge::Download::Pace.new(bytes: 100_000, seconds: 0.3, report: 60)
+      pace = Fledge::Download::Pace.new(bytes: 100_000, seconds: 30, report: 60)
 
-      Fledge::Download.save(server.url("/file"), to:, sha256: SHA, waits: [0], log:, pace:)
+      Fledge::Download.save(server.url("/file"), to:, sha256: SHA, waits: [0], log:, pace:, clock: -> { times.shift || 31.0 })
 
       assert_equal BODY, File.read(to)
       assert_equal 2, server.requests.size
-      assert_equal "could not download #{server.url('/file')}: less than 100000 bytes a second for 0.3 seconds; " \
+      assert_equal "could not download #{server.url('/file')}: less than 100000 bytes a second for 30 seconds; " \
         "trying again in 0 seconds (2 of 2)\n", log.string
     end
   ensure
@@ -321,37 +324,43 @@ class DownloadTest < Minitest::Test
   end
 
   # A body that stops altogether: the window is the longest any one read
-  # may wait, too. The server stalls far longer than the bound, so that a
-  # loaded computer's slow start of the second try can't pass for a wait.
+  # may wait, too. Every try meets the same stop, so that a busy
+  # computer, which may not answer a try within the window at all, gives
+  # the same result.
   def test_a_download_that_stops_is_given_up_within_its_window_and_tried_again
     stop = -> (client) { client.write(BODY[0, 1000]) && sleep(60) }
-    answers = [[200, { "Content-Length" => BODY.bytesize.to_s }, stop], [200, {}, BODY]]
-    server = LoopbackServer.new({ "/file" => -> { answers.shift } })
+    server = LoopbackServer.new({ "/file" => [200, { "Content-Length" => BODY.bytesize.to_s }, stop] })
     log = StringIO.new
     Dir.mktmpdir do |dir|
-      to = File.join(dir, "f")
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-      Fledge::Download.save(server.url("/file"), to:, sha256: SHA, waits: [0], log:, pace: Fledge::Download::Pace.new(bytes: 1, seconds: 0.3, report: 60))
+      error = assert_raises(Fledge::Download::Unreachable) do
+        Fledge::Download.save(server.url("/file"), to: File.join(dir, "f"), sha256: SHA, waits: [0], log:,
+          pace: Fledge::Download::Pace.new(bytes: 1, seconds: 0.3, report: 60))
+      end
 
       assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
-      assert_equal BODY, File.read(to)
-      assert_match(/\Acould not download #{Regexp.escape(server.url('/file'))}: .*; trying again in 0 seconds \(2 of 2\)\n\z/, log.string)
+      assert_match(/Net::ReadTimeout/, error.message)
+      assert_equal "#{error.message}; trying again in 0 seconds (2 of 2)\n".sub(/#<[^>]*>/, ""), log.string.sub(/#<[^>]*>/, "")
+      assert_empty saved(dir)
     end
   ensure
     server&.stop
   end
 
+  # The clock, not the computer's speed, says that the window passed
+  # between one read and the next.
   def test_a_download_that_never_gets_faster_fails_with_the_pace_it_missed
-    trickle = -> (client) { 100.times { client.write("x") && sleep(0.02) } }
+    trickle = -> (client) { client.write("x") }
     server = LoopbackServer.new({ "/file" => [200, { "Content-Length" => BODY.bytesize.to_s }, trickle] })
+    times = 0.0.step(by: 31.0)
     Dir.mktmpdir do |dir|
-      pace = Fledge::Download::Pace.new(bytes: 100_000, seconds: 0.2, report: 60)
+      pace = Fledge::Download::Pace.new(bytes: 100_000, seconds: 30, report: 60)
       error = assert_raises(Fledge::Download::Unreachable) do
-        Fledge::Download.save(server.url("/file"), to: File.join(dir, "f"), sha256: SHA, waits: [0], pace:)
+        Fledge::Download.save(server.url("/file"), to: File.join(dir, "f"), sha256: SHA, waits: [0], pace:, clock: -> { times.next })
       end
 
-      assert_equal "could not download #{server.url('/file')}: less than 100000 bytes a second for 0.2 seconds", error.message
+      assert_equal "could not download #{server.url('/file')}: less than 100000 bytes a second for 30 seconds", error.message
       assert_equal 2, server.requests.size
       assert_empty saved(dir)
     end
@@ -360,14 +369,15 @@ class DownloadTest < Minitest::Test
   end
 
   # A download that takes longer than the pace's report says on the log
-  # how far it got, so a person or a CI log sees it move.
+  # how far it got, so a person or a CI log sees it move. A second passes
+  # on the clock each time it is asked.
   def test_a_long_download_reports_its_progress_on_the_log
-    slowly = -> (client) { BODY.each_char.each_slice(14_000) { |bytes| client.write(bytes.join) && sleep(0.05) } }
-    server = LoopbackServer.new({ "/runtime.tar.gz" => [200, { "Content-Length" => BODY.bytesize.to_s }, slowly] })
+    server = LoopbackServer.new({ "/runtime.tar.gz" => [200, {}, BODY] })
     log = StringIO.new
+    times = 0.0.step(by: 1.0)
     Dir.mktmpdir do |dir|
-      pace = Fledge::Download::Pace.new(bytes: 1, seconds: 5, report: 0.1)
-      Fledge::Download.save(server.url("/runtime.tar.gz"), to: File.join(dir, "f"), sha256: SHA, log:, pace:)
+      pace = Fledge::Download::Pace.new(bytes: 1, seconds: 30, report: 0.1)
+      Fledge::Download.save(server.url("/runtime.tar.gz"), to: File.join(dir, "f"), sha256: SHA, log:, pace:, clock: -> { times.next })
 
       lines = log.string.lines(chomp: true)
       refute_empty lines
@@ -378,11 +388,12 @@ class DownloadTest < Minitest::Test
   end
 
   def test_a_download_reports_progress_without_a_length_too
-    slowly = -> (client) { BODY.each_char.each_slice(14_000) { |bytes| client.write(bytes.join) && sleep(0.05) } }
-    server = LoopbackServer.new({ "/f" => [200, {}, slowly] })
+    server = LoopbackServer.new({ "/f" => [200, {}, -> (client) { client.write(BODY) }] })
     log = StringIO.new
+    times = 0.0.step(by: 1.0)
     Dir.mktmpdir do |dir|
-      Fledge::Download.save(server.url("/f"), to: File.join(dir, "f"), sha256: SHA, log:, pace: Fledge::Download::Pace.new(bytes: 1, seconds: 5, report: 0.1))
+      Fledge::Download.save(server.url("/f"), to: File.join(dir, "f"), sha256: SHA, log:, clock: -> { times.next },
+        pace: Fledge::Download::Pace.new(bytes: 1, seconds: 30, report: 0.1))
     end
 
     refute_empty log.string

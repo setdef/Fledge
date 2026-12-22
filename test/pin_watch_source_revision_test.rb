@@ -42,6 +42,12 @@ class PinWatchSourceRevisionTest < Minitest::Test
     assert_includes assert_raises(PinWatch::Error) { source.revision("{}") }.message, "is no SBOM"
   end
 
+  def test_an_sbom_that_cant_be_read_lists_no_gems_for_the_examples
+    error = assert_raises(PinWatch::Error) { source.examples.carried({ "its.spdx.json" => "Not Found" }) }
+
+    assert_includes error.message, "its.spdx.json is no SBOM"
+  end
+
   def test_the_archive_is_the_revisions_source_as_github_archives_it
     assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", source.archive_url("8e92f5f0cb")
   end

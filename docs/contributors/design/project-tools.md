@@ -341,6 +341,13 @@ Fledge's own `Gemfile.lock` locks that Bundler too, under `BUNDLED WITH` and in 
 
 A page gives the version on every line that names Bundler (`Bundler`, `bundle _4.1.2_`, `BUNDLED WITH`). The move rewrites the old version where a version on such a line equals it, and the test requires every version on such a line to be the recorded one, so a line that names Bundler beside a version of something else fails the test until it is reworded.
 
+**The examples' gems.** An example is what a developer copies, and Fledge refuses a gem that its runtime carries at another version when the locked one doesn't compile there, as fiddle doesn't ([#555](https://github.com/setdef/Fledge/issues/555)). A move of `outfit` therefore writes, into each example's `Gemfile.lock`, and into its `Gemfile` where that pins one, the version of each gem that the release's SBOMs list and the example locks at another one, with the SHA-256 of its gem file on RubyGems.org (`source.examples`), as it does for Bundler in Fledge's `Gemfile.lock`. The tests' fixtures stay as they are committed, and each check builds a copy locked to what its runtime carries (`tasks/carried_gems.rb`).
+
+Rejected:
+
+- **A relocked copy in the check alone,** as for the fixtures. The check would pass while the published example fails.
+- **A person who edits the examples after each move.** That puts a person in the path of every release of Ruby that brings another version.
+
 **The builder of Outfit's release.** The ruby/spec check on a phone needs Outfit's set of examples that may fail, which Outfit's builder keeps per release (parity.md, "ruby/spec"). The `outfit-build-tools` pin is the builder's archive at the commit that the release's `.github/workflows/ci.yml` calls `rubies.yml` at, and a move of `outfit` writes that commit, its archive's URL, and the archive's SHA-256 into it (`build_tools` in `runtime/upstreams.yml`). The move reads the workflow of the release it moves to, at its tag in outfit-rb/builds, and stops when the workflow calls `rubies.yml` at no commit or at more than one.
 
 Rejected:

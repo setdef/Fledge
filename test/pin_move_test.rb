@@ -700,6 +700,28 @@ class PinMoveTest < Minitest::Test
     LOCK
   }.freeze
 
+  # An example that pins fiddle, which Ruby bundles, beside rexml, at the
+  # version the release carries already.
+  OUTFIT_EXAMPLE = {
+    "examples/basket/Gemfile" => "gem \"fiddle\", \"1.1.8\"\ngem \"rexml\"\n",
+    "examples/basket/Gemfile.lock" => <<~LOCK,
+      GEM
+        specs:
+          etcetera (0.12.0)
+            fiddle (~> 1.1)
+          fiddle (1.1.8)
+          rexml (3.4.4)
+
+      DEPENDENCIES
+        fiddle (= 1.1.8)
+        rexml
+
+      CHECKSUMS
+        fiddle (1.1.8) sha256=#{'e8' * 32}
+        rexml (3.4.4) sha256=#{'e4' * 32}
+    LOCK
+  }.freeze
+
   # mise.toml's Ruby, Outfit's default ruby of x86_64 Linux from the
   # release outfit_sources pins, which a move of outfit moves with it.
   def self.outfit_mise(release, sha256)
@@ -773,8 +795,9 @@ class PinMoveTest < Minitest::Test
 
   # An SBOM of Outfit's release +release+, as the release's files list one,
   # whose package for Ruby is of +revision+.
-  def outfit_sbom(revision, ruby: "4.1.0-dev", bundler: OUTFIT_NEW_BUNDLER)
+  def outfit_sbom(revision, ruby: "4.1.0-dev", bundler: OUTFIT_NEW_BUNDLER, gems: {})
     JSON.generate("packages" => [
+      *gems.map { |name, version| { "name" => name, "versionInfo" => version } },
       { "name" => "ruby-x86_64_linux", "versionInfo" => "c0ffee" },
       { "name" => "bundler (default gem)", "versionInfo" => bundler },
       { "name" => "bundler-audit (bundled gem)", "versionInfo" => "0.9.2" },
@@ -787,12 +810,12 @@ class PinMoveTest < Minitest::Test
   # built from +revision+ of Ruby: its SHA256SUMS, its SBOM, and the
   # SHA-256 of that revision's archive.
   def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:), bundler: OUTFIT_NEW_BUNDLER,
-    build_tools: [OUTFIT_NEW_BUILD_TOOLS]
+    build_tools: [OUTFIT_NEW_BUILD_TOOLS], gems: {}, files: {}
   )
-    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:),
+    bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:, gems:),
       OUTFIT_WORKFLOW.sub("{version}", release) => outfit_workflow(*build_tools))
     Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32, "#{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_NEW_BUILD_TOOLS}.tar.gz" => "f6" * 32,
-      "#{BUNDLER_GEMS}/bundler-#{bundler}.gem" => OUTFIT_NEW_BUNDLER_SHA256)
+      "#{BUNDLER_GEMS}/bundler-#{bundler}.gem" => OUTFIT_NEW_BUNDLER_SHA256, **files)
   end
 
   # Moves outfit from 0.1.0 to +to+ in a checkout of outfit_sources, and
@@ -966,6 +989,31 @@ class PinMoveTest < Minitest::Test
         to
       end
     end
+  end
+
+  # An example is what a developer copies, and a lockfile of it that locks
+  # another version of a gem Ruby carries, such as fiddle, can't build with
+  # the runtimes of the release it ships with.
+  def test_outfit_moves_each_example_to_the_versions_of_the_gems_its_sboms_list
+    checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK, OUTFIT_EXAMPLE)) do |root|
+      answers = outfit_answers("0.1.1", gems: { "fiddle (bundled gem)" => "1.1.9", "json (default gem)" => "3.0.0", "rexml (bundled gem)" => "3.4.4" },
+        files: { "#{BUNDLER_GEMS}/fiddle-1.1.9.gem" => "f9" * 32 })
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move.call(finding("outfit", "0.1.0", "0.1.1"))
+
+      lockfile = OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile.lock").gsub("1.1.8", "1.1.9").sub("e8" * 32, "f9" * 32)
+      assert_equal lockfile, move.read("examples/basket/Gemfile.lock")
+      assert_equal "gem \"fiddle\", \"1.1.9\"\ngem \"rexml\"\n", move.read("examples/basket/Gemfile")
+      assert_equal ["#{BUNDLER_GEMS}/fiddle-1.1.9.gem"], answers.downloaded.grep(/fiddle|rexml|json/)
+    end
+  end
+
+  def test_sboms_that_list_two_versions_of_a_gem_move_nothing
+    rule = PinWatch::Upstream.from("outfit", entries.fetch("outfit")).source.examples
+    listed = [outfit_sbom(OUTFIT_NEW_REVISION, gems: { "fiddle (bundled gem)" => "1.1.9" }), outfit_sbom(OUTFIT_NEW_REVISION, gems: { "fiddle (bundled gem)" => "1.2.0" })]
+
+    error = assert_raises(PinWatch::Error) { rule.carried({ "one" => listed.first, "two" => listed.last }) }
+    assert_equal "the release's SBOMs list fiddle at 1.1.9 and at 1.2.0", error.message
   end
 
   # The ruby/spec check takes its specs from the source of the revision of

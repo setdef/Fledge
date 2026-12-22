@@ -87,7 +87,14 @@
 #   url and sha256, and bundler. The move writes the Bundler's version
 #   into the pin, those pages, and the lockfile, and fails when the SBOMs
 #   name more than one revision of Ruby, or lack Bundler, or list more
-#   than one version of it.
+#   than one version of it; and examples, the lockfiles that lock gems the
+#   release's rubies carry (PinWatch::SourceRevision::Examples): package,
+#   a pattern whose name capture finds a gem in the name of an SBOM's
+#   package; lockfiles, their glob; and gem, the URL of a release's gem
+#   file, with {name} and {version}. The move writes the version the SBOMs
+#   list into each that locks another, with the gem file's SHA-256, and
+#   into its Gemfile where that pins one, and fails when two SBOMs list two
+#   versions of a gem.
 # build_tools: for an upstream whose release was made by a builder's
 #   workflow at a commit, the pin that keeps that commit's archive beside
 #   the files (PinWatch::BuildToolsRevision): pin, its key in
@@ -231,6 +238,10 @@ watched:
         pages: [README.md, docs/tutorial.md]
         lockfile: Gemfile.lock
         gem: https://rubygems.org/gems/bundler-{version}.gem
+      examples:
+        package: '\A(?<name>\S+) \((?:default|bundled) gem\)\z'
+        lockfiles: examples/*/Gemfile.lock
+        gem: https://rubygems.org/gems/{name}-{version}.gem
     build_tools:
       pin: outfit-build-tools
       workflow: https://raw.githubusercontent.com/outfit-rb/builds/v{version}/.github/workflows/ci.yml

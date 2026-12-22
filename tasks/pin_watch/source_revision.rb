@@ -18,14 +18,14 @@ class PinWatch
   #   source = PinWatch::SourceRevision.from(entry)
   #   source.revision(File.read("ruby-4.1.0.macos.spdx.json")) # => "30054fe83a"
   #   source.archive_url("30054fe83a") # => "https://github.com/ruby/ruby/archive/30054fe83a.tar.gz"
-  class SourceRevision < Data.define(:pin, :from, :archive, :package, :named, :bundler)
+  class SourceRevision < Data.define(:pin, :from, :archive, :package, :named, :bundler, :examples)
     # The source +entry+, an entry of runtime/upstreams.yml, names; nil
     # for an upstream that names none.
     def self.from(entry)
       rule = entry["source"] or return nil
 
       new(pin: rule.fetch("pin"), from: rule.fetch("from"), archive: rule.fetch("archive"), package: Regexp.new(rule.fetch("package")),
-        named: Regexp.new(rule.fetch("named")), bundler: Bundled.from(rule.fetch("bundler")))
+        named: Regexp.new(rule.fetch("named")), bundler: Bundled.from(rule.fetch("bundler")), examples: Examples.from(rule.fetch("examples")))
     end
 
     # The URLs of the SBOMs of the platforms of the pin +from+ names in
@@ -49,6 +49,45 @@ class PinWatch
       found.first
     rescue JSON::ParserError, KeyError => e
       raise Error, "#{url} is no SBOM: #{e.message}"
+    end
+
+    # The examples' lockfiles, which lock gems the release's rubies carry,
+    # bundled or default, so that each builds with the runtimes it ships
+    # with: +package+ finds a gem's name in the name of an SBOM's package,
+    # +lockfiles+ is the glob of the lockfiles, and +gem+ the URL of a
+    # release of a gem, with {name} and {version}.
+    #
+    #   examples = PinWatch::SourceRevision::Examples.from(entry["source"]["examples"])
+    #   examples.gem_url("fiddle", "1.1.9") # => "https://rubygems.org/gems/fiddle-1.1.9.gem"
+    class Examples < Data.define(:package, :lockfiles, :gem)
+      # The rule +rule+, the examples of a source in runtime/upstreams.yml.
+      def self.from(rule)
+        new(package: Regexp.new(rule.fetch("package")), lockfiles: rule.fetch("lockfiles"), gem: rule.fetch("gem"))
+      end
+
+      # The URL of the gem file of the release +version+ of the gem +name+.
+      def gem_url(name, version)
+        gem.gsub("{name}", name).gsub("{version}", version)
+      end
+
+      # The version of each gem the SBOMs +bodies+, by url, list, by the
+      # gem's name, or raises.
+      def carried(bodies)
+        bodies.reduce({}) do |found, (url, body)|
+          found.merge(listed(body, url)) do |name, one, other|
+            raise Error, "the release's SBOMs list #{name} at #{one} and at #{other}" unless one == other
+
+            one
+          end
+        end
+      end
+
+      private def listed(body, url)
+        JSON.parse(body).fetch("packages").filter_map { |entry| [package.match(entry["name"].to_s)&.[](:name), entry["versionInfo"]] }
+          .reject { |name, _| name.nil? }.to_h
+      rescue JSON::ParserError, KeyError => e
+        raise Error, "#{url} is no SBOM: #{e.message}"
+      end
     end
 
     # The Bundler that the Ruby of the source carries, which each SBOM of

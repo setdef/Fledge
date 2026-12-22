@@ -7,6 +7,7 @@ require_relative "../error"
 require_relative "../archive"
 require_relative "../config/additional_license_obligations"
 require_relative "../linux_floor"
+require_relative "toolchain"
 
 module Fledge
   class NativeBuild
@@ -57,13 +58,16 @@ module Fledge
       # The error of a run that failed: +failure+, or, when SCRIPT wrote the
       # gem whose extension did not compile, a GemError that names it. The
       # build's output, which RubyGems' own error message holds, is already
-      # in the log.
+      # in the log. A compiler or make that SCRIPT found missing is said
+      # last, with how to install it (Toolchain).
       private def failed(result, failure)
         written = JSON.parse(File.read(result))
-        return Error.new(failure) unless written.is_a?(Hash) && written["failed"]
+        return Error.new(failure) unless written.is_a?(Hash)
 
-        GemError.new("gem #{written['failed']}'s extension did not compile for #{@platform}; the compiler's output is above",
-          gems: [written["name"].to_s])
+        gem = written["failed"]
+        message = gem ? "gem #{gem}'s extension did not compile for #{@platform}; the compiler's output is above" : failure
+        message = [message, Toolchain.advice(Array(written["missing"]), @platform)].compact.join("\n")
+        gem ? GemError.new(message, gems: [written["name"].to_s]) : Error.new(message)
       rescue SystemCallError, JSON::ParserError
         Error.new(failure)
       end

@@ -3,6 +3,8 @@ module Fledge
     SCRUBBED: Regexp
     MSYS2: String
     GCC_RUNTIME: String
+
+    TOOLCHAIN: String
     SCRIPT: String
     STUBS: String
     LOGS: Array[String]

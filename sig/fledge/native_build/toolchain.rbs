@@ -1,0 +1,13 @@
+module Fledge
+  class NativeBuild
+    module Toolchain
+      def self.missing: (compiler: String, make: String) -> Array[String]
+
+      def self.advice: (Array[String] missing, Platform platform) -> String?
+
+      private def self.install: (Platform platform) -> String
+
+      private def self.runs?: (String command) -> bool
+    end
+  end
+end

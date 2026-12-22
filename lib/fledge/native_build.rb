@@ -8,6 +8,7 @@ require_relative "path_package"
 require_relative "archive"
 require_relative "native_build/msys2"
 require_relative "native_build/gcc_runtime"
+require_relative "native_build/toolchain"
 require_relative "native_build/built_files"
 require_relative "native_build/floors"
 require_relative "native_build/runtime_ruby"
@@ -70,6 +71,9 @@ module Fledge
     # The file of NativeBuild::GccRuntime, which SCRIPT has next.
     GCC_RUNTIME = File.join(File.dirname(__FILE__), "native_build", "gcc_runtime.rb")
 
+    # The file of NativeBuild::Toolchain, which SCRIPT has next.
+    TOOLCHAIN = File.join(File.dirname(__FILE__), "native_build", "toolchain.rb")
+
     # What the runtime's Ruby runs, given the path of a plan: install each
     # gem as Gem::Installer#install does, or for a git gem build its
     # extensions where Bundler keeps them (Bundler::Source::Git, whose
@@ -82,14 +86,19 @@ module Fledge
     # operating_system.rb does before it installs a gem with extensions
     # (NativeBuild::Msys2, which needs no RubyInstaller in the runtime), and
     # on Windows and musl Linux it puts GCC's static runtime where the
-    # gems' links find it (NativeBuild::GccRuntime). It begins with those
-    # modules' source, which MSYS2 and GCC_RUNTIME name.
-    SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + <<~RUBY
+    # gems' links find it (NativeBuild::GccRuntime). When a build fails, or
+    # no MSYS2 is found, the result says which of the C compiler and make
+    # don't run (NativeBuild::Toolchain). It begins with those modules'
+    # source, which MSYS2, GCC_RUNTIME, and TOOLCHAIN name.
+    SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + File.read(TOOLCHAIN) + <<~RUBY
       require "json"
       require "rubygems/installer"
       require "rubygems/ext"
       plan = JSON.parse(File.read(ARGV.fetch(0)))
       home = plan.fetch("home")
+      missing = lambda do
+        Fledge::NativeBuild::Toolchain.missing(compiler: RbConfig::CONFIG.fetch("CC"), make: ENV["MAKE"] || ENV["make"] || "make")
+      end
       if Gem.win_platform?
         begin
           ENV.update(Fledge::NativeBuild::Msys2.environment(ENV.to_h, platform: RUBY_PLATFORM, ruby_bin: File.join(RbConfig::TOPDIR, "bin"),
@@ -97,6 +106,7 @@ module Fledge
           Fledge::NativeBuild::GccRuntime.copy(ENV.fetch("RI_DEVKIT"), platform: RUBY_PLATFORM, lib: RbConfig::CONFIG.fetch("libdir"))
         rescue RuntimeError => e
           warn e.message
+          File.write(plan.fetch("result"), JSON.generate("missing" => missing.call))
           exit 1
         end
       elsif RUBY_PLATFORM.end_with?("-linux-musl")
@@ -123,7 +133,7 @@ module Fledge
         { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir }
       rescue Gem::Ext::BuildError => e
         warn e.message
-        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name))
+        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name, "missing" => missing.call))
         exit 1
       end
       File.write(plan.fetch("result"), JSON.generate(results))

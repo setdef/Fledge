@@ -205,24 +205,60 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
     folder
   end
 
+  # Builds a gem whose extconf.rb raises, with PATH holding +tools+ (names
+  # of programs that answer --version) beside what unpacks the runtime, and
+  # returns this computer's platform and the error.
+  def stubborn_build(dir, tools: [])
+    platform, runtimes = runtime_with_a_ruby(dir)
+    msys2 = File.join(dir, "msys64")
+    Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
+    path = archivers_alone(dir)
+    tools.each { |tool| StandInProgram.write(File.join(path, Gem.win_platform? ? "#{tool}.exe" : tool), "") }
+    kept = %w[PATH MSYS2_PATH MAKE make].to_h { |name| [name, ENV[name]] }
+    ENV.update("PATH" => path, "MSYS2_PATH" => msys2, "MAKE" => nil, "make" => nil)
+    gem = FakeGem.build(dir, "stubborn", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise \"no\"\n" })
+    ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil)
+
+    [platform, assert_raises(Fledge::GemError) { ruby.run([{ "gem" => gem.path, "build_args" => [] }]) }]
+  ensure
+    ENV.update(kept) if kept
+  end
+
   # The error names the gem whose extension failed, for the build to say
   # more about it (CarriedVersions).
   def test_a_gem_whose_extension_does_not_compile_is_named_by_the_error
     Dir.mktmpdir do |dir|
-      platform, runtimes = runtime_with_a_ruby(dir)
-      msys2 = File.join(dir, "msys64")
-      Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
-      kept = %w[PATH MSYS2_PATH].to_h { |name| [name, ENV[name]] }
-      ENV.update("PATH" => archivers_alone(dir), "MSYS2_PATH" => msys2)
-      gem = FakeGem.build(dir, "stubborn", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise \"no\"\n" })
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil)
-
-      error = assert_raises(Fledge::GemError) { ruby.run([{ "gem" => gem.path, "build_args" => [] }]) }
+      platform, error = stubborn_build(dir, tools: [RbConfig::CONFIG.fetch("CC").shellsplit.first, "make"])
 
       assert_equal ["stubborn"], error.gems
       assert_equal "gem stubborn-1.0.0's extension did not compile for #{platform}; the compiler's output is above", error.message
-    ensure
-      ENV.update(kept) if kept
+    end
+  end
+
+  def test_a_computer_with_no_compiler_or_make_is_told_so_last_with_what_to_install
+    Dir.mktmpdir do |dir|
+      platform, error = stubborn_build(dir)
+
+      missing = ["C compiler (#{RbConfig::CONFIG.fetch('CC')})", "make"]
+      assert_equal Fledge::NativeBuild::Toolchain.advice(missing, platform), error.message.lines.last
+    end
+  end
+
+  # On Windows with no MSYS2, the run stops before any gem, so its failure
+  # names none.
+  def test_a_tool_missing_before_any_gem_was_built_is_said_after_the_runs_failure
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir)
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil)
+      source = <<~RUBY
+        require "json"
+        File.write(JSON.parse(File.read(ARGV.fetch(0))).fetch("result"), JSON.generate("missing" => ["make"]))
+        exit 1
+      RUBY
+
+      error = assert_raises(Fledge::Error) { ruby.run([], source:, failure: "nothing built") }
+
+      assert_equal ["nothing built\n", Fledge::NativeBuild::Toolchain.advice(["make"], platform)], error.message.lines
     end
   end
 

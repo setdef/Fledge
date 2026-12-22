@@ -18,7 +18,7 @@ fledge installs for the build only the gems the app gets ([Which gems ship](gem-
 
 Ruby carries some gems with extensions, such as `fiddle`. An app gets the version your `Gemfile.lock` locks, so when that isn't the carried one, the build compiles it, and a new release of Fledge can carry another version. When such a gem doesn't compile, or fledge refuses its compiled file, the message starts with the version that Fledge's Ruby carries and the command that locks it, such as `fledge bundle update fiddle`.
 
-When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops.
+When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops. When your computer's C compiler or `make` doesn't run, fledge says so after that line, with what to install.
 
 > [!WARNING]
 > Some gems' `extconf.rb` skips the build and exits successfully when a library it needs is missing. The app would then carry the gem without its extension, and fail when the program requires it. fledge warns when a gem that lists an extension leaves no shared library: read the build's output above the warning, and install what it names.

@@ -5,11 +5,15 @@ module Fledge
     INSTALL: String
     PACK_ZIP: String
 
+    def self.check_packing: (String extension) -> void
+
     def self.pack: (String folder, to: String) -> String
 
     private def self.pack_with_dotnet: (String folder, String to) -> String
 
     private def self.neutral_owner: () -> Array[String]
+
+    def self.owner_options: (String version) -> Array[String]
 
     private def self.powershell: () -> String
 

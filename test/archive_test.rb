@@ -44,6 +44,24 @@ class ArchiveTest < Minitest::Test
     end
   end
 
+  def test_gnu_tar_and_bsdtar_each_get_their_own_options_for_a_neutral_owner
+    assert_equal %w[--owner=0 --group=0 --numeric-owner], Fledge::Archive.owner_options("tar (GNU tar) 1.35\n")
+    assert_equal %w[--uid 0 --gid 0 --numeric-owner], Fledge::Archive.owner_options("bsdtar 3.5.3 - libarchive 3.7.4\n")
+  end
+
+  def test_busyboxs_tar_which_has_no_such_option_is_refused
+    error = assert_raises(Fledge::Error) { Fledge::Archive.owner_options("tar (busybox) 1.37.0\n") }
+
+    assert_equal "this computer's tar is BusyBox's, as Alpine's is, which would record your account as the owner of the app's files in its archive. " \
+      "Install GNU tar, as with apk add tar.", error.message
+  end
+
+  # Every computer's own tar can pack what its builds write.
+  def test_this_computers_tar_can_pack_an_app
+    Fledge::Archive.check_packing(Fledge::Archive::TAR_GZ)
+    Fledge::Archive.check_packing(Fledge::Archive::ZIP)
+  end
+
   # A computer with no tar where Fledge looks for one (on PATH, or in
   # Windows' System32) is told that every macOS, Linux, and Windows 11 has
   # one.

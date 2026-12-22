@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Alpine, whose `tar` is BusyBox's, `fledge build` says to install GNU tar before it compiles anything, where it failed to pack the app after compiling its gems.
 - `fledge build --from` builds from an app whose folder, or `.app`, was renamed, and from one installed from a `.deb`, which it refused, saying the app has no program of the folder's name.
 - `fledge build --from` an installed app, or a mounted AppImage, leaves out what the installer added, such as a setup program's `uninstall.exe`, which the new app's archive held.
 - The `fledge` app, and the Fledge that `build-tools` puts in an app, hold the license of the `elftools` gem, whose package has no copy of it, and which v0.31.0's app lacks.

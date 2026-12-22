@@ -3,6 +3,7 @@
 require "tmpdir"
 require_relative "../app"
 require_relative "../app_gems"
+require_relative "../archive"
 require_relative "../assembly"
 require_relative "../built_app"
 require_relative "../bundle"
@@ -146,6 +147,7 @@ module Fledge
         app = App.at(options.path)
         warn_of_licenses(app)
         unless phone
+          Archive.check_packing(host.archive_extension)
           Installers.check(app, host)
           Packages.for(app, host).check
           @fledge.check if app.config.build_tools

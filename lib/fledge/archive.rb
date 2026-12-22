@@ -60,6 +60,13 @@ module Fledge
     # What to do when this computer has no tar.
     INSTALL = "Every macOS, Linux, and Windows 11 or newer has one; install tar."
 
+    # Raises Fledge::Error when this computer's tar can't pack the
+    # archive whose name ends in +extension+, so that a build can say so
+    # before it compiles anything.
+    def self.check_packing(extension)
+      neutral_owner unless extension == ZIP
+    end
+
     # Packs +folder+ into the archive +to+, whose extension, TAR_GZ or
     # ZIP, says which, under +folder+'s own name, and returns +to+.
     # Raises Fledge::Error when tar fails.
@@ -100,7 +107,17 @@ module Fledge
     # +--gid+. GNU tar says "GNU tar" in its +--version+; bsdtar, which
     # macOS and Windows ship, does not.
     private_class_method def self.neutral_owner
-      version = Command.read(tar, "--version", install: INSTALL)
+      owner_options(Command.read(tar, "--version", install: INSTALL))
+    end
+
+    # The options that have the tar whose <tt>--version</tt> is +version+
+    # record user and group 0 as each entry's owner. BusyBox's, which
+    # Alpine comes with, has none, so fledge asks for another.
+    def self.owner_options(version)
+      if version.include?("busybox")
+        raise Error, "this computer's tar is BusyBox's, as Alpine's is, which would record your account as the owner of the app's files in its archive. " \
+          "Install GNU tar, as with apk add tar."
+      end
       return ["--owner=0", "--group=0", "--numeric-owner"] if version.include?("GNU tar")
 
       ["--uid", "0", "--gid", "0", "--numeric-owner"]

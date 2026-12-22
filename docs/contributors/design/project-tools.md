@@ -287,7 +287,7 @@ Options that lost for the version:
 | `pin_watch/file_set.rb` | the files of a release that a pin takes whole, as Outfit's releases hold them: what each file is apart from the Ruby in its name, which files a release lacks, the SHA-256s in its `SHA256SUMS`, and whether a move changes the line of Ruby |
 | `pin_watch/asset_names.rb` | the files a pin downloads as a GitHub release's assets (a URL under `/releases/download/`), each by a name with the pin's version in it, and which of them a release lacks, for every GitHub upstream except Outfit's, whose files `pin_watch/file_set.rb` reads |
 | `pin_move.rb` | moves a pin to a new release: rewrites each pin, its SHA-256, its license entries, the pages that give Outfit's Bundler, the Bundler Fledge's `Gemfile.lock` locks, and the changelog, from the upstream's digest, its `SHA256SUMS`, or a download, and writes the commit message with its `Pin-moved` trailer |
-| `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, holds each Linux ruby to its runtime's glibc floor, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
+| `pin_check.rb` | before a move is committed, downloads each file it pinned and holds it to its SHA-256, holds each Linux ruby to its runtime's glibc floor, reads Outfit's set in a builder's archive it pinned, and checks that the license map's entries for the pin name the new release, and that the Gradle verification metadata holds the new release of a pin Gradle checks (`verified` in `upstreams.yml`), which a person seeds on each system first |
 | `pin_hold.rb` | holds a pin back from the release a reverted move took it to, from trunk's history |
 | `download_cache.rb` | CI's cache of pinned downloads, kept apart by pin, with mirrors tried in order |
 
@@ -351,6 +351,8 @@ Rejected:
 - **A person who edits the examples after each move.** That puts a person in the path of every release of Ruby that brings another version.
 
 **The builder of Outfit's release.** The ruby/spec check on a phone or a musl Linux platform needs Outfit's set of examples that may fail, which Outfit's builder keeps per release (parity.md, "ruby/spec"). The `outfit-build-tools` pin is the builder's archive at the commit that the release's `.github/workflows/ci.yml` calls `rubies.yml` at, and a move of `outfit` writes that commit, its archive's URL, and the archive's SHA-256 into it (`build_tools` in `runtime/upstreams.yml`). The move reads the workflow of the release it moves to, at its tag in outfit-rb/builds, and stops when the workflow calls `rubies.yml` at no commit or at more than one.
+
+The builder is free to change the file the set is read from in any release, so `pin_check.rb` reads the set in the archive a move pins, as the ruby/spec check does (`RubySpec::OutfitSet#failing`), and a builder it can't read stops the move. The gate can't do that: its tests reach nothing on the internet. Reading the set runs the builder's code on the watch job's runner, whose token can't push ([The watch job and the push job](#the-watch-job-and-the-push-job)).
 
 Rejected:
 

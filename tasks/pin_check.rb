@@ -9,6 +9,7 @@ require_relative "../lib/fledge/binary"
 require_relative "../lib/fledge/platform"
 require_relative "download_cache"
 require_relative "pin_watch"
+require_relative "ruby_spec/outfit_set"
 require_relative "runtime_builder/glibc_runtime"
 
 # The checks of a pin's move that need no run of CI, made before the
@@ -27,7 +28,10 @@ require_relative "runtime_builder/glibc_runtime"
 # need a newer glibc than the floor of the runtime that takes it
 # (Fledge::Platform::LINUX_FLOORS), which the runtime's build refuses: a
 # release says nowhere in its listing that it raised one, so only its
-# files show it.
+# files show it. And the ruby/spec check has to read Outfit's set in the
+# archive of the builder that the move pins (RubySpec::OutfitSet): the
+# builder can change the file the set is read from in any release, which
+# the gate, offline, can't see.
 #
 #   PinCheck.new(before:, after:, entry:, cache: DownloadCache.new(dir)).problems("3.8.1")
 #   # => [] when the move passes
@@ -68,7 +72,24 @@ class PinCheck
   # passes.
   def problems(to)
     refused = downloads
-    refused + (refused.empty? ? floors : []) + licenses(to).compact + verifications(to)
+    refused + (refused.empty? ? floors + outfit_set : []) + licenses(to).compact + verifications(to)
+  end
+
+  # Why the ruby/spec check can't read Outfit's set in the builder's
+  # archive the move pins; nothing when it can, or when the move leaves
+  # that archive as it was. An entry with build_tools moves it.
+  private def outfit_set
+    return [] unless @entry["build_tools"]
+
+    set = RubySpec::OutfitSet.for(sources: sources(@after))
+    return [] unless moved.include?([set.url, set.sha256])
+
+    Dir.mktmpdir("pin-set") do |folder|
+      set.failing(set.folder_in(Fledge::Archive.unpack(@cache.fetch(set.url, set.sha256), into: folder)))
+    end
+    []
+  rescue RuntimeError => e
+    [e.message]
   end
 
   # Each component the entry's verified names that a verification

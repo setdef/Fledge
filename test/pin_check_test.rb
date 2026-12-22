@@ -141,6 +141,40 @@ class PinCheckTest < Minitest::Test
       check_rubies({ ["x86_64-linux", "default"] => { "bin/ruby" => "#!/bin/sh\n" } })
   end
 
+  # The problems of a move of Outfit's builder to an archive whose
+  # tasks/ruby_spec.rb is +code+.
+  def check_builder(code)
+    Dir.mktmpdir do |dir|
+      builder = File.join(dir, "build-tools")
+      FileUtils.mkdir_p(File.join(builder, "tasks"))
+      File.write(File.join(builder, "tasks", "ruby_spec.rb"), code)
+      Fledge::Archive.pack(builder, to: "#{builder}.tar.gz")
+      texts = ["before", "#{builder}.tar.gz"].map do |url|
+        { "runtime/sources.yml" => YAML.dump("outfit-build-tools" => { "url" => url, "sha256" => "ab", "revision" => "5bd945b210c2" }), "runtime/licenses.yml" => licenses("1") }
+      end
+      cache = Object.new.tap { |files| files.define_singleton_method(:fetch) { |url, _sha256| url } }
+      entry = { "pins" => ["outfit"], "build_tools" => { "pin" => "outfit-build-tools" } }
+      PinCheck.new(before: texts.first, after: texts.last, entry:, cache:).problems("0.2.6")
+    end
+  end
+
+  # The ruby/spec check reads Outfit's set from the builder's code, which a
+  # release of the builder can change, so a move to a builder it can't read
+  # stops before it reaches trunk.
+  def test_a_builder_whose_set_the_ruby_spec_check_cannot_read_fails_saying_why
+    found = check_builder("module RubySpec\nend\n")
+
+    assert_equal 1, found.size
+    assert_includes found.first, "reading Outfit's set at build-tools 5bd945b210c2 failed"
+    assert_includes found.first, "uninitialized constant RubySpec::FAILING"
+  end
+
+  def test_a_builder_whose_set_the_ruby_spec_check_reads_passes
+    lists = RubySpec::OutfitSet::PLATFORMS.to_h { |platform| [platform, {}] }
+
+    assert_empty check_builder("module RubySpec\n  FAILING = #{lists.inspect}\nend\n")
+  end
+
   # The NDK's entries name the release its pins carry beside the
   # revision the watch compares.
   def test_an_entry_of_a_release_names_the_release_the_pin_now_carries

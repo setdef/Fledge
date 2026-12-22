@@ -103,8 +103,9 @@ module Fledge
       # +only+ setting lists one of them, so it can be left out by taking
       # them out of that setting.
       private def no_build(name, candidates, groups)
-        advice = groups.include?(:default) ? "" : " If the app never needs it, take #{groups.join(' and ')} out of Bundler's " \
-          "with or only setting, then build again."
+        unless groups.include?(:default)
+          advice = " If the app never needs it, take #{groups.join(' and ')} out of Bundler's with or only setting, then build again."
+        end
         raise Error, "#{@lockfile_name} locks no build of #{name} for #{@platform}, only for " \
           "#{candidates.map { |spec| spec.platform.to_s }.sort.join(', ')}. If #{name} has one, run bundle lock " \
           "--add-platform #{@platform.lockfile_names.first}, then build again.#{advice}"

@@ -116,6 +116,15 @@ class BundleTest < Minitest::Test
     refute bundle.app_files.key?("Gemfile.lock")
   end
 
+  # A Linux platform has two names in a lockfile, and the first is the one to add.
+  def test_a_gem_with_no_build_for_the_target_is_told_which_platform_to_lock
+    bundle = bundle(dependencies: { "native" => ">= 0" }, locked: [@windows], platforms: ["x64-mingw-ucrt", "x86_64-linux"])
+
+    message = assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
+
+    assert message.end_with?("run bundle lock --add-platform x86_64-linux, then build again."), message
+  end
+
   # A gem built for one Darwin version only is no build for another, as
   # Bundler finds no build of it for the runtime's Ruby there.
   def test_a_gem_built_only_for_another_darwin_version_is_refused
@@ -264,6 +273,21 @@ class BundleTest < Minitest::Test
     assert_equal [note], three_groups("some", "BUNDLE_WITHOUT: \"docs\"\n").notes
     assert_equal ["Leaving out the gem groups docs, check, extras. Bundler's without setting lists them."],
       three_groups("all", "BUNDLE_WITHOUT: \"docs:check:extras\"\n").notes
+  end
+
+  def test_the_note_says_that_without_lists_the_group_or_the_groups
+    groups = Fledge::Bundle::Groups.new(shipped: [:default], left_out: %i[docs check], with: [], without: %i[docs check], only: [])
+
+    assert_equal "Leaving out the gem group docs. Bundler's without setting lists it.", groups.note([:docs])
+    assert_equal "Leaving out the gem groups docs, check. Bundler's without setting lists them.", groups.note(%i[docs check])
+  end
+
+  # The runtime has Bundler, so an app gets it whatever group asks for it.
+  def test_bundler_in_a_group_left_out_is_no_gem_the_app_lacks
+    bundle = bundle(dependencies: {}, locked: [], gemfile: "group :development do\n  gem \"bundler\"\nend\n", lock_dependencies: ["bundler"])
+    names(bundle, LINUX)
+
+    assert_empty bundle.notes
   end
 
   # An optional group that only lists ships once with lists it too.

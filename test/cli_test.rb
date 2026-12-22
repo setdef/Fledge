@@ -154,7 +154,6 @@ class CLITest < Minitest::Test
     assert_equal [{ "path" => "a", "out" => "dist", "from" => "app" }, out, err], received
   end
 
-  # A frozen ARGV-like Array raises FrozenError if the CLI shifts it.
   # What each refusal says, by the line it refuses: the first word at
   # fault is the one it names, and a word after -- is a PATH, not a flag.
   def test_each_mistake_says_what_is_wrong_and_what_to_write
@@ -199,6 +198,7 @@ class CLITest < Minitest::Test
     end
   end
 
+  # A frozen ARGV-like Array raises FrozenError if the CLI shifts it.
   def test_the_callers_arguments_are_left_unchanged
     argv = %w[build --frobnicate].freeze
 

@@ -53,10 +53,10 @@ class RubySpec
 
   def initialize(platform: Fledge::Platform.local, work: File.join(ROOT, "tmp", "ruby-spec-work"),
     out: ENV.fetch("RUBY_SPEC_OUT", File.join(ROOT, "tmp", "ruby-spec")),
-    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), log: $stdout, lists: nil
+    runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")), log: $stdout, failing: nil
   )
     @platform = platform
-    @lists = lists
+    @failing = failing
     @work = File.expand_path(work)
     @out = File.expand_path(out)
     @runtimes = runtimes
@@ -91,15 +91,15 @@ class RubySpec
   # for a musl Linux platform, and none for any other desktop, where
   # every example passes.
   private def excused(run)
-    platform.musl? ? run.failures.keys & lists.failing : []
+    platform.musl? ? run.failures.keys & failing : []
   end
 
-  # What Outfit's set says of this platform, read once from the archive of
-  # the pinned commit of its builder (OutfitSet).
-  private def lists
-    @lists ||= begin
+  # The examples that may fail on this platform by Outfit's set, read once
+  # from the archive of the pinned commit of its builder (OutfitSet).
+  private def failing
+    @failing ||= begin
       set = OutfitSet.for
-      set.lists(unpack(set, "outfit-set")).fetch(outfit_platform)
+      set.failing(unpack(set, "outfit-set")).fetch(outfit_platform)
     end
   end
 

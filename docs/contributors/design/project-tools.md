@@ -350,7 +350,7 @@ Rejected:
 - **A relocked copy in the check alone,** as for the fixtures. The check would pass while the published example fails.
 - **A person who edits the examples after each move.** That puts a person in the path of every release of Ruby that brings another version.
 
-**The builder of Outfit's release.** The ruby/spec check on a phone needs Outfit's set of examples that may fail, which Outfit's builder keeps per release (parity.md, "ruby/spec"). The `outfit-build-tools` pin is the builder's archive at the commit that the release's `.github/workflows/ci.yml` calls `rubies.yml` at, and a move of `outfit` writes that commit, its archive's URL, and the archive's SHA-256 into it (`build_tools` in `runtime/upstreams.yml`). The move reads the workflow of the release it moves to, at its tag in outfit-rb/builds, and stops when the workflow calls `rubies.yml` at no commit or at more than one.
+**The builder of Outfit's release.** The ruby/spec check on a phone or a musl Linux platform needs Outfit's set of examples that may fail, which Outfit's builder keeps per release (parity.md, "ruby/spec"). The `outfit-build-tools` pin is the builder's archive at the commit that the release's `.github/workflows/ci.yml` calls `rubies.yml` at, and a move of `outfit` writes that commit, its archive's URL, and the archive's SHA-256 into it (`build_tools` in `runtime/upstreams.yml`). The move reads the workflow of the release it moves to, at its tag in outfit-rb/builds, and stops when the workflow calls `rubies.yml` at no commit or at more than one.
 
 Rejected:
 

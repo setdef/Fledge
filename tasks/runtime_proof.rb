@@ -60,6 +60,7 @@ class RuntimeProof
   # The probe app and the gem-shaped apps, and the code that builds them
   # as the parity check runs it.
   PROBES = %w[
+    tasks/carried_gems.rb
     tasks/parity.rb
     tasks/parity/**/*
     test/fixtures/my_cool_app/**/*

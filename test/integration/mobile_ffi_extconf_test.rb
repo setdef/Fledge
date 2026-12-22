@@ -64,6 +64,7 @@ class MobileFfiExtconfTest < Minitest::Test
     root = File.join(@dir, "apps", name)
     FileUtils.mkdir_p(File.dirname(root))
     FileUtils.cp_r(FIXTURE, root)
+    CarriedGems.relock(root, runtime: MobileParity.desktop_runtime(runtime_folder))
     File.write(File.join(root, "fledge.kdl"), "name #{name.inspect}\nidentifier \"com.setdef.fledge.#{name}\"\n")
     MobileParity::App.new(path: root, name:, identifier: "com.setdef.fledge.#{name}", prints: /./)
   end
@@ -78,8 +79,10 @@ class MobileFfiExtconfTest < Minitest::Test
 
   # The folder of the runtimes, which holds +phone+'s, as rake runtime
   # writes them.
+  private def runtime_folder = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
+
   private def runtimes(phone)
-    dir = ENV.fetch("FLEDGE_RUNTIME_DIR", File.expand_path("../../tmp/runtime", __dir__))
+    dir = runtime_folder
     file = File.join(dir, Fledge::Runtimes.file_name(Fledge::MobilePlatform.find(phone)))
     message = "no #{File.basename(file)} in #{dir}; run bundle exec rake runtime[#{phone}]"
     (phone == "ios") ? ios_missing(message) : android_missing(message) unless File.file?(file)

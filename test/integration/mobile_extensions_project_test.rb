@@ -7,6 +7,7 @@ require "stringio"
 require_relative "../support/android"
 require_relative "../support/ios"
 require_relative "../support/phone_builds"
+require_relative "../../tasks/mobile_parity"
 
 # Phones' projects written whole, with the real mobile runtimes and tools
 # where this computer has them: fledge ios project and fledge android
@@ -278,10 +279,16 @@ class MobileExtensionsProjectTest < Minitest::Test
     out = StringIO.new
     err = StringIO.new
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Phone.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["project", "-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/#{name}", __dir__)])
+    status = Fledge::CLI::Phone.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["project", "-o", File.join(@dir, "dist"), carried(name, runtimes)])
 
     assert_equal 0, status, err.string
     File.join(@dir, "dist", project)
+  end
+
+  # test/fixtures/+name+, locked to the gems the runtime in +runtimes+
+  # carries (CarriedGems).
+  private def carried(name, runtimes)
+    CarriedGems.fixture(File.expand_path("../../test/fixtures/#{name}", __dir__), runtime: MobileParity.desktop_runtime(runtimes), into: File.join(@dir, "carried"))
   end
 
   # Skips unless this computer's Rust has the standard library of each

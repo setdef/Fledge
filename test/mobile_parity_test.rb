@@ -945,20 +945,37 @@ class MobileParityTest < Minitest::Test
     assert_equal "e\u0301 \u00c0", MobileParity.printed("e\u0301 \u00c0")
   end
 
+  # FfiPhone's line gives the fiddle it loaded, which is to be the one
+  # its built project locks: the runtime's, when the check relocked it.
+  def test_a_line_that_gives_a_gems_version_must_give_the_one_the_built_project_locks
+    app = MobileParity.app("test/fixtures/ffi_phone")
+    line = -> (version) { "FfiPhone: tally 1.0.0 sums 6, and fiddle #{version} sorts [1, 2, 3] with a Ruby block, on arm64-darwin" }
+    logged = -> (version) { MobileParity::Logged.new(entries: [line.(version), "FfiPhone exited with status 0"], output: []) }
+    Dir.mktmpdir do |work|
+      parity = MobileParity.new(target: "arm64-ios-simulator", work:, out: StringIO.new)
+
+      assert parity.check(app, logged.("1.1.8"), "a simulator")
+      FileUtils.mkdir_p(File.join(work, "projects", "fixtures", "ffi_phone"))
+      File.write(File.join(work, "projects", "fixtures", "ffi_phone", "Gemfile.lock"), "  specs:\n    fiddle (9.9.9)\n")
+      assert parity.check(app, logged.("9.9.9"), "a simulator")
+      error = assert_raises(RuntimeError) { parity.check(app, logged.("1.1.8"), "a simulator") }
+      assert_includes error.message, "loaded fiddle 1.1.8, and its project locks 9.9.9"
+    end
+  end
+
   # A phone's apps run on the opt-in runtime too, which asks each app's
   # project for it while the project is written, and leaves the file as it was.
   def test_an_opt_in_run_asks_for_the_opt_in_runtime_while_the_project_is_written_and_leaves_the_file_as_it_was
     Dir.mktmpdir do |dir|
       file = File.join(dir, "fledge.kdl")
       File.write(file, "identifier \"com.example.App\"\n")
-      app = MobileParity::App.new(path: dir, name: "App", identifier: "com.example.App", prints: nil)
 
-      seen = MobileParity.asking_for_opt_in(app, true) { File.read(file) }
+      seen = MobileParity.asking_for_opt_in(dir, true) { File.read(file) }
       assert_equal "identifier \"com.example.App\"\n\n#{Parity::OPT_IN}\n", seen
       assert_equal "identifier \"com.example.App\"\n", File.read(file)
-      assert_raises(RuntimeError) { MobileParity.asking_for_opt_in(app, true) { raise "Xcode refused" } }
+      assert_raises(RuntimeError) { MobileParity.asking_for_opt_in(dir, true) { raise "Xcode refused" } }
       assert_equal "identifier \"com.example.App\"\n", File.read(file)
-      assert_equal "as it is", MobileParity.asking_for_opt_in(app, false) { File.read(file) == "identifier \"com.example.App\"\n" && "as it is" }
+      assert_equal "as it is", MobileParity.asking_for_opt_in(dir, false) { File.read(file) == "identifier \"com.example.App\"\n" && "as it is" }
     end
   end
 

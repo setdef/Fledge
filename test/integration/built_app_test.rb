@@ -1112,7 +1112,7 @@ class BuiltAppTest < Minitest::Test
     dir = Dir.mktmpdir
     Minitest.after_run { FileUtils.rm_rf(dir) }
     if @platform.musl?
-      _, err, status = fledge("build", "-o", File.join(dir, "dist"), WovenProject.write(dir))
+      _, err, status = fledge("build", "-o", File.join(dir, "dist"), carried(dir, WovenProject.write(dir)))
       refute_predicate status, :success?
       assert_includes err, "needs libweft"
       return
@@ -1980,9 +1980,16 @@ class BuiltAppTest < Minitest::Test
   def build_printed(dir, source, env: {})
     checkout = File.expand_path("../..", __dir__)
     relative = File.expand_path(source).delete_prefix("#{checkout}/")
-    return build_into(File.join(dir, "dist"), source, env:) if relative == File.expand_path(source)
+    return build_into(File.join(dir, "dist"), carried(dir, source), env:) if relative == File.expand_path(source)
 
-    shared_build(relative) { source }
+    shared_build(relative) { |work| carried(work, source) }
+  end
+
+  # The project to build for the one at +source+ on the runtime the tests
+  # build on, locked in +dir+ to the gems it carries (CarriedGems).
+  def carried(dir, source)
+    runtime = File.join(@runtimes, Fledge::Runtimes.file_name(@platform))
+    CarriedGems.fixture(File.expand_path(source), runtime:, into: File.join(dir, "carried"))
   end
 
   # The paths fledge build printed for the project whose path the block

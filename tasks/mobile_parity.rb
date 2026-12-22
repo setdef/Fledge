@@ -155,7 +155,7 @@ class MobileParity
     App.new(path: "test/fixtures/rust_phone", name: "RustPhone", identifier: "com.setdef.fledge.RustPhone",
       prints: /\ARustPhone totals 10 in Rust built for (?:ios on aarch64, on arm64-darwin|android on (?:aarch64, on aarch64|x86_64, on x86_64)-linux-android)\z/),
     App.new(path: "test/fixtures/ffi_phone", name: "FfiPhone", identifier: "com.setdef.fledge.FfiPhone",
-      prints: /\AFfiPhone: tally 1\.0\.0 sums 6, and fiddle 1\.1\.8 sorts \[1, 2, 3\] with a Ruby block, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
+      prints: /\AFfiPhone: tally 1\.0\.0 sums 6, and fiddle (?<fiddle>\d+\.\d+\.\d+) sorts \[1, 2, 3\] with a Ruby block, on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/ffi_library_phone", name: "FfiLibraryPhone", identifier: "com.setdef.fledge.FfiLibraryPhone",
       prints: %r{\AFfiLibraryPhone: glaze 1\.0\.0 fires cone 6 at 1263 degrees from (?:aarch64-darwin/libglaze_ext\.bundle|(?:aarch64|x86_64)-linux/libglaze_ext\.so), on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z}),
     App.new(path: "test/fixtures/mobile_hello", name: "MobileHello", identifier: "com.setdef.fledge.MobileHello", prints: HELLO, https: true,
@@ -222,13 +222,14 @@ class MobileParity
     sdl3 = nil
     apps.to_h do |app|
       system(*app.prepare, chdir: ROOT, exception: true) if app.prepare
+      source = source_of(app, runtimes:, out:)
       own = { "FLEDGE_RUNTIME_DIR" => File.expand_path(runtimes), "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }
       own["BUNDLE_BUILD__SDL_DEMO"] = "--with-sdl3-builds=#{sdl3 ||= build_sdl3(app, phone, File.join(ROOT, 'tmp', 'sdl3', phone))}" if app.sdl3
       app.build_options.each do |name, options|
         own["BUNDLE_BUILD__#{name.upcase.tr('-', '_')}"] = format(options, app: File.expand_path(app.path, ROOT))
       end
-      printed, logged, status = asking_for_opt_in(app, opt_in) do
-        Open3.capture3(env.merge(own), *fledge, phone, "project", "-o", out, File.expand_path(app.path, ROOT), chdir: ROOT)
+      printed, logged, status = asking_for_opt_in(source, opt_in) do
+        Open3.capture3(env.merge(own), *fledge, phone, "project", "-o", out, source, chdir: ROOT)
       end
       raise "fledge #{phone} project #{app.path} failed:\n#{printed}#{logged}" unless status.success?
 
@@ -239,13 +240,28 @@ class MobileParity
     end
   end
 
-  # What the block returns, with +app+'s fledge.kdl asking for the opt-in
+  # The folder +app+'s project is written from: its own, or for one of the
+  # tests' fixtures, a copy under +out+ locked to the gems the runtime
+  # carries, when those differ from the fixture's (CarriedGems). An
+  # example keeps its lockfile, as any developer's app does.
+  def self.source_of(app, runtimes:, out:)
+    path = File.expand_path(app.path, ROOT)
+    return path unless path.start_with?(File.join(ROOT, "test", "fixtures", ""))
+
+    CarriedGems.fixture(path, runtime: desktop_runtime(runtimes), into: File.join(out, "fixtures"))
+  end
+
+  # The runtime in +runtimes+ of this computer's platform, whose Ruby is
+  # the phones' and carries the same gems.
+  def self.desktop_runtime(runtimes) = File.join(runtimes, Fledge::Runtimes.file_name(Fledge::Platform.local))
+
+  # What the block returns, with the fledge.kdl in +folder+ asking for the opt-in
   # runtime while it runs when +opt_in+ says so (Parity::OPT_IN), and as it
   # was after, since the file is Fledge's own.
-  def self.asking_for_opt_in(app, opt_in)
+  def self.asking_for_opt_in(folder, opt_in)
     return yield unless opt_in
 
-    file = File.expand_path(File.join(app.path, Fledge::Config::FILE), ROOT)
+    file = File.join(folder, Fledge::Config::FILE)
     original = File.binread(file)
     File.binwrite(file, "#{original}\n#{Parity::OPT_IN}\n")
     begin
@@ -494,6 +510,8 @@ class MobileParity
     line = entries.find { |entry| entry.match?(app.prints) }
     raise "#{app.name} on #{device} printed no line matching #{app.prints.source}:\n#{entries.join("\n")}" unless line
 
+    check_versions(app, line, device)
+
     Array(app.also).each do |also|
       next if entries.any? { |entry| entry.match?(also) }
 
@@ -502,6 +520,17 @@ class MobileParity
 
     @out.puts "#{app.name} on #{device}: #{line}"
     true
+  end
+
+  # Fails unless each version that +app+'s +line+ gives of a gem, as a
+  # capture of its prints names the gem, is the one the project the check
+  # built locks, which is the runtime's for a gem Ruby carries.
+  private def check_versions(app, line, device)
+    built = File.join(@work, "projects", "fixtures", File.basename(app.path))
+    locked = CarriedGems.locked(File.directory?(built) ? built : File.expand_path(app.path, ROOT))
+    app.prints.match(line).named_captures.each do |gem, printed|
+      raise "#{app.name} on #{device} loaded #{gem} #{printed}, and its project locks #{locked[gem]}: #{line}" unless printed == locked[gem]
+    end
   end
 
   # The desktop platform whose Ruby the reference is: the one this
@@ -520,6 +549,7 @@ class MobileParity
       FileUtils.rm_rf(folder)
       FileUtils.mkdir_p([File.join(@work, "reference"), File.join(@work, "home"), File.join(@work, "person-gems")])
       FileUtils.cp_r(File.join(ROOT, app.path), folder)
+      CarriedGems.relock(folder, runtime: MobileParity.desktop_runtime(@runtimes || File.join(ROOT, "tmp", "runtime")))
       FileUtils.rm_rf(File.join(folder, ".bundle"))
       parity = Parity.new(platform: desktop, work: @work, **{ runtimes: @runtimes }.compact)
       ruby = parity.reference_ruby

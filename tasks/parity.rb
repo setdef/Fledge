@@ -8,6 +8,7 @@ require "rbconfig"
 require "stringio"
 require "yaml"
 require_relative "runtime_builder"
+require_relative "carried_gems"
 require_relative "../lib/fledge/cli"
 require_relative "parity/difference"
 require_relative "parity/justification"
@@ -250,8 +251,8 @@ class Parity
   # does for a developer.
   private def check_bundle(source = GEM_APP, program = "my_cool_app", name = "MyCoolApp", label = " of a gem-shaped app with bundle exec")
     env = environment
-    project = Parity.gem_probe(File.join(@work, "#{program}-app"), source:, program:)
-    reference = Parity.gem_probe(File.join(@work, "reference-#{program}-app"), source:, program:)
+    project = relocked(Parity.gem_probe(File.join(@work, "#{program}-app"), source:, program:))
+    reference = relocked(Parity.gem_probe(File.join(@work, "reference-#{program}-app"), source:, program:))
     # The developer's bundle install here takes every group. Without a
     # settings file, bundle exec defines no Psych, and neither does the
     # launcher, which hands Bundler the app's settings in the environment.
@@ -268,6 +269,13 @@ class Parity
 
     [differences.all?(&:justified?), check_spelled_otherwise(env, [@ruby, bundle, "exec", @ruby, "exe/#{program}"], reference, launcher)].all?
   end
+
+  # +project+, a copy of a fixture, locked to the gems the runtime
+  # carries (CarriedGems).
+  private def relocked(project) = CarriedGems.relock(project, runtime: carried_runtime)
+
+  # The runtime the check builds its apps on.
+  private def carried_runtime = File.join(@runtimes, Fledge::Runtimes.file_name(platform, opt_in: @opt_in))
 
   # Runs bundle install in +reference+ as a developer does, into the
   # person's GEM_HOME, with the lockfile frozen and the Bundler the
@@ -287,6 +295,7 @@ class Parity
     env = environment
     reference = File.join(@work, "reference-time-zones")
     FileUtils.cp_r(TIME_ZONES, reference)
+    relocked(reference)
     launcher = build_app(project_for(TIME_ZONES), "TimeZones")
     expected = bundle_exec_report(reference, env)
     actual = run([launcher], File.join(File.dirname(launcher), "app"), env)
@@ -369,6 +378,7 @@ class Parity
   # since the fixtures are Fledge's and ask for none. The copy keeps the
   # folder's name, which names an app whose fledge.kdl doesn't.
   def project_for(path)
+    path = CarriedGems.fixture(path, runtime: carried_runtime, into: File.join(@work, "carried"))
     return path unless @opt_in
 
     copy = File.join(@work, "optin", File.basename(path))

@@ -80,6 +80,15 @@ int fledge_bundler_code(char *code, size_t size, const char *version, int setup)
 /* The file beside the launcher that says what the app runs (config.c). */
 #define FLEDGE_CONFIG "fledge.cfg"
 
+/*
+ * The one value of fledge.cfg's ruby, and the folder of an app that a
+ * program with it must be in. Such a program has no Ruby beside it, and
+ * runs on the Ruby of the app two folders above its own: Fledge, as an
+ * app built with build-tools has it.
+ */
+#define FLEDGE_OUTER_RUBY "../.."
+#define FLEDGE_TOOL_FOLDER "tools/fledge"
+
 /* The longest identifier fledge.cfg may name: an AppUserModelID's limit. */
 #define FLEDGE_IDENTIFIER_MAX 128
 
@@ -91,7 +100,9 @@ int fledge_bundler_code(char *code, size_t size, const char *version, int setup)
  * libraries its gems load from the Linux distribution, between spaces, or
  * NULL for none, the typelibs they load from it, NAMESPACE-VERSION between
  * spaces, or NULL for none, and the DLLs of Microsoft's Visual C++ runtime
- * its gems need from System32, between spaces, or NULL for none.
+ * its gems need from System32, between spaces, or NULL for none. ruby is
+ * FLEDGE_OUTER_RUBY for a program that runs on the Ruby of the app it is
+ * in, or NULL for one with its Ruby beside it.
  */
 struct fledge_config {
     const char *entry;
@@ -101,6 +112,7 @@ struct fledge_config {
     const char *system_libraries;
     const char *system_typelibs;
     const char *visual_c_runtime;
+    const char *ruby;
 };
 
 /*

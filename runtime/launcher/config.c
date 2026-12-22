@@ -36,7 +36,11 @@
  * visual_c_runtime, on Windows, names the DLLs of
  * Microsoft's Visual C++ runtime the app's gems need and the app does not
  * carry, between spaces, written as system_libraries is, which the
- * launcher looks for in System32 before Ruby starts. Blank lines and lines that begin
+ * launcher looks for in System32 before Ruby starts. ruby says that the
+ * program has no Ruby beside it and runs on the one of the app it is in,
+ * two folders up (launcher.h, FLEDGE_OUTER_RUBY), which is its only
+ * value, so that no fledge.cfg can lead a launcher to any other folder.
+ * Blank lines and lines that begin
  * with # say nothing. fledge build and the launcher come from the same
  * Fledge, so a key this launcher does not know means the file is
  * damaged, and it is refused, as is a path that leaves the app folder
@@ -60,7 +64,7 @@
  * Each copy reads the section whose name is its own file's name. A
  * section holds only entry and identifier, and a file with sections
  * holds neither outside them. gemfile, bundler, system_libraries,
- * system_typelibs, and visual_c_runtime are the whole app's, so they stay outside the sections. A copy renamed by
+ * system_typelibs, visual_c_runtime, and ruby are the whole app's, so they stay outside the sections. A copy renamed by
  * hand finds no section, which is a missing input, as a missing entry is.
  */
 
@@ -209,6 +213,7 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
     config->system_libraries = NULL;
     config->system_typelibs = NULL;
     config->visual_c_runtime = NULL;
+    config->ruby = NULL;
 
     char *line = text;
     while (line != NULL) {
@@ -246,7 +251,7 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
         const char *key = trim(content);
         const char *value = trim(equals + 1);
         const char **slot;
-        enum { PATH, IDENTIFIER, LIBRARIES, TYPELIBS, VERSION } kind = PATH;
+        enum { PATH, IDENTIFIER, LIBRARIES, TYPELIBS, VERSION, OUTER_RUBY } kind = PATH;
         if (strcmp(key, "entry") == 0) {
             slot = &config->entry;
         } else if (strcmp(key, "gemfile") == 0) {
@@ -286,6 +291,13 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
             }
             slot = &config->visual_c_runtime;
             kind = LIBRARIES;
+        } else if (strcmp(key, "ruby") == 0) {
+            if (sectioned) {
+                *problem = "names ruby inside a program's section";
+                return -1;
+            }
+            slot = &config->ruby;
+            kind = OUTER_RUBY;
         } else {
             *problem = "has a key this app's program does not know";
             return -1;
@@ -304,6 +316,10 @@ fledge_parse_config(char *text, const char *program, fledge_same_name same_name,
         }
         if (kind == VERSION && !safe_version(value)) {
             *problem = "names a Bundler that is not a version";
+            return -1;
+        }
+        if (kind == OUTER_RUBY && strcmp(value, FLEDGE_OUTER_RUBY) != 0) {
+            *problem = "names a ruby other than " FLEDGE_OUTER_RUBY;
             return -1;
         }
         if (kind == IDENTIFIER && !safe_identifier(value)) {

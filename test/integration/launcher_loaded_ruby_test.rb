@@ -77,6 +77,67 @@ class LauncherLoadedRubyTest < Minitest::Test
     end
   end
 
+  # Fledge in an app built with build-tools: a launcher in tools/fledge,
+  # with a fledge.cfg and an app folder of its own, and no Ruby but the
+  # app's.
+  def test_a_launcher_in_an_apps_tools_folder_runs_the_apps_ruby
+    Dir.mktmpdir do |dir|
+      out, err, status = run_for(tool_of(loaded_app(dir)), seconds: 30)
+
+      assert_equal ["the stand-in's ruby_run_node ran\n", "", 0], [out, err, status.exitstatus]
+    end
+  end
+
+  # A copy of the tool's folder elsewhere may have a libruby two folders
+  # up that is not its app's, as /usr/local/lib is for /usr/local/bin/x.
+  def test_a_tool_outside_its_app_loads_no_ruby
+    Dir.mktmpdir do |dir|
+      launcher = loaded_app(dir)
+      moved = File.join(File.dirname(launcher), "bin", "fledge")
+      FileUtils.mkdir_p(File.dirname(moved))
+      FileUtils.mv(File.dirname(tool_of(launcher)), moved)
+
+      out, err, status = run_for(File.join(moved, "fledge"), seconds: 30)
+
+      assert_equal ["", "fledge: this program runs on the Ruby of the app it came in, and #{moved} is not that app's tools/fledge\n", 66],
+        [out, err, status.exitstatus]
+    end
+  end
+
+  def test_a_tools_folder_of_no_app_loads_no_ruby
+    Dir.mktmpdir do |dir|
+      tool = tool_of(loaded_app(dir))
+      config = File.join(File.dirname(tool, 3), "fledge.cfg")
+      File.delete(config)
+
+      out, err, status = run_for(tool, seconds: 30)
+
+      assert_equal ["", "fledge: this program runs on the Ruby of the app it came in, and #{config} is missing\n", 66], [out, err, status.exitstatus]
+    end
+  end
+
+  def test_a_ruby_anywhere_else_is_refused
+    Dir.mktmpdir do |dir|
+      tool = tool_of(loaded_app(dir), ruby: "../../..")
+
+      out, err, status = run_for(tool, seconds: 30)
+
+      assert_equal ["", "fledge: this app is damaged: #{File.join(File.dirname(tool), 'fledge.cfg')} names a ruby other than ../..\n", 70],
+        [out, err, status.exitstatus]
+    end
+  end
+
+  # A copy of +launcher+ in its app's tools/fledge, whose fledge.cfg names
+  # +ruby+.
+  private def tool_of(launcher, ruby: "../..")
+    folder = File.join(File.dirname(launcher), "tools", "fledge")
+    FileUtils.mkdir_p(File.join(folder, "app"))
+    File.write(File.join(folder, "fledge.cfg"), "entry = main.rb\nruby = #{ruby}\n")
+    File.write(File.join(folder, "app", "main.rb"), "")
+    FileUtils.cp(launcher, File.join(folder, "fledge"), preserve: true)
+    File.join(folder, "fledge")
+  end
+
   # A built app's folder in +dir+, named +folder+: the launcher, linked
   # with nothing of Ruby's, its fledge.cfg and app/main.rb, and the
   # stand-in libruby, compiled with +flags+, in its lib.

@@ -684,6 +684,48 @@ read_config(void)
     if (app_config.gemfile != NULL) gemfile = windows_path(app_config.gemfile);
 }
 
+/* Whether path names a file, at any length. */
+static int
+is_file(const wchar_t *path)
+{
+    wchar_t *long_path = extended_length(path);
+    DWORD attributes = GetFileAttributesW(long_path);
+
+    free(long_path);
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+/*
+ * The folder of the app whose Ruby runs, as unix.c's find_ruby_root finds
+ * it: root, or for a program whose fledge.cfg names the outer Ruby, the
+ * folder that has root as its FLEDGE_TOOL_FOLDER and an app's fledge.cfg.
+ */
+static wchar_t *
+find_ruby_root(void)
+{
+    static const wchar_t tool[] = L"\\tools\\fledge";
+    int tool_length = (int)(sizeof tool / sizeof tool[0]) - 1;
+    int length = (int)wcslen(root);
+
+    if (app_config.ruby == NULL) return root;
+    if (length <= tool_length ||
+        CompareStringOrdinal(root + length - tool_length, tool_length, tool, tool_length, TRUE) != CSTR_EQUAL) {
+        fail_with(FLEDGE_EXIT_NO_APP,
+                  L"this program runs on the Ruby of the app it came in, and %ls is not that app's " FLEDGE_TOOL_FOLDER,
+                  root);
+    }
+
+    wchar_t *outer = join(root, L"");
+    outer[length - tool_length] = L'\0';
+    wchar_t *config = join(outer, L"\\" FLEDGE_CONFIG);
+    if (!is_file(config)) {
+        fail_with(FLEDGE_EXIT_NO_APP, L"this program runs on the Ruby of the app it came in, and %ls is missing",
+                  config);
+    }
+    free(config);
+    return outer;
+}
+
 /*
  * Makes the app's identifier, when fledge.cfg names one, the process's
  * AppUserModelID, before any window opens: the taskbar groups the app's
@@ -910,17 +952,6 @@ run_ruby(int argc, char **argv)
 }
 /* SPDX-SnippetEnd */
 
-/* Whether path names a file, at any length. */
-static int
-is_file(const wchar_t *path)
-{
-    wchar_t *long_path = extended_length(path);
-    DWORD attributes = GetFileAttributesW(long_path);
-
-    free(long_path);
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
-}
-
 /*
  * Builds the arguments Ruby sees from the ones ruby_sysinit rebuilt from
  * the command line: Ruby's own argv[0], the launcher's options and the
@@ -982,11 +1013,12 @@ wmain(int argc, wchar_t **argv)
     *slash = L'\0';
 
     read_config();
+    wchar_t *ruby_root = find_ruby_root();
     set_app_user_model_id();
     find_visual_c_runtime();
     scrub_environment();
-    add_ruby_bin(root);
-    load_ruby(root);
+    add_ruby_bin(ruby_root);
+    load_ruby(ruby_root);
 
     setlocale(LC_CTYPE, "");
     int ruby_argc = 0;

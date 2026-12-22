@@ -88,6 +88,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 /* As in Ruby's main.c (line 35 at v4.1.0-preview1): lets the VM declare
  * any globals it needs. */
@@ -345,6 +346,43 @@ find_root(size_t size)
     *slash = '\0';
 }
 
+/* The folder of the app whose Ruby runs: the launcher's, or for a program
+ * that runs on the Ruby of the app it is in, that app's
+ * (find_ruby_root). */
+static char ruby_root[PATH_MAX];
+
+/*
+ * Finds the app whose Ruby runs. A program whose fledge.cfg names the
+ * outer Ruby has it two folders up, but only while it is where fledge
+ * build put it: a copy of its folder made elsewhere would find another
+ * Ruby there, or anything named as one. So its folder must be
+ * FLEDGE_TOOL_FOLDER of a folder that has an app's fledge.cfg, or the
+ * launcher stops before it loads anything.
+ */
+static void
+find_ruby_root(void)
+{
+    static char config[PATH_MAX];
+    static const char tool[] = "/" FLEDGE_TOOL_FOLDER;
+
+    strcpy(ruby_root, root);
+    if (app_config.ruby == NULL) return;
+
+    size_t length = strlen(root);
+    size_t tool_length = sizeof tool - 1;
+    if (length <= tool_length || strcmp(root + length - tool_length, tool) != 0) {
+        fail_with(FLEDGE_EXIT_NO_APP,
+                  "this program runs on the Ruby of the app it came in, and %s is not that app's " FLEDGE_TOOL_FOLDER,
+                  root);
+    }
+    ruby_root[length - tool_length] = '\0';
+    int config_length = snprintf(config, sizeof config, "%s/%s", ruby_root, FLEDGE_CONFIG);
+    if (config_length < 0 || (size_t)config_length >= sizeof config) fail("the path to this app is too long");
+    if (access(config, R_OK) != 0) {
+        fail_with(FLEDGE_EXIT_NO_APP, "this program runs on the Ruby of the app it came in, and %s is missing", config);
+    }
+}
+
 /* Fills ruby_api in, or says why the app's Ruby cannot start
  * (ruby_api.h). */
 static void
@@ -352,7 +390,7 @@ find_ruby(void)
 {
     static char problem[PATH_MAX + 512];
 
-    if (fledge_find_ruby(root, &ruby_api, problem, sizeof problem) != 0) fail("%s", problem);
+    if (fledge_find_ruby(ruby_root, &ruby_api, problem, sizeof problem) != 0) fail("%s", problem);
 }
 
 /*
@@ -510,12 +548,16 @@ static int document_count;
  * On macOS, takes the documents of the launch's Open Documents Apple
  * event, which Finder's double-click on a document sends in place of an
  * argument, so the program gets them in ARGV as ruby main.rb FILE gives
- * it, and as Windows and Linux give it (documents.c).
+ * it, and as Windows and Linux give it (documents.c). A program that
+ * runs on the Ruby of the app it is in is not what Launch Services
+ * starts, though that app's bundle is its bundle too, so it must not
+ * wait for the event.
  */
 static void
 find_launch_documents(void)
 {
 #ifdef __APPLE__
+    if (app_config.ruby != NULL) return;
     document_count = fledge_launch_documents(&documents);
 #endif
 }
@@ -564,6 +606,7 @@ main(int argc, char **argv)
 {
     find_root(sizeof root);
     read_config();
+    find_ruby_root();
 #ifdef __linux__
     find_system_libraries();
     find_system_typelibs();

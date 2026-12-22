@@ -72,11 +72,31 @@ Some differences stay, on purpose, and Parity records each one with its reason a
 
 A program that starts `RbConfig.ruby` on its program file, to restart itself or run a sibling program, would get a bare Ruby without the app's gems. `ruby_main.c` calls `fledge_relaunch` first: when the first argument is a file that one of the app's programs runs, according to the `fledge.cfg` two folders up, it executes that program's launcher instead, with the rest of the arguments. Any other script, or an option before the script, runs as plain `ruby`. On Windows, `windows_relaunch.c` finds the launcher by a mark compiled into it, so that it runs no other program in the folder in the launcher's place.
 
+## A program that runs on the Ruby of the app around it
+
+A launcher can run Fledge from an app's `tools/fledge` folder, on that app's Ruby. The folder is laid out as an app's: the launcher, named `fledge`, a `fledge.cfg`, and an `app` folder with Fledge's code. It has no Ruby, and its `fledge.cfg` has the key `ruby`, whose only value is `../..`.
+
+A launcher must never run a Ruby that isn't its app's, and a path that leads out of the launcher's folder could break that rule as soon as someone copies the folder. From `/usr/local/bin/fledge`, two folders up is `/usr/local`, whose `lib` may hold a libruby. So the launcher takes the folder two up only when its own folder, by its real path, is that folder's `tools/fledge` and that folder has a `fledge.cfg`. Otherwise it ends with status 66 before it loads anything.
+
+The start sequence is the same for such a program, but the launcher takes Ruby's library, and on Windows `ruby\bin`, from the app around it. The other steps need no rule of their own. Those for system libraries, the AppUserModelID, and Bundler each depend on a key that its `fledge.cfg` doesn't have. On macOS, the program's main bundle is its folder, not the app's bundle, so it declares no document types and doesn't wait for documents (step 5). The person's `RUBYOPT`, `RUBYLIB`, and `BUNDLE_GEMFILE` are set aside as for any app, which is why a launcher starts Fledge there.
+
+Options that lost for where Ruby is:
+
+- **A `ruby` key that takes any path.** A changed or copied `fledge.cfg` could then lead the launcher to any Ruby on the computer.
+- **No key, with Ruby always looked for two folders up from a folder named `tools/fledge`.** Someone who unpacks the Fledge app into `~/tools/fledge` has a launcher in a folder of that name with its Ruby beside it.
+- **A second launcher, compiled for this place.** Each runtime would hold another program to build, harden, sign, and audit, to do what one key does.
+- **The app's Ruby program, `bin/ruby`, started on Fledge's script.** `bin/ruby` reads the person's `RUBYOPT`, and a file it lists that Ruby can't load stops Fledge before its first line.
+
+Options that lost for the start sequence:
+
+- **Only the steps Fledge needs, in a sequence of its own.** It would be a second sequence to keep in step with Ruby's `main.c`, on Unix and on Windows.
+- **A Gemfile for Fledge, set up by Bundler as an app's is.** Bundler would look for Fledge's gems in the app's gem folder, and `--from` copies that folder, so every app made from this one would contain Fledge's gems.
+
 ## Exit statuses
 
 | Status | Name | When |
 | - | - | - |
-| 66 | `FLEDGE_EXIT_NO_APP` | `fledge.cfg` or the program's file is missing, or `fledge.cfg` has no section for the program |
+| 66 | `FLEDGE_EXIT_NO_APP` | `fledge.cfg` or the program's file is missing, `fledge.cfg` has no section for the program, or a program that runs on the Ruby of the app around it isn't in that app |
 | 70 | `FLEDGE_EXIT_SOFTWARE` | anything else that stops the start: a damaged `fledge.cfg`, a missing file of Ruby's |
 | 72 | `FLEDGE_EXIT_OSFILE` | a system library, typelib, or Visual C++ DLL the app needs is missing |
 
@@ -92,5 +112,5 @@ The phone runtimes use 66 and 70 with the same meanings.
 ## What the launcher doesn't do
 
 - Unpack anything, or mount a file system: it runs from the folder as it is.
-- Choose a Ruby: it runs the runtime beside it, never one on `PATH`.
+- Choose a Ruby: it runs the runtime beside it, or [the one of the app around it](#a-program-that-runs-on-the-ruby-of-the-app-around-it), never one on `PATH`.
 - Read `fledge.kdl`, or anything of the project but the entry in `fledge.cfg`.

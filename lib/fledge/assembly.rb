@@ -564,7 +564,7 @@ module Fledge
     end
 
     private def packages
-      @packages ||= Packages.for(@app, @platform)
+      @packages ||= Packages.for(@app, @platform, log: @log)
     end
 
     private def folder

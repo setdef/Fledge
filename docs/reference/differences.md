@@ -15,7 +15,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [The gem folders](#the-gem-folders) | `Gem.path` and `Gem.dir` name the runtime's gem folder alone | desktops |
 | [Fledge's RubyGems defaults](#fledges-rubygems-defaults) | `$LOADED_FEATURES` lists `rubygems/defaults/operating_system.rb` | macOS, Linux, phones |
 | [`ruby` and gems' commands on `PATH`](#ruby-and-gems-commands-on-path) | `ENV["PATH"]` starts with the app's Ruby's `bin` folder | desktops, Android |
-| [Symbolic links in a wheel](#symbolic-links-in-a-wheel) | An app installed from a wheel holds copies in place of links, and Ruby's library under one name | desktops |
+| [Symbolic links in a wheel or an npm package](#symbolic-links-in-a-wheel-or-an-npm-package) | An app installed from a wheel or an npm package holds copies in place of links, and Ruby's library under one name | desktops |
 | [A Ruby started on the app's program](#a-ruby-started-on-the-apps-program) | `RbConfig.ruby` run on the app's program starts the app again, through its launcher | desktops |
 | [bootsnap and msgpack](#bootsnap-and-msgpack) | neither gem is installed | macOS, Linux |
 | [Bundler's settings](#bundlers-settings) | `Bundler.reset!` brings back the app's frozen settings, and `bundler/feature_flag.rb` never loads | apps with a `Gemfile` |
@@ -90,9 +90,9 @@ Before your program runs, the launcher puts the folder of the app's `ruby` and i
 
 What to do: run Ruby and your gems' commands by name, as you would under `ruby main.rb`. Android does the same; iOS starts no program (see [On iOS](#on-ios)).
 
-### Symbolic links in a wheel
+### Symbolic links in a wheel or an npm package
 
-A wheel that [`packages`](fledge-kdl.md#packages) asks for holds no symbolic link, since pip writes each entry of a wheel as a file. A link of the project or of a gem is a copy of what it leads to, so `File.symlink?` returns `false` for it, and writing to one copy leaves the other as it was. On Linux, Ruby's library is at `lib/libruby.so.4.1` alone: `RbConfig::CONFIG["LIBRUBY_SO"]` returns `libruby.so.4.1.0`, a file that isn't there, and `lib/libruby.so` is a linker script. The app from the archive keeps its links.
+A wheel or an npm package that [`packages`](fledge-kdl.md#packages) asks for holds no symbolic link, since pip writes each entry of a wheel as a file, and npm drops each link as it unpacks a package. A link of the project or of a gem is a copy of what it leads to, so `File.symlink?` returns `false` for it, and writing to one copy leaves the other as it was. On Linux, Ruby's library is at `lib/libruby.so.4.1` alone: `RbConfig::CONFIG["LIBRUBY_SO"]` returns `libruby.so.4.1.0`, a file that isn't there, and `lib/libruby.so` is a linker script. The app from the archive keeps its links.
 
 What to do: to open Ruby's library, use the file `libruby.so.4.1` in `RbConfig::CONFIG["libdir"]`, the name the library gives itself.
 

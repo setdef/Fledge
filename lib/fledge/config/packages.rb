@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
+require_relative "npm_package"
 
 module Fledge
   class Config
@@ -20,17 +21,21 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    class Packages < Data.define(:rubygems, :pypi)
+    class Packages < Data.define(:rubygems, :npm, :pypi)
       ##
       # :attr_reader: rubygems
       # The name of the gem to write, or +nil+ for no gem.
+
+      ##
+      # :attr_reader: npm
+      # The NpmPackage to write, or +nil+ for none.
 
       ##
       # :attr_reader: pypi
       # The name on PyPI of the wheel to write, or +nil+ for no wheel.
 
       # The nodes the braces of +packages+ take.
-      NODES = %w[rubygems pypi].freeze
+      NODES = %w[rubygems npm pypi].freeze
 
       # RubyGems' rule for a name (Gem::SpecificationPolicy): letters,
       # digits, ".", "-", and "_", at least one letter, and no punctuation
@@ -50,7 +55,7 @@ module Fledge
         return nil if node.nil?
 
         nodes = node.only(children: NODES).block(EXAMPLE)
-        new(rubygems: gem_name(nodes.one("rubygems")), pypi: pypi_name(nodes.one("pypi")))
+        new(rubygems: gem_name(nodes.one("rubygems")), npm: NpmPackage.from(nodes.one("npm")), pypi: pypi_name(nodes.one("pypi")))
       end
 
       private_class_method def self.gem_name(node) # :nodoc:

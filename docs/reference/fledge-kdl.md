@@ -153,6 +153,9 @@ The package managers fledge writes a package for, beside the archive, each by th
 ```kdl
 packages {
     rubygems "cool-app"
+    npm "cool-app" {
+        platforms arm64-darwin x86_64-linux x64-mingw-ucrt
+    }
     pypi "cool-app"
 }
 ```
@@ -161,6 +164,7 @@ packages {
 | Node | Value | File a build writes | Publish with |
 | - | - | - | - |
 | `rubygems` | the gem's name: letters, digits, periods, hyphens, and underscores, with at least one letter and no punctuation first | `NAME-VERSION-PLATFORM.gem` | `gem push` |
+| `npm` | the main package's name on npm, with a scope such as `@example/` or without one: lower-case letters, digits, periods, hyphens, and underscores, with a letter or digit first. Holds `platforms` in braces. | `NAME-OS-CPU-VERSION.tgz` and `NAME-VERSION.tgz` | `npm publish` |
 | `pypi` | the name on PyPI: letters, digits, periods, hyphens, and underscores, with a letter or digit first and last | `NAME-VERSION-py3-none-PLATFORM.whl` | `uv publish` |
 
 Each package has a `.sha256` beside it, as the archive has.
@@ -181,6 +185,39 @@ fledge refuses, before it compiles anything, what RubyGems can't take, and says 
 - a command that isn't one word on every system, such as `Kitchen Timer`: letters, digits, `.`, `_`, `-`, and `+`, with no punctuation first
 - what RubyGems' own checks refuse, such as a link whose host has no period
 
+### The npm packages
+
+`npm install`, `npx`, pnpm, and Yarn install the main package, which installs the package of the platform they run on and holds a command for each program. A person needs Node, and no Ruby.
+
+`platforms` lists every platform you publish, by the names [`fledge build`](platforms.md) uses, such as `platforms arm64-darwin x86_64-linux x64-mingw-ucrt`. List only platforms you do publish: anyone can publish a package of a name you left free.
+
+- **Two files for each build.** The platform's package holds the app, and is named for the main package with the platform after it, such as `cool-app-linux-x64`, so a scope on the main package is on them all:
+
+  | `platforms` | Package name ends in |
+  | - | - |
+  | `arm64-darwin` | `darwin-arm64` |
+  | `x86_64-linux`, `aarch64-linux` | `linux-x64`, `linux-arm64` |
+  | `x86_64-linux-musl`, `aarch64-linux-musl` | `linux-x64-musl`, `linux-arm64-musl` |
+  | `x64-mingw-ucrt`, `aarch64-mingw-ucrt` | `win32-x64`, `win32-arm64` |
+
+- **The main package** is the same bytes whichever platform's build writes it, when the builds share a fledge version, `fledge.kdl`, gemspec, and `README.md`. Publish it once, after every platform's package.
+- **The files' names** are what `npm pack` gives them: `@example/cool-app` at `1.2.3` is `example-cool-app-1.2.3.tgz`.
+- **The version** is `version` as npm writes it, with three numbers: `1.2` is `1.2.0`, and `2.0.0.pre.beta.1` is `2.0.0-beta.1`. A version with a fourth number, or with build metadata after `+`, has no form there.
+- **The command** is chosen as [the gem's](#the-gem) is, with the package's name, less its scope, in place of the gem's.
+- **The page on npm** is the project's `README.md`.
+- **What starts the app** is a Node script. On macOS and Linux, a Node with `process.execve` (22.15 and later 22, and 23.11 and later) becomes the app. On Windows, and on an earlier Node, Node waits for the app and returns its status.
+- **Symbolic links** are treated as [in a wheel](#the-wheel).
+- **A `.gitignore`** in the app is renamed to `.npmignore` by npm as it installs the package, and the build warns of one.
+
+fledge refuses, before it compiles anything, what npm can't take, and says what to write:
+
+- an app with a windowed program, which [`installers`](#installers) are for
+- a version with no form on npm
+- a `platforms` that lacks the platform of the build
+- a package's name longer than 214 characters
+- a command that isn't one word on every system
+- a `README.md` that isn't UTF-8
+
 ### The wheel
 
 `pip install`, `pipx install`, and `uv tool install` put the app folder in the environment they install into, with a command for each program. A person needs no Ruby, only the Python the installer runs on.
@@ -200,7 +237,7 @@ fledge refuses, before it compiles anything, what RubyGems can't take, and says 
 - **The command** is chosen as [the gem's](#the-gem) is, with the name on PyPI in place of the gem's.
 - **The page on PyPI** is the project's `README.md`, with `description`, `publisher` (the author), `license`, `homepage`, and `links`. PyPI refuses a license that isn't on SPDX's list.
 - **On macOS and Linux** the command is a shell script that becomes the app. **On Windows** it is a program pip writes, and Python waits for the app and returns its status.
-- **Symbolic links.** A wheel can't hold one, so a link in the project or in a gem becomes a copy of the file or folder it leads to, and each of Ruby's shared libraries is there under one name (see [Symbolic links in a wheel](differences.md#symbolic-links-in-a-wheel)). The build refuses a link that leads out of the app, to a folder it is in, or to nothing, and names it.
+- **Symbolic links.** A wheel can't hold one, so a link in the project or in a gem becomes a copy of the file or folder it leads to, and each of Ruby's shared libraries is there under one name (see [Symbolic links in a wheel or an npm package](differences.md#symbolic-links-in-a-wheel-or-an-npm-package)). The build refuses a link that leads out of the app, to a folder it is in, or to nothing, and names it.
 - **Empty folders** of the app folder are not in a wheel.
 
 fledge refuses, before it compiles anything, what PyPI can't take, and says what to write:

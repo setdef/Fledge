@@ -3,6 +3,7 @@
 require_relative "config"
 require_relative "error"
 require_relative "packages/command"
+require_relative "packages/npm"
 require_relative "packages/ruby_gem"
 require_relative "packages/wheel"
 
@@ -32,12 +33,14 @@ module Fledge
   # SPDX-SnippetEnd
   #++
   class Packages
-    # The packages +app+'s build for +platform+ writes.
-    def self.for(app, platform)
+    # The packages +app+'s build for +platform+ writes, with their
+    # warnings written to +log+.
+    def self.for(app, platform, log: nil)
       asked = app.config.packages
       rubygems = asked&.rubygems
+      npm = asked&.npm
       pypi = asked&.pypi
-      new(app, [rubygems && RubyGem.new(app, platform, rubygems), pypi && Wheel.new(app, platform, pypi)].compact)
+      new(app, [rubygems && RubyGem.new(app, platform, rubygems), npm && Npm.new(app, platform, npm, log:), pypi && Wheel.new(app, platform, pypi)].compact)
     end
 
     # The +packages+ of +app+'s build.

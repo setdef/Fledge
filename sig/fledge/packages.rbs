@@ -11,7 +11,7 @@ module Fledge
     @app: App
     @packages: Array[_Package]
 
-    def self.for: (App app, Platform platform) -> Packages
+    def self.for: (App app, Platform platform, ?log: CLI::_Output?) -> Packages
 
     def initialize: (App app, Array[_Package] packages) -> void
 

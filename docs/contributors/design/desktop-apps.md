@@ -15,8 +15,8 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `DesktopEntry`, `SharedMimeInfo` | a windowed Linux app's desktop entry and icons, and the definitions of the file types it defines |
 | `WindowsResources` | a Windows program's version resources and icon, written with rcedit |
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |
-| `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
-| `Packages::RubyStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
+| `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Npm`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
+| `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Deb`, `Msix` | one installer each, written with that system's tool |
 | `Archive` | packs a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives, with the system's `tar` |
@@ -83,6 +83,8 @@ The wheel is written by rubyzip, since Ruby's standard library writes no ZIP, wi
 
 - **On macOS and Linux, the app is in the wheel's data, which pip puts in the environment's `lib` folder, and each command is a shell script in its scripts.** The script becomes the app with `exec`, and follows the links that pipx and uv make to it, with no tool but `readlink`. An entry point, a command pip makes from a Python function, lost: it starts Python first, which sets `LC_CTYPE` in a C locale (PEP 538) and ignores `SIGPIPE`, and the app would get both. The app outside `site-packages` also keeps pip from compiling a project's `.py` files.
 - **On Windows, the app is in a Python package, and each command is an entry point,** since pip writes the `.exe` a person runs for an entry point alone, and the package's folder is the one place its function can find from any install.
+
+npm's packages are tarballs that Fledge writes with RubyGems' tar header and Ruby's gzip, so that the main package is the same bytes from every platform's build: the gzip header's time is fixed and its system byte is unknown. The options that lost: `npm pack`, which leaves out what a gem's `.gitignore` lists, and would make a build need Node; RubyGems' tar writer, which stamps each entry with the time of the build; and a command that merges the platforms' builds into one main package, one more step to learn and run.
 
 ## Building from a built app
 

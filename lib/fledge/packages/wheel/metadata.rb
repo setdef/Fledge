@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../package"
+
 module Fledge
   class Packages
     class Wheel < Package

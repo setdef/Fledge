@@ -1,0 +1,9 @@
+module Fledge
+  class Packages
+    module NpmVersion
+      FORM: Regexp
+
+      def self.of: (String version) -> String?
+    end
+  end
+end

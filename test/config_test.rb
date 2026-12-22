@@ -50,9 +50,14 @@ class ConfigTest < Minitest::Test
       packages {
           rubygems "alibi"
           pypi "Alibi.Checker"
+          npm "@example/alibi" {
+              platforms x86_64-linux arm64-darwin
+              platforms x86_64-linux
+          }
       }
     KDL
     assert_equal ["MIT OR Apache-2.0", "alibi", "Alibi.Checker"], [config.license, config.packages&.rubygems, config.packages&.pypi]
+    assert_equal Fledge::Config::NpmPackage.new(name: "@example/alibi", platforms: %w[x86_64-linux arm64-darwin]), config.packages&.npm
     assert_equal Fledge::Config::Links.new(source: "https://github.com/example/alibi", changelog: nil, issues: "https://example.com/issues"), config.links
     assert_nil load("links {}\npackages {}\n").packages&.rubygems
   end
@@ -62,7 +67,11 @@ class ConfigTest < Minitest::Test
       %(license "Apache 2.0"\n) => /fledge\.kdl: license must be an SPDX license expression/,
       %(links { home "https://example.com" }\n) => /fledge\.kdl: links: home is not a node links takes/,
       %(links { source "example.com" }\n) => /fledge\.kdl: links: source must be an http or https URL/,
-      %(packages { npm "alibi" }\n) => /fledge\.kdl: packages: npm is not a node packages takes; it takes rubygems and pypi/,
+      %(packages { cargo "alibi" }\n) => /fledge\.kdl: packages: cargo is not a node packages takes; it takes rubygems, npm, and pypi/,
+      %(packages { npm "alibi" }\n) => /fledge\.kdl: packages: npm lists no platforms; list every platform you publish/,
+      %(packages { npm "Alibi" { platforms x86_64-linux } }\n) => /fledge\.kdl: packages: npm is a package's name on npm/,
+      %(packages { npm "node_modules" { platforms x86_64-linux } }\n) => /fledge\.kdl: packages: npm is a package's name on npm/,
+      %(packages { npm "alibi" { platforms linux-x64 } }\n) => /fledge\.kdl: packages: npm: platforms has "linux-x64", which is not a platform: arm64-darwin,/,
       %(packages { pypi "alibi-" }\n) => /fledge\.kdl: packages: pypi is a name on PyPI/,
       %(packages { pypi "a li" }\n) => /fledge\.kdl: packages: pypi is a name on PyPI/,
       %(packages { rubygems "-alibi" }\n) => /fledge\.kdl: packages: rubygems is a gem's name/,

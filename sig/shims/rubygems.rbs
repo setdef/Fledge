@@ -97,6 +97,8 @@ module Gem
     def extract_files: (String destination_dir) -> void
 
     class TarHeader
+      def initialize: (name: String, prefix: String, mode: Integer, size: Integer, mtime: Integer) -> void
+
       def mode: () -> Integer
 
       def linkname: () -> String

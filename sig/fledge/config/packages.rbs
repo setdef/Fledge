@@ -7,9 +7,10 @@ module Fledge
       EXAMPLE: String
 
       attr_reader rubygems: String?
+      attr_reader npm: NpmPackage?
       attr_reader pypi: String?
 
-      def self.new: (rubygems: String?, pypi: String?) -> instance
+      def self.new: (rubygems: String?, npm: NpmPackage?, pypi: String?) -> instance
 
       def self.from: (Config::Node? node) -> Packages?
 

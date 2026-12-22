@@ -6,6 +6,7 @@ require_relative "../support/disk_images"
 require_relative "../support/gems"
 require_relative "../support/lexicon"
 require_relative "../support/loopback_server"
+require_relative "../support/npm_registry"
 require_relative "../support/shared_builds"
 require_relative "../support/stand_in_notary"
 require_relative "../support/test_authority"
@@ -222,6 +223,35 @@ class BuiltAppTest < Minitest::Test
         assert_said words, Open3.capture3(environment, File.join(installed, folder, command), *words, chdir: dir)
       end
     end
+  end
+
+  # npm installs a Fledge app's main package from a registry, which brings
+  # the package of this platform, and the command runs the app with the
+  # words it was given, and exits with its status, whether Node becomes the
+  # app or waits for it.
+  def test_the_npm_packages_of_an_app_install_from_a_registry_and_run_the_app
+    words = ["it's", "a b", "say \"hi\"", "*", "g*", "?.rb", "[a]", "it's *", "'*'", "x*\\", "\\'*", "%PATH%", "%g*%", "a&b|c<d>e", "^", "back\\", "ünï 日本", ""]
+    tarballs = shared_build("the npm packages of the app") do |work|
+      packaged_app(File.join(work, "alibi"), "npm \"@example/alibi\" {\n        platforms #{@platform}\n    }")
+    end.grep(/\.tgz\z/)
+    registry = NpmRegistry.new(tarballs)
+    Dir.mktmpdir do |dir|
+      environment = { "npm_config_userconfig" => File::NULL, "npm_config_cache" => File.join(dir, "cache"), "npm_config_registry" => registry.url, **OFFLINE, "no_proxy" => "127.0.0.1" }
+      run!(environment, "npm", "install", "--prefix", dir, "--no-audit", "--no-fund", "@example/alibi")
+      script = File.join(dir, "node_modules", "@example", "alibi", "bin", "alibi.js")
+
+      # On Windows, npm's command is a batch file, in which cmd.exe reads %,
+      # &, and ^.
+      command = @platform.windows? ? ["node", script] : [File.join(dir, "node_modules", ".bin", "alibi")]
+      assert_said words, Open3.capture3(environment, *command, *words, chdir: dir)
+      # A Node with no process.execve waits for the app.
+      older = File.join(dir, "older.js")
+      File.write(older, "delete process.execve;\n")
+      assert_said words, Open3.capture3(environment, "node", "--require", older, script, *words, chdir: dir)
+      assert_said ["it's", "a b"], Open3.capture3(environment, "npm", "exec", "--prefix", dir, "--offline", "--", "alibi", "it's", "a b") unless @platform.windows?
+    end
+  ensure
+    registry&.stop
   end
 
   # Runs +command+, and fails the test with its output when it fails.

@@ -1,0 +1,15 @@
+module Fledge
+  class Packages
+    class NodeStarter
+      SCRIPT: String
+
+      @command: String
+      @file: String
+      @packages: Hash[String, String]
+
+      def initialize: (String command, String file, Hash[String, String] packages) -> void
+
+      def source: () -> String
+    end
+  end
+end

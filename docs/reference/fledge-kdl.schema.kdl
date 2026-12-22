@@ -217,6 +217,29 @@ document {
                     pattern #"^[A-Za-z0-9][A-Za-z0-9._-]*$"# #"[A-Za-z]"#
                 }
             }
+            node npm description="The main package's name on npm, and the platforms it is published for" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^(?!(node_modules|favicon\.ico)$)(@[a-z0-9-][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$"#
+                }
+                children {
+                    node platforms description="Every platform you publish" {
+                        min 1
+                        tag { pattern "(?!)"; }
+                        value {
+                            min 1
+                            type string
+                            tag { pattern "(?!)"; }
+                            pattern #"^(arm64-darwin|x86_64-linux|aarch64-linux|x86_64-linux-musl|aarch64-linux-musl|x64-mingw-ucrt|aarch64-mingw-ucrt)$"#
+                        }
+                    }
+                }
+            }
             node pypi description="The package's name on PyPI" {
                 max 1
                 tag { pattern "(?!)"; }

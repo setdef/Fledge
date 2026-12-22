@@ -1,0 +1,34 @@
+module Fledge
+  class Packages
+    class Npm < Package
+      NAME_LIMIT: Integer
+
+      @platforms: Array[String]
+      @log: CLI::_Output?
+
+      def initialize: (App app, Platform platform, Config::NpmPackage asked, ?log: CLI::_Output?) -> void
+
+      def check: () -> void
+
+      def file_patterns: () -> Array[String]
+
+      def write: (String folder, work: String, ?glibc: String?) -> Array[String]
+
+      private def commands: () -> Array[Command]
+
+      private def check_platforms: () -> void
+
+      private def main_files: () -> Array[PackedFile]
+
+      private def warn_of_gitignores: (Array[PackedFile] files) -> void
+
+      private def manifest: () -> Manifest
+
+      private def node_platform: () -> NodePlatform
+
+      private def version: () -> String?
+
+      private def file_name: (String name) -> String
+    end
+  end
+end

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../package"
+
 require_relative "../packed_file"
 require_relative "../python_starter"
 require_relative "../shell_starter"

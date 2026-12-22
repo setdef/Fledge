@@ -1,0 +1,21 @@
+module Fledge
+  class Packages
+    class Npm < Package
+      class Manifest
+        @name: String
+        @version: String
+        @identity: Identity
+
+        def initialize: (name: String, version: String, identity: Identity) -> void
+
+        def platform_name: (NodePlatform platform) -> String
+
+        def platform_package: (NodePlatform platform) -> PackedFile
+
+        def main_package: (Array[String] commands, Array[NodePlatform] platforms) -> PackedFile
+
+        private def json: (String name, **Object fields) -> PackedFile
+      end
+    end
+  end
+end

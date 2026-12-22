@@ -1,0 +1,17 @@
+module Fledge
+  class Packages
+    class Npm < Package
+      class NodePlatform < Data
+        attr_reader os: String
+        attr_reader cpu: String
+        attr_reader libc: String?
+
+        def self.new: (os: String, cpu: String, libc: String?) -> instance
+
+        def self.of: (Platform platform) -> NodePlatform
+
+        def to_s: () -> String
+      end
+    end
+  end
+end

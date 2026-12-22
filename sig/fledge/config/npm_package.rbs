@@ -1,0 +1,18 @@
+module Fledge
+  class Config
+    class NpmPackage < Data
+      NAME: Regexp
+      PLATFORM: Regexp
+      EXAMPLE: String
+
+      attr_reader name: String
+      attr_reader platforms: Array[String]
+
+      def self.new: (name: String, platforms: Array[String]) -> instance
+
+      def self.from: (Config::Node? node) -> NpmPackage?
+
+      private def self.name_of: (Config::Node node) -> String
+    end
+  end
+end

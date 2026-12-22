@@ -30,9 +30,11 @@ require_relative "test_tiers"
 # started (tasks/process_tree.rb) before the exception goes on, so a
 # stopped run leaves nothing running. SIGKILL gives it no such chance.
 class ParallelRuns
-  # One process: its name, for the log, and its command, an array that
-  # no shell reads.
-  Job = Data.define(:name, :command)
+  # One process: its name, for the log, its command, an array that no
+  # shell reads, and whether its output is printed only when it fails.
+  Job = Data.define(:name, :command, :quiet) do
+    def initialize(name:, command:, quiet: false) = super
+  end
 
   # What a process did: its job, whether it passed, its seconds, and its
   # output.
@@ -142,13 +144,21 @@ class ParallelRuns
   # it passed. With +grouped+, each output follows a line that opens a
   # group of a CI log (GitHub Actions' ::group::), which its log folds;
   # without, a line that says what ran and how it ended, for a terminal.
-  def initialize(processes: Etc.nprocessors, out: $stdout, runner: method(:capture), grouped: true)
+  #
+  # +clock+ answers the time in seconds, and +pause+ waits a moment, for
+  # #run_within's limit.
+  def initialize(processes: Etc.nprocessors, out: $stdout, runner: method(:capture), grouped: true,
+    clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, pause: -> { sleep 0.05 }
+  )
+    @clock = clock
+    @pause = pause
     @processes = processes
     @out = out
     @runner = runner
     @grouped = grouped
     @lock = Mutex.new
     @started = []
+    @over = false
   end
 
   # Runs +jobs+, at most this many at once, printing each one's output
@@ -182,6 +192,36 @@ class ParallelRuns
     lanes.flatten(1).map { |job| results.fetch(job) }
   end
 
+  # Runs +jobs+, in the order given, as many at once as there are
+  # processes, for +seconds+ at most: then it ends every process still
+  # running and what each started, and starts no other. A job that fails
+  # leaves the rest to run. Prints each job's output when it ends; returns
+  # the results of the jobs that ended in time, and the jobs that didn't,
+  # each in the order given.
+  def run_within(seconds, jobs)
+    deadline = @clock.call + seconds
+    queue = jobs.each_with_object(Queue.new) { |job, waiting| waiting << job }.tap(&:close)
+    results = {}
+    threads = Array.new([@processes, jobs.size].min) { Thread.new { drain(queue, results) } }
+    await(threads, deadline)
+    [jobs.filter_map { |job| results[job] }, jobs.reject { |job| results.key?(job) }]
+  end
+
+  private def drain(queue, results)
+    while !@over && (job = queue.pop)
+      finish(job, results)
+    end
+  end
+
+  # Waits for +threads+ until the clock reads +deadline+; whatever ends the
+  # wait ends the processes still running.
+  private def await(threads, deadline)
+    @pause.call while threads.any?(&:alive?) && @clock.call < deadline
+  ensure
+    @lock.synchronize { @over = true }
+    stop(threads)
+  end
+
   # Whether every one of +results+ passed, saying which did not.
   def passed?(results)
     failed = results.reject(&:passed)
@@ -192,6 +232,8 @@ class ParallelRuns
   private def finish(job, results)
     result = time(job)
     @lock.synchronize do
+      next if @over
+
       report(result)
       results[job] = result
     end
@@ -206,7 +248,7 @@ class ParallelRuns
   end
 
   private def stop(threads)
-    ProcessTree.stop(@lock.synchronize { @started.dup })
+    ProcessTree.stop(@lock.synchronize { @started.dup }, grace: 1)
     threads.each(&:kill)
   end
 
@@ -217,6 +259,8 @@ class ParallelRuns
   end
 
   private def report(result)
+    return if result.job.quiet && result.passed
+
     seconds = "#{result.passed ? 'passed' : 'FAILED'} in #{result.seconds.round}s"
     @out.puts(@grouped ? "::group::#{result.job.name}: #{seconds}" : "== #{result.job.name}: #{seconds}")
     @out.puts result.output
@@ -235,8 +279,15 @@ class ParallelRuns
   end
 
   private def start(command, log)
-    pid = ProcessTree.spawn(*command, %i[out err] => [log, "w"], :in => File::NULL)
-    @lock.synchronize { @started << pid }
+    # Started under the lock, so that #run_within, ending, either sees the
+    # process or has it never start.
+    pid = @lock.synchronize do
+      next if @over
+
+      ProcessTree.spawn(*command, %i[out err] => [log, "w"], :in => File::NULL).tap { |started| @started << started }
+    end
+    return false unless pid
+
     begin
       Process.wait2(pid).last.success?
     rescue Errno::ECHILD

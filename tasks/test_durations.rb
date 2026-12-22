@@ -22,9 +22,8 @@ require_relative "test_tiers"
 # (bundle exec rake test TESTOPTS=--verbose, on that computer, once for
 # each log) and writes the median of each file's seconds in them as
 # PLATFORM's, leaving every other platform's, and PLATFORM's files the
-# logs lack, as they were. The fast check before a push splits the unit
-# tests of a computer whose Ruby can't fork by these seconds
-# (tasks/check_steps.rb).
+# logs lack, as they were. The check before a push leaves to CI a unit
+# test file that any platform records as slow (tasks/chosen_tests.rb).
 class TestDurations
   # A test's line in a job's log: the platform the step's name gives, the
   # test's class, and its seconds.

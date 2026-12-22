@@ -27,60 +27,44 @@ class CheckStepsTest < Minitest::Test
     def rubocop_inspects = %w[lib/a.rb lib/b.rb]
   end
 
-  # A ParallelRuns that records the lanes it is given, each call after the
-  # one before has returned, and answers each job as its result.
+  # A ParallelRuns that records what it is given to run, and within how
+  # many seconds.
   class Recorder
     attr_reader :calls
 
     def initialize = @calls = []
 
-    def run_lanes(lanes)
-      @calls << lanes.map { |lane| lane.map(&:name) }
-      lanes.flatten(1)
+    def run_within(seconds, jobs)
+      @calls << [seconds, jobs.map(&:name)]
+      [jobs, []]
     end
   end
 
   ROOT = File.expand_path("..", __dir__)
 
-  def steps(changed: [], typed: false, documented: false, restyled: false, shellcheck: "/bin/shellcheck", rubocop_inspects: nil, unit: nil)
+  def steps(changed: [], typed: false, documented: false, restyled: false, shellcheck: "/bin/shellcheck", rubocop_inspects: nil, tests: [])
     change = Change.new(changed, typed, documented, restyled)
-    CheckSteps.new(check: change, root: ROOT, lint_files: Files.new(shellcheck), rubocop_inspects:, unit:)
+    CheckSteps.new(check: change, root: ROOT, tests:, lint_files: Files.new(shellcheck), rubocop_inspects:)
   end
 
   def commands(jobs) = jobs.to_h { |job| [job.name, job.command] }
 
-  def test_the_unit_tests_are_a_lane_of_one_step_that_rake_runs
-    assert_equal({ "rake test" => %w[bundle exec rake test] }, commands(steps.tests))
+  def test_each_unit_test_file_is_a_step_that_runs_it_as_rake_test_does_and_prints_only_a_failure
+    step = steps(tests: %w[test/a_test.rb]).tests.first
+
+    assert_equal ["test/a_test.rb", ParallelRuns.test_command(%w[test/a_test.rb]), true], [step.name, step.command, step.quiet]
   end
 
-  # Where the check keeps the unit tests' passes (UnitCheck), their lane
-  # runs the files whose pass no longer holds, and is empty when every
-  # pass holds.
-  def test_the_unit_tests_whose_passes_the_check_keeps_are_the_steps_of_their_lane
-    step = ParallelRuns::Job.new(name: "the unit tests of 1 file(s)", command: %w[ruby file_forks.rb test/a_test.rb])
-
-    assert_equal [step], steps(unit: Struct.new(:jobs).new([step])).tests
-    assert_empty steps(unit: Struct.new(:jobs).new([])).tests
-  end
-
-  # The unit tests and the lints are two lanes that run at once.
-  def test_the_two_lanes_run_at_once
+  # The lints start first, within one limit with the tests.
+  def test_the_lints_and_the_tests_share_the_limit_and_the_lints_start_first
     runs = Recorder.new
-    plan = steps
+    plan = steps(tests: %w[test/a_test.rb test/b_test.rb])
 
-    results = plan.run(runs)
+    results, unfinished = plan.run(runs, 40)
 
-    assert_equal [[["rake test"], plan.lints.map(&:name)]], runs.calls
-    assert_equal plan.tests + plan.lints, results
-  end
-
-  def test_a_lane_with_no_step_is_left_out
-    runs = Recorder.new
-    plan = steps(unit: Struct.new(:jobs).new([]))
-
-    plan.run(runs)
-
-    assert_equal [[plan.lints.map(&:name)]], runs.calls
+    assert_equal [[40, [*plan.lints.map(&:name), "test/a_test.rb", "test/b_test.rb"]]], runs.calls
+    assert_equal plan.lints + plan.tests, results
+    assert_empty unfinished
   end
 
   def test_a_change_to_nothing_runs_only_the_checks_that_read_the_whole_repository

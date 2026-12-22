@@ -142,6 +142,59 @@ class ParallelRunsTest < Minitest::Test
     assert_instance_of Interrupt, caller_thread.value
   end
 
+  # Runs with a clock that the limit's own waiting moves on by a second at
+  # a time, so that no test waits for a real limit, and a command that never
+  # ends is one that sleeps.
+  def limited(out: StringIO.new, ran: Queue.new)
+    now = 0
+    runner = lambda do |command|
+      ran << command.first
+      sleep if command.first == "hang"
+      ["ran #{command.first}\n", command.first != "bad"]
+    end
+    pause = lambda do
+      sleep 0.01
+      now += 1
+    end
+    ParallelRuns.new(processes: 2, out:, runner:, grouped: false, clock: -> { now }, pause:)
+  end
+
+  def test_jobs_that_end_within_the_limit_all_have_results_and_none_is_left
+    results, unfinished = limited.run_within(40, [job("lint", "good"), job("a", "bad"), job("b", "good")])
+
+    assert_equal %w[lint a b], results.map { |result| result.job.name }
+    assert_equal [true, false, true], results.map(&:passed)
+    assert_empty unfinished
+  end
+
+  def test_at_the_limit_what_still_runs_is_ended_and_no_other_job_starts
+    ran = Queue.new
+    results, unfinished = Timeout.timeout(10) do
+      limited(ran:).run_within(40, [job("quick", "good"), job("steep", "hang"), job("slow", "hang"), job("last", "never")])
+    end
+
+    assert_equal %w[quick], results.map { |result| result.job.name }
+    assert_equal %w[steep slow last], unfinished.map(&:name)
+    assert_equal %w[good hang hang], Array.new(ran.size) { ran.pop }.sort
+  end
+
+  def test_a_job_that_failed_before_the_limit_stays_failed
+    results, unfinished = limited.run_within(40, [job("a", "bad"), job("steep", "hang")])
+
+    assert_equal [false], results.map(&:passed)
+    assert_equal %w[steep], unfinished.map(&:name)
+  end
+
+  def test_a_quiet_job_prints_its_output_only_when_it_fails
+    out = StringIO.new
+    jobs = [ParallelRuns::Job.new(name: "a", command: %w[good], quiet: true), ParallelRuns::Job.new(name: "b", command: %w[bad], quiet: true)]
+
+    limited(out:).run_within(40, jobs)
+
+    refute_includes out.string, "ran good"
+    assert_includes out.string, "ran bad"
+  end
+
   def test_a_command_that_cannot_start_fails_its_job_with_the_reason
     out = StringIO.new
     runs = ParallelRuns.new(processes: 1, out:, grouped: false)

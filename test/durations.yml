@@ -1,741 +1,1194 @@
 # Each test file's median seconds on each platform, from trunk's runs of
-# ci.yml (tasks/test_durations.rb writes it, tasks/parallel_runs.rb reads it).
+# ci.yml and runs of the unit tests on a computer of the platform
+# (tasks/test_durations.rb writes it, tasks/parallel_runs.rb reads it).
 ---
 aarch64-linux:
-  test/adr_citations_test.rb: 0.0
+  test/adr_citations_test.rb: 0.1
   test/adr_digest_test.rb: 0.0
-  test/app_image_test.rb: 0.1
-  test/app_test.rb: 0.0
-  test/archive_test.rb: 0.0
-  test/assembly_test.rb: 0.4
-  test/binary_test.rb: 0.0
-  test/build_command_test.rb: 0.2
-  test/build_from_test.rb: 0.5
-  test/bundle_test.rb: 0.6
+  test/app_gems_test.rb: 1.6
+  test/app_image_test.rb: 0.2
+  test/app_name_script_test.rb: 0.0
+  test/app_ruby_script_test.rb: 0.1
+  test/app_test.rb: 0.1
+  test/appimage_runtime_test.rb: 0.0
+  test/archive_test.rb: 0.2
+  test/assembly_build_tools_test.rb: 0.0
+  test/assembly_test.rb: 1.2
+  test/binary_objdump_test.rb: 0.0
+  test/binary_test.rb: 0.1
+  test/build_command_test.rb: 1.4
+  test/build_from_test.rb: 1.6
+  test/bundle_test.rb: 1.8
+  test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
-  test/shipped_libraries_test.rb: 0.0
+  test/check_steps_test.rb: 0.0
+  test/ci_plan_test.rb: 8.7
   test/ci_runs_test.rb: 0.0
   test/cli_test.rb: 0.0
   test/command_line_exit_codes_test.rb: 0.0
   test/config_document_test.rb: 0.0
-  test/config_test.rb: 0.0
+  test/config_test.rb: 0.3
   test/contributor_tools_test.rb: 0.0
-  test/deb_test.rb: 0.2
+  test/deb_test.rb: 0.3
+  test/decompressor_test.rb: 0.7
+  test/deliver_notices_test.rb: 2.4
   test/desktop_entry_test.rb: 0.0
-  test/download_cache_test.rb: 0.3
-  test/download_test.rb: 2.0
+  test/download_cache_test.rb: 0.6
+  test/download_test.rb: 4.2
   test/entry_test.rb: 0.0
   test/evaluation_test.rb: 0.0
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
-  test/gem_app_build_test.rb: 0.5
-  test/gem_fetcher_test.rb: 0.0
+  test/fixture_gems_test.rb: 0.1
+  test/fixture_lockfiles_test.rb: 0.0
+  test/fledge_app_test.rb: 0.1
+  test/fledge_kdl_schema_test.rb: 13.6
+  test/gem_app_build_test.rb: 3.7
+  test/gem_fetcher_test.rb: 0.1
   test/gem_files_test.rb: 0.0
+  test/gem_folder_test.rb: 0.0
+  test/gem_mirror_test.rb: 1.1
   test/gem_package_test.rb: 0.0
   test/gem_wrapper_test.rb: 0.0
   test/git_gem_test.rb: 0.0
-  test/github_api_test.rb: 0.0
-  test/gradle_dependencies_test.rb: 0.0
+  test/github_api_test.rb: 0.8
+  test/gradle_build_test.rb: 0.0
+  test/gradle_dependencies_test.rb: 0.1
+  test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/installers_test.rb: 0.0
-  test/integration/alpine_packages_script_test.rb: 0.1
+  test/install_name_tool_test.rb: 0.0
+  test/installers_test.rb: 1.1
+  test/integration/alpine_packages_script_test.rb: 0.9
+  test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 0.0
-  test/integration/build_from_tools_test.rb: 0.0
-  test/integration/build_output_test.rb: 0.4
-  test/integration/built_app_test.rb: 334.0
-  test/integration/shipped_libraries_test.rb: 0.0
+  test/integration/build_from_tools_test.rb: 0.1
+  test/integration/build_output_test.rb: 0.7
+  test/integration/built_app_test.rb: 453.6
   test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.0
-  test/integration/deb_dependencies_test.rb: 1.3
+  test/integration/cpp_extension_test.rb: 13.2
+  test/integration/deb_dependencies_test.rb: 2.8
   test/integration/dmg_test.rb: 0.0
-  test/integration/download_processes_test.rb: 1.2
-  test/integration/example_extensions_test.rb: 4.5
-  test/integration/exe_test.rb: 1.0
-  test/integration/fast_check_test.rb: 0.2
+  test/integration/download_processes_test.rb: 2.5
+  test/integration/example_extensions_test.rb: 5.7
+  test/integration/exe_test.rb: 2.4
+  test/integration/extract_tar_zst_test.rb: 0.1
+  test/integration/fast_check_test.rb: 0.8
+  test/integration/file_forks_test.rb: 6.1
+  test/integration/fledge_app_test.rb: 48.9
   test/integration/gem_app_windows_build_test.rb: 0.0
-  test/integration/gemspec_loads_test.rb: 4.5
-  test/integration/git_checkout_test.rb: 0.4
-  test/integration/git_gem_build_test.rb: 0.3
-  test/integration/launcher_bundler_test.rb: 1.1
+  test/integration/gemspec_loads_test.rb: 2.0
+  test/integration/git_checkout_test.rb: 1.4
+  test/integration/git_gem_build_test.rb: 1.3
+  test/integration/hand_back_script_test.rb: 0.0
+  test/integration/ignored_build_test.rb: 0.8
+  test/integration/ignored_files_test.rb: 0.3
+  test/integration/launcher_bundler_test.rb: 4.0
   test/integration/launcher_documents_test.rb: 0.0
-  test/integration/launcher_environment_test.rb: 1.1
-  test/integration/launcher_setup_failure_test.rb: 1.2
+  test/integration/launcher_environment_test.rb: 1.8
+  test/integration/launcher_loaded_ruby_test.rb: 5.2
+  test/integration/launcher_ruby_api_test.rb: 3.4
+  test/integration/launcher_setup_failure_test.rb: 2.4
   test/integration/licensing_page_test.rb: 0.0
+  test/integration/licensing_record_script_test.rb: 3.3
   test/integration/linkage_mach_o_test.rb: 0.0
+  test/integration/linux_runtime_script_test.rb: 7.8
+  test/integration/loaded_runtime_test.rb: 3.6
   test/integration/mac_signing_test.rb: 0.0
   test/integration/makensis_test.rb: 0.0
+  test/integration/misses_watch_script_test.rb: 0.3
   test/integration/mobile_built_files_test.rb: 0.0
   test/integration/mobile_closures_test.rb: 0.0
-  test/integration/mobile_commands_test.rb: 0.2
+  test/integration/mobile_commands_test.rb: 0.5
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_symbols_test.rb: 0.2
+  test/integration/mobile_extension_symbols_test.rb: 0.0
   test/integration/mobile_extensions_build_test.rb: 0.0
   test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
-  test/integration/mobile_library_links_test.rb: 0.5
+  test/integration/mobile_library_links_test.rb: 1.5
   test/integration/mobile_linked_symbols_test.rb: 0.0
-  test/integration/mobile_output_test.rb: 2.7
-  test/integration/mobile_parity_https_test.rb: 0.6
+  test/integration/mobile_output_test.rb: 5.1
+  test/integration/mobile_parity_https_test.rb: 0.5
   test/integration/mobile_parity_projects_test.rb: 0.0
-  test/integration/mobile_ruby_program_test.rb: 7.7
-  test/integration/native_build_test.rb: 84.3
+  test/integration/mobile_ruby_program_test.rb: 4.8
+  test/integration/native_build_test.rb: 269.1
   test/integration/notary_test.rb: 0.0
-  test/integration/openssl_gem_test.rb: 7.8
-  test/integration/parity_probe_test.rb: 5.5
+  test/integration/openssl_gem_test.rb: 18.3
+  test/integration/outfit_watch_script_test.rb: 0.4
+  test/integration/parity_probe_test.rb: 22.3
   test/integration/phone_test_command_test.rb: 0.0
+  test/integration/pin_hold_history_test.rb: 0.3
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_spec_pick_test.rb: 1.4
+  test/integration/pin_watch_push_test.rb: 2.2
+  test/integration/pin_watch_script_test.rb: 23.9
+  test/integration/process_tree_test.rb: 3.4
+  test/integration/ruby_spec_pick_test.rb: 3.0
   test/integration/rubygems_defaults_test.rb: 0.0
-  test/integration/rust_lengths_test.rb: 0.5
+  test/integration/run_alpine_checks_script_test.rb: 1.6
+  test/integration/rust_lengths_test.rb: 6.1
+  test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.0
+  test/integration/test_passes_test.rb: 1.3
   test/integration/tier_test.rb: 0.0
-  test/integration/typelib_test.rb: 44.3
+  test/integration/typelib_test.rb: 15.4
+  test/integration/unit_check_test.rb: 9.4
   test/integration/windows_signed_build_test.rb: 0.0
+  test/ios_framework_tools_test.rb: 0.0
+  test/ios_frameworks_test.rb: 0.0
+  test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
   test/ios_ruby_extensions_test.rb: 0.0
-  test/kdl_examples_test.rb: 0.0
-  test/license_audit_test.rb: 0.9
+  test/kdl_examples_test.rb: 0.1
+  test/license_audit_outfit_android_test.rb: 0.2
+  test/license_audit_outfit_ios_test.rb: 0.0
+  test/license_audit_outfit_test.rb: 0.7
+  test/license_audit_test.rb: 2.4
   test/license_policy_test.rb: 0.0
-  test/licensing_page_test.rb: 0.2
-  test/line_endings_test.rb: 0.1
-  test/linkage_test.rb: 0.1
-  test/lint_files_test.rb: 0.0
+  test/licensing_page_test.rb: 6.6
+  test/line_endings_test.rb: 0.2
+  test/linkage_test.rb: 0.4
+  test/lint_files_test.rb: 0.1
+  test/linux_floor_pages_test.rb: 0.0
+  test/linux_floor_test.rb: 0.0
   test/locked_gem_test.rb: 0.0
   test/long_path_test.rb: 0.0
   test/mac_bundle_test.rb: 0.0
-  test/mobile_build_test.rb: 0.6
+  test/mise_install_test.rb: 0.7
+  test/misses_test.rb: 10.4
+  test/mobile_build_test.rb: 2.1
   test/mobile_extensions_left_files_test.rb: 0.0
-  test/mobile_extensions_test.rb: 0.0
+  test/mobile_extensions_test.rb: 3.2
+  test/mobile_gem_host_test.rb: 1.2
+  test/mobile_host_gems_test.rb: 0.0
   test/mobile_ios_archive_test.rb: 0.0
+  test/mobile_parity_device_test.rb: 0.0
   test/mobile_parity_https_test.rb: 0.0
-  test/mobile_parity_test.rb: 0.1
+  test/mobile_parity_test.rb: 1.5
   test/mobile_platform_test.rb: 0.0
   test/mobile_rake_build_test.rb: 0.0
-  test/mobile_runtime_test.rb: 0.1
+  test/mobile_runtime_test.rb: 0.2
   test/mobile_template_contract_test.rb: 0.1
+  test/mobile_versions_test.rb: 0.0
   test/msix_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.0
-  test/native_build_floors_test.rb: 0.0
+  test/native_build_floors_test.rb: 0.5
+  test/native_build_gcc_runtime_test.rb: 0.6
   test/native_build_msys2_test.rb: 0.0
-  test/native_build_runtime_ruby_test.rb: 0.0
+  test/native_build_runtime_ruby_test.rb: 0.5
   test/native_build_skipped_test.rb: 0.0
   test/nsis_test.rb: 0.0
+  test/obligations_report_test.rb: 0.0
+  test/parallel_runs_test.rb: 0.0
   test/parity_justified_test.rb: 0.0
   test/parity_test.rb: 0.0
+  test/passed_steps_test.rb: 0.0
   test/phone_command_test.rb: 0.0
   test/phone_required_test.rb: 0.0
   test/phone_run_test.rb: 0.0
-  test/pin_move_test.rb: 0.3
-  test/pin_watch_test.rb: 0.1
+  test/pin_check_test.rb: 0.3
+  test/pin_hold_test.rb: 0.0
+  test/pin_move_test.rb: 0.7
+  test/pin_watch_build_tools_revision_test.rb: 0.0
+  test/pin_watch_file_set_test.rb: 0.1
+  test/pin_watch_source_revision_test.rb: 0.0
+  test/pin_watch_test.rb: 0.7
+  test/pins_test.rb: 0.0
+  test/plan_base_test.rb: 2.3
   test/platform_test.rb: 0.0
+  test/pre_push_test.rb: 2.3
+  test/precompiled_gems_test.rb: 0.0
+  test/project_files_test.rb: 0.0
+  test/pym_test.rb: 2.5
   test/quarantine_test.rb: 0.0
-  test/release_files_test.rb: 0.9
+  test/release_files_test.rb: 2.9
   test/ruby_header_test.rb: 0.0
-  test/ruby_spec_test.rb: 0.0
-  test/ruby_warnings_test.rb: 0.0
+  test/ruby_spec_test.rb: 1.0
+  test/ruby_warnings_test.rb: 0.1
+  test/run_paths_macho_test.rb: 0.0
+  test/run_paths_systems_test.rb: 0.0
+  test/run_paths_test.rb: 0.1
   test/runner_apt_update_test.rb: 0.1
-  test/runnerless_runs_test.rb: 0.1
-  test/runtime_builder_key_test.rb: 0.0
-  test/runtime_builder_test.rb: 0.2
-  test/runtime_contents_test.rb: 0.2
+  test/runnerless_runs_test.rb: 0.2
+  test/runtime_builder_glibc_runtime_test.rb: 0.0
+  test/runtime_builder_key_test.rb: 0.3
+  test/runtime_builder_musl_runtime_test.rb: 0.0
+  test/runtime_builder_outfit_test.rb: 0.1
+  test/runtime_builder_test.rb: 0.6
+  test/runtime_comparison_test.rb: 0.9
+  test/runtime_contents_test.rb: 1.7
   test/runtime_hardening_test.rb: 0.0
-  test/runtime_proof_test.rb: 0.0
+  test/runtime_proof_test.rb: 0.1
   test/runtime_task_test.rb: 0.0
-  test/runtimes_test.rb: 0.0
+  test/runtimes_test.rb: 0.1
+  test/sbom_test.rb: 0.0
+  test/scratch_working_directory_test.rb: 0.0
+  test/shared_builds_test.rb: 0.0
+  test/shipped_libraries_run_paths_test.rb: 0.0
+  test/shipped_libraries_test.rb: 0.0
+  test/shm_tmpdir_test.rb: 0.1
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
+  test/source_digest_test.rb: 0.0
+  test/stale_caches_test.rb: 0.0
+  test/step_inputs_test.rb: 0.5
   test/system_opengl_test.rb: 0.0
-  test/test_task_test.rb: 0.0
-  test/version_commit_test.rb: 0.0
+  test/test_durations_test.rb: 0.1
+  test/test_task_test.rb: 0.1
+  test/time_zones_test.rb: 0.4
+  test/token_job_test.rb: 0.0
+  test/unit_check_possible_test.rb: 0.0
+  test/unpacked_runtimes_test.rb: 0.1
+  test/unreleased_entries_test.rb: 0.0
+  test/version_commit_test.rb: 0.7
+  test/version_files_test.rb: 0.0
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
+  test/vulnerability_watch_test.rb: 0.0
+  test/windowed_apps_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_artifacts_test.rb: 0.0
+  test/workflow_artifacts_test.rb: 0.1
   test/workflow_build_cop_test.rb: 0.0
-  test/workflow_caches_test.rb: 0.2
+  test/workflow_caches_test.rb: 0.3
+  test/workflow_checks_checkout_test.rb: 0.1
   test/workflow_concurrency_test.rb: 0.0
   test/workflow_delivery_apps_test.rb: 0.0
-  test/workflow_examples_test.rb: 0.1
+  test/workflow_examples_test.rb: 0.0
   test/workflow_gradle_test.rb: 0.1
   test/workflow_images_test.rb: 0.1
-  test/workflow_installed_schedule_test.rb: 0.0
-  test/workflow_installed_test.rb: 0.0
-  test/workflow_keepalive_test.rb: 0.1
-  test/workflow_proven_test.rb: 0.1
-  test/workflow_release_test.rb: 0.1
+  test/workflow_installed_schedule_test.rb: 0.1
+  test/workflow_installed_test.rb: 0.1
+  test/workflow_keepalive_test.rb: 0.0
+  test/workflow_layout_test.rb: 0.0
+  test/workflow_licensing_record_test.rb: 0.0
+  test/workflow_mise_install_test.rb: 0.1
+  test/workflow_parity_test.rb: 0.0
+  test/workflow_permissions_test.rb: 0.0
+  test/workflow_pin_watch_test.rb: 0.0
+  test/workflow_pins_test.rb: 0.0
+  test/workflow_proven_test.rb: 0.0
+  test/workflow_release_test.rb: 0.0
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
+  test/workflow_waits_test.rb: 0.1
+  test/xcodegen_required_test.rb: 0.0
 aarch64-mingw-ucrt:
   test/adr_citations_test.rb: 0.2
   test/adr_digest_test.rb: 0.0
+  test/app_gems_test.rb: 0.0
   test/app_image_test.rb: 0.0
-  test/app_test.rb: 0.3
-  test/archive_test.rb: 0.2
+  test/app_name_script_test.rb: 0.4
+  test/app_ruby_script_test.rb: 2.3
+  test/app_test.rb: 0.4
+  test/appimage_runtime_test.rb: 1.0
+  test/archive_test.rb: 0.4
+  test/assembly_build_tools_test.rb: 0.0
   test/assembly_test.rb: 0.1
+  test/binary_objdump_test.rb: 0.0
   test/binary_test.rb: 0.0
-  test/build_command_test.rb: 1.2
-  test/build_from_test.rb: 3.0
-  test/bundle_test.rb: 6.1
+  test/build_command_test.rb: 2.7
+  test/build_from_test.rb: 2.2
+  test/bundle_test.rb: 6.2
+  test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
-  test/shipped_libraries_test.rb: 0.0
-  test/ci_runs_test.rb: 1.2
-  test/cli_test.rb: 0.0
+  test/check_steps_test.rb: 0.0
+  test/ci_plan_test.rb: 47.0
+  test/ci_runs_test.rb: 1.4
+  test/cli_test.rb: 0.1
   test/command_line_exit_codes_test.rb: 0.0
   test/config_document_test.rb: 0.0
-  test/config_test.rb: 0.2
+  test/config_test.rb: 0.9
   test/contributor_tools_test.rb: 0.0
-  test/deb_test.rb: 0.0
-  test/desktop_entry_test.rb: 0.1
-  test/download_cache_test.rb: 28.7
-  test/download_test.rb: 12.3
+  test/deb_test.rb: 0.1
+  test/decompressor_test.rb: 0.9
+  test/deliver_notices_test.rb: 59.3
+  test/desktop_entry_test.rb: 0.0
+  test/download_cache_test.rb: 28.6
+  test/download_test.rb: 13.4
   test/entry_test.rb: 0.0
-  test/evaluation_test.rb: 0.2
+  test/evaluation_test.rb: 0.3
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.1
-  test/gem_app_build_test.rb: 2.1
-  test/gem_fetcher_test.rb: 1.0
+  test/fixture_gems_test.rb: 0.1
+  test/fixture_lockfiles_test.rb: 0.0
+  test/fledge_app_test.rb: 0.3
+  test/fledge_kdl_schema_test.rb: 11.7
+  test/gem_app_build_test.rb: 1.9
+  test/gem_fetcher_test.rb: 0.9
   test/gem_files_test.rb: 0.1
+  test/gem_folder_test.rb: 0.1
+  test/gem_mirror_test.rb: 1.4
   test/gem_package_test.rb: 0.1
   test/gem_wrapper_test.rb: 0.0
   test/git_gem_test.rb: 0.0
-  test/github_api_test.rb: 0.4
-  test/gradle_dependencies_test.rb: 0.1
+  test/github_api_test.rb: 1.4
+  test/gradle_build_test.rb: 0.1
+  test/gradle_dependencies_test.rb: 0.3
+  test/hide_typelib_script_test.rb: 0.2
   test/identity_test.rb: 0.0
-  test/installers_test.rb: 0.0
-  test/integration/alpine_packages_script_test.rb: 2.4
-  test/integration/assembly_tools_test.rb: 6.3
-  test/integration/build_from_tools_test.rb: 44.3
-  test/integration/build_output_test.rb: 23.6
-  test/integration/built_app_test.rb: 645.6
-  test/integration/shipped_libraries_test.rb: 0.0
+  test/install_name_tool_test.rb: 0.0
+  test/installers_test.rb: 3.9
+  test/integration/alpine_packages_script_test.rb: 5.9
+  test/integration/appkit_document_test.rb: 0.0
+  test/integration/assembly_tools_test.rb: 100.1
+  test/integration/build_from_tools_test.rb: 25.5
+  test/integration/build_output_test.rb: 23.3
+  test/integration/built_app_test.rb: 1971.7
   test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.1
+  test/integration/cpp_extension_test.rb: 18.3
   test/integration/deb_dependencies_test.rb: 0.0
   test/integration/dmg_test.rb: 0.0
   test/integration/download_processes_test.rb: 1.6
   test/integration/example_extensions_test.rb: 0.0
-  test/integration/exe_test.rb: 2.3
-  test/integration/fast_check_test.rb: 6.2
-  test/integration/gem_app_windows_build_test.rb: 46.9
-  test/integration/gemspec_loads_test.rb: 10.6
-  test/integration/git_checkout_test.rb: 10.4
-  test/integration/git_gem_build_test.rb: 25.6
-  test/integration/launcher_bundler_test.rb: 4.2
+  test/integration/exe_test.rb: 2.5
+  test/integration/extract_tar_zst_test.rb: 0.2
+  test/integration/fast_check_test.rb: 7.1
+  test/integration/file_forks_test.rb: 0.0
+  test/integration/fledge_app_test.rb: 84.5
+  test/integration/gem_app_windows_build_test.rb: 33.5
+  test/integration/gemspec_loads_test.rb: 2.0
+  test/integration/git_checkout_test.rb: 11.0
+  test/integration/git_gem_build_test.rb: 28.4
+  test/integration/hand_back_script_test.rb: 0.0
+  test/integration/ignored_build_test.rb: 3.3
+  test/integration/ignored_files_test.rb: 3.1
+  test/integration/launcher_bundler_test.rb: 5.9
   test/integration/launcher_documents_test.rb: 0.0
   test/integration/launcher_environment_test.rb: 0.0
+  test/integration/launcher_loaded_ruby_test.rb: 0.0
+  test/integration/launcher_ruby_api_test.rb: 0.0
   test/integration/launcher_setup_failure_test.rb: 0.0
-  test/integration/licensing_page_test.rb: 0.0
+  test/integration/licensing_page_test.rb: 0.9
+  test/integration/licensing_record_script_test.rb: 30.1
   test/integration/linkage_mach_o_test.rb: 0.0
+  test/integration/linux_runtime_script_test.rb: 0.0
+  test/integration/loaded_runtime_test.rb: 0.0
   test/integration/mac_signing_test.rb: 0.0
-  test/integration/makensis_test.rb: 10.1
+  test/integration/makensis_test.rb: 9.3
+  test/integration/misses_watch_script_test.rb: 9.5
   test/integration/mobile_built_files_test.rb: 0.0
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.0
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_symbols_test.rb: 1.0
+  test/integration/mobile_extension_symbols_test.rb: 0.1
   test/integration/mobile_extensions_build_test.rb: 0.0
   test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 0.0
   test/integration/mobile_linked_symbols_test.rb: 0.0
   test/integration/mobile_output_test.rb: 0.0
-  test/integration/mobile_parity_https_test.rb: 1.0
+  test/integration/mobile_parity_https_test.rb: 1.6
   test/integration/mobile_parity_projects_test.rb: 0.0
   test/integration/mobile_ruby_program_test.rb: 0.0
-  test/integration/native_build_test.rb: 435.8
+  test/integration/native_build_test.rb: 339.8
   test/integration/notary_test.rb: 0.0
   test/integration/openssl_gem_test.rb: 0.0
-  test/integration/parity_probe_test.rb: 9.9
+  test/integration/outfit_watch_script_test.rb: 23.3
+  test/integration/parity_probe_test.rb: 12.9
   test/integration/phone_test_command_test.rb: 0.0
+  test/integration/pin_hold_history_test.rb: 3.7
   test/integration/pin_member_test.rb: 0.3
-  test/integration/ruby_spec_pick_test.rb: 7.1
+  test/integration/pin_watch_push_test.rb: 22.5
+  test/integration/pin_watch_script_test.rb: 96.2
+  test/integration/process_tree_test.rb: 1.4
+  test/integration/ruby_spec_pick_test.rb: 9.1
   test/integration/rubygems_defaults_test.rb: 0.1
-  test/integration/rust_lengths_test.rb: 0.5
+  test/integration/run_alpine_checks_script_test.rb: 0.0
+  test/integration/rust_lengths_test.rb: 33.6
+  test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.2
+  test/integration/test_passes_test.rb: 6.8
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
-  test/integration/windows_signed_build_test.rb: 109.8
+  test/integration/unit_check_test.rb: 0.0
+  test/integration/windows_signed_build_test.rb: 154.0
+  test/ios_framework_tools_test.rb: 0.0
+  test/ios_frameworks_test.rb: 0.0
+  test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.1
-  test/kdl_examples_test.rb: 0.1
+  test/ios_ruby_extensions_test.rb: 0.0
+  test/kdl_examples_test.rb: 0.2
+  test/license_audit_outfit_android_test.rb: 0.0
+  test/license_audit_outfit_ios_test.rb: 0.0
+  test/license_audit_outfit_test.rb: 0.0
   test/license_audit_test.rb: 0.0
   test/license_policy_test.rb: 0.0
-  test/licensing_page_test.rb: 0.2
-  test/line_endings_test.rb: 0.2
+  test/licensing_page_test.rb: 2.5
+  test/line_endings_test.rb: 0.3
   test/linkage_test.rb: 0.0
-  test/lint_files_test.rb: 0.2
+  test/lint_files_test.rb: 0.7
+  test/linux_floor_pages_test.rb: 0.0
+  test/linux_floor_test.rb: 0.0
   test/locked_gem_test.rb: 0.0
   test/long_path_test.rb: 0.0
   test/mac_bundle_test.rb: 0.0
-  test/mobile_build_test.rb: 3.4
+  test/mise_install_test.rb: 20.7
+  test/misses_test.rb: 25.0
+  test/mobile_build_test.rb: 4.6
   test/mobile_extensions_left_files_test.rb: 0.1
-  test/mobile_extensions_test.rb: 0.3
+  test/mobile_extensions_test.rb: 6.0
+  test/mobile_gem_host_test.rb: 2.8
+  test/mobile_host_gems_test.rb: 0.1
   test/mobile_ios_archive_test.rb: 0.0
+  test/mobile_parity_device_test.rb: 0.0
   test/mobile_parity_https_test.rb: 0.0
-  test/mobile_parity_test.rb: 0.5
-  test/mobile_platform_test.rb: 0.0
+  test/mobile_parity_test.rb: 3.1
+  test/mobile_platform_test.rb: 0.1
   test/mobile_rake_build_test.rb: 0.0
-  test/mobile_runtime_test.rb: 0.2
+  test/mobile_runtime_test.rb: 0.1
   test/mobile_template_contract_test.rb: 0.7
-  test/msix_test.rb: 0.1
+  test/mobile_versions_test.rb: 0.0
+  test/msix_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.1
   test/native_build_floors_test.rb: 0.0
+  test/native_build_gcc_runtime_test.rb: 0.9
   test/native_build_msys2_test.rb: 0.0
-  test/native_build_runtime_ruby_test.rb: 0.0
+  test/native_build_runtime_ruby_test.rb: 6.1
   test/native_build_skipped_test.rb: 0.0
-  test/nsis_test.rb: 0.2
+  test/nsis_test.rb: 0.0
+  test/obligations_report_test.rb: 0.0
+  test/parallel_runs_test.rb: 0.0
   test/parity_justified_test.rb: 0.0
-  test/parity_test.rb: 0.0
+  test/parity_test.rb: 0.3
+  test/passed_steps_test.rb: 0.0
   test/phone_command_test.rb: 0.0
   test/phone_required_test.rb: 0.0
   test/phone_run_test.rb: 0.0
-  test/pin_move_test.rb: 3.8
-  test/pin_watch_test.rb: 0.6
+  test/pin_check_test.rb: 1.0
+  test/pin_hold_test.rb: 0.0
+  test/pin_move_test.rb: 0.8
+  test/pin_watch_build_tools_revision_test.rb: 0.0
+  test/pin_watch_file_set_test.rb: 0.0
+  test/pin_watch_source_revision_test.rb: 0.0
+  test/pin_watch_test.rb: 1.6
+  test/pins_test.rb: 0.0
+  test/plan_base_test.rb: 18.4
   test/platform_test.rb: 0.0
+  test/pre_push_test.rb: 4.6
+  test/precompiled_gems_test.rb: 0.0
+  test/project_files_test.rb: 0.1
+  test/pym_test.rb: 1.5
   test/quarantine_test.rb: 0.0
-  test/release_files_test.rb: 1.1
-  test/ruby_header_test.rb: 0.2
-  test/ruby_spec_test.rb: 0.0
-  test/ruby_warnings_test.rb: 0.1
-  test/runner_apt_update_test.rb: 2.5
-  test/runnerless_runs_test.rb: 4.8
-  test/runtime_builder_key_test.rb: 0.2
-  test/runtime_builder_test.rb: 0.8
-  test/runtime_contents_test.rb: 0.8
+  test/release_files_test.rb: 1.6
+  test/ruby_header_test.rb: 0.3
+  test/ruby_spec_test.rb: 1.0
+  test/ruby_warnings_test.rb: 0.0
+  test/run_paths_macho_test.rb: 0.0
+  test/run_paths_systems_test.rb: 0.0
+  test/run_paths_test.rb: 0.0
+  test/runner_apt_update_test.rb: 3.3
+  test/runnerless_runs_test.rb: 9.3
+  test/runtime_builder_glibc_runtime_test.rb: 0.0
+  test/runtime_builder_key_test.rb: 0.4
+  test/runtime_builder_musl_runtime_test.rb: 0.0
+  test/runtime_builder_outfit_test.rb: 1.5
+  test/runtime_builder_test.rb: 0.3
+  test/runtime_comparison_test.rb: 1.5
+  test/runtime_contents_test.rb: 2.0
   test/runtime_hardening_test.rb: 0.0
-  test/runtime_proof_test.rb: 0.1
+  test/runtime_proof_test.rb: 0.3
   test/runtime_task_test.rb: 0.0
-  test/runtimes_test.rb: 0.6
+  test/runtimes_test.rb: 3.2
+  test/sbom_test.rb: 0.0
+  test/scratch_working_directory_test.rb: 0.0
+  test/shared_builds_test.rb: 0.0
+  test/shipped_libraries_run_paths_test.rb: 0.0
+  test/shipped_libraries_test.rb: 0.0
+  test/shm_tmpdir_test.rb: 5.6
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
+  test/source_digest_test.rb: 0.0
+  test/stale_caches_test.rb: 0.0
+  test/step_inputs_test.rb: 3.4
   test/system_opengl_test.rb: 0.0
-  test/test_task_test.rb: 0.3
-  test/version_commit_test.rb: 0.6
-  test/version_test.rb: 0.1
+  test/test_durations_test.rb: 0.1
+  test/test_task_test.rb: 0.4
+  test/time_zones_test.rb: 0.6
+  test/token_job_test.rb: 0.0
+  test/unit_check_possible_test.rb: 0.0
+  test/unpacked_runtimes_test.rb: 0.2
+  test/unreleased_entries_test.rb: 0.0
+  test/version_commit_test.rb: 4.8
+  test/version_files_test.rb: 0.0
+  test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
+  test/vulnerability_watch_test.rb: 0.0
+  test/windowed_apps_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_artifacts_test.rb: 0.0
+  test/workflow_artifacts_test.rb: 0.1
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.2
+  test/workflow_checks_checkout_test.rb: 0.2
   test/workflow_concurrency_test.rb: 0.0
   test/workflow_delivery_apps_test.rb: 0.0
-  test/workflow_examples_test.rb: 0.1
-  test/workflow_gradle_test.rb: 0.1
-  test/workflow_images_test.rb: 0.2
+  test/workflow_examples_test.rb: 0.0
+  test/workflow_gradle_test.rb: 0.0
+  test/workflow_images_test.rb: 0.1
   test/workflow_installed_schedule_test.rb: 0.8
-  test/workflow_installed_test.rb: 0.0
-  test/workflow_keepalive_test.rb: 0.1
-  test/workflow_proven_test.rb: 0.4
-  test/workflow_release_test.rb: 0.1
+  test/workflow_installed_test.rb: 2.4
+  test/workflow_keepalive_test.rb: 0.0
+  test/workflow_layout_test.rb: 0.0
+  test/workflow_licensing_record_test.rb: 0.0
+  test/workflow_mise_install_test.rb: 0.1
+  test/workflow_parity_test.rb: 0.1
+  test/workflow_permissions_test.rb: 0.0
+  test/workflow_pin_watch_test.rb: 0.0
+  test/workflow_pins_test.rb: 0.0
+  test/workflow_proven_test.rb: 0.5
+  test/workflow_release_test.rb: 0.0
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.1
   test/workflow_sparse_checkout_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
+  test/workflow_waits_test.rb: 0.5
+  test/xcodegen_required_test.rb: 0.0
 arm64-darwin:
-  test/adr_citations_test.rb: 0.2
+  test/adr_citations_test.rb: 0.4
   test/adr_digest_test.rb: 0.0
+  test/app_gems_test.rb: 1.2
   test/app_image_test.rb: 0.0
+  test/app_name_script_test.rb: 0.1
+  test/app_ruby_script_test.rb: 0.2
   test/app_test.rb: 0.1
-  test/archive_test.rb: 0.1
-  test/assembly_test.rb: 1.3
-  test/binary_test.rb: 0.3
-  test/build_command_test.rb: 0.5
-  test/build_from_test.rb: 1.3
-  test/bundle_test.rb: 1.5
+  test/appimage_runtime_test.rb: 0.1
+  test/archive_test.rb: 0.4
+  test/assembly_build_tools_test.rb: 0.0
+  test/assembly_test.rb: 1.4
+  test/binary_objdump_test.rb: 0.0
+  test/binary_test.rb: 0.4
+  test/build_command_test.rb: 1.2
+  test/build_from_test.rb: 19.3
+  test/bundle_test.rb: 1.6
+  test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
-  test/shipped_libraries_test.rb: 0.3
+  test/check_steps_test.rb: 0.0
+  test/ci_plan_test.rb: 8.8
   test/ci_runs_test.rb: 0.0
   test/cli_test.rb: 0.0
   test/command_line_exit_codes_test.rb: 0.0
   test/config_document_test.rb: 0.0
-  test/config_test.rb: 0.1
+  test/config_test.rb: 0.3
   test/contributor_tools_test.rb: 0.0
   test/deb_test.rb: 0.0
+  test/decompressor_test.rb: 0.4
+  test/deliver_notices_test.rb: 3.1
   test/desktop_entry_test.rb: 0.0
-  test/download_cache_test.rb: 0.7
-  test/download_test.rb: 4.2
+  test/download_cache_test.rb: 0.6
+  test/download_test.rb: 3.1
   test/entry_test.rb: 0.0
   test/evaluation_test.rb: 0.1
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
-  test/gem_app_build_test.rb: 1.9
-  test/gem_fetcher_test.rb: 0.0
-  test/gem_files_test.rb: 0.0
+  test/fixture_gems_test.rb: 0.1
+  test/fixture_lockfiles_test.rb: 0.0
+  test/fledge_app_test.rb: 0.4
+  test/fledge_kdl_schema_test.rb: 3.3
+  test/gem_app_build_test.rb: 4.0
+  test/gem_fetcher_test.rb: 0.1
+  test/gem_files_test.rb: 3.0
+  test/gem_folder_test.rb: 0.0
+  test/gem_mirror_test.rb: 0.7
   test/gem_package_test.rb: 0.0
   test/gem_wrapper_test.rb: 0.0
   test/git_gem_test.rb: 0.0
-  test/github_api_test.rb: 0.0
-  test/gradle_dependencies_test.rb: 0.1
+  test/github_api_test.rb: 0.5
+  test/gradle_build_test.rb: 0.1
+  test/gradle_dependencies_test.rb: 0.4
+  test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/installers_test.rb: 0.0
-  test/integration/alpine_packages_script_test.rb: 0.2
-  test/integration/assembly_tools_test.rb: 8.4
-  test/integration/build_from_tools_test.rb: 0.6
-  test/integration/build_output_test.rb: 0.4
-  test/integration/built_app_test.rb: 602.4
-  test/integration/shipped_libraries_test.rb: 64.1
+  test/install_name_tool_test.rb: 0.1
+  test/installers_test.rb: 0.6
+  test/integration/alpine_packages_script_test.rb: 0.7
+  test/integration/appkit_document_test.rb: 6.5
+  test/integration/assembly_tools_test.rb: 7.6
+  test/integration/build_from_tools_test.rb: 1.3
+  test/integration/build_output_test.rb: 0.5
+  test/integration/built_app_test.rb: 1654.9
   test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.0
+  test/integration/cpp_extension_test.rb: 7.2
   test/integration/deb_dependencies_test.rb: 0.0
   test/integration/dmg_test.rb: 0.1
-  test/integration/download_processes_test.rb: 2.0
-  test/integration/example_extensions_test.rb: 6.9
+  test/integration/download_processes_test.rb: 2.1
+  test/integration/example_extensions_test.rb: 6.6
   test/integration/exe_test.rb: 1.0
-  test/integration/fast_check_test.rb: 1.3
-  test/integration/gem_app_windows_build_test.rb: 0.0
-  test/integration/gemspec_loads_test.rb: 4.7
-  test/integration/git_checkout_test.rb: 1.3
-  test/integration/git_gem_build_test.rb: 1.2
-  test/integration/launcher_bundler_test.rb: 1.6
-  test/integration/launcher_documents_test.rb: 0.3
-  test/integration/launcher_environment_test.rb: 1.3
-  test/integration/launcher_setup_failure_test.rb: 5.4
-  test/integration/licensing_page_test.rb: 0.1
-  test/integration/linkage_mach_o_test.rb: 2.6
-  test/integration/mac_signing_test.rb: 5.6
+  test/integration/extract_tar_zst_test.rb: 0.1
+  test/integration/fast_check_test.rb: 1.7
+  test/integration/file_forks_test.rb: 3.9
+  test/integration/fledge_app_test.rb: 0.3
+  test/integration/gem_app_windows_build_test.rb: 0.2
+  test/integration/gemspec_loads_test.rb: 0.8
+  test/integration/git_checkout_test.rb: 2.1
+  test/integration/git_gem_build_test.rb: 1.7
+  test/integration/hand_back_script_test.rb: 0.0
+  test/integration/ignored_build_test.rb: 1.0
+  test/integration/ignored_files_test.rb: 0.8
+  test/integration/launcher_bundler_test.rb: 4.0
+  test/integration/launcher_documents_test.rb: 20.4
+  test/integration/launcher_environment_test.rb: 1.7
+  test/integration/launcher_loaded_ruby_test.rb: 8.0
+  test/integration/launcher_ruby_api_test.rb: 1.1
+  test/integration/launcher_setup_failure_test.rb: 1.5
+  test/integration/licensing_page_test.rb: 0.8
+  test/integration/licensing_record_script_test.rb: 5.7
+  test/integration/linkage_mach_o_test.rb: 2.5
+  test/integration/linux_runtime_script_test.rb: 5.7
+  test/integration/loaded_runtime_test.rb: 2.8
+  test/integration/mac_signing_test.rb: 16.2
   test/integration/makensis_test.rb: 0.0
+  test/integration/misses_watch_script_test.rb: 0.7
   test/integration/mobile_built_files_test.rb: 0.0
-  test/integration/mobile_closures_test.rb: 1.2
-  test/integration/mobile_commands_test.rb: 0.5
+  test/integration/mobile_closures_test.rb: 38.2
+  test/integration/mobile_commands_test.rb: 0.4
   test/integration/mobile_default_gems_test.rb: 0.0
   test/integration/mobile_extension_symbols_test.rb: 0.1
   test/integration/mobile_extensions_build_test.rb: 0.0
   test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
-  test/integration/mobile_library_links_test.rb: 1.1
-  test/integration/mobile_linked_symbols_test.rb: 0.0
-  test/integration/mobile_output_test.rb: 11.5
-  test/integration/mobile_parity_https_test.rb: 0.5
-  test/integration/mobile_parity_projects_test.rb: 0.4
-  test/integration/mobile_ruby_program_test.rb: 3.1
-  test/integration/native_build_test.rb: 81.3
-  test/integration/notary_test.rb: 0.2
-  test/integration/openssl_gem_test.rb: 7.4
-  test/integration/parity_probe_test.rb: 5.8
+  test/integration/mobile_library_links_test.rb: 1.3
+  test/integration/mobile_linked_symbols_test.rb: 0.1
+  test/integration/mobile_output_test.rb: 19.4
+  test/integration/mobile_parity_https_test.rb: 0.6
+  test/integration/mobile_parity_projects_test.rb: 2.6
+  test/integration/mobile_ruby_program_test.rb: 3.2
+  test/integration/native_build_test.rb: 114.1
+  test/integration/notary_test.rb: 0.6
+  test/integration/openssl_gem_test.rb: 7.2
+  test/integration/outfit_watch_script_test.rb: 0.6
+  test/integration/parity_probe_test.rb: 9.0
   test/integration/phone_test_command_test.rb: 0.0
+  test/integration/pin_hold_history_test.rb: 0.7
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_spec_pick_test.rb: 1.8
+  test/integration/pin_watch_push_test.rb: 3.6
+  test/integration/pin_watch_script_test.rb: 19.9
+  test/integration/process_tree_test.rb: 2.3
+  test/integration/ruby_spec_pick_test.rb: 2.3
   test/integration/rubygems_defaults_test.rb: 0.0
-  test/integration/rust_lengths_test.rb: 0.1
+  test/integration/run_alpine_checks_script_test.rb: 1.4
+  test/integration/rust_lengths_test.rb: 59.6
+  test/integration/shipped_libraries_test.rb: 51.9
   test/integration/sign_command_signer_test.rb: 0.1
+  test/integration/test_passes_test.rb: 2.1
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
+  test/integration/unit_check_test.rb: 5.8
   test/integration/windows_signed_build_test.rb: 0.0
+  test/ios_framework_tools_test.rb: 0.0
+  test/ios_frameworks_test.rb: 0.0
+  test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
   test/ios_ruby_extensions_test.rb: 0.0
-  test/kdl_examples_test.rb: 0.0
-  test/license_audit_test.rb: 2.1
+  test/kdl_examples_test.rb: 0.1
+  test/license_audit_outfit_android_test.rb: 0.2
+  test/license_audit_outfit_ios_test.rb: 0.1
+  test/license_audit_outfit_test.rb: 0.7
+  test/license_audit_test.rb: 2.6
   test/license_policy_test.rb: 0.0
-  test/licensing_page_test.rb: 0.2
-  test/line_endings_test.rb: 0.3
-  test/linkage_test.rb: 0.6
-  test/lint_files_test.rb: 0.1
+  test/licensing_page_test.rb: 2.9
+  test/line_endings_test.rb: 0.4
+  test/linkage_test.rb: 1.1
+  test/lint_files_test.rb: 0.2
+  test/linux_floor_pages_test.rb: 0.0
+  test/linux_floor_test.rb: 0.0
   test/locked_gem_test.rb: 0.0
   test/long_path_test.rb: 0.0
   test/mac_bundle_test.rb: 0.0
-  test/mobile_build_test.rb: 1.9
-  test/mobile_extensions_left_files_test.rb: 0.1
-  test/mobile_extensions_test.rb: 0.1
+  test/mise_install_test.rb: 1.3
+  test/misses_test.rb: 8.1
+  test/mobile_build_test.rb: 4.2
+  test/mobile_extensions_left_files_test.rb: 1.0
+  test/mobile_extensions_test.rb: 2.2
+  test/mobile_gem_host_test.rb: 1.5
+  test/mobile_host_gems_test.rb: 0.0
   test/mobile_ios_archive_test.rb: 0.0
+  test/mobile_parity_device_test.rb: 0.0
   test/mobile_parity_https_test.rb: 0.0
-  test/mobile_parity_test.rb: 0.2
+  test/mobile_parity_test.rb: 1.0
   test/mobile_platform_test.rb: 0.0
-  test/mobile_rake_build_test.rb: 0.0
+  test/mobile_rake_build_test.rb: 0.3
   test/mobile_runtime_test.rb: 0.1
   test/mobile_template_contract_test.rb: 0.2
+  test/mobile_versions_test.rb: 0.0
   test/msix_test.rb: 0.0
-  test/native_build_built_files_test.rb: 0.1
-  test/native_build_floors_test.rb: 0.2
+  test/native_build_built_files_test.rb: 2.3
+  test/native_build_floors_test.rb: 0.9
+  test/native_build_gcc_runtime_test.rb: 0.5
   test/native_build_msys2_test.rb: 0.0
-  test/native_build_runtime_ruby_test.rb: 0.0
+  test/native_build_runtime_ruby_test.rb: 0.4
   test/native_build_skipped_test.rb: 0.0
   test/nsis_test.rb: 0.0
+  test/obligations_report_test.rb: 0.0
+  test/parallel_runs_test.rb: 0.0
   test/parity_justified_test.rb: 0.0
   test/parity_test.rb: 0.0
+  test/passed_steps_test.rb: 0.0
   test/phone_command_test.rb: 0.0
   test/phone_required_test.rb: 0.0
   test/phone_run_test.rb: 0.0
-  test/pin_move_test.rb: 1.2
-  test/pin_watch_test.rb: 0.1
+  test/pin_check_test.rb: 0.5
+  test/pin_hold_test.rb: 0.0
+  test/pin_move_test.rb: 0.8
+  test/pin_watch_build_tools_revision_test.rb: 0.0
+  test/pin_watch_file_set_test.rb: 0.0
+  test/pin_watch_source_revision_test.rb: 0.0
+  test/pin_watch_test.rb: 0.5
+  test/pins_test.rb: 0.0
+  test/plan_base_test.rb: 5.6
   test/platform_test.rb: 0.0
+  test/pre_push_test.rb: 1.8
+  test/precompiled_gems_test.rb: 0.0
+  test/project_files_test.rb: 0.0
+  test/pym_test.rb: 1.6
   test/quarantine_test.rb: 0.0
-  test/release_files_test.rb: 0.8
-  test/ruby_header_test.rb: 0.0
-  test/ruby_spec_test.rb: 0.0
-  test/ruby_warnings_test.rb: 0.0
-  test/runner_apt_update_test.rb: 0.3
+  test/release_files_test.rb: 2.0
+  test/ruby_header_test.rb: 0.1
+  test/ruby_spec_test.rb: 0.6
+  test/ruby_warnings_test.rb: 0.1
+  test/run_paths_macho_test.rb: 3.8
+  test/run_paths_systems_test.rb: 0.0
+  test/run_paths_test.rb: 0.2
+  test/runner_apt_update_test.rb: 0.2
   test/runnerless_runs_test.rb: 0.1
-  test/runtime_builder_key_test.rb: 0.1
-  test/runtime_builder_test.rb: 0.3
-  test/runtime_contents_test.rb: 0.5
+  test/runtime_builder_glibc_runtime_test.rb: 0.0
+  test/runtime_builder_key_test.rb: 0.2
+  test/runtime_builder_musl_runtime_test.rb: 0.0
+  test/runtime_builder_outfit_test.rb: 0.1
+  test/runtime_builder_test.rb: 1.5
+  test/runtime_comparison_test.rb: 1.1
+  test/runtime_contents_test.rb: 0.8
   test/runtime_hardening_test.rb: 0.0
-  test/runtime_proof_test.rb: 0.0
+  test/runtime_proof_test.rb: 0.1
   test/runtime_task_test.rb: 0.0
-  test/runtimes_test.rb: 0.0
+  test/runtimes_test.rb: 0.1
+  test/sbom_test.rb: 0.0
+  test/scratch_working_directory_test.rb: 0.0
+  test/shared_builds_test.rb: 0.0
+  test/shipped_libraries_run_paths_test.rb: 1.0
+  test/shipped_libraries_test.rb: 0.4
+  test/shm_tmpdir_test.rb: 0.4
   test/sign_command_test.rb: 0.0
-  test/signing_test.rb: 0.0
+  test/signing_test.rb: 0.1
+  test/source_digest_test.rb: 0.0
+  test/stale_caches_test.rb: 0.0
+  test/step_inputs_test.rb: 0.7
   test/system_opengl_test.rb: 0.0
-  test/test_task_test.rb: 0.1
-  test/version_commit_test.rb: 0.2
+  test/test_durations_test.rb: 0.1
+  test/test_task_test.rb: 0.2
+  test/time_zones_test.rb: 0.2
+  test/token_job_test.rb: 0.0
+  test/unit_check_possible_test.rb: 0.0
+  test/unpacked_runtimes_test.rb: 0.1
+  test/unreleased_entries_test.rb: 0.0
+  test/version_commit_test.rb: 5.9
+  test/version_files_test.rb: 0.0
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
+  test/vulnerability_watch_test.rb: 0.0
+  test/windowed_apps_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_artifacts_test.rb: 0.0
+  test/workflow_artifacts_test.rb: 0.1
   test/workflow_build_cop_test.rb: 0.0
-  test/workflow_caches_test.rb: 0.2
+  test/workflow_caches_test.rb: 0.1
+  test/workflow_checks_checkout_test.rb: 0.1
   test/workflow_concurrency_test.rb: 0.0
   test/workflow_delivery_apps_test.rb: 0.0
-  test/workflow_examples_test.rb: 0.1
+  test/workflow_examples_test.rb: 0.0
   test/workflow_gradle_test.rb: 0.0
-  test/workflow_images_test.rb: 0.1
-  test/workflow_installed_schedule_test.rb: 0.1
-  test/workflow_installed_test.rb: 0.0
+  test/workflow_images_test.rb: 0.5
+  test/workflow_installed_schedule_test.rb: 0.2
+  test/workflow_installed_test.rb: 0.3
   test/workflow_keepalive_test.rb: 0.0
+  test/workflow_layout_test.rb: 0.0
+  test/workflow_licensing_record_test.rb: 0.0
+  test/workflow_mise_install_test.rb: 0.1
+  test/workflow_parity_test.rb: 0.0
+  test/workflow_permissions_test.rb: 0.0
+  test/workflow_pin_watch_test.rb: 0.0
+  test/workflow_pins_test.rb: 0.0
   test/workflow_proven_test.rb: 0.1
-  test/workflow_release_test.rb: 0.1
-  test/workflow_retention_test.rb: 0.1
+  test/workflow_release_test.rb: 0.0
+  test/workflow_retention_test.rb: 0.0
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
+  test/workflow_waits_test.rb: 0.0
+  test/xcodegen_required_test.rb: 0.0
 x64-mingw-ucrt:
   test/adr_citations_test.rb: 0.2
   test/adr_digest_test.rb: 0.0
+  test/app_gems_test.rb: 0.0
   test/app_image_test.rb: 0.0
-  test/app_test.rb: 0.2
-  test/archive_test.rb: 0.1
-  test/assembly_test.rb: 0.0
+  test/app_name_script_test.rb: 0.2
+  test/app_ruby_script_test.rb: 0.6
+  test/app_test.rb: 0.5
+  test/appimage_runtime_test.rb: 0.2
+  test/archive_test.rb: 0.3
+  test/assembly_build_tools_test.rb: 0.0
+  test/assembly_test.rb: 0.1
+  test/binary_objdump_test.rb: 0.0
   test/binary_test.rb: 0.0
-  test/build_command_test.rb: 0.8
-  test/build_from_test.rb: 2.2
-  test/bundle_test.rb: 3.9
+  test/build_command_test.rb: 7.5
+  test/build_from_test.rb: 2.7
+  test/bundle_test.rb: 5.6
+  test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
-  test/shipped_libraries_test.rb: 0.0
-  test/ci_runs_test.rb: 1.1
-  test/cli_test.rb: 0.0
+  test/check_steps_test.rb: 0.0
+  test/ci_plan_test.rb: 24.5
+  test/ci_runs_test.rb: 1.6
+  test/cli_test.rb: 0.1
   test/command_line_exit_codes_test.rb: 0.0
   test/config_document_test.rb: 0.0
-  test/config_test.rb: 0.1
-  test/contributor_tools_test.rb: 0.1
-  test/deb_test.rb: 0.0
+  test/config_test.rb: 0.3
+  test/contributor_tools_test.rb: 0.0
+  test/deb_test.rb: 0.1
+  test/decompressor_test.rb: 1.1
+  test/deliver_notices_test.rb: 14.8
   test/desktop_entry_test.rb: 0.0
-  test/download_cache_test.rb: 28.0
-  test/download_test.rb: 11.7
+  test/download_cache_test.rb: 28.5
+  test/download_test.rb: 13.3
   test/entry_test.rb: 0.0
-  test/evaluation_test.rb: 0.1
+  test/evaluation_test.rb: 0.2
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
-  test/gem_app_build_test.rb: 1.4
-  test/gem_fetcher_test.rb: 0.8
-  test/gem_files_test.rb: 0.1
+  test/fixture_gems_test.rb: 0.1
+  test/fixture_lockfiles_test.rb: 0.0
+  test/fledge_app_test.rb: 0.3
+  test/fledge_kdl_schema_test.rb: 6.0
+  test/gem_app_build_test.rb: 2.0
+  test/gem_fetcher_test.rb: 1.0
+  test/gem_files_test.rb: 0.2
+  test/gem_folder_test.rb: 0.1
+  test/gem_mirror_test.rb: 1.2
   test/gem_package_test.rb: 0.1
   test/gem_wrapper_test.rb: 0.0
   test/git_gem_test.rb: 0.0
-  test/github_api_test.rb: 0.3
-  test/gradle_dependencies_test.rb: 0.1
+  test/github_api_test.rb: 1.6
+  test/gradle_build_test.rb: 0.0
+  test/gradle_dependencies_test.rb: 0.5
+  test/hide_typelib_script_test.rb: 0.1
   test/identity_test.rb: 0.0
-  test/installers_test.rb: 0.0
-  test/integration/alpine_packages_script_test.rb: 0.8
-  test/integration/assembly_tools_test.rb: 5.4
-  test/integration/build_from_tools_test.rb: 1.2
-  test/integration/build_output_test.rb: 1.6
-  test/integration/built_app_test.rb: 543.9
-  test/integration/shipped_libraries_test.rb: 0.0
+  test/install_name_tool_test.rb: 0.0
+  test/installers_test.rb: 1.1
+  test/integration/alpine_packages_script_test.rb: 3.2
+  test/integration/appkit_document_test.rb: 0.0
+  test/integration/assembly_tools_test.rb: 6.0
+  test/integration/build_from_tools_test.rb: 1.8
+  test/integration/build_output_test.rb: 2.4
+  test/integration/built_app_test.rb: 1030.5
   test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.1
+  test/integration/cpp_extension_test.rb: 10.6
   test/integration/deb_dependencies_test.rb: 0.0
   test/integration/dmg_test.rb: 0.0
-  test/integration/download_processes_test.rb: 1.5
+  test/integration/download_processes_test.rb: 1.6
   test/integration/example_extensions_test.rb: 0.0
-  test/integration/exe_test.rb: 2.0
-  test/integration/fast_check_test.rb: 4.2
-  test/integration/gem_app_windows_build_test.rb: 2.6
-  test/integration/gemspec_loads_test.rb: 8.6
-  test/integration/git_checkout_test.rb: 6.5
-  test/integration/git_gem_build_test.rb: 2.3
-  test/integration/launcher_bundler_test.rb: 3.4
+  test/integration/exe_test.rb: 2.5
+  test/integration/extract_tar_zst_test.rb: 0.1
+  test/integration/fast_check_test.rb: 4.1
+  test/integration/file_forks_test.rb: 0.0
+  test/integration/fledge_app_test.rb: 114.9
+  test/integration/gem_app_windows_build_test.rb: 3.8
+  test/integration/gemspec_loads_test.rb: 2.2
+  test/integration/git_checkout_test.rb: 10.0
+  test/integration/git_gem_build_test.rb: 8.8
+  test/integration/hand_back_script_test.rb: 0.0
+  test/integration/ignored_build_test.rb: 2.7
+  test/integration/ignored_files_test.rb: 1.5
+  test/integration/launcher_bundler_test.rb: 7.4
   test/integration/launcher_documents_test.rb: 0.0
   test/integration/launcher_environment_test.rb: 0.0
+  test/integration/launcher_loaded_ruby_test.rb: 0.0
+  test/integration/launcher_ruby_api_test.rb: 0.0
   test/integration/launcher_setup_failure_test.rb: 0.0
-  test/integration/licensing_page_test.rb: 0.0
+  test/integration/licensing_page_test.rb: 0.6
+  test/integration/licensing_record_script_test.rb: 17.8
   test/integration/linkage_mach_o_test.rb: 0.0
+  test/integration/linux_runtime_script_test.rb: 0.0
+  test/integration/loaded_runtime_test.rb: 0.0
   test/integration/mac_signing_test.rb: 0.0
-  test/integration/makensis_test.rb: 5.1
+  test/integration/makensis_test.rb: 11.2
+  test/integration/misses_watch_script_test.rb: 3.0
   test/integration/mobile_built_files_test.rb: 0.0
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.0
   test/integration/mobile_default_gems_test.rb: 0.0
-  test/integration/mobile_extension_symbols_test.rb: 0.6
+  test/integration/mobile_extension_symbols_test.rb: 0.2
   test/integration/mobile_extensions_build_test.rb: 0.1
   test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
   test/integration/mobile_library_links_test.rb: 0.0
   test/integration/mobile_linked_symbols_test.rb: 0.0
   test/integration/mobile_output_test.rb: 0.0
-  test/integration/mobile_parity_https_test.rb: 0.8
-  test/integration/mobile_parity_projects_test.rb: 0.9
+  test/integration/mobile_parity_https_test.rb: 0.7
+  test/integration/mobile_parity_projects_test.rb: 2.5
   test/integration/mobile_ruby_program_test.rb: 0.0
-  test/integration/native_build_test.rb: 119.9
+  test/integration/native_build_test.rb: 258.7
   test/integration/notary_test.rb: 0.0
   test/integration/openssl_gem_test.rb: 0.0
-  test/integration/parity_probe_test.rb: 9.0
+  test/integration/outfit_watch_script_test.rb: 3.2
+  test/integration/parity_probe_test.rb: 16.8
   test/integration/phone_test_command_test.rb: 0.0
+  test/integration/pin_hold_history_test.rb: 1.8
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_spec_pick_test.rb: 5.2
-  test/integration/rubygems_defaults_test.rb: 0.1
-  test/integration/rust_lengths_test.rb: 0.5
+  test/integration/pin_watch_push_test.rb: 44.9
+  test/integration/pin_watch_script_test.rb: 48.2
+  test/integration/process_tree_test.rb: 1.1
+  test/integration/ruby_spec_pick_test.rb: 8.4
+  test/integration/rubygems_defaults_test.rb: 0.2
+  test/integration/run_alpine_checks_script_test.rb: 0.0
+  test/integration/rust_lengths_test.rb: 12.9
+  test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.1
+  test/integration/test_passes_test.rb: 5.5
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
-  test/integration/windows_signed_build_test.rb: 70.9
+  test/integration/unit_check_test.rb: 0.0
+  test/integration/windows_signed_build_test.rb: 142.1
+  test/ios_framework_tools_test.rb: 0.0
+  test/ios_frameworks_test.rb: 0.0
+  test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
   test/ios_ruby_extensions_test.rb: 0.0
-  test/kdl_examples_test.rb: 0.1
+  test/kdl_examples_test.rb: 0.4
+  test/license_audit_outfit_android_test.rb: 0.0
+  test/license_audit_outfit_ios_test.rb: 0.0
+  test/license_audit_outfit_test.rb: 0.0
   test/license_audit_test.rb: 0.0
   test/license_policy_test.rb: 0.0
-  test/licensing_page_test.rb: 0.2
-  test/line_endings_test.rb: 0.2
+  test/licensing_page_test.rb: 2.9
+  test/line_endings_test.rb: 0.6
   test/linkage_test.rb: 0.0
-  test/lint_files_test.rb: 0.1
+  test/lint_files_test.rb: 0.9
+  test/linux_floor_pages_test.rb: 0.0
+  test/linux_floor_test.rb: 0.0
   test/locked_gem_test.rb: 0.0
   test/long_path_test.rb: 0.0
   test/mac_bundle_test.rb: 0.0
-  test/mobile_build_test.rb: 2.4
+  test/mise_install_test.rb: 6.3
+  test/misses_test.rb: 15.6
+  test/mobile_build_test.rb: 4.6
   test/mobile_extensions_left_files_test.rb: 0.1
-  test/mobile_extensions_test.rb: 0.2
+  test/mobile_extensions_test.rb: 8.2
+  test/mobile_gem_host_test.rb: 2.1
+  test/mobile_host_gems_test.rb: 0.0
   test/mobile_ios_archive_test.rb: 0.0
+  test/mobile_parity_device_test.rb: 0.0
   test/mobile_parity_https_test.rb: 0.0
-  test/mobile_parity_test.rb: 0.2
+  test/mobile_parity_test.rb: 2.3
   test/mobile_platform_test.rb: 0.0
-  test/mobile_rake_build_test.rb: 0.0
+  test/mobile_rake_build_test.rb: 0.1
   test/mobile_runtime_test.rb: 0.2
-  test/mobile_template_contract_test.rb: 0.3
+  test/mobile_template_contract_test.rb: 0.2
+  test/mobile_versions_test.rb: 0.0
   test/msix_test.rb: 0.1
-  test/native_build_built_files_test.rb: 0.1
+  test/native_build_built_files_test.rb: 0.2
   test/native_build_floors_test.rb: 0.0
+  test/native_build_gcc_runtime_test.rb: 0.7
   test/native_build_msys2_test.rb: 0.0
-  test/native_build_runtime_ruby_test.rb: 0.0
+  test/native_build_runtime_ruby_test.rb: 1.9
   test/native_build_skipped_test.rb: 0.0
-  test/nsis_test.rb: 0.0
+  test/nsis_test.rb: 0.1
+  test/obligations_report_test.rb: 0.0
+  test/parallel_runs_test.rb: 0.0
   test/parity_justified_test.rb: 0.0
-  test/parity_test.rb: 0.0
+  test/parity_test.rb: 0.1
+  test/passed_steps_test.rb: 0.0
   test/phone_command_test.rb: 0.0
   test/phone_required_test.rb: 0.0
   test/phone_run_test.rb: 0.0
-  test/pin_move_test.rb: 2.9
-  test/pin_watch_test.rb: 0.3
+  test/pin_check_test.rb: 0.5
+  test/pin_hold_test.rb: 0.0
+  test/pin_move_test.rb: 0.8
+  test/pin_watch_build_tools_revision_test.rb: 0.0
+  test/pin_watch_file_set_test.rb: 0.0
+  test/pin_watch_source_revision_test.rb: 0.0
+  test/pin_watch_test.rb: 1.6
+  test/pins_test.rb: 0.0
+  test/plan_base_test.rb: 13.5
   test/platform_test.rb: 0.0
+  test/pre_push_test.rb: 3.7
+  test/precompiled_gems_test.rb: 0.0
+  test/project_files_test.rb: 0.1
+  test/pym_test.rb: 1.6
   test/quarantine_test.rb: 0.0
-  test/release_files_test.rb: 0.7
-  test/ruby_header_test.rb: 0.1
-  test/ruby_spec_test.rb: 0.0
-  test/ruby_warnings_test.rb: 0.0
-  test/runner_apt_update_test.rb: 0.9
-  test/runnerless_runs_test.rb: 4.3
-  test/runtime_builder_key_test.rb: 0.2
-  test/runtime_builder_test.rb: 0.3
-  test/runtime_contents_test.rb: 0.5
+  test/release_files_test.rb: 2.8
+  test/ruby_header_test.rb: 0.2
+  test/ruby_spec_test.rb: 1.4
+  test/ruby_warnings_test.rb: 0.1
+  test/run_paths_macho_test.rb: 0.0
+  test/run_paths_systems_test.rb: 0.0
+  test/run_paths_test.rb: 0.0
+  test/runner_apt_update_test.rb: 1.2
+  test/runnerless_runs_test.rb: 7.0
+  test/runtime_builder_glibc_runtime_test.rb: 0.0
+  test/runtime_builder_key_test.rb: 0.7
+  test/runtime_builder_musl_runtime_test.rb: 0.0
+  test/runtime_builder_outfit_test.rb: 0.5
+  test/runtime_builder_test.rb: 0.5
+  test/runtime_comparison_test.rb: 1.0
+  test/runtime_contents_test.rb: 1.3
   test/runtime_hardening_test.rb: 0.0
-  test/runtime_proof_test.rb: 0.0
+  test/runtime_proof_test.rb: 0.1
   test/runtime_task_test.rb: 0.0
-  test/runtimes_test.rb: 0.5
+  test/runtimes_test.rb: 3.4
+  test/sbom_test.rb: 0.0
+  test/scratch_working_directory_test.rb: 0.0
+  test/shared_builds_test.rb: 0.0
+  test/shipped_libraries_run_paths_test.rb: 0.0
+  test/shipped_libraries_test.rb: 0.0
+  test/shm_tmpdir_test.rb: 1.3
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
+  test/source_digest_test.rb: 0.0
+  test/stale_caches_test.rb: 0.0
+  test/step_inputs_test.rb: 2.1
   test/system_opengl_test.rb: 0.0
-  test/test_task_test.rb: 0.2
-  test/version_commit_test.rb: 0.4
+  test/test_durations_test.rb: 0.1
+  test/test_task_test.rb: 0.7
+  test/time_zones_test.rb: 0.3
+  test/token_job_test.rb: 0.0
+  test/unit_check_possible_test.rb: 0.0
+  test/unpacked_runtimes_test.rb: 0.1
+  test/unreleased_entries_test.rb: 0.0
+  test/version_commit_test.rb: 4.1
+  test/version_files_test.rb: 0.0
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
+  test/vulnerability_watch_test.rb: 0.0
+  test/windowed_apps_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_artifacts_test.rb: 0.0
+  test/workflow_artifacts_test.rb: 0.1
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.2
+  test/workflow_checks_checkout_test.rb: 0.1
   test/workflow_concurrency_test.rb: 0.0
   test/workflow_delivery_apps_test.rb: 0.0
-  test/workflow_examples_test.rb: 0.1
+  test/workflow_examples_test.rb: 0.0
   test/workflow_gradle_test.rb: 0.1
-  test/workflow_images_test.rb: 0.2
-  test/workflow_installed_schedule_test.rb: 0.3
-  test/workflow_installed_test.rb: 0.0
-  test/workflow_keepalive_test.rb: 0.1
-  test/workflow_proven_test.rb: 0.2
-  test/workflow_release_test.rb: 0.1
+  test/workflow_images_test.rb: 0.1
+  test/workflow_installed_schedule_test.rb: 0.5
+  test/workflow_installed_test.rb: 1.3
+  test/workflow_keepalive_test.rb: 0.0
+  test/workflow_layout_test.rb: 0.0
+  test/workflow_licensing_record_test.rb: 0.0
+  test/workflow_mise_install_test.rb: 0.1
+  test/workflow_parity_test.rb: 0.0
+  test/workflow_permissions_test.rb: 0.0
+  test/workflow_pin_watch_test.rb: 0.0
+  test/workflow_pins_test.rb: 0.0
+  test/workflow_proven_test.rb: 0.5
+  test/workflow_release_test.rb: 0.0
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
+  test/workflow_waits_test.rb: 0.2
+  test/xcodegen_required_test.rb: 0.0
 x86_64-linux:
   test/adr_citations_test.rb: 0.0
   test/adr_digest_test.rb: 0.0
+  test/app_gems_test.rb: 0.3
   test/app_image_test.rb: 0.1
+  test/app_name_script_test.rb: 0.0
+  test/app_ruby_script_test.rb: 0.1
   test/app_test.rb: 0.0
-  test/archive_test.rb: 0.0
-  test/assembly_test.rb: 0.3
-  test/binary_test.rb: 0.0
-  test/build_command_test.rb: 0.2
-  test/build_from_test.rb: 0.5
-  test/bundle_test.rb: 0.6
+  test/appimage_runtime_test.rb: 0.0
+  test/archive_test.rb: 0.1
+  test/assembly_build_tools_test.rb: 0.0
+  test/assembly_test.rb: 0.5
+  test/binary_objdump_test.rb: 0.0
+  test/binary_test.rb: 0.2
+  test/build_command_test.rb: 0.5
+  test/build_from_test.rb: 1.9
+  test/bundle_test.rb: 0.9
+  test/bundler_pages_test.rb: 0.0
   test/cache_tag_test.rb: 0.0
-  test/shipped_libraries_test.rb: 0.0
+  test/check_steps_test.rb: 0.0
+  test/ci_plan_test.rb: 2.2
   test/ci_runs_test.rb: 0.0
   test/cli_test.rb: 0.0
   test/command_line_exit_codes_test.rb: 0.0
   test/config_document_test.rb: 0.0
-  test/config_test.rb: 0.0
+  test/config_test.rb: 0.1
   test/contributor_tools_test.rb: 0.0
-  test/deb_test.rb: 0.2
+  test/deb_test.rb: 0.4
+  test/decompressor_test.rb: 0.4
+  test/deliver_notices_test.rb: 1.6
   test/desktop_entry_test.rb: 0.0
   test/download_cache_test.rb: 0.3
-  test/download_test.rb: 2.0
+  test/download_test.rb: 2.1
   test/entry_test.rb: 0.0
   test/evaluation_test.rb: 0.0
   test/examples_lockfiles_test.rb: 0.0
   test/examples_ruby_only_test.rb: 0.0
-  test/gem_app_build_test.rb: 0.4
+  test/fixture_gems_test.rb: 0.1
+  test/fixture_lockfiles_test.rb: 0.0
+  test/fledge_app_test.rb: 0.0
+  test/fledge_kdl_schema_test.rb: 3.6
+  test/gem_app_build_test.rb: 0.7
   test/gem_fetcher_test.rb: 0.0
   test/gem_files_test.rb: 0.0
+  test/gem_folder_test.rb: 0.0
+  test/gem_mirror_test.rb: 0.5
   test/gem_package_test.rb: 0.0
   test/gem_wrapper_test.rb: 0.0
   test/git_gem_test.rb: 0.0
-  test/github_api_test.rb: 0.0
+  test/github_api_test.rb: 0.4
+  test/gradle_build_test.rb: 0.0
   test/gradle_dependencies_test.rb: 0.0
+  test/hide_typelib_script_test.rb: 0.0
   test/identity_test.rb: 0.0
-  test/installers_test.rb: 0.0
-  test/integration/alpine_packages_script_test.rb: 0.1
+  test/install_name_tool_test.rb: 0.0
+  test/installers_test.rb: 0.5
+  test/integration/alpine_packages_script_test.rb: 0.9
+  test/integration/appkit_document_test.rb: 0.0
   test/integration/assembly_tools_test.rb: 0.0
   test/integration/build_from_tools_test.rb: 0.0
-  test/integration/build_output_test.rb: 0.3
-  test/integration/built_app_test.rb: 294.9
-  test/integration/shipped_libraries_test.rb: 0.0
+  test/integration/build_output_test.rb: 0.4
+  test/integration/built_app_test.rb: 304.5
   test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.0
-  test/integration/deb_dependencies_test.rb: 1.1
+  test/integration/cpp_extension_test.rb: 5.9
+  test/integration/deb_dependencies_test.rb: 1.2
   test/integration/dmg_test.rb: 0.0
-  test/integration/download_processes_test.rb: 1.2
+  test/integration/download_processes_test.rb: 1.3
   test/integration/example_extensions_test.rb: 4.4
-  test/integration/exe_test.rb: 0.8
+  test/integration/exe_test.rb: 1.6
+  test/integration/extract_tar_zst_test.rb: 0.2
   test/integration/fast_check_test.rb: 0.2
+  test/integration/file_forks_test.rb: 3.3
+  test/integration/fledge_app_test.rb: 0.2
   test/integration/gem_app_windows_build_test.rb: 0.0
-  test/integration/gemspec_loads_test.rb: 3.4
-  test/integration/git_checkout_test.rb: 0.3
-  test/integration/git_gem_build_test.rb: 0.3
-  test/integration/launcher_bundler_test.rb: 0.9
+  test/integration/gemspec_loads_test.rb: 0.8
+  test/integration/git_checkout_test.rb: 0.5
+  test/integration/git_gem_build_test.rb: 0.5
+  test/integration/hand_back_script_test.rb: 0.0
+  test/integration/ignored_build_test.rb: 0.2
+  test/integration/ignored_files_test.rb: 0.4
+  test/integration/launcher_bundler_test.rb: 2.1
   test/integration/launcher_documents_test.rb: 0.0
   test/integration/launcher_environment_test.rb: 0.8
-  test/integration/launcher_setup_failure_test.rb: 0.9
-  test/integration/licensing_page_test.rb: 0.0
+  test/integration/launcher_loaded_ruby_test.rb: 2.4
+  test/integration/launcher_ruby_api_test.rb: 0.1
+  test/integration/launcher_setup_failure_test.rb: 1.1
+  test/integration/licensing_page_test.rb: 7.9
+  test/integration/licensing_record_script_test.rb: 2.4
   test/integration/linkage_mach_o_test.rb: 0.0
+  test/integration/linux_runtime_script_test.rb: 4.3
+  test/integration/loaded_runtime_test.rb: 1.2
   test/integration/mac_signing_test.rb: 0.0
   test/integration/makensis_test.rb: 0.0
+  test/integration/misses_watch_script_test.rb: 0.2
   test/integration/mobile_built_files_test.rb: 0.0
   test/integration/mobile_closures_test.rb: 0.0
   test/integration/mobile_commands_test.rb: 0.2
@@ -744,100 +1197,445 @@ x86_64-linux:
   test/integration/mobile_extensions_build_test.rb: 0.0
   test/integration/mobile_extensions_project_test.rb: 0.0
   test/integration/mobile_ffi_extconf_test.rb: 0.0
-  test/integration/mobile_library_links_test.rb: 0.4
+  test/integration/mobile_library_links_test.rb: 0.6
   test/integration/mobile_linked_symbols_test.rb: 0.0
-  test/integration/mobile_output_test.rb: 2.4
-  test/integration/mobile_parity_https_test.rb: 0.6
-  test/integration/mobile_parity_projects_test.rb: 0.3
-  test/integration/mobile_ruby_program_test.rb: 5.9
-  test/integration/native_build_test.rb: 78.8
+  test/integration/mobile_output_test.rb: 2.6
+  test/integration/mobile_parity_https_test.rb: 0.5
+  test/integration/mobile_parity_projects_test.rb: 0.8
+  test/integration/mobile_ruby_program_test.rb: 2.2
+  test/integration/native_build_test.rb: 174.6
   test/integration/notary_test.rb: 0.0
-  test/integration/openssl_gem_test.rb: 7.5
-  test/integration/parity_probe_test.rb: 4.2
+  test/integration/openssl_gem_test.rb: 6.4
+  test/integration/outfit_watch_script_test.rb: 0.1
+  test/integration/parity_probe_test.rb: 12.2
   test/integration/phone_test_command_test.rb: 0.0
+  test/integration/pin_hold_history_test.rb: 0.1
   test/integration/pin_member_test.rb: 0.1
-  test/integration/ruby_spec_pick_test.rb: 1.0
+  test/integration/pin_watch_push_test.rb: 0.7
+  test/integration/pin_watch_script_test.rb: 12.7
+  test/integration/process_tree_test.rb: 1.7
+  test/integration/ruby_spec_pick_test.rb: 2.0
   test/integration/rubygems_defaults_test.rb: 0.0
-  test/integration/rust_lengths_test.rb: 0.5
+  test/integration/run_alpine_checks_script_test.rb: 0.8
+  test/integration/rust_lengths_test.rb: 6.8
+  test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.0
+  test/integration/test_passes_test.rb: 0.3
   test/integration/tier_test.rb: 0.0
-  test/integration/typelib_test.rb: 40.2
+  test/integration/typelib_test.rb: 9.0
+  test/integration/unit_check_test.rb: 7.6
   test/integration/windows_signed_build_test.rb: 0.0
+  test/ios_framework_tools_test.rb: 0.0
+  test/ios_frameworks_test.rb: 0.0
+  test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
   test/ios_ruby_extensions_test.rb: 0.0
-  test/kdl_examples_test.rb: 0.0
-  test/license_audit_test.rb: 0.7
+  test/kdl_examples_test.rb: 0.1
+  test/license_audit_outfit_android_test.rb: 0.1
+  test/license_audit_outfit_ios_test.rb: 0.1
+  test/license_audit_outfit_test.rb: 1.2
+  test/license_audit_test.rb: 1.3
   test/license_policy_test.rb: 0.0
-  test/licensing_page_test.rb: 0.1
+  test/licensing_page_test.rb: 2.4
   test/line_endings_test.rb: 0.1
-  test/linkage_test.rb: 0.0
-  test/lint_files_test.rb: 0.0
+  test/linkage_test.rb: 0.3
+  test/lint_files_test.rb: 0.1
+  test/linux_floor_pages_test.rb: 0.0
+  test/linux_floor_test.rb: 0.0
   test/locked_gem_test.rb: 0.0
   test/long_path_test.rb: 0.0
   test/mac_bundle_test.rb: 0.0
-  test/mobile_build_test.rb: 0.4
+  test/mise_install_test.rb: 0.3
+  test/misses_test.rb: 4.5
+  test/mobile_build_test.rb: 1.4
   test/mobile_extensions_left_files_test.rb: 0.0
-  test/mobile_extensions_test.rb: 0.0
+  test/mobile_extensions_test.rb: 1.6
+  test/mobile_gem_host_test.rb: 0.6
+  test/mobile_host_gems_test.rb: 0.0
   test/mobile_ios_archive_test.rb: 0.0
+  test/mobile_parity_device_test.rb: 0.0
   test/mobile_parity_https_test.rb: 0.0
-  test/mobile_parity_test.rb: 0.1
+  test/mobile_parity_test.rb: 0.8
   test/mobile_platform_test.rb: 0.0
   test/mobile_rake_build_test.rb: 0.0
-  test/mobile_runtime_test.rb: 0.1
-  test/mobile_template_contract_test.rb: 0.1
+  test/mobile_runtime_test.rb: 0.5
+  test/mobile_template_contract_test.rb: 0.2
+  test/mobile_versions_test.rb: 0.0
   test/msix_test.rb: 0.0
   test/native_build_built_files_test.rb: 0.0
-  test/native_build_floors_test.rb: 0.0
+  test/native_build_floors_test.rb: 0.1
+  test/native_build_gcc_runtime_test.rb: 0.7
   test/native_build_msys2_test.rb: 0.0
-  test/native_build_runtime_ruby_test.rb: 0.0
+  test/native_build_runtime_ruby_test.rb: 0.2
   test/native_build_skipped_test.rb: 0.0
-  test/nsis_test.rb: 0.0
+  test/nsis_test.rb: 0.1
+  test/obligations_report_test.rb: 0.0
+  test/parallel_runs_test.rb: 0.0
   test/parity_justified_test.rb: 0.0
   test/parity_test.rb: 0.0
+  test/passed_steps_test.rb: 0.0
   test/phone_command_test.rb: 0.0
   test/phone_required_test.rb: 0.0
   test/phone_run_test.rb: 0.0
-  test/pin_move_test.rb: 0.2
-  test/pin_watch_test.rb: 0.1
+  test/pin_check_test.rb: 0.1
+  test/pin_hold_test.rb: 0.0
+  test/pin_move_test.rb: 0.9
+  test/pin_watch_build_tools_revision_test.rb: 0.0
+  test/pin_watch_file_set_test.rb: 0.1
+  test/pin_watch_source_revision_test.rb: 0.0
+  test/pin_watch_test.rb: 0.5
+  test/pins_test.rb: 0.0
+  test/plan_base_test.rb: 0.7
   test/platform_test.rb: 0.0
+  test/pre_push_test.rb: 1.1
+  test/precompiled_gems_test.rb: 0.1
+  test/project_files_test.rb: 0.0
+  test/pym_test.rb: 1.7
   test/quarantine_test.rb: 0.0
-  test/release_files_test.rb: 0.6
+  test/release_files_test.rb: 2.3
   test/ruby_header_test.rb: 0.0
-  test/ruby_spec_test.rb: 0.0
+  test/ruby_spec_test.rb: 0.8
   test/ruby_warnings_test.rb: 0.0
-  test/runner_apt_update_test.rb: 0.0
-  test/runnerless_runs_test.rb: 0.1
-  test/runtime_builder_key_test.rb: 0.0
-  test/runtime_builder_test.rb: 0.1
-  test/runtime_contents_test.rb: 0.1
+  test/run_paths_macho_test.rb: 0.0
+  test/run_paths_systems_test.rb: 0.0
+  test/run_paths_test.rb: 0.1
+  test/runner_apt_update_test.rb: 0.1
+  test/runnerless_runs_test.rb: 0.2
+  test/runtime_builder_glibc_runtime_test.rb: 0.0
+  test/runtime_builder_key_test.rb: 0.2
+  test/runtime_builder_musl_runtime_test.rb: 0.0
+  test/runtime_builder_outfit_test.rb: 0.0
+  test/runtime_builder_test.rb: 0.4
+  test/runtime_comparison_test.rb: 0.3
+  test/runtime_contents_test.rb: 0.9
   test/runtime_hardening_test.rb: 0.0
-  test/runtime_proof_test.rb: 0.0
+  test/runtime_proof_test.rb: 0.1
   test/runtime_task_test.rb: 0.0
   test/runtimes_test.rb: 0.0
+  test/sbom_test.rb: 0.0
+  test/scratch_working_directory_test.rb: 0.0
+  test/shared_builds_test.rb: 0.0
+  test/shipped_libraries_run_paths_test.rb: 0.0
+  test/shipped_libraries_test.rb: 0.1
+  test/shm_tmpdir_test.rb: 0.1
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
+  test/source_digest_test.rb: 0.0
+  test/stale_caches_test.rb: 0.0
+  test/step_inputs_test.rb: 0.1
   test/system_opengl_test.rb: 0.0
-  test/test_task_test.rb: 0.0
-  test/version_commit_test.rb: 0.0
+  test/test_durations_test.rb: 0.0
+  test/test_task_test.rb: 0.1
+  test/time_zones_test.rb: 0.2
+  test/token_job_test.rb: 0.0
+  test/unit_check_possible_test.rb: 0.0
+  test/unpacked_runtimes_test.rb: 0.0
+  test/unreleased_entries_test.rb: 0.0
+  test/version_commit_test.rb: 0.1
+  test/version_files_test.rb: 0.0
   test/version_test.rb: 0.0
   test/visual_c_runtime_test.rb: 0.0
+  test/vulnerability_watch_test.rb: 0.0
+  test/windowed_apps_test.rb: 0.0
   test/windows_dlls_test.rb: 0.0
   test/windows_resources_test.rb: 0.0
-  test/workflow_artifacts_test.rb: 0.0
+  test/workflow_artifacts_test.rb: 0.1
   test/workflow_build_cop_test.rb: 0.0
   test/workflow_caches_test.rb: 0.1
+  test/workflow_checks_checkout_test.rb: 0.1
   test/workflow_concurrency_test.rb: 0.0
   test/workflow_delivery_apps_test.rb: 0.0
-  test/workflow_examples_test.rb: 0.1
+  test/workflow_examples_test.rb: 0.0
   test/workflow_gradle_test.rb: 0.1
   test/workflow_images_test.rb: 0.1
   test/workflow_installed_schedule_test.rb: 0.0
-  test/workflow_installed_test.rb: 0.0
-  test/workflow_keepalive_test.rb: 0.1
-  test/workflow_proven_test.rb: 0.1
-  test/workflow_release_test.rb: 0.1
+  test/workflow_installed_test.rb: 0.1
+  test/workflow_keepalive_test.rb: 0.0
+  test/workflow_layout_test.rb: 0.0
+  test/workflow_licensing_record_test.rb: 0.0
+  test/workflow_mise_install_test.rb: 0.0
+  test/workflow_parity_test.rb: 0.0
+  test/workflow_permissions_test.rb: 0.0
+  test/workflow_pin_watch_test.rb: 0.0
+  test/workflow_pins_test.rb: 0.0
+  test/workflow_proven_test.rb: 0.0
+  test/workflow_release_test.rb: 0.0
   test/workflow_retention_test.rb: 0.1
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
   test/workflow_usage_test.rb: 0.0
+  test/workflow_waits_test.rb: 0.0
+  test/xcodegen_required_test.rb: 0.0
+x86_64-linux-musl:
+  test/adr_citations_test.rb: 0.2
+  test/adr_digest_test.rb: 0.0
+  test/app_gems_test.rb: 2.2
+  test/app_image_test.rb: 0.1
+  test/app_name_script_test.rb: 0.1
+  test/app_ruby_script_test.rb: 0.2
+  test/app_test.rb: 0.1
+  test/appimage_runtime_test.rb: 0.0
+  test/archive_test.rb: 0.4
+  test/assembly_build_tools_test.rb: 0.0
+  test/assembly_test.rb: 2.7
+  test/binary_objdump_test.rb: 0.0
+  test/binary_test.rb: 0.1
+  test/build_command_test.rb: 3.0
+  test/build_from_test.rb: 3.1
+  test/bundle_test.rb: 1.4
+  test/bundler_pages_test.rb: 0.1
+  test/cache_tag_test.rb: 0.0
+  test/check_steps_test.rb: 0.0
+  test/ci_plan_test.rb: 4.9
+  test/ci_runs_test.rb: 0.1
+  test/cli_test.rb: 0.0
+  test/command_line_exit_codes_test.rb: 0.0
+  test/config_document_test.rb: 0.0
+  test/config_test.rb: 0.3
+  test/contributor_tools_test.rb: 0.0
+  test/deb_test.rb: 0.1
+  test/decompressor_test.rb: 0.5
+  test/deliver_notices_test.rb: 3.1
+  test/desktop_entry_test.rb: 0.0
+  test/download_cache_test.rb: 0.3
+  test/download_test.rb: 2.5
+  test/entry_test.rb: 0.0
+  test/evaluation_test.rb: 0.1
+  test/examples_lockfiles_test.rb: 0.0
+  test/examples_ruby_only_test.rb: 0.0
+  test/fixture_gems_test.rb: 0.1
+  test/fixture_lockfiles_test.rb: 0.0
+  test/fledge_app_test.rb: 0.1
+  test/fledge_kdl_schema_test.rb: 7.1
+  test/gem_app_build_test.rb: 2.2
+  test/gem_fetcher_test.rb: 0.3
+  test/gem_files_test.rb: 0.4
+  test/gem_folder_test.rb: 0.0
+  test/gem_mirror_test.rb: 1.3
+  test/gem_package_test.rb: 0.1
+  test/gem_wrapper_test.rb: 0.0
+  test/git_gem_test.rb: 0.0
+  test/github_api_test.rb: 0.4
+  test/gradle_build_test.rb: 0.1
+  test/gradle_dependencies_test.rb: 0.2
+  test/hide_typelib_script_test.rb: 0.0
+  test/identity_test.rb: 0.0
+  test/install_name_tool_test.rb: 0.0
+  test/installers_test.rb: 1.0
+  test/integration/alpine_packages_script_test.rb: 0.1
+  test/integration/appkit_document_test.rb: 0.0
+  test/integration/assembly_tools_test.rb: 0.0
+  test/integration/build_from_tools_test.rb: 0.3
+  test/integration/build_output_test.rb: 0.7
+  test/integration/built_app_test.rb: 231.4
+  test/integration/command_line_contract_test.rb: 0.0
+  test/integration/command_test.rb: 0.1
+  test/integration/cpp_extension_test.rb: 9.2
+  test/integration/deb_dependencies_test.rb: 0.0
+  test/integration/dmg_test.rb: 0.0
+  test/integration/download_processes_test.rb: 1.6
+  test/integration/example_extensions_test.rb: 6.6
+  test/integration/exe_test.rb: 1.5
+  test/integration/extract_tar_zst_test.rb: 0.2
+  test/integration/fast_check_test.rb: 1.6
+  test/integration/file_forks_test.rb: 8.2
+  test/integration/fledge_app_test.rb: 70.5
+  test/integration/gem_app_windows_build_test.rb: 0.0
+  test/integration/gemspec_loads_test.rb: 1.6
+  test/integration/git_checkout_test.rb: 2.2
+  test/integration/git_gem_build_test.rb: 1.1
+  test/integration/hand_back_script_test.rb: 0.0
+  test/integration/ignored_build_test.rb: 1.3
+  test/integration/ignored_files_test.rb: 1.4
+  test/integration/launcher_bundler_test.rb: 2.3
+  test/integration/launcher_documents_test.rb: 0.0
+  test/integration/launcher_environment_test.rb: 2.6
+  test/integration/launcher_loaded_ruby_test.rb: 5.6
+  test/integration/launcher_ruby_api_test.rb: 0.1
+  test/integration/launcher_setup_failure_test.rb: 2.7
+  test/integration/licensing_page_test.rb: 0.0
+  test/integration/licensing_record_script_test.rb: 7.4
+  test/integration/linkage_mach_o_test.rb: 0.0
+  test/integration/linux_runtime_script_test.rb: 11.5
+  test/integration/loaded_runtime_test.rb: 4.4
+  test/integration/mac_signing_test.rb: 0.0
+  test/integration/makensis_test.rb: 0.0
+  test/integration/misses_watch_script_test.rb: 0.6
+  test/integration/mobile_built_files_test.rb: 0.0
+  test/integration/mobile_closures_test.rb: 0.0
+  test/integration/mobile_commands_test.rb: 0.3
+  test/integration/mobile_default_gems_test.rb: 0.0
+  test/integration/mobile_extension_symbols_test.rb: 0.0
+  test/integration/mobile_extensions_build_test.rb: 0.0
+  test/integration/mobile_extensions_project_test.rb: 0.0
+  test/integration/mobile_ffi_extconf_test.rb: 0.0
+  test/integration/mobile_library_links_test.rb: 1.5
+  test/integration/mobile_linked_symbols_test.rb: 0.0
+  test/integration/mobile_output_test.rb: 2.8
+  test/integration/mobile_parity_https_test.rb: 0.0
+  test/integration/mobile_parity_projects_test.rb: 0.0
+  test/integration/mobile_ruby_program_test.rb: 4.7
+  test/integration/native_build_test.rb: 173.4
+  test/integration/notary_test.rb: 0.0
+  test/integration/openssl_gem_test.rb: 14.3
+  test/integration/outfit_watch_script_test.rb: 0.5
+  test/integration/parity_probe_test.rb: 17.4
+  test/integration/phone_test_command_test.rb: 0.0
+  test/integration/pin_hold_history_test.rb: 0.7
+  test/integration/pin_watch_push_test.rb: 1.6
+  test/integration/pin_watch_script_test.rb: 39.8
+  test/integration/process_tree_test.rb: 2.6
+  test/integration/ruby_spec_pick_test.rb: 4.1
+  test/integration/rubygems_defaults_test.rb: 0.0
+  test/integration/run_alpine_checks_script_test.rb: 2.7
+  test/integration/rust_lengths_test.rb: 0.0
+  test/integration/shipped_libraries_test.rb: 0.0
+  test/integration/sign_command_signer_test.rb: 0.1
+  test/integration/test_passes_test.rb: 1.1
+  test/integration/tier_test.rb: 0.0
+  test/integration/typelib_test.rb: 17.9
+  test/integration/unit_check_test.rb: 17.8
+  test/integration/windows_signed_build_test.rb: 0.0
+  test/ios_framework_tools_test.rb: 0.0
+  test/ios_frameworks_test.rb: 0.0
+  test/ios_host_spec_test.rb: 0.0
+  test/ios_libraries_test.rb: 0.0
+  test/ios_ruby_extensions_test.rb: 0.0
+  test/kdl_examples_test.rb: 0.6
+  test/license_audit_outfit_android_test.rb: 0.2
+  test/license_audit_outfit_ios_test.rb: 0.0
+  test/license_audit_outfit_test.rb: 0.9
+  test/license_audit_test.rb: 2.5
+  test/license_policy_test.rb: 0.0
+  test/licensing_page_test.rb: 2.6
+  test/line_endings_test.rb: 0.3
+  test/linkage_test.rb: 0.2
+  test/lint_files_test.rb: 0.1
+  test/linux_floor_pages_test.rb: 0.0
+  test/linux_floor_test.rb: 0.0
+  test/locked_gem_test.rb: 0.0
+  test/long_path_test.rb: 0.0
+  test/mac_bundle_test.rb: 0.0
+  test/mise_install_test.rb: 0.6
+  test/misses_test.rb: 16.4
+  test/mobile_build_test.rb: 6.6
+  test/mobile_extensions_left_files_test.rb: 0.1
+  test/mobile_extensions_test.rb: 4.4
+  test/mobile_gem_host_test.rb: 2.9
+  test/mobile_host_gems_test.rb: 0.0
+  test/mobile_ios_archive_test.rb: 0.0
+  test/mobile_parity_device_test.rb: 0.0
+  test/mobile_parity_https_test.rb: 0.0
+  test/mobile_parity_test.rb: 1.3
+  test/mobile_platform_test.rb: 0.0
+  test/mobile_rake_build_test.rb: 0.0
+  test/mobile_runtime_test.rb: 0.3
+  test/mobile_template_contract_test.rb: 0.3
+  test/mobile_versions_test.rb: 0.0
+  test/msix_test.rb: 0.1
+  test/native_build_built_files_test.rb: 0.2
+  test/native_build_floors_test.rb: 0.7
+  test/native_build_gcc_runtime_test.rb: 0.6
+  test/native_build_msys2_test.rb: 0.1
+  test/native_build_runtime_ruby_test.rb: 0.6
+  test/native_build_skipped_test.rb: 0.0
+  test/nsis_test.rb: 0.0
+  test/obligations_report_test.rb: 0.0
+  test/parallel_runs_test.rb: 0.0
+  test/parity_justified_test.rb: 0.0
+  test/parity_test.rb: 0.0
+  test/passed_steps_test.rb: 0.0
+  test/phone_command_test.rb: 0.0
+  test/phone_required_test.rb: 0.0
+  test/phone_run_test.rb: 0.0
+  test/pin_check_test.rb: 0.4
+  test/pin_hold_test.rb: 0.0
+  test/pin_move_test.rb: 1.7
+  test/pin_watch_build_tools_revision_test.rb: 0.0
+  test/pin_watch_file_set_test.rb: 0.1
+  test/pin_watch_source_revision_test.rb: 0.0
+  test/pin_watch_test.rb: 1.2
+  test/pins_test.rb: 0.0
+  test/plan_base_test.rb: 4.8
+  test/platform_test.rb: 0.0
+  test/pre_push_test.rb: 2.4
+  test/precompiled_gems_test.rb: 0.0
+  test/project_files_test.rb: 0.0
+  test/pym_test.rb: 1.6
+  test/quarantine_test.rb: 0.0
+  test/release_files_test.rb: 3.8
+  test/ruby_header_test.rb: 0.0
+  test/ruby_spec_test.rb: 1.0
+  test/ruby_warnings_test.rb: 0.1
+  test/run_paths_macho_test.rb: 0.0
+  test/run_paths_systems_test.rb: 0.0
+  test/run_paths_test.rb: 0.5
+  test/runner_apt_update_test.rb: 0.1
+  test/runnerless_runs_test.rb: 0.1
+  test/runtime_builder_glibc_runtime_test.rb: 0.0
+  test/runtime_builder_key_test.rb: 0.5
+  test/runtime_builder_musl_runtime_test.rb: 0.0
+  test/runtime_builder_outfit_test.rb: 0.1
+  test/runtime_builder_test.rb: 1.1
+  test/runtime_comparison_test.rb: 1.4
+  test/runtime_contents_test.rb: 1.3
+  test/runtime_hardening_test.rb: 0.0
+  test/runtime_proof_test.rb: 0.1
+  test/runtime_task_test.rb: 0.0
+  test/runtimes_test.rb: 0.3
+  test/sbom_test.rb: 0.0
+  test/scratch_working_directory_test.rb: 0.0
+  test/shared_builds_test.rb: 0.0
+  test/shipped_libraries_run_paths_test.rb: 0.0
+  test/shipped_libraries_test.rb: 0.0
+  test/shm_tmpdir_test.rb: 0.2
+  test/sign_command_test.rb: 0.0
+  test/signing_test.rb: 0.0
+  test/source_digest_test.rb: 0.0
+  test/stale_caches_test.rb: 0.0
+  test/step_inputs_test.rb: 1.3
+  test/system_opengl_test.rb: 0.0
+  test/test_durations_test.rb: 0.1
+  test/test_task_test.rb: 0.1
+  test/time_zones_test.rb: 0.6
+  test/token_job_test.rb: 0.0
+  test/unit_check_possible_test.rb: 0.0
+  test/unpacked_runtimes_test.rb: 0.1
+  test/unreleased_entries_test.rb: 0.0
+  test/version_commit_test.rb: 1.3
+  test/version_files_test.rb: 0.0
+  test/version_test.rb: 0.0
+  test/visual_c_runtime_test.rb: 0.0
+  test/vulnerability_watch_test.rb: 0.0
+  test/windowed_apps_test.rb: 0.0
+  test/windows_dlls_test.rb: 0.0
+  test/windows_resources_test.rb: 0.0
+  test/workflow_artifacts_test.rb: 0.1
+  test/workflow_build_cop_test.rb: 0.0
+  test/workflow_caches_test.rb: 0.4
+  test/workflow_checks_checkout_test.rb: 0.1
+  test/workflow_concurrency_test.rb: 0.0
+  test/workflow_delivery_apps_test.rb: 0.0
+  test/workflow_examples_test.rb: 0.0
+  test/workflow_gradle_test.rb: 0.0
+  test/workflow_images_test.rb: 0.1
+  test/workflow_installed_schedule_test.rb: 0.1
+  test/workflow_installed_test.rb: 0.3
+  test/workflow_keepalive_test.rb: 0.1
+  test/workflow_layout_test.rb: 0.0
+  test/workflow_licensing_record_test.rb: 0.0
+  test/workflow_mise_install_test.rb: 0.2
+  test/workflow_parity_test.rb: 0.0
+  test/workflow_permissions_test.rb: 0.0
+  test/workflow_pin_watch_test.rb: 0.0
+  test/workflow_pins_test.rb: 0.2
+  test/workflow_proven_test.rb: 0.0
+  test/workflow_release_test.rb: 0.0
+  test/workflow_retention_test.rb: 0.0
+  test/workflow_ruby_spec_test.rb: 0.1
+  test/workflow_scripts_test.rb: 0.1
+  test/workflow_sparse_checkout_test.rb: 0.0
+  test/workflow_usage_test.rb: 0.0
+  test/workflow_waits_test.rb: 0.1
+  test/xcodegen_required_test.rb: 0.0

@@ -9,27 +9,29 @@
 # (tasks/ruby_header.rb), shellcheck, actionlint, and
 # clang-format; then usage lint when the Usage spec changes, REUSE, Alibi, Steep
 # and the RBS checks when typed code changes, RDoc's coverage when
-# documented code changes, and the unit tests. Where this Ruby can
-# fork, only the unit test files whose last pass here no longer holds
-# run, each in a process of its own (tasks/unit_check.rb).
-# The unit tests run in one lane and every other step one after another
-# in a second, at the same time (tasks/check_steps.rb), so the check
-# takes about as long as the longer lane. Each step prints its output
-# whole when it ends, never among another's. Every step runs, whichever
-# fail, and the check names the failed steps last. Stopping the check
-# stops everything it started (tasks/process_tree.rb).
-# The integration tests, RubyCritic, which fails nothing, and the unit
-# tests whose pass the check reuses are the gate's (rake), on every
-# system, which CI runs after the push.
+# documented code changes; and the unit test files the change calls for
+# (tasks/chosen_tests.rb), but the slow ones. They all run at once, each in
+# a process of its own, the lints first (tasks/check_steps.rb). Each step
+# prints its output whole when it ends, never among another's, and a test
+# file only when it fails. Every step runs, whichever fail, and the check
+# names the failed steps last. Stopping the check stops everything it started
+# (tasks/process_tree.rb).
+#
+# The lints and tests share one time limit (CHECK_SECONDS). It is a safety
+# net: what the check chooses is meant to end within it. When it ends, the
+# check stops what still runs, names what it didn't finish, and passes when
+# nothing had failed. CI runs all of it after the push, with the integration
+# tests and RubyCritic, on every system.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
-  require "fileutils"
-  require "tmpdir"
   require_relative "check_steps"
+  require_relative "chosen_tests"
   require_relative "fast_check"
-  require_relative "test_passes"
+  require_relative "misses"
   require_relative "ruby_header"
-  require_relative "unit_check"
+
+  # The hook's 60 seconds, less what setup takes before the check starts.
+  check_seconds = 40
 
   root = File.expand_path("..", __dir__)
   check = FastCheck.new(root:, base: arguments[:base])
@@ -43,17 +45,20 @@ task :check, [:base] do |_task, arguments|
   # step "Fail if the gate changed a file" then fails the run.
   failures = RubyHeader.check(root, check.present)
 
-  unit_passes = UnitCheck.passes(root) if UnitCheck.possible?(root)
-  before = unit_passes&.files
-  FileUtils.mkdir_p(File.join(root, "tmp"))
-  Dir.mktmpdir("used-code-", File.join(root, "tmp")) do |used_code|
-    unit = unit_passes && UnitCheck.new(root:, passes: unit_passes, used_code:)
-    puts "Reusing the passes of #{unit.reused.size} unit test file(s), whose inputs are as they were when each passed here" unless unit.nil? || unit.reused.empty?
-    steps = CheckSteps.new(check:, root:, unit:)
-    failures.concat(steps.problems)
-    results = steps.run(ParallelRuns.new(grouped: false))
-    failures.concat(results.reject(&:passed).map { |result| result.job.name })
-    puts "Leaving every pass unrecorded, because a file changed while the tests ran" unless unit_passes.nil? || unit_passes.record(used_code, before:)
+  record = Misses::Record.parse(File.read(File.join(root, "test", "misses.yml")))
+  durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
+  chosen = ChosenTests.new(root:, changed: check.changed, record:, durations:)
+  tests = chosen.files
+  steps = CheckSteps.new(check:, root:, tests:)
+  failures.concat(steps.problems)
+  puts "Running #{tests.size} unit test file(s)"
+  puts "Leaving #{chosen.slow.size} slow one(s) to CI: #{chosen.slow.join(' ')}" unless chosen.slow.empty?
+  results, unfinished = steps.run(ParallelRuns.new(grouped: false), check_seconds)
+  failures.concat(results.reject(&:passed).map { |result| result.job.name })
+  unless unfinished.empty?
+    puts "⏱ Not finished within #{check_seconds} s, which CI runs after the push:\n#{unfinished.map { |job| "  #{job.name}" }.join("\n")}"
+    puts "The check is meant to end within its limit: report this as a fault, to be fixed by a faster test, or by moving one that starts processes to test/integration."
+    puts "Run a test file with: mise x -- bundle exec rake test TEST=test/a_test.rb"
   end
 
   abort "❌ bin/check failed:\n#{failures.map { |failure| "  #{failure}" }.join("\n")}" unless failures.empty?

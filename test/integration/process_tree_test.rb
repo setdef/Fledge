@@ -142,4 +142,17 @@ class ProcessTreeTest < Minitest::Test
 
     children.each { |child| assert gone?(child) }
   end
+
+  # The check's time limit ends what it started, down to the grandchildren.
+  def test_the_limit_of_a_run_ends_every_process_it_started
+    job = ParallelRuns::Job.new(name: "one", command: [RbConfig.ruby, "-e", parent_program(pidfile("limit"), pidfile("limit-child"))])
+    clock = -> { (File.exist?(pidfile("limit-child")) && !File.zero?(pidfile("limit-child"))) ? 1 : 0 }
+    runs = ParallelRuns.new(processes: 2, out: StringIO.new, grouped: false, clock:)
+
+    _, unfinished = Timeout.timeout(30) { runs.run_within(1, [job]) }
+
+    assert_equal %w[one], unfinished.map(&:name)
+    assert gone?(pid_in(pidfile("limit-child")))
+    assert gone?(pid_in(pidfile("limit")))
+  end
 end

@@ -4,12 +4,11 @@ require_relative "lint_files"
 require_relative "parallel_runs"
 
 # The steps of the fast check before a push (bin/check, tasks/check.rake),
-# as commands that tasks/parallel_runs.rb runs in lanes at once: the
-# unit tests in one, those whose pass no longer holds where the check
-# keeps their passes (tasks/unit_check.rb); and every lint, the type
-# checks, one after another, in the second. A
-# step is a command of its own, and not a rake task run in this process,
-# so that its output is whole and apart from the other lanes', and so
+# as commands that tasks/parallel_runs.rb runs at once within one time
+# limit: every lint and the type checks first, and then each unit test file
+# the change calls for (tasks/chosen_tests.rb), as many at once as the
+# computer has processors. A step is a command of its own, and not a rake task run in this
+# process, so that its output is whole and apart from the others', and so
 # that stopping the check can end it.
 #
 # Which steps the check has depends on the files the commits change
@@ -24,32 +23,30 @@ class CheckSteps
   # What the steps answer to: +check+ (a FastCheck) says what changed, and
   # +lint_files+ (LintFiles) which files in +root+, the repository, each
   # lint reads, the files RuboCop inspects (+rubocop_inspects+) among
-  # them, and where an executable is on the PATH, if it is. The unit
-  # tests are +unit+'s steps (UnitCheck), where the check keeps their
-  # passes, and rake test's otherwise.
-  def initialize(check:, root:, lint_files: LintFiles, rubocop_inspects: nil, unit: nil)
+  # them, and where an executable is on the PATH, if it is. +tests+ are
+  # the unit test files to run (ChosenTests#files).
+  def initialize(check:, root:, tests:, lint_files: LintFiles, rubocop_inspects: nil)
     @check = check
     @root = root
-    @unit = unit
+    @test_files = tests
     @lint_files = lint_files
     @rubocop_inspects = rubocop_inspects
 
     @problems = []
   end
 
-  # Runs the steps with +runs+ (a ParallelRuns): the lanes at once.
-  # Answers each step's result, in the lanes' order.
-  def run(runs)
-    runs.run_lanes([tests, lints].reject(&:empty?))
+  # Runs the steps with +runs+ (a ParallelRuns) for +seconds+ at most, and
+  # answers the results of the steps that ended and the steps that didn't.
+  def run(runs, seconds)
+    runs.run_within(seconds, lints + tests)
   end
 
-  # The unit tests, the first lane: those whose pass no longer holds
-  # (UnitCheck#jobs), or every one through rake test.
+  # A step for each unit test file, which runs it as rake test does.
   def tests
-    @unit ? @unit.jobs : [job("rake test", *rake("test"))]
+    @tests ||= @test_files.map { |file| ParallelRuns::Job.new(name: file, command: ParallelRuns.test_command([file]), quiet: true) }
   end
 
-  # Every other step, in the order they run.
+  # Every other step, in the order they start.
   def lints
     @lints ||= [*rubocop, *shellcheck, *clang_format, *usage, reuse, alibi, *typed, *documented]
   end

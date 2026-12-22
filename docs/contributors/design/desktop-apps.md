@@ -8,6 +8,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | - | - |
 | `Assembly` | builds one app: the folder, `fledge.cfg`, the launchers, signing, installers, packages, notarizing, and the archive, removing everything it wrote if any step fails |
 | `Assembly::RuntimeFolder` | an unpacked runtime: its launchers, its tools folder, and the files that move into the app, less what the runtime holds only for compiling gems |
+| `Assembly::LibraryLinks` | leaves each shared library in the app's `lib` under one name, with no symbolic link, since npm and pip drop links |
 | `Assembly::BuildTools` | copies the runtime's build tools into the app, for `build-tools`, but leaves NSIS out of a default app: `makensis` holds LZMA's compressor (CPL-1.0, ruled "opt-in only"), which a default app may not contain, so `BuiltApp` refuses a setup program from an app whose tools lack it |
 | `BuiltApp`, `BuiltApp::Tree` | an app fledge built, read for `--from`: its `fledge.cfg`, kept gems and lockfile, and launchers, standing in for a runtime folder |
 | `MacBundle` | a windowed Mac app's bundle: `Info.plist`, links in `Contents/MacOS`, the icon, and the signature |
@@ -25,7 +26,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 
 `Assembly` works in a temporary folder inside the output folder, so that the final moves stay on one file system:
 
-1. Unpack the runtime, or for `--from` the old app's tree, and move its files into the app's contents: the folder itself, or a Mac bundle's `Contents/Resources`.
+1. Unpack the runtime, or for `--from` the old app's tree, and move its files into the app's contents: the folder itself, or a Mac bundle's `Contents/Resources`. Then leave each shared library in `lib` under one name.
 2. Write `fledge.cfg`, then the project's entries under `app/`, with the files `AppGems` rewrote (the app's `.bundle/config`, evaluated gemspecs, path gems' compiled files) in place of the project's, then the gems' entries.
 3. Place a launcher for each program: the runtime's `launcher`, or `launcherw` for a windowed Windows program, renamed for the program. On Windows, apply each program's version resources; on Linux, a windowed program's desktop entry.
 4. Sign, finish the Mac bundle, and copy the build tools.

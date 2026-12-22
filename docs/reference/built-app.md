@@ -61,6 +61,8 @@ greet-x86_64-linux/
 - **Several programs** put one launcher in the folder for each program, beside the same `app` and runtime.
 - **`build-tools`** adds a `tools` folder.
 
+Each shared library in `lib`, such as Ruby's, is under one name, with no symbolic link: on Linux, its `.so` name, such as `lib/libruby.so`, is a linker script that names it, for an extension you compile in the app.
+
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
 
 ### The project's files

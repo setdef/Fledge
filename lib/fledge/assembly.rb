@@ -17,6 +17,7 @@ require_relative "signing"
 require_relative "version"
 require_relative "windows_resources"
 require_relative "assembly/build_tools"
+require_relative "assembly/library_links"
 require_relative "assembly/runtime_folder"
 
 module Fledge
@@ -421,6 +422,7 @@ module Fledge
         bundle = MacBundle.for(@app.identity, platform: @platform, folder:)
         contents = bundle ? bundle.resources : folder
         runtime.move_into(contents)
+        LibraryLinks.new(File.join(contents, "lib")).unlink
         File.write(File.join(contents, CONFIG), launch_config)
         copy_app(contents)
         @files.each { |entry| add(contents, entry) }

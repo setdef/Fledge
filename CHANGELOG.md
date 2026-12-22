@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `description` and `homepage` come from the gemspec, as `license` and `links` do, when `fledge.kdl` has none, so a `.deb`, a desktop entry, a setup program, and Windows' file details show what the gemspec says where they showed nothing.
+- An app holds each shared library of its runtime under one name, with no symbolic link: on Linux, `lib/libruby.so` and its like are linker scripts that name the library, and on macOS `lib/libruby.dylib` is gone, so a program that opened the library by that name opens it by its versioned one.
 - Outfit's rubies 0.3.10, from 0.3.2.
 - **Breaking:** an app gets the gems of your `Gemfile`'s default group and what they depend on, as `gem install` would give your gem's users, where it got every group `bundle exec` sets up. Development, test, and every other group stay out, and `fledge build`, `fledge ios project`, and `fledge android project` say which. A program or test that needs a gem of one raises `LoadError` in the app. To keep a group in, run `bundle config set --local with GROUP`, or set `BUNDLE_WITH=GROUP` for one build ([Which gems ship](docs/how-to/gem-sources.md#which-gems-ship)).
 

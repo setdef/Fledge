@@ -55,9 +55,13 @@ class FledgeAppBuildTest < Minitest::Test
 
   # A gem compiled where the app is built needs the glibc it compiled
   # with, so an app built on a newer Linux than its runtime's floor starts
-  # on fewer computers than the release promises. A platform without
-  # glibc has neither the floor nor the line.
-  def test_the_app_needs_no_newer_glibc_than_its_runtime
+  # on fewer computers than the release promises. That holds for the app a
+  # release publishes, which ci.yml builds where FLEDGE_APP_OUT is set, on
+  # glibc Linux in the image of the floor's glibc. An app built for any
+  # other use may need the glibc of the computer it is built on. A
+  # platform without glibc has neither the floor nor the line.
+  def test_the_app_a_release_publishes_needs_no_newer_glibc_than_its_runtime
+    skip "FLEDGE_APP_OUT isn't set, so this app isn't one a release publishes, and may need this computer's glibc" unless ENV["FLEDGE_APP_OUT"]
     floor = @platform.linux_floor(opt_in: false)
     config = File.read(File.join(built, "fledge.cfg"))
 

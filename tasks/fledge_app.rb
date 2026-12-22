@@ -10,10 +10,8 @@ require "fileutils"
 # whatever those compile is compiled here, on the runtime's Ruby. The
 # project is staged in a folder of its own because fledge build ships a
 # project's whole folder, and the checkout's contains the tests, the
-# examples, and the documents, which the gem leaves out. fledge build
-# reads Bundler's +without+ setting from the project's .bundle/config,
-# and leaves the development group's gems out of the app, as a checkout
-# that only runs fledge leaves them uninstalled (Gemfile).
+# examples, and the documents, which the gem leaves out. The app gets the
+# gems of the default group alone, as fledge build gives any app.
 #
 #   ruby tasks/fledge_app.rb OUT
 #
@@ -25,9 +23,6 @@ module FledgeApp
   # executable, and the app takes the command's name.
   CONFIG = %(name "fledge"\n)
 
-  # The project's Bundler settings, in .bundle/config.
-  BUNDLE_CONFIG = %(---\nBUNDLE_WITHOUT: "development"\n)
-
   # The files beside the gem's that a build of the gem's project reads.
   PROJECT = %w[fledge.gemspec Gemfile Gemfile.lock].freeze
 
@@ -37,16 +32,14 @@ module FledgeApp
   def self.archive(platform) = "fledge-#{platform}#{platform.archive_extension}"
 
   # Copies the gem's files of the checkout at +root+, and PROJECT, into
-  # the folder +to+, writes the project's fledge.kdl and .bundle/config
-  # there, and returns +to+.
+  # the folder +to+, writes the project's fledge.kdl there, and returns
+  # +to+.
   def self.stage(root:, to:)
     files(root).each do |file|
       FileUtils.mkdir_p(File.join(to, File.dirname(file)))
       FileUtils.cp(File.join(root, file), File.join(to, file))
     end
     File.write(File.join(to, "fledge.kdl"), CONFIG)
-    FileUtils.mkdir_p(File.join(to, ".bundle"))
-    File.write(File.join(to, ".bundle", "config"), BUNDLE_CONFIG)
     to
   end
 

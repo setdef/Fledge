@@ -4,9 +4,9 @@ require_relative "test_helper"
 require_relative "../tasks/fledge_app"
 
 # The project Fledge is built from as a Fledge app (tasks/fledge_app.rb):
-# the gem's files, the gemspec, Gemfile, and Gemfile.lock, a fledge.kdl
-# whose name is the command's, and Bundler's +without+ setting for the
-# development group. test/integration/fledge_app_test.rb builds it.
+# the gem's files, the gemspec, Gemfile, and Gemfile.lock, and a
+# fledge.kdl whose name is the command's.
+# test/integration/fledge_app_test.rb builds it.
 class FledgeAppTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -15,7 +15,7 @@ class FledgeAppTest < Minitest::Test
       project = FledgeApp.stage(root: ROOT, to: File.join(dir, "fledge"))
 
       staged = Dir.glob("**/*", File::FNM_DOTMATCH, base: project).reject { |path| File.directory?(File.join(project, path)) }
-      expected = Gem::Specification.load(File.join(ROOT, "fledge.gemspec")).files + %w[fledge.gemspec Gemfile Gemfile.lock fledge.kdl .bundle/config]
+      expected = Gem::Specification.load(File.join(ROOT, "fledge.gemspec")).files + %w[fledge.gemspec Gemfile Gemfile.lock fledge.kdl]
       assert_equal expected.sort, staged.sort
       assert_equal File.binread(File.join(ROOT, "lib", "fledge.rb")), File.binread(File.join(project, "lib", "fledge.rb"))
     end
@@ -35,12 +35,11 @@ class FledgeAppTest < Minitest::Test
     assert_equal %w[fledge-x86_64-linux-musl.tar.gz fledge-aarch64-mingw-ucrt.zip], [FledgeApp.archive(linux), FledgeApp.archive(windows)]
   end
 
-  def test_the_app_is_named_for_the_command_and_its_bundle_leaves_development_out
+  def test_the_app_is_named_for_the_command
     Dir.mktmpdir do |dir|
       project = FledgeApp.stage(root: ROOT, to: dir)
 
       assert_equal %(name "fledge"\n), File.read(File.join(project, "fledge.kdl"))
-      assert_equal %(---\nBUNDLE_WITHOUT: "development"\n), File.read(File.join(project, ".bundle", "config"))
     end
   end
 end

@@ -33,6 +33,9 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
   FLEDGE_LIBRARY = Binaries.elf(needed: %w[liblog.so libz.so libdl.so libm.so libc.so], payload: "fledge_ruby_run_app").freeze
   FLEDGE_PROGRAM = Binaries.elf(needed: %w[libc.so], payload: "ruby").freeze
 
+  GMP = Binaries.elf(needed: %w[libc.so], payload: "GMP 6.3.0").freeze
+  GMP_BUILD = "how it was built\n"
+
   NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-android-test"
 
   def setup
@@ -83,8 +86,43 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
     assert_includes audit.violations.map { |violation| [violation.rule, violation.path] }, ["unaccounted", "OutfittedRuby.aar!jni/x86_64/libruby.so"]
   end
 
-  private def audit
-    LicenseAudit.new(platform: "android", tree: @tree, fledge: "0.0.0", sources: @sources).call
+  # Outfit's opt-in ruby keeps GMP inside its AAR, one library for each
+  # ABI, where its SBOM names it, and GMP's source in the runtime.
+  def test_the_audit_finds_an_opt_in_only_library_inside_outfits_aar
+    opt_in("jni/x86_64/libgmp.so" => GMP)
+
+    assert_empty audit(opt_in: true).violations.map(&:to_s)
+  end
+
+  def test_the_audit_refuses_an_aar_that_lacks_an_opt_in_only_library_the_sbom_gives
+    opt_in({})
+
+    assert_equal [["outfit-library", "OutfittedRuby.aar!jni/x86_64/libgmp.so"]], audit(opt_in: true).violations.map { |violation| [violation.rule, violation.path] }
+  end
+
+  private def audit(opt_in: false)
+    LicenseAudit.new(platform: "android", tree: @tree, fledge: "0.0.0", sources: @sources, opt_in:).call
+  end
+
+  # Makes the tree an opt-in runtime's, whose SBOM lists GMP in Outfit's
+  # AAR, and whose AAR holds +entries+ besides.
+  private def opt_in(entries)
+    outfit_aar(entries)
+    write("notices/outfit/sources/gmp/BUILD.txt", GMP_BUILD)
+    write("notices/outfit/sbom.spdx.json", JSON.generate(opt_in_sbom))
+    File.write(@sources, YAML.dump(sources))
+  end
+
+  private def opt_in_sbom
+    library = "OutfittedRuby.aar!jni/x86_64/libgmp.so"
+    sbom = outfit_sbom(OUTFIT.merge(library => GMP, "notices/sources/gmp/BUILD.txt" => GMP_BUILD))
+    common = { "downloadLocation" => "https://example.invalid/gmp.tar.xz", "licenseConcluded" => "LGPL-3.0-or-later OR GPL-2.0-or-later" }
+    packages = [
+      { "SPDXID" => "SPDXRef-Package-gmp-android", "name" => "GMP, which backs Integer arithmetic" }.merge(common),
+      { "SPDXID" => "SPDXRef-Package-gmp-android-source", "name" => "GMP's source code", "comment" => "Ships as: notices/sources/gmp/, in every app" }.merge(common),
+    ]
+    link = { "spdxElementId" => file_id(library), "relationshipType" => "STATIC_LINK", "relatedSpdxElement" => "SPDXRef-Package-gmp-android" }
+    sbom.merge("packages" => packages, "relationships" => [*sbom.fetch("relationships"), link])
   end
 
   private def write(path, content)
@@ -114,27 +152,32 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
   # The SBOM Outfit's release writes for the ruby: every file, by its path
   # in the ruby's folder, with its checksums, an entry of the AAR as
   # AAR!ENTRY.
-  private def outfit_sbom
-    files = OUTFIT.map do |path, bytes|
+  private def outfit_sbom(listed = OUTFIT)
+    files = listed.map do |path, bytes|
       checksums = [{ "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest(bytes) }]
-      { "SPDXID" => "SPDXRef-File-#{path.tr('/+!', '---')}", "fileName" => "./#{path}", "checksums" => checksums }
+      { "SPDXID" => file_id(path), "fileName" => "./#{path}", "checksums" => checksums }
     end
     described = { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Outfit-ruby" }
     { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "files" => files, "relationships" => [described] }
   end
 
+  private def file_id(path) = "SPDXRef-File-#{path.tr('/+!', '---')}"
+
   # runtime/sources.yml, with an outfit pin for android that lists the
-  # tree's notices and SBOM.
+  # tree's notices and SBOM as each runtime's.
   private def sources
     YAML.safe_load_file(LicenseAudit::SOURCES).tap do |pins|
-      sha = -> (path) { Digest::SHA256.file(File.join(@tree, path)).hexdigest }
-      default = {
-        "url" => "https://example.invalid/ruby.tar.gz",
-        "sha256" => "0" * 64,
-        "notices" => { "url" => "https://example.invalid/ruby.notices.txt", "sha256" => sha.call("notices/outfit/NOTICES.txt") },
-        "sbom" => { "url" => "https://example.invalid/ruby.spdx.json", "sha256" => sha.call("notices/outfit/sbom.spdx.json") },
-      }
-      pins["outfit"]["platforms"]["android"] = { "default" => default }
+      pins["outfit"]["platforms"]["android"] = %w[default optin].to_h { |runtime| [runtime, outfit_pin] }
     end
+  end
+
+  private def outfit_pin
+    sha = -> (path) { Digest::SHA256.file(File.join(@tree, path)).hexdigest }
+    {
+      "url" => "https://example.invalid/ruby.tar.gz",
+      "sha256" => "0" * 64,
+      "notices" => { "url" => "https://example.invalid/ruby.notices.txt", "sha256" => sha.call("notices/outfit/NOTICES.txt") },
+      "sbom" => { "url" => "https://example.invalid/ruby.spdx.json", "sha256" => sha.call("notices/outfit/sbom.spdx.json") },
+    }
   end
 end

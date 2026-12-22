@@ -113,35 +113,33 @@ class LicenseAudit
     # only" and the runtime lacks; each such component whose license asks
     # for its source (OptInTerms) and has none; and each component of
     # +named+, the ids runtime/licenses.yml's outfit_lgpl names, that the
-    # SBOM lacks.
-    def component_problems(named)
+    # SBOM lacks. +files+ are the runtime's, as the audit names them and as
+    # the SBOM does: a library in an Android runtime's AAR is AAR!ENTRY,
+    # which is no path in the tree.
+    def component_problems(named, files)
       return [] unless problems.empty?
 
       components = opt_in_only
-      found = components.flat_map { |component| file_problems(component) + source_problems(component) }
+      found = components.flat_map { |component| file_problems(component, files) + source_problems(component, files) }
       found + (named - components.map(&:id)).map do |id|
         ["outfit-library", sbom, "lists no opt-in only component #{id}, which runtime/licenses.yml's outfit_lgpl names"]
       end
     end
 
-    private def file_problems(component)
-      (component.linked | component.contents).reject { |path| present?(path) }.map do |path|
+    private def file_problems(component, files)
+      ((component.linked | component.contents) - files).map do |path|
         ["outfit-library", path, "is missing, though Outfit's SBOM says #{component.name} is there"]
       end
     end
 
-    private def present?(path)
-      File.file?(File.join(@tree, path)) || File.symlink?(File.join(@tree, path))
-    end
-
-    private def source_problems(component)
+    private def source_problems(component, files)
       source = component.source
       unless source
         return [] unless OptInTerms.asks_source?(component.license)
 
         return [["outfit-library", sbom, "lists no source of #{component.name}, which is under #{component.license}"]]
       end
-      return [] if File.directory?(File.join(@tree, source))
+      return [] if files.any? { |path| path.start_with?(source) }
 
       [["outfit-library", source, "is missing, though Outfit's SBOM says #{component.name}'s source is there"]]
     end

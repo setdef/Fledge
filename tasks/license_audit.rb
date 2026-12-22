@@ -102,7 +102,7 @@ class LicenseAudit
   def call
     files = walk
     outfit = outfit_ruby
-    (outfit.problems + outfit.component_problems(named_components)).each { |rule, path, message| violate(rule, path, message) }
+    (outfit.problems + outfit.component_problems(named_components, files)).each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit.vouched(files, archived: @archived)
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)

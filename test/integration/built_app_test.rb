@@ -87,7 +87,7 @@ class BuiltAppTest < Minitest::Test
   end
 
   def expected
-    "Hello from Ruby 4.1.0 on #{expected_platform}\n"
+    "Hello from Ruby #{runtime_ruby_constant} on #{expected_platform}\n"
   end
 
   # RUBY_PLATFORM as the runtime's Ruby reports it: the architecture its

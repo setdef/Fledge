@@ -153,25 +153,46 @@ class PinMove
     raise Error, e.message
   end
 
-  # Moves each gem that an example's lockfile locks, and the release's
-  # rubies carry at another version, to that version, with the SHA-256 of
-  # its gem file, and the version into the example's Gemfile where it pins
-  # one, so that the examples of a release build with its runtimes. Each
-  # gem file is asked for once.
+  # Moves each gem that an example's app ships, and the release's rubies
+  # carry at another version, to that version, with the SHA-256 of its gem
+  # file, and the version into the example's Gemfile where it pins one, so
+  # that the examples of a release build with its runtimes. Stops the move
+  # when a lockfile lacks a gem that a version it would write needs. Each
+  # release's record is asked for once.
   private def lock_examples(examples, bodies, changed)
     carried = examples.carried(bodies)
-    sums = {}
+    releases = {}
     Dir.glob(examples.lockfiles, base: @root).sort.each do |path|
       gemfile = path.delete_suffix(".lock")
-      Relock.locked(read(path)).each do |name, locked|
-        version = carried[name]
-        next if version.nil? || version == locked
-
-        url = examples.gem_url(name, version)
-        write(path, Relock.lockfile(read(path), name, locked, version) { sums[url] ||= @fetch.sha256(url) }, changed)
-        write(gemfile, Relock.gemfile(read(gemfile), name, locked, version), changed)
-      end
+      written = lock_example(examples, path, gemfile, carried, releases, changed)
+      written.each { |name, version, release| complete(examples, path, "#{name} #{version}", release) }
     end
+  end
+
+  # Writes into the lockfile at +path+, and its Gemfile +gemfile+, each
+  # gem its app ships at the version +carried+ gives it, and returns the
+  # gems written, each with its version and release.
+  private def lock_example(examples, path, gemfile, carried, releases, changed)
+    shipped = examples.shipped(File.join(@root, gemfile), read(path))
+    Relock.locked(read(path)).filter_map do |name, locked|
+      version = carried[name]
+      next if version.nil? || version == locked || !shipped.include?(name)
+
+      url = examples.gem_url(name, version)
+      release = releases[url] ||= examples.release(@fetch.call(url), url)
+      write(path, Relock.lockfile(read(path), name, locked, version) { release.sha256 }, changed)
+      write(gemfile, Relock.gemfile(read(gemfile), name, locked, version), changed)
+      [name, version, release]
+    end
+  end
+
+  # Raises unless the lockfile at +path+ locks what +release+, the release
+  # of +gem+, needs.
+  private def complete(examples, path, gem, release)
+    lacking = examples.lacking(release, read(path))
+    return if lacking.empty?
+
+    raise Error, "#{path} lacks #{lacking.map { |name, needs| "#{name} #{needs}" }.join(' and ')}, which #{gem} needs"
   end
 
   # Moves the Bundler that +bundled+'s lockfile locks, if it locks the

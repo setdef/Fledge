@@ -684,6 +684,7 @@ class PinMoveTest < Minitest::Test
   OUTFIT_OLD_BUNDLER_SHA256 = "c1" * 32
   OUTFIT_NEW_BUNDLER_SHA256 = "c2" * 32
   BUNDLER_GEMS = "https://rubygems.org/gems"
+  RUBYGEMS_API = "https://rubygems.org/api/v2/rubygems"
 
   # Fledge's Gemfile.lock, which locks the Bundler of Outfit's rubies, as a
   # move of them moves it, beside a gem whose version is the same, and
@@ -700,24 +701,29 @@ class PinMoveTest < Minitest::Test
     LOCK
   }.freeze
 
-  # An example that pins fiddle, which Ruby bundles, beside rexml, at the
-  # version the release carries already.
+  # An example that pins fiddle, which Ruby bundles, needs rexml through
+  # another gem, at the version the release carries already, and pins
+  # minitest for its tests alone.
   OUTFIT_EXAMPLE = {
-    "examples/basket/Gemfile" => "gem \"fiddle\", \"1.1.8\"\ngem \"rexml\"\n",
+    "examples/basket/Gemfile" => "gem \"fiddle\", \"1.1.8\"\ngem \"etcetera\"\n\ngroup :test do\n  gem \"minitest\", \"5.27.0\"\nend\n",
     "examples/basket/Gemfile.lock" => <<~LOCK,
       GEM
         specs:
           etcetera (0.12.0)
             fiddle (~> 1.1)
+            rexml
           fiddle (1.1.8)
+          minitest (5.27.0)
           rexml (3.4.4)
 
       DEPENDENCIES
+        etcetera
         fiddle (= 1.1.8)
-        rexml
+        minitest (= 5.27.0)
 
       CHECKSUMS
         fiddle (1.1.8) sha256=#{'e8' * 32}
+        minitest (5.27.0) sha256=#{'e5' * 32}
         rexml (3.4.4) sha256=#{'e4' * 32}
     LOCK
   }.freeze
@@ -810,12 +816,12 @@ class PinMoveTest < Minitest::Test
   # built from +revision+ of Ruby: its SHA256SUMS, its SBOM, and the
   # SHA-256 of that revision's archive.
   def outfit_answers(release, ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(release, ruby:), bundler: OUTFIT_NEW_BUNDLER,
-    build_tools: [OUTFIT_NEW_BUILD_TOOLS], gems: {}, files: {}
+    build_tools: [OUTFIT_NEW_BUILD_TOOLS], gems: {}, releases: {}
   )
     bodies = sums.merge("#{OUTFIT}/v#{release}/ruby-#{ruby}.x86_64_linux.spdx.json" => outfit_sbom(revision, ruby:, bundler:, gems:),
-      OUTFIT_WORKFLOW.sub("{version}", release) => outfit_workflow(*build_tools))
+      OUTFIT_WORKFLOW.sub("{version}", release) => outfit_workflow(*build_tools), **releases)
     Answers.new(bodies, "#{RUBY_ARCHIVES}/#{revision}.tar.gz" => "ee" * 32, "#{BUILD_TOOLS_ARCHIVES}/#{OUTFIT_NEW_BUILD_TOOLS}.tar.gz" => "f6" * 32,
-      "#{BUNDLER_GEMS}/bundler-#{bundler}.gem" => OUTFIT_NEW_BUNDLER_SHA256, **files)
+      "#{BUNDLER_GEMS}/bundler-#{bundler}.gem" => OUTFIT_NEW_BUNDLER_SHA256)
   end
 
   # Moves outfit from 0.1.0 to +to+ in a checkout of outfit_sources, and
@@ -996,16 +1002,35 @@ class PinMoveTest < Minitest::Test
   # the runtimes of the release it ships with.
   def test_outfit_moves_each_example_to_the_versions_of_the_gems_its_sboms_list
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK, OUTFIT_EXAMPLE)) do |root|
-      answers = outfit_answers("0.1.1", gems: { "fiddle (bundled gem)" => "1.1.9", "json (default gem)" => "3.0.0", "rexml (bundled gem)" => "3.4.4" },
-        files: { "#{BUNDLER_GEMS}/fiddle-1.1.9.gem" => "f9" * 32 })
+      listed = { "fiddle (bundled gem)" => "1.1.9", "json (default gem)" => "3.0.0", "minitest (bundled gem)" => "6.1.0", "rexml (bundled gem)" => "3.4.4" }
+      answers = outfit_answers("0.1.1", gems: listed, releases: { "#{RUBYGEMS_API}/fiddle/versions/1.1.9.json" => rubygems_release("f9" * 32) })
       move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
       move.call(finding("outfit", "0.1.0", "0.1.1"))
 
       lockfile = OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile.lock").gsub("1.1.8", "1.1.9").sub("e8" * 32, "f9" * 32)
       assert_equal lockfile, move.read("examples/basket/Gemfile.lock")
-      assert_equal "gem \"fiddle\", \"1.1.9\"\ngem \"rexml\"\n", move.read("examples/basket/Gemfile")
-      assert_equal ["#{BUNDLER_GEMS}/fiddle-1.1.9.gem"], answers.downloaded.grep(/fiddle|rexml|json/)
+      assert_equal OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile").sub("1.1.8", "1.1.9"), move.read("examples/basket/Gemfile")
     end
+  end
+
+  # A version whose gem needs one the lockfile has no release of can't be
+  # written into it.
+  def test_a_version_that_needs_a_gem_the_lockfile_lacks_stops_the_move
+    checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK, OUTFIT_EXAMPLE)) do |root|
+      release = rubygems_release("f9" * 32, { "rexml" => ">= 3.0", "prism" => ">= 1.5, < 3" })
+      answers = outfit_answers("0.1.1", gems: { "fiddle (bundled gem)" => "1.1.9" }, releases: { "#{RUBYGEMS_API}/fiddle/versions/1.1.9.json" => release })
+      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+
+      error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
+      assert_equal "examples/basket/Gemfile.lock lacks prism >= 1.5, < 3, which fiddle 1.1.9 needs", error.message
+      assert_equal OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile.lock"), move.read("examples/basket/Gemfile.lock")
+    end
+  end
+
+  # What RubyGems.org's API answers for a release of a gem with the
+  # SHA-256 +sha+ that needs +dependencies+.
+  def rubygems_release(sha, dependencies = {})
+    JSON.generate("sha" => sha, "dependencies" => { "runtime" => dependencies.map { |name, needs| { "name" => name, "requirements" => needs } } })
   end
 
   def test_sboms_that_list_two_versions_of_a_gem_move_nothing

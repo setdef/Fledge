@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "bundler"
+require "json"
+
 class PinWatch
   # The source of the Ruby that a release of an upstream such as Outfit's
   # builds holds, which a second pin of runtime/sources.yml keeps beside
@@ -52,22 +55,63 @@ class PinWatch
     end
 
     # The examples' lockfiles, which lock gems the release's rubies carry,
-    # bundled or default, so that each builds with the runtimes it ships
-    # with: +package+ finds a gem's name in the name of an SBOM's package,
-    # +lockfiles+ is the glob of the lockfiles, and +gem+ the URL of a
-    # release of a gem, with {name} and {version}.
+    # bundled or default, so that each app builds with the runtimes it
+    # ships with: +package+ finds a gem's name in the name of an SBOM's
+    # package, +lockfiles+ is the glob of the lockfiles, and +gem+ the URL
+    # of what RubyGems.org's API answers for a release of a gem, with
+    # {name} and {version}.
     #
     #   examples = PinWatch::SourceRevision::Examples.from(entry["source"]["examples"])
-    #   examples.gem_url("fiddle", "1.1.9") # => "https://rubygems.org/gems/fiddle-1.1.9.gem"
+    #   examples.gem_url("fiddle", "1.1.9") # => "https://rubygems.org/api/v2/rubygems/fiddle/versions/1.1.9.json"
     class Examples < Data.define(:package, :lockfiles, :gem)
       # The rule +rule+, the examples of a source in runtime/upstreams.yml.
       def self.from(rule)
         new(package: Regexp.new(rule.fetch("package")), lockfiles: rule.fetch("lockfiles"), gem: rule.fetch("gem"))
       end
 
-      # The URL of the gem file of the release +version+ of the gem +name+.
+      # The URL of the record of the release +version+ of the gem +name+.
       def gem_url(name, version)
         gem.gsub("{name}", name).gsub("{version}", version)
+      end
+
+      # A release of a gem: the SHA-256 of its gem file, and the gems it
+      # needs, each with its requirement.
+      Release = Data.define(:sha256, :needs)
+
+      # The release that the record +body+, the one at +url+, gives.
+      def release(body, url = "a release's record")
+        record = JSON.parse(body)
+        needs = record.fetch("dependencies").fetch("runtime").to_h { |each| [each.fetch("name"), each.fetch("requirements")] }
+        Release.new(sha256: record.fetch("sha"), needs:)
+      rescue JSON::ParserError, KeyError => e
+        raise Error, "#{url} is no record of a release: #{e.message}"
+      end
+
+      # The names of the gems that the app of the Gemfile at +gemfile+
+      # ships: its default group's, and those the lockfile +lockfile+ says
+      # they need. A gem that only another group asks for is compiled by no
+      # build, and stays as its developer chose it.
+      def shipped(gemfile, lockfile)
+        specs = Bundler::LockfileParser.new(lockfile).specs.group_by(&:name)
+        dependencies = Bundler::Dsl.new.tap { |dsl| dsl.eval_gemfile(gemfile) }.dependencies
+        wanted = dependencies.select { |dependency| dependency.groups.include?(:default) }.map(&:name)
+        found = Set.new
+        while (name = wanted.pop)
+          next unless found.add?(name)
+
+          specs.fetch(name, []).each { |spec| wanted.concat(spec.dependencies.map(&:name)) }
+        end
+        found
+      end
+
+      # What +release+ needs that the lockfile +lockfile+ locks no release
+      # of, each as the gem's name and requirement.
+      def lacking(release, lockfile)
+        specs = Bundler::LockfileParser.new(lockfile).specs
+        release.needs.reject do |name, needs|
+          requirement = Gem::Requirement.new(needs.split(", "))
+          specs.any? { |spec| spec.name == name && requirement.satisfied_by?(spec.version) }
+        end
       end
 
       # The version of each gem the SBOMs +bodies+, by url, list, by the

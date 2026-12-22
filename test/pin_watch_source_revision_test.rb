@@ -48,6 +48,12 @@ class PinWatchSourceRevisionTest < Minitest::Test
     assert_includes error.message, "its.spdx.json is no SBOM"
   end
 
+  def test_a_record_of_a_release_that_cant_be_read_is_refused
+    error = assert_raises(PinWatch::Error) { source.examples.release("Not Found", "its.json") }
+
+    assert_includes error.message, "its.json is no record of a release"
+  end
+
   def test_the_archive_is_the_revisions_source_as_github_archives_it
     assert_equal "https://github.com/ruby/ruby/archive/8e92f5f0cb.tar.gz", source.archive_url("8e92f5f0cb")
   end

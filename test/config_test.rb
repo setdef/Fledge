@@ -76,7 +76,9 @@ class ConfigTest < Minitest::Test
       %(links { source #true }\n) => %r{source "https://example\.com/source"},
       %(links { issues "example.com" }\n) => %r{"https://example\.com/issues"},
       %(packages "alibi"\n) => /packages \{ rubygems "alibi" \}/,
-      %(packages { rubygems #true }\n) => /rubygems "alibi"/
+      %(packages { rubygems #true }\n) => /rubygems "alibi"/,
+      %(homepage #true\n) => %r{homepage "https://example\.com/cool-app"},
+      %(license #true\n) => /license "MIT"/
     )
   end
 

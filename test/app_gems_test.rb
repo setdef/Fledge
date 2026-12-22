@@ -107,6 +107,23 @@ class AppGemsTest < Minitest::Test
     end
   end
 
+  # The developer learns which of a gem's files the app doesn't get.
+  def test_the_notes_say_what_git_ignores_of_a_gem_outside_the_project
+    folder = File.join(@dir, "greeter")
+    FileUtils.mkdir_p([File.join(folder, "lib"), File.join(folder, "tmp")])
+    File.write(File.join(folder, "greeter.gemspec"),
+      "Gem::Specification.new { |s| s.name = 'greeter'; s.version = '1.0'; s.summary = 'x'; s.authors = ['x']; s.files = ['lib/greeter.rb'] }\n")
+    File.write(File.join(folder, "lib/greeter.rb"), "")
+    File.write(File.join(folder, ".gitignore"), "tmp/\n")
+    File.write(File.join(folder, "tmp/data"), "x")
+    gems = gems(Fledge::PathGem.new(name: "greeter", version: "1.0", folder:, app_path: "vendor/cache/greeter", glob: "{,*,*/*}.gemspec", inside: false))
+
+    gems.for(LINUX, runtime: contents)
+
+    assert_equal ["Leaving out of greeter 1.0 what git ignores: tmp/. If the gem needs one, list it in its gemspec's files. What its compiled files load ships already"],
+      gems.notes
+  end
+
   # A compiled file the developer's Ruby made, say, which the app never
   # gets, is no reason to refuse the gem, and provides it no library.
   def test_an_ignored_compiled_file_of_a_gem_in_the_project_is_not_judged

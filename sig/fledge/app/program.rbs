@@ -6,9 +6,7 @@ module Fledge
       attr_reader identity: Identity
       attr_reader command: String?
 
-      def self.new: (name: String, entry: String, identity: Identity, ?command: String?) -> instance
-
-      def initialize: (?command: String?, **(String | Identity) fields) -> void
+      def self.new: (name: String, entry: String, identity: Identity, command: String?) -> instance
     end
   end
 end

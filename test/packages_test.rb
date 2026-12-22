@@ -231,7 +231,7 @@ class PackagesTest < Minitest::Test
 
   # Windows has no exec, so its starter waits for the app.
   def test_the_starter_is_the_platforms_own
-    program = Fledge::App::Program.new(name: "alibi", entry: "main.rb", identity: nil)
+    program = Fledge::App::Program.new(name: "alibi", entry: "main.rb", identity: nil, command: nil)
     windows, linux = [WINDOWS, LINUX].map { |platform| Fledge::Packages::RubyStarter.new(program, platform, "../libexec").source }
 
     assert_includes windows, "pid = spawn("

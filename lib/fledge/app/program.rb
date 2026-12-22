@@ -27,11 +27,6 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class Program < Data.define(:name, :entry, :identity, :command)
-      # A Program with +command+ +nil+ unless it is given.
-      def initialize(command: nil, **fields)
-        super
-      end
-
       ##
       # :attr_reader: name
       # The program's file name in the built folder, before the

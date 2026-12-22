@@ -119,7 +119,7 @@ The checks of apps built on a musl runtime run in the same image, through `.gith
 | - | - |
 | `rake runtime[PLATFORM]` | builds this computer's runtime, or PLATFORM's (such as `android` or `aarch64-mingw-ucrt` on a Mac or Linux), into `tmp/runtime` |
 | `rake runtime[PLATFORM,optin]` | builds PLATFORM's opt-in runtime into `tmp/runtime` |
-| `rake runtime:prove[PLATFORM]` | builds the default and opt-in runtimes and runs CI's checks of apps built from them, before the push of a runtime change; for a musl platform, the checks run in Alpine |
+| `rake runtime:prove[PLATFORM]` | builds the default and opt-in runtimes and runs CI's checks of apps built from them; for a musl platform, the checks run in Alpine |
 
 ## Traps
 

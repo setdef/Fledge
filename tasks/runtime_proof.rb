@@ -7,7 +7,7 @@ require "rbconfig"
 require_relative "parity"
 require_relative "runtime_comparison"
 
-# The proof before the push of a commit that changes a runtime, or the
+# The proof of a commit that changes a runtime, or the
 # Ruby a parity check compares one with: on a computer of the platform,
 # the checks of CI's that run an app built from the changed runtime, each
 # by the task CI runs it with.

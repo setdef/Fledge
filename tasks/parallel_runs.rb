@@ -135,8 +135,7 @@ class ParallelRuns
     groups.each_with_index.map { |group, index| Job.new(name: "tests #{index + 1} of #{groups.size}", command: test_command(group, options, tests)) }
   end
 
-  # How many processes #run starts at once. #run_lanes starts one for
-  # each lane, however many that is.
+  # How many processes #run and #run_within start at once.
   attr_reader :processes
 
   # +out+ answers puts, for each process's output and the summary;
@@ -177,19 +176,6 @@ class ParallelRuns
     end
     wait(threads)
     jobs.map { |job| results.fetch(job) }
-  end
-
-  # Runs each of +lanes+, an array of jobs, in a thread of its own, the
-  # jobs of a lane one after another, so that a job that fails leaves the
-  # rest of its lane and every other lane to run. Prints each job's output
-  # when it ends; returns the results, lane after lane.
-  def run_lanes(lanes)
-    results = {}
-    threads = lanes.map do |jobs|
-      Thread.new { jobs.each { |job| finish(job, results) } }
-    end
-    wait(threads)
-    lanes.flatten(1).map { |job| results.fetch(job) }
   end
 
   # Runs +jobs+, in the order given, as many at once as there are

@@ -74,7 +74,6 @@ aarch64-linux:
   test/integration/exe_test.rb: 2.4
   test/integration/extract_tar_zst_test.rb: 0.1
   test/integration/fast_check_test.rb: 0.8
-  test/integration/file_forks_test.rb: 6.1
   test/integration/fledge_app_test.rb: 48.9
   test/integration/gem_app_windows_build_test.rb: 0.0
   test/integration/gemspec_loads_test.rb: 2.0
@@ -128,10 +127,8 @@ aarch64-linux:
   test/integration/rust_lengths_test.rb: 6.1
   test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.0
-  test/integration/test_passes_test.rb: 1.3
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 15.4
-  test/integration/unit_check_test.rb: 9.4
   test/integration/windows_signed_build_test.rb: 0.0
   test/ios_framework_tools_test.rb: 0.0
   test/ios_frameworks_test.rb: 0.0
@@ -228,7 +225,6 @@ aarch64-linux:
   test/shm_tmpdir_test.rb: 0.1
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
-  test/source_digest_test.rb: 0.0
   test/stale_caches_test.rb: 0.0
   test/step_inputs_test.rb: 0.5
   test/system_opengl_test.rb: 0.0
@@ -236,7 +232,6 @@ aarch64-linux:
   test/test_task_test.rb: 0.1
   test/time_zones_test.rb: 0.4
   test/token_job_test.rb: 0.0
-  test/unit_check_possible_test.rb: 0.0
   test/unpacked_runtimes_test.rb: 0.1
   test/unreleased_entries_test.rb: 0.0
   test/version_commit_test.rb: 0.7
@@ -347,7 +342,6 @@ aarch64-mingw-ucrt:
   test/integration/exe_test.rb: 2.5
   test/integration/extract_tar_zst_test.rb: 0.2
   test/integration/fast_check_test.rb: 7.1
-  test/integration/file_forks_test.rb: 0.0
   test/integration/fledge_app_test.rb: 84.5
   test/integration/gem_app_windows_build_test.rb: 33.5
   test/integration/gemspec_loads_test.rb: 2.0
@@ -401,10 +395,8 @@ aarch64-mingw-ucrt:
   test/integration/rust_lengths_test.rb: 33.6
   test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.2
-  test/integration/test_passes_test.rb: 6.8
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
-  test/integration/unit_check_test.rb: 0.0
   test/integration/windows_signed_build_test.rb: 154.0
   test/ios_framework_tools_test.rb: 0.0
   test/ios_frameworks_test.rb: 0.0
@@ -501,7 +493,6 @@ aarch64-mingw-ucrt:
   test/shm_tmpdir_test.rb: 5.6
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
-  test/source_digest_test.rb: 0.0
   test/stale_caches_test.rb: 0.0
   test/step_inputs_test.rb: 3.4
   test/system_opengl_test.rb: 0.0
@@ -509,7 +500,6 @@ aarch64-mingw-ucrt:
   test/test_task_test.rb: 0.4
   test/time_zones_test.rb: 0.6
   test/token_job_test.rb: 0.0
-  test/unit_check_possible_test.rb: 0.0
   test/unpacked_runtimes_test.rb: 0.2
   test/unreleased_entries_test.rb: 0.0
   test/version_commit_test.rb: 4.8
@@ -620,7 +610,6 @@ arm64-darwin:
   test/integration/exe_test.rb: 1.0
   test/integration/extract_tar_zst_test.rb: 0.1
   test/integration/fast_check_test.rb: 1.7
-  test/integration/file_forks_test.rb: 3.9
   test/integration/fledge_app_test.rb: 0.3
   test/integration/gem_app_windows_build_test.rb: 0.2
   test/integration/gemspec_loads_test.rb: 0.8
@@ -674,10 +663,8 @@ arm64-darwin:
   test/integration/rust_lengths_test.rb: 59.6
   test/integration/shipped_libraries_test.rb: 51.9
   test/integration/sign_command_signer_test.rb: 0.1
-  test/integration/test_passes_test.rb: 2.1
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
-  test/integration/unit_check_test.rb: 5.8
   test/integration/windows_signed_build_test.rb: 0.0
   test/ios_framework_tools_test.rb: 0.0
   test/ios_frameworks_test.rb: 0.0
@@ -774,7 +761,6 @@ arm64-darwin:
   test/shm_tmpdir_test.rb: 0.4
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.1
-  test/source_digest_test.rb: 0.0
   test/stale_caches_test.rb: 0.0
   test/step_inputs_test.rb: 0.7
   test/system_opengl_test.rb: 0.0
@@ -782,7 +768,6 @@ arm64-darwin:
   test/test_task_test.rb: 0.2
   test/time_zones_test.rb: 0.2
   test/token_job_test.rb: 0.0
-  test/unit_check_possible_test.rb: 0.0
   test/unpacked_runtimes_test.rb: 0.1
   test/unreleased_entries_test.rb: 0.0
   test/version_commit_test.rb: 5.9
@@ -893,7 +878,6 @@ x64-mingw-ucrt:
   test/integration/exe_test.rb: 2.5
   test/integration/extract_tar_zst_test.rb: 0.1
   test/integration/fast_check_test.rb: 4.1
-  test/integration/file_forks_test.rb: 0.0
   test/integration/fledge_app_test.rb: 114.9
   test/integration/gem_app_windows_build_test.rb: 3.8
   test/integration/gemspec_loads_test.rb: 2.2
@@ -947,10 +931,8 @@ x64-mingw-ucrt:
   test/integration/rust_lengths_test.rb: 12.9
   test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.1
-  test/integration/test_passes_test.rb: 5.5
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
-  test/integration/unit_check_test.rb: 0.0
   test/integration/windows_signed_build_test.rb: 142.1
   test/ios_framework_tools_test.rb: 0.0
   test/ios_frameworks_test.rb: 0.0
@@ -1047,7 +1029,6 @@ x64-mingw-ucrt:
   test/shm_tmpdir_test.rb: 1.3
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
-  test/source_digest_test.rb: 0.0
   test/stale_caches_test.rb: 0.0
   test/step_inputs_test.rb: 2.1
   test/system_opengl_test.rb: 0.0
@@ -1055,7 +1036,6 @@ x64-mingw-ucrt:
   test/test_task_test.rb: 0.7
   test/time_zones_test.rb: 0.3
   test/token_job_test.rb: 0.0
-  test/unit_check_possible_test.rb: 0.0
   test/unpacked_runtimes_test.rb: 0.1
   test/unreleased_entries_test.rb: 0.0
   test/version_commit_test.rb: 4.1
@@ -1166,7 +1146,6 @@ x86_64-linux:
   test/integration/exe_test.rb: 1.6
   test/integration/extract_tar_zst_test.rb: 0.2
   test/integration/fast_check_test.rb: 0.2
-  test/integration/file_forks_test.rb: 3.3
   test/integration/fledge_app_test.rb: 0.2
   test/integration/gem_app_windows_build_test.rb: 0.0
   test/integration/gemspec_loads_test.rb: 0.8
@@ -1220,10 +1199,8 @@ x86_64-linux:
   test/integration/rust_lengths_test.rb: 6.8
   test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.0
-  test/integration/test_passes_test.rb: 0.3
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 9.0
-  test/integration/unit_check_test.rb: 7.6
   test/integration/windows_signed_build_test.rb: 0.0
   test/ios_framework_tools_test.rb: 0.0
   test/ios_frameworks_test.rb: 0.0
@@ -1320,7 +1297,6 @@ x86_64-linux:
   test/shm_tmpdir_test.rb: 0.1
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
-  test/source_digest_test.rb: 0.0
   test/stale_caches_test.rb: 0.0
   test/step_inputs_test.rb: 0.1
   test/system_opengl_test.rb: 0.0
@@ -1328,7 +1304,6 @@ x86_64-linux:
   test/test_task_test.rb: 0.1
   test/time_zones_test.rb: 0.2
   test/token_job_test.rb: 0.0
-  test/unit_check_possible_test.rb: 0.0
   test/unpacked_runtimes_test.rb: 0.0
   test/unreleased_entries_test.rb: 0.0
   test/version_commit_test.rb: 0.1
@@ -1439,7 +1414,6 @@ x86_64-linux-musl:
   test/integration/exe_test.rb: 1.5
   test/integration/extract_tar_zst_test.rb: 0.2
   test/integration/fast_check_test.rb: 1.6
-  test/integration/file_forks_test.rb: 8.2
   test/integration/fledge_app_test.rb: 70.5
   test/integration/gem_app_windows_build_test.rb: 0.0
   test/integration/gemspec_loads_test.rb: 1.6
@@ -1492,10 +1466,8 @@ x86_64-linux-musl:
   test/integration/rust_lengths_test.rb: 0.0
   test/integration/shipped_libraries_test.rb: 0.0
   test/integration/sign_command_signer_test.rb: 0.1
-  test/integration/test_passes_test.rb: 1.1
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 17.9
-  test/integration/unit_check_test.rb: 17.8
   test/integration/windows_signed_build_test.rb: 0.0
   test/ios_framework_tools_test.rb: 0.0
   test/ios_frameworks_test.rb: 0.0
@@ -1592,7 +1564,6 @@ x86_64-linux-musl:
   test/shm_tmpdir_test.rb: 0.2
   test/sign_command_test.rb: 0.0
   test/signing_test.rb: 0.0
-  test/source_digest_test.rb: 0.0
   test/stale_caches_test.rb: 0.0
   test/step_inputs_test.rb: 1.3
   test/system_opengl_test.rb: 0.0
@@ -1600,7 +1571,6 @@ x86_64-linux-musl:
   test/test_task_test.rb: 0.1
   test/time_zones_test.rb: 0.6
   test/token_job_test.rb: 0.0
-  test/unit_check_possible_test.rb: 0.0
   test/unpacked_runtimes_test.rb: 0.1
   test/unreleased_entries_test.rb: 0.0
   test/version_commit_test.rb: 1.3

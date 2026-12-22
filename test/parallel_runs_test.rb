@@ -92,39 +92,19 @@ class ParallelRunsTest < Minitest::Test
 
   def job(name, *command) = ParallelRuns::Job.new(name:, command:)
 
-  # Two lanes make progress only if they run at once: each job waits for
-  # the other lane's, so that one lane after the other would never end.
-  def test_lanes_run_at_the_same_time_and_a_lane_s_jobs_one_after_another
-    ran = Queue.new
-    gate = Queue.new
-    runner = lambda do |command|
-      ran << command.first
-      gate.pop if command.first == "slow"
-      gate << :go if command.first == "other"
-      ["", true]
-    end
-    runs = ParallelRuns.new(processes: 2, out: StringIO.new, runner:)
-    results = Timeout.timeout(10) { runs.run_lanes([[job("a", "slow"), job("b", "after")], [job("c", "other")]]) }
-
-    assert_equal %w[a b c], results.map { |result| result.job.name }
-    order = Array.new(ran.size) { ran.pop }
-
-    assert_operator order.index("slow"), :<, order.index("after")
-  end
-
-  def test_a_job_that_fails_leaves_the_rest_of_its_lane_and_every_other_lane_to_run
+  def test_a_job_that_fails_leaves_the_rest_to_run_and_each_output_says_how_it_ended
     out = StringIO.new
     runner = -> (command) { ["ran #{command.first}\n", command.first != "bad"] }
-    runs = ParallelRuns.new(processes: 2, out:, runner:, grouped: false)
-    results = runs.run_lanes([[job("one", "bad"), job("two", "good")], [job("three", "good")]])
+    runs = ParallelRuns.new(processes: 1, out:, runner:, grouped: false)
+    results = runs.run([job("one", "bad"), job("two", "good")])
 
-    assert_equal [false, true, true], results.map(&:passed)
+    assert_equal [false, true], results.map(&:passed)
     assert_match(/^== one: FAILED in \ds\nran bad$/, out.string)
     assert_match(/^== two: passed in \ds\nran good$/, out.string)
     refute_includes out.string, "::group::"
   end
 
-  def test_an_exception_while_the_lanes_run_ends_them_and_goes_on
+  def test_an_exception_while_the_jobs_run_ends_them_and_goes_on
     started = Queue.new
     runner = lambda do |_command|
       started << :started
@@ -132,7 +112,7 @@ class ParallelRunsTest < Minitest::Test
     end
     runs = ParallelRuns.new(processes: 2, out: StringIO.new, runner:)
     caller_thread = Thread.new do
-      runs.run_lanes([[job("a", "x")], [job("b", "x")]])
+      runs.run([job("a", "x"), job("b", "x")])
     rescue Interrupt => e
       e
     end
@@ -198,7 +178,7 @@ class ParallelRunsTest < Minitest::Test
   def test_a_command_that_cannot_start_fails_its_job_with_the_reason
     out = StringIO.new
     runs = ParallelRuns.new(processes: 1, out:, grouped: false)
-    results = runs.run_lanes([[job("missing", "no-such-tool-in-fledge-check")]])
+    results = runs.run([job("missing", "no-such-tool-in-fledge-check")])
 
     refute results.first.passed
     assert_includes out.string, "no-such-tool-in-fledge-check: "

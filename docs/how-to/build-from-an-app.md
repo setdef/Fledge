@@ -61,7 +61,7 @@ build-tools #true
 ```
 <!-- SPDX-SnippetEnd -->
 
-The engine then holds Fledge in its `tools/fledge` folder, and runs that `fledge` on the folder that holds its `app` folder, which is the folder above the one that holds `main.rb`. No gem of Fledge's goes in the engine's `Gemfile`:
+The engine then holds Fledge in its `tools/fledge` folder, and runs that `fledge` on the folder that holds its `app` folder, which is the folder above the one that holds `main.rb`. No gem of Fledge's goes in the engine's `Gemfile`. (A tool that developers install as a gem [gets Fledge another way](build-apps-from-your-own-tool.md).)
 
 <!-- SPDX-SnippetBegin -->
 <!--

@@ -38,6 +38,9 @@ version-files:
   - path: docs/tutorial.md
     before: "# Written by fledge build "
     after: " for x86_64-linux"
+  - path: docs/how-to/build-apps-from-your-own-tool.md
+    before: "    VERSION = \""
+    after: '"'
   - path: docs/how-to/runtimes.md
     before: "releases/tag/v"
     after: ")"

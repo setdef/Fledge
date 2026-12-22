@@ -26,3 +26,4 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 - [Install a console app by hand](install-a-console-app.md): unpack an app's archive and put its program on `PATH`, on macOS, Linux, and Windows.
 - [Build without reaching GitHub](runtimes.md): fill the runtime cache ahead of time, keep runtimes in a folder, or mirror Fledge's release.
 - [Build an app from another app](build-from-an-app.md): build a new app with an old one's runtime and gems, even on a computer with no Ruby.
+- [Build apps from your own tool](build-apps-from-your-own-tool.md): have a tool that developers install as a gem download a release's `fledge`, check it, and run it.

@@ -548,16 +548,12 @@ static int document_count;
  * On macOS, takes the documents of the launch's Open Documents Apple
  * event, which Finder's double-click on a document sends in place of an
  * argument, so the program gets them in ARGV as ruby main.rb FILE gives
- * it, and as Windows and Linux give it (documents.c). A program that
- * runs on the Ruby of the app it is in is not what Launch Services
- * starts, though that app's bundle is its bundle too, so it must not
- * wait for the event.
+ * it, and as Windows and Linux give it (documents.c).
  */
 static void
 find_launch_documents(void)
 {
 #ifdef __APPLE__
-    if (app_config.ruby != NULL) return;
     document_count = fledge_launch_documents(&documents);
 #endif
 }

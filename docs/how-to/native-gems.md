@@ -16,6 +16,8 @@ On Windows, fledge uses the MSYS2 that `bundle install` uses with your Ruby: the
 
 fledge installs for the build only the gems the app gets ([Which gems ship](gem-sources.md#which-gems-ship)). An extension whose `extconf.rb` needs a gem of another group, such as a build tool in `development`, fails to compile, as that gem isn't there. List the group in Bundler's `with` setting (`fledge bundle config set --local with development`), or move the gem out of the group. Either way the gem ships in the app too.
 
+Ruby carries some gems with extensions, such as `fiddle`. An app gets the version your `Gemfile.lock` locks, so when that isn't the carried one, the build compiles it, and a new release of Fledge can carry another version. When such a gem doesn't compile, or fledge refuses its compiled file, the message starts with the version that Fledge's Ruby carries and the command that locks it, such as `fledge bundle update fiddle`.
+
 When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops.
 
 > [!WARNING]

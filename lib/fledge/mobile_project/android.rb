@@ -322,7 +322,9 @@ module Fledge
         checker = AndroidLinkage.new(readers:, host: @app.config.android&.host_libraries || [])
         linkage = judged.empty? ? [] : checker.problems(project, judged) # : Array[String]
         found = [*packaging_problem(project), *linkage, *checker.zipped(project, ruby_root(project), @gem_folders), *checker.unused]
-        raise Error, "#{@app.name} can't ship for android:\n#{found.map { |problem| "  #{problem}" }.join("\n")}" unless found.empty?
+        return if found.empty?
+
+        raise GemError.new("#{@app.name} can't ship for android:\n#{found.map { |problem| "  #{problem}" }.join("\n")}", gems: checker.refused)
       end
 
       # The refusal AndroidPackaging gives the project's

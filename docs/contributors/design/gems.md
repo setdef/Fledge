@@ -11,6 +11,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Bundle::Selection` | walks the Gemfile's dependencies for a platform and groups, and picks each gem's best locked build as Bundler would |
 | `Bundle::Sources` | turns each locked spec into a gem value by its source: `LockedGem` (a gem server), `GitGem`, or `PathGem` |
 | `Bundle::GemspecLoads` | evaluates a gemspec in a child Ruby to record the project files its evaluation loaded |
+| `CarriedVersions` | says, over a failure about a gem that the runtime carries at another version than the locked one, how to lock the carried one |
 | `AppGems` | drives the rest for one platform: packages, compilation, executables, problems, and the entries to write |
 | `GemFetcher` | finds a `.gem` file whose SHA-256 matches the lockfile's, in the project's `vendor/cache`, RubyGems' caches, or Fledge's, or downloads it |
 | `GitCheckout` | clones a git gem's repository into a cached bare mirror, and checks out the locked commit |

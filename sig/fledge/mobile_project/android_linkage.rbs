@@ -9,6 +9,10 @@ module Fledge
 
       @linkages: Array[Linkage]
 
+      @refused: Array[String]
+
+      def refused: () -> Array[String]
+
       def initialize: (readers: Binary::Readers, ?host: Array[String]) -> void
 
       def unused: () -> Array[String]
@@ -20,6 +24,8 @@ module Fledge
       CPUS: Hash[String, String]
 
       private def unjudged: (String path, String kind, Array[String] what) -> String
+
+      private def judge: (Linkage linkage, String label, Hash[String, String] files) -> Array[String]
 
       private def check_for: (String? cpu, Array[String] carried) -> Linkage
 

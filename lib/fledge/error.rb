@@ -32,6 +32,36 @@ module Fledge
   class Error < StandardError
   end
 
+  # An error about gems of the app: a gem that did not compile, or whose
+  # compiled files or Ruby requirement the build refuses.
+  #
+  # What to do about such a gem can depend on facts the part that found the
+  # problem doesn't have, so the error says which gems it is about, for the
+  # build to add to the message (Fledge::CarriedVersions).
+  #
+  # === Example
+  #
+  #--
+  # SPDX-SnippetBegin
+  # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+  # SPDX-License-Identifier: MIT-0
+  #++
+  #   raise Fledge::GemError.new("gem fiddle-1.1.8's extension did not compile", gems: ["fiddle"])
+  #--
+  # SPDX-SnippetEnd
+  #++
+  class GemError < Error
+    # Each gem the message is about, by its name, or as a message calls it
+    # (Fledge::LockedGem#to_s).
+    attr_reader :gems
+
+    # Creates the error with +message+, about +gems+.
+    def initialize(message, gems:)
+      super(message)
+      @gems = gems
+    end
+  end
+
   # A command line Fledge cannot make sense of: an unrecognized option, a
   # missing value, an unknown platform.
   #

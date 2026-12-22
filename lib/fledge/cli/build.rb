@@ -6,6 +6,7 @@ require_relative "../app_gems"
 require_relative "../assembly"
 require_relative "../built_app"
 require_relative "../bundle"
+require_relative "../carried_versions"
 require_relative "../checksum"
 require_relative "../error"
 require_relative "../gem_fetcher"
@@ -203,7 +204,7 @@ module Fledge
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
           contents = same_ruby(RuntimeContents.read(runtime), platform)
-          files = gems ? gems.for(platform, runtime: contents) : [] # : Array[Entry]
+          files = gems ? advising(contents, gems) { gems.for(platform, runtime: contents) } : [] # : Array[Entry]
           gems&.notes&.each { |note| @err.puts note }
           gems&.warnings&.each { |warning| @err.puts "#{@name}: warning: #{warning}" }
           app_files = gems ? gems.app_files : {} # : Hash[String, String]
@@ -276,14 +277,26 @@ module Fledge
           runtime = runtimes.archive(phone)
           contents = same_ruby(RuntimeContents.read(runtime, under: writer.ruby_under), phone)
           say_obligations(app, phone, contents)
-          files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
-          gems&.notes&.each { |note| @err.puts note }
-          app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
-          gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
-          written = writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
-            host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
+          written = advising(contents, gems) do
+            files = gems ? gems.for(phone, runtime: contents) : [] # : Array[Entry]
+            gems&.notes&.each { |note| @err.puts note }
+            app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
+            gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
+            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
+              host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
+          end
           @out.puts File.join(out_dir, File.basename(written))
         end
+      end
+
+      # Yields, and, when the block fails over some of +gems+ (the app's
+      # AppGems, or +nil+), says first which of them the runtime whose
+      # RuntimeContents are +contents+ carries at another version than the
+      # lockfile's (CarriedVersions).
+      private def advising(contents, gems)
+        yield
+      rescue GemError => e
+        raise CarriedVersions.new(contents.gems).advised(e, gems ? gems.locked : [])
       end
 
       # The runtime +contents+ for +platform+, when its Ruby has the minor

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- When a gem doesn't compile, or its compiled file is refused, and Fledge's Ruby carries that gem at another version than `Gemfile.lock` locks, as it can with `fiddle`, the message says so first, with the command that locks the carried one.
 - Each command of `fledge` has a help page, where every `--help` printed one page for all of them. `-h`, and `fledge` with no arguments, print a short page, and `--help` the full one.
 - A usage error prints the usage of the command it's about, and says to run that command with `--help`.
 - `description` and `homepage` come from the gemspec, as `license` and `links` do, when `fledge.kdl` has none, so a `.deb`, a desktop entry, a setup program, and Windows' file details show what the gemspec says where they showed nothing.

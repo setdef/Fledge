@@ -57,6 +57,8 @@ module Fledge
 
     private def compile_target: (Target target) -> Array[Library | FfiLibrary]
 
+    private def naming: (locked_gem gem) { () -> Array[Library | FfiLibrary] } -> Array[Library | FfiLibrary]
+
     private def apart: () -> Hash[String, Array[Entry]]
 
     private def same_files: (Array[TargetBuild] builds) -> void

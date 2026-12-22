@@ -37,6 +37,8 @@ module Fledge
 
     def for: (target platform, runtime: RuntimeContents) -> Array[Entry]
 
+    def locked: () -> Array[locked_gem]
+
     def package: (String name) -> uncompiled?
 
     attr_reader bundler: String?
@@ -91,6 +93,10 @@ module Fledge
     private def shipping: (target platform, RuntimeContents runtime, Array[Entry] entries, Array[Entry] originals) -> ShippedLibraries::AppFiles?
 
     private def readers: (Platform platform, RuntimeContents runtime) { (Binary::Readers readers) -> Array[String] } -> Array[String]
+
+    @refused: Array[String]
+
+    private def refusals: (locked_gem gem, Array[String] problems) -> Array[String]
 
     private def mobile_problems: (Hash[locked_gem, package] packages, MobilePlatform platform, RuntimeContents runtime) -> Array[String]
 

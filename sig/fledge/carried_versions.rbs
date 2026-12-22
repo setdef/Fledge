@@ -1,0 +1,13 @@
+module Fledge
+  class CarriedVersions
+    @names: Array[String]
+
+    def initialize: (Array[String] names) -> void
+
+    def advised: (GemError error, Array[locked_gem] locked) -> Error
+
+    private def advice: (LockedGem gem) -> String?
+
+    private def versions: (String name) -> Array[String]
+  end
+end

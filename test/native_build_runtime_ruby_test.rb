@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/gems"
 require "stringio"
 require_relative "support/stand_in_program"
 
@@ -202,6 +203,27 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
       File.symlink(found, File.join(folder, tool)) if found
     end
     folder
+  end
+
+  # The error names the gem whose extension failed, for the build to say
+  # more about it (CarriedVersions).
+  def test_a_gem_whose_extension_does_not_compile_is_named_by_the_error
+    Dir.mktmpdir do |dir|
+      platform, runtimes = runtime_with_a_ruby(dir)
+      msys2 = File.join(dir, "msys64")
+      Fledge::Entry.file("usr/bin/msys-2.0.dll", "").write_into(msys2)
+      kept = %w[PATH MSYS2_PATH].to_h { |name| [name, ENV[name]] }
+      ENV.update("PATH" => archivers_alone(dir), "MSYS2_PATH" => msys2)
+      gem = FakeGem.build(dir, "stubborn", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise \"no\"\n" })
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log: StringIO.new, env: ENV.to_h, glibc: nil)
+
+      error = assert_raises(Fledge::GemError) { ruby.run([{ "gem" => gem.path, "build_args" => [] }]) }
+
+      assert_equal ["stubborn"], error.gems
+      assert_equal "gem stubborn-1.0.0's extension did not compile for #{platform}; the compiler's output is above", error.message
+    ensure
+      ENV.update(kept) if kept
+    end
   end
 
   # A build that fails raises the failure it is given, and what the

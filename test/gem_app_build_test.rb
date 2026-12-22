@@ -126,6 +126,23 @@ class GemAppBuildTest < Minitest::Test
       "so that Bundler locks a build of it that runs there, then build again."
   end
 
+  # A gem the runtime carries at another version than the locked one is
+  # built from the locked one, so when the build refuses it, it says first
+  # how to lock the carried one.
+  def test_a_refused_gem_that_the_runtime_carries_at_another_version_is_said_first_with_what_locks_it
+    carried = Fledge::Entry.file("lib/ruby/gems/4.1.0+5/specifications/fiddle-1.1.9.gemspec", "# fiddle\n")
+    FakeRuntime.write(@runtimes, Fledge::Platform.find("x86_64-linux"), extra: [carried])
+    old = FakeGem.build(@gems, "fiddle", "1.1.8", required_ruby_version: "< 3.5")
+    root = project(dependencies: { "fiddle" => ">= 0" }, locked: [old])
+
+    _, err, status = build(root)
+
+    assert_equal 1, status
+    lines = err.lines.map(&:chomp).grep_v(/\ADownloading /)
+    assert_match(/\Afledge build: Fledge's Ruby carries fiddle at version 1\.1\.9, .* run fledge bundle update fiddle /, lines[0])
+    assert_equal "fledge build: MyApp can't ship for x86_64-linux:", lines[1]
+  end
+
   # Fledge refuses a gem only when it would not run where the app goes,
   # and names every such gem at once.
   def test_every_gem_that_would_not_run_is_named_with_what_to_do

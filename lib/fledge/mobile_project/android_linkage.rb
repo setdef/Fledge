@@ -62,6 +62,25 @@ module Fledge
         @readers = readers
         @host = host
         @linkages = [] # : Array[Linkage]
+        @refused = [] # : Array[String]
+      end
+
+      # What each file that #problems and #zipped found would not load is
+      # called by: its gem's name, or what a message calls the gem.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   linkage.refused # => ["drawn 1.0.0"]
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def refused
+        @refused.uniq
       end
 
       # Why the libraries the project lists as its host's are wrong, one
@@ -115,7 +134,7 @@ module Fledge
             file = File.join(folder, name)
             next [unjudged("src/main/jniLibs/#{abi}/#{name}", "file", ["#{label}'s #{path}"])] unless File.file?(file)
 
-            linkage.problems(label, { path => File.binread(file) })
+            judge(linkage, label, { path => File.binread(file) })
           end
         end.uniq
       end
@@ -165,8 +184,16 @@ module Fledge
           folder = File.join(project, "src", "main", "jniLibs", abi)
           carried = File.directory?(folder) ? Dir.children(folder).select { |name| name.end_with?(".so") } : [] # : Array[String]
           linkage = check_for(CPUS.fetch(abi), carried)
-          gems.flat_map { |label, files| linkage.problems(label, files) }
+          gems.flat_map { |label, files| judge(linkage, label, files) }
         end.uniq
+      end
+
+      # What +linkage+ finds wrong with +files+, those of +label+, noting
+      # that it has some.
+      private def judge(linkage, label, files)
+        problems = linkage.problems(label, files)
+        @refused << label unless problems.empty?
+        problems
       end
 
       # A Fledge::Linkage for Android, kept for #unused: for files of

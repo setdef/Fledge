@@ -104,6 +104,7 @@ module Fledge
       @shipped_dlls = {} # : Hash[String, String]
       @visual_c_runtime = [] # : Array[String]
       @warnings = [] # : Array[String]
+      @refused = [] # : Array[String]
       @gem_folders = {} # : Hash[String, String]
       @project_folders = {} # : Hash[PathGem, GemFolder]
       @libraries = {} # : Hash[locked_gem, Array[String]]
@@ -211,11 +212,19 @@ module Fledge
       shipped = platform.is_a?(MobilePlatform) ? originals : @run_paths.relative(originals)
       shipping = shipping(platform, runtime, shipped, originals)
       problems += shipping.problems if shipping
-      raise Error, "#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}" unless problems.empty?
+      unless problems.empty?
+        raise GemError.new("#{@app.name} can't ship for #{platform}:\n#{problems.map { |problem| "  #{problem}" }.join("\n")}", gems: @refused)
+      end
 
       held = @project_entries.to_set(&:path)
       @project_entries, entries = (shipping ? shipping.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }
       entries
+    end
+
+    # Every gem #for took from the lockfile for the platform: empty before
+    # it.
+    def locked
+      @packages.keys
     end
 
     # The package of the gem named +name+, before any of it is compiled,
@@ -487,7 +496,7 @@ module Fledge
           problems = linkage.problems(gem.to_s, shipped(files), beside: beside(package), removed: removed_from(files),
             compiled: package.is_a?(CompiledGem))
           @libraries[gem] = linkage.libraries(gem.to_s)
-          [*package.problems(ruby_version: runtime.ruby_version), *problems]
+          refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *problems])
         end
         redistributable = VisualCRuntime.new((way == "local") ? linkage.visual_c_libraries : [], folder: @system32, readers:)
         @visual_c_entries = redistributable.entries(runtime.bin_dir)
@@ -565,8 +574,14 @@ module Fledge
     # (Fledge::MobileExtensions.problems).
     private def mobile_problems(packages, platform, runtime)
       packages.flat_map do |gem, package|
-        [*package.problems(ruby_version: runtime.ruby_version), *MobileExtensions.problems(gem, package, platform, @compiler.platform)]
+        refusals(gem, [*package.problems(ruby_version: runtime.ruby_version), *MobileExtensions.problems(gem, package, platform, @compiler.platform)])
       end
+    end
+
+    # +problems+, those of +gem+, noting that it has some.
+    private def refusals(gem, problems)
+      @refused << gem.name unless problems.empty?
+      problems
     end
 
     # +packages+ with each gem from a server or git that has an extension

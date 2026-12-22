@@ -2,6 +2,12 @@ module Fledge
   class Error < StandardError
   end
 
+  class GemError < Error
+    attr_reader gems: Array[String]
+
+    def initialize: (String message, gems: Array[String]) -> void
+  end
+
   class UsageError < Error
     attr_reader command: String?
 

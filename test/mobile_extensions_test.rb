@@ -545,6 +545,7 @@ class MobileExtensionsTest < Minitest::Test
       error = assert_raises(Fledge::Error) { build.call(ios_tree) }
 
       assert_equal "compiling native 1.0.0's extension extconf.rb for ios-arm64 failed; the tools' output is above", error.message
+      assert_equal ["native"], error.gems
       assert_equal "Compiling native 1.0.0's extension extconf.rb for ios-arm64\n", log.string
       assert_equal ["--disable-gems", "extconf.rb"], File.readlines(asked, chomp: true).values_at(0, -1)
     end

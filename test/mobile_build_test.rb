@@ -345,6 +345,21 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/MyApp-android")
   end
 
+  def test_a_phone_says_first_how_to_lock_a_gem_the_runtime_carries_at_another_version
+    carried = Fledge::Entry.file("lib/ruby/gems/4.1.0+5/specifications/fiddle-1.1.9.gemspec", "# fiddle\n")
+    FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("android"), extra: [carried])
+    fiddle = FakeGem.build(@gems, "fiddle", "1.0.0", extensions: ["ext/fiddle/CMakeLists.txt"],
+      files: { "ext/fiddle/CMakeLists.txt" => "# cmake\n", "lib/fiddle.rb" => "" })
+    root = gem_project(dependencies: { "fiddle" => ">= 0" }, locked: [fiddle], platforms: %w[ruby arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt])
+
+    _, err, status = build("android", root)
+
+    assert_equal 1, status
+    lines = err.lines.map(&:chomp).grep_v(/\ADownloading /)
+    assert_match(/\Afledge android project: Fledge's Ruby carries fiddle at version 1\.1\.9, .* run fledge bundle update fiddle /, lines[0])
+    assert_equal "fledge android project: MyApp can't ship for android:", lines[1]
+  end
+
   # A gemspec that names a bare CMakeLists.txt is refused by name before
   # anything compiles, whether or not this computer has an NDK. One that
   # names a Rakefile is built (test/mobile_extensions_test.rb, and
@@ -968,6 +983,7 @@ class MobileBuildTest < Minitest::Test
         "runtime, nor the app's own native libraries provide, so the app could not load them on a phone. Build the gem so that " \
         "it carries the libraries, or links them statically.",
     ], error.message.lines.map(&:chomp)
+    assert_equal ["llhttp-ffi"], error.gems
     refute_path_exists File.join(@dir, "dist", "Hello-android")
 
     project = phone_project_with_ffi_library("android", "x86_64-linux-android", "x86_64", "ext/x86_64-linux/libllhttp-ext.so",
@@ -1001,6 +1017,7 @@ class MobileBuildTest < Minitest::Test
       "  drawn 1.0.0's lib/libdrawn.x86_64.so needs libc.so.6, which neither Android, nor Fledge's runtime, nor the app's own native " \
         "libraries provide, so the app could not load it on a phone. Build the gem so that it carries the library, or links it statically.",
     ], error.message.lines.map(&:chomp)
+    assert_equal ["drawn 1.0.0"], error.gems
 
     project = android_project_with_gem_files(gem, "drawn 1.0.0", { "lib/libdrawn.x86_64.so" => Binaries.elf(needed: %w[libc.so]) })
     assert_path_exists File.join(project, "fledge", gem, "lib/libdrawn.x86_64.so")

@@ -444,8 +444,19 @@ module Fledge
     # Rakefile built.
     private def compile_target(target)
       @packages.flat_map do |gem, package|
-        package.extensions? ? compile(target, gem, package, @build_args.fetch(gem.name, [])) : []
+        package.extensions? ? naming(gem) { compile(target, gem, package, @build_args.fetch(gem.name, [])) } : []
       end
+    end
+
+    # Yields, and raises each Fledge::Error of it as a GemError about +gem+,
+    # unless it is one about another gem already, as a Rakefile's host
+    # dependency that did not compile is.
+    private def naming(gem)
+      yield
+    rescue GemError
+      raise
+    rescue Error => e
+      raise GemError.new(e.message, gems: [gem.name])
     end
 
     # Refuses +builds+ whose targets built different extensions as files.

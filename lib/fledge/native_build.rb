@@ -110,11 +110,11 @@ module Fledge
         if job["gem"]
           installer = Gem::Installer.at(job.fetch("gem"), install_dir: home, bin_dir: File.join(home, "bin"), ignore_dependencies: true,
             document: [], build_args: job.fetch("build_args"), wrappers: true, env_shebang: false, force: true)
-          building = installer.spec.full_name
+          building = installer.spec
           spec = installer.install
         else
           spec = Gem::Specification.load(job.fetch("gemspec"))
-          building = spec.full_name
+          building = spec
           spec.full_gem_path = File.dirname(job.fetch("gemspec"))
           extensions = File.join(home, "bundler", "gems", "extensions", Gem::Platform.local.to_s, Gem.extension_api_version)
           spec.extension_dir = File.join(extensions, [job.fetch("scope"), File.basename(spec.full_gem_path)].uniq.join("-"))
@@ -123,7 +123,7 @@ module Fledge
         { "gem_dir" => spec.full_gem_path, "extension_dir" => spec.extension_dir }
       rescue Gem::Ext::BuildError => e
         warn e.message
-        File.write(plan.fetch("result"), JSON.generate("failed" => building))
+        File.write(plan.fetch("result"), JSON.generate("failed" => building.full_name, "name" => building.name))
         exit 1
       end
       File.write(plan.fetch("result"), JSON.generate(results))

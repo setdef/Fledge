@@ -99,10 +99,12 @@ class MobileParity
   # which the check compares as it is with the report of the same app
   # under bundle exec ruby main.rb on this computer, with its gems
   # installed (MobileParity#compare_facts), as it compares the
-  # probe's, but with no environment of the phone's to compare.
-  class App < Data.define(:path, :name, :identifier, :prints, :phones, :https, :also, :stays_open, :adds, :sdl3, :touches, :touched, :prepare, :build_options, :fullscreen, :facts)
+  # probe's, but with no environment of the phone's to compare. +environment+
+  # holds the variables the app starts with in the iOS Simulator beyond
+  # those its system gives it.
+  class App < Data.define(:path, :name, :identifier, :prints, :phones, :https, :also, :stays_open, :adds, :sdl3, :touches, :touched, :prepare, :build_options, :fullscreen, :facts, :environment)
     def initialize(path:, name:, identifier:, prints:, phones: %w[ios android], https: false, also: nil, stays_open: false, adds: nil,
-      sdl3: false, touches: nil, touched: nil, prepare: nil, build_options: {}, fullscreen: false, facts: false
+      sdl3: false, touches: nil, touched: nil, prepare: nil, build_options: {}, fullscreen: false, facts: false, environment: {}
     )
       super
     end

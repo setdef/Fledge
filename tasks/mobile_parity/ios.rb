@@ -219,6 +219,15 @@ class MobileParity
       end
     end
 
+    # The variables simctl launch is given so that +app+ starts with its
+    # environment (App#environment), and with the URL of the check's
+    # server when it asks one: simctl gives an app the variables of its
+    # own environment that begin SIMCTL_CHILD_, without the prefix.
+    def environment(app)
+      variables = app.https ? app.environment.merge(HTTPS::VARIABLE => @https_url) : app.environment
+      variables.transform_keys { |name| "SIMCTL_CHILD_#{name}" }
+    end
+
     # Launches +app+ on the booted simulator +udid+, and returns the lines
     # its process logged up to its status (App#finished?), and after, until the log
     # settles (MobileParity.settled), as log show
@@ -237,10 +246,7 @@ class MobileParity
         pid = refusal = nil
         tap_launch(udid, app)
       else
-        # simctl gives an app the variables of its own environment that
-        # begin SIMCTL_CHILD_, without the prefix.
-        env = app.https ? { "SIMCTL_CHILD_#{HTTPS::VARIABLE}" => @https_url } : {}
-        pid, refusal = launch_app(udid, app, env)
+        pid, refusal = launch_app(udid, app, environment(app))
       end
       deadline = Time.now + timeout
       until app.finished?(messages(udid, since, pid, app).entries)

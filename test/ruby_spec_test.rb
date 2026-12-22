@@ -397,11 +397,22 @@ class RubySpecTest < Minitest::Test
       "#{files} files, 9 examples, 9 expectations, #{failures.size} failures, 0 errors, 0 tagged\n"
   end
 
+  # iOS starts an app with no locale, and some examples expect a UTF-8
+  # file system encoding, as the desktops' runs have.
+  def test_the_ios_app_of_ruby_spec_alone_starts_in_a_utf8_locale
+    app = RubySpec::Phone.new("ios", runtimes: "unused", work: "unused", out: "unused", log: StringIO.new).__send__(:app, "unused")
+    simulator = MobileParity::IOS.new(runtimes: "unused", work: "unused", out: StringIO.new)
+
+    assert_equal({ "SIMCTL_CHILD_LANG" => "en_US.UTF-8" }, simulator.environment(app))
+    assert_equal [{}], MobileParity::APPS.reject(&:https).map { |each| simulator.environment(each) }.uniq
+  end
+
   # JUSTIFIED_FAILURES is the one place that names a failure that is not
   # Outfit's, each with its reason: on an iPhone, the two examples of
   # Process.setrlimit of the stack, which iOS refuses in an app linked
-  # with a stack size.
-  def test_the_only_failures_outside_the_set_are_iphones_two_of_setrlimit_each_with_its_reason
+  # with a stack size; and, in the Simulator, five that need the user an
+  # iPhone gives an app.
+  def test_the_only_failures_outside_the_set_are_ios_two_of_setrlimit_and_five_of_the_user_each_with_its_reason
     justified = RubySpec::Phone::JUSTIFIED_FAILURES
 
     assert_equal %w[ios], justified.keys
@@ -409,8 +420,16 @@ class RubySpecTest < Minitest::Test
       "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK",
       "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK",
     ]
-    assert_equal setrlimit, justified.fetch("ios").keys
-    justified.fetch("ios").each_value { |reason| assert_includes reason, "linked with a stack size" }
+    user = [
+      "core: File.grpowned? takes non primary groups into account",
+      "core: File::Stat#grpowned? takes non primary groups into account",
+      "core: FileTest.grpowned? takes non primary groups into account",
+      "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid",
+      "core: Process.initgroups initializes the supplemental group access list",
+    ]
+    assert_equal setrlimit + user, justified.fetch("ios").keys
+    justified.fetch("ios").values_at(*setrlimit).each { |reason| assert_includes reason, "linked with a stack size" }
+    justified.fetch("ios").values_at(*user).each { |reason| assert_includes reason, "gives an app no user, where an iPhone does" }
   end
 
   SET_SOURCES = {

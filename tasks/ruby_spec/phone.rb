@@ -60,6 +60,19 @@ class RubySpec
       "Outfit's set can't list these examples: Outfit's check runs Ruby on a thread it starts, not on the main " \
       "thread, and nothing refuses them there (issue 471)."
 
+    # Why an app in the iOS Simulator has no user for its process.
+    NO_USER = "The iOS Simulator gives an app no user, where an iPhone does: an iPhone's app runs as mobile, which " \
+      "its /etc/passwd lists, and an app in the Simulator reads the Mac's /etc/passwd, which lists only the " \
+      "system's users. getpwuid then finds no user for the process, and Apple's Libc fails getgroups with EINVAL " \
+      "(sys/getgroups.c). Outfit's set can't list these examples: Outfit's check links its app with a library " \
+      "that answers for the user, which the app Fledge builds doesn't have (issue 511)."
+
+    # The locale the app starts in, in the iOS Simulator: a UTF-8 one, as
+    # the desktops' runs and Outfit's run of a phone's ruby have, since
+    # iOS starts an app with none and some examples expect a UTF-8 file
+    # system encoding. An app in use keeps the locale its system gives it.
+    ENVIRONMENT = { "LANG" => "en_US.UTF-8" }.freeze
+
     # Examples outside Outfit's set that fail in Fledge's app, by phone,
     # each mapped to the reason it must: a difference in how a phone runs
     # an app's Ruby that Outfit's check can't see. This is the one place a
@@ -68,6 +81,11 @@ class RubySpec
       "ios" => {
         "core: Process.setrlimit when passed a Symbol coerces :STACK into RLIMIT_STACK" => LINKED_STACK,
         "core: Process.setrlimit when passed a String coerces 'STACK' into RLIMIT_STACK" => LINKED_STACK,
+        "core: File.grpowned? takes non primary groups into account" => NO_USER,
+        "core: File::Stat#grpowned? takes non primary groups into account" => NO_USER,
+        "core: FileTest.grpowned? takes non primary groups into account" => NO_USER,
+        "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid" => NO_USER,
+        "core: Process.initgroups initializes the supplemental group access list" => NO_USER,
       }.freeze,
     }.freeze
 
@@ -206,7 +224,7 @@ class RubySpec
 
     # The app, from the project in +path+.
     private def app(path = File.join(@work, "build", "ruby_spec"))
-      MobileParity::App.new(path:, name: NAME, identifier: IDENTIFIER, prints: nil)
+      MobileParity::App.new(path:, name: NAME, identifier: IDENTIFIER, prints: nil, environment: ENVIRONMENT)
     end
 
     # RubySpec#project, with the phone's identifier in fledge.kdl, and

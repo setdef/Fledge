@@ -1,8 +1,6 @@
 module Fledge
   class Packages
     class Wheel < Package
-      README: String
-
       def check: () -> void
 
       def file_patterns: () -> Array[String]
@@ -22,8 +20,6 @@ module Fledge
       private def file_name: (String glibc) -> String
 
       private def tag: (String glibc) -> String
-
-      private def readme: () -> String?
     end
   end
 end

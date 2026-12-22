@@ -232,7 +232,7 @@ class WheelTest < Minitest::Test
       root = project(dir)
       File.binwrite(File.join(root, "README.md"), "\xFF")
 
-      assert_match(/fledge\.kdl: packages: pypi takes README\.md .*UTF-8/, refusal(root))
+      assert_match(/fledge\.kdl: packages: README\.md .*UTF-8/, refusal(root))
     end
   end
 

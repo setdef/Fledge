@@ -13,9 +13,6 @@ module Fledge
     # A wheel for one platform that holds the app folder, with a command
     # for each program, which pip, pipx, and uv install.
     class Wheel < Package
-      # The file of the project whose text is the package's page.
-      README = "README.md"
-
       # Raises Fledge::Error unless PyPI can take the wheel, saying what to write.
       def check
         super
@@ -81,16 +78,6 @@ module Fledge
         return "musllinux_1_2_#{processor}" if @platform.musl?
 
         "manylinux_#{glibc.tr('.', '_')}_#{processor}"
-      end
-
-      private def readme
-        path = File.join(@app.root, README)
-        return nil unless File.file?(path)
-
-        text = File.read(path, encoding: Encoding::UTF_8)
-        refuse("pypi takes #{README} as the package's page, which must be UTF-8") unless text.valid_encoding?
-
-        text
       end
     end
   end

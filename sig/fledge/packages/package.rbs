@@ -1,6 +1,8 @@
 module Fledge
   class Packages
     class Package
+      README: String
+
       @app: App
       @platform: Platform
       @name: String
@@ -14,6 +16,8 @@ module Fledge
       private def identity: () -> Identity
 
       private def commands: () -> Array[Command]
+
+      private def readme: () -> String?
     end
   end
 end

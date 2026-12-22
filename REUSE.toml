@@ -194,6 +194,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "The LLVM Project contributors"
 SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
 
+# The license texts of gems whose packages hold none, which Fledge's app
+# ships, copied unchanged from each gem's repository at its version.
+[[annotations]]
+path = "tasks/gem_notices/elftools-*/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2017 david942j"
+SPDX-License-Identifier = "MIT"
+
 # The compiled files the tests read, which test/fixtures/binaries/build.rb
 # makes with LLVM's compiler and linker, kept as base64 text that the
 # tests decode, which has no place for a header.

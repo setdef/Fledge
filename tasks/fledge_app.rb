@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "extension_notices"
+require_relative "gem_notices"
 
 # Fledge built as a Fledge app by this checkout's fledge (issue 513).
 #
@@ -15,7 +16,8 @@ require_relative "extension_notices"
 # gems of the default group alone, as fledge build gives any app. The
 # project also contains the notices of what is compiled into the
 # extensions of the app's Rust gems (tasks/extension_notices.rb), which
-# the gems' source has none of.
+# the gems' source has none of, and the licenses of the gems whose
+# packages hold none (tasks/gem_notices.rb).
 #
 #   ruby tasks/fledge_app.rb OUT
 #
@@ -55,9 +57,13 @@ module FledgeApp
 
   # Writes the notices of what is compiled into the extensions of the
   # app's Rust gems into the staged +project+, from the source of the gems
-  # in this process's bundle, which Gemfile.lock locks for the app too.
+  # in this process's bundle, which Gemfile.lock locks for the app too,
+  # and the licenses of those gems whose packages hold none
+  # (tasks/gem_notices.rb).
   def self.write_notices(project)
-    ExtensionNotices.new(gems: Bundler.definition.specs_for([:default]), platform: Fledge::Platform.local).write(project)
+    gems = Bundler.definition.specs_for([:default])
+    ExtensionNotices.new(gems:, platform: Fledge::Platform.local).write(project)
+    GemNotices.write(project, gems:)
   end
 
   # Stages the project of the checkout at +root+ in the folder +work+,

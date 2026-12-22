@@ -161,6 +161,11 @@ class FledgeAppBuildTest < Minitest::Test
     assert_empty texts.reject { |text| File.file?(File.join(built, "app", text)) }
   end
 
+  def test_the_app_has_the_license_of_a_gem_whose_package_holds_none
+    assert_includes notices, "\nThe gem elftools "
+    refute_empty Dir.glob("app/notices/elftools-*/LICENSE", base: built)
+  end
+
   # Rust's panics unwind the stack, with the system's library on macOS
   # and glibc Linux, which the extension then names, or else with one
   # linked into the extension.

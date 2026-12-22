@@ -13,6 +13,8 @@ fledge takes the first of these that applies:
 
 Whichever it is, fledge checks the runtime's SHA-256, and refuses one that differs: a runtime in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build, naming both hashes.
 
+The hashes are those of the release's `SHA256SUMS`, which fledge reads from GitHub the first time, whether the runtime comes from a folder, a mirror, or the release, and keeps in its cache. A computer that never reaches GitHub needs that file in its cache's `fledge/runtimes` folder, as `vVERSION/SHA256SUMS`, or a runtime [used unchecked](#a-runtime-you-built-yourself).
+
 ## Fill the cache ahead of time
 
 On a computer that can reach GitHub, one build fills the cache for its platform. Copy `~/.cache/fledge/runtimes` to the same place on the offline computer, and its builds find the runtime there. A runtime's file name carries its version and platform, such as `fledge-runtime-0.17.0-x86_64-linux.tar.gz`, so runtimes of several versions and platforms can share a cache. A platform's [opt-in runtime](../reference/fledge-kdl.md#opt-in-components) is a file of its own, whose name has `-optin` after the platform, such as `fledge-runtime-0.19.1-x86_64-linux-optin.tar.gz`. Only a project that sets `opt-in-components` in `accept-additional-license-obligations` uses it, so for such a project, fill the cache with a build of it, and put that file in the folder or on the mirror.

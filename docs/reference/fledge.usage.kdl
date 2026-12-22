@@ -47,7 +47,7 @@ config {
     prop "runtime.dir" type="path" help="A folder of Fledge runtimes to build with in place of the release's" {
         env "FLEDGE_RUNTIME_DIR"
         long_help """
-            A folder of runtime archives, named as in Fledge's release, such as fledge-runtime-0.17.0-x86_64-linux.tar.gz. When it is set, fledge looks for a runtime there and nowhere else: it neither downloads nor reads its cache. fledge checks a runtime there against its SHA-256, unless runtime.unchecked is set.
+            A folder of runtime archives, named as in Fledge's release, such as fledge-runtime-0.17.0-x86_64-linux.tar.gz. When it is set, fledge looks for a runtime there and nowhere else: and downloads no runtime. fledge checks a runtime there against its SHA-256, unless runtime.unchecked is set, and reads the release's SHA256SUMS from GitHub the first time, to check it.
             """
     }
     prop "runtime.unchecked" type="bool" default=#false help="Use a runtime from runtime.dir without checking its SHA-256" {
@@ -95,7 +95,7 @@ config {
 
 cmd "build" effect="write" help="Build the app for this computer" {
     long_help """
-        Builds the app for this computer: its folder, an archive, and a windowed app's installers, each with a .sha256 file, and prints their paths.
+        Builds the app for this computer: its folder, an archive, a windowed app's installers, and the packages fledge.kdl asks for, each with a .sha256 file, and prints their paths.
 
         A project with a Gemfile needs a Gemfile.lock that locks ruby or this platform, with a checksum for each gem.
         """
@@ -140,7 +140,7 @@ cmd "build" effect="write" help="Build the app for this computer" {
 
     after_help "Run fledge build --help for more."
     after_long_help """
-        fledge downloads its runtime once and caches it. FLEDGE_RUNTIME_DIR and FLEDGE_RUNTIME_MIRROR build without reaching GitHub:
+        fledge downloads its runtime once and caches it. FLEDGE_RUNTIME_DIR has fledge take runtimes from a folder, and FLEDGE_RUNTIME_MIRROR from another server:
         https://github.com/setdef/Fledge/blob/trunk/docs/how-to/runtimes.md
         """
 

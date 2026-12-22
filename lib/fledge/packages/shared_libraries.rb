@@ -13,7 +13,7 @@ module Fledge
     class SharedLibraries
       # A name a linker looks for: libfoo.so, or a .dylib with no version
       # before the suffix.
-      FOR_LINKERS = /\.so\z|(?<!\.\d)\.dylib\z/
+      FOR_LINKERS = /(?:\.so|(?<!\.\d)\.dylib)\z/
 
       # The libraries of the app folder at +folder+. A Windows app has no
       # lib folder of them.
@@ -44,7 +44,7 @@ module Fledge
         for_linkers, versioned = names.partition { |name| name.match?(FOR_LINKERS) }
         own = versioned.min_by(&:length) || File.basename(target)
         left_out = [File.basename(target), *names].to_h { |name| ["lib/#{name}", nil] }
-        scripts = for_linkers.grep(/\.so\z/).to_h { |name| ["lib/#{name}", PackedFile.of("lib/#{name}", "INPUT(#{own})\n")] }
+        scripts = for_linkers.select { |name| name.end_with?(".so") }.to_h { |name| ["lib/#{name}", PackedFile.of("lib/#{name}", "INPUT(#{own})\n")] }
         left_out.merge(scripts, "lib/#{own}" => PackedFile.new(path: "lib/#{own}", mode: 0o755, source: target, content: nil))
       end
 

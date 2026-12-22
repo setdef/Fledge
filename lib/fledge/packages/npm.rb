@@ -21,7 +21,7 @@ module Fledge
       # The packages of +app+, built for +platform+, that the
       # Fledge::Config::NpmPackage +asked+ names, with warnings written to
       # +log+.
-      def initialize(app, platform, asked, log: nil)
+      def initialize(app, platform, asked, log:)
         super(app, platform, asked.name)
         @platforms = Fledge::Platform::NAMES.intersection(asked.platforms)
         @log = log
@@ -46,7 +46,7 @@ module Fledge
 
       # Writes both packages of the built app's +folder+ beside it, and
       # returns their paths.
-      def write(folder, work:, glibc: nil)
+      def write(folder, work:, **)
         app = LinklessFolder.new(folder).files
         warn_of_gitignores(app)
         platform_files = [manifest.platform_package(node_platform), *app.map { |file| file.with(path: "app/#{file.path}") }]
@@ -78,8 +78,7 @@ module Fledge
           PackedFile.of("bin/#{command.name}.js", NodeStarter.new(command.name, command.program.name, packages).source, executable: true)
         end
         # A checkout on Windows can end each line with a carriage return.
-        text = readme
-        page = text ? [PackedFile.of(README, text.gsub("\r\n", "\n"))] : [] # : Array[PackedFile]
+        page = [readme].compact.map { |text| PackedFile.of(README, text.gsub("\r\n", "\n")) }
         [manifest.main_package(commands.map(&:name), platforms), *page, *scripts]
       end
 

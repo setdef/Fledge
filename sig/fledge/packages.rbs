@@ -5,7 +5,7 @@ module Fledge
 
       def file_patterns: () -> Array[String]
 
-      def write: (String folder, work: String, ?glibc: String?) -> Array[String]
+      def write: (String folder, work: String, glibc: String?) -> Array[String]
     end
 
     @app: App
@@ -19,7 +19,7 @@ module Fledge
 
     def file_patterns: () -> Array[String]
 
-    def write: (String folder, work: String, ?glibc: String?) -> Array[String]
+    def write: (String folder, work: String, glibc: String?) -> Array[String]
 
     private def refuse_windowed: () -> void
   end

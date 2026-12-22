@@ -67,7 +67,7 @@ module Fledge
     # Writes every package beside the built app's +folder+, working in the
     # folder +work+, and returns their paths. +glibc+ is the oldest glibc
     # the app runs on, on Linux with glibc.
-    def write(folder, work:, glibc: nil)
+    def write(folder, work:, glibc:)
       @packages.flat_map { |package| package.write(folder, work:, glibc:) }
     end
 

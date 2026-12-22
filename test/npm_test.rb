@@ -50,7 +50,7 @@ class NpmTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(full))
       File.write(full, content)
     end
-    Fledge::Packages.for(Fledge::App.at(root), platform, log:).write(folder, work: dir)
+    Fledge::Packages.for(Fledge::App.at(root), platform, log:).write(folder, work: dir, glibc: nil)
   end
 
   # The entries of the package at +path+: each one's header and bytes, by name.

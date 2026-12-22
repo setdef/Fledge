@@ -31,8 +31,7 @@ module Fledge
       private def walk(relative, within)
         Dir.children(File.join(@folder, relative)).flat_map do |child|
           path = relative.empty? ? child : "#{relative}/#{child}"
-          full = File.join(@folder, path)
-          target = File.symlink?(full) ? follow(path, within) : full
+          target = follow(path, within)
           next walk(path, [*within, File.realpath(target)]) if File.directory?(target)
 
           [PackedFile.new(path:, mode: File.executable?(target) ? 0o755 : 0o644, source: target, content: nil)]

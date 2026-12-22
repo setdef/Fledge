@@ -51,7 +51,7 @@ module Fledge
           return [bytes, "".b] if bytes.bytesize <= 100
 
           at = bytes.index("/", bytes.bytesize - 101)
-          return [bytes.byteslice(at + 1, bytes.bytesize).to_s, bytes.byteslice(0, at).to_s] if at && at <= 155 && at < bytes.bytesize - 1
+          return [bytes.byteslice(at + 1, bytes.bytesize).to_s, bytes.byteslice(0, at).to_s] if at && at <= 155
 
           raise Error, "#{path} is too long a path for a package for npm, which holds 100 bytes of a file's name and 155 of its folders"
         end

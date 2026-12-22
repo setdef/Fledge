@@ -32,7 +32,7 @@ module Fledge
       # Writes the wheel of the built app's +folder+ beside it, and returns
       # its path in an Array. +glibc+ is the oldest glibc the app runs on,
       # on Linux with glibc.
-      def write(folder, work:, glibc: nil)
+      def write(folder, work:, glibc:)
         path = File.join(File.dirname(folder), file_name(glibc.to_s))
         Archive.new(path, info: "#{root}.dist-info").write(files(folder, glibc.to_s))
         [path]

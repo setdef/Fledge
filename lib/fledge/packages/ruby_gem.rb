@@ -42,7 +42,7 @@ module Fledge
 
       # Writes the gem of the built app's +folder+ beside it, working in
       # the folder +work+, and returns its path in an Array.
-      def write(folder, work:, glibc: nil)
+      def write(folder, work:, **)
         staging = File.join(work, "rubygem-#{@name}")
         FileUtils.mkdir_p(staging)
         FileUtils.cp_r(folder, File.join(staging, APP), preserve: true)
@@ -78,7 +78,7 @@ module Fledge
       # RubyGems matches x86_64-linux on musl as well as on glibc, so a
       # glibc app's gem says gnu.
       private def gem_platform
-        @platform.to_s.sub(/-linux\z/, "-linux-gnu")
+        (@platform.os == "linux" && !@platform.musl?) ? "#{@platform}-gnu" : @platform.to_s
       end
 
       # A gem's licenses are alternatives, so an expression that is one of

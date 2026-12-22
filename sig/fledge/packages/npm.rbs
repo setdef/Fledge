@@ -6,13 +6,13 @@ module Fledge
       @platforms: Array[String]
       @log: CLI::_Output?
 
-      def initialize: (App app, Platform platform, Config::NpmPackage asked, ?log: CLI::_Output?) -> void
+      def initialize: (App app, Platform platform, Config::NpmPackage asked, log: CLI::_Output?) -> void
 
       def check: () -> void
 
       def file_patterns: () -> Array[String]
 
-      def write: (String folder, work: String, ?glibc: String?) -> Array[String]
+      def write: (String folder, work: String, **String?) -> Array[String]
 
       private def commands: () -> Array[Command]
 

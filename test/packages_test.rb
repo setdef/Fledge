@@ -187,7 +187,7 @@ class PackagesTest < Minitest::Test
       File.write(File.join(work, "another-package"), "x")
       umask = File.umask(0o077)
       begin
-        gem = Fledge::Packages.for(Fledge::App.at(root), LINUX).write(File.join(dir, "dist", "Alibi-x86_64-linux"), work:).first
+        gem = Fledge::Packages.for(Fledge::App.at(root), LINUX).write(File.join(dir, "dist", "Alibi-x86_64-linux"), work:, glibc: nil).first
       ensure
         File.umask(umask)
       end

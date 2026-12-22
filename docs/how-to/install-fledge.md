@@ -45,13 +45,29 @@ shasum -a 256 --check --ignore-missing SHA256SUMS
 ```
 <!-- SPDX-SnippetEnd -->
 
-On Linux, run `sha256sum --check --ignore-missing SHA256SUMS`. Either prints a line for the archive:
+It prints a line for the archive:
 
 ```text
 fledge-arm64-darwin.tar.gz: OK
 ```
 
-`--ignore-missing` skips the files of the release that you didn't download. When the line says `FAILED`, and the command exits with 1, the archive isn't the one the release published: delete it, and run nothing from it.
+`--ignore-missing` skips the files of the release that you didn't download.
+
+On Linux, check the archive's own line of `SHA256SUMS` with `sha256sum`, with the name of the archive you downloaded in place of `fledge-x86_64-linux.tar.gz`. The command works with GNU's `sha256sum` and with BusyBox's, which Alpine has:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```sh
+grep '  fledge-x86_64-linux.tar.gz$' SHA256SUMS | sha256sum -c
+```
+<!-- SPDX-SnippetEnd -->
+
+It prints `fledge-x86_64-linux.tar.gz: OK`.
+
+On either system, when the line says `FAILED`, or `sha256sum` or `shasum` says it found no line or file to check, the command exits with 1, and the archive isn't the one the release published, or `SHA256SUMS` doesn't list it: delete it, and run nothing from it.
 
 Unpack the archive, and run `fledge` from the folder it makes:
 

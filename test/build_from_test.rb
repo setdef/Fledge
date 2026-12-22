@@ -55,9 +55,52 @@ class BuildFromTest < Minitest::Test
       files(folder).reject { |path| path.start_with?("app/") || path == "Game" }.sort
     assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Game"))
     assert_equal [{ preserve: true }], asked.filter_map { |_, to, options| options if File.basename(to) == "Game" }, "the launcher keeps the runtime's mode"
-    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
+    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: Game\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\n", File.read(File.join(folder, "fledge.cfg"))
     assert_path_exists File.join(@dir, "dist", "Game-x86_64-linux.tar.gz.sha256")
+  end
+
+  # A person may rename an app's folder, and a .deb installs it under its
+  # identifier, lowercased, so fledge.cfg, not the folder's name, says
+  # which file is the program.
+  def test_an_app_in_a_folder_of_another_name_is_built_from
+    built = built_player
+    from = File.join(@dir, "com.example.player")
+    File.rename(built, from)
+    game
+
+    _, err, status = build("--from", from, "game")
+
+    assert_equal [0, ""], [status, err]
+    refute_path_exists File.join(@dir, "dist", "Game-x86_64-linux", "Player")
+  end
+
+  # A setup program writes its uninstaller into the folder it installs.
+  # In an app built from that one it would remove the old app's shortcuts
+  # and registry key.
+  def test_an_app_built_from_an_installed_one_leaves_its_uninstaller_behind
+    from = File.join(@dir, "installed")
+    FileUtils.mkdir_p([File.join(from, "app"), File.join(from, "ruby")])
+    %w[Player.exe uninstall.exe].each { |name| File.write(File.join(from, name), "MZ") }
+    File.write(File.join(from, "fledge.cfg"),
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\nentry = main.rb\n")
+    built = Fledge::BuiltApp.at(from, platform: Fledge::Platform.find("x64-mingw-ucrt"), runtimes: Fledge::Runtimes.new)
+    into = File.join(@dir, "into")
+
+    built.copy_into(into, [])
+
+    assert_equal ["ruby"], Dir.children(into)
+  end
+
+  def test_an_app_whose_fledge_cfg_names_no_main_program_is_refused
+    from = built_player
+    config = File.join(from, "fledge.cfg")
+    File.write(config, File.readlines(config).grep_v(/\A# Main program:/).join)
+    game
+
+    _, err, status = build("--from", from, "game")
+
+    assert_equal [1, "fledge build: --from #{from} is not an app fledge build wrote: its fledge.cfg names no main program\n"], [status, err]
   end
 
   # An app that builds from itself runs Fledge with no Gemfile of
@@ -83,7 +126,7 @@ class BuildFromTest < Minitest::Test
     _, err, status = build("--from", from, "game")
 
     assert_equal [0, ""], [status, err]
-    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
+    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: Game\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\nsystem_libraries = libz.so.1\n", File.read(File.join(@dir, "dist", "Game-x86_64-linux", "fledge.cfg"))
   end
 
@@ -98,7 +141,7 @@ class BuildFromTest < Minitest::Test
     _, err, status = build("--from", from, "game")
 
     assert_equal [0, ""], [status, err]
-    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
+    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: Game\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\nsystem_typelibs = GdkPixbuf-2.0 Gio-2.0 Gtk-4.0\n",
       File.read(File.join(@dir, "dist", "Game-x86_64-linux", "fledge.cfg"))
   end
@@ -159,7 +202,7 @@ class BuildFromTest < Minitest::Test
     _, err, status = build("--from", from, "game")
 
     assert_equal [0, ""], [status, err]
-    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
+    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: Game\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\nvisual_c_runtime = msvcp140.dll vcruntime140.dll\n",
       File.read(File.join(@dir, "dist", "Game-x86_64-linux", "fledge.cfg"))
   end
@@ -174,7 +217,7 @@ class BuildFromTest < Minitest::Test
     _, err, status = build("--from", from, "game")
 
     assert_equal [0, ""], [status, err]
-    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
+    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: Game\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\nbundler = 4.0.19\n", File.read(File.join(@dir, "dist", "Game-x86_64-linux", "fledge.cfg"))
   end
 
@@ -198,7 +241,7 @@ class BuildFromTest < Minitest::Test
     refute_path_exists File.join(folder, "com.example.Player.desktop")
     refute_path_exists File.join(folder, "share")
     assert_includes File.read(File.join(folder, "com.example.Game.desktop")), "Name=Game\n"
-    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
+    assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: Game\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\n" \
       "entry = main.rb\ngemfile = Gemfile\nidentifier = com.example.Game\n", File.read(File.join(folder, "fledge.cfg"))
   end
 
@@ -321,7 +364,7 @@ class BuildFromTest < Minitest::Test
     from = File.join(@dir, "Player-x64-mingw-ucrt")
     FileUtils.mkdir_p(File.join(from, "app"))
     File.write(File.join(from, "Player.exe"), "MZ")
-    File.write(File.join(from, "fledge.cfg"), "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n" \
+    File.write(File.join(from, "fledge.cfg"), "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\n" \
       "# Built on its platform's opt-in runtime.\nentry = main.rb\n")
     app = Fledge::App.at(game)
     cache = File.join(@dir, "cache")
@@ -369,7 +412,7 @@ class BuildFromTest < Minitest::Test
     {
       ["--from", "nowhere", "game"] => "--from nowhere is not a folder. Give it the folder of an app fledge build wrote, such as dist/NAME-PLATFORM.",
       ["--from", "other", "game"] => "--from other is not an app fledge build wrote: it has no fledge.cfg",
-      ["--from", "no program", "game"] => "--from no program is not an app fledge build wrote: it has no program no program",
+      ["--from", "no program", "game"] => "--from no program is not an app fledge build wrote: it has no program Player",
       ["--from", from, "game", { host: "aarch64-linux" }] => "--from #{from} is an app for x86_64-linux, and this computer builds for " \
         "aarch64-linux. Build from an app for this computer.",
     }.each do |argv, message|
@@ -410,7 +453,7 @@ class BuildFromTest < Minitest::Test
     from = File.join(@dir, "Player-#{musl}")
     FileUtils.mkdir_p(from)
     File.write(File.join(from, "Player"), "")
-    File.write(File.join(from, Fledge::Assembly::CONFIG), "# Written by fledge build #{Fledge::VERSION} for #{musl}: what this app's program runs.\n")
+    File.write(File.join(from, Fledge::Assembly::CONFIG), "# Written by fledge build #{Fledge::VERSION} for #{musl}: what this app's program runs.\n# Main program: Player\n")
 
     assert_equal from, Fledge::BuiltApp.at(from, platform: musl, runtimes: Fledge::Runtimes.new).path
   end
@@ -428,7 +471,7 @@ class BuildFromTest < Minitest::Test
     File.write(File.join(resources, "app", "Gemfile"), "")
     File.write(File.join(resources, "app", "Gemfile.lock"), "")
     File.write(File.join(resources, "fledge.cfg"),
-      "# Written by fledge build #{Fledge::VERSION} for #{platform}: what this app's program runs.\nentry = main.rb\ngemfile = Gemfile\n")
+      "# Written by fledge build #{Fledge::VERSION} for #{platform}: what this app's program runs.\n# Main program: Player\nentry = main.rb\ngemfile = Gemfile\n")
 
     taken = [folder, bundle, resources].map { |from| Fledge::BuiltApp.at(from, platform:, runtimes: Fledge::Runtimes.new).files.map(&:path) }
 
@@ -493,7 +536,7 @@ class BuildFromTest < Minitest::Test
     FileUtils.mkdir_p(File.join(from, "app"))
     File.write(File.join(from, "Player.exe"), "MZ")
     File.write(File.join(from, "fledge.cfg"),
-      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\nentry = main.rb\n")
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\nentry = main.rb\n")
     game
     cache = File.join(@dir, "cache")
 
@@ -515,7 +558,7 @@ class BuildFromTest < Minitest::Test
     FileUtils.mkdir_p([File.join(from, "app"), File.join(from, "tools")])
     File.write(File.join(from, "Player.exe"), "MZ")
     File.write(File.join(from, "fledge.cfg"),
-      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\nentry = main.rb\n")
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\nentry = main.rb\n")
     game("kind windowed\nidentifier \"com.example.Game\"\n")
     env = { "XDG_CACHE_HOME" => File.join(@dir, "cache") }
 

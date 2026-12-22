@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `fledge build --from` builds from an app whose folder, or `.app`, was renamed, and from one installed from a `.deb`, which it refused, saying the app has no program of the folder's name.
 - `fledge build` on Linux with musl builds an app with a gem whose Rust extension it compiles, which it refused for needing `libgcc_s.so.1`: it links GCC's static unwinder into the extension, so the app runs on a computer without that library ([Linux with musl](docs/how-to/native-gems.md#linux-with-musl)).
 - `fledge build` reads a `fledge.kdl` that has a space or a comment after a node's closing brace, which it refused as "not KDL 2", and a build no longer waits for ever on a `fledge.kdl` with a block comment that never ends, or fails with a Ruby exception on a string that a backslash ends the text in: each is refused.
 - `fledge ios run` reads a program's output and exit status when simctl says the app "did launch, but has since exited or crashed". On a busy Mac, simctl says so for an app whose program ran to its end before simctl read the Simulator's answer, and the run failed with that message.

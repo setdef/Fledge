@@ -17,6 +17,7 @@ module Fledge
     @glibc: String?
     @opt_in: bool
     @identifiers: Array[String]
+    @main: String
     @programs: Array[String]
 
     def self.at: (String path, platform: Platform, runtimes: Runtimes) -> BuiltApp

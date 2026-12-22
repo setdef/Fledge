@@ -118,13 +118,14 @@ The launcher reads `fledge.cfg` beside it to learn what to run. fledge writes it
 -->
 ```
 # Written by fledge build 0.31.0 for x86_64-linux: what this app's program runs.
+# Main program: greet
 # Needs glibc 2.28 or newer, the newest any of its compiled files needs.
 entry = main.rb
 gemfile = Gemfile
 ```
 <!-- SPDX-SnippetEnd -->
 
-The comment lines say which Fledge wrote it, for which platform, and, on Linux, the oldest glibc the app runs on. Each other line is `key = value`:
+The comment lines say which Fledge wrote it, for which platform, the app's main program, and, on Linux, the oldest glibc the app runs on. Each other line is `key = value`:
 
 | Key | Value |
 | - | - |

@@ -191,12 +191,13 @@ Here is what the launcher reads:
 ```console
 $ cat /tmp/elsewhere/greet-x86_64-linux/fledge.cfg
 # Written by fledge build 0.31.0 for x86_64-linux: what this app's program runs.
+# Main program: greet
 # Needs glibc 2.28 or newer, the newest any of its compiled files needs.
 entry = main.rb
 ```
 <!-- SPDX-SnippetEnd -->
 
-The launcher starts Ruby on `app/main.rb`, as `ruby main.rb` starts it. The second line is for you: this app runs on any x86-64 Linux with glibc 2.28 or newer, such as Debian 10, AlmaLinux 8, and Ubuntu 20.04, and the releases after them. A gem whose compiled code needs a newer glibc raises that line, and fledge warns you when it does.
+The launcher starts Ruby on `app/main.rb`, as `ruby main.rb` starts it. The `glibc` line is for you: this app runs on any x86-64 Linux with glibc 2.28 or newer, such as Debian 10, AlmaLinux 8, and Ubuntu 20.04, and the releases after them. A gem whose compiled code needs a newer glibc raises that line, and fledge warns you when it does.
 
 Before we go on, predict: if `main.rb` raised an exception, what would the person running `greet` see, and what exit status would their shell get? Try it with `raise "oops"` at the end of `main.rb`, build, and run. You'll find what `ruby main.rb` gives you: Ruby's message and backtrace, and status 1. The app's exit status is the program's, so scripts that call `greet` can rely on it. Take the `raise` out again before you go on.
 

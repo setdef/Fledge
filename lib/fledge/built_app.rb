@@ -10,6 +10,7 @@ require_relative "error"
 require_relative "evaluation"
 require_relative "installers"
 require_relative "mac_bundle"
+require_relative "nsis"
 require_relative "platform"
 require_relative "runtimes"
 require_relative "sbom"
@@ -148,9 +149,13 @@ module Fledge
           "Build from an app this Fledge built."
       end
       @identifiers = config.scan(/^identifier = (.+)$/).flatten
+      main = config[/^#{Assembly::MAIN_PROGRAM}(.+)$/, 1]
+      raise Error, "--from #{given} is not an app fledge build wrote: its #{Assembly::CONFIG} names no main program" unless main
+
+      @main = main
       @programs = config.scan(/^\[(.+)\]$/).flatten
-      @programs = [bundle ? File.basename(bundle, ".app") : File.basename(contents).delete_suffix("-#{platform}")] if @programs.empty?
-      raise Error, "--from #{given} is not an app fledge build wrote: it has no program #{@programs.first}" unless File.file?(program)
+      @programs = [main] if @programs.empty?
+      raise Error, "--from #{given} is not an app fledge build wrote: it has no program #{main}" unless File.file?(program)
     end
 
     # The app's folder, as the person gave it.
@@ -444,12 +449,14 @@ module Fledge
     end
 
     # The names in the app's folder that a new app keeps: not its tools
-    # folder, which the new app holds only if it asks for its own.
+    # folder, which the new app holds only if it asks for its own, nor
+    # the uninstaller a setup program wrote into an installed app, which
+    # would remove the old app's shortcuts and registry key.
     private def held
       programs = @programs.map { |name| @platform.executable(name) }
       identity = @identifiers.map { |identifier| "#{identifier}.desktop" }
-      identity << "#{File.basename(@bundle.to_s, '.app')}.icns" if @bundle
-      Dir.children(@contents).sort - ["app", Assembly::CONFIG, Assembly::TOOLS] - programs - identity
+      identity << "#{@main}.icns" if @bundle
+      Dir.children(@contents).sort - ["app", Assembly::CONFIG, Assembly::TOOLS, Nsis::UNINSTALLER] - programs - identity
     end
 
     # Removes a Linux app's icons and the definitions of the file types it
@@ -482,9 +489,9 @@ module Fledge
     # The app's main program.
     private def program
       bundle = @bundle
-      return File.join(bundle, "Contents", "MacOS", File.basename(bundle, ".app")) if bundle
+      return File.join(bundle, "Contents", "MacOS", @main) if bundle
 
-      File.join(@contents, @platform.executable(@programs.fetch(0)))
+      File.join(@contents, @platform.executable(@main))
     end
 
     # The app's project folder.

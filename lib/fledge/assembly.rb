@@ -100,6 +100,13 @@ module Fledge
     # 405): lines of <tt>key = value</tt>.
     CONFIG = "fledge.cfg"
 
+    # The start of the comment in CONFIG that names the app's main
+    # program, whose file <tt>fledge build --from</tt> takes its launcher
+    # from (Fledge::BuiltApp): a person may rename the app's folder, and
+    # a <tt>.deb</tt> installs it under its identifier, so no folder's
+    # name says it.
+    MAIN_PROGRAM = "# Main program: "
+
     # The comment in CONFIG of an app built on its platform's opt-in
     # runtime (ADR 111), which <tt>fledge build --from</tt> reads
     # (Fledge::BuiltApp), so that an app built from it keeps that runtime.
@@ -258,7 +265,7 @@ module Fledge
     def launch_config
       Assembly.launch_config(@app, system_libraries: @app.config.system_libraries(@platform.os),
         system_typelibs: @app.config.system_typelibs(@platform.os), visual_c_runtime: @visual_c_runtime,
-        built: "#{VERSION} for #{@platform}", bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?)
+        built: "#{VERSION} for #{@platform}", main: @app.main.name, bundler: @bundler, glibc:, opt_in: @app.config.opt_in_components?)
     end
 
     # The glibc the app needs on glibc Linux, which its <tt>.deb</tt>
@@ -334,10 +341,10 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def self.launch_config(app, system_libraries: [], system_typelibs: [], visual_c_runtime: [], built: nil, writer: "fledge build", bundler: nil, glibc: nil,
-      opt_in: false
+      opt_in: false, main: nil
     )
       by = built ? "#{writer} #{built}" : writer
-      notes = [("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in)]
+      notes = [("#{MAIN_PROGRAM}#{main}" if main), ("# Needs glibc #{glibc} or newer, the newest any of its compiled files needs." if glibc), (OPT_IN if opt_in)]
       needs = notes.compact.map { |note| "#{note}\n" }.join
       programs = app.programs
       shared = library_config(system_libraries, system_typelibs, visual_c_runtime)

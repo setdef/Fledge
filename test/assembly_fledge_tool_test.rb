@@ -80,6 +80,58 @@ class AssemblyFledgeToolTest < Minitest::Test
     refute_path_exists File.join(tool, "stale")
   end
 
+  # A gem as RubyGems activates it, in the folder +name+ of @dir, holding a
+  # library, +files+, and +executables+ in bin, which alone can run.
+  def gem_in(name, version, files: [], executables: [], dependencies: {})
+    root = File.join(@dir, name)
+    programs = executables.map { |program| "bin/#{program}" }
+    ["lib/#{name}.rb", *files, *programs].each do |file|
+      path = File.join(root, file)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "#{file}\n")
+      File.chmod(programs.include?(file) ? 0o755 : 0o644, path)
+    end
+    spec = Gem::Specification.new do |gem|
+      gem.name = name
+      gem.version = version
+      gem.date = "2026-01-02"
+      gem.summary = "The #{name} gem"
+      gem.authors = ["An Author"]
+      gem.licenses = ["MIT"]
+      gem.bindir = "bin"
+      gem.executables = executables
+      dependencies.each { |dependency, requirement| gem.add_dependency(dependency, requirement) }
+    end
+    spec.full_gem_path = root
+    spec
+  end
+
+  # Fledge from a folder with its notices, depending on the gem +helper+,
+  # which has +files+ and +executables+.
+  def fledge_with(files: [], executables: [])
+    root = File.join(@dir, "source")
+    %w[NOTICES.txt exe/fledge lib/fledge.rb docs/reference/fledge.usage.kdl].each do |file|
+      FileUtils.mkdir_p(File.dirname(File.join(root, file)))
+      File.write(File.join(root, file), "#{file}\n")
+    end
+    helper = gem_in("helper", "2.0.1", files:, executables:)
+    fledge = gem_in("fledge", Fledge::VERSION, dependencies: { "helper" => "~> 2.0" })
+    Fledge::Assembly::FledgeTool.new(root, specs: { "fledge" => fledge, "helper" => helper })
+  end
+
+  # The paths of the tool's entries of the gem +helper+, under its folder.
+  def helper_paths(tool)
+    folder = "#{TOOL}/app/gems/helper-2.0.1/"
+    tool.files.map(&:path).grep(/\A#{Regexp.escape(folder)}/).map { |path| path.delete_prefix(folder) }.sort
+  end
+
+  def test_the_copy_of_a_gem_holds_its_licenses_and_notices_by_any_of_their_names
+    licenses = %w[COPYING LICENSE.txt LICENSE-APACHE MIT-LICENSE NOTICE licences/MIT.txt]
+    tool = fledge_with(files: [*licenses, "README.md", "license_check.rb"])
+
+    assert_equal [*licenses, "lib/helper.rb"].sort, helper_paths(tool)
+  end
+
   def test_a_fledge_without_the_notices_of_its_rust_code_is_refused_before_anything_is_built
     player("build-tools #true\n")
     root = FledgeFolder.write(@dir)

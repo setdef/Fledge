@@ -29,7 +29,7 @@ module Fledge
 
       # The names of a license or notice at a gem's top, or of a folder
       # of them.
-      LEGAL = /\A(?:licen[sc]es?|copying|notices?|unlicense|bsdl)(?:\W.*)?\z/i
+      LEGAL = /(?:licen[sc]es?|copying|notices?|unlicense|bsdl)(?:\W.*)?\z/i
 
       # What building an extension leaves beside it, which names the
       # folders of the computer that built it.

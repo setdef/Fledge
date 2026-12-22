@@ -49,7 +49,7 @@ module Fledge
       def self.in(name, app:, phone:, path:, gems:, work:)
         package = gems&.package(name) or
           raise Error, "#{File.join(app.root, Config::FILE)}: #{phone}'s host is in the gem #{name}, which is not a gem the app gets " \
-            "from its lockfile for #{phone}. Add #{name} to the Gemfile and run bundle lock, or correct the name after gem=, then " \
+            "from its lockfile for #{phone}. Add #{name} to the Gemfile and run fledge bundle lock, or correct the name after gem=, then " \
             "build again."
 
         new(app:, phone:, path:, spec: package.spec, root: package.on_disk(File.join(work.to_s, "host-gem")))

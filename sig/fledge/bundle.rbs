@@ -33,6 +33,8 @@ module Fledge
 
     private def read: (String gemfile) -> [Bundler::Definition, Groups]
 
+    private def fledge_bundle_advice: (String message) -> String
+
     private def empty_checksum_advice: (String message) -> String
 
     private def no_gem_file_advice: (String name) -> String

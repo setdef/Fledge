@@ -113,7 +113,7 @@ module Fledge
       gemfile = File.join(app.root, app.gemfile.to_s)
       @lockfile = (File.basename(gemfile) == "gems.rb") ? File.join(app.root, "gems.locked") : "#{gemfile}.lock"
       unless File.file?(@lockfile)
-        raise Error, "#{app.root} has #{app.gemfile} but no #{File.basename(@lockfile)}. Run bundle lock, then build again."
+        raise Error, "#{app.root} has #{app.gemfile} but no #{File.basename(@lockfile)}. Run fledge bundle lock, then build again."
       end
 
       @build_args = {} # : Hash[String, Array[String]]
@@ -180,7 +180,14 @@ module Fledge
         [definition, Groups.read(definition)]
       end
     rescue Bundler::BundlerError => e
-      raise Error, "Bundler can't read #{gemfile} and #{lockfile_name}:\n#{e.message.rstrip}#{empty_checksum_advice(e.message)}"
+      advice = "#{fledge_bundle_advice(e.message)}#{empty_checksum_advice(e.message)}"
+      raise Error, "Bundler can't read #{gemfile} and #{lockfile_name}:\n#{e.message.rstrip}#{advice}"
+    end
+
+    # For a message of Bundler's that says to run a +bundle+ command, which
+    # a developer with no Ruby has only through fledge.
+    private def fledge_bundle_advice(message)
+      message.include?("`bundle ") ? "\nWithout Bundler of your own, run that command as fledge bundle." : ""
     end
 
     # What fills the empty CHECKSUMS entry Bundler's +message+ names, if
@@ -197,7 +204,7 @@ module Fledge
       name = message[/empty CHECKSUMS entry for "([^"]+)"/, 1] or return ""
       return no_gem_file_advice(name) if Dir.glob(File.join(File.dirname(@lockfile), "vendor", "cache", "#{name}-*.gem")).empty?
 
-      "\nbundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, or one its gem server " \
+      "\nfledge bundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, or one its gem server " \
         "lists a checksum for. Write the SHA-256 of each of #{name}'s .gem files after its entry in #{lockfile_name}'s CHECKSUMS " \
         "section, as sha256=HEX (shasum -a 256 vendor/cache/#{name}-*.gem prints them), then build again."
     end
@@ -205,7 +212,7 @@ module Fledge
     private def no_gem_file_advice(name)
       "\nNo gem server lists a checksum for that version of #{name}, and vendor/cache has no #{name} .gem file to hash. A version " \
         "only the Ruby itself ships, as a default gem, is one no gem server holds, as a preview Ruby's can be. Pin #{name} in the " \
-        "Gemfile to a released version (gem \"#{name}\", \"~> X.Y\", with the version a gem server lists), run bundle lock, then " \
+        "Gemfile to a released version (gem \"#{name}\", \"~> X.Y\", with the version a gem server lists), run fledge bundle lock, then " \
         "build again."
     end
 
@@ -439,7 +446,7 @@ module Fledge
       #++
       return @shipped_lockfile = lockfile_with(target) if locked.any? { |candidate| other_darwin?(candidate, target) }
 
-      raise Error, "#{lockfile_name} locks no gems for #{platform}. Run bundle lock --add-platform #{platform.lockfile_names.first}, " \
+      raise Error, "#{lockfile_name} locks no gems for #{platform}. Run fledge bundle lock --add-platform #{platform.lockfile_names.first}, " \
         "then build again."
     end
 

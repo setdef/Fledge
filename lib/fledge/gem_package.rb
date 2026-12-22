@@ -64,7 +64,7 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   Fledge::GemPackage.ruby_problems(spec, "4.1.0").first
-    #   # => "old 1.0 needs Ruby < 3.0, and Fledge's runtime is Ruby 4.1.0. Run bundle update old with Ruby 4.1, ..."
+    #   # => "old 1.0 needs Ruby < 3.0, and Fledge's runtime is Ruby 4.1.0. Run fledge bundle update old, so ..."
     #--
     # SPDX-SnippetEnd
     #++
@@ -73,8 +73,8 @@ module Fledge
 
       [
 "#{spec.name} #{spec.version}#{" (#{spec.platform})" unless spec.platform.to_s == 'ruby'} needs Ruby " \
-  "#{spec.required_ruby_version}, and Fledge's runtime is Ruby #{ruby_version}. Run bundle update #{spec.name} with " \
-  "Ruby #{ruby_version.split('.').first(2).join('.')}, so that Bundler locks a build of it that runs there, then build again.",
+  "#{spec.required_ruby_version}, and Fledge's runtime is Ruby #{ruby_version}. Run fledge bundle update #{spec.name}, so that " \
+  "Bundler locks a build of it that runs there, then build again.",
 ]
     end
 

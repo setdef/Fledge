@@ -38,7 +38,7 @@ class GemAppBuildTest < Minitest::Test
     out, err, status = build(File.join(root, "exe", "my_app"))
 
     assert_equal 0, status, err
-    note = "Leaving out the gem group check. If the app needs it, run bundle config set --local with check, and build again.\n"
+    note = "Leaving out the gem group check. If the app needs it, run fledge bundle config set --local with check, and build again.\n"
     assert_equal [note], err.lines.grep(/gem group/), "#{out}#{err}"
     shipped = Dir.glob("dist/MyApp-x86_64-linux/lib/ruby/gems/*/gems/*", base: @dir).map { |path| File.basename(path) }
     assert_equal ["kept-1.0.0"], shipped
@@ -93,11 +93,11 @@ class GemAppBuildTest < Minitest::Test
     _, err, status = build(root, host: "x64-mingw-ucrt")
 
     assert_equal 1, status
-    assert_equal "fledge build: Gemfile.lock locks no gems for x64-mingw-ucrt. Run bundle lock --add-platform x64-mingw-ucrt, " \
+    assert_equal "fledge build: Gemfile.lock locks no gems for x64-mingw-ucrt. Run fledge bundle lock --add-platform x64-mingw-ucrt, " \
       "then build again.\n", err
     _, err, = build(root, host: "arm64-darwin-23")
     assert_equal "fledge build: Gemfile.lock locks no build of native for arm64-darwin, only for x86_64-linux-gnu. " \
-      "If native has one, run bundle lock --add-platform arm64-darwin, then build again.\n", err
+      "If native has one, run fledge bundle lock --add-platform arm64-darwin, then build again.\n", err
     refute_path_exists File.join(@dir, "dist/MyApp-arm64-darwin")
   end
 
@@ -122,8 +122,8 @@ class GemAppBuildTest < Minitest::Test
     root = project(dependencies: { "lite" => ">= 0" }, locked: [precompiled, neither])
     _, err, status = build(root)
     assert_equal 1, status
-    assert_includes err, "lite 1.0.0 (x86_64-linux-gnu) needs Ruby < 3.5, and Fledge's runtime is Ruby 4.1.0. Run bundle update lite " \
-      "with Ruby 4.1, so that Bundler locks a build of it that runs there, then build again."
+    assert_includes err, "lite 1.0.0 (x86_64-linux-gnu) needs Ruby < 3.5, and Fledge's runtime is Ruby 4.1.0. Run fledge bundle update lite, " \
+      "so that Bundler locks a build of it that runs there, then build again."
   end
 
   # Fledge refuses a gem only when it would not run where the app goes,
@@ -140,8 +140,8 @@ class GemAppBuildTest < Minitest::Test
     assert_equal [1, ""], [status, out]
     assert_equal [
       "fledge build: MyApp can't ship for x86_64-linux:",
-      "fledge build:   old 1.0.0 (x86_64-linux-gnu) needs Ruby < 3.5, and Fledge's runtime is Ruby 4.1.0. Run bundle update old " \
-        "with Ruby 4.1, so that Bundler locks a build of it that runs there, then build again.",
+      "fledge build:   old 1.0.0 (x86_64-linux-gnu) needs Ruby < 3.5, and Fledge's runtime is Ruby 4.1.0. Run fledge bundle update old, " \
+        "so that Bundler locks a build of it that runs there, then build again.",
       "fledge build:   unloadable 1.0.0 (x86_64-linux-gnu)'s lib/unloadable.so needs libxml2.so.2, which neither linux, nor " \
         "Fledge's runtime, nor the gem itself provides, so the app could not load it on another computer. Build the gem so " \
         "that it carries the library, or links it statically, or, when every computer the app goes to has it from its Linux " \

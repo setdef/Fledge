@@ -125,7 +125,7 @@ class MobileGemHostTest < Minitest::Test
   # the app gets, wherever its folder is.
   def test_a_host_in_a_gem_the_bundle_leaves_out_is_refused_wherever_the_gem_is
     left_out = "android's host is in the gem trellis, which is not a gem the app gets from its lockfile for android. Add trellis to " \
-      "the Gemfile and run bundle lock, or correct the name after gem=, then build again."
+      "the Gemfile and run fledge bundle lock, or correct the name after gem=, then build again."
     ["gems/trellis", "../trellis"].each do |path|
       root = app_with_trellis_at(path, ANDROID, group: :docs)
 
@@ -138,7 +138,7 @@ class MobileGemHostTest < Minitest::Test
   # app has one or not.
   def test_a_host_in_a_gem_the_app_does_not_get_is_refused
     missing = "android's host is in the gem trelis, which is not a gem the app gets from its lockfile for android. Add trelis to the " \
-      "Gemfile and run bundle lock, or correct the name after gem=, then build again."
+      "Gemfile and run fledge bundle lock, or correct the name after gem=, then build again."
     misspelled = app_with_trellis(ANDROID, config: CONFIG.gsub("trellis", "trelis"))
     assert_equal "#{misspelled}/fledge.kdl: #{missing}", refusal("android", misspelled)
 

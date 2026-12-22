@@ -83,7 +83,7 @@ module Fledge
       #   with the runtime's platform as Bundler's local one.
       #++
       private def best(lookup, name, force_ruby, groups)
-        candidates = lookup[name] or raise Error, "#{@lockfile_name} locks no #{name}. Run bundle lock, then build again."
+        candidates = lookup[name] or raise Error, "#{@lockfile_name} locks no #{name}. Run fledge bundle lock, then build again."
         force_ruby ||= @platform.force_ruby_platform?
         builds = [@target, Gem::Platform::RUBY].uniq.map do |platform|
           Bundler::MatchPlatform.select_best_platform_match(candidates, platform, force_ruby:)
@@ -107,7 +107,7 @@ module Fledge
           advice = " If the app never needs it, take #{groups.join(' and ')} out of Bundler's with or only setting, then build again."
         end
         raise Error, "#{@lockfile_name} locks no build of #{name} for #{@platform}, only for " \
-          "#{candidates.map { |spec| spec.platform.to_s }.sort.join(', ')}. If #{name} has one, run bundle lock " \
+          "#{candidates.map { |spec| spec.platform.to_s }.sort.join(', ')}. If #{name} has one, run fledge bundle lock " \
           "--add-platform #{@platform.lockfile_names.first}, then build again.#{advice}"
       end
 

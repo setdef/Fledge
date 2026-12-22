@@ -1,6 +1,8 @@
 module Bundler
   def self.settings: () -> Settings
 
+  def self.original_env: () -> Hash[String, String]
+
   def self.reset_settings_and_root!: () -> void
 
   def self.load_gemspec: (String file) -> Gem::Specification?

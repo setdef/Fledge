@@ -43,7 +43,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 Every runtime of Fledge 0.31.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release or, before Ruby 4.1.0, its newest preview or release candidate. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 
-A `ruby` line in your `Gemfile` must accept the runtime's Ruby. `Gemfile.lock` must lock `ruby` or the platform you build on (`bundle lock --add-platform`); on a Mac, the same platform under another Darwin version counts too.
+A `ruby` line in your `Gemfile` must accept the runtime's Ruby. `Gemfile.lock` must lock `ruby` or the platform you build on (`fledge bundle lock --add-platform`); on a Mac, the same platform under another Darwin version counts too.
 
 [Installed as an app](../how-to/install-fledge.md), `fledge` runs on the Ruby of its release's runtimes, which it carries.
 

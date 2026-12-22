@@ -10,12 +10,17 @@ module Fledge
 
     COMMANDS: Hash[Array[String], command]
 
+    type handoff = ^(Array[String] words) -> Integer
+
+    HANDOFFS: Hash[Array[String], handoff]
+
     @out: _Output
     @err: _Output
     @commands: Hash[Array[String], command]
+    @handoffs: Hash[Array[String], handoff]
     @command_line: CommandLine
 
-    def initialize: (?out: _Output, ?err: _Output, ?commands: Hash[Array[String], command]) -> void
+    def initialize: (?out: _Output, ?err: _Output, ?commands: Hash[Array[String], command], ?handoffs: Hash[Array[String], handoff]) -> void
 
     def call: (Array[String]) -> Integer
 

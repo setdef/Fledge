@@ -113,7 +113,7 @@ module Fledge
     # or lock the gem to the source that has it.
     private def missing(gem, status)
       "#{gem} comes from #{gem.remote}, which has no #{gem.file_name} (it answered #{status}). Put that file in the project's " \
-        "vendor/cache, as bundle cache --all-platforms does, or point the Gemfile at the source that has it and run bundle lock, " \
+        "vendor/cache, as fledge bundle cache --all-platforms does, or point the Gemfile at the source that has it and run fledge bundle lock, " \
         "then build again."
     end
 
@@ -122,10 +122,10 @@ module Fledge
     private def refused(gem, error)
       host = URI(gem.remote).host.to_s
       "#{gem} comes from #{gem.remote}, which answered #{error.status} for it, " + if gem.credentials
-        "and Bundler's login for #{host} was refused. Check it with bundle config get #{host}, or set it with " \
-          "bundle config set --local #{host} USER:PASSWORD, then build again."
+        "and Bundler's login for #{host} was refused. Check it with fledge bundle config get #{host}, or set it with " \
+          "fledge bundle config set --local #{host} USER:PASSWORD, then build again."
       else
-        "and there is no login for it. Set one as Bundler reads it: bundle config set --local #{host} USER:PASSWORD " \
+        "and there is no login for it. Set one as Bundler reads it: fledge bundle config set --local #{host} USER:PASSWORD " \
           "(or the environment variable BUNDLE_#{host.upcase.gsub('-', '___').gsub('.', '__')}), then build again."
       end
     end

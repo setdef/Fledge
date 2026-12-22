@@ -57,6 +57,7 @@ module Ferro
       attr_accessor name: String
       attr_accessor usage: String
       attr_accessor subcommands: Hash[String, SpecCommand]
+      attr_accessor disable_help_flag: bool?
       attr_accessor flags: Array[SpecFlag]
     end
 

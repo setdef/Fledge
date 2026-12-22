@@ -151,6 +151,27 @@ cmd "build" effect="write" help="Build the app for this computer" {
     example "fledge build --sign \"Developer ID Application\" --notarize notary" header="Sign and notarize a Mac app"
 }
 
+// Every word after bundle is Bundler's, so it takes no flag of fledge's, -h and --help included.
+cmd "bundle" effect="write" unknown_flags="value" disable_help_flag=#true help="Run Bundler on the app's Ruby, to lock gems" {
+    long_help """
+        Runs the Bundler of the fledge app, on its Ruby, in the folder you are in, with every word after bundle, and exits with Bundler's status. It writes the Gemfile.lock that fledge build needs, on a computer with no Ruby.
+
+        Gems it installs go into fledge's cache, never into the fledge app.
+        """
+
+    arg "[args]..." double_dash="preserve" help="What Bundler is given, flags and all"
+
+    after_help "Run fledge help bundle for more."
+    after_long_help """
+        For Bundler's help, run fledge bundle help, or fledge bundle COMMAND --help.
+
+        Guide: https://github.com/setdef/Fledge/blob/trunk/docs/how-to/gem-sources.md
+        """
+
+    example "fledge bundle lock" header="Write or update this project's Gemfile.lock"
+    example "fledge bundle add rainbow --skip-install" header="Add a gem to the Gemfile and the lockfile"
+}
+
 cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iPad" {
     long_help """
         An iOS app's project is written on a Mac with Apple silicon, with XcodeGen on PATH, and built with Xcode.

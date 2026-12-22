@@ -99,7 +99,7 @@ class GemFetcherTest < Minitest::Test
     error = assert_raises(Fledge::Error) { fetcher.fetch(@gem.with(remote: server.url("/"))) }
 
     assert_equal "foo 1.0.0 comes from #{server.url('/')}, which answered 401 for it, and there is no login for it. Set one as " \
-      "Bundler reads it: bundle config set --local 127.0.0.1 USER:PASSWORD (or the environment variable BUNDLE_127__0__0__1), " \
+      "Bundler reads it: fledge bundle config set --local 127.0.0.1 USER:PASSWORD (or the environment variable BUNDLE_127__0__0__1), " \
       "then build again.", error.message
   ensure
     server&.stop
@@ -120,8 +120,8 @@ class GemFetcherTest < Minitest::Test
     error = assert_raises(Fledge::Error) { fetcher.fetch(@gem.with(version: "2.0.0")) }
 
     assert_equal "foo 2.0.0 comes from #{@server.url('/')}, which has no foo-2.0.0.gem (it answered 404). Put that file in the " \
-      "project's vendor/cache, as bundle cache --all-platforms does, or point the Gemfile at the source that has it and run " \
-      "bundle lock, then build again.", error.message
+      "project's vendor/cache, as fledge bundle cache --all-platforms does, or point the Gemfile at the source that has it and run " \
+      "fledge bundle lock, then build again.", error.message
   end
 
   # Bundler asks a gem server again when it fails for a moment
@@ -180,8 +180,8 @@ class GemFetcherTest < Minitest::Test
 
     assert_equal ["/gems/foo-1.0.0-arm64-darwin.gem"], server.requests
     assert_equal "foo 1.0.0 (arm64-darwin) comes from #{server.url('/')}, which has no foo-1.0.0-arm64-darwin.gem " \
-      "(it answered 403). Put that file in the project's vendor/cache, as bundle cache --all-platforms does, or point the " \
-      "Gemfile at the source that has it and run bundle lock, then build again.", error.message
+      "(it answered 403). Put that file in the project's vendor/cache, as fledge bundle cache --all-platforms does, or point the " \
+      "Gemfile at the source that has it and run fledge bundle lock, then build again.", error.message
     error = assert_raises(Fledge::Error) { public.fetch(gem.with(credentials: "me:token")) }
     assert_includes error.message, "answered 403 for it, and Bundler's login for 127.0.0.1 was refused"
     error = assert_raises(Fledge::Error) { public.fetch(gem.with(platform: "ruby")) }

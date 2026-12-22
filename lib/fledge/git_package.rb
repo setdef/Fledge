@@ -73,10 +73,10 @@ module Fledge
         [relative, spec] if spec&.name == gem.name
       end
       relative, @spec = specs.first || raise(Error, "#{gem.uri} at #{gem.revision} holds no gemspec of #{gem.name} " \
-        "(#{gem.glob}). Run bundle lock, then build again.")
+        "(#{gem.glob}). Run fledge bundle lock, then build again.")
       unless @spec.version.to_s == gem.version
         raise Error, "#{gem.uri} at #{gem.revision} holds #{gem.name} #{@spec.version}, but the lockfile locks #{gem}. " \
-          "Run bundle lock, then build again."
+          "Run fledge bundle lock, then build again."
       end
       @gemspec = relative.to_s
       @folder = File.dirname(@gemspec)

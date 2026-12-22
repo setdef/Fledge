@@ -4,7 +4,7 @@ A gem with a C extension, such as `sqlite3` or `nokogiri`, arrives in one of two
 
 ## Compile from source
 
-When `Gemfile.lock` locks a gem as source (its platform is `ruby`), fledge compiles it with the runtime's Ruby and RubyGems, as `gem install` would, with any build options you gave Bundler (`bundle config set build.GEM ...`). So the build computer needs what compiling needs, as for any `bundle install`:
+When `Gemfile.lock` locks a gem as source (its platform is `ruby`), fledge compiles it with the runtime's Ruby and RubyGems, as `gem install` would, with any build options you gave Bundler (`fledge bundle config set build.GEM ...`). So the build computer needs what compiling needs, as for any `bundle install`:
 
 | Platform | The computer that builds needs |
 | - | - |
@@ -14,7 +14,7 @@ When `Gemfile.lock` locks a gem as source (its platform is `ruby`), fledge compi
 
 On Windows, fledge uses the MSYS2 that `bundle install` uses with your Ruby: the folder in the environment variable `MSYS2_PATH`, or else the MSYS2 in or beside your Ruby's folder, where RubyInstaller puts it, or else another on the computer, such as `C:\msys64`.
 
-fledge installs for the build only the gems the app gets ([Which gems ship](gem-sources.md#which-gems-ship)). An extension whose `extconf.rb` needs a gem of another group, such as a build tool in `development`, fails to compile, as that gem isn't there. List the group in Bundler's `with` setting (`bundle config set --local with development`), or move the gem out of the group. Either way the gem ships in the app too.
+fledge installs for the build only the gems the app gets ([Which gems ship](gem-sources.md#which-gems-ship)). An extension whose `extconf.rb` needs a gem of another group, such as a build tool in `development`, fails to compile, as that gem isn't there. List the group in Bundler's `with` setting (`fledge bundle config set --local with development`), or move the gem out of the group. Either way the gem ships in the app too.
 
 When a gem's extension fails to compile, fledge prints the compiler's output and one line naming the gem, and stops.
 
@@ -31,7 +31,7 @@ A gem's precompiled builds are locked only for the platforms in `Gemfile.lock`'s
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle lock --add-platform x86_64-linux
+$ fledge bundle lock --add-platform x86_64-linux
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -185,7 +185,7 @@ gem "census", force_ruby_platform: true
 ```
 <!-- SPDX-SnippetEnd -->
 
-Run `bundle install`, so that `Gemfile.lock` locks the gem's source, and build the app again.
+Run `fledge bundle install`, so that `Gemfile.lock` locks the gem's source, and build the app again.
 
 fledge refuses a gem that it compiled when the gem's build links those DLLs anyway, as one that runs CMake can. fledge puts GCC's static libraries in the folder `RbConfig::CONFIG["libdir"]`, where a build that `create_makefile` writes looks first. Have the gem's build search that folder, or link GCC's runtime statically.
 

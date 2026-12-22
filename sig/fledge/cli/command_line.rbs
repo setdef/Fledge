@@ -12,6 +12,13 @@ module Fledge
         def self.new: (command: Array[String], values: CLI::values) -> instance
       end
 
+      class Handoff < Data
+        attr_reader command: Array[String]
+        attr_reader words: Array[String]
+
+        def self.new: (command: Array[String], words: Array[String]) -> instance
+      end
+
       class Help < Data
         attr_reader page: String
 
@@ -32,11 +39,13 @@ module Fledge
 
       def initialize: (?Ferro::UsageLib::Spec spec) -> void
 
-      def read: (Array[String] argv) -> (Invocation | Help | Version)
+      def read: (Array[String] argv) -> (Invocation | Handoff | Help | Version)
 
       def help: (?Array[String] path, ?long: bool) -> String
 
       def usage: (Array[String] path) -> String
+
+      private def hands_on?: (String? name) -> bool
 
       private def bind: (Array[String] words) -> (Invocation | Help | Version)
 

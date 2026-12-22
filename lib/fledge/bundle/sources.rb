@@ -48,7 +48,7 @@ module Fledge
         lock_name = (platform_name == "ruby") ? "#{spec.name} (#{spec.version})" : "#{spec.name} (#{spec.version}-#{platform_name})"
         sha256 = @checksums[lock_name] or
           raise Error, "#{@lockfile_name} has no checksum for #{lock_name}, which #{platform} needs, and Fledge checks every gem " \
-            "it ships. Run bundle lock --add-checksums, then build again."
+            "it ships. Run fledge bundle lock --add-checksums, then build again."
         remote = Bundler::Source::Rubygems::Remote.new(source.remotes.first)
         LockedGem.new(name: spec.name, version: spec.version.to_s, platform: platform_name, remote: remote.anonymized_uri.to_s, sha256:,
           credentials: remote.uri.userinfo)
@@ -59,16 +59,16 @@ module Fledge
       # (Bundler::SelfManager#remote_specs, at Bundler 4.0.20), asked
       # through the mirror and with the login Bundler's settings give that
       # server, and checked against the lockfile's checksum for it. Bundler
-      # writes that checksum from its own .gem file in the gem cache
-      # (Bundler::LockfileGenerator#bundler_checksum, at Bundler 4.0.20),
-      # which a Ruby's own Bundler, a default gem, does not have, so the
-      # advice is to install it as a gem.
+      # writes that checksum, since 4.0.11, from its own .gem file in the gem
+      # cache (Bundler::LockfileGenerator#bundler_checksum, at Bundler
+      # 4.1.1), which a Ruby's own Bundler, a default gem, does not have.
+      # bundle install installs the locked Bundler as a gem and records it.
       def bundler(version)
         lock_name = "bundler (#{version})"
         sha256 = @checksums[lock_name] or
           raise Error, "#{@lockfile_name} has no checksum for #{lock_name}, the Bundler bundle exec runs the app with, and Fledge " \
-            "checks every gem it ships. Bundler writes its own checksum only when it was installed as a gem, and a Ruby's own " \
-            "Bundler was not. Run gem install bundler -v #{version}, then bundle lock --add-checksums, then build again."
+            "checks every gem it ships. Run fledge bundle install, which installs that Bundler and records its checksum, then " \
+            "build again. A Bundler before 4.0.11 records none: run fledge bundle update --bundler, which locks the latest one."
         remote = Bundler::Source::Rubygems::Remote.new("https://rubygems.org/")
         LockedGem.new(name: "bundler", version:, platform: "ruby", remote: remote.anonymized_uri.to_s, sha256:, credentials: remote.uri.userinfo)
       end
@@ -79,7 +79,7 @@ module Fledge
         revision = source.options["revision"].to_s
         unless revision.match?(/\A(?:\h{40}|\h{64})\z/)
           raise Error, "#{@lockfile_name} takes #{spec.name} from #{source.uri} without pinning it to a commit (its revision is " \
-            "#{revision.inspect}), and Fledge ships a git gem only at the full commit the lockfile locks. Run bundle lock, then build again."
+            "#{revision.inspect}), and Fledge ships a git gem only at the full commit the lockfile locks. Run fledge bundle lock, then build again."
         end
         ref = %w[tag branch ref].filter_map { |kind| (value = source.options[kind]) && "#{kind} #{value}" }.first
         GitGem.new(name: spec.name, version: spec.version.to_s, uri: source.uri.to_s, revision:, glob: source.glob.to_s, ref:,

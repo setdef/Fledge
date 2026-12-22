@@ -34,6 +34,10 @@ module Fledge
       # +values+, what each flag and argument takes, by the spec's name.
       Invocation = Data.define(:command, :values)
 
+      # A line that asks to run +command+, the words that name it, which
+      # hands every word after them, +words+, to another program.
+      Handoff = Data.define(:command, :words)
+
       # A line that asks for +page+, a help page.
       Help = Data.define(:page)
 
@@ -67,7 +71,7 @@ module Fledge
       end
 
       # What the words +argv+ after +fledge+ ask for: an Invocation, a
-      # Help, or a Version. Raises Mistake, naming the command reached,
+      # Handoff, a Help, or a Version. Raises Mistake, naming the command reached,
       # for a line that the spec does not take.
       #
       # A help flag wins wherever it comes before <tt>--</tt>, whatever
@@ -75,6 +79,8 @@ module Fledge
       # that went wrong (clig.dev, "Help"): usage-lib stops at the first
       # mistake before it.
       def read(argv)
+        return Handoff.new(command: argv.take(1), words: argv.drop(1)) if hands_on?(argv.first)
+
         words = [@spec.bin, *argv]
         flags = argv.take_while { |word| word != "--" } & HELP_FLAGS
         return Help.new(help(reached(words), long: flags.include?("--help"))) unless flags.empty?
@@ -96,6 +102,12 @@ module Fledge
         leaves(command(path)).each_with_index.map do |leaf, index|
           "#{index.zero? ? 'Usage:' : '      '} fledge #{leaf.usage}\n"
         end.join
+      end
+
+      # Whether the command +name+ takes no help flag, so that every word
+      # after it, help flags and all, is another program's.
+      private def hands_on?(name)
+        !!@spec.cmd.subcommands[name.to_s]&.disable_help_flag
       end
 
       private def bind(words)

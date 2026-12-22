@@ -267,7 +267,7 @@ module Fledge
       gemfile = %w[Gemfile gems.rb].find { |name| File.file?(File.join(root, name)) }
       if gemfile.nil? && gemspec
         raise Error, "#{root} has a gemspec but no Gemfile. Fledge ships the gems Bundler locks: add a Gemfile " \
-          "holding source \"https://rubygems.org\" and gemspec, run bundle lock, and build again."
+          "holding source \"https://rubygems.org\" and gemspec, run fledge bundle lock, and build again."
       end
 
       gemfile

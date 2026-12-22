@@ -2,7 +2,29 @@
 
 fledge takes each gem it ships from wherever `Gemfile.lock` says it comes from: a gem server, a git repository, or a folder. This guide covers what each needs.
 
-Fledge reads the lockfile as `bundle install --frozen` would. When the `Gemfile` has moved past it, or a gem it needs is missing, fledge says so in Bundler's words, and you run `bundle lock` and build again.
+Fledge reads the lockfile as `bundle install --frozen` would. When the `Gemfile` has moved past it, or a gem it needs is missing, fledge says so in Bundler's words, and you run `fledge bundle lock` and build again.
+
+## Run Bundler with fledge
+
+`fledge bundle` is the Bundler of the `fledge` app, on its Ruby, so you can lock a project's gems on a computer with no Ruby. It takes every word after `bundle`, `--help` among them, and exits with Bundler's status. Run it in the project's folder:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge bundle lock
+$ fledge bundle add rainbow --skip-install
+$ fledge bundle update rainbow
+```
+<!-- SPDX-SnippetEnd -->
+
+What it writes is the `Gemfile.lock` Bundler writes, so a developer with Ruby 4.1 and Bundler can run the same commands as `bundle` and get the same lockfile.
+
+`fledge build` doesn't need the gems installed. A command that installs them, such as `fledge bundle install`, puts them in the `bundle` folder of [fledge's cache](install-fledge.md#upgrade-or-remove-it), never into the `fledge` app, and looks for installed gems only there. A gem with a C extension needs [a compiler](native-gems.md) to install.
+
+Your `BUNDLE_` variables and Bundler's settings files apply, as they do to `bundle`. Another Ruby's variables, those that start with `RUBY` or `GEM_`, and `GEMRC`, don't reach it.
 
 ## Gems from a gem server
 
@@ -14,7 +36,7 @@ fledge checks every gem it ships against the SHA-256 in the lockfile's `CHECKSUM
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle lock --add-checksums
+$ fledge bundle lock --add-checksums
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -30,7 +52,7 @@ fledge logs in to a server with the credentials Bundler has for it, so a project
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle config set --local gems.example.com USER:PASSWORD
+$ fledge bundle config set --local gems.example.com USER:PASSWORD
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -38,7 +60,7 @@ Bundler also reads them from an environment variable named for the host, such as
 
 ### No network, or a gem no server has
 
-Put the `.gem` files in the project's `vendor/cache`, as `bundle cache --all-platforms` does, and fledge takes them from there. `vendor/cache` stays out of the app's copy of the project.
+Put the `.gem` files in the project's `vendor/cache`, as `fledge bundle cache --all-platforms` does, and fledge takes them from there. `vendor/cache` stays out of the app's copy of the project.
 
 A version that only a Ruby ships, as a default gem, is one no server holds, and the lockfile can have no checksum for it. fledge says so; pin the gem in the `Gemfile` to a released version, and lock again.
 
@@ -85,14 +107,14 @@ fledge compiles a gem's extension in a copy of its folder. The copy leaves out `
 fledge ships the gems of your `Gemfile`'s default group, the ones outside every `group`, at the versions `Gemfile.lock` has, and what they depend on. A `gemspec` line puts your gem in the default group, so its runtime dependencies ship and its development dependencies don't. That is what `gem install` gives the people who install a gem. Every other group stays out, whatever its name, and the build says which:
 
 ```
-Leaving out the gem groups development, test. If the app needs any of them, run bundle config set --local with development test, keeping only the ones it needs, and build again.
+Leaving out the gem groups development, test. If the app needs any of them, run fledge bundle config set --local with development test, keeping only the ones it needs, and build again.
 ```
 
 The note lists a group only when the app lacks one of its gems: a gem that also ships through another group is in the app. Its command also names the groups `with` has already, since `bundle config set` replaces the setting, and leaves out groups that `without` lists, which Bundler refuses to list in both.
 
 Bundler's settings choose otherwise:
 
-- A group that `with` lists ships as well: `bundle config set --local with tools`. To keep one in for a single build, set `BUNDLE_WITH`, as in `BUNDLE_WITH=tools fledge build`.
+- A group that `with` lists ships as well: `fledge bundle config set --local with tools`. To keep one in for a single build, set `BUNDLE_WITH`, as in `BUNDLE_WITH=tools fledge build`.
 - A group that `without` lists stays out, the default group included.
 - When `only` lists groups, the app gets those in place of the default group. A group that only `with` lists then stays out, as under `bundle exec`.
 - An optional group (`group :tools, optional: true`) ships when `with` lists it.
@@ -103,4 +125,4 @@ The app's `.bundle/config` carries these choices, so `bundle exec` inside the ap
 
 ## The Bundler version
 
-When `Gemfile.lock` says `BUNDLED WITH` a version other than the runtime's Bundler, the app ships that Bundler and runs with it, as `bundle exec` would. Its checksum must be in the lockfile too, which Bundler writes only for a Bundler it installed as a gem: run `gem install bundler -v VERSION`, then `bundle lock --add-checksums`.
+When `Gemfile.lock` says `BUNDLED WITH` a version other than the runtime's Bundler, the app ships that Bundler and runs with it, as `bundle exec` would. Its checksum must be in the lockfile too, which Bundler writes only for a Bundler it installed as a gem: run `fledge bundle install`, which installs that Bundler and records its checksum. A Bundler before 4.0.11 records none, so for one, run `fledge bundle update --bundler`, which locks the latest Bundler.

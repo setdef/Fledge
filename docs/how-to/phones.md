@@ -27,7 +27,7 @@ A phone's app takes each gem's source build, so `Gemfile.lock` must lock the `ru
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle lock --add-platform ruby
+$ fledge bundle lock --add-platform ruby
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -122,7 +122,7 @@ $ BUNDLE_WITH=test fledge android run test/phone.rb
 ```
 <!-- SPDX-SnippetEnd -->
 
-Without it, the build says `Leaving out the gem group test. If the app needs it, run bundle config set --local with test, and build again.`, and the program stops at its `require` of the gem, with a `LoadError` such as `cannot load such file -- minitest/autorun`.
+Without it, the build says `Leaving out the gem group test. If the app needs it, run fledge bundle config set --local with test, and build again.`, and the program stops at its `require` of the gem, with a `LoadError` such as `cannot load such file -- minitest/autorun`.
 
 - **iOS:** boot one Simulator first, such as with `open -a Simulator`. With several booted, name the one to use with `--device UDID`, as `xcrun simctl list devices booted` lists them.
 - **Android:** fledge runs `platform-tools/adb` from the SDK at the path in `ANDROID_HOME`, or in `ANDROID_SDK_ROOT` when `ANDROID_HOME` is unset. When neither is set, or that SDK has no `adb`, fledge runs the `adb` on `PATH`. It runs the program on the one device or emulator `adb devices` lists; with several, name one with `--device SERIAL`.
@@ -192,7 +192,7 @@ When a host adds native libraries through its Gradle dependencies, list them in 
 
 ### Use a host that a gem ships
 
-A framework that draws the app itself, such as a game engine, can ship its host in its gem. Add the gem to the `Gemfile`, run `bundle lock`, and name the gem with `gem=` beside the folder's path in the gem, which the framework's documentation says:
+A framework that draws the app itself, such as a game engine, can ship its host in its gem. Add the gem to the `Gemfile`, run `fledge bundle lock`, and name the gem with `gem=` beside the folder's path in the gem, which the framework's documentation says:
 
 <!-- SPDX-SnippetBegin -->
 <!--

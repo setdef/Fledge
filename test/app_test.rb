@@ -188,7 +188,7 @@ class AppTest < Minitest::Test
 
     error = assert_raises(Fledge::Error) { at(File.join(root, "exe/lonely")) }
     assert_equal "#{root} has a gemspec but no Gemfile. Fledge ships the gems Bundler locks: add a Gemfile holding " \
-      "source \"https://rubygems.org\" and gemspec, run bundle lock, and build again.", error.message
+      "source \"https://rubygems.org\" and gemspec, run fledge bundle lock, and build again.", error.message
   end
 
   def test_camelize_makes_a_name_as_bundler_names_a_gems_module

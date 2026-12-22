@@ -196,7 +196,7 @@ Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile
      SPDX-License-Identifier: MIT-0
    -->
    ```sh
-   bundle install
+   fledge bundle lock
    ```
    <!-- SPDX-SnippetEnd -->
 

@@ -2,6 +2,7 @@
 
 require_relative "version"
 require_relative "cli/build"
+require_relative "cli/bundle_command"
 require_relative "cli/command_line"
 require_relative "cli/phone/run"
 require_relative "mobile_platform"
@@ -19,10 +20,12 @@ module Fledge
   # Fledge::CLI::CommandLine reads the line by the usage spec, and this
   # class runs what it asks for. It writes to the streams you give it and
   # returns an exit status instead of exiting, so a test can run it with
-  # StringIO.
+  # StringIO. Only fledge bundle doesn't return: Bundler takes over the
+  # process (Fledge::CLI::BundleCommand).
   #
   # Use it to run +fledge+ from its executable, or from a test or another
-  # tool. Add a command in the spec, and what runs it in COMMANDS.
+  # tool. Add a command in the spec, and what runs it in COMMANDS or
+  # HANDOFFS.
   #
   # === Examples
   #
@@ -63,16 +66,25 @@ module Fledge
       end,
     }.freeze
 
+    # What runs each command of the spec that hands its words to another
+    # program. Each is called with those words, and returns an exit status.
+    HANDOFFS = {
+      %w[bundle] => -> (words) { BundleCommand.new.call(words) },
+    }.freeze
+
     # Creates a command line.
     #
     # [out] Where help, the version, and results go (default:
     #       <tt>$stdout</tt>).
     # [err] Where errors go (default: <tt>$stderr</tt>).
     # [commands] The command table (default: COMMANDS).
-    def initialize(out: $stdout, err: $stderr, commands: COMMANDS)
+    # [handoffs] The table of commands that hand their words on (default:
+    #            HANDOFFS).
+    def initialize(out: $stdout, err: $stderr, commands: COMMANDS, handoffs: HANDOFFS)
       @out = out
       @err = err
       @commands = commands
+      @handoffs = handoffs
       @command_line = CommandLine.new
     end
 
@@ -101,6 +113,7 @@ module Fledge
       in CommandLine::Help then succeed_with(asked.page)
       in CommandLine::Version then succeed_with("fledge #{VERSION}")
       in CommandLine::Invocation then run(asked)
+      in CommandLine::Handoff then @handoffs.fetch(asked.command).call(asked.words)
       end
     rescue CommandLine::Mistake => e
       usage_error(e.message, e.path)

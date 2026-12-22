@@ -1,0 +1,24 @@
+module Fledge
+  class CLI
+    class BundleCommand
+      interface _Kernel
+        def exec: (Hash[String, String] env, String program, *String arguments, unsetenv_others: bool) -> Integer
+      end
+
+      ANOTHER_RUBYS: Regexp
+
+      @env: Hash[String, String]
+      @kernel: _Kernel
+
+      def self.persons_env: () -> Hash[String, String]
+
+      def initialize: (?env: Hash[String, String], ?kernel: _Kernel) -> void
+
+      def call: (Array[String] words) -> Integer
+
+      private def env: () -> Hash[String, String]
+
+      private def gem_home: () -> String
+    end
+  end
+end

@@ -72,11 +72,11 @@ module Fledge
         spec = Evaluation.to_stderr { Bundler.load_gemspec(File.join(gem.folder, relative)) }
         [relative, spec] if spec&.name == gem.name
       end.first
-      raise Error, "#{gem.folder} holds no gemspec of #{gem.name} (#{gem.glob}). Run bundle lock, then build again." unless found
+      raise Error, "#{gem.folder} holds no gemspec of #{gem.name} (#{gem.glob}). Run fledge bundle lock, then build again." unless found
 
       @gemspec, @spec = found
       unless @spec.version.to_s == gem.version
-        raise Error, "#{gem.folder} holds #{gem.name} #{@spec.version}, but the lockfile locks #{gem}. Run bundle lock, then build again."
+        raise Error, "#{gem.folder} holds #{gem.name} #{@spec.version}, but the lockfile locks #{gem}. Run fledge bundle lock, then build again."
       end
       @spec.installed_by_version = Gem::VERSION
     end

@@ -24,6 +24,7 @@ class CLITest < Minitest::Test
   BUILD_USAGE = "Usage: fledge build [FLAGS] [path]\nTry 'fledge build --help'.\n"
 
   USAGE = "Usage: fledge build [FLAGS] [path]\n" \
+    "       fledge bundle [args]…\n" \
     "       fledge ios project [-o --out <dir>] [path]\n" \
     "       fledge ios run [-o --out <dir>] [-d --device <udid>] [path]\n" \
     "       fledge android project [-o --out <dir>] [path]\n" \
@@ -152,6 +153,25 @@ class CLITest < Minitest::Test
 
     assert_equal 7, status
     assert_equal [{ "path" => "a", "out" => "dist", "from" => "app" }, out, err], received
+  end
+
+  # Every word after bundle is Bundler's, a request for help or the
+  # version and a -- among them.
+  def test_every_word_after_bundle_is_handed_on_as_it_is
+    [[], %w[lock --add-platform ruby], %w[--help], %w[-h], %w[-V], %w[help lock], %w[exec ruby -- -h], ["", "--a=b", "-xy"]].each do |words|
+      handed = []
+      bundle = -> (given) do
+        handed << given
+        7
+      end
+      status = Fledge::CLI.new(out: StringIO.new, err: StringIO.new, handoffs: { %w[bundle] => bundle }).call(["bundle", *words])
+
+      assert_equal [7, [words]], [status, handed], words.inspect
+    end
+  end
+
+  def test_fledges_help_of_bundle_says_what_fledge_does
+    assert_equal [page("bundle", long: true), "", 0], fledge("help", "bundle")
   end
 
   # What each refusal says, by the line it refuses: the first word at

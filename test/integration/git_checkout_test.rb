@@ -42,7 +42,7 @@ class GitCheckoutTest < Minitest::Test
   def test_a_revision_the_repository_does_not_hold_is_refused
     error = assert_raises(Fledge::Error) { @checkouts.checkout(gem(revision: "b" * 40)) }
 
-    assert_equal "#{@repo} holds no commit #{'b' * 40}, which the lockfile locks for alpha 1.0. Run bundle lock, then build again.",
+    assert_equal "#{@repo} holds no commit #{'b' * 40}, which the lockfile locks for alpha 1.0. Run fledge bundle lock, then build again.",
       error.message
   end
 
@@ -76,7 +76,7 @@ class GitCheckoutTest < Minitest::Test
   def test_a_gemspec_of_another_version_than_the_lockfiles_is_refused
     error = assert_raises(Fledge::Error) { Fledge::GitPackage.new(gem(version: "2.0"), @checkouts.checkout(gem)) }
 
-    assert_equal "#{@repo} at #{@revision} holds alpha 1.0, but the lockfile locks alpha 2.0. Run bundle lock, then build again.",
+    assert_equal "#{@repo} at #{@revision} holds alpha 1.0, but the lockfile locks alpha 2.0. Run fledge bundle lock, then build again.",
       error.message
   end
 

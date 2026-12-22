@@ -22,8 +22,9 @@ class CommandLineSpecTest < Minitest::Test
   def test_every_command_that_runs_has_what_runs_it
     runs = COMMANDS.filter_map { |path, command| path if command.subcommands.empty? }
 
-    assert_equal runs.sort, Fledge::CLI::COMMANDS.keys.sort
+    assert_equal runs.sort, (Fledge::CLI::COMMANDS.keys + Fledge::CLI::HANDOFFS.keys).sort
     assert_predicate Fledge::CLI::COMMANDS, :frozen?
+    assert_predicate Fledge::CLI::HANDOFFS, :frozen?
   end
 
   # A terminal is 80 columns wide, and usage-lib wraps only what it
@@ -37,12 +38,14 @@ class CommandLineSpecTest < Minitest::Test
     assert_empty wide
   end
 
-  def test_each_short_page_says_that_help_has_more
+  # fledge bundle --help is Bundler's, so fledge help bundle is what
+  # prints the long page of bundle.
+  def test_each_short_page_says_how_to_read_more
     command_line = Fledge::CLI::CommandLine.new
     COMMANDS.each do |path, _|
-      name = ["fledge", *path].join(" ")
+      more = (path == ["bundle"]) ? "fledge help bundle" : "#{['fledge', *path].join(' ')} --help"
 
-      assert_includes command_line.help(path), "Run #{name} --help for more.\n"
+      assert_includes command_line.help(path), "Run #{more} for more.\n"
     end
   end
 
@@ -102,7 +105,7 @@ class CommandLineSpecTest < Minitest::Test
 
     refute_empty examples
     examples.each do |example|
-      assert_kind_of Fledge::CLI::CommandLine::Invocation, command_line.read(Shellwords.split(example).drop(1)), example
+      assert_includes [Fledge::CLI::CommandLine::Invocation, Fledge::CLI::CommandLine::Handoff], command_line.read(Shellwords.split(example).drop(1)).class, example
     end
   end
 end

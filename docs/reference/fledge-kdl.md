@@ -632,7 +632,7 @@ Android's `applicationId` is the `identifier`, and Android is stricter than othe
 
 ## A host in a gem
 
-A framework that starts the app its own way can ship a host for each phone in its gem. Name the gem with `gem=` on `host`, in `ios`, in `android`, or in both, and give the folder's path in the gem, which the framework's documentation says. fledge copies the host from there each time it writes the project, so your project holds no copy, and `bundle update` moves the gem and its host together. Without `gem=`, the folder is in your project.
+A framework that starts the app its own way can ship a host for each phone in its gem. Name the gem with `gem=` on `host`, in `ios`, in `android`, or in both, and give the folder's path in the gem, which the framework's documentation says. fledge copies the host from there each time it writes the project, so your project holds no copy, and `fledge bundle update` moves the gem and its host together. Without `gem=`, the folder is in your project.
 
 <!-- SPDX-SnippetBegin -->
 <!--

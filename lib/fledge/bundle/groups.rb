@@ -73,7 +73,7 @@ module Fledge
       # <tt>with</tt> does too.
       private def command(offered)
         setting, listed = (only.empty? || (offered - only).empty?) ? ["with", with] : ["only", only]
-        "bundle config set --local #{setting} #{(listed | offered).join(' ')}"
+        "fledge bundle config set --local #{setting} #{(listed | offered).join(' ')}"
       end
     end
   end

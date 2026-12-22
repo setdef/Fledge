@@ -11,6 +11,7 @@ The command line is described once, in the Usage spec, [`docs/reference/fledge.u
 | build a desktop app | `fledge build [PATH]` |
 | write a phone's project | `fledge ios project [PATH]`, `fledge android project [PATH]` |
 | run a program on a Simulator or device | `fledge ios run [PATH]`, `fledge android run [PATH]` |
+| lock or install a project's gems | `fledge bundle WORDS` |
 
 The configuration file is described twice too. `Config` reads `fledge.kdl` (`Config::FILE`), and [`docs/reference/fledge-kdl.md`](../../reference/fledge-kdl.md) documents it for developers. In this document, the file and its entries go by that reference's names: `fledge.kdl`, and its nodes.
 
@@ -29,7 +30,7 @@ To add a flag to `fledge build`:
 1. Declare it in `fledge.usage.kdl`, under `cmd "build"`, with a `help` for the short page and a `long_help` for the long one, and run `rake usage:lint`.
 2. Give `CLI::Build::Options` a member of its name, and use it in `CLI::Build`, with a test. A refusal that usage-lib words badly gets its words in `CLI::CommandLine::Refusal`.
 
-A new command is a `cmd` in the spec and an entry in `CLI::COMMANDS`; `test/command_line_test.rb` fails when the two differ, when a page is wider than 80 columns, or when an example of the spec is a line fledge refuses. A new configuration entry goes another way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test; its definition in `fledge-kdl.schema.kdl`; and its entry in `fledge-kdl.md`, with an example. The schema test fails until the three agree.
+A new command is a `cmd` in the spec and an entry in `CLI::COMMANDS`, or, for one that hands its words to another program, in `CLI::HANDOFFS`; `test/command_line_test.rb` fails when the two differ, when a page is wider than 80 columns, or when an example of the spec is a line fledge refuses. A new configuration entry goes another way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test; its definition in `fledge-kdl.schema.kdl`; and its entry in `fledge-kdl.md`, with an example. The schema test fails until the three agree.
 
 ### Writing the spec's help
 
@@ -73,11 +74,12 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | - | - |
 | `exe/fledge` | the executable: it runs `Fledge::CLI` on `ARGV` |
 | `CLI` | runs what a line asks for: prints help or the version, or runs the entry of `COMMANDS` for the command, and turns a `UsageError` into status 2 with the command's usage |
-| `CLI::CommandLine` | reads a line by the usage spec into an `Invocation`, a `Help`, or a `Version`, and writes help and usage |
+| `CLI::CommandLine` | reads a line by the usage spec into an `Invocation`, a `Handoff`, a `Help`, or a `Version`, and writes help and usage |
 | `CLI::Settings` | reads each setting from the environment, as the spec's `config` block describes it |
 | `CLI::CommandLine::Mistake` | the `UsageError` of a refused line, with the command it reached |
 | `CLI::CommandLine::Refusal` | why a line was refused, in fledge's words |
 | `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: takes an `Options` value and drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
+| `CLI::BundleCommand` | `fledge bundle`: becomes the Bundler of the Ruby that runs fledge; see [fledge bundle](#fledge-bundle) |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
 | `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Windows`, `Phone`, `Links`, and `Packages` for its nested nodes |
 | `App` | a project: its root, its name, its Gemfile, its `Config`, and its programs, each an `App::Program` with an entry and an `Identity` |
@@ -88,11 +90,26 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 
 ## Exit statuses and messages
 
-Every command returns its status rather than exiting, so the CLI can be tested in-process with its streams passed in. The statuses are the ones the Usage spec lists: 0 for success; 1 for a `Fledge::Error`, whose message is printed one line at a time, each prefixed with the command (`fledge build: `, `fledge ios project: `, `fledge android run: `); and 2 for a `UsageError`, printed with the usage of the command it is about. A phone's `run` returns the program's status when it is between 0 and 255, and 1 otherwise.
+Every command returns its status rather than exiting, so the CLI can be tested in-process with its streams passed in. The statuses are the ones the Usage spec lists: 0 for success; 1 for a `Fledge::Error`, whose message is printed one line at a time, each prefixed with the command (`fledge build: `, `fledge ios project: `, `fledge android run: `); and 2 for a `UsageError`, printed with the usage of the command it is about. A phone's `run` returns the program's status when it is between 0 and 255, and 1 otherwise. `fledge bundle`'s status is Bundler's, since the process becomes Bundler's.
 
 A bare `fledge` prints the short help to standard error and returns 2, as clap's `arg_required_else_help` does (`clap_builder` 4.5.26, `src/error/mod.rs`, `stream` and `exit_code`), which the Usage spec declares: a person who types `fledge` alone learns what it does, and a script that runs it by mistake fails. `-h` prints the short page and `--help` the long one, to standard output, wherever they come before `--`, since a person adds them to the end of a command line that went wrong (clig.dev, "Help"); `-V` and `--version` count only as the first argument, as Usage gives the version flags to the top-level command alone. `-v` stays free, since it means verbose to as many tools as version (clig.dev, "Arguments and flags").
 
 A message is the developer's only guide when a build fails, so each says what is wrong in the developer's terms and what to do: which file, which value, the command to run, or the line to write. Parts below the CLI raise `Fledge::Error` with such a message, never a Ruby exception for a condition a developer can cause.
+
+## fledge bundle
+
+A developer with only the `fledge` app has its Ruby, and that Ruby's Bundler. `fledge bundle` replaces the process with that `bundle`, so Bundler reads the terminal, takes the signals, and sets the exit status.
+
+The spec says that the command takes no help flag (`disable_help_flag`), and `CommandLine` hands on every word after such a command as it is, without asking usage-lib, since what to hand on is the rest of the line. The spec says what usage-lib would read too: with `unknown_flags="value"` and `double_dash="preserve"`, `ferro-usage_lib` 0.12.0 gives back `--help`, `--`, an empty word, and `-xyz` unchanged.
+
+`GEM_HOME` and `GEM_PATH` are a folder of fledge's cache, for one Ruby ABI and platform. Without them, every gem a command installs, the Bundler that a lockfile lists included, would go into the app, and `gem clean`, `pristine`, or `uninstall` could change the app's gems. The options that lost:
+
+- **`BUNDLE_PATH`:** a project's `.bundle/config` overrides it, and RubyGems, which `bundle exec gem install` runs, doesn't read it.
+- **The developer's `GEM_HOME`:** a developer with no Ruby has none, and one with a Ruby has that Ruby's.
+- **The app's gem folder on `GEM_PATH`, to reuse its gems:** `pristine` and `uninstall` then reach them.
+- **The project's folder:** `vendor/bundle` in the project would be Fledge's choice of a project's layout, which is Bundler's `path` setting to make.
+
+The variables of another Ruby are dropped, as a build drops them (`NativeBuild::SCRUBBED`), except Bundler's, which hold a developer's logins and settings.
 
 ## Reading fledge.kdl
 

@@ -90,7 +90,7 @@ The message says nothing of why the file is gone. A computer that has the runtim
 
 ## Gems
 
-The runtime is one download; the gems are others. fledge takes each gem's `.gem` file from the project's `vendor/cache`, from RubyGems' caches, or from its own cache before it downloads it, so `bundle cache --all-platforms` on a connected computer readies a project for an offline one. See [Ship gems from private servers, git, and folders](gem-sources.md).
+The runtime is one download; the gems are others. fledge takes each gem's `.gem` file from the project's `vendor/cache`, from RubyGems' caches, or from its own cache before it downloads it, so `fledge bundle cache --all-platforms` on a connected computer readies a project for an offline one. See [Ship gems from private servers, git, and folders](gem-sources.md).
 
 ## Downloads that stall
 

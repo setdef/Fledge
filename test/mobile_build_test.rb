@@ -355,7 +355,7 @@ class MobileBuildTest < Minitest::Test
     root = gem_project(dependencies: { "native" => ">= 0" }, locked: [native])
 
     _, err, status = build("android", root)
-    assert_equal [1, "fledge android project: Gemfile.lock locks no gems for android. Run bundle lock --add-platform ruby, then build again.\n"],
+    assert_equal [1, "fledge android project: Gemfile.lock locks no gems for android. Run fledge bundle lock --add-platform ruby, then build again.\n"],
       [status, err]
 
     gem_project(dependencies: { "native" => ">= 0" }, locked: [native], platforms: %w[ruby arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt])
@@ -379,7 +379,7 @@ class MobileBuildTest < Minitest::Test
     assert_equal [
       1,
       "fledge android project: Gemfile.lock locks no build of binary for android, only for x86_64-linux-gnu. If binary has " \
-        "one, run bundle lock --add-platform ruby, then build again.\n",
+        "one, run fledge bundle lock --add-platform ruby, then build again.\n",
 ], [status, err]
   end
 

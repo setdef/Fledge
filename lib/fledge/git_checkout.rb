@@ -121,7 +121,7 @@ module Fledge
       fetch(gem, path) unless commit?(path, gem.revision)
       return path if commit?(path, gem.revision)
 
-      raise Error, "#{gem.uri} holds no commit #{gem.revision}, which the lockfile locks for #{gem}. Run bundle lock, then build again."
+      raise Error, "#{gem.uri} holds no commit #{gem.revision}, which the lockfile locks for #{gem}. Run fledge bundle lock, then build again."
     end
 
     # Fetches every branch and tag, then the commit itself, which a server

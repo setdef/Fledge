@@ -232,7 +232,7 @@ puts Rainbow("Hello, #{name}!").green
 ```
 <!-- SPDX-SnippetEnd -->
 
-Every Fledge desktop runtime holds Bundler 4.1.1, so we install the project's gems with that Bundler. Install Bundler 4.1.1, then run it by its version with `bundle _4.1.1_`, and build:
+`fledge` carries Bundler, so lock the project's gems with `fledge bundle lock`, and build:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -240,19 +240,21 @@ Every Fledge desktop runtime holds Bundler 4.1.1, so we install the project's ge
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ gem install bundler -v 4.1.1
-$ bundle _4.1.1_ install
+$ fledge bundle lock
+Writing lockfile to /home/you/greet/Gemfile.lock
+Fetching gem metadata from https://rubygems.org/.
+Resolving dependencies...
 $ fledge build
 Downloading rainbow-3.1.1.gem from https://rubygems.org/
 /home/you/greet/dist/greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
-Bundler writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. It ends with `BUNDLED WITH 4.1.1`, so from now on `bundle` in this folder runs Bundler 4.1.1, and so will the app.
+Bundler writes `Gemfile.lock`, which holds every gem's exact version, the platforms the lockfile covers, a checksum for each gem from a gem server, and the commit of each gem from git. It ends with `BUNDLED WITH 4.1.1`, the Bundler of every Fledge desktop runtime, and so of the app.
 
 fledge ships the gems of the `Gemfile`'s default group, the ones outside every `group`, at the versions `Gemfile.lock` has. It downloaded Rainbow's `.gem` file, checked it against the SHA-256 in `Gemfile.lock`'s `CHECKSUMS` section, and installed it into the app as RubyGems would, and it keeps the file in `~/.cache/fledge` for later builds. It never copies the gem your Ruby installed: a gem with a C extension compiles for the app's Ruby, so fledge installs every gem from its `.gem` file. The app's `fledge.cfg` now has a `gemfile` line, so the launcher sets up the `Gemfile`'s gems as `bundle exec` sets them up, and the program prints its greeting in green, with no Ruby on the computer.
 
-> **Why Bundler 4.1.1?** The app runs with the Bundler that `Gemfile.lock` lists under `BUNDLED WITH`, as `bundle exec` does. Your Ruby may come with another Bundler. When `Gemfile.lock` lists one other than the runtime's, fledge ships that Bundler in the app too, and needs its checksum in `Gemfile.lock`. [The Bundler version](how-to/gem-sources.md#the-bundler-version) covers that case.
+> **With your own Bundler:** `bundle lock` writes a `Gemfile.lock` too. The app runs with the Bundler it lists under `BUNDLED WITH`, as `bundle exec` does. When `Gemfile.lock` lists one other than the runtime's, fledge ships that Bundler in the app too, and needs its checksum in `Gemfile.lock`. [The Bundler version](how-to/gem-sources.md#the-bundler-version) covers that case.
 
 A gem with a C extension takes one more thing: a compiler, on the computer that builds. See [Ship gems with C extensions](how-to/native-gems.md).
 

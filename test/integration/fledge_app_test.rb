@@ -3,6 +3,7 @@
 require_relative "../test_helper"
 require_relative "../support/shared_builds"
 require_relative "../../tasks/fledge_app"
+require "digest"
 require "open3"
 require "stringio"
 
@@ -50,6 +51,49 @@ class FledgeAppBuildTest < Minitest::Test
       hello, ran = Open3.capture2e(bare, File.join(dir, "dist", "Hello-#{@platform}", @platform.executable("Hello")), unsetenv_others: true)
       assert_equal 0, ran.exitstatus, hello
       assert_match(/\AHello from Ruby 4\.1\.\d+ on /, hello)
+    end
+  end
+
+  # A developer with no Ruby installs and locks a project's gems with the
+  # app's Bundler, builds, and leaves the app as it was.
+  def test_the_apps_fledge_bundle_locks_gems_and_changes_nothing_in_the_app
+    Dir.mktmpdir do |dir|
+      project = glossary_project(dir)
+      # RubyGems finds its system's gemrc by SystemDrive, which every Windows sets.
+      env = bare.merge(ENV.slice("SystemDrive"), "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1",
+        "XDG_CACHE_HOME" => File.join(dir, "cache"), "HOME" => dir, "USERPROFILE" => dir)
+      before = contents(built)
+
+      [%w[bundle install --local], %w[build --out dist]].each do |words|
+        out, status = Open3.capture2e(env, fledge, *words, chdir: project, unsetenv_others: true)
+
+        assert_equal 0, status.exitstatus, out
+      end
+      said, status = Open3.capture2e(env, fledge, "bundle", "exec", "ruby", "-e", "require 'glossary'; exit 3", chdir: project,
+        unsetenv_others: true)
+
+      assert_equal 3, status.exitstatus, said
+      refute_empty Dir.glob("fledge/bundle/*/gems/glossary-1.0.0", base: File.join(dir, "cache"))
+      assert_equal before, contents(built)
+    end
+  end
+
+  # A project in +dir+ whose one gem is in its vendor/cache, so that no
+  # command needs the network.
+  private def glossary_project(dir)
+    project = File.join(dir, "greet")
+    FileUtils.mkdir_p(File.join(project, "vendor", "cache"))
+    FileUtils.cp(File.join(ROOT, "test", "fixtures", "my_cool_app", "vendor", "cache", "glossary-1.0.0.gem"), File.join(project, "vendor", "cache"))
+    File.write(File.join(project, "Gemfile"), "source \"https://gems.fledge.invalid\"\ngem \"glossary\"\n")
+    File.write(File.join(project, "main.rb"), "require \"glossary\"\n")
+    project
+  end
+
+  # Each file of the folder +root+, with its SHA-256.
+  private def contents(root)
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.filter_map do |path|
+      file = File.join(root, path)
+      [path, Digest::SHA256.file(file).hexdigest] if File.file?(file)
     end
   end
 

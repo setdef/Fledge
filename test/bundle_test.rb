@@ -122,7 +122,7 @@ class BundleTest < Minitest::Test
 
     message = assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
 
-    assert message.end_with?("run bundle lock --add-platform x86_64-linux, then build again."), message
+    assert message.end_with?("run fledge bundle lock --add-platform x86_64-linux, then build again."), message
   end
 
   # A gem built for one Darwin version only is no build for another, as
@@ -189,7 +189,7 @@ class BundleTest < Minitest::Test
     assert_equal ["foo 1.0.0", "native 1.0.0 (x64-mingw-ucrt)"], names(bundle, WINDOWS)
     assert_equal({ "WITHOUT" => "development:check", "WITH" => "", "ONLY" => "" }, group_settings(bundle))
     note = "Leaving out the gem groups development, check. If the app needs any of them, run " \
-      "bundle config set --local with development check, keeping only the ones it needs, and build again."
+      "fledge bundle config set --local with development check, keeping only the ones it needs, and build again."
     assert_equal [note], bundle.notes
   end
 
@@ -259,7 +259,7 @@ class BundleTest < Minitest::Test
   # the groups it has already.
   def test_the_notes_command_keeps_the_groups_with_has
     note = "Leaving out the gem groups check, extras. If the app needs any of them, run " \
-      "bundle config set --local with docs check extras, keeping only the ones it needs, and build again."
+      "fledge bundle config set --local with docs check extras, keeping only the ones it needs, and build again."
 
     assert_equal [note], three_groups("kept", "BUNDLE_WITH: \"docs\"\n").notes
   end
@@ -268,7 +268,7 @@ class BundleTest < Minitest::Test
   # doesn't name one that without lists.
   def test_the_notes_command_names_no_group_that_without_lists
     note = "Leaving out the gem groups docs, check, extras. If the app needs check or extras, run " \
-      "bundle config set --local with check extras, keeping only the ones it needs, and build again."
+      "fledge bundle config set --local with check extras, keeping only the ones it needs, and build again."
 
     assert_equal [note], three_groups("some", "BUNDLE_WITHOUT: \"docs\"\n").notes
     assert_equal ["Leaving out the gem groups docs, check, extras. Bundler's without setting lists them."],
@@ -292,7 +292,7 @@ class BundleTest < Minitest::Test
 
   # An optional group that only lists ships once with lists it too.
   def test_under_only_the_note_names_with_for_an_optional_group_only_lists
-    assert_equal ["Leaving out the gem group extras. If the app needs it, run bundle config set --local with extras, and build again."],
+    assert_equal ["Leaving out the gem group extras. If the app needs it, run fledge bundle config set --local with extras, and build again."],
       three_groups("optional", "BUNDLE_ONLY: \"default:docs:check:extras\"\n").notes
   end
 
@@ -345,7 +345,7 @@ class BundleTest < Minitest::Test
 
     assert_equal ["foo 1.0.0"], names(narrowed, LINUX)
     assert_equal({ "WITHOUT" => "default", "WITH" => "", "ONLY" => "check" }, group_settings(narrowed))
-    note = "Leaving out the gem group default. If the app needs it, run bundle config set --local only check default, and build again."
+    note = "Leaving out the gem group default. If the app needs it, run fledge bundle config set --local only check default, and build again."
     assert_equal [note], narrowed.notes
   ensure
     ENV.delete("BUNDLE_ONLY")
@@ -379,7 +379,7 @@ class BundleTest < Minitest::Test
 
     assert_empty names(bundle, LINUX)
     error = assert_raises(Fledge::Error) { names(bundle, DARWIN) }
-    assert_equal "Gemfile.lock locks no gems for arm64-darwin. Run bundle lock --add-platform arm64-darwin, then build again.",
+    assert_equal "Gemfile.lock locks no gems for arm64-darwin. Run fledge bundle lock --add-platform arm64-darwin, then build again.",
       error.message
   end
 
@@ -398,7 +398,7 @@ class BundleTest < Minitest::Test
 
     error = assert_raises(Fledge::Error) { names(bundle, LINUX) }
     assert_equal "Gemfile.lock has no checksum for foo (1.0.0), which x86_64-linux needs, and Fledge checks every gem it " \
-      "ships. Run bundle lock --add-checksums, then build again.", error.message
+      "ships. Run fledge bundle lock --add-checksums, then build again.", error.message
   end
 
   def test_a_gemfile_asking_for_another_ruby_is_refused
@@ -468,6 +468,7 @@ class BundleTest < Minitest::Test
 
     error = assert_raises(Fledge::Error) { bundle_at(root) }
     assert_match(/\ABundler can't read #{Regexp.escape(File.join(root, 'Gemfile'))} and Gemfile.lock:\n/, error.message)
+    assert error.message.end_with?("\nWithout Bundler of your own, run that command as fledge bundle."), error.message
     assert_includes error.message, "* foo"
   end
 
@@ -486,7 +487,7 @@ class BundleTest < Minitest::Test
     error = assert_raises(Fledge::Error) { bundle_at(root) }
 
     assert_includes error.message, "Your lockfile has an empty CHECKSUMS entry for \"native\""
-    assert error.message.end_with?("\nbundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, " \
+    assert error.message.end_with?("\nfledge bundle lock --add-checksums fills a gem's entry only for a build Bundler installed on this computer, " \
       "or one its gem server lists a checksum for. Write the SHA-256 of each of native's .gem files after its entry in Gemfile.lock's " \
       "CHECKSUMS section, as sha256=HEX (shasum -a 256 vendor/cache/native-*.gem prints them), then build again."), error.message
   end
@@ -511,7 +512,7 @@ class BundleTest < Minitest::Test
     File.delete(File.join(root, "Gemfile.lock"))
 
     error = assert_raises(Fledge::Error) { bundle_at(root) }
-    assert_equal "#{root} has Gemfile but no Gemfile.lock. Run bundle lock, then build again.", error.message
+    assert_equal "#{root} has Gemfile but no Gemfile.lock. Run fledge bundle lock, then build again.", error.message
   end
 
   # A project whose Gemfile takes "elsewhere" from the folder +path+, which
@@ -643,7 +644,7 @@ Fledge::GitGem.new(name: "g", version: "1.0", uri: "https://example.com/repo.git
     error = assert_raises(Fledge::Error) { names(bundle_at(git_project(revision: "abc1234")), LINUX) }
 
     assert_equal "Gemfile.lock takes g from https://example.com/repo.git without pinning it to a commit (its revision is " \
-      "\"abc1234\"), and Fledge ships a git gem only at the full commit the lockfile locks. Run bundle lock, then build again.",
+      "\"abc1234\"), and Fledge ships a git gem only at the full commit the lockfile locks. Run fledge bundle lock, then build again.",
       error.message
   end
 
@@ -766,16 +767,15 @@ Fledge::GitGem.new(name: "g", version: "1.0", uri: "https://example.com/repo.git
 
   # Bundler writes its own entry in CHECKSUMS only from its .gem file in
   # the gem cache (Bundler::LockfileGenerator#bundler_checksum), which a
-  # Ruby's own Bundler, a default gem, does not have; and bundle install
-  # installs nothing when the Ruby's own Bundler is the lockfile's. gem
-  # install puts the .gem there.
+  # Ruby's own Bundler, a default gem, does not have. bundle install
+  # installs the locked Bundler as a gem, which puts the .gem there.
   def test_a_lockfile_without_its_bundlers_checksum_is_refused
     bundle = bundle(dependencies: {}, locked: [], bundled_with: "4.0.19")
 
     error = assert_raises(Fledge::Error) { bundle.bundler_for("4.0.20", ruby_version: "4.0.9") }
     assert_equal "Gemfile.lock has no checksum for bundler (4.0.19), the Bundler bundle exec runs the app with, and Fledge " \
-      "checks every gem it ships. Bundler writes its own checksum only when it was installed as a gem, and a Ruby's own " \
-      "Bundler was not. Run gem install bundler -v 4.0.19, then bundle lock --add-checksums, then build again.", error.message
+      "checks every gem it ships. Run fledge bundle install, which installs that Bundler and records its checksum, then " \
+      "build again. A Bundler before 4.0.11 records none: run fledge bundle update --bundler, which locks the latest one.", error.message
   end
 
   # bundle install falls back to the Bundler that runs it when RubyGems.org

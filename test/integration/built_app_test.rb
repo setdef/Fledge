@@ -201,9 +201,13 @@ class BuiltAppTest < Minitest::Test
 
   # Runs +command+, which gem installed into +bin+, under bundle exec of a
   # Gemfile that names its gem, locked from the gems installed already.
+  # No Bundler setting of the tests reaches it, such as CI's frozen mode
+  # or the lockfile that bundle exec names for the tests' own bundle.
   def under_bundle_exec(dir, environment, bin, *command)
     File.write(File.join(dir, "Gemfile"), "gem \"alibi\"\n")
-    bundled = environment.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"), "PATH" => [bin, ENV.fetch("PATH")].join(File::PATH_SEPARATOR))
+    bundled = ENV.keys.grep(/\ABUNDLE/).to_h { |name| [name, nil] }.merge(environment,
+      "BUNDLE_GEMFILE" => File.join(dir, "Gemfile"), "BUNDLE_USER_HOME" => File.join(dir, "bundle"),
+      "PATH" => [bin, ENV.fetch("PATH")].join(File::PATH_SEPARATOR))
     out, status = Open3.capture2e(bundled, RbConfig.ruby, "-S", "bundle", "install", "--local", chdir: dir)
     assert_predicate status, :success?, out
 

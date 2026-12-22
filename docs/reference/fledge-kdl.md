@@ -27,9 +27,9 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 | `icon` | the icon files' path without an extension, from the project's root, such as `"icons/app"` | none, so each system shows its default icon | see [Icon files](#icon-files) |
 | `publisher` | text | the gemspec's authors, joined with commas | Windows' company name, the setup program's publisher, a `.deb`'s maintainer, an MSIX package's publisher name |
 | `copyright` | text, such as `"© 2026 Example, Inc."` | none | macOS's copyright line, Windows' copyright, the setup program's branding |
-| `description` | one line, such as `"Keeps your notes"` | none | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description |
+| `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description |
 | `long-description` | text in paragraphs | none | a `.deb`'s extended description |
-| `homepage` | an `http` or `https` URL | none | a `.deb`'s homepage, and the links of the setup program's entry in Windows' installed apps |
+| `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, and the links of the setup program's entry in Windows' installed apps |
 | `license-file` | a UTF-8 file in the project, such as `"LICENSE.txt"` | none | a page the setup program shows before it installs, and a `.deb`'s `/usr/share/doc/PACKAGE/copyright` |
 
 <!-- SPDX-SnippetBegin -->
@@ -55,6 +55,8 @@ homepage "https://example.com/cool-app"
 license-file "LICENSE.txt"
 ```
 <!-- SPDX-SnippetEnd -->
+
+The gemspec is the one in the project's root folder, when there is exactly one. fledge skips a `summary` that begins with `TODO` or `FIXME`, as `bundle gem` writes it.
 
 ### Rules for each value
 

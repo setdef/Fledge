@@ -115,6 +115,7 @@ module Fledge
     def self.from(config:, gemspec:, name:, root:)
       kind = config.kind || "console"
       authors = gemspec ? gemspec.authors.reject(&:empty?) : [] # : Array[String]
+      defaults = GemspecDefaults.new(gemspec)
       identity = new(
         name:, kind:, identifier: config.identifier,
         version: config.version || gemspec&.version&.to_s || DEFAULT_VERSION,
@@ -122,7 +123,8 @@ module Fledge
         publisher: config.publisher || (authors.empty? ? nil : authors.join(", ")),
         copyright: config.copyright,
         icon: config.icon && Icon.new(base: File.expand_path(config.icon.to_s, root), name: config.icon.to_s),
-        description: config.description, long_description: config.long_description, homepage: config.homepage,
+        description: config.description || defaults.description, long_description: config.long_description,
+        homepage: config.homepage || defaults.homepage,
         file_associations: config.file_associations || [],
         github_owner: gemspec&.homepage.to_s[%r{\Ahttps?://github\.com/([A-Za-z0-9-]+)/}, 1]
       )
@@ -189,3 +191,5 @@ module Fledge
     end
   end
 end
+
+require_relative "identity/gemspec_defaults"

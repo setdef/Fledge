@@ -8,6 +8,8 @@ module Gem
   class Specification
     def self.load: (String file) -> Gem::Specification?
 
+    attr_accessor summary: String?
+
     attr_accessor name: String
     attr_accessor version: Gem::Version
     attr_accessor platform: String

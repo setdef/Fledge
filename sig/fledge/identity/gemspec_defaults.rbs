@@ -1,0 +1,17 @@
+module Fledge
+  class Identity
+    class GemspecDefaults
+      UNWRITTEN: Regexp
+
+      @gemspec: Gem::Specification?
+
+      def initialize: (Gem::Specification? gemspec) -> void
+
+      def description: () -> String?
+
+      def homepage: () -> String?
+
+      private def url: (String? value) -> String?
+    end
+  end
+end

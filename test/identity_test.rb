@@ -16,6 +16,26 @@ class IdentityTest < Minitest::Test
     end
   end
 
+  def test_the_gemspec_gives_the_description_and_homepage_unless_fledge_kdl_does
+    spec = gemspec(homepage: "https://example.com")
+    spec.summary = "Checks\n  alibis"
+
+    identity = Fledge::Identity.from(config:, gemspec: spec, name: "Alibi", root: "/x")
+    configured = Fledge::Identity.from(config: config(description: "Mine", homepage: "https://example.org"), gemspec: spec, name: "Alibi", root: "/x")
+
+    assert_equal ["Checks alibis", "https://example.com"], [identity.description, identity.homepage]
+    assert_equal ["Mine", "https://example.org"], [configured.description, configured.homepage]
+  end
+
+  def test_a_gemspecs_unwritten_or_unreadable_values_give_nothing
+    spec = gemspec(homepage: "TODO: Put your gem's website here.")
+    spec.summary = "TODO: Write a short summary."
+
+    identity = Fledge::Identity.from(config:, gemspec: spec, name: "Alibi", root: "/x")
+
+    assert_equal [nil, nil], [identity.description, identity.homepage]
+  end
+
   def test_a_project_with_nothing_to_say_is_a_console_app_at_version_0_0_0
     identity = Fledge::Identity.from(config:, gemspec: nil, name: "Hello", root: "/x/hello")
     assert_equal Fledge::Identity.new(name: "Hello", kind: "console", identifier: nil, version: "0.0.0", publisher: nil,

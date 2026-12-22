@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `fledge build` writes a console app as a gem for RubyGems, for the platform it builds on, when `fledge.kdl` has `packages { rubygems "NAME" }`: `gem install` gives a command that runs the app, with nothing to compile ([Publish your app to package registries](docs/how-to/packages.md)).
-- `fledge.kdl` takes `license`, an SPDX expression, and `links { source changelog issues }` ([license and links](docs/reference/fledge-kdl.md#links)).
+- `fledge.kdl` takes `license`, an SPDX expression, and `links { source changelog issues }` ([license and links](docs/reference/fledge-kdl.md#links)). A build warns of an identifier in `license` that RubyGems' list of SPDX identifiers lacks.
 - `fledge build --from` takes the folder that holds an app's `app` folder on macOS too, `Contents/Resources` in a windowed app's `.app`, so a program can find the app it runs in from its own path on every system.
 
 ### Changed

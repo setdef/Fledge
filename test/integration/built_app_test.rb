@@ -195,7 +195,19 @@ class BuiltAppTest < Minitest::Test
       command = File.join(bin, @platform.windows? ? "alibi.bat" : "alibi")
       assert_said ["it's", "a b"], Open3.capture3(environment, command, "it's", "a b", chdir: dir)
       assert_said words, Open3.capture3(environment, *run_with(dir, home, command, words), chdir: dir)
+      assert_said ["it's", "a b"], under_bundle_exec(dir, environment, bin, "alibi", "it's", "a b")
     end
+  end
+
+  # Runs +command+, which gem installed into +bin+, under bundle exec of a
+  # Gemfile that names its gem, locked from the gems installed already.
+  def under_bundle_exec(dir, environment, bin, *command)
+    File.write(File.join(dir, "Gemfile"), "gem \"alibi\"\n")
+    bundled = environment.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"), "PATH" => [bin, ENV.fetch("PATH")].join(File::PATH_SEPARATOR))
+    out, status = Open3.capture2e(bundled, RbConfig.ruby, "-S", "bundle", "install", "--local", chdir: dir)
+    assert_predicate status, :success?, out
+
+    Open3.capture3(bundled, RbConfig.ruby, "-S", "bundle", "exec", *command, chdir: dir)
   end
 
   # What runs a gem's command with +words+ as they are: the command with

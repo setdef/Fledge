@@ -20,6 +20,12 @@ class LicenseExpressionTest < Minitest::Test
     end
   end
 
+  def test_an_identifier_rubygems_does_not_list_is_warned_of_with_what_it_suggests
+    assert_empty Fledge::LicenseExpression.warnings("MIT OR (Apache-2.0 AND LicenseRef-Mine)")
+    assert_empty Fledge::LicenseExpression.warnings("GPL-2.0-only WITH Classpath-exception-2.0")
+    assert_equal ["Apache2, which isn't on RubyGems' list of SPDX identifiers. Did you mean Apache-2.0?"], Fledge::LicenseExpression.warnings("MIT OR Apache2 OR Apache2")
+  end
+
   def test_what_is_no_spdx_expression_is_refused
     [
       "",

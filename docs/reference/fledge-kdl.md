@@ -67,7 +67,7 @@ The gemspec is the one in the project's root folder, when there is exactly one. 
 - **`build`** is one to three whole numbers between periods, as Apple's `CFBundleVersion` is. Write it in quotes, as `version`: a KDL parser reads `1.10` as the number 1.1, and fledge refuses a number. fledge refuses the older `macos { build }` and the `macos` node with it, and gives the `build` line to write.
 - **`identifier`** is two or more parts between dots, each of letters, digits, and hyphens, at most 128 characters in all. Use a domain you control, reversed. Android takes stricter identifiers: see [android](#android).
 - **`description`** is one line; put the rest in `long-description`.
-- **`license`** is an SPDX license expression: license identifiers, each with `+` or `WITH` an exception if it has one, joined by `AND` and `OR`, with parentheses. fledge checks the form, and not whether an identifier is on SPDX's list. Text such as `"Apache 2.0"` is refused; write `"Apache-2.0"`. `license` names the license, and [`license-file`](#identity) is its text.
+- **`license`** is an SPDX license expression: license identifiers, each with `+` or `WITH` an exception if it has one, joined by `AND` and `OR`, with parentheses. fledge refuses text that isn't of that form, and a build warns about an identifier that RubyGems' copy of SPDX's list doesn't have, with the identifier RubyGems suggests. Text such as `"Apache 2.0"` is refused; write `"Apache-2.0"`. `license` names the license, and [`license-file`](#identity) is its text.
 - **`license-file`** is a file in the project, with `/` between folders. It may not leave the project (`..`) or name a folder.
 
 > [!WARNING]

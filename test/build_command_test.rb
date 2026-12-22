@@ -32,6 +32,15 @@ class BuildCommandTest < Minitest::Test
     [out.string, err.string, status]
   end
 
+  def test_a_license_rubygems_does_not_list_is_warned_of_and_builds
+    File.write(File.join(@app, "fledge.kdl"), "license \"Apache2\"\n")
+
+    _, err, status = build("hello")
+
+    assert_equal 0, status, err
+    assert_includes err, "fledge build: warning: fledge.kdl's license names Apache2, which isn't on RubyGems' list of SPDX identifiers. Did you mean Apache-2.0?\n"
+  end
+
   # An app runs on the Ruby minor version that runs fledge
   # build, as Briefcase and PyInstaller package the Python that runs
   # them. The fake runtimes are Ruby 4.1.0.

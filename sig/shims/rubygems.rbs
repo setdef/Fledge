@@ -58,6 +58,12 @@ module Gem
     def validate: (?bool strict) -> bool
   end
 
+  module Licenses
+    def self.match?: (String license) -> bool
+
+    def self.suggestions: (String license) -> Array[String]?
+  end
+
   class SilentUI
   end
 

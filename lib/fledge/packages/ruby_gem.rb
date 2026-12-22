@@ -16,8 +16,8 @@ module Fledge
     # Ruby, so it is a Ruby script that starts the program with the words
     # it was given.
     class RubyGem
-      # The folder of the gem that holds the app's folder. A launcher
-      # refuses to run from a folder named bin or lib.
+      # The folder of the gem that holds the app's folder: neither bin nor
+      # lib, which RubyGems reads as a gem's commands and Ruby.
       APP = "libexec"
 
       # The folder of the gem that holds its commands.

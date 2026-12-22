@@ -11,6 +11,7 @@ require_relative "../error"
 require_relative "../gem_fetcher"
 require_relative "../git_checkout"
 require_relative "../installers"
+require_relative "../license_expression"
 require_relative "../long_path"
 require_relative "../mobile_extensions"
 require_relative "../mobile_platform"
@@ -131,6 +132,7 @@ module Fledge
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
+        warn_of_licenses(app)
         unless phone
           Installers.check(app, host)
           Packages.for(app, host).check
@@ -148,6 +150,12 @@ module Fledge
       rescue Error => e
         e.message.each_line { |line| @err.puts "#{@name}: #{line.chomp}" }
         1
+      end
+
+      # Warns of each identifier in fledge.kdl's license that RubyGems
+      # doesn't know (LicenseExpression.warnings).
+      private def warn_of_licenses(app)
+        LicenseExpression.warnings(app.config.license.to_s).each { |warning| @err.puts "#{@name}: warning: #{Config::FILE}'s license names #{warning}" }
       end
 
       # Raises Fledge::UsageError for a +path+ that names a phone and no

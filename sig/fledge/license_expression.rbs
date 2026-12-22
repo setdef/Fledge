@@ -4,5 +4,7 @@ module Fledge
     EXPRESSION: Regexp
 
     def self.valid?: (String text) -> bool
+
+    def self.warnings: (String text) -> Array[String]
   end
 end

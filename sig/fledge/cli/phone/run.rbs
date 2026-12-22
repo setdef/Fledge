@@ -29,6 +29,8 @@ module Fledge
 
         def call: (Array[String] argv) -> Integer
 
+        def perform: (Options options) -> Integer
+
         private def run: (MobilePlatform phone, App app, String project, String? device) -> Integer
       end
     end

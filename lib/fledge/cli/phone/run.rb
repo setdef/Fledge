@@ -117,7 +117,12 @@ module Fledge
         # run. Raises Fledge::UsageError for arguments it cannot make
         # sense of.
         def call(argv)
-          options = Options.parse(argv)
+          perform(Options.parse(argv))
+        end
+
+        # Runs the command as +options+ ask, and returns the same exit
+        # status #call does.
+        def perform(options)
           app = App.at(options.path)
           printed = StringIO.new
           built = @build.call(["--out=#{options.out}", "--", options.path], printed)

@@ -126,7 +126,13 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def call(argv)
-        options = Options.parse(argv, phone: @phone&.name)
+        perform(Options.parse(argv, phone: @phone&.name))
+      end
+
+      # Runs the command as +options+ ask, and returns the exit status:
+      # 0 when every target built, 1 otherwise. Raises Fledge::UsageError
+      # for a phone's name with no such folder.
+      def perform(options)
         host = Platform.local(@host)
         from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: Runtimes.new(env: @env, log: @err, sums: @sums)) }
         phone = @phone

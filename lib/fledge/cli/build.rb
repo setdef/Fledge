@@ -219,7 +219,7 @@ module Fledge
       # file, and prints each one's path in the folder +out_dir+, which is
       # absolute, since the person may use it from another folder than the build ran in.
       private def written(assembly, out_dir)
-        [assembly.call, *assembly.installers].each do |path|
+        [assembly.call, *assembly.beside_archive].each do |path|
           Checksum.write(path)
           @out.puts File.join(out_dir, File.basename(path))
         end

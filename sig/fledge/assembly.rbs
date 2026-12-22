@@ -22,7 +22,7 @@ module Fledge
     @app_files: Hash[String, String]
     @replacements: Hash[String, String]
     @files: Array[Entry]
-    @installers: Array[String]
+    @beside_archive: Array[String]
     @signing: Signing::signer?
     @from: BuiltApp?
     @glibc: String?
@@ -33,7 +33,7 @@ module Fledge
     @visual_c_runtime: Array[String]
     @log: CLI::_Output?
 
-    attr_reader installers: Array[String]
+    attr_reader beside_archive: Array[String]
 
     def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String]) -> void
 
@@ -56,6 +56,8 @@ module Fledge
     def self.app_entries: (Array[Entry] project, Hash[String, String] app_files, ?Hash[String, String] replacements) -> Array[Entry]
 
     private def build: () -> String
+
+    private def write_beside_archive: (String? tools) -> Array[String]
 
     private def runtime_folder: (String work) -> _RuntimeTree
 

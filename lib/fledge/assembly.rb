@@ -156,11 +156,12 @@ module Fledge
       @project = project
       @needs = needs
       @files = files
-      @installers = [] # : Array[String]
+      @beside_archive = [] # : Array[String]
       @signing = signing
     end
 
-    # The paths of the installers #call wrote, after it has run, such as
+    # The paths of the files #call wrote beside the archive, from the
+    # signed app, after it has run: the app's installers, such as
     # <tt>OUT/NAME-PLATFORM.dmg</tt>; empty for an app that has none.
     #
     # === Example
@@ -171,11 +172,11 @@ module Fledge
     # SPDX-License-Identifier: MIT-0
     #++
     #   assembly.call
-    #   assembly.installers # => ["/path/to/dist/Hello Window-x86_64-linux.AppImage"]
+    #   assembly.beside_archive # => ["/path/to/dist/Hello Window-x86_64-linux.AppImage"]
     #--
     # SPDX-SnippetEnd
     #++
-    attr_reader :installers
+    attr_reader :beside_archive
 
     # The built app's folder and archive name: <tt>NAME-PLATFORM</tt>.
     #
@@ -425,7 +426,7 @@ module Fledge
         tools = runtime.tools
         finish(bundle, runtime, tools)
         BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
-        @installers = Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:)
+        @beside_archive = write_beside_archive(tools)
         notarize(bundle)
         Archive.pack(folder, to: archive)
       end
@@ -433,6 +434,13 @@ module Fledge
     rescue
       remove_output
       raise
+    end
+
+    # Writes what a person installs the app from, beside its archive, from
+    # the folder as it is once everything in it is signed, with the
+    # runtime's +tools+, and returns the paths.
+    private def write_beside_archive(tools)
+      Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:)
     end
 
     # The runtime, unpacked into +work+: the archive's, or the runtime of
@@ -515,7 +523,7 @@ module Fledge
     # there is one, and before the archive, which then carries the
     # bundle with its ticket stapled.
     private def notarize(bundle)
-      image = @installers.find { |path| path.end_with?(Installers::SUFFIX.fetch("dmg")) }
+      image = @beside_archive.find { |path| path.end_with?(Installers::SUFFIX.fetch("dmg")) }
       mac_signing&.notary&.notarize(folder, bundle: bundle&.path, image:)
     end
 

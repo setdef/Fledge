@@ -421,7 +421,7 @@ class AssemblyTest < Minitest::Test
       archive = assembly.call
 
       image = File.join(dir, "dist", "Hello Window-x86_64-linux.AppImage")
-      assert_equal [image], assembly.installers
+      assert_equal [image], assembly.beside_archive
       assert_equal APPIMAGE_RUNTIME.content, File.binread(image, APPIMAGE_RUNTIME.content.bytesize)
       refute_path_exists File.join(dir, "dist", "Hello Window-x86_64-linux", "tools")
       assert(tree(unpacked(dir, archive)).none? { |path| path.include?("tools") })

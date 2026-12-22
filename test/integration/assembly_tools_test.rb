@@ -204,7 +204,7 @@ class AssemblyToolsTest < Minitest::Test
       assembly.call
 
       image = File.join(dir, "dist", "Hello Window-arm64-darwin.dmg")
-      assert_equal [image], assembly.installers
+      assert_equal [image], assembly.beside_archive
       DiskImages.mounted(image) do |mount|
         assert_equal ["Applications", "Hello Window.app"], Dir.children(mount).reject { |name| name.start_with?(".") }.sort
         assert_equal "/Applications", File.readlink(File.join(mount, "Applications"))

@@ -361,6 +361,8 @@ class BuildCommandTest < Minitest::Test
       %w[--sign-command] => "--sign-command needs a COMMAND",
       %w[--sign-command=] => "--sign-command needs a COMMAND",
       %w[--notarize] => "--notarize needs a PROFILE",
+      ["--notarize", "", "hello"] => "--notarize needs a PROFILE",
+      %w[--notarize=] => "--notarize needs a PROFILE",
       %w[--sign me --sign-command sign.cmd hello] => "--sign and --sign-command each sign the app; give one of them",
       %w[--notarize me hello] => "--notarize needs --sign IDENTITY, the Developer ID Application identity Apple notarizes",
       %w[--sign-command sign.cmd --notarize me hello] => "--notarize needs --sign IDENTITY, the Developer ID Application identity Apple notarizes",

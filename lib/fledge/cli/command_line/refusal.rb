@@ -48,19 +48,31 @@ module Fledge
           "#{switch} needs #{value.match?(/\A[AEIO]/) ? 'an' : 'a'} #{value}"
         end
 
-        # A flag without its value: the last word, or one before the next
-        # flag, since a word that starts with a dash is no value. Words from
-        # the first that usage-lib refused, and after <tt>--</tt>, are not
-        # flags of this command.
+        # A flag without its value. A word that starts with a dash is the
+        # next flag, not the value, so a person who meant it as the value is
+        # told how to write it.
         private def value_mistake
-          upto = [@words.index("--") || @words.size, refused_at].min
-          switch, word = @words.take(upto).zip(@words.drop(1)).find do |flag, value|
-            flag_spelled(flag) && (value.nil? || value.match?(/\A-./))
-          end
+          switch, word = flag_without_value
           flag = flag_spelled(switch) or return
-          return needs(switch, flag) unless word
+          return needs(switch, flag) unless word&.start_with?("-")
 
           "#{needs(switch, flag)}, but the next word, '#{word}', starts with a dash; write a value that starts with a dash as --#{flag}=VALUE"
+        end
+
+        # The first flag that takes a value and has none, as the person
+        # spelled it, with the word after it: one ending in "=", or one
+        # before an empty word, a word that starts with a dash, or
+        # nothing. Words from the first that usage-lib refused, and after
+        # <tt>--</tt>, are not flags of this command.
+        private def flag_without_value
+          upto = [@words.index("--") || @words.size, refused_at].min
+          @words.take(upto).zip(@words.drop(1)).each do |word, following|
+            switch = word.delete_suffix("=")
+            next unless flag_spelled(switch)
+            return [switch, nil] unless switch == word
+            return [switch, following] if following.to_s.match?(/\A(-.|\z)/)
+          end
+          nil
         end
 
         private def unknown_flag

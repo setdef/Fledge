@@ -365,6 +365,8 @@ alpine-packages:
   meson: 1.11.1-r0
   mimalloc2-dev: 2.2.7-r0
   musl-dev: 1.2.6-r3
+  nodejs: 24.24.0-r0
+  npm: 11.12.1-r0
   pkgconf: 2.5.1-r0
   python3: 3.14.11-r0
   rust: 1.96.1-r0

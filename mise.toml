@@ -31,6 +31,9 @@ quiet = true
 [tools]
 python = "3.12"
 uv = "0.13.4"
+# Node runs the commands of a package for npm, which the integration tests
+# install with its npm.
+node = "26.15.0"
 # The REUSE tool checks licensing (rake reuse:lint). charset-normalizer, pure
 # Python, detects file encodings without libmagic, which python-magic needs.
 "pipx:reuse" = { version = "6.2.0", extras = "charset-normalizer" }

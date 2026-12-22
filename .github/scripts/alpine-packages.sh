@@ -54,7 +54,7 @@ set -eu
 case "${1:?usage: alpine-packages.sh runtime|appimage|tests}" in
   runtime) names="build-base gcc musl-dev binutils tar" ;;
   appimage) names="build-base gcc musl-dev make linux-headers binutils tar xz meson samurai zstd-dev zstd-static mimalloc2-dev" ;;
-  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc tzdata gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust rust-doc cargo clang22-libclang python3 uv" ;;
+  tests) names="build-base gcc musl-dev linux-headers pkgconf binutils gmp-dev git bash tar xz zstd jq zip util-linux-misc tzdata gobject-introspection-dev gdk-pixbuf-dev glib squashfs-tools cmake rust rust-doc cargo clang22-libclang python3 uv nodejs npm" ;;
   *)
     echo "alpine-packages.sh: unknown role $1" >&2
     exit 2

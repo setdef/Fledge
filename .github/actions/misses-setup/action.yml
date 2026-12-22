@@ -17,7 +17,7 @@ runs:
       name: Install mise
       with:
         cache: false
-        version: 2026.10.11
+        version: 2026.11.10
         add_shims_to_path: true
         install: false
         env: false
@@ -30,7 +30,7 @@ runs:
       name: Take the environment of the tools mise installed
       with:
         cache: false
-        version: 2026.10.11
+        version: 2026.11.10
         add_shims_to_path: true
         install: false
 

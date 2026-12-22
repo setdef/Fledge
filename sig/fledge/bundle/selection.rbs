@@ -13,11 +13,15 @@ module Fledge
 
       def specs: () -> Array[Bundler::LazySpecification]
 
+      def lacking: (Array[Symbol] left_out, Array[Bundler::LazySpecification] specs) -> Array[Symbol]
+
       private def best: (Hash[String, Array[Bundler::LazySpecification]] lookup, String name, bool force_ruby, Array[Symbol] groups) -> Bundler::LazySpecification
 
       private def no_build: (String name, Array[Bundler::LazySpecification] candidates, Array[Symbol] groups) -> bot
 
       private def ships?: (Bundler::Dependency dependency) -> bool
+
+      private def set_up?: (Bundler::Dependency dependency) -> bool
 
       private def on_platform?: (String name) -> bool
     end

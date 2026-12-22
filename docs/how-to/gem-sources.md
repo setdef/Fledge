@@ -1,6 +1,6 @@
 # Ship gems from private servers, git, and folders
 
-fledge ships the gems `Gemfile.lock` locks, from wherever the lockfile says they come from: a gem server, a git repository, or a folder. This guide covers what each needs.
+fledge takes each gem it ships from wherever `Gemfile.lock` says it comes from: a gem server, a git repository, or a folder. This guide covers what each needs.
 
 Fledge reads the lockfile as `bundle install --frozen` would. When the `Gemfile` has moved past it, or a gem it needs is missing, fledge says so in Bundler's words, and you run `bundle lock` and build again.
 
@@ -82,14 +82,24 @@ fledge compiles a gem's extension in a copy of its folder. The copy leaves out `
 
 ## Which gems ship
 
-fledge ships the gems `bundle exec` would set up on the platform it builds for:
+fledge ships the gems of your `Gemfile`'s default group, the ones outside every `group`, at the versions `Gemfile.lock` has, and what they depend on. A `gemspec` line puts your gem in the default group, so its runtime dependencies ship and its development dependencies don't. That is what `gem install` gives the people who install a gem. Every other group stays out, whatever its name, and the build says which:
 
-- Development and test gems ship, since `bundle exec` sets them up. Leave a group out with Bundler's setting, as on any computer: `bundle config set --local without development test`.
-- An optional group (`group :tools, optional: true`) ships only when you ask for it, with `bundle config set --local with tools`.
-- A gem limited to other platforms, such as `platforms: :windows`, ships only in that platform's app.
-- A gem the runtime's Ruby already has, at the same version, is the runtime's.
+```
+Leaving out the gem groups development, test. If the app needs any of them, run bundle config set --local with development test, keeping only the ones it needs, and build again.
+```
 
-The app's `.bundle/config` carries these choices, so `bundle exec` inside the app sets up the same gems.
+The note lists a group only when the app lacks one of its gems: a gem that also ships through another group is in the app. Its command also names the groups `with` has already, since `bundle config set` replaces the setting, and leaves out groups that `without` lists, which Bundler refuses to list in both.
+
+Bundler's settings choose otherwise:
+
+- A group that `with` lists ships as well: `bundle config set --local with tools`. To keep one in for a single build, set `BUNDLE_WITH`, as in `BUNDLE_WITH=tools fledge build`.
+- A group that `without` lists stays out, the default group included.
+- When `only` lists groups, the app gets those in place of the default group. A group that only `with` lists then stays out, as under `bundle exec`.
+- An optional group (`group :tools, optional: true`) ships when `with` lists it.
+
+Whatever the group, a gem limited to other platforms, such as `platforms: :windows`, ships only in that platform's app, and a gem the runtime's Ruby already has, at the same version, is the runtime's.
+
+The app's `.bundle/config` carries these choices, so `bundle exec` inside the app sets up the same gems. A program that requires a gem of a left-out group raises `LoadError` in the app, though `bundle exec` on your computer loads it.
 
 ## The Bundler version
 

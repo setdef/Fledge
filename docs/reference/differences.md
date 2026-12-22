@@ -18,6 +18,7 @@ An app built on its platform's [opt-in runtime](fledge-kdl.md#opt-in-components)
 | [A Ruby started on the app's program](#a-ruby-started-on-the-apps-program) | `RbConfig.ruby` run on the app's program starts the app again, through its launcher | desktops |
 | [bootsnap and msgpack](#bootsnap-and-msgpack) | neither gem is installed | macOS, Linux |
 | [Bundler's settings](#bundlers-settings) | `Bundler.reset!` brings back the app's frozen settings, and `bundler/feature_flag.rb` never loads | apps with a `Gemfile` |
+| [Gem groups](#gem-groups) | a gem of a group other than the default raises `LoadError` | apps with a `Gemfile` |
 | [The gemspec](#the-gemspec) | the project's gemspec is the evaluated one, and none of its code runs | apps with a gemspec |
 | [Bundler's variables spelled otherwise](#bundlers-variables-spelled-otherwise) | `ENV` spells `BUNDLE_GEMFILE` as Bundler does | Windows, apps with a `Gemfile` |
 | [RubyInstaller's start-up](#rubyinstallers-start-up) | Ruby's DLL search leaves out `RUBY_DLL_PATH` and MSYS2, and RubyGems sets no `GEM_HOME` | Windows |
@@ -106,7 +107,7 @@ What to do: add the gem to the `Gemfile` when your program needs it, as you woul
 
 ### Bundler's settings
 
-fledge writes the app's `.bundle/config`, which sets `frozen`, `path.system`, `auto_install` off, and the groups you build with. The launcher has Bundler set up the gems frozen, so Bundler never writes `Gemfile.lock`, even in a folder the person can't write, and then makes Bundler's settings again without `frozen`. So your program finds `Bundler.frozen_bundle?` and `Bundler.settings[:frozen]` as `bundle exec` gives them in a project with no such setting. Two things differ:
+fledge writes the app's `.bundle/config`, which sets `frozen`, `path.system`, `auto_install` off, and the groups the app gets and leaves out. The launcher has Bundler set up the gems frozen, so Bundler never writes `Gemfile.lock`, even in a folder the person can't write, and then makes Bundler's settings again without `frozen`. So your program finds `Bundler.frozen_bundle?` and `Bundler.settings[:frozen]` as `bundle exec` gives them in a project with no such setting. Two things differ:
 
 - After `Bundler.reset!`, or in a Ruby the app starts that requires `bundler/setup`, Bundler reads the app's `.bundle/config` again, and the bundle is frozen.
 - `bundler/feature_flag.rb` never loads, since `path.system` answers the question `bundle exec` asks the feature flags, so `$LOADED_FEATURES` lacks it.
@@ -114,6 +115,12 @@ fledge writes the app's `.bundle/config`, which sets `frozen`, `path.system`, `a
 The person's `~/.bundle/config`, and their `BUNDLE_` variables, never change which groups or gems the app sets up.
 
 What to do: don't change the bundle at run time. `Bundler.definition.lock` tries to write `Gemfile.lock`, as under `bundle exec`, and raises `Bundler::PermissionError` in a folder the person can't write.
+
+### Gem groups
+
+The app gets the gems of the `Gemfile`'s default group, and of the groups Bundler's settings ask for ([Which gems ship](../how-to/gem-sources.md#which-gems-ship)). `bundle exec` on your computer also sets up `development`, `test`, and every other group, so a `require` of a gem of one raises `LoadError` in the app, and `Bundler.settings[:without]` lists the groups left out.
+
+What to do: move a gem your program requires into the default group, or list its group in Bundler's `with` setting.
 
 ### The gemspec
 

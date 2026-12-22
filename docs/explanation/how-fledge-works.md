@@ -8,7 +8,7 @@ An app Fledge builds is a folder with four things in it:
 
 - **A runtime:** CRuby, the Ruby you run, built to work from any folder. A Ruby from a version manager or a package manager records the absolute paths it was built for, and links the libraries of the computer it was built on, so a copy of it breaks on another computer. A runtime records no paths, and includes the libraries Ruby needs, such as OpenSSL and libyaml.
 - **Your project,** copied whole into the app's `app` folder, as it is on your computer.
-- **Its gems,** each the one `Gemfile.lock` locks: a gem from a gem server checked against the lockfile's checksum, a gem from git taken at the commit the lockfile locks, and either one compiled for the runtime's Ruby when it has a C extension.
+- **Its gems,** those of the `Gemfile`'s default group and what they depend on, each the one `Gemfile.lock` locks: a gem from a gem server checked against the lockfile's checksum, a gem from git taken at the commit the lockfile locks, and either one compiled for the runtime's Ruby when it has a C extension.
 - **A launcher,** a C program named for your app. It is what a person runs: it starts the runtime's Ruby on your program, in the launcher's process, the way Ruby's `ruby` program does, and sets up the gems the way `bundle exec` does.
 
 Nothing unpacks when the app starts, and nothing is installed: the app starts as `ruby` starts. Moving the folder, or running it from a USB stick, changes nothing.

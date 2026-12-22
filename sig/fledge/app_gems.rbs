@@ -48,7 +48,7 @@ module Fledge
 
     attr_reader needs: Array[String]
 
-    attr_reader notes: Array[String]
+    def notes: () -> Array[String]
 
     attr_reader shipped_dlls: Hash[String, String]
 

@@ -22,6 +22,7 @@ class AppGemsTest < Minitest::Test
     def bundler_for(*, **) = nil
     def app_files(**) = {}
     def build_args(_name) = []
+    def notes = []
   end
 
   # A Fledge::Bundle whose +gem+ comes from a folder of the project and has
@@ -33,6 +34,7 @@ class AppGemsTest < Minitest::Test
     def bundler_for(*, **) = nil
     def app_files(**) = {}
     def build_args(_name) = []
+    def notes = []
   end
   Nothing = Object.new
   def Nothing.binstubs(_packages) = {}

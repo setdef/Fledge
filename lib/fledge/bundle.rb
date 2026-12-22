@@ -27,9 +27,11 @@ module Fledge
   # refuses a lockfile the Gemfile has moved past (as Bundler refuses one
   # in frozen mode), and, for a platform, picks each gem the lockfile
   # locks for it as Bundler picks one at run time
-  # (Bundler::MatchPlatform), in the groups <tt>bundle exec</tt> would
-  # set up, every one but those Bundler's own +without+ setting leaves
-  # out, and leaving out gems the Gemfile limits to other platforms. A gem from git comes at the
+  # (Bundler::MatchPlatform), in the default group, which is what
+  # <tt>gem install</tt> gives a gem's program, and those Bundler's own
+  # +with+ and +only+ settings ask for, less those its +without+ setting
+  # leaves out, and leaving out gems the Gemfile limits to other
+  # platforms. A gem from git comes at the
   # revision the lockfile locks (Fledge::GitGem). It refuses what it
   # cannot ship: a platform the lockfile does not lock, a git gem the
   # lockfile does not pin to a commit, a path gem outside the project
@@ -116,6 +118,7 @@ module Fledge
 
       @build_args = {} # : Hash[String, Array[String]]
       @reached = [] # : Array[String]
+      @lacking = [] # : Array[Symbol]
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
       @gemspec_loads = gemspec_loads
@@ -238,11 +241,30 @@ module Fledge
       section.scan(/^  (\S+ \([^)]+\)) sha256=([0-9a-f]{64})\b/).to_h { |name, sha256| [name.to_s, sha256.to_s] }
     end
 
+    # What a build says of the Gemfile's groups the app leaves out: one
+    # line that names those holding a gem the app doesn't get, when the
+    # last #gems_for found any, and none otherwise.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   bundle.notes # => ["Leaving out the gem group development. If the app needs it, ..."]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def notes
+      [@groups.note(@lacking)].compact
+    end
+
     # The gems from a gem server or from git that +platform+'s app ships:
     # each gem the lockfile locks for +platform+ that the app's
     # dependencies reach, leaving out Bundler, the project's own gems,
-    # the groups Bundler's +without+ setting leaves out, and gems the
-    # Gemfile limits to other platforms.
+    # the groups the app leaves out (Groups), and gems the Gemfile limits
+    # to other platforms.
     # +ruby_version+ is the runtime's Ruby, for a dependency limited to
     # some Ruby versions, +patchlevel+ its RbConfig's PATCHLEVEL, and
     # +bundler+ the version of the Bundler the app runs
@@ -294,7 +316,9 @@ module Fledge
       # Bundler's settings (a mirror, a login) are read from the project's
       # own folder, so the sources ask for them there.
       at_project(@gemfile) do
-        specs = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:).specs
+        selection = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
+        specs = selection.specs
+        @lacking = selection.lacking(@groups.left_out, specs)
         @reached = specs.map(&:name)
         specs.filter_map { |spec| sources.gem_for(spec, platform) }.sort_by(&:name)
       end
@@ -541,8 +565,7 @@ module Fledge
     # The gem named +name+ that the lockfile takes from a folder in the
     # project, as a Fledge::PathGem, or +nil+ when it takes none from
     # there, or when the app does not get it: the last #gems_for did not
-    # reach it, as for a gem in a group Bundler's +without+ setting leaves
-    # out. Its files ship with the project's, so #gems_for leaves it out
+    # reach it, as for a gem in a group the app leaves out. Its files ship with the project's, so #gems_for leaves it out
     # unless Fledge has something to build or write for it. Ask after
     # #gems_for.
     #

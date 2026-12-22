@@ -252,6 +252,10 @@ class Parity
     env = environment
     project = Parity.gem_probe(File.join(@work, "#{program}-app"), source:, program:)
     reference = Parity.gem_probe(File.join(@work, "reference-#{program}-app"), source:, program:)
+    # The developer's bundle install here takes every group. Without a
+    # settings file, bundle exec defines no Psych, and neither does the
+    # launcher, which hands Bundler the app's settings in the environment.
+    FileUtils.rm_rf(File.join(reference, ".bundle"))
     opt_in(project)
     bundle = install_bundle(env, reference)
     launcher = build_app(File.join(project, "exe", program), name)
@@ -347,14 +351,14 @@ class Parity
   end
 
   # Writes the gem-shaped probe into the new folder +project+: a copy of
-  # +source+ (test/fixtures/my_cool_app, unless given), without the
-  # developer's .bundle, with the probe as its exe/PROGRAM, and with
+  # +source+ (test/fixtures/my_cool_app, unless given), whose
+  # .bundle/config says which groups ship, with the probe as its
+  # exe/PROGRAM, and with
   # +name+, when given, as the app's name in its fledge.kdl. Returns
   # +project+. installed.yml's delivery builds one, and test/integration/built_app_test.rb for
   # the built app's tests.
   def self.gem_probe(project, name: nil, source: GEM_APP, program: "my_cool_app")
     FileUtils.cp_r(source, project)
-    FileUtils.rm_rf(File.join(project, ".bundle"))
     FileUtils.cp(File.join(PROBE, "main.rb"), File.join(project, "exe", program))
     File.write(File.join(project, "fledge.kdl"), "name #{name.inspect}\n") if name
     project

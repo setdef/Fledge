@@ -683,6 +683,88 @@ class NativeBuildTest < Minitest::Test
     refute_includes File.read(File.join(folder, @platform.windows? ? "ruby/bin" : "bin", "rake")), "not the runtime rake"
   end
 
+  # What a program prints of the bundle it and the Rubies it starts set up.
+  BUNDLES = <<~'RUBY'
+    require "kept"
+    Bundler.require
+    script = 'print %w[kept tool linter outside inside].select { |name| Gem.loaded_specs.key?(name) }.join(" ")'
+    commands = {
+      "itself" => [RbConfig.ruby, "-e", script],
+      "bundler/setup" => [RbConfig.ruby, "-e", "Bundler.reset!; require 'bundler/setup'; #{script}"],
+      "bundle exec" => [RbConfig.ruby, "-S", "bundle", "exec", "ruby", "-e", script],
+      "bundle check" => [RbConfig.ruby, "-S", "bundle", "check"],
+    }
+    commands.each do |name, command|
+      said = IO.popen(command, err: [:child, :out], &:read)
+      puts "#{name}: #{$?.success?} #{said.lines.last.to_s.strip}"
+    end
+  RUBY
+
+  # Adds to the lockfile FakeProject wrote in +root+ the source +git+ and
+  # a path source for each of +paths+, with the +checksums+ entries of
+  # their gems, in the order Bundler writes them: the git source, the path
+  # sources by their paths, "../outside" before the project's "." and
+  # "gems/inside" after it, and the checksums by name. Bundler rewrites a
+  # lockfile in any other order, which a frozen bundle check refuses.
+  def lock_in_bundlers_order(root, git:, paths:, checksums:)
+    lock = File.join(root, "Gemfile.lock")
+    project, rest = File.read(lock).split(/(?=^GEM$)/, 2)
+    outside, inside = paths.map { |name, path| "PATH\n  remote: #{path}\n  specs:\n    #{name} (1.0)\n\n" }
+    rest = rest.sub(/^CHECKSUMS\n((?:  .*\n)+)/) do
+      "CHECKSUMS\n#{[*Regexp.last_match(1).lines, *checksums.map { |name| "  #{name} (1.0)\n" }].sort.join}"
+    end
+    File.write(lock, [git, outside, project, inside, rest].join)
+  end
+
+  # A group the app leaves out may hold a gem from a gem server, from git,
+  # or from a folder in or outside the project, none of which the app has.
+  # Nothing that sets up the app's bundle may ask for one: not the
+  # launcher, a Ruby the app starts, bundle exec, or bundle check.
+  def test_an_app_without_another_groups_gems_sets_up_its_bundle_wherever_they_come_from
+    kept = FakeGem.build(@dir, "kept", "1.0.0", files: { "lib/kept.rb" => "" })
+    tool = FakeGem.build(@dir, "tool", "1.0.0", files: { "lib/tool.rb" => "" })
+    [kept, tool].each { |gem| @routes["/gems/#{gem.file_name}"] = [200, {}, File.binread(gem.path)] }
+    repo, revision = FakeRepo.write(@dir, "Checks", gems: { "linter" => { "lib/linter.rb" => "" } })
+    paths = { "outside" => "../outside", "inside" => "gems/inside" }
+    gemfile = <<~GEMFILE
+      gem "kept", "1.0.0"
+      group :check do
+        gem "tool", "1.0.0"
+        gem "linter", git: #{repo.inspect}, branch: "trunk", glob: "gems/*/*.gemspec"
+        #{paths.map { |name, path| "gem #{name.inspect}, path: #{path.inspect}" }.join("\n  ")}
+      end
+    GEMFILE
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: {}, locked: [kept, tool], remote: @server.url("/"),
+      gemfile:, lock_dependencies: ["kept (= 1.0.0)", "tool (= 1.0.0)", "linter!", "outside!", "inside!"])
+    paths.each do |name, path|
+      folder = File.expand_path(path, root)
+      FileUtils.mkdir_p(File.join(folder, "lib"))
+      File.write(File.join(folder, "lib", "#{name}.rb"), "")
+      File.write(File.join(folder, "#{name}.gemspec"), "Gem::Specification.new { |s| s.name = #{name.inspect}; s.version = '1.0'; " \
+        "s.summary = 'x'; s.authors = ['x']; s.files = ['lib/#{name}.rb'] }\n")
+    end
+    lock_in_bundlers_order(root, git: "GIT\n  remote: #{repo}\n  revision: #{revision}\n  branch: trunk\n  glob: gems/*/*.gemspec\n  specs:\n    linter (1.0)\n\n",
+      paths:, checksums: %w[linter outside inside])
+    File.write(File.join(root, "exe", "my_app"), BUNDLES)
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    assert_includes err, "Leaving out the gem group check."
+    FileUtils.rm_rf([repo, File.join(@dir, "outside")])
+    out, ran, folder = run_app
+    assert_predicate ran, :success?, out
+    lines = [
+      "itself: true kept",
+      "bundler/setup: true kept",
+      "bundle exec: true kept",
+      "bundle check: true The Gemfile's dependencies are satisfied",
+    ]
+    assert_equal lines, out.lines(chomp: true)
+    refute_path_exists File.join(folder, "app", "vendor", "cache", "outside")
+    assert_empty Dir.glob(File.join(gem_dir(folder), "{gems/tool-*,bundler/gems/*}"))
+  end
+
   def test_a_git_gems_executables_ship_in_the_runtimes_bin_folder
     files = { "lib/tool.rb" => "", "exe/tool-cli" => "#!/usr/bin/env ruby\nputs 'from a git gem'\n" }
     repo, revision = FakeRepo.write(@dir, "Tools", gems: { "tool" => files }, executables: { "tool" => ["tool-cli"] })

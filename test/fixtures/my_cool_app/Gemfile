@@ -13,8 +13,9 @@ source "https://gems.fledge.invalid"
 
 gemspec
 
-# A built app sets up the groups bundle exec does, so chores ships too,
-# and its command runs in the app as under bundle exec.
+# The .bundle/config beside this file asks for this group with Bundler's
+# with setting, so chores ships too, and its command runs in the app as
+# under bundle exec.
 group :development do
   gem "chores", "~> 1.0"
 end

@@ -32,6 +32,8 @@ module Bundler
   class Definition
     def ensure_equivalent_gemfile_and_lockfile: (bool explicit_flag) -> void
 
+    def groups: () -> Array[Symbol]
+
     def ruby_version: () -> RubyVersion?
 
     def platforms: () -> Array[Gem::Platform]

@@ -2,9 +2,9 @@
 
 Ship a Ruby app to people who don't use Ruby.
 
-Fledge builds the Ruby program you run, its project, and the gems its
-<tt>Gemfile.lock</tt> locks into an app that carries a Ruby: a folder that runs
-on macOS, Windows, or Linux with nothing installed, and a project Xcode or
+Fledge builds the Ruby program you run, its project, and the gems of its
+<tt>Gemfile</tt>'s default group into an app that carries a Ruby: a folder that
+runs on macOS, Windows, or Linux with nothing installed, and a project Xcode or
 Gradle builds into an iPhone or Android app. The app runs your program as
 <tt>bundle exec ruby</tt> would, and calls nothing of Fledge's.
 

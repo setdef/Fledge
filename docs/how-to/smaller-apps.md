@@ -80,11 +80,24 @@ main.rb
 > [!WARNING]
 > Backup tools that honor the tag, such as Borg, restic, and GNU tar with `--exclude-caches`, leave a tagged folder out of your backups too. Tag only a folder whose files a tool can make again. Move anything else you don't want to ship, such as notes or drafts, out of the project's folder.
 
-## Leave gem groups out
+## Leave gems out
 
-fledge ships every gem `bundle exec` would set up, the `development` and `test` groups included. A group stays out only when it is listed in Bundler's `without` setting, as [Which gems ship](gem-sources.md#which-gems-ship) says.
+fledge ships the gems of your `Gemfile`'s default group alone ([Which gems ship](gem-sources.md#which-gems-ship)). Put each tool your program never requires, such as a test framework or a linter, in a group:
 
-`bundle config set --local without` leaves the group out of the bundle on your computer as well, so `bundle exec rake test` there no longer has the test gems. To leave a group out of one build alone, set `BUNDLE_WITHOUT` for that command:
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+group :development, :test do
+  gem "rake"
+  gem "minitest"
+end
+```
+<!-- SPDX-SnippetEnd -->
+
+To leave out a group that Bundler's `with` setting lists, take it out of that setting. To leave one out of a single build, set `BUNDLE_WITHOUT` for that command:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -92,11 +105,9 @@ fledge ships every gem `bundle exec` would set up, the `development` and `test` 
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ BUNDLE_WITHOUT=development:test fledge build
+$ BUNDLE_WITHOUT=tools fledge build
 ```
 <!-- SPDX-SnippetEnd -->
-
-The app's `.bundle/config` holds the setting, so `bundle exec` inside the app sets up the same gems.
 
 ## What you can't leave out
 

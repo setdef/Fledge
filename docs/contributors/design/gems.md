@@ -1,12 +1,13 @@
 # Gems
 
-This part turns a project's `Gemfile.lock` into the files of an app's gems, laid out as RubyGems and Bundler lay them out, compiled for the runtime's Ruby, and judged: every compiled file must be able to load on another computer of the platform. It ships exactly what `bundle exec` would set up there, and nothing a developer's Ruby installed.
+This part turns a project's `Gemfile.lock` into the files of an app's gems, laid out as RubyGems and Bundler lay them out, compiled for the runtime's Ruby, and judged: every compiled file must be able to load on another computer of the platform. It ships the gems [the app's groups](#the-apps-groups) reach there, and nothing a developer's Ruby installed.
 
 ## The pieces
 
 | Piece | Role |
 | - | - |
 | `Bundle` | reads the Gemfile and lockfile into Bundler's definition, frozen, and answers which gems a platform gets, and the settings the app's `.bundle/config` carries |
+| `Bundle::Groups` | chooses the groups an app sets up and leaves out, and writes them as the app's Bundler settings |
 | `Bundle::Selection` | walks the Gemfile's dependencies for a platform and groups, and picks each gem's best locked build as Bundler would |
 | `Bundle::Sources` | turns each locked spec into a gem value by its source: `LockedGem` (a gem server), `GitGem`, or `PathGem` |
 | `Bundle::GemspecLoads` | evaluates a gemspec in a child Ruby to record the project files its evaluation loaded |
@@ -32,7 +33,21 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 
 Fledge never resolves. `Bundle` builds Bundler's definition with the lockfile frozen, so a Gemfile that moved past it fails in Bundler's words, and every gem that ships is the one the lockfile locks: from a server, checked against its entry in `CHECKSUMS`; from git, at the full revision locked; from a folder, at the version locked. The platform check accepts a lockfile that locks the platform, its generic form, or `ruby`. A Mac lockfile locked for another Darwin version is rewritten for the runtime's, as `bundle exec` would write it, and that rewritten lockfile ships in the app.
 
-`Selection` follows Bundler's rules, not its code paths: dependencies of the requested groups, filtered by `platforms:` and `install_if`, each gem's best platform match, with the source build when a precompiled one's `required_ruby_version` excludes the runtime's Ruby. The groups are those Bundler's settings request (`without`, `with`, `only`), so development and test gems ship, as `bundle exec` sets them up, and the app's `.bundle/config` records the same settings for the launcher.
+`Selection` follows Bundler's rules, not its code paths: dependencies of the requested groups, filtered by `platforms:` and `install_if`, each gem's best platform match, with the source build when a precompiled one's `required_ruby_version` excludes the runtime's Ruby. The groups are [the app's](#the-apps-groups).
+
+## The app's groups
+
+An app stands where a `.gem` stands: it is how a Ruby program reaches the people who run it. So it gets what `gem install` gives them, the default group, not every group `bundle exec` sets up in the developer's project, and Bundler's settings add to that or replace it. `Bundle::Groups` takes the groups Bundler would set up under those settings, and, unless `only` lists groups, keeps the default one and those `with` lists. A program that needs a gem of another group differs from `bundle exec` ([Differences](../../reference/differences.md#gem-groups)), so [Parity](parity.md)'s gem-shaped app lists its `development` group in `with`.
+
+The app's Bundler has to set up the same groups, or it asks for a gem the app lacks. Every group left out is listed in the app's `without`, and the developer's `with` and `only` are written as they are. An extension compiles with the app's gems alone, so a build tool in a left-out group isn't there for it, as `gem install` doesn't install development dependencies.
+
+Options that lost:
+
+- **Leaving out `development` and `test` by name,** as Warbler and truby do: a group with any other name, such as `check`, would still ship.
+- **Shipping what the program loads,** as OCRAN and PyInstaller do: Ruby reaches a `require` only when the program runs it, so a gem one run doesn't load would be missing.
+- **A setting of Fledge's for the groups,** a second copy of Bundler's `with`, `without`, and `only`.
+- **The shipped groups as the app's `only`:** an empty `only` limits nothing, so it can't say that no group ships.
+- **The app's groups for the program, and every group for the build of extensions:** the build would compile against gems the app lacks, and would need two selections of gems.
 
 ## Packages, and where their files go
 

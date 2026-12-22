@@ -249,9 +249,12 @@ module Fledge
     # git ignores them: empty before #for.
     attr_reader :needs
 
-    # What #for left out of the path gems from outside the project because
-    # git ignores it, a line for each gem: empty before #for.
-    attr_reader :notes
+    # What #for left out, a line for each: the Gemfile's groups the app
+    # doesn't get (Fledge::Bundle#notes), and what git ignores of each
+    # path gem from outside the project. Ask after #for.
+    def notes
+      @bundle.notes + @notes
+    end
 
     # Where on this computer each of Microsoft's Visual C++ DLLs the
     # Windows app ships came from, by its file name in the app: empty

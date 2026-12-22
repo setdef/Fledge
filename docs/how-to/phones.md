@@ -98,6 +98,30 @@ $ fledge android run test/phone.rb
 
 The program you name takes the place of the app's main program, in a project under `dist/test`.
 
+The app gets the gems of your `Gemfile`'s default group alone ([Which gems ship](gem-sources.md#which-gems-ship)). When your tests need a gem of another group, such as `test`, ask for the group with `BUNDLE_WITH` for that run:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ BUNDLE_WITH=test fledge ios run test/phone.rb
+```
+<!-- SPDX-SnippetEnd -->
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ BUNDLE_WITH=test fledge android run test/phone.rb
+```
+<!-- SPDX-SnippetEnd -->
+
+Without it, the build says `Leaving out the gem group test. If the app needs it, run bundle config set --local with test, and build again.`, and the program stops at its `require` of the gem, with a `LoadError` such as `cannot load such file -- minitest/autorun`.
+
 - **iOS:** boot one Simulator first, such as with `open -a Simulator`. With several booted, name the one to use with `--device UDID`, as `xcrun simctl list devices booted` lists them.
 - **Android:** fledge runs `platform-tools/adb` from the SDK at the path in `ANDROID_HOME`, or in `ANDROID_SDK_ROOT` when `ANDROID_HOME` is unset. When neither is set, or that SDK has no `adb`, fledge runs the `adb` on `PATH`. It runs the program on the one device or emulator `adb devices` lists; with several, name one with `--device SERIAL`.
 

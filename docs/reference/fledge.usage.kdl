@@ -13,8 +13,8 @@ repository "https://github.com/setdef/Fledge"
 
 about "Ship a Ruby app to people who don't use Ruby"
 long_about """
-    fledge builds the Ruby program you run, its project, and the gems its
-    Gemfile.lock locks into an app for the computer you run it on. The app
+    fledge builds the Ruby program you run, its project, and the gems of its
+    Gemfile's default group into an app for the computer you run it on. The app
     carries a Ruby, and starts the program as `bundle exec ruby` would.
     The person who runs it needs no Ruby, and any Ruby they have changes
     nothing in the app.

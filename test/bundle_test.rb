@@ -153,40 +153,123 @@ class BundleTest < Minitest::Test
     assert_equal ["lite 1.0.0 (x86_64-linux-gnu)"], picked.call("3.1.7"), "with no build that fits, the best one stays, to fail"
   end
 
-  # bundle exec sets up every group of the Gemfile, development and test
-  # among them, unless Bundler's own without setting leaves one out
-  # (Bundler::Definition#requested_groups), so a program that requires a
-  # development gem, as debug or dotenv, finds it in the app too.
-  def test_sets_up_development_and_test_gems_as_bundle_exec_does_and_leaves_out_gems_for_other_platforms
-    bundle = bundle(dependencies: { "foo" => ">= 0" }, locked: [@foo, @bar, @windows],
-      gemfile: "group :development, :test do\n  gem \"bar\"\nend\ngem \"native\", platforms: :windows\n",
-      lock_dependencies: ["bar", "native"])
+  # What the app's .bundle/config says of its groups.
+  def group_settings(bundle) = bundle.app_files.fetch(".bundle/config").scan(/^BUNDLE_(WITHOUT|WITH|ONLY): "(.*)"$/).to_h
 
-    assert_equal ["bar 2.0.0", "foo 1.0.0"], names(bundle, LINUX)
-    assert_equal ["bar 2.0.0", "foo 1.0.0", "native 1.0.0 (x64-mingw-ucrt)"], names(bundle, WINDOWS)
-    assert_includes bundle.app_files.fetch(".bundle/config"), "BUNDLE_WITHOUT: \"\"\n"
+  # A project named +name+ whose foo is in +group+ and bar in no group, and
+  # whose .bundle/config holds +settings+.
+  def grouped(name, group: ":check", settings: nil)
+    root = FakeProject.write(@dir, name:, dependencies: {}, locked: [@foo, @bar], gemfile: "gem \"bar\"\ngroup #{group} do\n  gem \"foo\"\nend\n",
+      lock_dependencies: %w[foo bar])
+    if settings
+      FileUtils.mkdir_p(File.join(root, ".bundle"))
+      File.write(File.join(root, ".bundle", "config"), "---\n#{settings}")
+    end
+    bundle_at(root)
   end
 
-  # Bundler leaves out the gems of an optional group unless `with` names
-  # it (Bundler::Definition#requested_groups), and a built app's Bundler
-  # reads its own .bundle/config, so what the build ships and what that
-  # file says must come from the same settings.
-  def test_an_optional_group_is_left_out_unless_the_project_asks_for_it_with_bundlers_own_setting
+  # An app ships what gem install would give its program, so only the
+  # default group's gems, whatever the other groups are called, and its
+  # Bundler is told to leave the rest out.
+  def test_ships_the_default_group_alone_and_the_app_leaves_the_others_out
+    bundle = bundle(dependencies: { "foo" => ">= 0" }, locked: [@foo, @bar, @windows],
+      gemfile: "group :development, :check do\n  gem \"bar\"\nend\ngem \"native\", platforms: :windows\n",
+      lock_dependencies: ["bar", "native"])
+
+    assert_equal ["foo 1.0.0"], names(bundle, LINUX)
+    assert_equal ["foo 1.0.0", "native 1.0.0 (x64-mingw-ucrt)"], names(bundle, WINDOWS)
+    assert_equal({ "WITHOUT" => "development:check", "WITH" => "", "ONLY" => "" }, group_settings(bundle))
+    note = "Leaving out the gem groups development, check. If the app needs any of them, run " \
+      "bundle config set --local with development check, keeping only the ones it needs, and build again."
+    assert_equal [note], bundle.notes
+  end
+
+  # A group is left out, as far as its developer can tell, when the app
+  # lacks a gem of it: not when each of its gems ships through another
+  # group, or is one Bundler wouldn't set up on the platform anyway.
+  def test_the_note_names_only_the_groups_that_hold_a_gem_the_app_does_not_get
+    bundle = bundle(dependencies: {}, locked: [@foo, @bar, @windows], lock_dependencies: %w[foo bar native],
+      locked_dependencies: { @foo.lock_name => ["bar (>= 0)"] },
+      gemfile: "gem \"foo\"\ngroup :test do\n  gem \"bar\"\nend\ngroup :windows_checks do\n  gem \"native\", platforms: :windows\nend\n")
+
+    assert_equal ["bar 2.0.0", "foo 1.0.0"], names(bundle, LINUX)
+    assert_empty bundle.notes
+    assert_equal({ "WITHOUT" => "test:windows_checks", "WITH" => "", "ONLY" => "" }, group_settings(bundle))
+    names(bundle, WINDOWS)
+    assert_equal ["windows_checks"], bundle.notes.map { |note| note[/group (\w+)\./, 1] }
+  end
+
+  def test_the_projects_development_dependencies_stay_out
+    root = FakeProject.write(@dir, dependencies: {}, locked: [@foo, @bar], lock_dependencies: ["foo"])
+    gemspec = File.join(root, "my_app.gemspec")
+    File.write(gemspec, File.read(gemspec).sub(/^end$/, "  spec.add_dependency \"bar\"\n  spec.add_development_dependency \"foo\"\nend"))
+    File.write(File.join(root, "Gemfile.lock"), File.read(File.join(root, "Gemfile.lock")).sub("    my_app (0.1.0)\n", "    my_app (0.1.0)\n      bar\n"))
+
+    assert_equal ["bar 2.0.0"], names(bundle_at(root), LINUX)
+  end
+
+  def test_a_group_bundlers_with_lists_ships_as_well_optional_or_not
     gemfile = "group :extras, optional: true do\n  gem \"foo\"\nend\ngroup :docs do\n  gem \"bar\"\nend\n"
     plain = bundle(dependencies: {}, locked: [@foo, @bar], gemfile:, lock_dependencies: %w[foo bar])
 
-    assert_equal ["bar 2.0.0"], names(plain, LINUX)
-    assert_includes plain.app_files.fetch(".bundle/config"), "BUNDLE_WITH: \"\"\n"
+    assert_empty names(plain, LINUX)
+    assert_equal({ "WITHOUT" => "extras:docs", "WITH" => "", "ONLY" => "" }, group_settings(plain))
 
     root = FakeProject.write(@dir, name: "with_app", dependencies: {}, locked: [@foo, @bar], gemfile:, lock_dependencies: %w[foo bar])
     FileUtils.mkdir_p(File.join(root, ".bundle"))
-    File.write(File.join(root, ".bundle", "config"), "---\nBUNDLE_WITH: \"extras\"\nBUNDLE_WITHOUT: \"docs\"\n")
+    File.write(File.join(root, ".bundle", "config"), "---\nBUNDLE_WITH: \"extras:docs\"\n")
     chosen = bundle_at(root)
 
-    assert_equal ["foo 1.0.0"], names(chosen, LINUX)
-    config = chosen.app_files.fetch(".bundle/config")
-    assert_includes config, "BUNDLE_WITHOUT: \"docs\"\n"
-    assert_includes config, "BUNDLE_WITH: \"extras\"\n"
+    assert_equal ["bar 2.0.0", "foo 1.0.0"], names(chosen, LINUX)
+    assert_equal({ "WITHOUT" => "", "WITH" => "extras:docs", "ONLY" => "" }, group_settings(chosen))
+    assert_empty chosen.notes
+  end
+
+  def test_a_group_bundlers_without_lists_stays_out_the_default_one_too
+    root = FakeProject.write(@dir, dependencies: {}, locked: [@foo, @bar, @linux], lock_dependencies: %w[foo bar native],
+      gemfile: "gem \"bar\"\ngroup :check do\n  gem \"foo\"\nend\ngroup :docs do\n  gem \"native\"\nend\n")
+    FileUtils.mkdir_p(File.join(root, ".bundle"))
+    File.write(File.join(root, ".bundle", "config"), "---\nBUNDLE_WITHOUT: \"default\"\nBUNDLE_WITH: \"check\"\n")
+    bundle = bundle_at(root)
+
+    assert_equal ["foo 1.0.0"], names(bundle, LINUX)
+    assert_equal({ "WITHOUT" => "default:docs", "WITH" => "check", "ONLY" => "" }, group_settings(bundle))
+  end
+
+  # A project whose .bundle/config holds +settings+, with a gem in each of
+  # the groups docs, check, and the optional extras.
+  def three_groups(name, settings)
+    root = FakeProject.write(@dir, name:, dependencies: {}, locked: [@foo, @bar, @linux], lock_dependencies: %w[foo bar native],
+      gemfile: "group :docs do\n  gem \"foo\"\nend\ngroup :check do\n  gem \"bar\"\nend\ngroup :extras, optional: true do\n  gem \"native\"\nend\n")
+    FileUtils.mkdir_p(File.join(root, ".bundle"))
+    File.write(File.join(root, ".bundle", "config"), "---\n#{settings}")
+    bundle_at(root).tap { |bundle| names(bundle, LINUX) }
+  end
+
+  # bundle config set replaces the setting's value, so the command names
+  # the groups it has already.
+  def test_the_notes_command_keeps_the_groups_with_has
+    note = "Leaving out the gem groups check, extras. If the app needs any of them, run " \
+      "bundle config set --local with docs check extras, keeping only the ones it needs, and build again."
+
+    assert_equal [note], three_groups("kept", "BUNDLE_WITH: \"docs\"\n").notes
+  end
+
+  # Bundler refuses a group in both with and without, so the command
+  # doesn't name one that without lists.
+  def test_the_notes_command_names_no_group_that_without_lists
+    note = "Leaving out the gem groups docs, check, extras. If the app needs check or extras, run " \
+      "bundle config set --local with check extras, keeping only the ones it needs, and build again."
+
+    assert_equal [note], three_groups("some", "BUNDLE_WITHOUT: \"docs\"\n").notes
+    assert_equal ["Leaving out the gem groups docs, check, extras. Bundler's without setting lists them."],
+      three_groups("all", "BUNDLE_WITHOUT: \"docs:check:extras\"\n").notes
+  end
+
+  # An optional group that only lists ships once with lists it too.
+  def test_under_only_the_note_names_with_for_an_optional_group_only_lists
+    assert_equal ["Leaving out the gem group extras. If the app needs it, run bundle config set --local with extras, and build again."],
+      three_groups("optional", "BUNDLE_ONLY: \"default:docs:check:extras\"\n").notes
   end
 
   # A Ruby the app starts with bundler/setup reads the app's
@@ -215,57 +298,48 @@ class BundleTest < Minitest::Test
     ENV.update(saved) if saved
   end
 
-  # A developer who leaves development or test out, from the environment
-  # or the project's .bundle/config, as for any deployment, gets an app
-  # without them, whose Bundler leaves them out too, as bundle exec
-  # under the same settings does.
-  def test_development_and_test_gems_are_left_out_when_bundlers_without_says_so
-    gemfile = "group :development do\n  gem \"foo\"\nend\ngroup :test do\n  gem \"bar\"\nend\n"
-    { "development" => ["bar 2.0.0"], "test" => ["foo 1.0.0"], "development:test" => [] }.each do |without, shipped|
-      ENV["BUNDLE_WITHOUT"] = without
-      assert_equal shipped, names(bundle(name: "env_#{without.tr(':', '_')}", dependencies: {}, locked: [@foo, @bar], gemfile:,
-        lock_dependencies: %w[foo bar]), LINUX), "BUNDLE_WITHOUT=#{without}"
-    ensure
-      ENV.delete("BUNDLE_WITHOUT")
-    end
-    root = FakeProject.write(@dir, name: "config_app", dependencies: {}, locked: [@foo, @bar], gemfile:, lock_dependencies: %w[foo bar])
-    FileUtils.mkdir_p(File.join(root, ".bundle"))
-    File.write(File.join(root, ".bundle", "config"), "---\nBUNDLE_WITHOUT: \"development:test\"\n")
-    configured = bundle_at(root)
+  # Bundler's with setting read from the environment, as BUNDLE_WITH
+  # gives it for one build.
+  def test_bundle_with_in_the_environment_keeps_a_group_in
+    ENV["BUNDLE_WITH"] = "check"
+    bundle = bundle(dependencies: {}, locked: [@foo, @bar], gemfile: "group :check do\n  gem \"foo\"\nend\ngroup :docs do\n  gem \"bar\"\nend\n",
+      lock_dependencies: %w[foo bar])
 
-    assert_empty names(configured, LINUX)
-    assert_includes configured.app_files.fetch(".bundle/config"), "BUNDLE_WITHOUT: \"development:test\"\n"
+    assert_equal ["foo 1.0.0"], names(bundle, LINUX)
+  ensure
+    ENV.delete("BUNDLE_WITH")
   end
 
   # Bundler's only setting (bundle install --only, BUNDLE_ONLY) narrows the
   # groups bundle exec sets up (Bundler::Definition#requested_groups), so
-  # the build ships those and no others. The app's Bundler, which has no
-  # only, would set up every group less without, and stop at the first
-  # gem it was not given, so the app's file names it, an empty list too.
-  def test_bundlers_only_narrows_the_groups_and_the_app_says_so
-    gemfile = "group :development do\n  gem \"foo\"\nend\ngroup :test do\n  gem \"bar\"\nend\n"
-    project = -> (name) { bundle(name:, dependencies: {}, locked: [@foo, @bar], gemfile:, lock_dependencies: %w[foo bar]) }
+  # the build ships the groups it lists in place of the default one. The
+  # app's Bundler takes the same only, an empty list too.
+  def test_bundlers_only_ships_its_groups_in_place_of_the_default_one
+    assert_equal ["bar 2.0.0"], names(grouped("all_groups"), LINUX)
+    ENV["BUNDLE_ONLY"] = "check"
+    narrowed = grouped("only_check")
 
-    assert_includes project.call("all_groups").app_files.fetch(".bundle/config"), "BUNDLE_WITH: \"\"\nBUNDLE_ONLY: \"\"\n"
-    ENV["BUNDLE_ONLY"] = "test"
-    narrowed = project.call("only_test")
-
-    assert_equal ["bar 2.0.0"], names(narrowed, LINUX)
-    assert_includes narrowed.app_files.fetch(".bundle/config"), "BUNDLE_ONLY: \"test\"\n"
+    assert_equal ["foo 1.0.0"], names(narrowed, LINUX)
+    assert_equal({ "WITHOUT" => "default", "WITH" => "", "ONLY" => "check" }, group_settings(narrowed))
+    note = "Leaving out the gem group default. If the app needs it, run bundle config set --local only check default, and build again."
+    assert_equal [note], narrowed.notes
   ensure
     ENV.delete("BUNDLE_ONLY")
   end
 
   # Bundler on the target cannot install a gem of a group it sets up that
-  # has no build there, so neither can fledge build, which says how
-  # Bundler leaves the group out.
-  def test_a_development_gem_with_no_build_for_the_target_fails_naming_bundlers_without
+  # has no build there, so neither can fledge build, which says which
+  # setting asks for it.
+  def test_a_gem_of_a_group_asked_for_with_no_build_for_the_target_fails_naming_the_setting
+    ENV["BUNDLE_WITH"] = "development"
     bundle = bundle(dependencies: {}, locked: [@linux], gemfile: "group :development do\n  gem \"native\"\nend\n",
       lock_dependencies: ["native"])
 
     error = assert_raises(Fledge::Error) { names(bundle, WINDOWS) }
     assert_includes error.message, "locks no build of native for x64-mingw-ucrt"
-    assert_includes error.message, "leave it out with bundle config set --local without development, as bundle install on x64-mingw-ucrt would need"
+    assert_includes error.message, "If the app never needs it, take development out of Bundler's with or only setting, then build again."
+  ensure
+    ENV.delete("BUNDLE_WITH")
   end
 
   def test_a_gem_limited_to_a_ruby_version_follows_the_runtimes

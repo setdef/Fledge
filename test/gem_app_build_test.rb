@@ -26,6 +26,24 @@ class GemAppBuildTest < Minitest::Test
   # Gemfiles lock, asks for a newer rdoc. Gem::Installer#generate_plugins
   # writes the same loader name for it; the runtime's loader stays, and
   # the build still succeeds (Rooibos' own Gemfile locked such an rdoc).
+  # A checking tool has no part in the program, so neither its gem nor
+  # what it depends on ships, and the build says so once.
+  def test_the_gems_of_other_groups_stay_out_and_the_build_says_which
+    kept = FakeGem.build(@gems, "kept", "1.0.0")
+    needed = FakeGem.build(@gems, "needed", "1.0.0")
+    linter = FakeGem.build(@gems, "linter", "1.0.0", dependencies: { "needed" => ">= 0" })
+    root = project(dependencies: { "kept" => ">= 0" }, locked: [kept, needed, linter], gemfile: "group :check do\n  gem \"linter\"\nend\n",
+      lock_dependencies: ["linter"], locked_dependencies: { linter.lock_name => ["needed (>= 0)"] })
+
+    out, err, status = build(File.join(root, "exe", "my_app"))
+
+    assert_equal 0, status, err
+    note = "Leaving out the gem group check. If the app needs it, run bundle config set --local with check, and build again.\n"
+    assert_equal [note], err.lines.grep(/gem group/), "#{out}#{err}"
+    shipped = Dir.glob("dist/MyApp-x86_64-linux/lib/ruby/gems/*/gems/*", base: @dir).map { |path| File.basename(path) }
+    assert_equal ["kept-1.0.0"], shipped
+  end
+
   def test_a_locked_gem_with_a_plugin_the_runtime_already_has_a_loader_for_ships_beside_it
     rdoc = FakeGem.build(@gems, "rdoc", "7.1.0", plugin: true)
     root = project(dependencies: { "rdoc" => ">= 0" }, locked: [rdoc])

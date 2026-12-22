@@ -35,7 +35,7 @@ $ bundle exec ruby main.rb
 
 A window opens with the screen of the system you run it on. A Linux computer needs GTK 4 and libadwaita installed. On Windows, a computer with the Windows App Runtime shows the WinUI screen (see below).
 
-The tests are in `test/`. On a Mac, `bundle exec ruby test/screen_test.rb` drives AppKit's widgets without showing a window. On a phone, `fledge ios run test/phone.rb` and `fledge android run test/phone.rb` run them inside the app.
+The tests are in `test/`. On a Mac, `bundle exec ruby test/screen_test.rb` drives AppKit's widgets without showing a window. On a phone, `BUNDLE_WITH=test fledge ios run test/phone.rb` and `BUNDLE_WITH=test fledge android run test/phone.rb` run them inside the app, with the `test` group's Minitest, which an app otherwise leaves out.
 
 ## Build it with Fledge
 

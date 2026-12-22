@@ -11,8 +11,10 @@
 # Native build artifacts
 *.so
 *.bundle
-# An example's own Bundler settings, such as a gem's build options.
+# An example's or a fixture's own Bundler settings, such as a gem's build
+# options.
 !/examples/*/.bundle/
+!/test/fixtures/my_cool_app/.bundle/
 *.dll
 *.o
 *.exe

@@ -29,9 +29,10 @@
 #
 #     Build the program you already run, such as exe/my_app in a gem,
 #     bin/server in an app with a Gemfile, or a lone main.rb. Its
-#     project ships with it, and so do the gems its Gemfile.lock locks,
-#     each as built for this platform, which Bundler sets up before the
-#     program runs, as bundle exec would. A gem with an extension to
+#     project ships with it, and so do the gems of its Gemfile's default
+#     group, at the versions its Gemfile.lock locks, each as built for
+#     this platform, which Bundler sets up before the program runs, as
+#     bundle exec would. A gem with an extension to
 #     compile (published only as source, or from git) is compiled
 #     against the runtime's own Ruby, with your compiler.
 #
@@ -227,10 +228,11 @@
 #                        its .gitignore files alone say what stays out.
 #                        A ROOT in a repository, or with a .gitignore,
 #                        needs git: without it the build fails.
-#     ROOT/Gemfile.lock  The gems to ship: every group bundle exec sets
-#                        up, development and test among them, less those
-#                        Bundler's without setting leaves out (bundle
-#                        config set --local without test). It must lock
+#     ROOT/Gemfile.lock  The gems to ship: the Gemfile's default group,
+#                        and the groups Bundler's with or only setting
+#                        lists (bundle config set --local with test),
+#                        less those its without setting lists. The
+#                        build says which it left out. It must lock
 #                        ruby or this computer's platform (bundle lock
 #                        --add-platform; on a Mac, the same platform
 #                        under another Darwin version counts too), the

@@ -44,6 +44,14 @@ module Fledge
         specs
       end
 
+      # The groups of +left_out+ that hold a gem Bundler would set up on
+      # the platform and that is none of +specs+, those the app gets.
+      def lacking(left_out, specs)
+        names = specs.map(&:name) << "bundler"
+        lacked = @definition.dependencies.select { |dependency| set_up?(dependency) && !names.include?(dependency.name) }
+        left_out & lacked.flat_map(&:groups)
+      end
+
       # The build of +name+ Bundler would set up: the best match for the
       # target's platform, or, when its +required_ruby_version+ excludes
       # the runtime's Ruby (as sqlite3 2.10.2's precompiled builds exclude
@@ -91,21 +99,26 @@ module Fledge
       #++
 
       # Raises, saying what to run. A gem of the Gemfile's groups other
-      # than the default, +groups+, which bundle install on the platform
-      # could not install either, can be left out as Bundler leaves out a
-      # group, with its +without+ setting.
+      # than the default, +groups+, ships because Bundler's +with+ or
+      # +only+ setting lists one of them, so it can be left out by taking
+      # them out of that setting.
       private def no_build(name, candidates, groups)
-        without = groups.include?(:default) ? "" : " If the app never needs it, leave it out with bundle config set " \
-          "--local without #{groups.join(' ')}, as bundle install on #{@platform} would need, then build again."
+        advice = groups.include?(:default) ? "" : " If the app never needs it, take #{groups.join(' and ')} out of Bundler's " \
+          "with or only setting, then build again."
         raise Error, "#{@lockfile_name} locks no build of #{name} for #{@platform}, only for " \
           "#{candidates.map { |spec| spec.platform.to_s }.sort.join(', ')}. If #{name} has one, run bundle lock " \
-          "--add-platform #{@platform.lockfile_names.first}, then build again.#{without}"
+          "--add-platform #{@platform.lockfile_names.first}, then build again.#{advice}"
       end
 
       # Whether the dependency is one Bundler sets up on the platform, in
       # one of the groups the app sets up.
       private def ships?(dependency)
-        return false if (dependency.groups & @groups).empty?
+        (dependency.groups & @groups).any? && set_up?(dependency)
+      end
+
+      # Whether Bundler sets up the dependency on the platform, when it
+      # sets up its group.
+      private def set_up?(dependency)
         return false unless dependency.should_include && dependency.current_env?
 
         dependency.platforms.empty? || dependency.platforms.any? { |name| on_platform?(name.to_s) }

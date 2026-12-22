@@ -18,6 +18,7 @@ module Fledge
     @build_args: Hash[String, Array[String]]
     @groups: Groups
     @reached: Array[String]
+    @lacking: Array[Symbol]
     @sources: Sources?
     @shipped_lockfile: String?
     @gemspec_loads: _GemspecLoads
@@ -41,6 +42,8 @@ module Fledge
     private def checksums: (String text) -> Hash[String, String]
 
     def gems_for: (target platform, ruby_version: String, patchlevel: String, bundler: String, arch: String) ?{ (LockedGem gem) -> Gem::Requirement } -> Array[locked_gem]
+
+    def notes: () -> Array[String]
 
     def bundler_for: (String running, ruby_version: String) ?{ (LockedGem gem) -> Gem::Requirement } -> LockedGem?
 

@@ -25,11 +25,7 @@ module Fledge
 
       private def signing: (Options options, Platform host) -> Signing::signer?
 
-      private def timestamped: () -> bool
-
       private def finder: (?opt_in: bool) -> Runtimes
-
-      private def ndk_places: () -> MobileExtensions::NDK::Places
 
       private def build: (App app, ProjectFiles project, Platform platform, String out, Signing::signer? signing) -> void
 

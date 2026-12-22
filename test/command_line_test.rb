@@ -2,12 +2,13 @@
 
 require_relative "test_helper"
 require "shellwords"
+require "stringio"
 require "fledge/cli"
 
 # What the usage spec and the help pages that fledge prints from it have
 # to hold, for every command of the spec.
 class CommandLineSpecTest < Minitest::Test
-  SPEC = Ferro::UsageLib::Spec.from_str(File.read(Fledge::CLI::CommandLine::SPEC, encoding: Encoding::UTF_8)).freeze
+  SPEC = Fledge::CLI::CommandLine.spec
 
   # Each command of the spec and the words that name it.
   def self.commands(command = SPEC.cmd, path = [])
@@ -46,6 +47,38 @@ class CommandLineSpecTest < Minitest::Test
   # About two screens of a terminal.
   def test_the_long_page_of_build_fits_in_two_screens
     assert_operator Fledge::CLI::CommandLine.new.help(["build"], long: true).lines.size, :<=, 60
+  end
+
+  # Whatever a person types is read or refused, and never ends in a
+  # backtrace.
+  def test_no_line_of_the_specs_words_ends_in_anything_but_a_usage_error
+    command_line = Fledge::CLI::CommandLine.new
+    words = COMMANDS.flat_map { |path, command| path + command.flags.flat_map { |flag| flag.long.map { |name| "--#{name}" } } }
+    words = (words + ["-o", "-d", "-x", "--", "-", "a", "--out=", "-h", "help", "-V"]).uniq
+    lines = COMMANDS.map(&:first).flat_map { |path| words.product(words).map { |pair| path + pair } }
+
+    lines.each do |line|
+      command_line.read(line)
+    rescue Fledge::UsageError => e
+      refute_empty e.message, line.inspect
+    end
+  end
+
+  # usage-lib's own words stand for a mistake that fledge words no better.
+  def test_a_refusal_fledge_has_no_words_for_says_nothing
+    command = Fledge::CLI::CommandLine.spec.cmd.subcommands.fetch("build")
+    refusal = Fledge::CLI::CommandLine::Refusal.new(path: ["build"], command:, words: %w[fledge build], tokens: [])
+
+    assert_nil refusal.message
+  end
+
+  def test_a_build_run_for_a_phone_names_the_phones_project
+    phone = Fledge::MobilePlatform.find("ios")
+    build = Fledge::CLI::Build.new(out: StringIO.new, err: StringIO.new, phone:)
+
+    error = assert_raises(Fledge::UsageError) { build.call(["--sign", "me"]) }
+
+    assert_equal ["--sign signs desktop apps; sign a phone's app with Xcode or Gradle", "fledge ios project"], [error.message, error.command]
   end
 
   def test_every_example_of_the_spec_is_a_line_fledge_takes

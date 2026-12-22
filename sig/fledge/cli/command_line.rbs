@@ -36,13 +36,17 @@ module Fledge
 
       def help: (?Array[String] path, ?long: bool) -> String
 
-      def usage: (?Array[String] path) -> String
+      def usage: (Array[String] path) -> String
 
       private def bind: (Array[String] words) -> (Invocation | Help | Version)
 
       private def invocation: (Ferro::UsageLib::Parse::ParseOutput output, Array[String] words) -> Invocation
 
-      private def mistake: (Array[String] words, Exception? failure) -> Mistake
+      private def mistake: (Array[String] words, String otherwise) -> Mistake
+
+      private def without_value: (Array[String] words, String name) -> Mistake
+
+      private def refusal: (Array[String] words) -> [Refusal, Array[String]]
 
       private def parser: () -> Ferro::UsageLib::Parser
 

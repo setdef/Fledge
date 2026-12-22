@@ -23,7 +23,7 @@ module Fledge
 
     private def succeed_with: (String) -> Integer
 
-    private def usage_error: (UsageError) -> Integer
+    private def usage_error: (String message, Array[String] path) -> Integer
 
     private def refuse: (String) -> Integer
   end

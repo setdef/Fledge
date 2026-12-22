@@ -29,7 +29,7 @@ class SettingsTest < Minitest::Test
 
   # As Bundler reads a switch it takes from the environment.
   def test_a_switch_is_off_for_the_words_that_mean_no_and_on_for_any_other
-    ["1", "true", "yes", "on"].each do |word|
+    ["1", "true", "yes", "on", "nope", "00"].each do |word|
       assert settings({ "FLEDGE_RUNTIME_DIR_UNCHECKED" => word }).on?("runtime.unchecked"), word
     end
     ["", "0", "f", "false", "FALSE", "n", "no"].each do |word|
@@ -40,6 +40,7 @@ class SettingsTest < Minitest::Test
   def test_a_setting_nothing_sets_has_its_default
     found = settings
 
+    assert_equal "false", found["runtime.unchecked"]
     refute found.on?("runtime.unchecked")
     %w[runtime.dir runtime.mirror cache.home sign.command android.sdk android.ndk appimage.timestamp].each do |key|
       assert_nil found[key], key
@@ -51,5 +52,24 @@ class SettingsTest < Minitest::Test
   def test_a_variable_set_to_nothing_is_still_set
     assert settings({ "SOURCE_DATE_EPOCH" => "" }).set?("appimage.timestamp")
     refute settings.set?("appimage.timestamp")
+  end
+
+  # One of its variables is enough for a setting to be set.
+  def test_a_setting_of_several_variables_is_set_by_any_of_them
+    assert settings({ "ANDROID_SDK_ROOT" => "/sdk" }).set?("android.sdk")
+  end
+
+  def test_the_signing_command_is_one_that_is_not_blank
+    assert_equal "sign %1", settings({ "FLEDGE_SIGN_COMMAND" => "sign %1" }).sign_command
+    assert_nil settings({ "FLEDGE_SIGN_COMMAND" => "  " }).sign_command
+    assert_nil settings.sign_command
+  end
+
+  def test_what_a_build_is_handed_for_an_appimage_and_for_android
+    found = settings({ "SOURCE_DATE_EPOCH" => "1", "ANDROID_NDK_HOME" => "/ndk", "ANDROID_HOME" => "/sdk" })
+
+    assert_equal({ timestamped: true }, found.appimage)
+    assert_equal({ ndk_places: Fledge::MobileExtensions::NDK::Places.new(folder: "/ndk", variable: "ANDROID_NDK_HOME", sdks: ["/sdk"]) }, found.android)
+    assert_equal({ timestamped: false }, settings.appimage)
   end
 end

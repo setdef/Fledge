@@ -27,7 +27,7 @@ Each description is written in one place:
 To add a flag to `fledge build`:
 
 1. Declare it in `fledge.usage.kdl`, under `cmd "build"`, with a `help` for the short page and a `long_help` for the long one, and run `rake usage:lint`.
-2. Give `CLI::Build::Options` a member of its name, and use it in `CLI::Build`, with a test. A refusal that usage-lib words badly gets its words in `CLI::CommandLine::Mistake`.
+2. Give `CLI::Build::Options` a member of its name, and use it in `CLI::Build`, with a test. A refusal that usage-lib words badly gets its words in `CLI::CommandLine::Refusal`.
 
 A new command is a `cmd` in the spec and an entry in `CLI::COMMANDS`; `test/command_line_test.rb` fails when the two differ, when a page is wider than 80 columns, or when an example of the spec is a line fledge refuses. A new configuration entry goes another way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test; its definition in `fledge-kdl.schema.kdl`; and its entry in `fledge-kdl.md`, with an example. The schema test fails until the three agree.
 
@@ -47,7 +47,7 @@ The options weighed:
 - **ferro-usage_lib,** chosen: the spec is then the only description of the command line.
 - **Fledge's parsers, held to the spec by a test that compared them with `usage explain`,** what Fledge had: two descriptions, and a help text that nothing held to either.
 
-`CommandLine` asks `explain`, not `parse`: `parse` raises one class of error for a request for help and for a mistake, and `explain` answers which it was. Where the library differs from what fledge accepted, `CommandLine` keeps fledge's behavior: it prints help for a help flag anywhere before `--`, though the library stops at the first unknown flag before it, and refuses an empty value, which usage takes. `Mistake` writes each refusal from the word the library refused and the flags of the spec, since the library's sentences, such as `unexpected word: y`, don't say what to write.
+`CommandLine` asks `explain`, not `parse`: `parse` raises one class of error for a request for help and for a mistake, and `explain` answers which it was. Where the library differs from what fledge accepted, `CommandLine` keeps fledge's behavior: it prints help for a help flag anywhere before `--`, though the library stops at the first unknown flag before it, and refuses an empty value, which usage takes. `Refusal` writes each refusal from the word the library refused and the flags of the spec, since the library's sentences, such as `unexpected word: y`, don't say what to write.
 
 ### The schema
 
@@ -75,7 +75,8 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 | `CLI` | runs what a line asks for: prints help or the version, or runs the entry of `COMMANDS` for the command, and turns a `UsageError` into status 2 with the command's usage |
 | `CLI::CommandLine` | reads a line by the usage spec into an `Invocation`, a `Help`, or a `Version`, and writes help and usage |
 | `CLI::Settings` | reads each setting from the environment, as the spec's `config` block describes it |
-| `CLI::CommandLine::Mistake` | the `UsageError` of a refused line, in fledge's words |
+| `CLI::CommandLine::Mistake` | the `UsageError` of a refused line, with the command it reached |
+| `CLI::CommandLine::Refusal` | why a line was refused, in fledge's words |
 | `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: takes an `Options` value and drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
 | `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Windows`, `Phone`, `Links`, and `Packages` for its nested nodes |

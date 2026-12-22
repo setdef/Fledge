@@ -26,7 +26,9 @@ module Ferro
     class Spec
       attr_accessor cmd: SpecCommand
 
-      def self.from_str: (String text) -> instance
+      attr_accessor bin: String
+
+      def self.parse_file: (String path) -> instance
 
       attr_accessor config: Config::SpecConfig
 

@@ -3,6 +3,7 @@
 require "ferro/usage_lib"
 require_relative "../error"
 require_relative "command_line/mistake"
+require_relative "command_line/refusal"
 
 module Fledge
   class CLI
@@ -53,7 +54,7 @@ module Fledge
 
       # The usage spec, read once.
       def self.spec
-        @spec ||= Ferro::UsageLib::Spec.from_str(File.read(SPEC, encoding: Encoding::UTF_8)).freeze
+        @spec ||= Ferro::UsageLib::Spec.parse_file(SPEC).freeze
       end
 
       # Creates a reader of +spec+.
@@ -62,21 +63,21 @@ module Fledge
       end
 
       # What the words +argv+ after +fledge+ ask for: an Invocation, a
-      # Help, or a Version. Raises Fledge::UsageError, naming the command
-      # reached, for a line that the spec does not take.
+      # Help, or a Version. Raises Mistake, naming the command reached,
+      # for a line that the spec does not take.
       #
       # A help flag wins wherever it comes before <tt>--</tt>, whatever
       # else the line holds, since a person adds it to the end of a line
       # that went wrong (clig.dev, "Help"): usage-lib stops at the first
       # mistake before it.
       def read(argv)
-        words = ["fledge", *argv]
+        words = [@spec.bin, *argv]
         flags = argv.take_while { |word| word != "--" } & HELP_FLAGS
         return Help.new(help(reached(words), long: flags.include?("--help"))) unless flags.empty?
 
         bind(words)
       rescue Ferro::UsageLib::Miette::Error => e
-        raise mistake(words.to_a, e)
+        raise mistake(words.to_a, e.message)
       end
 
       # The help page of the command that the words +path+ name, the short
@@ -87,7 +88,7 @@ module Fledge
 
       # The usage of each command that runs something at or below the one
       # +path+ names, as a usage error prints it.
-      def usage(path = [])
+      def usage(path)
         leaves(command(path)).each_with_index.map do |leaf, index|
           "#{index.zero? ? 'Usage:' : '      '} fledge #{leaf.usage}\n"
         end.join
@@ -95,11 +96,12 @@ module Fledge
 
       private def bind(words)
         output = parser.explain(words)
-        case (error = output.errors.first)
+        error, = output.errors
+        case error
         when nil then invocation(output, words)
         when Ferro::UsageLib::Error::UsageErr::Help then Help.new(help(reached(words), long: true))
         when Ferro::UsageLib::Error::UsageErr::Version then Version.new
-        else raise mistake(words, error)
+        else raise mistake(words, error.message)
         end
       end
 
@@ -109,16 +111,30 @@ module Fledge
       private def invocation(output, words)
         flags = output.flags.to_h { |flag, value| [flag.name, value.to_s] }
         empty = flags.key("")
-        raise mistake(words, nil).without_value(empty) if empty
+        raise without_value(words, empty) if empty
 
         values = output.args.to_h { |arg, value| [arg.name, value.to_s] }.merge(flags)
         Invocation.new(command: output.cmds.drop(1).map(&:name), values:)
       end
 
-      private def mistake(words, failure)
+      # The mistake in +words+, in fledge's words, or else in usage-lib's,
+      # +otherwise+.
+      private def mistake(words, otherwise)
+        refusal, path = refusal(words)
+        Mistake.new(refusal.message || otherwise, path)
+      end
+
+      private def without_value(words, name)
+        refusal, path = refusal(words)
+        Mistake.new(refusal.needs("--#{name}", name), path)
+      end
+
+      # The Refusal of +words+, and the words that name the command they
+      # reach.
+      private def refusal(words)
         tokens = tokens(words)
         path = path_of(tokens)
-        Mistake.new(path:, command: command(path), words:, tokens:, failure:)
+        [Refusal.new(path:, command: command(path), words:, tokens:), path]
       end
 
       # A parser for one line: usage-lib uses one up.
@@ -131,8 +147,6 @@ module Fledge
         parser.explain_refused(words).tokens
       rescue Ferro::UsageLib::Parse::Refused => e
         e.tokens
-      rescue Ferro::UsageLib::Miette::Error
-        [] # : Array[Ferro::UsageLib::Parse::TokenBinding]
       end
 
       # The words that name the command +words+ reach.

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "command_line"
+require_relative "../mobile_extensions/ndk"
 
 module Fledge
   class CLI
@@ -27,7 +28,7 @@ module Fledge
       # The words that turn a switch off, in any case, as Bundler reads one
       # from the environment (Bundler::Settings#to_bool, lib/bundler/settings.rb
       # in bundler 4.0.20).
-      OFF = /\A(false|f|no|n|0)\z/i
+      OFF = /\A(false|f|no|n|0|)\z/i
 
       # The settings that +env+ gives, as the +config+ block of +spec+
       # describes them.
@@ -40,16 +41,13 @@ module Fledge
       # the first of its variables that is set and not empty, or else its
       # default, +nil+ for one that has none.
       def [](key)
-        every(key).first || @props.fetch(key).default&.deconstruct&.first&.to_s
+        every(key).first || @props.fetch(key).default&.then { |value| value.deconstruct.join }
       end
 
-      # Whether the switch +key+ is on: any value but an empty one and those
-      # OFF matches turns it on, and nothing set leaves its default.
+      # Whether the switch +key+ is on: any value, or default, but an empty
+      # one and those OFF matches.
       def on?(key)
-        word = every(key).first
-        return !word.match?(OFF) if word
-
-        @props.fetch(key).default&.deconstruct&.first == true
+        !self[key].to_s.match?(OFF)
       end
 
       # The values of every variable of the setting +key+ that is set and not
@@ -68,6 +66,25 @@ module Fledge
       # one that another program reads itself.
       def set?(key)
         variables(key).any? { |name| !@env[name].nil? }
+      end
+
+      # The command that signs a Windows app when a line gives none, or
+      # +nil+.
+      def sign_command
+        command = self["sign.command"]
+        command unless command.to_s.strip.empty?
+      end
+
+      # What a build hands Fledge::Assembly of the settings of an AppImage:
+      # whether SOURCE_DATE_EPOCH is set, which mksquashfs reads itself.
+      def appimage
+        { timestamped: set?("appimage.timestamp") }
+      end
+
+      # What a build hands Fledge::MobileExtensions of the settings of
+      # Android: where to look for an NDK.
+      def android
+        { ndk_places: MobileExtensions::NDK::Places.new(folder: self["android.ndk"], variable: variable("android.ndk"), sdks: every("android.sdk")) }
       end
 
       private def variables(key)

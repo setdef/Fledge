@@ -1,0 +1,150 @@
+# frozen_string_literal: true
+
+module Fledge
+  class CLI
+    class CommandLine
+      # Why a command line was refused, in words that say what to write.
+      # usage-lib says which word it refused and why, and the spec which
+      # flags the command takes; its sentences say less than these, such as
+      # "unexpected word: y".
+      class Refusal
+        # Flags that earlier versions of Fledge took.
+        REMOVED = %w[-t --target].freeze
+
+        # Why a phone's commands lack each of these flags of fledge build's.
+        DESKTOP_ONLY = {
+          "--sign" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
+          "--sign-command" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
+          "--notarize" => "notarizes desktop apps; sign a phone's app with Xcode or Gradle",
+          "--from" => "builds this computer's app from one fledge built; a phone's project is written from its project alone",
+        }.freeze
+
+        # Why a flag cannot come with, or without, another, by the flag
+        # that the spec says conflicts or requires.
+        REASONS = {
+          "sign-command" => "--sign and --sign-command each sign the app; give one of them",
+          "notarize" => "--notarize needs --sign IDENTITY, the Developer ID Application identity Apple notarizes",
+        }.freeze
+
+        # The refusal of +words+, whose +tokens+ reach the command
+        # +command+, which the words +path+ name.
+        def initialize(path:, command:, words:, tokens:)
+          @path = path
+          @command = command
+          @words = words
+          @tokens = tokens
+        end
+
+        # What is wrong and what to write, or +nil+ when only usage-lib
+        # says.
+        def message
+          value_mistake || unknown_flag || refused_word || missing_command || missing_flag
+        end
+
+        # That the flag spelled +switch+ lacks the value of the flag named
+        # +name+, such as "-o needs a DIR".
+        def needs(switch, name)
+          value = value_name(name)
+          "#{switch} needs #{value.match?(/\A[AEIO]/) ? 'an' : 'a'} #{value}"
+        end
+
+        # A flag without its value: the last word, or one before the next
+        # flag, since a word that starts with a dash is no value. Words from
+        # the first that usage-lib refused, and after <tt>--</tt>, are not
+        # flags of this command.
+        private def value_mistake
+          upto = [@words.index("--") || @words.size, refused_at].min
+          switch, word = @words.take(upto).zip(@words.drop(1)).find do |flag, value|
+            flag_spelled(flag) && (value.nil? || value.match?(/\A-./))
+          end
+          flag = flag_spelled(switch) or return
+          return needs(switch, flag) unless word
+
+          "#{needs(switch, flag)}, but the next word, '#{word}', starts with a dash; write a value that starts with a dash as --#{flag}=VALUE"
+        end
+
+        private def unknown_flag
+          token = @tokens.find { |each| role?(each, Ferro::UsageLib::Parse::TokenRole::UnknownFlag) } or return
+
+          name, = token.word.split("=")
+          return "#{name} is gone: a build is for this computer. Build each platform's app on that platform." if REMOVED.include?(name)
+          return "#{name} #{DESKTOP_ONLY[name.to_s]}" if @path.size == 2 && DESKTOP_ONLY.key?(name.to_s)
+          return "'#{token.word}' is not a #{subcommands}" unless @path.empty? || @command.subcommands.empty?
+
+          "unrecognized option '#{token.word}'"
+        end
+
+        private def refused_word
+          token = @tokens.find { |each| role?(each, Ferro::UsageLib::Parse::TokenRole::Refused) } or return
+
+          return "'#{token.word}' is not a #{subcommands}" unless @command.subcommands.empty?
+
+          given = @tokens.select { |each| role?(each, Ferro::UsageLib::Parse::TokenRole::Arg) }.map(&:word)
+          "takes one PATH, but got #{[*given, token.word].map { |word| "'#{word}'" }.join(' and ')}"
+        end
+
+        # "fledge command", or "fledge ios command: it takes project or run".
+        private def subcommands
+          return "fledge command" if @path.empty?
+
+          "fledge #{@path.join(' ')} command: it takes #{@command.subcommands.keys.join(' or ')}"
+        end
+
+        # A command with commands of its own, given none of them.
+        private def missing_command
+          names = @command.subcommands.keys
+          return if names.empty? || @path.empty?
+
+          "needs a command, #{names.join(' or ')}, such as fledge #{@path.join(' ')} #{names.first}"
+        end
+
+        # A flag the spec says cannot come with, or without, another.
+        private def missing_flag
+          given = @tokens.flat_map(&:roles).filter_map do |role|
+            role.flag if role.is_a?(Ferro::UsageLib::Parse::TokenRole::Flag)
+          end
+          names = given.map(&:name)
+          broken = given.find { |flag| REASONS.key?(flag.name) && broken?(flag, names) }
+          REASONS[broken.name] if broken
+        end
+
+        private def broken?(flag, names)
+          conflicting = flag.conflicts.map { |other| other.delete_prefix("--") } & names
+          lacking = flag.requires.map { |other| other.delete_prefix("--") } - names
+          !(conflicting + lacking).empty?
+        end
+
+        # The index of the first word usage-lib refused, or the number of
+        # words when it refused none.
+        private def refused_at
+          token = @tokens.find do |each|
+            role?(each, Ferro::UsageLib::Parse::TokenRole::UnknownFlag) || role?(each, Ferro::UsageLib::Parse::TokenRole::Refused)
+          end
+          token ? token.index : @words.size
+        end
+
+        private def role?(token, kind)
+          token.roles.any?(kind)
+        end
+
+        # The name of the flag of this command's that +switch+ spells and
+        # that takes a value, or +nil+.
+        private def flag_spelled(switch)
+          found = @command.flags.find do |flag|
+            flag.arg && [*flag.long.map { |name| "--#{name}" }, *flag.short.map { |letter| "-#{letter}" }].include?(switch)
+          end
+          found&.name
+        end
+
+        # The name of the value of the flag +name+, such as "DIR".
+        private def value_name(name)
+          names = @command.flags.filter_map do |flag|
+            arg = flag.arg
+            arg.name.upcase if arg && flag.name == name
+          end
+          names.join
+        end
+      end
+    end
+  end
+end

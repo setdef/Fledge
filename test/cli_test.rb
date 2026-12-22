@@ -155,6 +155,50 @@ class CLITest < Minitest::Test
   end
 
   # A frozen ARGV-like Array raises FrozenError if the CLI shifts it.
+  # What each refusal says, by the line it refuses: the first word at
+  # fault is the one it names, and a word after -- is a PATH, not a flag.
+  def test_each_mistake_says_what_is_wrong_and_what_to_write
+    dash = "starts with a dash; write a value that starts with a dash as --out=VALUE"
+    {
+      %w[build -o] => "fledge build: -o needs a DIR",
+      %w[build -o -x] => "fledge build: -o needs a DIR, but the next word, '-x', #{dash}",
+      %w[build -o --] => "fledge build: -o needs a DIR, but the next word, '--', #{dash}",
+      %w[build -o a-b --nope] => "fledge build: unrecognized option '--nope'",
+      %w[build --nope -o -x] => "fledge build: unrecognized option '--nope'",
+      %w[build a b -o -x] => "fledge build: takes one PATH, but got 'a' and 'b'",
+      %w[build -- -o -x] => "fledge build: takes one PATH, but got '-o' and '-x'",
+      %w[build -- -o --] => "fledge build: takes one PATH, but got '-o' and '--'",
+      %w[build -- a -o] => "fledge build: takes one PATH, but got 'a' and '-o'",
+      %w[build --target=x] => "fledge build: --target is gone: a build is for this computer. Build each platform's app on that platform.",
+      %w[--sign x] => "fledge: unrecognized option '--sign'",
+      %w[ios --sign x] => "fledge ios: '--sign' is not a fledge ios command: it takes project or run",
+      %w[ios -o v project] => "fledge ios: '-o' is not a fledge ios command: it takes project or run",
+      %w[ios] => "fledge ios: needs a command, project or run, such as fledge ios project",
+      %w[ios project --notarize p] => "fledge ios project: --notarize notarizes desktop apps; sign a phone's app with Xcode or Gradle",
+      %w[ios run --sign x] => "fledge ios run: --sign signs desktop apps; sign a phone's app with Xcode or Gradle",
+      %w[ios run --device= a] => "fledge ios run: --device needs a UDID",
+      %w[build --notarize p --sign s --sign-command c] => "fledge build: --sign and --sign-command each sign the app; give one of them",
+      %w[build --sign-command c --notarize p] => "fledge build: --notarize needs --sign IDENTITY, the Developer ID Application identity Apple notarizes",
+    }.each do |argv, message|
+      _, err, status = fledge(*argv)
+
+      assert_equal ["#{message}\n", 2], [err.lines.first, status], argv.inspect
+    end
+  end
+
+  # Each phone's commands run, and name themselves when they fail.
+  def test_a_phones_commands_run_what_the_line_names
+    Dir.mktmpdir do |dir|
+      missing = File.join(dir, "nope")
+      %w[ios android].product(%w[project run]).each do |phone, command|
+        _, err, status = fledge(phone, command, missing)
+
+        assert_equal 1, status, "#{phone} #{command}"
+        assert err.start_with?("fledge #{phone} #{command}: #{missing} does not exist"), err
+      end
+    end
+  end
+
   def test_the_callers_arguments_are_left_unchanged
     argv = %w[build --frobnicate].freeze
 

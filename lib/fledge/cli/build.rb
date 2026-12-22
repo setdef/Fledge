@@ -182,24 +182,14 @@ module Fledge
       # as an environment variable gives a default an option overrides.
       private def signing(options, host)
         command = options.sign_command
-        command ||= @settings["sign.command"].then { |value| value unless value.to_s.strip.empty? } if host.windows? && !options.sign
+        command ||= @settings.sign_command if host.windows? && !options.sign
         Signing.for(host, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
-      end
-
-      # Whether SOURCE_DATE_EPOCH is set, which mksquashfs reads itself.
-      private def timestamped
-        @settings.set?("appimage.timestamp")
       end
 
       # The finder of runtimes, as the settings have it.
       private def finder(**)
         Runtimes.new(folder: @settings["runtime.dir"], unchecked: @settings.on?("runtime.unchecked"), mirror: @settings["runtime.mirror"],
           cache_home: @settings["cache.home"], log: @err, sums: @sums, env: @env, **)
-      end
-
-      # Where the settings say to look for an Android NDK.
-      private def ndk_places
-        MobileExtensions::NDK::Places.new(folder: @settings["android.ndk"], variable: @settings.variable("android.ndk"), sdks: @settings.every("android.sdk"))
       end
 
       private def build(app, project, platform, out, signing)
@@ -217,7 +207,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], timestamped:), out_dir)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage), out_dir)
         end
       end
 
@@ -227,7 +217,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, timestamped:), out_dir)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **@settings.appimage), out_dir)
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -321,7 +311,7 @@ module Fledge
 
         MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,
           work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
-          dependencies: gems.extension_dependencies, ndk_places:)
+          dependencies: gems.extension_dependencies, **@settings.android)
       end
 
       # The app's gems, for an app with a Gemfile: Fledge keeps the gems it

@@ -1,0 +1,46 @@
+module Fledge
+  class CLI
+    class CommandLine
+      class Refusal
+        REMOVED: Array[String]
+
+        DESKTOP_ONLY: Hash[String, String]
+
+        REASONS: Hash[String, String]
+
+        @path: Array[String]
+        @command: Ferro::UsageLib::SpecCommand
+        @words: Array[String]
+        @tokens: Array[Ferro::UsageLib::Parse::TokenBinding]
+
+        def initialize: (path: Array[String], command: Ferro::UsageLib::SpecCommand, words: Array[String], tokens: Array[Ferro::UsageLib::Parse::TokenBinding]) -> void
+
+        def message: () -> String?
+
+        def needs: (String? switch, String name) -> String
+
+        private def value_mistake: () -> String?
+
+        private def unknown_flag: () -> String?
+
+        private def refused_word: () -> String?
+
+        private def subcommands: () -> String
+
+        private def missing_command: () -> String?
+
+        private def missing_flag: () -> String?
+
+        private def broken?: (Ferro::UsageLib::SpecFlag flag, Array[String] names) -> bool
+
+        private def refused_at: () -> Integer
+
+        private def role?: (Ferro::UsageLib::Parse::TokenBinding token, Module kind) -> bool
+
+        private def flag_spelled: (String? switch) -> String?
+
+        private def value_name: (String name) -> String
+      end
+    end
+  end
+end

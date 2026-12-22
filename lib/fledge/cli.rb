@@ -102,14 +102,14 @@ module Fledge
       in CommandLine::Version then succeed_with("fledge #{VERSION}")
       in CommandLine::Invocation then run(asked)
       end
-    rescue UsageError => e
-      usage_error(e)
+    rescue CommandLine::Mistake => e
+      usage_error(e.message, e.path)
     end
 
     private def run(asked)
       @commands.fetch(asked.command).call(asked.values, out: @out, err: @err)
     rescue UsageError => e
-      raise UsageError.new(e.message, command: e.command || "fledge #{asked.command.join(' ')}")
+      usage_error(e.message, asked.command)
     end
 
     private def succeed_with(text)
@@ -117,11 +117,12 @@ module Fledge
       0
     end
 
-    # Prints the message, the usage, and where to read more, and returns
-    # 2: the exit status GNU and BSD tools give a usage error.
-    private def usage_error(error)
-      command = error.command || "fledge"
-      @err.puts "#{command}: #{error.message}", @command_line.usage(command.split.drop(1)), "Try '#{command} --help'."
+    # Prints +message+, about the command that the words +path+ name, its
+    # usage, and where to read more, and returns 2: the exit status GNU and
+    # BSD tools give a usage error.
+    private def usage_error(message, path)
+      command = ["fledge", *path].join(" ")
+      @err.puts "#{command}: #{message}", @command_line.usage(path), "Try '#{command} --help'."
       2
     end
 

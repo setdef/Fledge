@@ -6,6 +6,7 @@ require_relative "evaluation"
 require_relative "git_gem"
 require_relative "locked_gem"
 require_relative "bundle/gemspec_loads"
+require_relative "bundle/groups"
 require_relative "bundle/selection"
 require_relative "bundle/sources"
 
@@ -65,7 +66,7 @@ module Fledge
     # fledge build put them (path.system), and never install at boot
     # (auto_install). Fledge adds the groups the app leaves out
     # (+without+) and those it asks for (+with+), as Bundler's own
-    # settings of those names (see #groups).
+    # settings of those names (Groups#settings).
     SETTINGS = <<~YAML
       ---
       BUNDLE_VERSION: "system"
@@ -114,15 +115,11 @@ module Fledge
       end
 
       @build_args = {} # : Hash[String, Array[String]]
-      @with = [] # : Array[String]
-      @without = [] # : Array[String]
-      @only = [] # : Array[String]
-      @groups = [] # : Array[Symbol]
       @reached = [] # : Array[String]
       @shipped_lockfile = nil # : String?
       @gemfile = gemfile
       @gemspec_loads = gemspec_loads
-      @definition = definition(gemfile)
+      @definition, @groups = read(gemfile)
       @checksums = checksums(File.read(@lockfile))
     end
 
@@ -165,7 +162,7 @@ module Fledge
       File.basename(@lockfile)
     end
 
-    private def definition(gemfile)
+    private def read(gemfile)
       at_project(gemfile) do
         dsl = Bundler::Dsl.new
         Evaluation.to_stderr { dsl.eval_gemfile(gemfile) }
@@ -177,8 +174,7 @@ module Fledge
           Evaluation.to_stderr { dsl.to_definition(Pathname.new(@lockfile), {}) }.tap { |read| read.ensure_equivalent_gemfile_and_lockfile(true) }
         end
         @build_args = build_settings
-        read_groups(definition)
-        definition
+        [definition, Groups.read(definition)]
       end
     rescue Bundler::BundlerError => e
       raise Error, "Bundler can't read #{gemfile} and #{lockfile_name}:\n#{e.message.rstrip}#{empty_checksum_advice(e.message)}"
@@ -208,22 +204,6 @@ module Fledge
         "only the Ruby itself ships, as a default gem, is one no gem server holds, as a preview Ruby's can be. Pin #{name} in the " \
         "Gemfile to a released version (gem \"#{name}\", \"~> X.Y\", with the version a gem server lists), run bundle lock, then " \
         "build again."
-    end
-
-    # The groups the app sets up, as Bundler sets them up
-    # (Bundler::Definition#requested_groups at Bundler 4.0.20: the
-    # Gemfile's groups, less <tt>without</tt> and the optional groups,
-    # plus <tt>with</tt>), +development+ and +test+ among them unless the
-    # settings leave them out, as <tt>bundle exec</tt> sets them up. The
-    # settings Bundler reads are the project's <tt>.bundle/config</tt>,
-    # BUNDLE_WITH, BUNDLE_WITHOUT, and BUNDLE_ONLY (which limits the
-    # groups to those it names), and the developer's own.
-    private def read_groups(definition)
-      settings = Bundler.settings
-      @with = settings[:with].map(&:to_s)
-      @without = settings[:without].map(&:to_s)
-      @only = settings[:only].map(&:to_s)
-      @groups = definition.__send__(:requested_groups).map(&:to_sym)
     end
 
     # Every build.NAME setting Bundler has, by NAME.
@@ -314,7 +294,7 @@ module Fledge
       # Bundler's settings (a mirror, a login) are read from the project's
       # own folder, so the sources ask for them there.
       at_project(@gemfile) do
-        specs = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups, runs:).specs
+        specs = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:).specs
         @reached = specs.map(&:name)
         specs.filter_map { |spec| sources.gem_for(spec, platform) }.sort_by(&:name)
       end
@@ -510,7 +490,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def app_files(force_ruby_platform: false)
-      settings = "#{SETTINGS}#{group_settings}#{FORCE_RUBY_PLATFORM if force_ruby_platform}"
+      settings = "#{SETTINGS}#{@groups.settings}#{FORCE_RUBY_PLATFORM if force_ruby_platform}"
       gemspecs = own_folders.flat_map { |folder| Dir.glob(GEMSPECS, base: folder).map { |name| File.join(folder, name) } }
       shipped = { ".bundle/config" => settings }
       lockfile = @shipped_lockfile
@@ -556,18 +536,6 @@ module Fledge
     # +path+ relative to +folder+.
     private def relative(path, folder)
       Pathname.new(path).relative_path_from(Pathname.new(folder)).to_s
-    end
-
-    # The groups the app leaves out, asks for, and is limited to, as the
-    # settings of those names in the app's own <tt>.bundle/config</tt>, an empty list too.
-    # Bundler takes a setting from the first level that has it, the
-    # app's file before the person's <tt>~/.bundle/config</tt>, and an
-    # empty string is a value there (Bundler::Settings#[] and #to_array,
-    # at Bundler 4.0.20), so a Ruby the app starts with bundler/setup,
-    # which reads both files, sets up the app's groups whatever the
-    # person's own +without+ or +with+ says.
-    private def group_settings
-      "BUNDLE_WITHOUT: \"#{@without.join(':')}\"\nBUNDLE_WITH: \"#{@with.join(':')}\"\nBUNDLE_ONLY: \"#{@only.join(':')}\"\n"
     end
 
     # The gem named +name+ that the lockfile takes from a folder in the

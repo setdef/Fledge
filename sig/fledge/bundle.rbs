@@ -16,10 +16,7 @@ module Fledge
     @definition: Bundler::Definition
     @checksums: Hash[String, String]
     @build_args: Hash[String, Array[String]]
-    @with: Array[String]
-    @without: Array[String]
-    @only: Array[String]
-    @groups: Array[Symbol]
+    @groups: Groups
     @reached: Array[String]
     @sources: Sources?
     @shipped_lockfile: String?
@@ -31,11 +28,9 @@ module Fledge
 
     def lockfile_name: () -> String
 
-    private def read_groups: (Bundler::Definition definition) -> void
-
     private def build_settings: () -> Hash[String, Array[String]]
 
-    private def definition: (String gemfile) -> Bundler::Definition
+    private def read: (String gemfile) -> [Bundler::Definition, Groups]
 
     private def empty_checksum_advice: (String message) -> String
 
@@ -70,8 +65,6 @@ module Fledge
     private def load_line: (String kind, String path) -> String
 
     private def relative: (String path, String folder) -> String
-
-    private def group_settings: () -> String
 
     def project_gem: (String name) -> PathGem?
 

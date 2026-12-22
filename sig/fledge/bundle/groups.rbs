@@ -1,0 +1,16 @@
+module Fledge
+  class Bundle
+    class Groups
+      attr_reader shipped: Array[Symbol]
+      attr_reader with: Array[Symbol]
+      attr_reader without: Array[Symbol]
+      attr_reader only: Array[Symbol]
+
+      def self.new: (shipped: Array[Symbol], with: Array[Symbol], without: Array[Symbol], only: Array[Symbol]) -> instance
+
+      def self.read: (Bundler::Definition definition) -> Groups
+
+      def settings: () -> String
+    end
+  end
+end

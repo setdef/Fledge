@@ -125,6 +125,57 @@ class FledgeAppBuildTest < Minitest::Test
     end
   end
 
+  # A Mac bundle's signature seals what is in it, Fledge in its tools
+  # folder too: macOS holds it, whether the build signs ad hoc on its own
+  # or with --sign, whose hardened runtime the tool's launcher, and the
+  # compiled files of Fledge's gems, must load under. A person may rename
+  # the .app, and Fledge in it still builds from it.
+  def test_a_windowed_mac_app_with_build_tools_is_sealed_with_fledge_in_it
+    skip "codesign is macOS's" unless @platform.os == "darwin"
+
+    Dir.mktmpdir do |dir|
+      engine = File.join(dir, "engine")
+      game = File.join(dir, "game")
+      FileUtils.mkdir_p([engine, game])
+      File.write(File.join(engine, "main.rb"), "puts 'engine'\n")
+      File.write(File.join(engine, "fledge.kdl"), "name Engine\nkind windowed\nidentifier \"com.example.Engine\"\ninstallers\nbuild-tools #true\n")
+      File.write(File.join(game, "main.rb"), "puts 'game'\n")
+      File.write(File.join(game, "fledge.kdl"), "name Game\n")
+      env = bare.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "XDG_CACHE_HOME" => File.join(dir, "cache"))
+
+      { "unsigned" => [], "signed" => %w[--sign -] }.each do |name, signing|
+        out = File.join(dir, name)
+        _, err, status = Open3.capture3(env, fledge, "build", "--out", out, *signing, engine, unsetenv_others: true)
+        assert_equal 0, status.exitstatus, err
+        bundle = File.join(out, "Engine-#{@platform}", "Engine.app")
+        assert_sealed(bundle)
+
+        contents = File.join(bundle, "Contents", "Resources")
+        tool = File.join(contents, "tools", "fledge", "fledge")
+        _, err, status = Open3.capture3(bare, tool, "build", "--from", contents, "--out", File.join(out, "games"), game, unsetenv_others: true)
+        assert_equal 0, status.exitstatus, "#{name}: #{err}"
+        said, status = Open3.capture2e(bare, File.join(out, "games", "Game-#{@platform}", "Game"), unsetenv_others: true)
+        assert_equal [0, "game\n"], [status.exitstatus, said], name
+        assert_sealed(bundle)
+
+        renamed = File.join(out, "Other Name.app")
+        File.rename(bundle, renamed)
+        contents = File.join(renamed, "Contents", "Resources")
+        _, err, status = Open3.capture3(bare, File.join(contents, "tools", "fledge", "fledge"), "build", "--from", contents, "--out", File.join(out, "renamed"), game,
+          unsetenv_others: true)
+        assert_equal 0, status.exitstatus, "#{name}, renamed: #{err}"
+        said, status = Open3.capture2e(bare, File.join(out, "renamed", "Game-#{@platform}", "Game"), unsetenv_others: true)
+        assert_equal [0, "game\n"], [status.exitstatus, said], "#{name}, renamed"
+        assert_sealed(renamed)
+      end
+    end
+  end
+
+  private def assert_sealed(bundle)
+    out, status = Open3.capture2e("codesign", "--verify", "--strict", "--deep", "--verbose=2", bundle)
+    assert_predicate status, :success?, out
+  end
+
   # The engine's script that the how-to guide gives.
   private def documented_engine
     File.read(File.join(ROOT, "docs", "how-to", "build-from-an-app.md"))[/^```ruby\n(.*?)^```$/m, 1]

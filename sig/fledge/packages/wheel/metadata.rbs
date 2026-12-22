@@ -1,0 +1,22 @@
+module Fledge
+  class Packages
+    class Wheel < Package
+      class Metadata
+        @name: String
+        @version: String
+        @identity: Identity
+        @readme: String?
+
+        def initialize: (name: String, version: String, identity: Identity, readme: String?) -> void
+
+        def to_s: () -> String
+
+        private def fields: () -> Array[[String, String?]]
+
+        private def urls: () -> Array[[String, String]]
+
+        private def one_line: (String value) -> String
+      end
+    end
+  end
+end

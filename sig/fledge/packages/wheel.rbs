@@ -1,0 +1,29 @@
+module Fledge
+  class Packages
+    class Wheel < Package
+      README: String
+
+      def check: () -> void
+
+      def file_patterns: () -> Array[String]
+
+      def write: (String folder, work: String, ?glibc: String?) -> Array[String]
+
+      private def files: (String folder, String glibc) -> Array[PackedFile]
+
+      private def info: (String glibc) -> Array[PackedFile]
+
+      private def version: () -> String?
+
+      private def distribution: () -> String
+
+      private def root: () -> String
+
+      private def file_name: (String glibc) -> String
+
+      private def tag: (String glibc) -> String
+
+      private def readme: () -> String?
+    end
+  end
+end

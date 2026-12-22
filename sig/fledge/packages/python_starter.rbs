@@ -1,0 +1,15 @@
+module Fledge
+  class Packages
+    class PythonStarter
+      FUNCTIONS: String
+
+      @programs: Array[String]
+
+      def initialize: (Array[String] programs) -> void
+
+      def function: (Integer index) -> String
+
+      def source: () -> String
+    end
+  end
+end

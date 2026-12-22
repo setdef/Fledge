@@ -20,7 +20,7 @@ Each guide gets one task done. They assume you have built an app once, as [the t
 
 ## Ship
 
-- [Publish your app to package registries](packages.md): write your app as a gem, try it, and push it to RubyGems.org.
+- [Publish your app to package registries](packages.md): write your app as a gem or a wheel, try it, and publish it to RubyGems.org or PyPI.
 - [Sign and notarize an app](signing.md): sign with a Developer ID or a Windows certificate, have Apple notarize, or sign with your own command.
 - [Build for iPhone and Android](phones.md): write an Xcode or Gradle project, run a program on the Simulator or an emulator, and change the native host.
 - [Install a console app by hand](install-a-console-app.md): unpack an app's archive and put its program on `PATH`, on macOS, Linux, and Windows.

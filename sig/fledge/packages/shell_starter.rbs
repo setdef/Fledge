@@ -1,0 +1,14 @@
+module Fledge
+  class Packages
+    class ShellStarter
+      @app: String
+      @name: String
+
+      def initialize: (String app, String name) -> void
+
+      def source: () -> String
+
+      private def quoted: () -> String
+    end
+  end
+end

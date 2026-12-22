@@ -153,6 +153,7 @@ The package managers fledge writes a package for, beside the archive, each by th
 ```kdl
 packages {
     rubygems "cool-app"
+    pypi "cool-app"
 }
 ```
 <!-- SPDX-SnippetEnd -->
@@ -160,6 +161,7 @@ packages {
 | Node | Value | File a build writes | Publish with |
 | - | - | - | - |
 | `rubygems` | the gem's name: letters, digits, periods, hyphens, and underscores, with at least one letter and no punctuation first | `NAME-VERSION-PLATFORM.gem` | `gem push` |
+| `pypi` | the name on PyPI: letters, digits, periods, hyphens, and underscores, with a letter or digit first and last | `NAME-VERSION-py3-none-PLATFORM.whl` | `uv publish` |
 
 Each package has a `.sha256` beside it, as the archive has.
 
@@ -178,6 +180,35 @@ fledge refuses, before it compiles anything, what RubyGems can't take, and says 
 - a project with no description, or no publisher (the gem's author)
 - a command that isn't one word on every system, such as `Kitchen Timer`: letters, digits, `.`, `_`, `-`, and `+`, with no punctuation first
 - what RubyGems' own checks refuse, such as a link whose host has no period
+
+### The wheel
+
+`pip install`, `pipx install`, and `uv tool install` put the app folder in the environment they install into, with a command for each program. A person needs no Ruby, only the Python the installer runs on.
+
+- **One wheel for each platform.** A build writes its own platform's wheel, so build on each platform you publish for. The platform tag in the file's name is:
+
+  | Built on | Platform tag |
+  | - | - |
+  | Linux with glibc, x86-64 | `manylinux_2_28_x86_64`, with a newer glibc when a compiled file of the app's needs one |
+  | Linux with glibc, ARM64 | `manylinux_2_39_aarch64`, or `manylinux_2_28_aarch64` in a project that [opts in](#opt-in-components), with a newer glibc when a compiled file of the app's needs one |
+  | Linux with musl | `musllinux_1_2_x86_64` or `musllinux_1_2_aarch64` |
+  | macOS | `macosx_26_0_arm64` |
+  | Windows | `win_amd64` or `win_arm64` |
+
+- **The name** in the file's name is the name on PyPI in lower case, with `_` for each run of periods, hyphens, and underscores: `Cool.App` is `cool_app`.
+- **The version** is `version` as PyPI writes it: `2.0.0-beta.1` is `2.0.0b1`, which `pip install` takes only with `--pre`. PyPI's prereleases are `a`, `b`, `rc`, and `dev`, so `alpha` becomes `a`, `beta` becomes `b`, and `pre` and `preview` become `rc`. A version with another word, such as `1.0.0-nightly`, or with build metadata after `+`, has no form there.
+- **The command** is chosen as [the gem's](#the-gem) is, with the name on PyPI in place of the gem's.
+- **The page on PyPI** is the project's `README.md`, with `description`, `publisher` (the author), `license`, `homepage`, and `links`. PyPI refuses a license that isn't on SPDX's list.
+- **On macOS and Linux** the command is a shell script that becomes the app. **On Windows** it is a program pip writes, and Python waits for the app and returns its status.
+- **Symbolic links.** A wheel can't hold one, so a link in the project or in a gem becomes a copy of the file or folder it leads to, and each of Ruby's shared libraries is there under one name (see [Symbolic links in a wheel](differences.md#symbolic-links-in-a-wheel)). The build refuses a link that leads out of the app, to a folder it is in, or to nothing, and names it.
+- **Empty folders** of the app folder are not in a wheel.
+
+fledge refuses, before it compiles anything, what PyPI can't take, and says what to write:
+
+- an app with a windowed program, which [`installers`](#installers) are for
+- a version with no form on PyPI
+- a command that isn't one word on every system
+- a `README.md` that isn't UTF-8
 
 ## installers
 

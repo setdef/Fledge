@@ -217,6 +217,17 @@ document {
                     pattern #"^[A-Za-z0-9][A-Za-z0-9._-]*$"# #"[A-Za-z]"#
                 }
             }
+            node pypi description="The package's name on PyPI" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$"#
+                }
+            }
         }
     }
     node license-file description="A UTF-8 file in the project that holds the app's license" {

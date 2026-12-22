@@ -15,7 +15,9 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `DesktopEntry`, `SharedMimeInfo` | a windowed Linux app's desktop entry and icons, and the definitions of the file types it defines |
 | `WindowsResources` | a Windows program's version resources and icon, written with rcedit |
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |
-| `Packages`, `Packages::RubyGem`, `Packages::Command`, `Packages::RubyStarter` | which packages the project asks for, one package manager's package each, the commands it installs, and the script a gem runs a command with |
+| `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
+| `Packages::RubyStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
+| `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Deb`, `Msix` | one installer each, written with that system's tool |
 | `Archive` | packs a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives, with the system's `tar` |
 | `Checksum` | writes the `.sha256` beside each file |
@@ -76,6 +78,11 @@ Options that lost:
 A package is the signed app folder inside a package manager's format, with a starter for each command, so that what a person installs is what they would have unpacked. Packages are written where installers are, and `Packages.check` asks every package whether its registry can take it before the build compiles anything.
 
 The gem is written by RubyGems' `Gem::Package`, from a copy of the folder in the build's work folder, and checked by RubyGems' `Gem::SpecificationPolicy`, so that a refusal is RubyGems' and not a copy of its rules. `Gem::Package` reads each file relative to the current folder, so the build changes folder while it writes one, which only a process that builds one app at a time can do. The options that lost: `gem build` in a subprocess, which would need a gemspec written to a file and a Ruby found to run it, and writing the gem's tar files directly, which would make the format Fledge's to carry.
+
+The wheel is written by rubyzip, since Ruby's standard library writes no ZIP, with no data descriptor, which PyPI refuses. Two choices shape it, one for each system the command runs on:
+
+- **On macOS and Linux, the app is in the wheel's data, which pip puts in the environment's `lib` folder, and each command is a shell script in its scripts.** The script becomes the app with `exec`, and follows the links that pipx and uv make to it, with no tool but `readlink`. An entry point, a command pip makes from a Python function, lost: it starts Python first, which sets `LC_CTYPE` in a C locale (PEP 538) and ignores `SIGPIPE`, and the app would get both. The app outside `site-packages` also keeps pip from compiling a project's `.py` files.
+- **On Windows, the app is in a Python package, and each command is an entry point,** since pip writes the `.exe` a person runs for an entry point alone, and the package's folder is the one place its function can find from any install.
 
 ## Building from a built app
 

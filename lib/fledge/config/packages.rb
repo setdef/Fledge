@@ -20,18 +20,27 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    class Packages < Data.define(:rubygems)
+    class Packages < Data.define(:rubygems, :pypi)
       ##
       # :attr_reader: rubygems
       # The name of the gem to write, or +nil+ for no gem.
 
+      ##
+      # :attr_reader: pypi
+      # The name on PyPI of the wheel to write, or +nil+ for no wheel.
+
       # The nodes the braces of +packages+ take.
-      NODES = %w[rubygems].freeze
+      NODES = %w[rubygems pypi].freeze
 
       # RubyGems' rule for a name (Gem::SpecificationPolicy): letters,
       # digits, ".", "-", and "_", at least one letter, and no punctuation
       # first.
       GEM_NAME = /\A(?=.*[A-Za-z])[A-Za-z0-9][A-Za-z0-9._-]*\z/
+
+      # PyPI's rule for a name (the Python Packaging User Guide, "Names
+      # and normalization"): letters, digits, ".", "-", and "_", with a
+      # letter or digit first and last.
+      PYPI_NAME = /\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\z/
 
       # What to write, in a message about the node.
       EXAMPLE = 'packages { rubygems "alibi" }'
@@ -41,7 +50,7 @@ module Fledge
         return nil if node.nil?
 
         nodes = node.only(children: NODES).block(EXAMPLE)
-        new(rubygems: gem_name(nodes.one("rubygems")))
+        new(rubygems: gem_name(nodes.one("rubygems")), pypi: pypi_name(nodes.one("pypi")))
       end
 
       private_class_method def self.gem_name(node) # :nodoc:
@@ -52,6 +61,16 @@ module Fledge
 
         node.refuse("is a gem's name, such as rubygems \"alibi\": letters, digits, periods, hyphens, and underscores, " \
           "with at least one letter and no punctuation first, not #{name.inspect}")
+      end
+
+      private_class_method def self.pypi_name(node) # :nodoc:
+        return nil if node.nil?
+
+        name = node.text('pypi "alibi"')
+        return name if name.match?(PYPI_NAME)
+
+        node.refuse("is a name on PyPI, such as pypi \"alibi\": letters, digits, periods, hyphens, and underscores, " \
+          "with a letter or digit first and last, not #{name.inspect}")
       end
     end
   end

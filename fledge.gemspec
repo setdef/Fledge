@@ -52,6 +52,10 @@ Gem::Specification.new do |spec|
   # (Fledge::NativeBuild::RunPaths).
   spec.add_dependency "patchelf", "~> 1.7"
 
+  # Writes the ZIP file a wheel for PyPI is (Fledge::Packages::Wheel::Archive),
+  # which Ruby's standard library can't.
+  spec.add_dependency "rubyzip", "~> 3.7"
+
   spec.bindir = "exe"
   spec.executables = ["fledge"]
   spec.require_paths = ["lib"]

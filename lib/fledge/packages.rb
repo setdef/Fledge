@@ -4,6 +4,7 @@ require_relative "config"
 require_relative "error"
 require_relative "packages/command"
 require_relative "packages/ruby_gem"
+require_relative "packages/wheel"
 
 module Fledge
   # The packages <tt>fledge.kdl</tt>'s +packages+ node asks a build for,
@@ -33,8 +34,10 @@ module Fledge
   class Packages
     # The packages +app+'s build for +platform+ writes.
     def self.for(app, platform)
-      name = app.config.packages&.rubygems
-      new(app, name ? [RubyGem.new(app, platform, name)] : [])
+      asked = app.config.packages
+      rubygems = asked&.rubygems
+      pypi = asked&.pypi
+      new(app, [rubygems && RubyGem.new(app, platform, rubygems), pypi && Wheel.new(app, platform, pypi)].compact)
     end
 
     # The +packages+ of +app+'s build.
@@ -59,9 +62,10 @@ module Fledge
     end
 
     # Writes every package beside the built app's +folder+, working in the
-    # folder +work+, and returns their paths.
-    def write(folder, work:)
-      @packages.flat_map { |package| package.write(folder, work:) }
+    # folder +work+, and returns their paths. +glibc+ is the oldest glibc
+    # the app runs on, on Linux with glibc.
+    def write(folder, work:, glibc: nil)
+      @packages.flat_map { |package| package.write(folder, work:, glibc:) }
     end
 
     private def refuse_windowed

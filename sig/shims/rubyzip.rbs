@@ -1,0 +1,24 @@
+# The part of the rubyzip gem (https://github.com/rubyzip/rubyzip) that
+# Fledge uses.
+module Zip
+  class DOSTime < Time
+    def self.from_time: (Time time) -> DOSTime
+  end
+
+  class Entry
+    EFS: Integer
+
+    attr_accessor gp_flags: Integer
+    attr_accessor unix_perms: Integer?
+
+    def initialize: (String zipfile, String name, ?size: Integer?, ?time: DOSTime) -> void
+  end
+
+  class OutputStream
+    def self.open: (String file_name) { (OutputStream zip) -> void } -> void
+
+    def put_next_entry: (Entry entry) -> void
+
+    def <<: (String data) -> OutputStream
+  end
+end

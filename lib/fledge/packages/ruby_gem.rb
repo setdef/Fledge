@@ -42,7 +42,7 @@ module Fledge
 
       # Writes the gem of the built app's +folder+ beside it, working in
       # the folder +work+, and returns its path in an Array.
-      def write(folder, work:)
+      def write(folder, work:, glibc: nil)
         staging = File.join(work, "rubygem-#{@name}")
         FileUtils.mkdir_p(staging)
         FileUtils.cp_r(folder, File.join(staging, APP), preserve: true)

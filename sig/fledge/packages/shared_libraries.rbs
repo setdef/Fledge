@@ -1,0 +1,19 @@
+module Fledge
+  class Packages
+    class SharedLibraries
+      FOR_LINKERS: Regexp
+
+      @lib: String
+
+      def initialize: (String folder) -> void
+
+      def files: () -> Hash[String, PackedFile?]
+
+      private def links: () -> Array[String]
+
+      private def one_name: (String target, Array[String] names) -> Hash[String, PackedFile?]
+
+      private def path: (String name) -> String
+    end
+  end
+end

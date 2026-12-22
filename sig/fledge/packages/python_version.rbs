@@ -1,0 +1,10 @@
+module Fledge
+  class Packages
+    module PythonVersion
+      FORM: Regexp
+      PRERELEASES: Hash[String, String]
+
+      def self.of: (String version) -> String?
+    end
+  end
+end

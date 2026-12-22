@@ -265,6 +265,9 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the patchelf gem when a build first rewrites a file, and
   # sig/shims/patchelf.rbs declares it, so it loads here too.
   require "patchelf"
+  # Fledge loads the rubyzip gem with the first wheel a build writes, and
+  # sig/shims/rubyzip.rbs declares it, so it loads here too.
+  require "zip"
   options[:lib].each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) }
   options[:lib].each do |dir|
     Dir.glob("**/*.rb", base: dir).sort.each { |file| require File.expand_path(file, dir) }

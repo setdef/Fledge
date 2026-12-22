@@ -1,0 +1,33 @@
+module Fledge
+  class Packages
+    class Wheel < Package
+      interface _Layout
+        def app_folder: () -> String
+
+        def commands: (Array[Command] commands, Platform platform) -> Array[PackedFile]
+      end
+
+      class UnixLayout
+        @root: String
+        @name: String
+
+        def initialize: (String root, String name) -> void
+
+        def app_folder: () -> String
+
+        def commands: (Array[Command] commands, Platform platform) -> Array[PackedFile]
+      end
+
+      class WindowsLayout
+        @root: String
+        @name: String
+
+        def initialize: (String root, String name) -> void
+
+        def app_folder: () -> String
+
+        def commands: (Array[Command] commands, Platform platform) -> Array[PackedFile]
+      end
+    end
+  end
+end

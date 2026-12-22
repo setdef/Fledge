@@ -8,7 +8,7 @@ module Fledge
 
       def file_patterns: () -> Array[String]
 
-      def write: (String folder, work: String) -> Array[String]
+      def write: (String folder, work: String, ?glibc: String?) -> Array[String]
 
       private def check_with_rubygems: () -> void
 

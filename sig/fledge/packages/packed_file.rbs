@@ -1,0 +1,16 @@
+module Fledge
+  class Packages
+    class PackedFile < Data
+      attr_reader path: String
+      attr_reader mode: Integer
+      attr_reader source: String?
+      attr_reader content: String?
+
+      def self.new: (path: String, mode: Integer, source: String?, content: String?) -> instance
+
+      def self.of: (String path, String content, ?executable: bool) -> PackedFile
+
+      def read: () -> String
+    end
+  end
+end

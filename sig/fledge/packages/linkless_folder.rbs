@@ -1,0 +1,17 @@
+module Fledge
+  class Packages
+    class LinklessFolder
+      @folder: String
+
+      def initialize: (String folder) -> void
+
+      def files: () -> Array[PackedFile]
+
+      private def walk: (String relative, Array[String] within) -> Array[PackedFile]
+
+      private def follow: (String path, Array[String] within) -> String
+
+      private def refuse: (String path, String where) -> bot
+    end
+  end
+end

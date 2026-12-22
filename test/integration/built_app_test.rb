@@ -199,6 +199,37 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # pip and uv install a Fledge app's wheel from its file, and the command
+  # each installs runs the app with the words it was given, and exits with
+  # its status. The words are ones a shell or a program that joins
+  # arguments into one line could change.
+  def test_the_wheel_of_an_app_installs_with_pip_and_uv_and_runs_the_app
+    words = ["it's", "a b", "say \"hi\"", "*", "g*", "?.rb", "[a]", "it's *", "'*'", "x*\\", "\\'*", "%PATH%", "%g*%", "a&b|c<d>e", "^", "back\\", "ünï 日本", ""]
+    wheel = shared_build("a wheel of the app") { |work| packaged_app(File.join(work, "alibi"), 'pypi "alibi"') }.grep(/\.whl\z/).first
+    Dir.mktmpdir do |dir|
+      folder = @platform.windows? ? "Scripts" : "bin"
+      command = @platform.windows? ? "alibi.exe" : "alibi"
+      environment = { "PIP_CONFIG_FILE" => File::NULL, "UV_NO_CONFIG" => "1", "UV_CACHE_DIR" => File.join(dir, "cache"), **OFFLINE }
+
+      pip = File.join(dir, "pip")
+      run!(environment, @platform.windows? ? "python" : "python3", "-m", "venv", pip)
+      run!(environment, File.join(pip, folder, "python"), "-m", "pip", "install", "--no-index", "--disable-pip-version-check", wheel)
+      uv = File.join(dir, "uv")
+      run!(environment, "uv", "venv", uv)
+      run!(environment.merge("VIRTUAL_ENV" => uv), "uv", "pip", "install", "--offline", "--no-index", wheel)
+
+      [pip, uv].each do |installed|
+        assert_said words, Open3.capture3(environment, File.join(installed, folder, command), *words, chdir: dir)
+      end
+    end
+  end
+
+  # Runs +command+, and fails the test with its output when it fails.
+  def run!(environment, *command)
+    out, status = Open3.capture2e(environment, *command)
+    assert_predicate status, :success?, out
+  end
+
   # Runs +command+, which gem installed into +bin+, under bundle exec of a
   # Gemfile that names its gem, locked from the gems installed already.
   # No Bundler setting of the tests reaches it, such as CI's frozen mode

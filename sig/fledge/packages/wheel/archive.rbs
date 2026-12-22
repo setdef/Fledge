@@ -1,0 +1,20 @@
+module Fledge
+  class Packages
+    class Wheel < Package
+      class Archive
+        @path: String
+        @info: String
+
+        def initialize: (String path, info: String) -> void
+
+        def write: (Array[PackedFile] files) -> void
+
+        private def add: (Zip::OutputStream zip, PackedFile file, Zip::DOSTime time) -> String
+
+        private def entry: (PackedFile file, Integer size, Zip::DOSTime time) -> Zip::Entry
+
+        private def quoted: (String path) -> String
+      end
+    end
+  end
+end

@@ -7,6 +7,7 @@ require_relative "command"
 require_relative "config"
 require_relative "entry"
 require_relative "error"
+require_relative "evaluation"
 require_relative "installers"
 require_relative "mac_bundle"
 require_relative "platform"
@@ -484,24 +485,27 @@ module Fledge
       return [] unless gemfile
 
       lockfile = App::LOCKFILES.fetch(gemfile, "#{gemfile}.lock")
-      paths = [gemfile, lockfile, ".bundle", "vendor/cache", *gem_folders(File.join(project, lockfile))]
+      paths = [gemfile, lockfile, ".bundle", "vendor/cache", *gem_folders(File.join(project, gemfile), File.join(project, lockfile))]
       paths.uniq.select { |path| File.exist?(File.join(project, path)) }
     end
 
-    # The folders inside the project that the lockfile at +lockfile+ takes
-    # gems from. Raises Fledge::Error for the project's own folder.
-    private def gem_folders(lockfile)
-      parser = Bundler::LockfileParser.new(File.read(lockfile))
-      parser.sources.filter_map do |source|
-        next if source.is_a?(Bundler::Source::Git) || !source.is_a?(Bundler::Source::Path)
+    # The folders inside the project that the lockfile at +lockfile+, of
+    # the Gemfile at +gemfile+, takes gems from. Raises Fledge::Error for
+    # the project's own folder.
+    private def gem_folders(gemfile, lockfile)
+      Evaluation.at_project(gemfile) do
+        parser = Bundler::LockfileParser.new(File.read(lockfile))
+        parser.sources.filter_map do |source|
+          next if source.is_a?(Bundler::Source::Git) || !source.is_a?(Bundler::Source::Path)
 
-        folder = Pathname.new(source.options["path"].to_s).cleanpath.to_s
-        if folder == "."
-          names = parser.specs.select { |spec| spec.source == source }.map(&:name)
-          raise Error, "#{@given}'s #{File.basename(lockfile)} takes #{names.join(', ')} from its project's own folder, which --from replaces. " \
-            "Build this project with fledge build."
+          folder = Pathname.new(source.options["path"].to_s).cleanpath.to_s
+          if folder == "."
+            names = parser.specs.select { |spec| spec.source == source }.map(&:name)
+            raise Error, "#{@given}'s #{File.basename(lockfile)} takes #{names.join(', ')} from its project's own folder, which --from replaces. " \
+              "Build this project with fledge build."
+          end
+          folder unless folder.start_with?("../", "/") || folder == ".."
         end
-        folder unless folder.start_with?("../", "/") || folder == ".."
       end
     end
 

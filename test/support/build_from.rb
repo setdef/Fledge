@@ -112,13 +112,18 @@ module BuildFromHelpers
   end
 
   # The value of the block, which runs as Fledge does when nothing has
-  # given Bundler a Gemfile: BUNDLE_GEMFILE is unset, and the folder
-  # builds run in is below no Gemfile.
+  # given Bundler a Gemfile: BUNDLE_GEMFILE is unset, and Bundler looks
+  # for one from the top of the disk, since the folder the tests' own
+  # folders are made in may be below a project.
   def without_a_gemfile
     saved = ENV.delete("BUNDLE_GEMFILE")
+    pwd = Bundler::SharedHelpers.method(:pwd)
+    Bundler::SharedHelpers.define_singleton_method(:pwd) { File.expand_path("/") }
     Bundler.reset_settings_and_root!
+    assert_raises(Bundler::GemfileNotFound) { Bundler.root }
     yield
   ensure
+    Bundler::SharedHelpers.define_singleton_method(:pwd, pwd)
     ENV["BUNDLE_GEMFILE"] = saved
     Bundler.reset_settings_and_root!
   end

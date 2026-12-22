@@ -65,7 +65,7 @@ module Fledge
 
     private def kept: () -> Array[String]
 
-    private def gem_folders: (String lockfile) -> Array[String]
+    private def gem_folders: (String gemfile, String lockfile) -> Array[String]
 
     private def check: (String? version, String? platform) -> void
 

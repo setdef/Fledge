@@ -88,6 +88,57 @@ class NativeBuildTest < Minitest::Test
     File.write("Makefile", "all:\\nclean:\\ninstall:\\n")
   RUBY
 
+  # greeter in Rust, whose Makefile runs cargo with none of what rb_sys or
+  # RubyGems' own cargo builder adds to a link, such as the folder of
+  # Ruby's library. Its greeting is what its panic leaves once caught, so
+  # it needs an unwinder. It has no dependencies, so cargo fetches nothing.
+  # A preview of Ruby loads no extension without a ruby_abi_version equal
+  # to the RUBY_ABI_VERSION of its headers, and a release, whose headers
+  # have none, asks for no such function.
+  RUST = {
+    "ext/greeter/extconf.rb" => <<~RUBY,
+      header = File.join(RbConfig::CONFIG.fetch("rubyhdrdir"), "ruby/internal/abi.h")
+      File.write("abi_version", File.read(header)[/^#define RUBY_ABI_VERSION (\\d+)/, 1] || "0")
+      File.write("Makefile", <<~MAKE)
+        all:
+        \tcargo build --release
+        clean:
+        \tcargo clean
+        install:
+        \tmkdir -p $(DESTDIR)$(sitearchdir)/greeter
+        \tcp target/release/libgreeter.so $(DESTDIR)$(sitearchdir)/greeter/greeter.so
+      MAKE
+    RUBY
+    "ext/greeter/Cargo.toml" => "[package]\nname = \"greeter\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n[lib]\ncrate-type = [\"cdylib\"]\n",
+    "ext/greeter/src/lib.rs" => <<~RUST,
+      use std::ffi::{c_char, c_int, c_ulong};
+
+      extern "C" {
+          fn rb_define_module(name: *const c_char) -> c_ulong;
+          fn rb_define_singleton_method(on: c_ulong, name: *const c_char, body: extern "C" fn(c_ulong) -> c_ulong, arity: c_int);
+          fn rb_str_new_cstr(text: *const c_char) -> c_ulong;
+      }
+
+      extern "C" fn greet(_: c_ulong) -> c_ulong {
+          let caught = std::panic::catch_unwind(|| std::panic::resume_unwind(Box::new(())));
+          let greeting = if caught.is_err() { c"hello after a panic" } else { c"no panic" };
+          unsafe { rb_str_new_cstr(greeting.as_ptr()) }
+      }
+
+      #[no_mangle]
+      pub extern "C" fn ruby_abi_version() -> u64 {
+          include_str!("../abi_version").parse().unwrap()
+      }
+
+      #[no_mangle]
+      pub extern "C" fn Init_greeter() {
+          unsafe { rb_define_singleton_method(rb_define_module(c"Greeter".as_ptr()), c"greet".as_ptr(), greet, 0) }
+      }
+    RUST
+    "lib/greeter.rb" => "require \"greeter/greeter\"\n",
+    "LICENSE" => "greeter is MIT\n",
+  }.freeze
+
   # greeter with an extconf.rb that also writes data beside the gem's
   # root, outside its require paths, which the gem's Ruby reads by its
   # path: RubyGems leaves it there, so bundle exec reads it.
@@ -295,6 +346,22 @@ class NativeBuildTest < Minitest::Test
     assert_includes err, "fledge build: warning: shorty 1.0.0's lib/shorty/shorty.so needs GLIBCXX_#{versions.fetch('GLIBCXX')} of libstdc++, so the app " \
       "for #{@platform} may not start on a Linux with glibc #{floor.glibc}"
     refute_includes err, "needs glibc"
+  end
+
+  # rustc links a shared library against GCC's libgcc_s.so.1, which a musl
+  # Linux need not have, so Linkage refuses a file that needs it.
+  def test_a_rust_gem_that_calls_cargo_itself_ships_with_gccs_unwinder_linked_in_on_musl
+    skip "a Linux with glibc has libgcc_s.so.1, and macOS and Windows have no such library" unless @platform.libraries == "linux-musl"
+    greeter = FakeGem.build(@dir, "greeter", "1.0.0", files: RUST, extensions: ["ext/greeter/extconf.rb"])
+    @routes["/gems/#{greeter.file_name}"] = [200, {}, File.binread(greeter.path)]
+    root = FakeProject.write(@dir, bundled_with: FakeProject.runtime_bundler, dependencies: { "greeter" => ">= 0" }, locked: [greeter], remote: @server.url("/"))
+    program(root)
+
+    status, err = build(root)
+
+    assert_equal 0, status, err
+    out, ran, = run_app
+    assert_equal ["hello after a panic\n", true], [out, ran.success?]
   end
 
   # A gem whose extconf.rb fails, as rugged's does without CMake, shows

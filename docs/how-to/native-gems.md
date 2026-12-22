@@ -140,6 +140,8 @@ A gem published compiled for `x86_64-linux` or `aarch64-linux` was built for gli
 
 A C++ extension that fledge compiles on musl runs on a Linux with musl that lacks GCC's `libstdc++.so.6`, which Alpine installs only with a package of its own: fledge links GCC's static C++ runtime into it, from the `libstdc++.a` of your compiler.
 
+A Rust extension that fledge compiles on musl runs on a Linux with musl that lacks GCC's `libgcc_s.so.1`, which Alpine also installs with a package of its own: fledge links GCC's static unwinder into it, from the `libgcc_eh.a` and `libgcc.a` of your compiler, which Alpine's `gcc` package installs.
+
 ## macOS: the oldest macOS
 
 Fledge's macOS apps run on macOS 26.0 and later. fledge compiles gems with `MACOSX_DEPLOYMENT_TARGET=26.0`, and refuses a compiled file that needs a newer macOS. A gem whose file needs a newer one usually sets a deployment target in its `extconf.rb`; the refusal shows the file, so you can check.

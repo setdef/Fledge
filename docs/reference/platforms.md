@@ -67,7 +67,7 @@ Xcode's command line tools (`xcode-select --install`): `objdump` reads the gems'
 - `dpkg-deb`, from dpkg, for a `.deb`, and `dpkg-shlibdeps`, from dpkg-dev, when `system-libraries` lists libraries the package depends on. An app for Linux with musl gets no `.deb`.
 - On Linux with glibc, the glibc of the runtime you build on, or a newer one, to compile a gem or write its commands, since the runtime's Ruby does both: for the default runtime on ARM64, 2.39, and for every other, 2.28.
 - To build an app that runs on every Linux with glibc its runtime does, a Linux with that same glibc: AlmaLinux 10 for the default runtime on ARM64, and AlmaLinux 8 for every other.
-- For an app for Linux with musl, a Linux with musl on the same processor, such as an Alpine container, and a C++ compiler's static `libstdc++.a`, which Alpine's `g++` package installs, to compile a gem with a C++ extension: see [Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl).
+- For an app for Linux with musl, a Linux with musl on the same processor, such as an Alpine container, and a C++ compiler's static `libstdc++.a`, which Alpine's `g++` package installs, to compile a gem with a C++ extension, or GCC's static `libgcc_eh.a`, which Alpine's `gcc` package installs, to compile one with a Rust extension: see [Ship gems with C extensions](../how-to/native-gems.md#linux-with-musl).
 
 ### Windows
 

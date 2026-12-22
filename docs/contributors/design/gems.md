@@ -55,11 +55,11 @@ On a phone, `AppGems` marks each extension's folder as built, so RubyGems loads 
 
 `NativeBuild` unpacks the runtime into the work folder, writes a plan of jobs as JSON, and runs a script on the runtime's `ruby` that installs each gem with `Gem::Installer`, or builds a git or path gem's extensions with `Gem::Ext::Builder`, and writes back where each landed. The gems compile as `gem install` compiles them, with the runtime's `rbconfig`, headers, and libraries, so their compiled files link what the app has. Dependencies compile first, in order, so an extension that builds against another gem finds it.
 
-The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to the platform's oldest macOS. On Windows, the script puts RubyInstaller's MSYS2 toolchain on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's C++ runtime where a link finds it](#gccs-c-runtime-on-x64-windows-and-musl-linux). A second script writes each gem's executables with RubyGems' wrapper.
+The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to the platform's oldest macOS. On Windows, the script puts RubyInstaller's MSYS2 toolchain on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's runtime where a link finds it](#gccs-runtime-on-x64-windows-and-musl-linux). A second script writes each gem's executables with RubyGems' wrapper.
 
 A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since a build may need files the gemspec doesn't list, such as a submodule's sources. The copy leaves out `.git` and build output: CMake refuses to configure a build tree copied from elsewhere, and `gem install` builds with none there. The copy keeps each file's modification time, so that after the build, `BuiltFiles` tells what the build wrote by size and time, and reads only that; for a server gem it compares bytes, since `Gem::Installer` writes every file it unpacks. `BuiltFiles` keeps what the build left that the package didn't hold, so a gem whose build writes files outside its extension folder ships them where its Ruby looks, but of a build tree the build left, only what Ruby may load. A path gem inside the project keeps all of it, whatever git ignores there.
 
-### GCC's C++ runtime on x64 Windows and musl Linux
+### GCC's runtime on x64 Windows and musl Linux
 
 MSYS2's `g++` links an extension against `libstdc++-6.dll`, which no computer without MSYS2 has and no runtime contains: a DLL shipped on its own isn't covered by the GCC Runtime Library Exception, so it is under the GPL (outfit-rb/build-tools#11). Linked into the extension, the runtime is covered. So before the gems compile, `NativeBuild::GccRuntime` copies `libstdc++.a`, `libwinpthread.a`, and `libpthread.a` from the developer's MSYS2 into the `lib` folder of the build's copy of the runtime. mkmf has the linker search that folder before the compiler's, and the linker takes a static library from the first folder that has the name, so the extension imports only Ruby's DLL and Windows'. Each extension grows by about 2.6 MB (GCC 16.2.0). The libraries come from the developer's MSYS2 because a static libstdc++ has to match the headers the gem compiles with. No app gets them: `Assembly` unpacks the runtime again from its archive.
 
@@ -67,12 +67,22 @@ A build that doesn't search that folder, as one by CMake or cargo may not, still
 
 musl Linux takes the same path for another reason. Alpine installs `libstdc++.so.6` only with a package of its own, so auditwheel's musllinux policy, which `Linkage` follows there, lets no file assume it, and `Linkage` refuses an extension that needs it. On musl, `GccRuntime` copies the `libstdc++.a` that the developer's `g++` names with `-print-file-name` into the same folder; Alpine's `libstdc++-dev`, which `g++` depends on, holds it. A compiler with no static libstdc++ leaves the folder as it was, and the extension, if it needs the shared library, is refused as before.
 
+A Rust extension on musl needs another of GCC's libraries, `libgcc_s.so.1`, which unwinds the stack for a panic and which Alpine also installs with a package of its own. rustc passes `-lgcc_s` whenever it links a shared library, and GCC's `-static-libgcc`, which `RbConfig` has and rb_sys hands on to the link, changes only the libgcc that GCC adds itself. So `GccRuntime` writes a `libgcc_s.a` into the same folder: a linker script that lists the static `libgcc_eh.a` and `libgcc.a`, which the linker then takes from the folder of the compiler that links. ferro-kdl 0.6.0 grows by 206 KB, to 3.7 MB (GCC 15.2.0). rb_sys and RubyGems' cargo builder have the linker search the folder, and a gem that runs cargo itself doesn't, so on musl the build also puts the folder first in `LIBRARY_PATH`. GCC then has every link search it, one by CMake included, so those links take the static libstdc++ too, and the runtime's static OpenSSL and libyaml, whose headers `CPATH` has the compiler read already.
+
 Options that lost:
 
 - **Flags in the gem's build options** (`--with-ldflags=-Wl,-Bstatic -lstdc++ ...`). They take the place of the developer's own, and work only after the extension's objects on the command line: before them, the extension still imported `libstdc++-6.dll`.
 - **`-static-libstdc++` in `RbConfig`.** An `extconf.rb` would see another `RbConfig` than the app's, and the extension still imported `libwinpthread-1.dll`.
-- **`LIBRARY_PATH`.** GCC 16.2.0 searches its own folders first, so the extension still imported both DLLs.
+- **`LIBRARY_PATH`, on Windows.** GCC 16.2.0 searches its own folders first, so the extension still imported both DLLs.
 - **Static libraries in the runtime.** They would be another GCC's than the developer's.
+
+Options that lost for Rust on musl, each tried with Alpine 3.24's Rust 1.96.1 and GCC 15.2.0:
+
+- **`-static-libgcc` in `RUSTFLAGS`.** The extension still needed `libgcc_s.so.1`.
+- **`-C target-feature=+crt-static`.** rustc refuses to build a shared library for the target with it.
+- **`RUSTFLAGS` with `-L` and the folder.** It links the static library, but cargo then ignores the `rustflags` in the gem's `.cargo/config.toml`, so the gem would compile without flags its developer chose.
+- **A linker of Fledge's, which passes `-lgcc_eh` for `-lgcc_s` and starts the compiler.** It links the static library, but it is a program to maintain, and a gem that names its linker, as rb_sys does with `-C linker=gcc`, passes it by unless it also stands in for `gcc` on `PATH`.
+- **A copy of `libgcc_eh.a` named `libgcc_s.a`.** It lacks the functions of `libgcc.a`, so a gem that links C code using one of them, such as `__mulxc3`, would not link.
 
 ## The run paths of compiled files
 

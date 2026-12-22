@@ -2,8 +2,9 @@
 
 require_relative "test_helper"
 
-# Where a gem's build on Windows finds GCC's C++ runtime as static
-# libraries. The MSYS2 is a folder made here, so these run on any computer.
+# Where a gem's build on Windows and musl Linux finds GCC's runtime as
+# static libraries. The MSYS2 is a folder made here, and the compilers are
+# Ruby programs, so these run on any computer.
 class NativeBuildGccRuntimeTest < Minitest::Test
   GCC_RUNTIME = Fledge::NativeBuild::GccRuntime
 
@@ -65,5 +66,42 @@ class NativeBuildGccRuntimeTest < Minitest::Test
       assert_equal({ "libstdc++.a" => "archive" }, Dir.children(lib).to_h { |name| [name, File.read(File.join(lib, name))] })
       assert_equal ["", ""], [out, err], "what the compiler says on its standard error stays out of the build's"
     end
+  end
+
+  # A compiler, as a command, that prints +answer+ when it is asked for
+  # its static libgcc_eh.
+  def compiler_with_unwinder_at(answer)
+    [RbConfig.ruby, "-e", "print #{answer.inspect} if ARGV == ['-print-file-name=libgcc_eh.a']", "--"]
+  end
+
+  # The linker takes libgcc_s.a for the -lgcc_s that rustc passes.
+  def test_musl_linux_gets_a_libgcc_s_that_leads_to_its_compilers_static_libraries
+    Dir.mktmpdir do |dir|
+      static = File.join(dir, "libgcc_eh.a")
+      File.write(static, "archive")
+      lib = File.join(dir, "lib")
+      FileUtils.mkdir_p(lib)
+
+      GCC_RUNTIME.write_unwinder(compiler_with_unwinder_at("#{static}\n"), lib:)
+
+      assert_equal({ "libgcc_s.a" => "GROUP ( -lgcc_eh -lgcc )\n" }, Dir.children(lib).to_h { |name| [name, File.read(File.join(lib, name))] })
+    end
+  end
+
+  # A link that finds a script listing a library the compiler lacks fails,
+  # where a link against the shared library doesn't.
+  def test_a_compiler_with_no_static_unwinder_gets_no_libgcc_s
+    Dir.mktmpdir do |lib|
+      GCC_RUNTIME.write_unwinder(compiler_with_unwinder_at("libgcc_eh.a"), lib:)
+
+      assert_empty Dir.children(lib)
+    end
+  end
+
+  def test_the_library_path_leads_to_the_builds_libraries_and_then_the_developers
+    separator = File::PATH_SEPARATOR
+
+    assert_equal "/ruby/lib", GCC_RUNTIME.library_path("/ruby/lib", nil)
+    assert_equal ["/ruby/lib", "/mine", "/ours"].join(separator), GCC_RUNTIME.library_path("/ruby/lib", ["/mine", "", "/ours", ""].join(separator))
   end
 end

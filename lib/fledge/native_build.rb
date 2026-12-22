@@ -81,7 +81,7 @@ module Fledge
     # raises. On Windows, it first puts MSYS2's tools on PATH as RubyInstaller's own
     # operating_system.rb does before it installs a gem with extensions
     # (NativeBuild::Msys2, which needs no RubyInstaller in the runtime), and
-    # on Windows and musl Linux it puts GCC's static C++ runtime where the
+    # on Windows and musl Linux it puts GCC's static runtime where the
     # gems' links find it (NativeBuild::GccRuntime). It begins with those
     # modules' source, which MSYS2 and GCC_RUNTIME name.
     SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + <<~RUBY
@@ -100,7 +100,10 @@ module Fledge
           exit 1
         end
       elsif RUBY_PLATFORM.end_with?("-linux-musl")
-        Fledge::NativeBuild::GccRuntime.copy_compilers(RbConfig::CONFIG.fetch("CXX", "g++").split, lib: RbConfig::CONFIG.fetch("libdir"))
+        lib = RbConfig::CONFIG.fetch("libdir")
+        Fledge::NativeBuild::GccRuntime.copy_compilers(RbConfig::CONFIG.fetch("CXX", "g++").split, lib:)
+        Fledge::NativeBuild::GccRuntime.write_unwinder(RbConfig::CONFIG.fetch("CC", "gcc").split, lib:)
+        ENV["LIBRARY_PATH"] = Fledge::NativeBuild::GccRuntime.library_path(lib, ENV["LIBRARY_PATH"])
       end
       building = nil
       results = plan.fetch("jobs").map do |job|

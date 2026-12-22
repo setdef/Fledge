@@ -229,7 +229,7 @@ jobs:
             system: Linux
             platform: aarch64-linux
             musl: aarch64-linux-musl
-            mise: ruby usage rust http:cmake http:ccache
+            mise: ruby usage rust http:cmake http:ccache python uv
             minutes: 150
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -240,7 +240,7 @@ jobs:
             os: macos-26
             system: macOS
             platform: arm64-darwin
-            mise: ruby usage rust http:cmake http:ccache
+            mise: ruby usage rust http:cmake http:ccache python uv
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -254,7 +254,7 @@ jobs:
             os: windows-latest
             system: Windows
             platform: x64-mingw-ucrt
-            mise: ruby http:msys2 usage rust http:llvm http:cmake http:ninja http:ccache
+            mise: ruby http:msys2 usage rust http:llvm http:cmake http:ninja http:ccache python uv
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https test/fixtures/my_cool_app
@@ -271,7 +271,7 @@ jobs:
             os: windows-11-arm
             system: Windows
             platform: aarch64-mingw-ucrt
-            mise: ruby http:msys2 usage rust http:cmake http:ninja http:ccache
+            mise: ruby http:msys2 usage rust http:cmake http:ninja http:ccache python uv
             minutes: 240
             apps: >-
               examples/hello test/fixtures/parity test/fixtures/console test/fixtures/https

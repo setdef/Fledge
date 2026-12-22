@@ -3,7 +3,7 @@ module Fledge
     interface _Package
       def check: () -> void
 
-      def file_names: () -> Array[String]
+      def file_patterns: () -> Array[String]
 
       def write: (String folder, work: String) -> Array[String]
     end
@@ -17,7 +17,7 @@ module Fledge
 
     def check: () -> void
 
-    def file_names: () -> Array[String]
+    def file_patterns: () -> Array[String]
 
     def write: (String folder, work: String) -> Array[String]
 

@@ -1,28 +1,16 @@
 module Fledge
   class Packages
-    class RubyGem
+    class RubyGem < Package
       APP: String
       BIN: String
 
-      @app: App
-      @platform: Platform
-      @name: String
-
-      def initialize: (App app, Platform platform, String name) -> void
-
       def check: () -> void
 
-      def file_names: () -> Array[String]
+      def file_patterns: () -> Array[String]
 
       def write: (String folder, work: String) -> Array[String]
 
       private def check_with_rubygems: () -> void
-
-      private def refuse: (String message) -> bot
-
-      private def identity: () -> Identity
-
-      private def commands: () -> Array[Command]
 
       private def specification: () -> Gem::Specification
 

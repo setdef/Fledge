@@ -1,0 +1,19 @@
+module Fledge
+  class Packages
+    class Package
+      @app: App
+      @platform: Platform
+      @name: String
+
+      def initialize: (App app, Platform platform, String name) -> void
+
+      def check: () -> void
+
+      private def refuse: (String message) -> bot
+
+      private def identity: () -> Identity
+
+      private def commands: () -> Array[Command]
+    end
+  end
+end

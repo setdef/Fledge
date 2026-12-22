@@ -25,7 +25,7 @@ module Fledge
   #++
   #   # fledge.kdl: packages { rubygems "alibi" }
   #   app = Fledge::App.at("path/to/project")
-  #   Fledge::Packages.for(app, Fledge::Platform.find("x86_64-linux")).file_names
+  #   Fledge::Packages.for(app, Fledge::Platform.find("x86_64-linux")).file_patterns
   #   # => ["alibi-1.2.3-x86_64-linux-gnu.gem"]
   #--
   # SPDX-SnippetEnd
@@ -52,9 +52,10 @@ module Fledge
       @packages.each(&:check)
     end
 
-    # The names of the files #write writes.
-    def file_names
-      @packages.flat_map(&:file_names)
+    # Globs, relative to the output folder, that match the files of an
+    # earlier build's packages of the same platform and version.
+    def file_patterns
+      @packages.flat_map(&:file_patterns)
     end
 
     # Writes every package beside the built app's +folder+, working in the

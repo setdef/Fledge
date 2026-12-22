@@ -579,7 +579,7 @@ module Fledge
       FileUtils.rm_rf(folder)
       FileUtils.rm_f(archive)
       FileUtils.rm_f(Installers::SUFFIX.keys.map { |format| Installers.file_name(format, folder) })
-      FileUtils.rm_f(packages.file_names.map { |name| File.join(@out, name) })
+      FileUtils.rm_f(packages.file_patterns.flat_map { |pattern| Dir.glob(pattern, base: @out) }.map { |name| File.join(@out, name) })
     end
 
     # The project's entries in +app+ under +contents+ (Assembly.app_entries).

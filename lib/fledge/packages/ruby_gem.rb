@@ -3,9 +3,7 @@
 require "fileutils"
 require "rubygems"
 require "rubygems/package"
-require_relative "../config"
-require_relative "../error"
-require_relative "command"
+require_relative "package"
 require_relative "ruby_starter"
 
 module Fledge
@@ -14,20 +12,13 @@ module Fledge
     # each program. <tt>gem install</tt> and Bundler run each command as
     # Ruby, so it is a Ruby script that starts the program with the words
     # it was given.
-    class RubyGem
+    class RubyGem < Package
       # The folder of the gem that holds the app's folder: neither bin nor
       # lib, which RubyGems reads as a gem's commands and Ruby.
       APP = "libexec"
 
       # The folder of the gem that holds its commands.
       BIN = "exe"
-
-      # The gem named +name+ of +app+, built for +platform+.
-      def initialize(app, platform, name)
-        @app = app
-        @platform = platform
-        @name = name
-      end
 
       # Raises Fledge::Error unless RubyGems can take the gem, saying what to write.
       def check
@@ -39,12 +30,13 @@ module Fledge
           refuse("rubygems needs a publisher, which a gem lists as its author. Write publisher \"Example, Inc.\" in #{Config::FILE}, " \
             "or give the gemspec authors.")
         end
-        commands.each { |command| command.check(@app) }
+        super
         check_with_rubygems
       end
 
-      # The name of the gem's file.
-      def file_names
+      # A glob that matches the gem an earlier build of the same platform
+      # and version wrote.
+      def file_patterns
         [specification.file_name]
       end
 
@@ -64,18 +56,6 @@ module Fledge
         silently { Gem::SpecificationPolicy.new(specification).validate }
       rescue Gem::InvalidSpecificationException => e
         refuse("rubygems: RubyGems can't take this gem: #{e.message}")
-      end
-
-      private def refuse(message)
-        raise Error, "#{File.join(@app.root, Config::FILE)}: packages: #{message}"
-      end
-
-      private def identity
-        @app.identity
-      end
-
-      private def commands
-        Command.all(@app, @name)
       end
 
       private def specification

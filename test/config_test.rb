@@ -68,10 +68,10 @@ class ConfigTest < Minitest::Test
       %(links { home "https://example.com" }\n) => /fledge\.kdl: links: home is not a node links takes/,
       %(links { source "example.com" }\n) => /fledge\.kdl: links: source must be an http or https URL/,
       %(packages { cargo "alibi" }\n) => /fledge\.kdl: packages: cargo is not a node packages takes; it takes rubygems, npm, and pypi/,
-      %(packages { npm "alibi" }\n) => /fledge\.kdl: packages: npm lists no platforms; list every platform you publish/,
+      %(packages { npm "alibi" }\n) => /fledge\.kdl: packages: npm lists no platforms; list every platform you publish, such as npm "alibi" \{\n    platforms arm64-darwin x86_64-linux\n\}/,
       %(packages { npm "Alibi" { platforms x86_64-linux } }\n) => /fledge\.kdl: packages: npm is a package's name on npm/,
       %(packages { npm "node_modules" { platforms x86_64-linux } }\n) => /fledge\.kdl: packages: npm is a package's name on npm/,
-      %(packages { npm "alibi" { platforms linux-x64 } }\n) => /fledge\.kdl: packages: npm: platforms has "linux-x64", which is not a platform: arm64-darwin,/,
+      %(packages { npm "alibi" { platforms linux-x64 } }\n) => /fledge\.kdl: packages: npm: platforms has "linux-x64", which is not a platform: arm64-darwin,.*; write them as platforms arm64-darwin x86_64-linux\z/,
       %(packages { pypi "alibi-" }\n) => /fledge\.kdl: packages: pypi is a name on PyPI/,
       %(packages { pypi "a li" }\n) => /fledge\.kdl: packages: pypi is a name on PyPI/,
       %(packages { rubygems "-alibi" }\n) => /fledge\.kdl: packages: rubygems is a gem's name/,
@@ -97,6 +97,14 @@ class ConfigTest < Minitest::Test
   def test_reads_a_name
     assert_equal "CoolApp", load("name CoolApp\n").name
     assert_equal "Cool App", load(%(name "Cool App"\n)).name
+  end
+
+  # npm keeps these two names for itself, and no name that only starts
+  # with one.
+  def test_reads_a_name_that_starts_as_one_npm_keeps
+    %w[node_modules_of favicon.icons].each do |name|
+      assert_equal name, load("packages { npm \"#{name}\" { platforms x86_64-linux } }\n").packages&.npm&.name
+    end
   end
 
   def test_reads_an_apps_identity

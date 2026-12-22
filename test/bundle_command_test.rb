@@ -69,4 +69,14 @@ class BundleCommandTest < Minitest::Test
 
     assert_equal %w[BUNDLE_GEMFILE BUNDLE_GEMS__EXAMPLE__COM GEM_HOME GEM_PATH PATH], env.keys.sort
   end
+
+  # Only a name's start tells another Ruby's variable, but for GEMRC, which
+  # is the whole name: Bundler's mirror of RubyGems passes.
+  def test_a_variable_that_only_holds_one_of_their_names_is_passed_on
+    kept = %w[BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/ MY_GEM_TOKEN GEMRC_PATH].to_h { |name| [name, "yours"] }
+
+    env, = runs(["lock"], kept)
+
+    assert_equal kept, env.slice(*kept.keys)
+  end
 end

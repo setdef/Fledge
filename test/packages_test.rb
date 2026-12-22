@@ -299,4 +299,12 @@ class PackagesTest < Minitest::Test
 
     assert_equal [["a", 0o644, nil, "x"], ["b", 0o755, nil, "y"]], [plain, runnable].map { |file| [file.path, file.mode, file.source, file.read] }
   end
+
+  def test_an_assembly_has_written_nothing_beside_its_archive_before_it_is_called
+    Dir.mktmpdir do |dir|
+      assembly = Fledge::Assembly.new(app: Fledge::App.at(project(dir, KDL)), platform: LINUX, runtime: "unread", out: dir)
+
+      assert_empty assembly.beside_archive
+    end
+  end
 end

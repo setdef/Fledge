@@ -182,6 +182,8 @@ class CLITest < Minitest::Test
       %w[build -o] => "fledge build: -o needs a DIR",
       %w[build -o -x] => "fledge build: -o needs a DIR, but the next word, '-x', #{dash}",
       %w[build -o --] => "fledge build: -o needs a DIR, but the next word, '--', #{dash}",
+      %w[build --out= -x] => "fledge build: --out needs a DIR",
+      %w[build --out= a b] => "fledge build: --out needs a DIR",
       %w[build -o a-b --nope] => "fledge build: unrecognized option '--nope'",
       %w[build --nope -o -x] => "fledge build: unrecognized option '--nope'",
       %w[build a b -o -x] => "fledge build: takes one PATH, but got 'a' and 'b'",
@@ -232,5 +234,9 @@ class CLITest < Minitest::Test
     error = assert_raises(Fledge::UsageError) { Fledge::CLI::CommandLine.values_of(["build"], ["--help"]) }
 
     assert_equal ["takes no help or version here", "fledge build"], [error.message, error.command]
+  end
+
+  def test_a_usage_error_is_about_the_command_that_ran_unless_one_is_named
+    assert_nil Fledge::UsageError.new("needs a PATH").command
   end
 end

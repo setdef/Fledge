@@ -38,4 +38,12 @@ class NativeBuildToolchainTest < Minitest::Test
     assert_includes advice("x64-mingw-ucrt"), "pacman -S make mingw-w64-ucrt-x86_64-toolchain"
     assert_includes advice("aarch64-mingw-ucrt"), "pacman -S make mingw-w64-clang-aarch64-toolchain"
   end
+
+  # A compiler or make is run for its version, which each answers without
+  # doing anything else.
+  def test_a_program_is_asked_for_its_version
+    asked = "#{RUBY} -e 'exit(ARGV == [\"--version\"])' --"
+
+    assert_empty missing(compiler: asked, make: asked)
+  end
 end

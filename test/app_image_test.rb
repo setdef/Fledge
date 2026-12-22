@@ -27,13 +27,13 @@ class AppImageTest < Minitest::Test
   # Writes the AppImage of a folder with the app's program and desktop
   # entry, with RUNTIME in its runtime's tools folder unless +tools+ says
   # otherwise, and returns its path.
-  def build(dir, identity: self.identity, tools: :runtime, timestamped: false)
+  def build(dir, identity: self.identity, tools: :runtime, **signing)
     folder = File.join(dir, "My App-x86_64-linux")
     Fledge::Entry.file("My App", "#!/bin/sh\n", mode: 0o755).write_into(folder)
     Fledge::Entry.file("com.example.MyApp.desktop", "[Desktop Entry]\n").write_into(folder)
     installer = File.join(dir, "tools")
     RUNTIME.write_into(installer)
-    Fledge::AppImage.write(identity:, folder:, tools: (tools == :runtime) ? installer : tools, to: "#{folder}.AppImage", timestamped:)
+    Fledge::AppImage.write(identity:, folder:, tools: (tools == :runtime) ? installer : tools, to: "#{folder}.AppImage", **signing)
   end
 
   # What unsquashfs lists in the AppImage's file system, after the
@@ -104,6 +104,24 @@ class AppImageTest < Minitest::Test
       listed = with_env("SOURCE_DATE_EPOCH" => "1700000000", "TZ" => "UTC") { listing(build(dir, timestamped: true)) }
 
       assert_match %r{^-rwxr-xr-x root/root .* 2023-11-14 22:13 /My App$}, listed
+    end
+  end
+
+  # The time of the file system, in seconds since 1970.
+  def filesystem_time(path)
+    out, status = Open3.capture2e("unsquashfs", "-fstime", "-o", RUNTIME.content.bytesize.to_s, path)
+    assert_predicate status, :success?, out
+    Integer(out)
+  end
+
+  # So that the same app is the same AppImage, but with a timestamp, which
+  # the file system then records.
+  def test_an_appimage_is_dated_zero_unless_it_is_timestamped
+    Dir.mktmpdir do |dir|
+      with_env("SOURCE_DATE_EPOCH" => nil) do
+        assert_equal 0, filesystem_time(build(dir))
+        assert_operator filesystem_time(build(dir, timestamped: true)), :>, 0
+      end
     end
   end
 

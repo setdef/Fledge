@@ -108,13 +108,13 @@ class AssemblyFledgeToolTest < Minitest::Test
 
   # Fledge from a folder with its notices, depending on the gem +helper+,
   # which has +files+ and +executables+.
-  def fledge_with(files: [], executables: [])
+  def fledge_with(files: [], executables: [], helper_dependencies: {})
     root = File.join(@dir, "source")
     %w[NOTICES.txt exe/fledge lib/fledge.rb docs/reference/fledge.usage.kdl].each do |file|
       FileUtils.mkdir_p(File.dirname(File.join(root, file)))
       File.write(File.join(root, file), "#{file}\n")
     end
-    helper = gem_in("helper", "2.0.1", files:, executables:)
+    helper = gem_in("helper", "2.0.1", files:, executables:, dependencies: helper_dependencies)
     fledge = gem_in("fledge", Fledge::VERSION, dependencies: { "helper" => "~> 2.0" })
     Fledge::Assembly::FledgeTool.new(root, specs: { "fledge" => fledge, "helper" => helper })
   end
@@ -163,5 +163,65 @@ class AssemblyFledgeToolTest < Minitest::Test
     end
 
     specs.each { |spec| assert_equal :both, Fledge::LicensePolicy.ruling(spec.licenses.join(" OR ")), "#{spec.name}: #{spec.licenses}" }
+  end
+
+  # The content of the tool's entry at +path+ under its folder.
+  def entry(tool, path)
+    tool.files.find { |found| found.path == "#{TOOL}/#{path}" }
+  end
+
+  def test_the_copy_of_a_gem_says_what_the_gem_says_and_depends_on_the_copies
+    specification = File.join(@dir, "helper.gemspec")
+    tool = fledge_with(executables: ["help"])
+    File.write(specification, entry(tool, "app/specifications/fledge-#{Fledge::VERSION}.gemspec").content)
+
+    copy = Gem::Specification.load(specification)
+
+    assert_equal ["fledge", Fledge::VERSION, "The fledge gem", ["An Author"], ["MIT"], "2026-01-02"],
+      [copy.name, copy.version.to_s, copy.summary, copy.authors, copy.licenses, copy.date.strftime("%F")]
+    assert_equal ["helper = 2.0.1"], copy.runtime_dependencies.map { |dependency| "#{dependency.name} #{dependency.requirement}" }
+    assert_includes entry(tool, "app/specifications/helper-2.0.1.gemspec").content, %(s.executables = ["help".freeze])
+  end
+
+  def test_a_gem_that_depends_back_on_one_that_depends_on_it_is_copied_once
+    tool = fledge_with(helper_dependencies: { "fledge" => ">= 0" })
+
+    specifications = tool.files.map(&:path).grep(%r{/specifications/})
+
+    assert_equal ["#{TOOL}/app/specifications/fledge-#{Fledge::VERSION}.gemspec", "#{TOOL}/app/specifications/helper-2.0.1.gemspec"], specifications.sort
+  end
+
+  def test_what_an_extensions_build_leaves_beside_it_is_no_part_of_the_copy
+    tool = fledge_with(files: ["lib/helper.bundle.dSYM/Contents/Info.plist", "lib/mkmf.log", "lib/helper/dSYM.rb"])
+
+    assert_equal ["lib/helper", "lib/helper.rb", "lib/helper/dSYM.rb"], helper_paths(tool)
+  end
+
+  def test_only_a_file_a_computer_can_run_can_be_run_in_the_copy
+    skip "Windows tells a program by its name, not its mode" if Gem.win_platform?
+
+    tool = fledge_with(files: ["LICENSE"], executables: ["help"])
+
+    modes = %w[bin/help LICENSE].map { |path| entry(tool, "app/gems/helper-2.0.1/#{path}").mode }
+    assert_equal [0o755, 0o644], modes
+  end
+
+  def test_the_program_the_launcher_starts_activates_this_version_of_fledge
+    program = fledge_with.entries(launcher: __FILE__, program: "fledge").find { |found| found.path == "#{TOOL}/app/main.rb" }
+
+    assert_includes program.content, "gem \"fledge\", \"= #{Fledge::VERSION}\"\nload Gem.loaded_specs.fetch(\"fledge\").bin_file(\"fledge\")\n"
+  end
+
+  def test_the_entries_of_a_fledge_without_its_notices_are_refused
+    tool = Fledge::Assembly::FledgeTool.new(@dir, specs: {})
+
+    assert_match(/has no NOTICES\.txt/, assert_raises(Fledge::Error) { tool.files }.message)
+  end
+
+  # A checkout has no notices, which only the build of Fledge's app writes.
+  def test_the_running_fledge_is_the_one_put_in_an_app_by_default
+    error = assert_raises(Fledge::Error) { Fledge::Assembly::FledgeTool.new.check }
+
+    assert_includes error.message, " #{FledgeFolder::ROOT} has no NOTICES.txt"
   end
 end

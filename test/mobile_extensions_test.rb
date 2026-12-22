@@ -614,4 +614,55 @@ class MobileExtensionsTest < Minitest::Test
     assert_equal "/gems/lib", includes.last
     assert_phone_rbconfig_alone(includes.first, arch_dir)
   end
+
+  # A folder of the SDK's ndk/ is read by the version its name starts with.
+  def test_the_newest_ndk_is_the_one_whose_folders_name_starts_with_the_highest_version
+    sdk = File.join(@dir, "sdk")
+    %w[9.0.1 27.3.13750724 30.0.14904198 side-by-99.0].each do |version|
+      FileUtils.mkdir_p(File.join(sdk, "ndk", version, "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin"))
+    end
+
+    found = Fledge::MobileExtensions::NDK.find(places(sdks: [sdk], home: @dir), host: Fledge::Platform.find("x86_64-linux"))
+
+    assert_equal File.join(sdk, "ndk", "30.0.14904198"), found.root
+  end
+
+  def test_a_missing_ndk_lists_each_sdk_it_looked_in_once
+    host = Fledge::Platform.find("x86_64-linux")
+    defaults = [File.join(@dir, "Library", "Android", "sdk", "ndk"), File.join(@dir, "Android", "Sdk", "ndk")].join(", ")
+    {
+      places(home: @dir) => defaults,
+      places(home: @dir, sdks: ["", "/a", "/a"]) => "/a/ndk, #{defaults}",
+    }.each do |places, looked|
+      error = assert_raises(Fledge::Error) { Fledge::MobileExtensions::NDK.find(places, host:) }
+
+      assert error.message.end_with?("It looked in ANDROID_NDK_ROOT, ANDROID_NDK_HOME and in #{looked}."), error.message
+    end
+  end
+
+  def test_places_name_no_ndk_unless_given_one
+    assert_equal [nil, nil, []], places.to_h.values_at(:folder, :variable, :sdks)
+  end
+
+  def test_a_named_folder_with_no_toolchain_is_refused_by_what_named_it
+    host = Fledge::Platform.find("x86_64-linux")
+    named = places(folder: @dir, variable: "ANDROID_NDK_ROOT")
+
+    error = assert_raises(Fledge::Error) { Fledge::MobileExtensions::NDK.find(named, host:) }
+
+    assert_equal "ANDROID_NDK_ROOT names #{@dir}, which has no NDK toolchain for x86_64-linux: " \
+      "#{File.join(@dir, 'toolchains', 'llvm', 'prebuilt', 'linux-x86_64', 'bin')} is missing.", error.message
+  end
+
+  def test_a_gem_without_extensions_is_compiled_into_nothing
+    gem, package = native_gem(extensions: [], files: { "lib/pure.rb" => "" })
+    top = File.join(@dir, "runtime", "fledge-runtime-arm64-darwin")
+    FileUtils.mkdir_p(top)
+    ios_build(gem, package, Fledge::Platform.find("arm64-darwin"), File.join(@dir, "asked.txt")) do |build, log|
+      built = build.call(ios_tree)
+
+      assert_equal [[], []], built.targets.values.map(&:libraries)
+      assert_empty log.string
+    end
+  end
 end

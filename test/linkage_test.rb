@@ -582,4 +582,22 @@ class LinkageTest < Minitest::Test
   def test_a_file_for_another_systems_loader_is_never_judged
     assert_empty problems("linux", { "vendor/win/ext.dll" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) })
   end
+
+  # fledge android project lists the gems whose files it refuses, and no
+  # others.
+  def test_only_a_gem_whose_file_would_not_load_on_a_phone_is_refused
+    TestReaders.need(self, :elf)
+    Dir.mktmpdir do |root|
+      { "fine" => %w[libc.so], "broken" => %w[libc.so libSDL3.so] }.each do |gem, needed|
+        FileUtils.mkdir_p(File.join(root, "gems", gem))
+        File.binwrite(File.join(root, "gems", gem, "#{gem}.so"), Binaries.elf(needed:))
+      end
+      linkage = Fledge::MobileProject::AndroidLinkage.new(readers: TestReaders.all)
+
+      problems = linkage.zipped(File.join(root, "project"), root, { "gems/fine" => "fine 1.0.0", "gems/broken" => "broken 1.0.0" })
+
+      assert_equal 1, problems.size, problems.join("\n")
+      assert_equal ["broken 1.0.0"], linkage.refused
+    end
+  end
 end

@@ -45,14 +45,21 @@ module Fledge
       end
 
       # Copies the static libstdc++ that +compiler+, a command, links,
-      # into +lib+, when it has one: GCC prints the name alone for a file
-      # it doesn't find.
+      # into +lib+, when it has one.
       def self.copy_compilers(compiler, lib:)
-        path = IO.popen([*compiler, "-print-file-name=libstdc++.a"], err: File::NULL, &:read).to_s.strip
-        FileUtils.cp(path, lib) if File.absolute_path?(path) && File.file?(path)
+        path = static(compiler, "libstdc++.a")
+        FileUtils.cp(path, lib) if path
+      end
+
+      # The path of +compiler+'s static library +name+, or +nil+: GCC
+      # prints the name alone for a file it doesn't find.
+      def self.static(compiler, name)
+        path = IO.popen([*compiler, "-print-file-name=#{name}"], err: File::NULL, &:read).to_s.strip
+        path if File.absolute_path?(path) && File.file?(path)
       rescue SystemCallError
         nil
       end
+      private_class_method :static
     end
   end
 end

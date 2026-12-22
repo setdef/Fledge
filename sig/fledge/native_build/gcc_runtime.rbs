@@ -6,6 +6,8 @@ module Fledge
       def self.copy: (String msys2, platform: String, lib: String) -> void
 
       def self.copy_compilers: (Array[String] compiler, lib: String) -> void
+
+      private def self.static: (Array[String] compiler, String name) -> String?
     end
   end
 end

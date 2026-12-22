@@ -3,6 +3,7 @@
 require "bundler"
 require "fileutils"
 require_relative "app"
+require_relative "app_image"
 require_relative "command"
 require_relative "config"
 require_relative "entry"
@@ -10,6 +11,7 @@ require_relative "error"
 require_relative "evaluation"
 require_relative "installers"
 require_relative "mac_bundle"
+require_relative "msix"
 require_relative "nsis"
 require_relative "platform"
 require_relative "runtimes"
@@ -450,13 +452,15 @@ module Fledge
 
     # The names in the app's folder that a new app keeps: not its tools
     # folder, which the new app holds only if it asks for its own, nor
-    # the uninstaller a setup program wrote into an installed app, which
+    # anything an installer added to the folder it installed or mounts,
+    # which would speak for the old app: a setup program's uninstaller
     # would remove the old app's shortcuts and registry key.
     private def held
       programs = @programs.map { |name| @platform.executable(name) }
-      identity = @identifiers.map { |identifier| "#{identifier}.desktop" }
+      identity = @identifiers.flat_map { |identifier| ["#{identifier}.desktop", "#{identifier}.png"] }
       identity << "#{@main}.icns" if @bundle
-      Dir.children(@contents).sort - ["app", Assembly::CONFIG, Assembly::TOOLS, Nsis::UNINSTALLER] - programs - identity
+      packaged = [Nsis::UNINSTALLER, *AppImage::ADDED, *Msix::ADDED]
+      Dir.children(@contents).sort - ["app", Assembly::CONFIG, Assembly::TOOLS] - packaged - programs - identity
     end
 
     # Removes a Linux app's icons and the definitions of the file types it

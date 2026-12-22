@@ -53,6 +53,12 @@ module Fledge
     # (<tt>linux/appimage/linuxdeploy.rs</tt>, lines 97 to 101).
     ICON_SIZE = 256
 
+    # What .write adds to its copy of the app's folder beside the icon,
+    # which is named for the identifier, so that
+    # <tt>fledge build --from</tt> leaves them out of a new app
+    # (Fledge::BuiltApp).
+    ADDED = %w[AppRun .DirIcon].freeze
+
     # What to do when this computer has no mksquashfs.
     INSTALL = "Install squashfs-tools 4.4 or newer, such as with sudo apt install squashfs-tools or sudo dnf install squashfs-tools."
 

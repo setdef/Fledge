@@ -2,6 +2,7 @@ module Fledge
   module AppImage
     RUNTIME: String
     ICON_SIZE: Integer
+    ADDED: Array[String]
     INSTALL: String
     OPTIONS: Array[String]
 

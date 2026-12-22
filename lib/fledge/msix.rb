@@ -88,6 +88,11 @@ module Fledge
     # The folder in the package that holds the logos.
     ASSETS = "Assets"
 
+    # What a package holds, and Windows installs, beside the app's
+    # folder, so that <tt>fledge build --from</tt> leaves them out of a
+    # new app (Fledge::BuiltApp).
+    ADDED = ["AppxManifest.xml", "AppxBlockMap.xml", "AppxSignature.p7x", "AppxMetadata", "[Content_Types].xml", ASSETS].freeze
+
     # The application's ID in the package, which its AppUserModelID,
     # <tt>PACKAGE_FAMILY_NAME!App</tt>, ends with, as Visual Studio names a
     # package's one application.

@@ -75,15 +75,19 @@ class BuildFromTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist", "Game-x86_64-linux", "Player")
   end
 
-  # A setup program writes its uninstaller into the folder it installs.
-  # In an app built from that one it would remove the old app's shortcuts
-  # and registry key.
-  def test_an_app_built_from_an_installed_one_leaves_its_uninstaller_behind
+  # An installed app, or a mounted AppImage, holds what its installer
+  # added: a setup program's uninstaller, which in an app built from that
+  # one would remove the old app's shortcuts and registry key; an MSIX
+  # package's manifest, block map, signature, and images; and an
+  # AppImage's AppRun and icon.
+  def test_an_app_built_from_an_installed_one_holds_nothing_the_installer_added
     from = File.join(@dir, "installed")
-    FileUtils.mkdir_p([File.join(from, "app"), File.join(from, "ruby")])
-    %w[Player.exe uninstall.exe].each { |name| File.write(File.join(from, name), "MZ") }
+    FileUtils.mkdir_p([File.join(from, "app"), File.join(from, "ruby"), File.join(from, "Assets"), File.join(from, "AppxMetadata")])
+    %w[Player.exe uninstall.exe AppxManifest.xml AppxBlockMap.xml AppxSignature.p7x [Content_Types].xml AppRun .DirIcon com.example.Player.png]
+      .each { |name| File.write(File.join(from, name), "MZ") }
     File.write(File.join(from, "fledge.cfg"),
-      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\nentry = main.rb\n")
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\n" \
+        "entry = main.rb\nidentifier = com.example.Player\n")
     built = Fledge::BuiltApp.at(from, platform: Fledge::Platform.find("x64-mingw-ucrt"), runtimes: Fledge::Runtimes.new)
     into = File.join(@dir, "into")
 

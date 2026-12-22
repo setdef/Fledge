@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "ferro/usage_lib"
 require_relative "../error"
 require_relative "command_line/mistake"
 require_relative "command_line/refusal"
@@ -52,9 +51,14 @@ module Fledge
         raise UsageError.new("takes no help or version here", command: ["fledge", *command].join(" "))
       end
 
-      # The usage spec, read once.
+      # The usage spec, read once. The gem that reads it loads here, not
+      # with fledge, since CI's steps and tasks load fledge on a Ruby
+      # without its bundle, and read no command line.
       def self.spec
-        @spec ||= Ferro::UsageLib::Spec.parse_file(SPEC).freeze
+        @spec ||= begin
+          require "ferro/usage_lib"
+          Ferro::UsageLib::Spec.parse_file(SPEC).freeze
+        end
       end
 
       # Creates a reader of +spec+.

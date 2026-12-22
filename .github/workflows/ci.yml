@@ -1044,7 +1044,9 @@ jobs:
           APPS: ${{ steps.plan.outputs.apps }}
         run: |
           read -r -a apps <<< "$APPS"
-          echo "apps=$(ruby -r./tasks/mobile_parity -e 'puts (MobileParity::APPS.map(&:path) & ARGV).join(",")' "${apps[@]}")" >> "$GITHUB_OUTPUT"
+          # Assigned first: bash -e ignores a failure inside echo's argument.
+          chosen=$(ruby -r./tasks/mobile_parity -e 'puts (MobileParity::APPS.map(&:path) & ARGV).join(",")' "${apps[@]}")
+          echo "apps=$chosen" >> "$GITHUB_OUTPUT"
 
       # The Android projects' Gradle dependencies, fetched once for each
       # input that decides them and kept in the cache, so that no build

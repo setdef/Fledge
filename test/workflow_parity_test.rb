@@ -49,6 +49,31 @@ class WorkflowParityTest < Minitest::Test
     assert_equal "ruby tasks/runtime_comparison.rb tmp/runtime \"$PLATFORM\"", compare_step.fetch("run")
   end
 
+  # The step's script as YAML parsed it, with a ruby that prints an app
+  # whatever it is asked, or fails. A step that can't tell which phone apps
+  # changed must fail, or CI leaves them out and passes.
+  def test_the_step_that_chooses_the_phone_apps_fails_when_it_cannot
+    chosen, out, result = choose_phone_apps(0)
+
+    assert_predicate result, :success?, out
+    assert_equal "apps=test/fixtures/mobile_app\n", chosen
+    assert_equal ["", false], choose_phone_apps(1).then { |written, _, status| [written, status.success?] }
+  end
+
+  private def choose_phone_apps(status)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "ruby"), "#!/bin/sh\n[ #{status} = 0 ] && echo test/fixtures/mobile_app\nexit #{status}\n")
+      File.chmod(0o755, File.join(dir, "ruby"))
+      output = File.join(dir, "output")
+      FileUtils.touch(output)
+      env = { "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "APPS" => "test/fixtures/mobile_app", "GITHUB_OUTPUT" => output }
+      script = steps.find { |step| step["id"] == "phone" }.fetch("run")
+      out, result = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c", script)
+
+      [File.read(output), out, result]
+    end
+  end
+
   def compare_step = steps.find { |step| step["id"] == "compare" }
 
   # A pair of runtimes that differ is checked, never a reason to stop the

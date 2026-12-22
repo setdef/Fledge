@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "open3"
+require "rbconfig"
 require "shellwords"
 require "stringio"
 require "fledge/cli"
@@ -61,6 +63,19 @@ class CommandLineSpecTest < Minitest::Test
       command_line.read(line)
     rescue Fledge::UsageError => e
       refute_empty e.message, line.inspect
+    end
+  end
+
+  # CI runs steps of its own, such as .github/scripts/read-system-opengl.rb,
+  # on a Ruby without Fledge's bundle, so loading fledge needs no gem: only
+  # reading a command line does.
+  def test_fledge_and_cis_tasks_load_on_a_ruby_without_gems
+    # bundle exec's variables would set the bundle up in the child too.
+    unbundled = ENV.keys.grep(/\A(RUBY|BUNDLE|GEM_)/).to_h { |name| [name, nil] }
+    %w[lib/fledge tasks/mobile_parity].each do |feature|
+      out, status = Open3.capture2e(unbundled, RbConfig.ruby, "--disable-gems", "-e", "require ARGV.first", File.expand_path("../#{feature}", __dir__))
+
+      assert_predicate status, :success?, out
     end
   end
 

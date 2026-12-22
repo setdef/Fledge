@@ -1,6 +1,6 @@
 # Sign and notarize an app
 
-macOS and Windows warn before they open an app from the internet that nobody signed, and macOS refuses one Apple has not notarized. `fledge build` signs the app's code, and on macOS has Apple notarize it, when you give it the identity to sign with. A Linux app carries no signature for its system to check, so there is nothing to sign there.
+macOS and Windows warn before they open an app from the internet that nobody signed, and macOS refuses one Apple has not notarized. `fledge build` signs the app's code, and on macOS has Apple notarize it, when you give it the identity to sign with. A Linux app carries no signature for its system to check, so there is nothing to sign there, and fledge refuses `--sign`.
 
 Signing needs a certificate from Apple or a certificate authority, which you get and keep; Fledge never holds your keys.
 
@@ -32,6 +32,10 @@ With no identity, fledge signs a windowed app's bundle ad hoc, which lets it run
    $ fledge build --sign "Developer ID Application: Example, Inc. (ABCDE12345)"
    ```
    <!-- SPDX-SnippetEnd -->
+
+`codesign` also takes a part of the name that only one of your certificates has, such as `"Developer ID Application"`. `--sign -` signs ad hoc, as a build with no `--sign` does for a windowed app.
+
+`--sign` with a Developer ID Application identity is what `--notarize` needs: Apple notarizes no ad hoc signature.
 
 fledge signs every file of code in the app with the hardened runtime, a secure timestamp, and Fledge's entitlements, then the app's bundle, then its disk image. When Apple's timestamp service doesn't answer, fledge asks it again, waiting 5, 10, 20, and 40 seconds, before it fails the build with `codesign`'s words.
 
@@ -65,7 +69,7 @@ Notarizing sends the app to Apple, which checks it and issues a ticket. fledge s
    ```
    <!-- SPDX-SnippetEnd -->
 
-fledge submits the disk image, or the bundle when the app has no disk image, or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
+Notarizing needs the network. fledge submits the disk image, or, in a zip archive, the bundle when the app has no disk image or the folder of a console app, waits for Apple's answer, which takes minutes, and staples the ticket to the disk image and the bundle before it packs the archive. When Apple refuses, fledge prints each issue Apple's log lists, and the command that shows the whole log. Your credentials stay in the keychain: fledge passes only the profile's name to `notarytool`.
 
 To check the result:
 
@@ -121,7 +125,22 @@ For a signing service, a hardware token, or a cloud key that `signtool` alone ca
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge runs the command once for each file, with the file's path, in quotes, in place of `%1`, or after the command when it has no `%1`. A command that holds all three of `'`, `"`, and `` ` `` can't be quoted for the setup program's compiler; put it in a `.cmd` file, as here. To sign every build on a computer without typing it, set `FLEDGE_SIGN_COMMAND` to the command instead.
+fledge runs the command, through `cmd.exe`, once for each file, with the file's path, in quotes, in place of `%1`, or after the command when it has no `%1`. A command that exits with a status other than 0 fails the build, which names the file. A command that holds all three of `'`, `"`, and `` ` `` can't be quoted for the setup program's compiler; put it in a `.cmd` file, as here. To sign every build on a computer without typing it, set `FLEDGE_SIGN_COMMAND` to the command instead.
+
+## Windows: sign with Azure Artifact Signing
+
+With Microsoft's signing service, the command is `signtool` with the service's library and your metadata file. Set `FLEDGE_SIGN_COMMAND` to it in PowerShell, and each build you run in that window signs with it, until you close the window:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```powershell
+$env:FLEDGE_SIGN_COMMAND = 'signtool sign /fd sha256 /tr http://timestamp.acs.microsoft.com /td sha256 /dlib C:\ArtifactSigning\bin\x64\Azure.CodeSigning.Dlib.dll /dmdf C:\ArtifactSigning\metadata.json %1'
+fledge build
+```
+<!-- SPDX-SnippetEnd -->
 
 ## What gets signed, and in what order
 

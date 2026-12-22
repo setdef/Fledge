@@ -203,6 +203,9 @@ installers dmg nsis appimage deb
 
 - **Default:** `dmg nsis`, and `appimage` in a project that chooses [`opt-in-components`](#opt-in-components) in `accept-additional-license-obligations`.
 - **None:** write `installers` with no values.
+- The setup program installs silently with `/S`. With a [`license-file`](#identity), it shows the license first, for the person to accept. Its Start menu shortcut carries the `identifier` as its AppUserModelID, which Windows needs before it shows the app's notifications.
+- `apt install ./FILE` installs a `.deb`, and `apt remove` removes it. The package depends on `libc6` at the newest glibc that a file of the app's needs.
+- An MSIX package holds the app as a full-trust desktop app for Windows 11 and later.
 - Each build makes only the installers for its system, so one `installers` line serves every platform.
 - A console app gets no installers; fledge refuses `installers` with values for one.
 - A Linux build refuses `appimage` in a project that hasn't opted in, before it builds anything, and says which line to write. The AppImage runtime links libfuse, under the LGPL-2.1, which only the opt-in runtime contains. A Mac or Windows build ignores `appimage`.
@@ -211,6 +214,8 @@ installers dmg nsis appimage deb
 ### AppImage and FUSE
 
 An AppImage is the AppImage runtime (AppImage's `type2-runtime`, at the version Fledge pins) followed by the app's folder as a SquashFS image. Each time a person starts the AppImage, that runtime mounts the image with FUSE, through FUSE 3's setuid `fusermount3`, which it runs from `/usr/bin`, or else finds on `PATH`, and runs the program from the mount. The AppImage includes libfuse, so the computer needs FUSE and `fusermount3`, and no libfuse package. FUSE 2's `fusermount` alone isn't enough.
+
+The image's file system records a creation time of 0, and the files keep the times they have in the app's folder. When `SOURCE_DATE_EPOCH` is set, fledge leaves the times to `mksquashfs`, which reads the variable itself.
 
 Where the runtime can't mount the image, the app doesn't start, and the AppImage prints:
 

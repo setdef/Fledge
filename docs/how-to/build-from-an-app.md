@@ -32,6 +32,8 @@ $ fledge build --from dist/Engine-x86_64-linux ../rocket-run
 ```
 <!-- SPDX-SnippetEnd -->
 
+`--from` takes the app's folder, such as `dist/Engine-x86_64-linux`, or the folder inside it that holds its `app` folder, which on macOS is `Contents/Resources` in the `.app`. On macOS it takes the `.app` too. So a program in the app finds the app it runs in from its own path.
+
 The new app has the engine's runtime, gems, `Gemfile`, and lockfile, the new project's files, and its own identity, icon, and installers. None of the engine's identity comes along. What the engine's gems need from the system, such as the libraries its `fledge.kdl` lists in `system-libraries`, comes along, so the new app checks for them at start, and a `.deb` depends on them.
 
 ## What the new project may hold

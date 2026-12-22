@@ -62,7 +62,9 @@ $ fledge android project
 ```
 <!-- SPDX-SnippetEnd -->
 
-Each prints the project's folder. From there, it's the platform's workflow:
+Each prints the project's folder. An iOS project holds `NAME.xcodeproj`, which XcodeGen writes from `project.yml`, Fledge's runtime, your project and its gems under `fledge/`, and the host under `Host/`, with no signing set up. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
+
+From there, it's the platform's workflow:
 
 - **iOS:** open `dist/Basket-ios/Basket.xcodeproj` in Xcode, choose your team under Signing & Capabilities, and run or archive the app. The app runs on iOS and iPadOS 15.0 and later, on iPhone and iPad.
 - **Android:** build with the project's Gradle wrapper, `./gradlew assembleDebug` or `./gradlew bundleRelease` in `dist/Basket-android`, or open the folder in Android Studio. The app runs on Android 8.0 (API 26) and later.
@@ -96,7 +98,7 @@ $ fledge android run test/phone.rb
 ```
 <!-- SPDX-SnippetEnd -->
 
-The program you name takes the place of the app's main program, in a project under `dist/test`.
+The program you name takes the place of the app's main program, in a project under `dist/test`. `run` exits with 1 when it can't build or run the app, or when the program's status is outside 0 to 255.
 
 The app gets the gems of your `Gemfile`'s default group alone ([Which gems ship](gem-sources.md#which-gems-ship)). When your tests need a gem of another group, such as `test`, ask for the group with `BUNDLE_WITH` for that run:
 

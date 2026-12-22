@@ -37,11 +37,13 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 | Phone | The app runs on | Processors | Project written on |
 | - | - | - | - |
 | `ios` | iOS and iPadOS 15.0 and later, on iPhone and iPad | the device's arm64, and the Simulator's on Apple silicon | `arm64-darwin` |
-| `android` | Android 8.0 (API 26) and later | `arm64-v8a` and `x86_64` | `arm64-darwin`, `x86_64-linux`, `x64-mingw-ucrt` |
+| `android` | Android 8.0 (API 26) and later; the project targets API 36 | `arm64-v8a` and `x86_64` | `arm64-darwin`, `x86_64-linux`, `x64-mingw-ucrt` |
 
 ## Ruby
 
 Every runtime of Fledge 0.31.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release or, before Ruby 4.1.0, its newest preview or release candidate. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
+
+A `ruby` line in your `Gemfile` must accept the runtime's Ruby. `Gemfile.lock` must lock `ruby` or the platform you build on (`bundle lock --add-platform`); on a Mac, the same platform under another Darwin version counts too.
 
 [Installed as an app](../how-to/install-fledge.md), `fledge` runs on the Ruby of its release's runtimes, which it carries.
 

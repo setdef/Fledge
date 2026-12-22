@@ -17,6 +17,22 @@ This page describes the app `fledge build` writes: its files, the `fledge.cfg` i
 
 A `.tar.gz` records no owner of yours: each entry belongs to user and group 0.
 
+The build prints the absolute path of each archive and installer on standard output, one per line. It doesn't print the `.sha256` files.
+
+A build replaces the app, archive, and installers that an earlier build of the same name wrote in the folder. It writes `CACHEDIR.TAG` when it made the folder or found it empty, so a folder that already held something gets none. fledge refuses the project's folder as the output folder.
+
+## Which program and project a build takes
+
+The `PATH` you give `fledge build`, the current folder by default, is a program's file or a project's folder. The project is the nearest folder at or above `PATH` that holds a `Gemfile`, a `gems.rb`, a `fledge.kdl`, or a gemspec, without passing a folder that holds `.git`. Where there is none, it is `PATH` itself when `PATH` is a folder, or else the folder that holds the file. fledge refuses a project at your home folder, since the app would hold everything in it.
+
+For a file, the app runs that program. When `fledge.kdl` has [`program`](fledge-kdl.md#program) nodes, the file must be one of them, and the app holds that program alone. For a folder, fledge takes the first of these that the project has:
+
+1. every program its `fledge.kdl` lists;
+2. the executable its gemspec lists, when the gemspec lists exactly one and the file exists;
+3. the folder's `main.rb`.
+
+A folder with none of them fails the build.
+
 ## The app folder
 
 On Linux, for an app named `greet`:

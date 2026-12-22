@@ -2,7 +2,7 @@
 
 require_relative "test_helper"
 
-# What the pages and the command's help say of the oldest Linux an app runs
+# What the pages say of the oldest Linux an app runs
 # on, held to the one list of it (Fledge::Platform::LINUX_FLOORS), so that
 # a change of a floor changes each place that speaks of it.
 class LinuxFloorPagesTest < Minitest::Test
@@ -40,12 +40,10 @@ class LinuxFloorPagesTest < Minitest::Test
     end
   end
 
-  def test_the_readme_and_the_help_name_each_floor_and_no_other
+  def test_the_readme_names_each_floor_and_no_other
     glibcs = Fledge::Platform::LINUX_FLOORS.values.flat_map(&:values).map(&:glibc).uniq.sort
     readme = page("README.md").lines.grep(/\A\| Linux, glibc \|/).join
-    help = page("exe/fledge")[/A -linux app runs on Linux.*?An\n/m].to_s
 
     assert_equal glibcs, readme.scan(/\d\.\d+/).uniq.sort
-    assert_equal glibcs, help.scan(/\d\.\d+/).uniq.sort
   end
 end

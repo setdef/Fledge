@@ -25,7 +25,8 @@ class FledgeAppTest < Minitest::Test
     files = FledgeApp.files(ROOT)
 
     assert_includes files, "exe/fledge"
-    assert_empty files.grep(%r{\A(test|examples|docs|tasks|runtime)/})
+    assert_empty files.grep(%r{\A(test|examples|tasks|runtime)/})
+    assert_equal %w[docs/reference/fledge.usage.kdl], files.grep(%r{\Adocs/}), "the one page fledge reads when it runs"
   end
 
   def test_the_archive_is_named_for_the_command_and_the_platform

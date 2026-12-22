@@ -27,7 +27,8 @@ Gem::Specification.new do |spec|
 
   # Listing paths keeps development files (plans, tasks, tests, tool
   # configuration) out without a deny list that every new file has to
-  # remember.
+  # remember. The one page of docs/ is the command line's usage spec,
+  # which fledge reads when it runs, and people and tools read where it is.
   packaged = %w[
     exe
     lib
@@ -36,6 +37,7 @@ Gem::Specification.new do |spec|
     CHANGELOG.md
     LICENSE
     LICENSES
+    docs/reference/fledge.usage.kdl
   ]
   spec.files = IO.popen(["git", "ls-files", "-z", "--", *packaged], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true)
@@ -43,6 +45,9 @@ Gem::Specification.new do |spec|
   # Reads fledge.kdl, which is KDL 2 (Fledge::Config::Document). No gem
   # server holds it: Gemfile takes it from a tag of Ferro's repository.
   spec.add_dependency "ferro-kdl", "~> 0.6"
+  # Reads the command line, and prints its help, from the usage spec
+  # (Fledge::CLI::CommandLine). From a tag of Ferro's too.
+  spec.add_dependency "ferro-usage_lib", "~> 0.12"
   # Edits the RUNPATH of an ELF file a gem's build wrote, in pure Ruby
   # (Fledge::NativeBuild::RunPaths).
   spec.add_dependency "patchelf", "~> 1.7"

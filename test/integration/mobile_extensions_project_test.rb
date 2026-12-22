@@ -279,7 +279,7 @@ class MobileExtensionsProjectTest < Minitest::Test
     out = StringIO.new
     err = StringIO.new
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"))
-    status = Fledge::CLI::Phone.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["project", "-o", File.join(@dir, "dist"), carried(name, runtimes)])
+    status = Fledge::CLI::Build.new(out:, err:, env:, phone: Fledge::MobilePlatform.find(phone)).call(["-o", File.join(@dir, "dist"), File.expand_path("../../test/fixtures/#{name}", __dir__)])
 
     assert_equal 0, status, err.string
     File.join(@dir, "dist", project)

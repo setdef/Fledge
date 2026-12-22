@@ -4,7 +4,7 @@ This part is everything a developer touches: the `fledge` command, the project's
 
 ## Where the interface is described
 
-The command line is described twice. The code runs it, and `fledge --help` prints it; the Usage spec, [`docs/reference/fledge.usage.kdl`](../../reference/fledge.usage.kdl), specifies the same command line for people and for `usage`:
+The command line is described once, in the Usage spec, [`docs/reference/fledge.usage.kdl`](../../reference/fledge.usage.kdl): its commands, flags, arguments, defaults, help, and usage. `fledge` reads it when it runs, so the gem packages that one page of `docs/`, and `usage` renders, lints, and completes the same file.
 
 | To | Run |
 | - | - |
@@ -12,35 +12,41 @@ The command line is described twice. The code runs it, and `fledge --help` print
 | write a phone's project | `fledge ios project [PATH]`, `fledge android project [PATH]` |
 | run a program on a Simulator or device | `fledge ios run [PATH]`, `fledge android run [PATH]` |
 
-A build takes `-o`/`--out`, `--sign`, `--sign-command`, `--notarize`, and `--from`, a phone's `project` takes `-o`/`--out`, and its `run` `-o`/`--out` and `-d`/`--device`.
-
 The configuration file is described twice too. `Config` reads `fledge.kdl` (`Config::FILE`), and [`docs/reference/fledge-kdl.md`](../../reference/fledge-kdl.md) documents it for developers. In this document, the file and its entries go by that reference's names: `fledge.kdl`, and its nodes.
 
 Each description is written in one place:
 
 | What | Where | Read when fledge runs? |
 | - | - | - |
-| what the command accepts, and what it does | each command class's `Options.parse` in `lib/fledge/cli`, and `CLI` for the commands themselves | yes: this is the interface |
-| what `fledge --help` prints | the header comment of `exe/fledge`, between the `####` and `###` lines | yes, as text: `CLI#help` prints it, and `CLI#usage` its `SYNOPSIS` section |
-| the command line, as a Usage spec | `fledge.usage.kdl` | no: people read it, and `usage` renders it, lints it, and makes completions from it; `rake usage:lint` lints it in the gate, and the contract test holds it to the parsers |
+| what the command accepts, its help, and its usage | `fledge.usage.kdl` | yes, by `CLI::CommandLine` |
 | what the configuration file accepts | `Config` and its value classes | yes |
 | the configuration file, as a schema | `fledge-kdl.schema.kdl` | no: tools read it, and `test/fledge_kdl_schema_test.rb` holds it to what `fledge build` takes and to `fledge-kdl.md` (see [The schema](#the-schema)) |
 | the configuration file, for developers | `fledge-kdl.md` | no; `test/kdl_examples_test.rb` fails when one of its examples, or another page's, is not KDL 2 or doesn't conform to the schema |
 
-`fledge --help` prints the help header as it is written, so a change to the command line the code runs changes the header in the same commit; `test/cli_test.rb` checks that the header lists every platform, its archive, and each exit status.
+To add a flag to `fledge build`:
 
-Two tests hold the Usage spec to the code, with `usage` 7.4.1, which `mise.toml` pins:
+1. Declare it in `fledge.usage.kdl`, under `cmd "build"`, with a `help` for the short page and a `long_help` for the long one, and run `rake usage:lint`.
+2. Give `CLI::Build::Options` a member of its name, and use it in `CLI::Build`, with a test. A refusal that usage-lib words badly gets its words in `CLI::CommandLine::Mistake`.
 
-- `test/integration/command_line_contract_test.rb` makes command lines from the spec: each command bare and with a word too many, each flag in each spelling, with a value and without one, repeated, out of place, and attached to its word, the flags of the other commands, the front of each name, and the spec's examples. It asks `usage explain` what each line binds, asks `CLI` in this process what the parsers read, and fails when they differ on whether the line is accepted, which command it runs, or what a flag or the PATH binds to. A refusal's wording is not compared. A change to the spec adds lines with no change to the test. The test fails where `usage` is not installed, since a skip would take a system out of what the tests cover, and `ci.yml`'s test jobs install it. `Exceptions` in `test/support/command_line_contract.rb` lists the kinds of line that differ on purpose, each with its reason, and the test fails when one no longer differs.
-- `test/command_line_exit_codes_test.rb` compares the spec's `exit_code` nodes with what `CLI` returns, which `usage explain` cannot show.
+A new command is a `cmd` in the spec and an entry in `CLI::COMMANDS`; `test/command_line_test.rb` fails when the two differ, when a page is wider than 80 columns, or when an example of the spec is a line fledge refuses. A new configuration entry goes another way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test; its definition in `fledge-kdl.schema.kdl`; and its entry in `fledge-kdl.md`, with an example. The schema test fails until the three agree.
 
-Nothing checks `exe/fledge`'s help header against the spec, so a change to the command line changes it by hand. To add a flag to `fledge build`:
+### Writing the spec's help
 
-1. Parse it in `CLI::Build::Options`, with a test, and use it in `CLI::Build`.
-2. Describe it in the help header of `exe/fledge`, so that `fledge --help` shows it.
-3. Declare it in `fledge.usage.kdl`, under `cmd "build"`, and run `rake usage:lint`. The contract test fails until the spec and the parser agree, and `bin/check` runs the lint when a change touches the spec.
+- **A paragraph is one line.** usage-lib keeps the spec's line breaks and wraps only a line that is too long, so a paragraph wrapped in the spec comes out ragged.
+- **An example's command and header never wrap,** so each fits in 80 columns as written.
+- **A `warning` or `note` of a flag prints between its help and its default,** so what they would say is a sentence of the help.
+- **A command with no `after_long_help` ends its long page with its `after_help`,** which says to run `--help`, so each command has both.
 
-A new configuration entry goes the same way: its node in `Config::NODES`, or in the value class whose braces hold it, read with a test; its definition in `fledge-kdl.schema.kdl`; and its entry in `fledge-kdl.md`, with an example. The schema test fails until the three agree.
+## The command line's reader
+
+`ferro-usage_lib` (setdef's [Ferro](https://github.com/setdef/Ferro), MIT) binds usage-lib, the library behind the usage CLI, so `fledge` accepts a line as `usage explain` does, and prints the help usage would. Like `ferro-kdl`, it comes from a git tag and compiles where Bundler installs it (see [The parser, and what it costs](#the-parser-and-what-it-costs)). It is built with its default features: keeping the help renderer alone made the stripped extension no more than 4% smaller on x64 Windows on 2026-12-21.
+
+The options weighed:
+
+- **ferro-usage_lib,** chosen: the spec is then the only description of the command line.
+- **Fledge's parsers, held to the spec by a test that compared them with `usage explain`,** what Fledge had: two descriptions, and a help text that nothing held to either.
+
+`CommandLine` asks `explain`, not `parse`: `parse` raises one class of error for a request for help and for a mistake, and `explain` answers which it was. Where the library differs from what fledge accepted, `CommandLine` keeps fledge's behavior: it prints help for a help flag anywhere before `--`, though the library stops at the first unknown flag before it, and refuses an empty value, which usage takes. `Mistake` writes each refusal from the word the library refused and the flags of the spec, since the library's sentences, such as `unexpected word: y`, don't say what to write.
 
 ### The schema
 
@@ -64,10 +70,11 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 
 | Piece | Role |
 | - | - |
-| `exe/fledge` | the executable: it runs `Fledge::CLI` on `ARGV`, and its header comment, between the `####` and `###` lines, is the help text `--help` prints |
-| `CLI` | dispatches the first word to a command (`build`, or a phone's name), prints help and the version, and turns a `UsageError` into status 2 with the usage, naming the command its `command` names, or the one it ran |
-| `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: parses its options into an `Options` value, then drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
-| `CLI::Phone` | a phone's command, one for each `MobilePlatform` in `CLI::COMMANDS`: dispatches its first word, `project` to `CLI::Build` with the phone, and `run` to `CLI::Phone::Run`, and names that command in a `UsageError` |
+| `exe/fledge` | the executable: it runs `Fledge::CLI` on `ARGV` |
+| `CLI` | runs what a line asks for: prints help or the version, or runs the entry of `COMMANDS` for the command, and turns a `UsageError` into status 2 with the command's usage |
+| `CLI::CommandLine` | reads a line by the usage spec into an `Invocation`, a `Help`, or a `Version`, and writes help and usage |
+| `CLI::CommandLine::Mistake` | the `UsageError` of a refused line, in fledge's words |
+| `CLI::Build` | the desktop build, and, given a phone (`fledge ios project`), the phone's project: takes an `Options` value and drives the build ([architecture.md](architecture.md), "How a desktop build flows") |
 | `CLI::Phone::Run` | runs a program on a phone: writes the project through `CLI::Build`, into `dist/test` or the folder given with `--out`, then hands it to `PhoneRun` ([phone-projects.md](phone-projects.md)) |
 | `Config` | `fledge.kdl`, read and validated into values: `Config` itself, and `Config::Program`, `FileAssociation`, `Linux`, `Windows`, `Phone`, `Links`, and `Packages` for its nested nodes |
 | `App` | a project: its root, its name, its Gemfile, its `Config`, and its programs, each an `App::Program` with an entry and an `Identity` |
@@ -78,9 +85,9 @@ Only `App.at` judges a case, not a whole `fledge build`, which needs a runtime: 
 
 ## Exit statuses and messages
 
-Every command returns its status rather than exiting, so the CLI can be tested in-process with its streams passed in. The statuses are the ones both the help header and the Usage spec list: 0 for success; 1 for a `Fledge::Error`, whose message is printed one line at a time, each prefixed with the command (`fledge build: `, `fledge ios project: `, `fledge android run: `); and 2 for a `UsageError`, printed with the usage. A phone's `run` returns the program's status when it is between 0 and 255, and 1 otherwise.
+Every command returns its status rather than exiting, so the CLI can be tested in-process with its streams passed in. The statuses are the ones the Usage spec lists: 0 for success; 1 for a `Fledge::Error`, whose message is printed one line at a time, each prefixed with the command (`fledge build: `, `fledge ios project: `, `fledge android run: `); and 2 for a `UsageError`, printed with the usage of the command it is about. A phone's `run` returns the program's status when it is between 0 and 255, and 1 otherwise.
 
-A bare `fledge` prints the whole help to standard error and returns 2, as clap's `arg_required_else_help` does (`clap_builder` 4.5.26, `src/error/mod.rs`, `stream` and `exit_code`), which the Usage spec declares: a person who types `fledge` alone learns what it does, and a script that runs it by mistake fails. `-h` and `--help` print the help to standard output wherever they come before `--`, since a person adds them to the end of a command line that went wrong (clig.dev, "Help"); `-V` and `--version` count only as the first argument, as Usage gives the version flags to the top-level command alone. `-v` stays free, since it means verbose to as many tools as version (clig.dev, "Arguments and flags").
+A bare `fledge` prints the short help to standard error and returns 2, as clap's `arg_required_else_help` does (`clap_builder` 4.5.26, `src/error/mod.rs`, `stream` and `exit_code`), which the Usage spec declares: a person who types `fledge` alone learns what it does, and a script that runs it by mistake fails. `-h` prints the short page and `--help` the long one, to standard output, wherever they come before `--`, since a person adds them to the end of a command line that went wrong (clig.dev, "Help"); `-V` and `--version` count only as the first argument, as Usage gives the version flags to the top-level command alone. `-v` stays free, since it means verbose to as many tools as version (clig.dev, "Arguments and flags").
 
 A message is the developer's only guide when a build fails, so each says what is wrong in the developer's terms and what to do: which file, which value, the command to run, or the line to write. Parts below the CLI raise `Fledge::Error` with such a message, never a Ruby exception for a condition a developer can cause.
 
@@ -205,13 +212,13 @@ The CLI never takes a desktop platform from the developer: a build is always `Pl
 ## Traps
 
 - **What git lists has edges.** `IgnoredFiles` turns `core.fsmonitor` off, since a repository's configuration can name a program there that git would run; turns `core.longpaths` on, since Git for Windows passes over a path of more than 260 characters with a warning and success; compares names composed, since git on macOS gives them so and the disk may not; drops a folder that git lists only because all it holds is ignored; and asks `git check-ignore` first, since `git ls-files` fails in a folder git ignores.
-- **A help header missing its markers or its `SYNOPSIS` is an error,** not an empty page: `CLI#help` and `CLI#usage` raise when they can't find them.
-- **A phone has its own command, not a word of `fledge build`'s.** `CLI::Phone` hands `CLI::Build` the phone, and `CLI::Build::Options` reads every operand as a path, so a folder named `ios` builds as any other. A phone's name with no such folder is the `fledge build ios` of 0.17.0 and earlier: `CLI::Build` refuses it as a usage error that names `fledge ios project`.
+- **A usage-lib parser reads one line,** so `CommandLine` makes one for each question it asks about a line.
+- **A phone has its own command, not a word of `fledge build`'s.** The spec takes every operand of `fledge build` as a path, so a folder named `ios` builds as any other. A phone's name with no such folder is the `fledge build ios` of 0.17.0 and earlier: `CLI::Build` refuses it as a usage error that names `fledge ios project`.
 - **The Ruby a build runs on must be the runtime's minor version.** `CLI::Build` compares `RUBY_VERSION` with the runtime's before it resolves a gem: a lockfile resolved on another Ruby, or a gem compiled for one, would not match the app's.
 - **`--out` may not be the project.** The app copies the project, so an output inside it would copy earlier builds; `--out .` is refused, and `dist` is marked with a `CACHEDIR.TAG` so that it skips itself.
 - **Arguments are values.** Command classes copy `argv` before parsing, and never change the caller's.
-- **A short flag with its value attached is refused, so that an unknown flag is.** `fledge.usage.kdl` says `unknown_flags "error"`, since Fledge refuses `--bogus` where usage's default would bind it as a PATH. Under that setting usage 7.4.1 reads `-ox` and `-o=x` as `-o` and an unknown `-x`, though its grammar says an attached value binds, so usage and the parsers both refuse them. Write `-o x` or `--out=x`. When a `usage` release reads an attached value under `unknown_flags "error"`, the parsers can take `-ox` as getopt does, and the contract test then shows where they differ.
-- **A separate value that starts with a dash is a missing value.** `fledge build --out --sign x` refuses the line with a message that says `--out` lacks its folder, as usage does, where getopt would take `--sign` as the folder and let a flag typed without its value swallow the next flag. Both parsers read a flag's value the same way, and `CLI::Phone::Run` hands the build its folder as `--out=DIR`, so that a folder whose name starts with a dash reaches it. A value that starts with a dash is written after `=`, as in `--out=./-x`. An empty value after `=` goes the other way: usage binds `--out=` to the empty string, and the parsers refuse it. The contract test lists that one difference.
+- **A short flag with its value attached is refused, so that an unknown flag is.** `fledge.usage.kdl` says `unknown_flags "error"`, since Fledge refuses `--bogus` where usage's default would bind it as a PATH. Under that setting usage-lib 7.6.0 reads `-ox` and `-o=x` as an unknown flag. Write `-o x` or `--out=x`.
+- **A separate value that starts with a dash is a missing value.** `fledge build --out --sign x` is refused with a message that says `--out` lacks its folder, where getopt would take `--sign` as the folder and let a flag typed without its value swallow the next flag. A value that starts with a dash is written after `=`, as in `--out=./-x`.
 - **A node carries no line, and Fledge asks for none.** A refusal names the node by its path (see "Reading fledge.kdl"), so a change that adds a node that comes more than once under one parent adds its identifying value to `Config::Node::IDENTIFIED`, or its refusals cannot say which of them they mean. The gemspec takes `ferro-kdl` `~> 0.6`, since Fledge reads the gem through `KdlDocument.parse_v2`, its nodes, entries, and values, and `KdlError`, which a 0.x release may change: a move of the tag in `Gemfile` runs the tests that read `fledge.kdl` first.
 - **Fledge works around none of the gem's faults.** A person sees each fault as the gem raises it, after the file's path, with nothing Fledge adds.
 

@@ -38,6 +38,7 @@ class StepInputs
   # and the gate runs those on every push.
   TESTS = %w[
     lib/**/*
+    docs/reference/fledge.usage.kdl
     exe/**/*
     test/**/*
     tasks/**/*
@@ -64,6 +65,7 @@ class StepInputs
     "lib/fledge/ignored_files.rb",
     "lib/fledge/cli.rb",
     "lib/fledge/cli/**/*",
+    "docs/reference/fledge.usage.kdl",
     "lib/fledge/mobile_platform.rb",
     "lib/fledge/mobile_extensions/**/*",
     "test/fixtures/mobile_app/**/*",

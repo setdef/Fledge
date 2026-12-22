@@ -7,10 +7,13 @@ require_relative "../../error"
 require_relative "../../mobile_platform"
 require_relative "../../phone_run"
 require_relative "../build"
+require_relative "../command_line"
 
 module Fledge
   class CLI
-    class Phone
+    # The commands that run a program on a phone, <tt>fledge ios run</tt>
+    # and <tt>fledge android run</tt> (Fledge::CLI::Phone::Run).
+    module Phone
       # The <tt>fledge ios run</tt> and <tt>fledge android run</tt>
       # commands: run a program inside a phone's app, on an iOS Simulator
       # or an Android emulator or device, and report its result to the
@@ -49,38 +52,18 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       class Run
-        # The output folder when you give no <tt>--out</tt>: beside a
-        # build's, so that the run's project never replaces the app's.
-        DEFAULT_OUT = File.join(Build::DEFAULT_OUT, "test")
-
-        # What the command's arguments ask for: the program PATH, the
-        # <tt>--out</tt> folder, and the device <tt>--device</tt> names,
-        # if any.
+        # What the command's arguments ask for, as the usage spec reads
+        # them: the program PATH, the <tt>--out</tt> folder, and the
+        # device <tt>--device</tt> names, if any.
         class Options < Data.define(:path, :out, :device)
-          # The options +argv+ gives: at most one PATH, <tt>.</tt> when
-          # there is none, with <tt>-o DIR</tt> or <tt>--out DIR</tt> and
-          # <tt>-d ID</tt> or <tt>--device ID</tt> anywhere, and
-          # <tt>--</tt> ending the options. Raises Fledge::UsageError for
-          # anything else.
-          def self.parse(argv)
-            arguments = argv.dup
-            paths = [] # : Array[String]
-            out = DEFAULT_OUT
-            device = nil # : String?
-            while (argument = arguments.shift)
-              case argument
-              when "-o", "--out" then out = Build::Options.value_of(argument, arguments, "DIR")
-              when /\A--out=(.+)\z/m then out = ::Regexp.last_match(1).to_s
-              when "-d", "--device" then device = Build::Options.value_of(argument, arguments, "ID")
-              when /\A--device=(.+)\z/m then device = ::Regexp.last_match(1).to_s
-              when "--" then paths.concat(arguments.shift(arguments.size))
-              when /\A-./ then raise UsageError, "unrecognized option '#{argument}'"
-              else paths << argument
-              end
-            end
-            raise UsageError, "takes one PATH, but got #{paths.map { |p| "'#{p}'" }.join(' and ')}" if paths.size > 1
+          # The options that +values+ hold, by the spec's names.
+          def self.of(values)
+            new(path: values.fetch("path"), out: values.fetch("out"), device: values["device"])
+          end
 
-            new(path: paths.first || ".", out:, device:)
+          # Creates the options, with no device when a line names none.
+          def initialize(path:, out:, device: nil)
+            super
           end
         end
 
@@ -95,9 +78,9 @@ module Fledge
         #       found in (default: +ENV+).
         # [name] The command each line of an error begins with (default:
         #        <tt>fledge PHONE run</tt>).
-        # [build] Writes the project, given the arguments of <tt>fledge
-        #         PHONE project</tt> and where it prints (default: a
-        #         Fledge::CLI::Build's +call+).
+        # [build] Writes the project, given the Fledge::CLI::Build::Options
+        #         of <tt>fledge PHONE project</tt> and where it prints
+        #         (default: a Fledge::CLI::Build's +perform+).
         # [run] Builds, installs, and follows the app, given the phone,
         #       the Fledge::App, the project's folder, and the device
         #       <tt>--device</tt> names or +nil+, and returns the program's
@@ -108,7 +91,7 @@ module Fledge
           @phone = phone
           @env = env
           @name = name || "fledge #{phone.name} run"
-          @build = build || -> (arguments, printed) { Build.new(out: printed, err:, env:, phone:, name: @name).call(arguments) }
+          @build = build || -> (options, printed) { Build.new(out: printed, err:, env:, phone:, name: @name).perform(options) }
           @run = run || method(:run)
         end
 
@@ -117,7 +100,7 @@ module Fledge
         # run. Raises Fledge::UsageError for arguments it cannot make
         # sense of.
         def call(argv)
-          perform(Options.parse(argv))
+          perform(Options.of(CommandLine.values_of([@phone.name, "run"], argv)))
         end
 
         # Runs the command as +options+ ask, and returns the same exit
@@ -125,7 +108,7 @@ module Fledge
         def perform(options)
           app = App.at(options.path)
           printed = StringIO.new
-          built = @build.call(["--out=#{options.out}", "--", options.path], printed)
+          built = @build.call(Build::Options.new(out: options.out, path: options.path), printed)
           return built unless built.zero?
 
           status = @run.call(@phone, app, File.expand_path(printed.string.strip), options.device)

@@ -438,7 +438,7 @@ class BuildFromTest < Minitest::Test
   # mistake: status 2.
   def test_a_from_with_no_value_or_for_a_phone_is_a_usage_error
     from = built_player
-    error = assert_raises(Fledge::UsageError) { Fledge::CLI::Build::Options.parse(["--from", from, "game"], phone: "ios") }
+    error = assert_raises(Fledge::UsageError) { Fledge::CLI::CommandLine.values_of(["ios", "project"], ["--from", from, "game"]) }
     assert_equal "--from builds this computer's app from one fledge built; a phone's project is written from its project alone", error.message
     {
       ["--from"] => "--from needs an APP",

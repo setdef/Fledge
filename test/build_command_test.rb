@@ -24,6 +24,11 @@ class BuildCommandTest < Minitest::Test
     Dir.chdir(@dir) { File.expand_path(path) }
   end
 
+  # The options of +argv+ after +words+, as the command reads them.
+  def options(argv, words = ["build"])
+    Fledge::CLI::Build::Options.of(Fledge::CLI::CommandLine.values_of(words, argv))
+  end
+
   def build(*argv, host: Gem::Platform.new("x86_64-linux"), env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, ruby: RUBY_VERSION, sums: nil)
     out = StringIO.new
     err = StringIO.new
@@ -209,17 +214,17 @@ class BuildCommandTest < Minitest::Test
   # A separate value that starts with a dash is the next flag with its
   # value missing, so a value that starts with one is written after =.
   def test_a_value_that_starts_with_a_dash_is_written_after_the_equals
-    options = Fledge::CLI::Build::Options.parse(%w[--out=./-x --sign=-me --notarize=-p --from=-app hello])
+    options = options(%w[--out=./-x --sign=-me --notarize=-p --from=-app hello])
 
     assert_equal ["./-x", "-me", "-p", "-app", "hello"], [options.out, options.sign, options.notarize, options.from, options.path]
-    assert_equal "-c", Fledge::CLI::Build::Options.parse(%w[--sign-command=-c]).sign_command
+    assert_equal "-c", options(%w[--sign-command=-c]).sign_command
   end
 
   # --sign names the identity a desktop build signs with.
   def test_sign_takes_an_identity_in_either_form
-    assert_equal "Developer ID Application: Example", Fledge::CLI::Build::Options.parse(["--sign", "Developer ID Application: Example", "hello"]).sign
-    assert_equal "-", Fledge::CLI::Build::Options.parse(%w[--sign=- hello]).sign
-    assert_nil Fledge::CLI::Build::Options.parse(%w[hello]).sign
+    assert_equal "Developer ID Application: Example", options(["--sign", "Developer ID Application: Example", "hello"]).sign
+    assert_equal "-", options(%w[--sign=- hello]).sign
+    assert_nil options(%w[hello]).sign
   end
 
   # Linux apps carry no signature for their system to check.
@@ -234,11 +239,11 @@ class BuildCommandTest < Minitest::Test
   # and --notarize the keychain profile notarytool reads; neither is in
   # fledge.kdl, which other people build too.
   def test_sign_command_and_notarize_take_their_values_in_either_form
-    options = Fledge::CLI::Build::Options.parse(["--sign-command", "signtool sign /a %1", "hello"])
+    options = options(["--sign-command", "signtool sign /a %1", "hello"])
     assert_equal ["signtool sign /a %1", nil], [options.sign_command, options.notarize]
-    options = Fledge::CLI::Build::Options.parse(["--sign=Developer ID Application: Example", "--notarize=fledge", "hello"])
+    options = options(["--sign=Developer ID Application: Example", "--notarize=fledge", "hello"])
     assert_equal ["Developer ID Application: Example", "fledge"], [options.sign, options.notarize]
-    assert_equal "a=b %1", Fledge::CLI::Build::Options.parse(["--sign-command=a=b %1"]).sign_command
+    assert_equal "a=b %1", options(["--sign-command=a=b %1"]).sign_command
   end
 
   # ADR 111: a Windows app on a default runtime leaves NSIS out of the
@@ -299,9 +304,9 @@ class BuildCommandTest < Minitest::Test
   # fledge build reads every operand as a path: a phone's project is
   # fledge ios project's to write.
   def test_a_phones_name_is_a_path
-    assert_equal "ios", Fledge::CLI::Build::Options.parse(%w[ios]).path
-    assert_equal "android", Fledge::CLI::Build::Options.parse(%w[-o out android]).path
-    error = assert_raises(Fledge::UsageError) { Fledge::CLI::Build::Options.parse(%w[ios hello]) }
+    assert_equal "ios", options(%w[ios]).path
+    assert_equal "android", options(%w[-o out android]).path
+    error = assert_raises(Fledge::UsageError) { options(%w[ios hello]) }
     assert_equal "takes one PATH, but got 'ios' and 'hello'", error.message
   end
 
@@ -330,7 +335,7 @@ class BuildCommandTest < Minitest::Test
       %w[--sign me] => "--sign signs desktop apps; sign a phone's app with Xcode or Gradle",
       %w[--sign-command sign.cmd] => "--sign-command signs desktop apps; sign a phone's app with Xcode or Gradle",
     }.each do |argv, message|
-      error = assert_raises(Fledge::UsageError, argv.inspect) { Fledge::CLI::Build::Options.parse(argv, phone: "ios") }
+      error = assert_raises(Fledge::UsageError, argv.inspect) { options(argv, ["ios", "project"]) }
       assert_equal message, error.message
     end
   end

@@ -39,8 +39,7 @@ uv = "0.13.4"
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
 # usage checks the command line's Usage spec, docs/reference/fledge.usage.kdl
-# (rake usage:lint, in the gate), and its explain command reads the spec in
-# test/integration/command_line_contract_test.rb.
+# (rake usage:lint, in the gate), which fledge reads when it runs.
 usage = "7.4.1"
 # jq runs in .github/scripts/pin-watch.sh, and a stock Windows computer
 # has none. From mise's aqua registry, where mise checks the SHA-256 in

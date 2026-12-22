@@ -21,25 +21,22 @@ class ExeTest < Minitest::Test
     [out.gsub("\r\n", "\n"), err.gsub("\r\n", "\n"), status]
   end
 
-  def test_help_prints_the_header_and_succeeds
+  def test_help_prints_the_usage_specs_page_and_succeeds
     out, err, status = run_fledge("--help")
 
     assert_predicate status, :success?, err
     assert_empty err
-    assert_includes out, "fledge - Ship a Ruby app to people who don't use Ruby"
-    assert_includes out, "EXIT STATUS"
+    assert_includes out, "Usage: fledge [SUBCOMMAND]"
   end
 
   # A person whose locale is not UTF-8 (LANG=C, say) gets a US-ASCII
   # default external encoding; -E sets it the same way on every system.
-  # The header holds non-ASCII text, so reading it in the default
-  # encoding raised "invalid byte sequence in US-ASCII".
   def test_help_prints_under_a_locale_that_is_not_utf_8
-    out, err, status = run_fledge("--help", ruby_options: ["-E", "US-ASCII"])
+    out, err, status = run_fledge("build", "--help", ruby_options: ["-E", "US-ASCII"])
 
     assert_predicate status, :success?, err
     assert_empty err
-    assert_includes out.b, "\xC2\xA9 2026 Example, Inc.".b
+    assert_includes out, "Usage: fledge build"
   end
 
   def test_version_prints_the_version
@@ -54,8 +51,8 @@ class ExeTest < Minitest::Test
 
     assert_equal 2, status.exitstatus
     assert_empty out
-    assert_includes err, "fledge - Ship a Ruby app to people who don't use Ruby"
-    assert_includes err, "EXIT STATUS"
+    assert_includes err, "Ship a Ruby app to people who don't use Ruby"
+    assert_includes err, "Run fledge --help for more."
   end
 
   def test_build_without_an_app_exits_with_status_one

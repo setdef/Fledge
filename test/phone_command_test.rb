@@ -11,7 +11,6 @@ require "fledge/cli"
 # and test/integration/phone_test_command_test.rb runs programs on a
 # Simulator and an emulator.
 class PhoneCommandTest < Minitest::Test
-  EXE = File.expand_path("../exe/fledge", __dir__)
   Run = Fledge::CLI::Phone::Run
   IOS = Fledge::MobilePlatform.new(name: "ios")
   ANDROID = Fledge::MobilePlatform.new(name: "android")
@@ -33,15 +32,16 @@ class PhoneCommandTest < Minitest::Test
   def fledge(*argv)
     out = StringIO.new
     err = StringIO.new
-    status = Fledge::CLI.new(help_path: EXE, out:, err:).call(argv)
+    status = Fledge::CLI.new(out:, err:).call(argv)
     [out.string, err.string, status]
   end
 
-  def test_each_phone_is_a_command_of_fledge
-    Fledge::MobilePlatform.names.each do |name|
-      assert_equal Fledge::CLI::Phone::Command.new(phone: Fledge::MobilePlatform.new(name:)), Fledge::CLI::COMMANDS.fetch(name)
-    end
-  end
+  # The options of +argv+ after fledge ios +command+.
+  def values(command, argv) = Fledge::CLI::CommandLine.values_of(["ios", command], argv)
+
+  def project_options(argv) = Fledge::CLI::Build::Options.of(values("project", argv))
+
+  def run_options(argv) = Run::Options.of(values("run", argv))
 
   # fledge build ios wrote the phone's project; with no folder of that
   # name, fledge build names the command that writes it now.
@@ -87,28 +87,30 @@ class PhoneCommandTest < Minitest::Test
 
   # project's PATH is a path, whatever its name.
   def test_project_reads_a_phones_name_as_a_path
-    assert_equal "android", Fledge::CLI::Build::Options.parse(%w[android], phone: "ios").path
-    assert_equal ".", Fledge::CLI::Build::Options.parse(%w[-o out], phone: "ios").path
+    assert_equal "android", project_options(%w[android]).path
+    assert_equal ".", project_options(%w[-o out]).path
   end
 
   def test_run_reads_one_path_and_its_options
-    assert_equal Run::Options.new(path: ".", out: "dist/test", device: nil), Run::Options.parse([])
-    assert_equal Run::Options.new(path: "test/phone.rb", out: "dist/test", device: nil), Run::Options.parse(%w[test/phone.rb])
-    assert_equal Run::Options.new(path: "ios", out: "o", device: "emulator-5554"), Run::Options.parse(%w[-o o -d emulator-5554 -- ios])
-    assert_equal Run::Options.new(path: "t.rb", out: "o", device: "U"), Run::Options.parse(%w[--out=o t.rb --device=U])
-    assert_equal Run::Options.new(path: ".", out: "./-x", device: "-U"), Run::Options.parse(%w[--out=./-x --device=-U])
+    assert_equal Run::Options.new(path: ".", out: "dist/test", device: nil), run_options([])
+    assert_equal Run::Options.new(path: "test/phone.rb", out: "dist/test", device: nil), run_options(%w[test/phone.rb])
+    assert_equal Run::Options.new(path: "ios", out: "o", device: "emulator-5554"), run_options(%w[-o o -d emulator-5554 -- ios])
+    assert_equal Run::Options.new(path: "t.rb", out: "o", device: "U"), run_options(%w[--out=o t.rb --device=U])
+    assert_equal Run::Options.new(path: ".", out: "./-x", device: "-U"), run_options(%w[--out=./-x --device=-U])
   end
 
   def test_runs_arguments_are_refused_as_usage_errors
     {
       %w[a.rb b.rb] => /takes one PATH, but got 'a.rb' and 'b.rb'/,
-      %w[a.rb --sign x] => /unrecognized option '--sign'/,
+      %w[a.rb --sign x] => /--sign signs desktop apps; sign a phone's app with Xcode or Gradle/,
+      %w[a.rb --frobnicate] => /unrecognized option '--frobnicate'/,
       %w[a.rb -o] => /-o needs a DIR/,
-      %w[a.rb --device] => /--device needs an ID/,
+      %w[a.rb --device] => /--device needs a UDID/,
+      %w[--out=] => /--out needs a DIR/,
       %w[--out --device U] => /--out needs a DIR, but the next word, '--device', starts with a dash; write a value that starts with a dash as --out=VALUE/,
-      %w[-d -o] => /-d needs an ID, but the next word, '-o', starts with a dash; write a value that starts with a dash as --device=VALUE/,
+      %w[-d -o] => /-d needs a UDID, but the next word, '-o', starts with a dash; write a value that starts with a dash as --device=VALUE/,
     }.each do |argv, message|
-      assert_match message, assert_raises(Fledge::UsageError, argv.inspect) { Run::Options.parse(argv) }.message
+      assert_match message, assert_raises(Fledge::UsageError, argv.inspect) { run_options(argv) }.message
     end
   end
 
@@ -119,8 +121,8 @@ class PhoneCommandTest < Minitest::Test
   def run_command(argv, phone: IOS, built: 0, status: 0)
     err = StringIO.new
     calls = []
-    build = lambda do |arguments, printed|
-      calls << [:build, arguments]
+    build = lambda do |options, printed|
+      calls << [:build, options]
       printed.puts File.join(@dir, "dist", "test", "Basket-ios")
       built
     end
@@ -137,17 +139,17 @@ class PhoneCommandTest < Minitest::Test
 
     assert_equal 0, status
     assert_equal [
-      [:build, ["--out=#{File.join(@dir, 'dist', 'test')}", "--", @program]],
+      [:build, built_from(File.join(@dir, "dist", "test"), @program)],
       [:run, "ios", "Basket", "com.example.Basket", File.join(@dir, "dist", "test", "Basket-ios"), "U1"],
     ], calls
   end
 
-  # The build takes the folder after =, since a folder whose name starts
-  # with a dash is a flag's missing value as a separate word.
-  def test_run_hands_the_build_a_folder_that_starts_with_a_dash_after_an_equals
+  # The build takes the folder as it was read, so one whose name starts
+  # with a dash reaches it.
+  def test_run_hands_the_build_a_folder_that_starts_with_a_dash
     _, _, calls = run_command(["--out=-x", @program])
 
-    assert_equal [:build, ["--out=-x", "--", @program]], calls.first
+    assert_equal [:build, built_from("-x", @program)], calls.first
   end
 
   # Without a PATH, run runs the app's own program, from the folder it
@@ -156,9 +158,11 @@ class PhoneCommandTest < Minitest::Test
     File.write(File.join(@dir, "main.rb"), "puts 2\n")
     _, _, calls = Dir.chdir(@dir) { run_command([], phone: ANDROID) }
 
-    assert_equal [:build, ["--out=dist/test", "--", "."]], calls.first
+    assert_equal [:build, built_from("dist/test", ".")], calls.first
     assert_equal "android", calls.last[1]
   end
+
+  def built_from(out, path) = Fledge::CLI::Build::Options.new(out:, path:)
 
   def test_run_exits_with_the_programs_status
     assert_equal 1, run_command([@program], phone: ANDROID, status: 1).first

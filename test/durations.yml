@@ -64,7 +64,6 @@ aarch64-linux:
   test/integration/build_from_tools_test.rb: 0.1
   test/integration/build_output_test.rb: 0.7
   test/integration/built_app_test.rb: 453.6
-  test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.0
   test/integration/cpp_extension_test.rb: 13.2
   test/integration/deb_dependencies_test.rb: 2.8
@@ -267,7 +266,6 @@ aarch64-linux:
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_usage_test.rb: 0.0
   test/workflow_waits_test.rb: 0.1
   test/xcodegen_required_test.rb: 0.0
 aarch64-mingw-ucrt:
@@ -332,7 +330,6 @@ aarch64-mingw-ucrt:
   test/integration/build_from_tools_test.rb: 25.5
   test/integration/build_output_test.rb: 23.3
   test/integration/built_app_test.rb: 1971.7
-  test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.1
   test/integration/cpp_extension_test.rb: 18.3
   test/integration/deb_dependencies_test.rb: 0.0
@@ -535,7 +532,6 @@ aarch64-mingw-ucrt:
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.1
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_usage_test.rb: 0.0
   test/workflow_waits_test.rb: 0.5
   test/xcodegen_required_test.rb: 0.0
 arm64-darwin:
@@ -600,7 +596,6 @@ arm64-darwin:
   test/integration/build_from_tools_test.rb: 1.3
   test/integration/build_output_test.rb: 0.5
   test/integration/built_app_test.rb: 1654.9
-  test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.0
   test/integration/cpp_extension_test.rb: 7.2
   test/integration/deb_dependencies_test.rb: 0.0
@@ -803,7 +798,6 @@ arm64-darwin:
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_usage_test.rb: 0.0
   test/workflow_waits_test.rb: 0.0
   test/xcodegen_required_test.rb: 0.0
 x64-mingw-ucrt:
@@ -868,7 +862,6 @@ x64-mingw-ucrt:
   test/integration/build_from_tools_test.rb: 1.8
   test/integration/build_output_test.rb: 2.4
   test/integration/built_app_test.rb: 1030.5
-  test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.1
   test/integration/cpp_extension_test.rb: 10.6
   test/integration/deb_dependencies_test.rb: 0.0
@@ -1071,7 +1064,6 @@ x64-mingw-ucrt:
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_usage_test.rb: 0.0
   test/workflow_waits_test.rb: 0.2
   test/xcodegen_required_test.rb: 0.0
 x86_64-linux:
@@ -1136,7 +1128,6 @@ x86_64-linux:
   test/integration/build_from_tools_test.rb: 0.0
   test/integration/build_output_test.rb: 0.4
   test/integration/built_app_test.rb: 304.5
-  test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.0
   test/integration/cpp_extension_test.rb: 5.9
   test/integration/deb_dependencies_test.rb: 1.2
@@ -1339,7 +1330,6 @@ x86_64-linux:
   test/workflow_ruby_spec_test.rb: 0.0
   test/workflow_scripts_test.rb: 0.0
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_usage_test.rb: 0.0
   test/workflow_waits_test.rb: 0.0
   test/xcodegen_required_test.rb: 0.0
 x86_64-linux-musl:
@@ -1404,7 +1394,6 @@ x86_64-linux-musl:
   test/integration/build_from_tools_test.rb: 0.3
   test/integration/build_output_test.rb: 0.7
   test/integration/built_app_test.rb: 231.4
-  test/integration/command_line_contract_test.rb: 0.0
   test/integration/command_test.rb: 0.1
   test/integration/cpp_extension_test.rb: 9.2
   test/integration/deb_dependencies_test.rb: 0.0
@@ -1606,6 +1595,5 @@ x86_64-linux-musl:
   test/workflow_ruby_spec_test.rb: 0.1
   test/workflow_scripts_test.rb: 0.1
   test/workflow_sparse_checkout_test.rb: 0.0
-  test/workflow_usage_test.rb: 0.0
   test/workflow_waits_test.rb: 0.1
   test/xcodegen_required_test.rb: 0.0

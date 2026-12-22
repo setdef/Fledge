@@ -1,0 +1,49 @@
+module Fledge
+  class CLI
+    class CommandLine
+      class Mistake < UsageError
+        REMOVED: Array[String]
+
+        DESKTOP_ONLY: Hash[String, String]
+
+        REASONS: Hash[String, String]
+
+        @path: Array[String]
+        @spec_command: Ferro::UsageLib::SpecCommand
+        @words: Array[String]
+        @tokens: Array[Ferro::UsageLib::Parse::TokenBinding]
+        @failure: Exception?
+
+        def initialize: (path: Array[String], command: Ferro::UsageLib::SpecCommand, words: Array[String], tokens: Array[Ferro::UsageLib::Parse::TokenBinding], failure: Exception?) -> void
+
+        def without_value: (String name) -> UsageError
+
+        private def explanation: () -> String
+
+        private def dash_value: () -> String?
+
+        private def missing_value: () -> String?
+
+        private def unknown_flag: () -> String?
+
+        private def refused_word: () -> String?
+
+        private def subcommands: () -> String
+
+        private def missing_command: () -> String?
+
+        private def missing_flag: () -> String?
+
+        private def broken?: (String name, Array[String] given) -> bool
+
+        private def refused_at: () -> Integer
+
+        private def role?: (Ferro::UsageLib::Parse::TokenBinding token, Module kind) -> bool
+
+        private def value_flag: (String switch) -> Ferro::UsageLib::SpecFlag?
+
+        private def needs: (String switch, Ferro::UsageLib::SpecFlag flag) -> String
+      end
+    end
+  end
+end

@@ -260,6 +260,8 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the ferro-kdl gem with the first fledge.kdl it reads, and
   # Steep reads its signatures, so it loads here too.
   require "ferro/kdl"
+  # fledge loads it with the command line's reader.
+  require "ferro/usage_lib"
   # Fledge loads the patchelf gem when a build first rewrites a file, and
   # sig/shims/patchelf.rbs declares it, so it loads here too.
   require "patchelf"

@@ -6,13 +6,11 @@ require "stringio"
 require "fledge/cli"
 
 # The exit statuses that docs/reference/fledge.usage.kdl lists in its
-# exit_code nodes are the ones the command returns. usage explain cannot
-# show a status, so test/integration/command_line_contract_test.rb leaves
-# them to this test, which reads the spec with ferro-kdl and runs the
-# CLI in this process.
+# exit_code nodes are the ones the command returns. The reader of the
+# command line doesn't use them, so this test reads the spec with
+# ferro-kdl and runs the CLI in this process.
 class CommandLineExitCodesTest < Minitest::Test
   SPEC = KdlTree.parse(File.read(File.expand_path("../docs/reference/fledge.usage.kdl", __dir__)))
-  EXE = File.expand_path("../exe/fledge", __dir__)
 
   # One command line for each status fledge itself returns.
   SCENARIOS = { 0 => ["--version"], 1 => ["build", "no-such-program.rb"], 2 => ["frobnicate"] }.freeze
@@ -23,7 +21,7 @@ class CommandLineExitCodesTest < Minitest::Test
 
   def test_each_status_is_what_the_command_line_that_has_it_returns
     SCENARIOS.each do |status, argv|
-      assert_equal status, Fledge::CLI.new(help_path: EXE, out: StringIO.new, err: StringIO.new).call(argv), argv.inspect
+      assert_equal status, Fledge::CLI.new(out: StringIO.new, err: StringIO.new).call(argv), argv.inspect
     end
   end
 

@@ -1,0 +1,56 @@
+module Fledge
+  class CLI
+    class CommandLine
+      SPEC: String
+
+      HELP_FLAGS: Array[String]
+
+      class Invocation < Data
+        attr_reader command: Array[String]
+        attr_reader values: CLI::values
+
+        def self.new: (command: Array[String], values: CLI::values) -> instance
+      end
+
+      class Help < Data
+        attr_reader page: String
+
+        def self.new: (String page) -> instance
+      end
+
+      class Version < Data
+        def self.new: () -> instance
+      end
+
+      @spec: Ferro::UsageLib::Spec
+
+      def self.values_of: (Array[String] command, Array[String] argv) -> CLI::values
+
+      def initialize: (?String path) -> void
+
+      def read: (Array[String] argv) -> (Invocation | Help | Version)
+
+      def help: (?Array[String] path, ?long: bool) -> String
+
+      def usage: (?Array[String] path) -> String
+
+      private def bind: (Array[String] words) -> (Invocation | Help | Version)
+
+      private def invocation: (Ferro::UsageLib::Parse::ParseOutput output, Array[String] words) -> Invocation
+
+      private def mistake: (Array[String] words, Exception? failure) -> Mistake
+
+      private def parser: () -> Ferro::UsageLib::Parser
+
+      private def tokens: (Array[String] words) -> Array[Ferro::UsageLib::Parse::TokenBinding]
+
+      private def reached: (Array[String] words) -> Array[String]
+
+      private def path_of: (Array[Ferro::UsageLib::Parse::TokenBinding] tokens) -> Array[String]
+
+      private def command: (Array[String] path) -> Ferro::UsageLib::SpecCommand
+
+      private def leaves: (Ferro::UsageLib::SpecCommand command) -> Array[Ferro::UsageLib::SpecCommand]
+    end
+  end
+end

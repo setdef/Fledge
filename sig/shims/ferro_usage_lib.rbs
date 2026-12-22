@@ -1,0 +1,121 @@
+# The part of the ferro-usage_lib gem (https://github.com/setdef/Ferro) that
+# Fledge uses, declared here because the gem's signatures don't load by
+# name: it packages the two files of an optional feature, which declare one
+# method twice (setdef/Ferro#532). This file goes once a release's do, and
+# rbs and Steep take the gem's.
+module Ferro
+  module UsageLib
+    class Error < StandardError
+      class UsageErr < StandardError
+        class Help < UsageErr
+        end
+
+        class Version < UsageErr
+        end
+
+        class MissingSubcommand < UsageErr
+        end
+      end
+    end
+
+    module Miette
+      class Error < StandardError
+      end
+    end
+
+    class Spec
+      attr_accessor cmd: SpecCommand
+
+      def self.from_str: (String text) -> instance
+    end
+
+    class SpecCommand
+      attr_accessor name: String
+      attr_accessor usage: String
+      attr_accessor subcommands: Hash[String, SpecCommand]
+      attr_accessor flags: Array[SpecFlag]
+    end
+
+    class SpecFlag
+      attr_accessor name: String
+      attr_accessor short: Array[String]
+      attr_accessor long: Array[String]
+      attr_accessor arg: SpecArg?
+      attr_accessor conflicts: Array[String]
+      attr_accessor requires: Array[String]
+    end
+
+    class SpecArg
+      attr_accessor name: String
+    end
+
+    module Docs
+      module Cli
+        def self.render_help: (Spec spec, SpecCommand cmd, bool long) -> String
+      end
+    end
+
+    module Parse
+      class Parser
+        def initialize: (Spec spec) -> void
+
+        def with_env: (Hash[String, String] env) -> self
+
+        def explain: (Array[String] input) -> ParseOutput
+
+        def explain_refused: (Array[String] input) -> ParseOutput
+      end
+
+      class ParseOutput
+        attr_accessor cmds: Array[SpecCommand]
+        attr_accessor args: Hash[SpecArg, ParseValue]
+        attr_accessor flags: Hash[SpecFlag, ParseValue]
+        attr_accessor tokens: Array[TokenBinding]
+
+        def errors: () -> Array[Error::UsageErr]
+      end
+
+      module ParseValue
+        def to_s: () -> String
+      end
+
+      class Refused < StandardError
+        attr_reader tokens: Array[TokenBinding]
+      end
+
+      class TokenBinding
+        attr_accessor index: Integer
+        attr_accessor word: String
+        attr_accessor roles: Array[TokenRole]
+      end
+
+      module TokenRole
+        class Command < Data
+          include TokenRole
+
+          attr_reader name: String
+        end
+
+        class Flag < Data
+          include TokenRole
+
+          attr_reader flag: SpecFlag
+        end
+
+        class Arg < Data
+          include TokenRole
+        end
+
+        class UnknownFlag < Data
+          include TokenRole
+        end
+
+        class Refused < Data
+          include TokenRole
+        end
+      end
+    end
+
+    class Parser = Parse::Parser
+  end
+end

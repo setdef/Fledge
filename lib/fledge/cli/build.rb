@@ -25,6 +25,7 @@ require_relative "../runtime_contents"
 require_relative "../runtimes"
 require_relative "../signing"
 require_relative "build/options"
+require_relative "command_line"
 
 module Fledge
   class CLI
@@ -71,9 +72,6 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class Build
-      # The output folder when you give no <tt>--out</tt>.
-      DEFAULT_OUT = "dist"
-
       # Creates the command.
       #
       # [out] Where results go, such as <tt>$stdout</tt>.
@@ -126,7 +124,9 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def call(argv)
-        perform(Options.parse(argv, phone: @phone&.name))
+        phone = @phone
+        words = phone ? [phone.name, "project"] : ["build"]
+        perform(Options.of(CommandLine.values_of(words, argv)))
       end
 
       # Runs the command as +options+ ask, and returns the exit status:

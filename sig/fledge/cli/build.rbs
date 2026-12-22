@@ -1,8 +1,6 @@
 module Fledge
   class CLI
     class Build
-      DEFAULT_OUT: String
-
       @out: CLI::_Output
       @err: CLI::_Output
       @env: Runtimes::_Env

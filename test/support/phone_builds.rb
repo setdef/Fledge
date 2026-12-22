@@ -29,10 +29,16 @@ module PhoneBuilds
   def ios = Fledge::MobilePlatform.find("ios")
   def android = Fledge::MobilePlatform.find("android")
 
+  # Where this computer's environment says to look for an NDK.
+  def self.ndk_places
+    Fledge::MobileExtensions::NDK::Places.new(folder: ENV["ANDROID_NDK_ROOT"], variable: "ANDROID_NDK_ROOT",
+      sdks: [ENV["ANDROID_HOME"], ENV["ANDROID_SDK_ROOT"]].compact)
+  end
+
   # The NDK where this computer has one; the test skips without it
   # (AndroidRequired).
   def android_ndk
-    Fledge::MobileExtensions::NDK.find(ENV, host: Fledge::Platform.local)
+    Fledge::MobileExtensions::NDK.find(PhoneBuilds.ndk_places, host: Fledge::Platform.local)
   rescue Fledge::Error => e
     android_missing(e.message)
   end

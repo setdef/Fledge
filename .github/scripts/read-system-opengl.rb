@@ -64,7 +64,9 @@ module SystemOpenGL
     readings = {}
     dir = Dir.mktmpdir("fledge-readobj")
     begin
-      archive = Fledge::Runtimes.new.archive(Fledge::Platform.local)
+      runtimes = Fledge::Runtimes.new(folder: ENV["FLEDGE_RUNTIME_DIR"], unchecked: !ENV["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.empty?,
+        mirror: ENV["FLEDGE_RUNTIME_MIRROR"], cache_home: ENV["XDG_CACHE_HOME"])
+      archive = runtimes.archive(Fledge::Platform.local)
       readobj = Fledge::RuntimeContents.read(archive).tool(Fledge::AppGems::READOBJ, into: dir)
       puts "#{Fledge::AppGems::READOBJ}: #{readobj || 'not in the runtime'}"
 

@@ -788,12 +788,12 @@ class MobileExtensionsBuildTest < Minitest::Test
   # computer's runtime, whose Ruby runs mkmf, is that shared copy too.
   def compile(runtimes_dir, phone, packages, build_args: {}, dependencies: {})
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes_dir)
-    runtimes = Fledge::Runtimes.new(env:)
+    runtimes = Fledge::Runtimes.new(folder: runtimes_dir, unchecked: !env["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.empty?)
     root = block_given? ? changeable_runtime(runtimes, phone) { |own| yield own } : shared_runtime(runtimes, phone)
     host = Fledge::Platform.local
     log = StringIO.new
     Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host:, runtimes:, work: File.join(@dir, "work"), log:,
-      gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:, host_tree: shared_runtime(runtimes, host)).call(root)
+      gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:, host_tree: shared_runtime(runtimes, host), ndk_places: PhoneBuilds.ndk_places).call(root)
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"
   end

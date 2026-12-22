@@ -26,7 +26,9 @@ class DownloadCache
   # <tt>~/.cache/fledge/downloads</tt>, beside fledge build's own runtimes
   # (Fledge::Runtimes#cache), read from +env+.
   def self.folder(env = ENV)
-    File.join(File.dirname(Fledge::Runtimes.new(env:).cache), "downloads")
+    cache_home = env["XDG_CACHE_HOME"].to_s
+    cache_home = File.join(env["HOME"] || Dir.home, ".cache") if cache_home.empty?
+    File.join(File.dirname(Fledge::Runtimes.new(cache_home:).cache), "downloads")
   end
 
   # A cache in the folder +folder+ (default: DownloadCache.folder). A

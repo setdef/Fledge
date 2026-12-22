@@ -266,7 +266,7 @@ class BuildFromTest < Minitest::Test
 
     app = Fledge::App.at(File.join(@dir, "game"))
     choosing = app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN))
-    runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })
+    runtimes = Fledge::Runtimes.new(folder: @runtimes)
     assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.opt_in_components?
 
     built = Fledge::BuiltApp.at(built_player, platform: Fledge::Platform.find(LINUX), runtimes:)
@@ -298,7 +298,7 @@ class BuildFromTest < Minitest::Test
   # app's, in the notices folder a person may have deleted.
   def test_the_old_apps_bill_of_materials_is_read_from_its_notices
     from = built_player
-    read = -> { Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes })).sbom }
+    read = -> { Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes: Fledge::Runtimes.new(folder: @runtimes)).sbom }
 
     error = assert_raises(Fledge::Error) { read.call }
     assert_equal "--from #{from} has no notices/sbom.spdx.json, which fledge build put in it. Build from an app that keeps its notices folder.", error.message
@@ -324,7 +324,7 @@ class BuildFromTest < Minitest::Test
       "# Built on its platform's opt-in runtime.\nentry = main.rb\n")
     app = Fledge::App.at(game)
     cache = File.join(@dir, "cache")
-    built = Fledge::BuiltApp.at(from, platform: windows, runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => cache }))
+    built = Fledge::BuiltApp.at(from, platform: windows, runtimes: Fledge::Runtimes.new(folder: @runtimes, cache_home: cache))
 
     built.adopt(app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN)))
     error = assert_raises(Fledge::Error) { built.unpack(app_names: ["Game"], work: File.join(@dir, "work")) }

@@ -378,7 +378,7 @@ module Fledge
     # [host_tree] The root of this computer's runtime, already unpacked,
     #             which the build runs and never changes (default: the
     #             runtime unpacked into +work+).
-    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil)
+    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil, ndk_places: NDK::Places.new)
       @platform = platform
       @gem_dir = gem_dir
       @packages = packages
@@ -389,6 +389,7 @@ module Fledge
       @runtimes = runtimes
       @work = work
       @env = env
+      @ndk_places = ndk_places
       @log = log
       @runner = Runner.new(log:, env:)
       @ndk = nil # : NDK?
@@ -417,7 +418,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def call(tree)
-      ndk = @ndk = (@platform.name == "android") ? NDK.find(@env, host: @host) : nil
+      ndk = @ndk = (@platform.name == "android") ? NDK.find(@ndk_places, host: @host) : nil
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
       builds = Targets.new(work: @work).call(tree, ndk).to_h do |target|
         built = compile_target(target)

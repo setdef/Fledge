@@ -63,7 +63,7 @@ module Fledge
   #   runtimes.archive(Fledge::Platform.find("x86_64-linux"))
   #   # => "/home/you/.cache/fledge/runtimes/fledge-runtime-0.0.0-x86_64-linux.tar.gz"
   #
-  #   runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => "tmp/runtime" })
+  #   runtimes = Fledge::Runtimes.new(folder: "tmp/runtime")
   #   runtimes.archive(Fledge::Platform.find("arm64-darwin"))
   #   # => "/path/to/tmp/runtime/fledge-runtime-0.0.0-arm64-darwin.tar.gz"
   #--
@@ -113,9 +113,16 @@ module Fledge
 
     # Creates the finder.
     #
-    # [env] The environment to read +FLEDGE_RUNTIME_DIR+,
-    #       +FLEDGE_RUNTIME_DIR_UNCHECKED+, +FLEDGE_RUNTIME_MIRROR+,
-    #       +XDG_CACHE_HOME+, and +HOME+ from (default: +ENV+).
+    # [folder] A folder of runtime archives to take runtimes from, and
+    #          nowhere else, or +nil+ (the default).
+    # [unchecked] Whether to use a runtime from +folder+ without checking
+    #             it (default: +false+).
+    # [mirror] A server that holds copies of the release's files, to
+    #          download a runtime from, or +nil+ (the default).
+    # [cache_home] The folder of every program's cache, which holds
+    #              Fledge's (default: <tt>.cache</tt> in your home folder).
+    # [env] The environment to read a download's proxy from, as
+    #       Fledge::Download does (default: +ENV+).
     # [releases] Where Fledge's releases keep their assets, which the
     #            release's SUMS always downloads from, and a runtime when
     #            no mirror is set (default: RELEASES).
@@ -127,8 +134,12 @@ module Fledge
     #         that failed for a moment (default: Download::WAITS).
     # [opt_in] Whether to find each platform's opt-in runtime in place
     #            of its default one (default: +false+).
-    def initialize(env: ENV, releases: RELEASES, log: nil, sums: nil, waits: Download::WAITS, opt_in: false)
+    def initialize(folder: nil, unchecked: false, mirror: nil, cache_home: nil, releases: RELEASES, log: nil, sums: nil, waits: Download::WAITS, opt_in: false, env: ENV)
       @env = env
+      @folder = folder.to_s
+      @unchecked = unchecked
+      @mirror = mirror.to_s
+      @cache_home = cache_home.to_s
       @opt_in = opt_in
       @releases = releases
       @log = log
@@ -155,7 +166,8 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def with(opt_in:)
-      self.class.new(env: @env, releases: @releases, log: @log, sums: @sums, waits: @waits, opt_in:)
+      self.class.new(folder: @folder, unchecked: @unchecked, mirror: @mirror, cache_home: @cache_home, releases: @releases, log: @log, sums: @sums,
+        waits: @waits, opt_in:, env: @env)
     end
 
     # The oldest Linux that apps run on when they are built on the runtime
@@ -194,7 +206,7 @@ module Fledge
     #++
     def archive(platform)
       name = file_name(platform)
-      directory = @env["FLEDGE_RUNTIME_DIR"].to_s
+      directory = @folder
       unless directory.empty?
         return in_directory(directory, name) { released } || raise(Error, "FLEDGE_RUNTIME_DIR is #{directory}, which has no #{name}")
       end
@@ -219,14 +231,13 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Runtimes.new(env: {}).at_hand(Fledge::Platform.local) # => nil
+    #   Fledge::Runtimes.new(cache_home: "/nowhere").at_hand(Fledge::Platform.local) # => nil
     #--
     # SPDX-SnippetEnd
     #++
     def at_hand(platform)
       name = file_name(platform)
-      directory = @env["FLEDGE_RUNTIME_DIR"].to_s
-      return in_directory(directory, name) { kept_sums } unless directory.empty?
+      return in_directory(@folder, name) { kept_sums } unless @folder.empty?
 
       cached = File.join(cache, name)
       sha256 = kept_sums&.fetch(name, nil)
@@ -243,14 +254,13 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Runtimes.new(env: { "HOME" => "/home/you" }).cache
+    #   Fledge::Runtimes.new(cache_home: "/home/you/.cache").cache
     #   # => "/home/you/.cache/fledge/runtimes"
     #--
     # SPDX-SnippetEnd
     #++
     def cache
-      base = @env["XDG_CACHE_HOME"].to_s
-      base = File.join(@env["HOME"] || Dir.home, ".cache") if base.empty?
+      base = @cache_home.empty? ? File.join(Dir.home, ".cache") : @cache_home
       File.join(File.expand_path(base), "fledge", "runtimes")
     end
 
@@ -273,7 +283,7 @@ module Fledge
     # says, or when it matches what the release lists for +name+. Any
     # other runtime fails the build.
     private def checked(directory, name, path, sums)
-      if unchecked?
+      if @unchecked
         @log&.puts "#{name} in FLEDGE_RUNTIME_DIR (#{directory}) is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set"
         return path
       end
@@ -291,14 +301,6 @@ module Fledge
         "yourself (rake runtime), set FLEDGE_RUNTIME_DIR_UNCHECKED=1 to use it unchecked."
     end
 
-    # Whether FLEDGE_RUNTIME_DIR_UNCHECKED is set to anything but empty,
-    # 0, f, false, n, or no, as Bundler reads a switch it takes from the
-    # environment (Bundler::Settings#to_bool, lib/bundler/settings.rb in
-    # bundler 4.0.20).
-    private def unchecked?
-      !@env["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.match?(/\A(false|f|no|n|0|)\z/i)
-    end
-
     private def cached_matches?(cached, sha256)
       return true if Digest::SHA256.file(cached).hexdigest == sha256
 
@@ -307,7 +309,7 @@ module Fledge
     end
 
     private def download(name, destination, sha256)
-      mirror = @env["FLEDGE_RUNTIME_MIRROR"].to_s.sub(%r{/+\z}, "")
+      mirror = @mirror.sub(%r{/+\z}, "")
       return from_mirror(mirror, name, destination, sha256) unless mirror.empty?
 
       from_release(name, destination, sha256)

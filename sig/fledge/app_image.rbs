@@ -7,7 +7,7 @@ module Fledge
 
     MKFS_TIME: Array[String]
 
-    def self.write: (identity: Identity, folder: String, tools: String?, to: String) -> String
+    def self.write: (identity: Identity, folder: String, tools: String?, to: String, ?timestamped: bool) -> String
 
     private def self.add_appdir: (String appdir, Identity identity) -> void
   end

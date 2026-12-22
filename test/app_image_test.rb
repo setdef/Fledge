@@ -27,13 +27,13 @@ class AppImageTest < Minitest::Test
   # Writes the AppImage of a folder with the app's program and desktop
   # entry, with RUNTIME in its runtime's tools folder unless +tools+ says
   # otherwise, and returns its path.
-  def build(dir, identity: self.identity, tools: :runtime)
+  def build(dir, identity: self.identity, tools: :runtime, timestamped: false)
     folder = File.join(dir, "My App-x86_64-linux")
     Fledge::Entry.file("My App", "#!/bin/sh\n", mode: 0o755).write_into(folder)
     Fledge::Entry.file("com.example.MyApp.desktop", "[Desktop Entry]\n").write_into(folder)
     installer = File.join(dir, "tools")
     RUNTIME.write_into(installer)
-    Fledge::AppImage.write(identity:, folder:, tools: (tools == :runtime) ? installer : tools, to: "#{folder}.AppImage")
+    Fledge::AppImage.write(identity:, folder:, tools: (tools == :runtime) ? installer : tools, to: "#{folder}.AppImage", timestamped:)
   end
 
   # What unsquashfs lists in the AppImage's file system, after the
@@ -101,7 +101,7 @@ class AppImageTest < Minitest::Test
   # set the AppImage leaves the options out and takes its time from it.
   def test_an_appimage_is_written_with_source_date_epoch_set
     Dir.mktmpdir do |dir|
-      listed = with_env("SOURCE_DATE_EPOCH" => "1700000000", "TZ" => "UTC") { listing(build(dir)) }
+      listed = with_env("SOURCE_DATE_EPOCH" => "1700000000", "TZ" => "UTC") { listing(build(dir, timestamped: true)) }
 
       assert_match %r{^-rwxr-xr-x root/root .* 2023-11-14 22:13 /My App$}, listed
     end

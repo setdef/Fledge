@@ -109,7 +109,7 @@ class InstallersTest < Minitest::Test
   def test_a_missing_deb_changelog_is_named_as_fledge_kdl_spells_it
     Dir.mktmpdir do |dir|
       logged = app(dir, "kind windowed\nidentifier \"com.example.Hello\"\nlinux {\n    deb-changelog \"CHANGELOG.md\"\n}\n")
-      error = assert_raises(Fledge::Error) { Fledge::Installers.write("deb", app: logged, folder: File.join(dir, "out"), platform: LINUX, tools: nil, glibc: "2.28") }
+      error = assert_raises(Fledge::Error) { Fledge::Installers.write("deb", app: logged, folder: File.join(dir, "out"), platform: LINUX, tools: nil, glibc: "2.28", timestamped: false) }
 
       assert_equal "#{File.join(logged.root, 'fledge.kdl')}: linux: deb-changelog names CHANGELOG.md, which is not a file in #{logged.root}", error.message
     end
@@ -137,7 +137,7 @@ class InstallersTest < Minitest::Test
     tools = File.join(dir, "tools")
     StandInProgram.write(File.join(tools, "nsis", "Bin", "makensis.exe"), "print File.binread(ARGV.last)\nexit 1\n")
 
-    assert_raises(Fledge::Error) { Fledge::Installers.write("nsis", app: windowed, folder:, platform: WINDOWS, tools:, signing:) }.message
+    assert_raises(Fledge::Error) { Fledge::Installers.write("nsis", app: windowed, folder:, platform: WINDOWS, tools:, signing:, timestamped: false) }.message
   end
 
   # LZMA's compressor is under the CPL-1.0, which only an opt-in runtime

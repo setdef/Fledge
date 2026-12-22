@@ -395,14 +395,16 @@ class MobileExtensionsTest < Minitest::Test
     FileUtils.mkdir_p(File.join(explicit, "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin"))
 
     assert_equal File.join(sdk, "ndk", "30.0.14904198"),
-      Fledge::MobileExtensions::NDK.find({ "ANDROID_HOME" => sdk }, host: Fledge::Platform.find("x86_64-linux")).root
-    assert_equal explicit, Fledge::MobileExtensions::NDK.find({ "ANDROID_NDK_ROOT" => explicit, "ANDROID_HOME" => sdk }, host: Fledge::Platform.find("x86_64-linux")).root
+      Fledge::MobileExtensions::NDK.find(places(sdks: [sdk]), host: Fledge::Platform.find("x86_64-linux")).root
+    assert_equal explicit, Fledge::MobileExtensions::NDK.find(places(folder: explicit, variable: "ANDROID_NDK_ROOT", sdks: [sdk]), host: Fledge::Platform.find("x86_64-linux")).root
     assert_equal File.join(explicit, "toolchains", "llvm", "prebuilt", "linux-x86_64", "bin"),
       Fledge::MobileExtensions::NDK.new(explicit, host: Fledge::Platform.find("x86_64-linux")).bin
   end
 
+  def places(**) = Fledge::MobileExtensions::NDK::Places.new(**)
+
   def test_a_missing_ndk_says_what_to_install_and_where_it_looked
-    error = assert_raises(Fledge::Error) { Fledge::MobileExtensions::NDK.find({ "HOME" => @dir }, host: Fledge::Platform.find("x86_64-linux")) }
+    error = assert_raises(Fledge::Error) { Fledge::MobileExtensions::NDK.find(places(home: @dir), host: Fledge::Platform.find("x86_64-linux")) }
 
     assert_includes error.message, "fledge needs the Android NDK"
     refute_includes error.message, "fledge build", "fledge android project raises this too"

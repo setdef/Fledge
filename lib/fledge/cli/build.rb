@@ -134,7 +134,7 @@ module Fledge
       # for a phone's name with no such folder.
       def perform(options)
         host = Platform.local(@host)
-        from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: Runtimes.new(env: @env, log: @err, sums: @sums)) }
+        from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: finder) }
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
@@ -184,9 +184,28 @@ module Fledge
         Signing.for(host, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
       end
 
+      # Whether SOURCE_DATE_EPOCH is set, which mksquashfs reads itself.
+      private def timestamped
+        !@env["SOURCE_DATE_EPOCH"].nil?
+      end
+
+      # The finder of runtimes, as the environment sets it.
+      private def finder(**)
+        unchecked = !@env["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.match?(/\A(false|f|no|n|0|)\z/i)
+        Runtimes.new(folder: @env["FLEDGE_RUNTIME_DIR"], unchecked:, mirror: @env["FLEDGE_RUNTIME_MIRROR"],
+          cache_home: @env["XDG_CACHE_HOME"], log: @err, sums: @sums, env: @env, **)
+      end
+
+      # Where the environment says to look for an Android NDK.
+      private def ndk_places
+        variable = MobileExtensions::NDK::VARIABLES.find { |name| !@env[name].to_s.empty? }
+        sdks = [@env["ANDROID_HOME"], @env["ANDROID_SDK_ROOT"]].map(&:to_s)
+        MobileExtensions::NDK::Places.new(folder: variable && @env[variable], variable:, sdks:)
+      end
+
       private def build(app, project, platform, out, signing)
         out_dir = out_dir(app, out)
-        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, opt_in: app.config.opt_in_components?)
+        runtimes = finder(opt_in: app.config.opt_in_components?)
         work_folder do |work|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(platform)
@@ -199,7 +218,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || []), out_dir)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], timestamped:), out_dir)
         end
       end
 
@@ -209,7 +228,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:), out_dir)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, timestamped:), out_dir)
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -257,7 +276,7 @@ module Fledge
         phone.check_host(host)
         out_dir = out_dir(app, out)
 
-        runtimes = Runtimes.new(env: @env, log: @err, sums: @sums, opt_in: app.config.opt_in_components?)
+        runtimes = finder(opt_in: app.config.opt_in_components?)
         writer = MobileProject.for(phone)
         work_folder do |work|
           gems = gems_for(app, project, runtimes, work)
@@ -303,7 +322,7 @@ module Fledge
 
         MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,
           work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
-          dependencies: gems.extension_dependencies)
+          dependencies: gems.extension_dependencies, ndk_places:)
       end
 
       # The app's gems, for an app with a Gemfile: Fledge keeps the gems it

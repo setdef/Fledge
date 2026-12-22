@@ -136,8 +136,8 @@ module Fledge
 
     # Writes every installer +app+ gets on +platform+ (Installers.formats)
     # from its built folder +folder+, and returns their paths.
-    def self.write_all(app, platform, folder:, tools:, signing: nil, glibc: nil)
-      formats(app, platform).map { |format| write(format, app:, folder:, platform:, tools:, signing:, glibc:) }
+    def self.write_all(app, platform, folder:, tools:, signing: nil, glibc: nil, timestamped:)
+      formats(app, platform).map { |format| write(format, app:, folder:, platform:, tools:, signing:, glibc:, timestamped:) }
     end
 
     # Writes +app+'s +format+ installer from its built folder +folder+,
@@ -157,17 +157,17 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::Installers.write("dmg", app:, folder: "dist/MyApp-arm64-darwin", platform:, tools: nil)
+    #   Fledge::Installers.write("dmg", app:, folder: "dist/MyApp-arm64-darwin", platform:, tools: nil, timestamped: false)
     #   # => "dist/MyApp-arm64-darwin.dmg"
     #--
     # SPDX-SnippetEnd
     #++
-    def self.write(format, app:, folder:, platform:, tools:, signing: nil, glibc: nil)
+    def self.write(format, app:, folder:, platform:, tools:, signing: nil, glibc: nil, timestamped:)
       to = file_name(format, folder)
       identity = app.identity
       case format
       when "dmg" then Dmg.write(File.join(folder, "#{identity.name}.app"), name: identity.name, to:, signing: (signing if signing.is_a?(MacSigning)))
-      when "appimage" then AppImage.write(identity:, folder:, tools:, to:)
+      when "appimage" then AppImage.write(identity:, folder:, tools:, to:, timestamped:)
       when "deb" then deb(app, folder:, platform:, to:, glibc: glibc.to_s)
       when "msix" then Msix.new(identity:, windows: app.config.windows, folder:, platform:, to:, signing: windows_signer(signing)).write
       else nsis(app, identity:, folder:, platform:, to:, signing:).write(tools)

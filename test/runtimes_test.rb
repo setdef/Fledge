@@ -34,14 +34,14 @@ class RuntimesTest < Minitest::Test
       FileUtils.cp(default, opt_in_file)
       File.binwrite(opt_in_file, "#{File.binread(opt_in_file)}copyleft")
       sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(opt_in_file) => File.binread(opt_in_file))
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true)
+      runtimes = Fledge::Runtimes.new(folder: dir, sums:, opt_in: true)
 
       assert_equal opt_in_file, runtimes.archive(LINUX)
       assert_equal opt_in_file, runtimes.at_hand(LINUX)
       File.delete(opt_in_file)
-      error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true).archive(LINUX) }
+      error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(folder: dir, sums:, opt_in: true).archive(LINUX) }
       assert_equal "FLEDGE_RUNTIME_DIR is #{dir}, which has no #{File.basename(opt_in_file)}", error.message
-      assert_nil Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:, opt_in: true).at_hand(LINUX)
+      assert_nil Fledge::Runtimes.new(folder: dir, sums:, opt_in: true).at_hand(LINUX)
     end
   end
 
@@ -53,7 +53,7 @@ class RuntimesTest < Minitest::Test
       copyleft = File.join(dir, Fledge::Runtimes.file_name(LINUX, opt_in: true))
       File.binwrite(copyleft, "#{File.binread(default)}copyleft")
       sums = write_sums(dir, File.basename(default) => File.binread(default), File.basename(copyleft) => File.binread(copyleft))
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, sums:)
+      runtimes = Fledge::Runtimes.new(folder: dir, sums:)
 
       assert_equal [copyleft, default], [runtimes.with(opt_in: true).at_hand(LINUX), runtimes.with(opt_in: true).with(opt_in: false).at_hand(LINUX)]
     end
@@ -65,7 +65,7 @@ class RuntimesTest < Minitest::Test
     server = LoopbackServer.new
     Dir.mktmpdir do |home|
       default = Fledge::Runtimes.file_name(LINUX)
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), opt_in: true,
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"), opt_in: true,
         sums: write_sums(home, default => "the default runtime"))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
@@ -82,7 +82,7 @@ class RuntimesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       archive = FakeRuntime.write(dir, LINUX)
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, releases: "http://127.0.0.1:1", log:,
+      runtimes = Fledge::Runtimes.new(folder: dir, releases: "http://127.0.0.1:1", log:,
         sums: write_sums(dir, File.basename(archive) => File.binread(archive)))
 
       assert_equal archive, runtimes.archive(LINUX)
@@ -102,7 +102,7 @@ class RuntimesTest < Minitest::Test
       archive = FakeRuntime.write(dir, LINUX)
       sums = write_sums(dir, File.basename(archive) => "the released runtime")
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, log:, sums:)
+      runtimes = Fledge::Runtimes.new(folder: dir, log:, sums:)
 
       [-> { runtimes.archive(LINUX) }, -> { runtimes.at_hand(LINUX) }].each do |take|
         error = assert_raises(Fledge::Error, &take)
@@ -127,21 +127,15 @@ class RuntimesTest < Minitest::Test
         "since FLEDGE_RUNTIME_DIR_UNCHECKED is set\n"
       release = LoopbackServer.new
 
-      ["1", "true", "yes"].each do |value|
-        log = StringIO.new
-        runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir, "FLEDGE_RUNTIME_DIR_UNCHECKED" => value },
-          releases: release.url("/r"), log:)
-        assert_equal archive, runtimes.archive(LINUX)
-        assert_equal archive, runtimes.archive(LINUX)
-        assert_equal archive, runtimes.at_hand(LINUX)
-        assert_equal notice, log.string, "said once, however often the build takes the runtime"
-      end
+      log = StringIO.new
+      runtimes = Fledge::Runtimes.new(folder: dir, unchecked: true, releases: release.url("/r"), log:)
+      assert_equal archive, runtimes.archive(LINUX)
+      assert_equal archive, runtimes.archive(LINUX)
+      assert_equal archive, runtimes.at_hand(LINUX)
+      assert_equal notice, log.string, "said once, however often the build takes the runtime"
       assert_empty release.requests
-      ["", "0", "f", "false", "FALSE", "n", "no"].each do |value|
-        runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir, "FLEDGE_RUNTIME_DIR_UNCHECKED" => value },
-          sums: write_sums(dir, File.basename(archive) => "the released runtime"))
-        assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
-      end
+      runtimes = Fledge::Runtimes.new(folder: dir, sums: write_sums(dir, File.basename(archive) => "the released runtime"))
+      assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
     ensure
       release&.stop
     end
@@ -156,15 +150,15 @@ class RuntimesTest < Minitest::Test
       cache = File.join(home, ".cache/fledge/runtimes")
       FileUtils.mkdir_p(cache)
       cached = FakeRuntime.write(cache, LINUX)
-      env = { "HOME" => home }
+      cache_home = File.join(home, ".cache")
 
-      assert_nil Fledge::Runtimes.new(env:, releases: release.url("/r")).at_hand(LINUX), "no SHA256SUMS in the cache"
+      assert_nil Fledge::Runtimes.new(cache_home:, releases: release.url("/r")).at_hand(LINUX), "no SHA256SUMS in the cache"
       write_cached_sums(home, File.basename(cached) => File.binread(cached))
-      assert_equal cached, Fledge::Runtimes.new(env:, releases: release.url("/r")).at_hand(LINUX)
-      assert_nil Fledge::Runtimes.new(env:, releases: release.url("/r")).at_hand(Fledge::Platform.find("aarch64-linux"))
+      assert_equal cached, Fledge::Runtimes.new(cache_home:, releases: release.url("/r")).at_hand(LINUX)
+      assert_nil Fledge::Runtimes.new(cache_home:, releases: release.url("/r")).at_hand(Fledge::Platform.find("aarch64-linux"))
 
       File.write(cached, "swapped in the cache")
-      assert_nil Fledge::Runtimes.new(env:, releases: release.url("/r")).at_hand(LINUX)
+      assert_nil Fledge::Runtimes.new(cache_home:, releases: release.url("/r")).at_hand(LINUX)
       assert_empty release.requests
     end
   ensure
@@ -175,7 +169,7 @@ class RuntimesTest < Minitest::Test
     release = LoopbackServer.new
     Dir.mktmpdir do |dir|
       archive = FakeRuntime.write(dir, LINUX)
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir, "HOME" => dir }, releases: release.url("/r"))
+      runtimes = Fledge::Runtimes.new(folder: dir, cache_home: File.join(dir, ".cache"), releases: release.url("/r"))
 
       error = assert_raises(Fledge::Error) { runtimes.at_hand(LINUX) }
       assert_equal "FLEDGE_RUNTIME_DIR is #{dir}: #{File.basename(archive)} can't be checked without the " \
@@ -187,11 +181,10 @@ class RuntimesTest < Minitest::Test
     release&.stop
   end
 
-  def test_the_cache_follows_xdg_cache_home_then_home
-    assert_equal File.expand_path("/x/fledge/runtimes"),
-      Fledge::Runtimes.new(env: { "XDG_CACHE_HOME" => "/x", "HOME" => "/h" }).cache
-    assert_equal File.expand_path("/h/.cache/fledge/runtimes"),
-      Fledge::Runtimes.new(env: { "XDG_CACHE_HOME" => "", "HOME" => "/h" }).cache
+  def test_the_cache_is_in_the_cache_home_or_dot_cache_at_home
+    assert_equal File.expand_path("/x/fledge/runtimes"), Fledge::Runtimes.new(cache_home: "/x").cache
+    home = File.expand_path(File.join(Dir.home, ".cache/fledge/runtimes"))
+    assert_equal [home, home], [Fledge::Runtimes.new.cache, Fledge::Runtimes.new(cache_home: "").cache]
   end
 
   # A build with the runtime and the release's SHA256SUMS in its cache
@@ -204,7 +197,7 @@ class RuntimesTest < Minitest::Test
       archive = FakeRuntime.write(cache, LINUX)
       write_cached_sums(home, File.basename(archive) => File.binread(archive))
 
-      assert_equal archive, Fledge::Runtimes.new(env: { "HOME" => home }, releases: release.url("/r")).archive(LINUX)
+      assert_equal archive, Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: release.url("/r")).archive(LINUX)
       assert_empty release.requests
     end
   ensure
@@ -223,7 +216,7 @@ class RuntimesTest < Minitest::Test
       File.write(cached, "swapped in the cache")
       write_cached_sums(home, name => body)
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), log:)
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"), log:)
 
       assert_equal cached, runtimes.archive(LINUX)
       assert_equal body, File.binread(cached)
@@ -245,7 +238,7 @@ class RuntimesTest < Minitest::Test
       server = LoopbackServer.new("#{RELEASE}/SHA256SUMS" => [200, {}, sums], "#{RELEASE}/#{name}" => [200, {}, body])
       log = StringIO.new
       Dir.mktmpdir do |home|
-        path = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), log:).archive(LINUX)
+        path = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"), log:).archive(LINUX)
 
         assert_equal File.join(home, ".cache/fledge/runtimes", name), path
         assert_equal body, File.binread(path)
@@ -253,7 +246,7 @@ class RuntimesTest < Minitest::Test
         assert_equal ["#{RELEASE}/SHA256SUMS", "#{RELEASE}/#{name}"], server.requests
         assert_equal sums, File.read(File.join(home, ".cache/fledge/runtimes/v#{Fledge::VERSION}/SHA256SUMS"))
 
-        assert_equal path, Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r")).archive(LINUX)
+        assert_equal path, Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r")).archive(LINUX)
         assert_equal 2, server.requests.size, "the next build reads both from the cache"
       end
     ensure
@@ -272,7 +265,7 @@ class RuntimesTest < Minitest::Test
     release = LoopbackServer.new("#{RELEASE}/SHA256SUMS" => [200, {}, sums_text(name => body)])
     Dir.mktmpdir do |home|
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => "#{mirror.url('/fledge')}/" },
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), mirror: "#{mirror.url('/fledge')}/",
         releases: release.url("/r"), log:)
 
       path = runtimes.archive(LINUX)
@@ -296,7 +289,7 @@ class RuntimesTest < Minitest::Test
     tampered = "tampered"
     mirror = LoopbackServer.new("/v#{Fledge::VERSION}/#{name}" => [200, {}, tampered])
     Dir.mktmpdir do |home|
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => mirror.url("") },
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), mirror: mirror.url(""),
         releases: "http://127.0.0.1:1", sums: write_sums(home, name => "the released runtime"))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
@@ -319,7 +312,7 @@ class RuntimesTest < Minitest::Test
     mirror = LoopbackServer.new
     release = LoopbackServer.new("#{RELEASE}/#{name}" => [200, {}, body])
     Dir.mktmpdir do |home|
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => mirror.url("/m") },
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), mirror: mirror.url("/m"),
         releases: release.url("/r"), sums: write_sums(home, name => body))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
@@ -342,7 +335,7 @@ class RuntimesTest < Minitest::Test
     server = LoopbackServer.new("#{RELEASE}/SHA256SUMS" => -> { sums.shift }, "#{RELEASE}/#{name}" => -> { runtime.shift })
     Dir.mktmpdir do |home|
       log = StringIO.new
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), log:, waits: [0, 0])
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"), log:, waits: [0, 0])
 
       assert_equal body, File.binread(runtimes.archive(LINUX))
       assert_equal "Downloading SHA256SUMS from #{server.url(RELEASE)}\n" \
@@ -363,7 +356,7 @@ class RuntimesTest < Minitest::Test
     mirror = LoopbackServer.new("/v#{Fledge::VERSION}/#{name}" => [503, {}, "down"])
     release = LoopbackServer.new("#{RELEASE}/#{name}" => [200, {}, body])
     Dir.mktmpdir do |home|
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home, "FLEDGE_RUNTIME_MIRROR" => mirror.url("") },
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), mirror: mirror.url(""),
         releases: release.url("/r"), sums: write_sums(home, name => body), waits: [0, 0])
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
@@ -380,7 +373,7 @@ class RuntimesTest < Minitest::Test
   def test_the_runtime_directory_wins_over_a_mirror
     Dir.mktmpdir do |dir|
       archive = FakeRuntime.write(dir, LINUX)
-      runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir, "FLEDGE_RUNTIME_MIRROR" => "http://127.0.0.1:1" },
+      runtimes = Fledge::Runtimes.new(folder: dir, mirror: "http://127.0.0.1:1",
         sums: write_sums(dir, File.basename(archive) => File.binread(archive)))
 
       assert_equal archive, runtimes.archive(LINUX)
@@ -393,9 +386,9 @@ class RuntimesTest < Minitest::Test
   def test_a_fledge_with_no_release_fails_without_downloading_a_runtime
     server = LoopbackServer.new
     Dir.mktmpdir do |home|
-      [{ "HOME" => home }, { "HOME" => home, "FLEDGE_RUNTIME_DIR" => home }].each do |env|
+      [nil, home].each do |folder|
         FakeRuntime.write(home, LINUX)
-        runtimes = Fledge::Runtimes.new(env:, releases: server.url("/r"))
+        runtimes = Fledge::Runtimes.new(folder:, cache_home: File.join(home, ".cache"), releases: server.url("/r"))
 
         error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
         assert_equal "could not download #{server.url("#{RELEASE}/SHA256SUMS")}: 404 X. Fledge #{Fledge::VERSION}'s SHA256SUMS " \
@@ -416,7 +409,7 @@ class RuntimesTest < Minitest::Test
       name = Fledge::Runtimes.file_name(LINUX, opt_in:)
       server = LoopbackServer.new("#{RELEASE}/#{name}" => [status, {}, "gone"])
       Dir.mktmpdir do |home|
-        runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), sums: write_sums(home, name => "the runtime"), opt_in:)
+        runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"), sums: write_sums(home, name => "the runtime"), opt_in:)
 
         error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
         assert_equal "could not download #{server.url("#{RELEASE}/#{name}")}: #{status} X. Fledge #{Fledge::VERSION}'s #{name} " \
@@ -434,7 +427,7 @@ class RuntimesTest < Minitest::Test
     [[403, "Forbidden"], [500, "Internal Server Error"]].each do |status, _|
       server = LoopbackServer.new("#{RELEASE}/#{name}" => [status, {}, "no"])
       Dir.mktmpdir do |home|
-        runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"), sums: write_sums(home, name => "the runtime"), waits: [])
+        runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"), sums: write_sums(home, name => "the runtime"), waits: [])
 
         error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
         refute_match(/Upgrade|no longer/, error.message)
@@ -448,7 +441,7 @@ class RuntimesTest < Minitest::Test
   def test_a_platform_the_release_has_no_runtime_for_fails_without_a_download
     server = LoopbackServer.new
     Dir.mktmpdir do |home|
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r"),
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r"),
         sums: write_sums(home, "other.tar.gz" => "other"))
 
       error = assert_raises(Fledge::Error) { runtimes.archive(LINUX) }
@@ -465,7 +458,7 @@ class RuntimesTest < Minitest::Test
   def test_a_release_sums_file_that_is_not_sha256sum_output_fails_and_is_not_kept
     server = LoopbackServer.new("#{RELEASE}/SHA256SUMS" => [200, {}, "<html>Not here</html>\n"])
     Dir.mktmpdir do |home|
-      error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(env: { "HOME" => home }, releases: server.url("/r")).archive(LINUX) }
+      error = assert_raises(Fledge::Error) { Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: server.url("/r")).archive(LINUX) }
       assert_equal "#{server.url("#{RELEASE}/SHA256SUMS")} is not a SHA256SUMS file: its line 1 is not a SHA-256 " \
         "and a file name.", error.message
       refute_path_exists File.join(home, ".cache/fledge/runtimes/v#{Fledge::VERSION}/SHA256SUMS")
@@ -476,7 +469,7 @@ class RuntimesTest < Minitest::Test
 
   private def unreachable_message(name)
     Dir.mktmpdir do |home|
-      runtimes = Fledge::Runtimes.new(env: { "HOME" => home }, releases: "http://127.0.0.1:1/r", sums: write_sums(home, name => "the runtime"), waits: [])
+      runtimes = Fledge::Runtimes.new(cache_home: File.join(home, ".cache"), releases: "http://127.0.0.1:1/r", sums: write_sums(home, name => "the runtime"), waits: [])
       assert_raises(Fledge::Error) { runtimes.archive(LINUX) }.message
     end
   end

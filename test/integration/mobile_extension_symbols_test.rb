@@ -4,6 +4,7 @@ require_relative "../test_helper"
 require "open3"
 require "stringio"
 require_relative "../support/android"
+require_relative "../support/phone_builds"
 
 # Which definition each Android extension built as a file calls, when
 # two libraries define one name. The extensions are built with the
@@ -394,13 +395,13 @@ class MobileExtensionSymbolsTest < Minitest::Test
     runtimes_dir = real_runtimes
     ndk_check
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes_dir)
-    runtimes = Fledge::Runtimes.new(env:)
+    runtimes = Fledge::Runtimes.new(folder: runtimes_dir, unchecked: !env["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.empty?)
     phone = Fledge::MobilePlatform.find("android")
     tree = File.join(@dir, "tree")
     Fledge::Archive.unpack(runtimes.archive(phone), into: tree)
     log = StringIO.new
     Fledge::MobileExtensions.new(platform: phone, packages: gems.to_h { |gem| [gem, Fledge::PathPackage.new(gem)] }, build_args: {},
-      host: Fledge::Platform.local, runtimes:, work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:)
+      host: Fledge::Platform.local, runtimes:, work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, ndk_places: PhoneBuilds.ndk_places)
       .call(File.join(tree, Dir.children(tree).first))
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"
@@ -432,7 +433,7 @@ class MobileExtensionSymbolsTest < Minitest::Test
   end
 
   private def ndk_check
-    Fledge::MobileExtensions::NDK.find(ENV, host: Fledge::Platform.local)
+    Fledge::MobileExtensions::NDK.find(PhoneBuilds.ndk_places, host: Fledge::Platform.local)
   rescue Fledge::Error => e
     android_missing(e.message)
   end

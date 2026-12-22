@@ -143,13 +143,14 @@ module Fledge
     # [needs] Files of the project the app needs, though git may ignore
     #         them (Fledge::AppGems#needs).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: []
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false
     )
       @app = app
       @bundler = bundler
       @visual_c_runtime = visual_c_runtime
       @log = log
       @from = from
+      @timestamped = timestamped
       @platform = platform
       @runtime = runtime
       @out = out
@@ -444,7 +445,7 @@ module Fledge
     # with the runtime's +tools+ and in the folder +work+, and returns
     # their paths.
     private def write_beside_archive(tools, work)
-      [*Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:), *packages.write(folder, work:)]
+      [*Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped), *packages.write(folder, work:)]
     end
 
     # The runtime, unpacked into +work+: the archive's, or the runtime of

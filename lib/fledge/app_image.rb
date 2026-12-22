@@ -87,7 +87,7 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    def self.write(identity:, folder:, tools:, to:)
+    def self.write(identity:, folder:, tools:, to:, timestamped: false)
       runtime = tools && File.join(tools, RUNTIME)
       raise Error, "the runtime has no tools/#{RUNTIME}, which Linux runtimes carry from Fledge 0.0.1.pre.8 on" unless runtime && File.file?(runtime)
 
@@ -95,7 +95,7 @@ module Fledge
         appdir = File.join(work, "AppDir")
         FileUtils.cp_r(folder, appdir, preserve: true)
         add_appdir(appdir, identity)
-        Command.run("mksquashfs", appdir, to, "-offset", File.size(runtime).to_s, *OPTIONS, *(ENV.key?("SOURCE_DATE_EPOCH") ? [] : MKFS_TIME), install: INSTALL)
+        Command.run("mksquashfs", appdir, to, "-offset", File.size(runtime).to_s, *OPTIONS, *(timestamped ? [] : MKFS_TIME), install: INSTALL)
       end
       File.open(to, "r+b") { |image| image.write(File.binread(runtime)) }
       File.chmod(0o755, to)

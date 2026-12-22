@@ -13,6 +13,10 @@ module Fledge
     SUM: Regexp
 
     @env: _Env
+    @folder: String
+    @unchecked: bool
+    @mirror: String
+    @cache_home: String
     @releases: String
     @log: CLI::_Output?
     @sums: String?
@@ -23,7 +27,7 @@ module Fledge
 
     def self.file_name: (target platform, ?version: String, ?opt_in: bool) -> String
 
-    def initialize: (?env: _Env, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool) -> void
+    def initialize: (?folder: String?, ?unchecked: bool, ?mirror: String?, ?cache_home: String?, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool, ?env: _Env) -> void
 
     def with: (opt_in: bool) -> Runtimes
 
@@ -40,8 +44,6 @@ module Fledge
     private def in_directory: (String directory, String name) { () -> Hash[String, String]? } -> String?
 
     private def checked: (String directory, String name, String path, ^() -> Hash[String, String]? sums) -> String
-
-    private def unchecked?: () -> bool
 
     private def cached_matches?: (String cached, String sha256) -> bool
 

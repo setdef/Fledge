@@ -12,7 +12,7 @@ module Fledge
     # was built with, from the NDK Google publishes (<tt>runtime/sources.yml</tt>
     # pins it), and any NDK of r26 or later has the same names.
     #
-    # Use NDK.find, with the environment.
+    # Use NDK.find, with the places to look.
     #
     # === Example
     #
@@ -21,7 +21,7 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   ndk = Fledge::MobileExtensions::NDK.find(ENV, host: Fledge::Platform.local)
+    #   ndk = Fledge::MobileExtensions::NDK.find(Fledge::MobileExtensions::NDK::Places.new, host: Fledge::Platform.local)
     #   ndk.bin # => "/Users/you/Library/Android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin"
     #--
     # SPDX-SnippetEnd
@@ -40,15 +40,24 @@ module Fledge
       # runtime is built with, for the message when none is found.
       RECOMMENDED = "30.0.16248370"
 
+      # Where to look for an NDK: the +folder+ a developer named, with the
+      # +variable+ that named it, or else the Android SDKs +sdks+, and
+      # the SDK Manager's default folders in +home+.
+      class Places < Data.define(:folder, :variable, :sdks, :home)
+        # Creates the places, none named unless given.
+        def initialize(folder: nil, variable: nil, sdks: [], home: Dir.home)
+          super
+        end
+      end
+
       # The NDK's folder.
       attr_reader :root
 
-      # The NDK in +env+'s ANDROID_NDK_ROOT or ANDROID_NDK_HOME, or else
-      # the newest under <tt>ndk/</tt> in the Android SDK that
-      # ANDROID_HOME, ANDROID_SDK_ROOT, or the SDK Manager's default
-      # folder names. Raises Fledge::Error naming where it looked and how
-      # to install one when there is none, or when a variable names a
-      # folder that has no toolchain for +host+.
+      # The NDK in +places+' folder, or else the newest under
+      # <tt>ndk/</tt> in one of its Android SDKs or the SDK Manager's
+      # default folders. Raises Fledge::Error naming where it looked and
+      # how to install one when there is none, or when the folder a
+      # developer named has no toolchain for +host+.
       #
       # === Example
       #
@@ -57,23 +66,22 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileExtensions::NDK.find({ "ANDROID_NDK_ROOT" => "/opt/ndk" }, host: host).root # => "/opt/ndk"
+      #   places = Fledge::MobileExtensions::NDK::Places.new(folder: "/opt/ndk", variable: "ANDROID_NDK_ROOT")
+      #   Fledge::MobileExtensions::NDK.find(places, host: host).root # => "/opt/ndk"
       #--
       # SPDX-SnippetEnd
       #++
-      def self.find(env, host:)
-        VARIABLES.each do |name|
-          folder = env[name].to_s
-          next if folder.empty?
-
+      def self.find(places, host:)
+        folder = places.folder
+        if folder
           ndk = new(folder, host:)
           return ndk if ndk.usable?
 
-          raise Error, "#{name} names #{folder}, which has no NDK toolchain for #{host}: #{ndk.bin} is missing."
+          raise Error, "#{places.variable} names #{folder}, which has no NDK toolchain for #{host}: #{ndk.bin} is missing."
         end
-        looked = sdks(env)
-        candidates = looked.flat_map { |sdk| Dir.glob(File.join(sdk, "ndk", "*")) }.select { |folder| new(folder, host:).usable? }
-        newest = candidates.max_by { |folder| Gem::Version.new(File.basename(folder)[/\A[\d.]+/] || "0") }
+        looked = sdks(places)
+        candidates = looked.flat_map { |sdk| Dir.glob(File.join(sdk, "ndk", "*")) }.select { |found| new(found, host:).usable? }
+        newest = candidates.max_by { |found| Gem::Version.new(File.basename(found)[/\A[\d.]+/] || "0") }
         return new(newest, host:) if newest
 
         raise Error, "fledge needs the Android NDK to compile a gem's extension for Android, and found none. Install it " \
@@ -82,11 +90,10 @@ module Fledge
           "#{looked.map { |sdk| File.join(sdk, 'ndk') }.join(', ')}."
       end
 
-      # The Android SDKs +env+ names or the SDK Manager makes by default.
-      def self.sdks(env)
-        home = env["HOME"] || Dir.home
-        [env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"], File.join(home, "Library", "Android", "sdk"), File.join(home, "Android", "Sdk")]
-          .map(&:to_s).reject(&:empty?).uniq
+      # The Android SDKs +places+ names or the SDK Manager makes by default.
+      def self.sdks(places)
+        [*places.sdks, File.join(places.home, "Library", "Android", "sdk"), File.join(places.home, "Android", "Sdk")]
+          .reject(&:empty?).uniq
       end
       private_class_method :sdks
 

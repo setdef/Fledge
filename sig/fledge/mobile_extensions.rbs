@@ -34,6 +34,7 @@ module Fledge
     @work: String
     @runner: Runner
     @log: CLI::_Output
+    @ndk_places: NDK::Places
     @ndk: NDK?
     @env: Runtimes::_Env
     @gem_dir: String
@@ -50,7 +51,7 @@ module Fledge
 
     def self.rake?: (String path) -> bool
 
-    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?) -> void
+    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?, ?ndk_places: NDK::Places) -> void
 
     def call: (String tree) -> Built
 

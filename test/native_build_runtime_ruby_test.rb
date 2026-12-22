@@ -8,7 +8,7 @@ require_relative "support/stand_in_program"
 # runs in, read by RubyGems' own path rules.
 class NativeBuildRuntimeRubyTest < Minitest::Test
   def env(from, prefix: "/rubies/4.1.0")
-    ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new(env: {}),
+    ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find("x86_64-linux"), runtimes: Fledge::Runtimes.new,
       work: "/work", log: StringIO.new, env: from, prefix:)
     ruby.env
   end
@@ -18,7 +18,7 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
   # when nothing stops it before it looks for one.
   def refusal(platform, glibc, opt_in: false)
     Dir.mktmpdir do |dir|
-      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find(platform), runtimes: Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => dir }, opt_in:),
+      ruby = Fledge::NativeBuild::RuntimeRuby.new(platform: Fledge::Platform.find(platform), runtimes: Fledge::Runtimes.new(folder: dir, opt_in:),
         work: dir, log: StringIO.new, env: {}, glibc:)
       assert_raises(Fledge::Error) { ruby.run([]) }.message
     end

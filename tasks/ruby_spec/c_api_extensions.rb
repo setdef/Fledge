@@ -60,7 +60,7 @@ class RubySpec
     # to +log+. +env+ is the environment, where the NDK is found.
     def initialize(phone:, runtimes:, work:, log:, env: ENV, host: Fledge::Platform.local)
       @phone = phone
-      @runtimes = Fledge::Runtimes.new(env: { "FLEDGE_RUNTIME_DIR" => File.expand_path(runtimes), "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" })
+      @runtimes = Fledge::Runtimes.new(folder: File.expand_path(runtimes), unchecked: true)
       @work = work
       @log = log
       @env = env
@@ -112,9 +112,15 @@ class RubySpec
       File.join(into, Dir.children(into).first.to_s)
     end
 
+    # Where the environment says to look for an Android NDK.
+    private def ndk_places
+      Fledge::MobileExtensions::NDK::Places.new(folder: @env["ANDROID_NDK_ROOT"], variable: "ANDROID_NDK_ROOT",
+        sdks: [@env["ANDROID_HOME"], @env["ANDROID_SDK_ROOT"]].compact)
+    end
+
     # The phone's target, from its runtime unpacked at +tree+.
     private def target(tree)
-      ndk = (@phone == "android") ? Fledge::MobileExtensions::NDK.find(@env, host: @host) : nil
+      ndk = (@phone == "android") ? Fledge::MobileExtensions::NDK.find(ndk_places, host: @host) : nil
       Fledge::MobileExtensions::Targets.new(work: @work).call(tree, ndk).find { |each| each.name == TARGETS.fetch(@phone) } or
         raise "the #{@phone} runtime has no target #{TARGETS.fetch(@phone)}"
     end

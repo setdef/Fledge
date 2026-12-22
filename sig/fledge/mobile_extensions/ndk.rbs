@@ -10,9 +10,20 @@ module Fledge
 
       attr_reader root: String
 
-      def self.find: (Runtimes::_Env env, host: Platform) -> NDK
+      class Places < Data
+        attr_reader folder: String?
+        attr_reader variable: String?
+        attr_reader sdks: Array[String]
+        attr_reader home: String
 
-      private def self.sdks: (Runtimes::_Env env) -> Array[String]
+        def self.new: (?folder: String?, ?variable: String?, ?sdks: Array[String], ?home: String) -> instance
+
+        def initialize: (?folder: String?, ?variable: String?, ?sdks: Array[String], ?home: String) -> void
+      end
+
+      def self.find: (Places places, host: Platform) -> NDK
+
+      private def self.sdks: (Places places) -> Array[String]
 
       def initialize: (String root, host: Platform) -> void
 

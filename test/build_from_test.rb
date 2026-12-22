@@ -59,6 +59,19 @@ class BuildFromTest < Minitest::Test
     assert_path_exists File.join(@dir, "dist", "Game-x86_64-linux.tar.gz.sha256")
   end
 
+  # An app that builds from itself runs Fledge with no Gemfile of
+  # Fledge's (issue 538), where Bundler has no root to find the gems from
+  # folders by, but the old app's own.
+  def test_an_app_with_gems_from_folders_is_built_from_where_no_gemfile_is
+    from = built_player
+    game
+
+    out, err, status = without_a_gemfile { build("--from", from, "game") }
+
+    assert_equal [0, "", "#{absolute('dist/Game-x86_64-linux.tar.gz')}\n"], [status, err, out]
+    assert_path_exists File.join(@dir, "dist", "Game-x86_64-linux", "app", "vendor", "greeter", "lib", "greeter.rb")
+  end
+
   # The new app's gems are the old one's, and so are the libraries they
   # load from a Linux distribution, which its launcher looks for.
   def test_the_system_libraries_the_gems_load_come_along
@@ -331,7 +344,7 @@ class BuildFromTest < Minitest::Test
     assert_equal [0, ""], [status, err]
     game
 
-    _, err, status = build("--from", "players/Player-x86_64-linux", "game")
+    _, err, status = without_a_gemfile { build("--from", "players/Player-x86_64-linux", "game") }
 
     assert_equal [
       1,

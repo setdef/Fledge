@@ -111,6 +111,18 @@ module BuildFromHelpers
     Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).reject { |path| File.basename(path) == "." }.sort
   end
 
+  # The value of the block, which runs as Fledge does when nothing has
+  # given Bundler a Gemfile: BUNDLE_GEMFILE is unset, and the folder
+  # builds run in is below no Gemfile.
+  def without_a_gemfile
+    saved = ENV.delete("BUNDLE_GEMFILE")
+    Bundler.reset_settings_and_root!
+    yield
+  ensure
+    ENV["BUNDLE_GEMFILE"] = saved
+    Bundler.reset_settings_and_root!
+  end
+
   # A folder of no runtimes, so that none is at hand.
   def no_runtime
     folder = File.join(@dir, "no runtimes")

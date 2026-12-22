@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/fledge_folder"
 require "digest"
 require "stringio"
 
@@ -29,11 +30,11 @@ class BuildCommandTest < Minitest::Test
     Fledge::CLI::Build::Options.of(Fledge::CLI::CommandLine.values_of(words, argv))
   end
 
-  def build(*argv, host: Gem::Platform.new("x86_64-linux"), env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, ruby: RUBY_VERSION, sums: nil)
+  def build(*argv, host: Gem::Platform.new("x86_64-linux"), env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, ruby: RUBY_VERSION, sums: nil, fledge: Fledge::Assembly::FledgeTool.new)
     out = StringIO.new
     err = StringIO.new
     sums ||= FakeRuntime.sums(@runtimes)
-    status = Dir.chdir(@dir) { Fledge::CLI::Build.new(out:, err:, env:, host:, ruby:, sums:).call(argv) }
+    status = Dir.chdir(@dir) { Fledge::CLI::Build.new(out:, err:, env:, host:, ruby:, sums:, fledge:).call(argv) }
     [out.string, err.string, status]
   end
 
@@ -254,7 +255,7 @@ class BuildCommandTest < Minitest::Test
     FakeRuntime.write(@runtimes, windows, extra: [Fledge::Entry.file("tools/rcedit.exe", "MZ"), Fledge::Entry.file("tools/nsis/Bin/makensis.exe", "MZ")])
     File.write(File.join(@app, "fledge.kdl"), "build-tools #true\n")
 
-    _, err, = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"))
+    _, err, = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), fledge: Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir)))
 
     assert_includes err, "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
       "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \

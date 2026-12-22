@@ -29,11 +29,13 @@ module BuildFromHelpers
     Dir.chdir(@dir) { File.expand_path(path) }
   end
 
-  def build(*argv, host: LINUX, env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, sums: FakeRuntime.sums(env.fetch("FLEDGE_RUNTIME_DIR", @runtimes)))
+  def build(*argv, host: LINUX, env: { "FLEDGE_RUNTIME_DIR" => @runtimes }, sums: FakeRuntime.sums(env.fetch("FLEDGE_RUNTIME_DIR", @runtimes)),
+    fledge: Fledge::Assembly::FledgeTool.new
+  )
     out = StringIO.new
     err = StringIO.new
     command = Fledge::CLI::Build.new(out:, err:, env:, host: Gem::Platform.new(host), sums:,
-      gemspec_loads: NO_GEMSPEC_LOADS)
+      gemspec_loads: NO_GEMSPEC_LOADS, fledge:)
     status = Dir.chdir(@dir) { command.call(argv) }
     [out.string, err.string, status]
   end
@@ -100,9 +102,9 @@ module BuildFromHelpers
 
   # Builds Player for +host+, which says +says+ on standard error, and
   # returns its folder.
-  def built_player(config = "", host: LINUX, says: "")
+  def built_player(config = "", host: LINUX, says: "", **)
     player(config)
-    _, err, status = build("-o", "players", "player", host:)
+    _, err, status = build("-o", "players", "player", host:, **)
     assert_equal [0, says], [status, err]
     File.join(@dir, "players", "Player-#{Fledge::Platform.local(Gem::Platform.new(host))}")
   end

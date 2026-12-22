@@ -49,7 +49,7 @@ The old app must have been built by this same version of Fledge, for this platfo
 
 ## From inside an app, on a computer with no Ruby
 
-An app that carries Fledge's gems can run `fledge build --from` itself, with the Ruby it carries, to build new apps from itself on a computer with no Ruby installed. Two systems need tools that a computer may lack: Windows needs the runtime's launchers, rcedit, and NSIS for a setup program, and Linux needs the AppImage runtime for an AppImage. Only an app built on the opt-in runtime holds NSIS or AppImage's runtime, so a Windows app that is to write setup programs, and a Linux app that is to write AppImages, choose `opt-in-components` in [`accept-additional-license-obligations`](../reference/fledge-kdl.md#opt-in-components) too. Have the app hold the tools:
+An app can build new apps from itself on a computer with no Ruby installed, such as a game engine that turns a person's game into an app of its own. Set [`build-tools`](../reference/fledge-kdl.md#build-tools) in the engine's `fledge.kdl`, and build the engine with the `fledge` app of a release:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -61,9 +61,29 @@ build-tools #true
 ```
 <!-- SPDX-SnippetEnd -->
 
-The app then holds them in its `tools` folder, and `fledge build --from` uses them in place of the runtime it would otherwise look for. macOS has its tools already. A Windows app built without `build-tools` can still be built from, when this computer has this Fledge's Windows runtime in its cache or in `FLEDGE_RUNTIME_DIR`.
+The engine then holds Fledge in its `tools/fledge` folder, and runs that `fledge` on the folder that holds its `app` folder, which is the folder above the one that holds `main.rb`. No gem of Fledge's goes in the engine's `Gemfile`:
 
-An app built with `--from` holds the tools only when its own `fledge.kdl` sets `build-tools` too.
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```ruby
+# main.rb, at the top of the engine's project. Run it as:
+#   Engine /path/to/game /path/to/output
+game, out = ARGV
+abort "usage: Engine GAME OUTPUT" unless game && out
+
+engine = File.dirname(__dir__)
+program = Gem.win_platform? ? "fledge.exe" : "fledge"
+fledge = File.join(engine, "tools", "fledge", program)
+system(fledge, "build", "--from", engine, "--out", File.expand_path(out), File.expand_path(game), exception: true)
+```
+<!-- SPDX-SnippetEnd -->
+
+`fledge` prints the path of each file it writes. Give `--out` a folder the person can write to, since the default is `dist` in the folder the engine was started from. The new app has Fledge only when the game's own `fledge.kdl` sets `build-tools` too.
+
+Two systems need other tools that a computer may lack, which `build-tools` also puts in `tools`: Windows needs the runtime's launchers, rcedit, and NSIS for a setup program, and Linux needs the AppImage runtime for an AppImage. Only an app built on the opt-in runtime holds NSIS or AppImage's runtime, so a Windows app that is to write setup programs, and a Linux app that is to write AppImages, choose `opt-in-components` in [`accept-additional-license-obligations`](../reference/fledge-kdl.md#opt-in-components) too. A Windows app built without `build-tools` can still be built from, when this computer has this Fledge's Windows runtime in its cache or in `FLEDGE_RUNTIME_DIR`.
 
 A Windows app built on the default runtime leaves NSIS out of its `tools` folder, and the build says so. `fledge build --from` such an app refuses to write a setup program, and gives the line that would have put NSIS there: `accept-additional-license-obligations { opt-in-components }` in the `fledge.kdl` of the project that built the app. The new project may instead leave `nsis` out of its `installers`.
 

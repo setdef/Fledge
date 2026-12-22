@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "support/build_from"
+require_relative "support/fledge_folder"
 require_relative "support/binaries"
 require "open3"
 
@@ -457,11 +458,12 @@ class BuildFromTest < Minitest::Test
     FakeRuntime.write(@runtimes, Fledge::Platform.find(LINUX), extra: [Fledge::Entry.file("tools/appimage-runtime", "AppImage runtime", mode: 0o755)])
     refute_path_exists File.join(built_player, "tools")
     FileUtils.rm_rf(File.join(@dir, "player"))
-    from = built_player("build-tools #true\n")
-    assert_equal ["appimage-runtime"], Dir.children(File.join(from, "tools"))
+    fledge = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir))
+    from = built_player("build-tools #true\n", fledge:)
+    assert_equal %w[appimage-runtime fledge], Dir.children(File.join(from, "tools")).sort
     game
 
-    _, err, status = build("--from", from, "game", env: no_runtime)
+    _, err, status = build("--from", from, "game", env: no_runtime, fledge:)
 
     assert_equal [0, ""], [status, err]
     folder = File.join(@dir, "dist", "Game-x86_64-linux")
@@ -469,7 +471,7 @@ class BuildFromTest < Minitest::Test
     assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Game"))
     File.write(File.join(@dir, "game", "fledge.kdl"), "name Game\nbuild-tools #true\n")
 
-    (_, err, status), asked = copies_asked { build("--from", from, "game", env: no_runtime) }
+    (_, err, status), asked = copies_asked { build("--from", from, "game", env: no_runtime, fledge:) }
 
     assert_equal [0, ""], [status, err]
     assert_equal "AppImage runtime", File.read(File.join(folder, "tools", "appimage-runtime"))
@@ -479,7 +481,7 @@ class BuildFromTest < Minitest::Test
   # A program named as the tools folder would collide with it.
   def test_a_program_named_tools_collides_with_the_tools_it_carries
     player("build-tools #true\nname tools\n")
-    _, err, status = build("-o", "players", "player")
+    _, err, status = build("-o", "players", "player", fledge: Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir)))
     assert_equal [1, "fledge build: an app named tools would collide with the tools it carries. Give it another name.\n"], [status, err]
   end
 

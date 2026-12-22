@@ -8,6 +8,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | - | - |
 | `Assembly` | builds one app: the folder, `fledge.cfg`, the launchers, signing, installers, packages, notarizing, and the archive, removing everything it wrote if any step fails |
 | `Assembly::RuntimeFolder` | an unpacked runtime: its launchers, its tools folder, and the files that move into the app, less what the runtime holds only for compiling gems |
+| `Assembly::FledgeTool` | puts Fledge and its gems in an app's `tools` folder, for `build-tools` ([Fledge in an app](#fledge-in-an-app)) |
 | `Assembly::BuildTools` | copies the runtime's build tools into the app, for `build-tools`, but leaves NSIS out of a default app: `makensis` holds LZMA's compressor (CPL-1.0, ruled "opt-in only"), which a default app may not contain, so `BuiltApp` refuses a setup program from an app whose tools lack it |
 | `BuiltApp`, `BuiltApp::Tree` | an app fledge built, read for `--from`: its `fledge.cfg`, kept gems and lockfile, and launchers, standing in for a runtime folder |
 | `MacBundle` | a windowed Mac app's bundle: `Info.plist`, links in `Contents/MacOS`, the icon, and the signature |
@@ -28,7 +29,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 1. Unpack the runtime, or for `--from` the old app's tree, and move its files into the app's contents: the folder itself, or a Mac bundle's `Contents/Resources`.
 2. Write `fledge.cfg`, then the project's entries under `app/`, with the files `AppGems` rewrote (the app's `.bundle/config`, evaluated gemspecs, path gems' compiled files) in place of the project's, then the gems' entries.
 3. Place a launcher for each program: the runtime's `launcher`, or `launcherw` for a windowed Windows program, renamed for the program. On Windows, apply each program's version resources; on Linux, a windowed program's desktop entry.
-4. Sign, finish the Mac bundle, and copy the build tools.
+4. For `build-tools`, add Fledge to `tools`. Sign, finish the Mac bundle, and copy the runtime's build tools.
 5. Write each installer and package, notarize, and pack the archive.
 
 Every entry is written through `Entry#write_into`, which refuses a path that leaves the app and a write through a link, and `Assembly#add` refuses to overwrite anything the runtime already holds. A name that collides with the runtime's files, with `app`, with `fledge.cfg`, or with `tools`, is refused before anything is written. A symbolic link can't go in a Windows `.zip`, so one is refused there.
@@ -79,6 +80,19 @@ The gem is written by RubyGems' `Gem::Package`, from a copy of the folder in the
 ## Building from a built app
 
 `BuiltApp` reads an app's `fledge.cfg` to recover what its build knew: the Fledge version and platform (which must be this one's), the Gemfile and Bundler, the system libraries and typelibs, the Visual C++ runtime, the glibc floor, and whether the app was built on its platform's opt-in runtime (ADR 111), which a comment records as one records the glibc floor. Apps that an earlier Fledge wrote say "copyleft runtime" in that comment, and `BuiltApp` reads it as the opt-in runtime. It refuses a new project that chooses the other runtime, since the new app keeps the old one's, and a new project that would change the gems, or that holds a file the old app's project supplies. Its `Tree` takes a runtime folder's place in Assembly: the old app's files (less its programs, identity files, and `fledge.cfg`) as the runtime, and launchers from the old app's tools folder, from a runtime on this computer, or, on macOS and Linux, a copy of the old app's launcher, signed ad hoc on macOS.
+
+## Fledge in an app
+
+An app built with `build-tools` runs `tools/fledge/fledge`, a launcher on the app's Ruby ([Launcher](launcher.md#a-program-that-runs-on-the-ruby-of-the-app-around-it)). `FledgeTool` gives that program a RubyGems home that holds the Fledge running the build and the gems it has activated, each with its compiled files in its `lib` and a specification with nothing left to build. The program adds the home to RubyGems' paths and activates Fledge, so the copy finds its gems as any Fledge does, and a `--from` from the copy copies itself by the same code. The files go in before the app is signed, since they are code of the app's. The runtime's tools go in after, unsigned and as the runtime has them: they make apps and run no part of this one.
+
+The Rust code in Fledge's gems has notices that no gem holds: Fledge's app build writes them (`tasks/extension_notices.rb`). So a Fledge with no `NOTICES.txt`, such as a checkout, is refused before anything compiles (ADR 111). Tests give `FledgeTool` a staged folder of Fledge (`test/support/fledge_folder.rb`), and no flag or variable gives a developer one.
+
+`FledgeTool::OWN` lists what Fledge reads of its own folder when it runs, and a file Fledge comes to read outside it goes there too, or the copy fails where Fledge doesn't.
+
+Options that lost:
+
+- **One `lib` folder of every gem's files on the load path.** `--from` from the copy would have no specifications to copy the gems by, and each gem's license files would need another home.
+- **A `Gemfile` for Fledge in `tools`.** [Launcher](launcher.md#a-program-that-runs-on-the-ruby-of-the-app-around-it) says why.
 
 ## Traps
 

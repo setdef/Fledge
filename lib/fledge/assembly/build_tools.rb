@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "fledge_tool"
 
 module Fledge
   class Assembly
@@ -17,6 +18,8 @@ module Fledge
     # holds otherwise. This class copies them, as the runtime has them,
     # into the app's own TOOLS folder, but llvm-readobj, which reads the
     # DLLs compiled gems import, and <tt>--from</tt> compiles none.
+    # Fledge itself, which every system gets there, is
+    # Assembly::FledgeTool's.
     # Fledge::BuiltApp finds them there.
     #
     # NSIS is in the app only when the project chose
@@ -25,8 +28,10 @@ module Fledge
     # a default app leaves it out, and <tt>--from</tt> such an app writes
     # no setup program.
     class BuildTools # :nodoc:
-      # What the app leaves out of the runtime's tools folder.
-      LEFT_OUT = %w[llvm-readobj.exe].freeze
+      # What the app leaves out of the runtime's tools folder: what reads
+      # compiled gems, and the Fledge of an app <tt>--from</tt> builds
+      # from, in whose place the build puts its own.
+      LEFT_OUT = [FledgeTool::NAME, "llvm-readobj.exe"].freeze
 
       # What the app leaves out of it too unless it is on an opt-in
       # runtime.

@@ -1,0 +1,45 @@
+module Fledge
+  class Assembly
+    class FledgeTool
+      NAME: String
+      OWN: Array[String]
+      NOTICES: String
+      LEGAL: Regexp
+      BUILD_LOGS: Array[String]
+      PROGRAM: String
+
+      @root: String
+      @specs: Hash[String, Gem::Specification]
+      @files: Array[Entry]?
+      @gems: Array[Gem::Specification]?
+
+      class Absent
+        def files: () -> Array[Entry]
+
+        def entries: (launcher: String, program: String) -> Array[Entry]
+      end
+
+      def initialize: (?String root, ?specs: Hash[String, Gem::Specification]) -> void
+
+      def check: () -> void
+
+      def files: () -> Array[Entry]
+
+      def entries: (launcher: String, program: String) -> Array[Entry]
+
+      private def entry: (String path, String content, ?mode: Integer) -> Entry
+
+      private def gems: () -> Array[Gem::Specification]
+
+      private def gem_entries: (Gem::Specification spec) -> Array[Entry]
+
+      private def source: (Gem::Specification spec) -> [String, Array[String], Array[String]]
+
+      private def copies: (String path, String to) -> Array[Entry]
+
+      private def built_with?: (String path) -> bool
+
+      private def specification: (Gem::Specification spec) -> String
+    end
+  end
+end

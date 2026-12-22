@@ -95,8 +95,10 @@ module Fledge
       #         project</tt> does (default: +nil+, the desktop app).
       # [name] The command each line of an error begins with (default:
       #        <tt>fledge build</tt>, or <tt>fledge PHONE project</tt>).
+      # [fledge] The Fledge an app that sets +build-tools+ gets
+      #          (default: the running one, Fledge::Assembly::FledgeTool).
       def initialize(out:, err:, env: ENV, host: Gem::Platform.local, ruby: RUBY_VERSION, sums: nil, gemspec_loads: Bundle::GemspecLoads.new,
-        phone: nil, name: nil
+        phone: nil, name: nil, fledge: Assembly::FledgeTool.new
       )
         @out = out
         @err = err
@@ -107,6 +109,7 @@ module Fledge
         @sums = sums
         @gemspec_loads = gemspec_loads
         @phone = phone
+        @fledge = fledge
         @name = name || (phone ? phone.project_command : "fledge build")
       end
 
@@ -144,6 +147,7 @@ module Fledge
         unless phone
           Installers.check(app, host)
           Packages.for(app, host).check
+          @fledge.check if app.config.build_tools
         end
         signing = phone ? nil : signing(options, host)
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)]).ask
@@ -207,7 +211,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage), out_dir)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage, fledge: @fledge), out_dir)
         end
       end
 
@@ -217,7 +221,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **@settings.appimage), out_dir)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **@settings.appimage, fledge: @fledge), out_dir)
       end
 
       # Says what the project's accept-additional-license-obligations

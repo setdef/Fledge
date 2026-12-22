@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fledge.kdl` takes `license`, an SPDX expression, and `links { source changelog issues }` ([license and links](docs/reference/fledge-kdl.md#links)). A build warns of an identifier in `license` that RubyGems' list of SPDX identifiers lacks.
 - `fledge help`, and `fledge help` with a command's name, such as `fledge help ios run`, print that command's help.
 - `fledge build --from` takes the folder that holds an app's `app` folder on macOS too, `Contents/Resources` in a windowed app's `.app`, so a program can find the app it runs in from its own path on every system.
+- An app whose `fledge.kdl` sets `build-tools #true` holds Fledge in its `tools` folder, on the app's Ruby, and builds new apps from itself with `tools/fledge/fledge build --from`, on a computer with no Ruby ([From inside an app](docs/how-to/build-from-an-app.md#from-inside-an-app-on-a-computer-with-no-ruby)).
 
 ### Changed
 
@@ -30,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - **Breaking:** Fledge is installed only as the `fledge` app that each release publishes. A project no longer keeps Fledge in its `Gemfile`, as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`, and the pages stop telling a developer to. To move a project that does, take the line out of its `Gemfile`, run `bundle install`, install the app of that release or a newer one (0.30.3 is the first with an app), and run `fledge build` where you ran `bundle exec fledge build` ([Move a project from the gem](docs/how-to/install-fledge.md#move-a-project-from-the-gem)).
+- **Breaking:** an app that builds apps from itself no longer carries Fledge in its `Gemfile`. Take `gem "fledge"` out of the app's `Gemfile`, run `bundle install`, keep `build-tools #true` in its `fledge.kdl`, build it with the `fledge` app, and have it run `tools/fledge/fledge` (`tools\fledge\fledge.exe` on Windows) with `build --from` where it ran Fledge's gems ([From inside an app](docs/how-to/build-from-an-app.md#from-inside-an-app-on-a-computer-with-no-ruby)). `build-tools` is refused by a Fledge that isn't the app of a release.
 
 ### Fixed
 

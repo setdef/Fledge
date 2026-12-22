@@ -3,6 +3,10 @@ module Gem
     def full_name: () -> String
 
     def require_paths: () -> Array[String]
+
+    def full_gem_path: () -> String
+
+    def full_require_paths: () -> Array[String]
   end
 
   class Specification
@@ -15,6 +19,7 @@ module Gem
     attr_accessor metadata: Hash[String, String]
 
     attr_accessor name: String
+    attr_accessor date: Time
     attr_accessor version: Gem::Version | String
     attr_accessor platform: String
     def require_paths=: (Array[String] paths) -> Array[String]
@@ -31,6 +36,8 @@ module Gem
     def required_ruby_version: () -> Gem::Requirement
 
     def dependencies: () -> Array[Gem::Dependency]
+
+    def add_dependency: (String name, String requirement) -> void
 
     def runtime_dependencies: () -> Array[Gem::Dependency]
 

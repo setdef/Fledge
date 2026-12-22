@@ -34,10 +34,11 @@ module Fledge
     @visual_c_runtime: Array[String]
     @log: CLI::_Output?
     @timestamped: bool
+    @fledge: FledgeTool | FledgeTool::Absent
 
     attr_reader beside_archive: Array[String]
 
-    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool) -> void
+    def initialize: (app: App, platform: Platform, runtime: String, out: String, ?app_files: Hash[String, String], ?replacements: Hash[String, String], ?files: Array[Entry], ?signing: Signing::signer?, ?from: BuiltApp?, ?bundler: String?, ?visual_c_runtime: Array[String], ?log: CLI::_Output?, ?project: ProjectFiles, ?needs: Array[String], ?timestamped: bool, ?fledge: FledgeTool) -> void
 
     def base_name: () -> String
 
@@ -62,6 +63,8 @@ module Fledge
     private def write_beside_archive: (String? tools, String work) -> Array[String]
 
     private def runtime_folder: (String work) -> _RuntimeTree
+
+    private def add_fledge: (String contents, _RuntimeTree runtime) -> void
 
     private def place_launcher: (_RuntimeTree runtime, App::Program program, String? tools, ?into: String) -> String
 

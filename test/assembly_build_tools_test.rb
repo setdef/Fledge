@@ -30,6 +30,14 @@ class AssemblyBuildToolsTest < Minitest::Test
     Dir.children(File.join(into, "tools")).sort
   end
 
+  # --from an app with Fledge in its tools folder gets Fledge from the
+  # build, not the old app's folder of it.
+  def test_the_fledge_of_the_app_built_from_is_left_out
+    FileUtils.mkdir_p(File.join(@tools, "fledge"))
+
+    assert_equal [*launchers, "rcedit.exe"].sort, copied("x64-mingw-ucrt", opt_in: false)
+  end
+
   def launchers = [Fledge::Assembly::LAUNCHER, Fledge::Assembly::WINDOWED_LAUNCHER]
 
   def test_a_default_windows_app_has_no_nsis

@@ -59,7 +59,7 @@ greet-x86_64-linux/
 - **macOS**, for a windowed app, holds `NAME.app`, a bundle whose `Contents/MacOS/NAME` is the launcher, and whose `Contents/Resources` holds `fledge.cfg`, `app`, and the runtime. A console app's folder is laid out as on Linux.
 - **Linux**, for a windowed app, adds `IDENTIFIER.desktop`, its icons under `share/icons/hicolor`, and the definitions of the file types it defines under `share/mime/packages`.
 - **Several programs** put one launcher in the folder for each program, beside the same `app` and runtime.
-- **`build-tools`** adds a `tools` folder.
+- **[`build-tools`](fledge-kdl.md#build-tools)** adds a `tools` folder: Fledge, in `tools/fledge`, and the tools `fledge build --from` runs that the system lacks.
 
 The app holds Ruby's headers so that a program can compile with `mkmf` where the computer has a compiler, as it can under `ruby`. fledge leaves out the rest of what the runtime holds for compiling gems.
 
@@ -135,6 +135,7 @@ The comment lines say which Fledge wrote it, for which platform, and, on Linux, 
 | `system_libraries` | the Linux libraries the app checks for at start, separated by spaces |
 | `system_typelibs` | the GObject introspection typelibs the app checks for at start |
 | `visual_c_runtime` | the Visual C++ runtime DLLs a `central` app checks for at start |
+| `ruby` | `../..`, in `tools/fledge/fledge.cfg` alone: that program runs on the Ruby of the app it is in |
 
 An app of several programs gives each program a section, `[NAME]`, with its `entry` and `identifier`; the launcher reads the section named for its own file name, ignoring case.
 
@@ -165,7 +166,7 @@ Beside your program's statuses, a person can meet these, each with a message on 
 
 | Status | Meaning | What to tell them |
 | - | - | - |
-| 66 | The app is incomplete: `fledge.cfg` or the program's file is missing, or `fledge.cfg` has no section for a program of the launcher's name. | Unpack the archive again, whole. |
+| 66 | The app is incomplete: `fledge.cfg` or the program's file is missing, `fledge.cfg` has no section for a program of the launcher's name, or `tools/fledge/fledge` isn't in its app's `tools` folder. | Unpack the archive again, whole. |
 | 70 | The app could not start: `fledge.cfg` is damaged, a file of Ruby's is missing, or Ruby, RubyGems, or Bundler failed to start. | Read the message; unpack the archive again into a new folder. |
 | 72 | The computer lacks something the app needs from its system: a Linux library or typelib, or Microsoft's Visual C++ Redistributable. | Install what the message says, from the distribution's packages or Microsoft's link in the message. |
 

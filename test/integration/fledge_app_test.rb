@@ -53,6 +53,39 @@ class FledgeAppBuildTest < Minitest::Test
     end
   end
 
+  # An app built with build-tools builds new apps from itself, with the
+  # Fledge in its tools folder, on its Ruby, and with no Ruby in reach,
+  # as the script in docs/how-to/build-from-an-app.md does. The person's
+  # RUBYOPT names a file Ruby can't load, which would stop any Ruby that
+  # read it.
+  def test_an_app_with_build_tools_builds_another_from_itself
+    Dir.mktmpdir do |dir|
+      engine = File.join(dir, "engine")
+      game = File.join(dir, "game")
+      FileUtils.mkdir_p([engine, game])
+      File.write(File.join(engine, "main.rb"), documented_engine)
+      File.write(File.join(engine, "fledge.kdl"), "name Engine\nbuild-tools #true\n")
+      File.write(File.join(game, "main.rb"), "puts 'game'\n")
+      File.write(File.join(game, "fledge.kdl"), "name Game\n")
+      env = bare.merge("FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1", "XDG_CACHE_HOME" => File.join(dir, "cache"))
+      _, err, status = Open3.capture3(env, fledge, "build", "--out", File.join(dir, "engines"), engine, unsetenv_others: true)
+      assert_equal 0, status.exitstatus, err
+
+      hostile = bare.merge("RUBYOPT" => "-rno_such_file", "XDG_CACHE_HOME" => File.join(dir, "empty"))
+      program = File.join(dir, "engines", "Engine-#{@platform}", @platform.executable("Engine"))
+      _, err, status = Open3.capture3(hostile, program, game, File.join(dir, "games"), unsetenv_others: true)
+      assert_equal 0, status.exitstatus, err
+
+      out, status = Open3.capture2e(bare, File.join(dir, "games", "Game-#{@platform}", @platform.executable("Game")), unsetenv_others: true)
+      assert_equal [0, "game\n"], [status.exitstatus, out.delete("\r")]
+    end
+  end
+
+  # The engine's script that the how-to guide gives.
+  private def documented_engine
+    File.read(File.join(ROOT, "docs", "how-to", "build-from-an-app.md"))[/^```ruby\n(.*?)^```$/m, 1]
+  end
+
   # A gem compiled where the app is built needs the glibc it compiled
   # with, so an app built on a newer Linux than its runtime's floor starts
   # on fewer computers than the release promises. That holds for the app a

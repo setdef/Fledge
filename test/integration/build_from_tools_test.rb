@@ -2,6 +2,7 @@
 
 require_relative "../test_helper"
 require_relative "../support/build_from"
+require_relative "../support/fledge_folder"
 require "open3"
 
 # fledge build --from APP, through real streams, with the tools
@@ -64,8 +65,9 @@ class BuildFromToolsTest < Minitest::Test
     left_out = "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
       "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
       "To have NSIS in the app, write accept-additional-license-obligations { opt-in-components } in fledge.kdl.\n"
-    from = built_player("build-tools #true\n", host:, says: left_out)
-    assert_equal %w[launcher.exe launcherw.exe rcedit.exe], Dir.children(File.join(from, "tools")).sort
+    fledge = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir))
+    from = built_player("build-tools #true\n", host:, says: left_out, fledge:)
+    assert_equal %w[fledge launcher.exe launcherw.exe rcedit.exe], Dir.children(File.join(from, "tools")).sort
     game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 
     _, err, status = build("--from", from, "game", host:, env: no_runtime)

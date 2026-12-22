@@ -17,6 +17,7 @@ require_relative "signing"
 require_relative "version"
 require_relative "windows_resources"
 require_relative "assembly/build_tools"
+require_relative "assembly/fledge_tool"
 require_relative "assembly/runtime_folder"
 
 module Fledge
@@ -41,7 +42,8 @@ module Fledge
   # runtime keeps in its +tools+ folder, which no app holds unless its
   # <tt>fledge.kdl</tt> sets +build-tools+ (Assembly::BuildTools): then
   # the app carries them, after its code is signed, as the runtime has
-  # them, for <tt>fledge build --from</tt>.
+  # them, for <tt>fledge build --from</tt>, and, before its code is
+  # signed, Fledge itself to run it with (Assembly::FledgeTool).
   #
   # This class unpacks the runtime with tar (Fledge::Archive), moves it
   # into the folder, adds CONFIG, the app's project, and the files the
@@ -141,8 +143,10 @@ module Fledge
     #           project from.
     # [needs] Files of the project the app needs, though git may ignore
     #         them (Fledge::AppGems#needs).
+    # [fledge] The Fledge an app that sets +build-tools+ gets
+    #          (Fledge::Assembly::FledgeTool).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new
     )
       @app = app
       @bundler = bundler
@@ -160,6 +164,7 @@ module Fledge
       @files = files
       @beside_archive = [] # : Array[String]
       @signing = signing
+      @fledge = app.config.build_tools ? fledge : FledgeTool::Absent.new
     end
 
     # The paths of the files #call wrote beside the archive, from the
@@ -269,7 +274,7 @@ module Fledge
 
       from = @from
       floor = from ? from.glibc : @platform.linux_floor(opt_in: @app.config.opt_in_components?)&.glibc
-      @glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : @files)], @platform, floor:)
+      @glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)
     end
 
     # The contents of CONFIG for +app+ (#launch_config), which the
@@ -426,6 +431,7 @@ module Fledge
         copy_app(contents)
         @files.each { |entry| add(contents, entry) }
         tools = runtime.tools
+        add_fledge(contents, runtime)
         finish(bundle, runtime, tools)
         BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
         @beside_archive = write_beside_archive(tools, work)
@@ -452,6 +458,14 @@ module Fledge
       app_names = [@app.name, *@app.programs.map(&:name)].uniq
       from = @from
       from ? from.unpack(app_names:, work:) : RuntimeFolder.new(@runtime, platform: @platform, app_names:, work:)
+    end
+
+    # Adds Fledge to the tools folder in +contents+, for an app that sets
+    # build-tools, before anything is signed: it is code of the app's, so
+    # the app's signature covers it.
+    private def add_fledge(contents, runtime)
+      entries = @fledge.entries(launcher: runtime.launcher(LAUNCHER), program: @platform.executable(FledgeTool::NAME))
+      entries.each { |entry| add(contents, entry) }
     end
 
     # Places a copy of the runtime's launcher for +program+ in +into+:

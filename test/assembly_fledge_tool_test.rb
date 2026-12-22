@@ -1,0 +1,115 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "support/build_from"
+require_relative "support/fledge_folder"
+
+# Fledge in an app's tools folder, which build-tools puts there
+# (Fledge::Assembly::FledgeTool), so that the app can build others from
+# itself. test/integration/fledge_tool_test.rb runs the copy.
+class AssemblyFledgeToolTest < Minitest::Test
+  include BuildFromHelpers
+
+  TOOL = "tools/fledge"
+
+  # A signer that records what the folder it signs holds of the tool.
+  class Signer
+    attr_reader :held
+
+    def sign_folder(folder)
+      @held = Dir.glob("#{TOOL}/*", base: folder).sort
+    end
+  end
+
+  def fledge
+    Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir))
+  end
+
+  def tooled_player
+    player("build-tools #true\n")
+    _, err, status = build("-o", "players", "player", fledge:)
+    assert_equal [0, ""], [status, err]
+    File.join(@dir, "players", "Player-x86_64-linux")
+  end
+
+  def test_an_app_with_build_tools_holds_fledge_and_its_gems_on_the_apps_ruby
+    tool = File.join(tooled_player, TOOL)
+
+    assert_equal FakeRuntime::LAUNCHER, File.read(File.join(tool, "fledge"))
+    assert File.executable?(File.join(tool, "fledge")) unless Gem.win_platform?
+    assert_equal ["entry = main.rb", "ruby = ../.."], File.readlines(File.join(tool, "fledge.cfg"), chomp: true).grep_v(/\A#/)
+    specifications = Dir.children(File.join(tool, "app", "specifications")).map { |name| name[/\A(.+)-[^-]+\.gemspec\z/, 1] }.sort
+    assert_equal %w[bindata elftools ferro-kdl ferro-usage_lib fledge logger patchelf rake-compiler-dock rb_sys], specifications
+    copy = File.join(tool, "app", "gems", "fledge-#{Fledge::VERSION}")
+    %w[exe/fledge lib/fledge/cli.rb docs/reference/fledge.usage.kdl LICENSE NOTICES.txt].each { |path| assert_path_exists File.join(copy, path) }
+    %w[Gemfile fledge.gemspec sig].each { |path| refute_path_exists File.join(copy, path) }
+    assert_empty Dir.glob("app/gems/*/lib/**/{gem.build_complete,gem_make.out,mkmf.log}", base: tool)
+    refute_empty Dir.glob("app/gems/ferro-kdl-*/NOTICE", base: tool)
+  end
+
+  # The app's signature covers the tool: it is in place when the app is
+  # signed.
+  def test_fledge_is_in_the_app_before_it_is_signed
+    root = FakeApp.write(@dir, "tooled")
+    File.write(File.join(root, "fledge.kdl"), "build-tools #true\n")
+    signer = Signer.new
+    platform = Fledge::Platform.find(LINUX)
+
+    Fledge::Assembly.new(app: Fledge::App.at(root), platform:, runtime: FakeRuntime.write(@dir, platform), out: File.join(@dir, "dist"),
+      signing: signer, fledge:).call
+
+    assert_equal ["#{TOOL}/app", "#{TOOL}/fledge", "#{TOOL}/fledge.cfg"], signer.held
+  end
+
+  # An app built from one gets the tool only when it asks, and then the
+  # build's own, not the old app's folder as it was.
+  def test_an_app_built_from_another_holds_fledge_only_when_its_project_asks
+    from = tooled_player
+    File.write(File.join(from, TOOL, "stale"), "")
+    game
+    _, err, status = build("--from", from, "game", fledge:)
+    assert_equal [0, ""], [status, err]
+    refute_path_exists File.join(@dir, "dist", "Game-x86_64-linux", "tools")
+
+    game("build-tools #true\n")
+    _, err, status = build("--from", from, "game", fledge:)
+
+    assert_equal [0, ""], [status, err]
+    tool = File.join(@dir, "dist", "Game-x86_64-linux", TOOL)
+    assert_path_exists File.join(tool, "app", "main.rb")
+    refute_path_exists File.join(tool, "stale")
+  end
+
+  def test_a_fledge_without_the_notices_of_its_rust_code_is_refused_before_anything_is_built
+    player("build-tools #true\n")
+    root = FledgeFolder.write(@dir)
+    File.delete(File.join(root, "NOTICES.txt"))
+
+    out, err, status = build("-o", "players", "player", fledge: Fledge::Assembly::FledgeTool.new(root))
+
+    assert_equal [1, ""], [status, out]
+    assert_equal "fledge build: build-tools puts Fledge in the app, and #{root} has no NOTICES.txt, the notices of the Rust code compiled into Fledge's gems, " \
+      "which no app may be without. Build with Fledge's app, from its release.\n", err
+    refute_path_exists File.join(@dir, "players")
+  end
+
+  def test_a_fledge_whose_gems_are_not_activated_is_refused
+    tool = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir), specs: {})
+
+    error = assert_raises(Fledge::Error) { tool.check }
+
+    assert_equal "build-tools puts Fledge in the app, with its gems, and the gem fledge isn't activated. Build with Fledge's app, from its release.", error.message
+  end
+
+  # ADR 111: what build-tools adds is Fledge's choice, so every gem it
+  # adds is under a license Outfit rules "both". A gem's licenses are
+  # alternatives.
+  def test_every_gem_of_fledges_is_under_a_license_outfit_rules_both
+    specs = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir)).files.map(&:path).grep(%r{/specifications/}).map do |path|
+      name = File.basename(path, ".gemspec")[/\A(.+)-[^-]+\z/, 1]
+      Gem.loaded_specs.fetch(name)
+    end
+
+    specs.each { |spec| assert_equal :both, Fledge::LicensePolicy.ruling(spec.licenses.join(" OR ")), "#{spec.name}: #{spec.licenses}" }
+  end
+end

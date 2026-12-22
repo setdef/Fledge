@@ -215,7 +215,9 @@ class RunAlpineChecksScriptTest < Minitest::Test
     end
     FileUtils.mkdir_p([File.join(checkout, "runtime"), File.join(checkout, ".github", "scripts")])
     FileUtils.cp(File.join(ROOT, "runtime", "sources.yml"), File.join(checkout, "runtime"))
-    FileUtils.cp(File.join(ROOT, ".github", "scripts", "run-alpine-checks.sh"), File.join(checkout, ".github", "scripts"))
+    %w[run-alpine-checks.sh git-mounts.sh].each do |script|
+      FileUtils.cp(File.join(ROOT, ".github", "scripts", script), File.join(checkout, ".github", "scripts"))
+    end
     checkout
   end
 

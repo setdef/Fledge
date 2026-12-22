@@ -18,20 +18,25 @@ class OutfitTree
 
   # Writes into the file +path+ the runtime/sources.yml whose outfit pin
   # has, for each platform of +trees+, the pin of that platform's tree
-  # as the default ruby and as the opt-in ruby, and returns +path+.
-  def self.sources(path, trees)
+  # as the default ruby, and that of its tree in +optin+ as the opt-in
+  # ruby, and returns +path+.
+  def self.sources(path, trees, optin = trees)
     pins = YAML.safe_load_file(LicenseAudit::SOURCES)
-    pins["outfit"] = { "platforms" => trees.transform_values { |tree| { "default" => tree.pin, "optin" => tree.pin } } }
+    pins["outfit"] = { "platforms" => trees.to_h { |platform, tree| [platform, { "default" => tree.pin, "optin" => optin.fetch(platform).pin }] } }
     File.write(path, YAML.dump(pins))
     path
   end
 
   # Outfit's ruby with +files+, which are paths in it mapped to their
-  # bytes, in the runtime tree at +tree+, in its +folder+.
-  def initialize(tree, files = {}, folder: "")
+  # bytes, in the runtime tree at +tree+, in its +folder+. Each of
+  # +components+ is a component its SBOM lists as opt-in only, a Hash of
+  # its "id", "name", "license", the "linked" files that hold it, and the
+  # folder of its "source".
+  def initialize(tree, files = {}, folder: "", components: [])
     @tree = tree
     @files = files
     @folder = folder
+    @components = components
   end
 
   # Writes Outfit's files, notices, and SBOM into the tree, and returns
@@ -73,11 +78,33 @@ class OutfitTree
         { "algorithm" => "SHA1", "checksumValue" => Digest::SHA1.hexdigest(bytes) },
         { "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest(bytes) },
       ]
-      { "SPDXID" => "SPDXRef-File-#{path.tr('/+', '--')}", "fileName" => "./#{path}", "checksums" => checksums }
+      { "SPDXID" => file_id(path), "fileName" => "./#{path}", "checksums" => checksums }
     end
-    described = { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Outfit-ruby" }
+    linked = @components.flat_map { |component| component.fetch("linked") } - @files.keys
+    files += linked.map { |path| { "SPDXID" => file_id(path), "fileName" => "./#{path}", "checksums" => [{ "algorithm" => "SHA256", "checksumValue" => "0" * 64 }] } }
     ruby = { "SPDXID" => "SPDXRef-Outfit-ruby", "name" => "ruby", "licenseConcluded" => "Ruby OR BSD-2-Clause" }
-    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "packages" => [ruby], "files" => files, "relationships" => [described] }
+    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "packages" => [ruby, *packages], "files" => files, "relationships" => relationships }
+  end
+
+  private def file_id(path) = "SPDXRef-File-#{path.tr('/+', '--')}"
+
+  private def packages
+    @components.flat_map do |component|
+      common = { "downloadLocation" => "https://example.invalid/#{component.fetch('id')}", "licenseConcluded" => component.fetch("license") }
+      [
+        { "SPDXID" => "SPDXRef-Package-#{component.fetch('id')}", "name" => component.fetch("name") }.merge(common),
+        { "SPDXID" => "SPDXRef-Package-#{component.fetch('id')}-source", "name" => "source", "comment" => "Ships as: #{component.fetch('source')}, in every app" }.merge(common),
+      ]
+    end
+  end
+
+  private def relationships
+    linked = @components.flat_map do |component|
+      component.fetch("linked").map { |path| [file_id(path), "STATIC_LINK", "SPDXRef-Package-#{component.fetch('id')}"] }
+    end
+    [["SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-Outfit-ruby"], *linked].map do |from, type, to|
+      { "spdxElementId" => from, "relationshipType" => type, "relatedSpdxElement" => to }
+    end
   end
 
   private def put(path, bytes)

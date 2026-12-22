@@ -101,9 +101,8 @@ class LicenseAudit
   # Outfit's.
   def call
     files = walk
-    outfit = OutfitRuby.in(tree, sources: @sources, platform:, opt_in:, folder: outfit_folder)
-    outfit.problems.each { |rule, path, message| violate(rule, path, message) }
-    outfit.library_problems(outfit_libraries).each { |rule, path, message| violate(rule, path, message) }
+    outfit = outfit_ruby
+    (outfit.problems + outfit.component_problems(named_components)).each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit.vouched(files, archived: @archived)
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
@@ -129,6 +128,11 @@ class LicenseAudit
     report
   end
 
+  # Outfit's ruby in the tree (OutfitRuby).
+  def outfit_ruby
+    OutfitRuby.in(tree, sources: @sources, platform:, opt_in:, folder: outfit_folder)
+  end
+
   # A default runtime holds none of the components the map says belong
   # to an opt-in runtime alone (ADR 111), whatever their own licenses:
   # those whose licenses Outfit rules "both" and that are part of a
@@ -144,10 +148,10 @@ class LicenseAudit
     end
   end
 
-  # The LGPL libraries the map lists in the Outfit ruby this tree holds
-  # (runtime/licenses.yml's outfit_lgpl).
-  private def outfit_libraries
-    @map.fetch("outfit_lgpl", {}).fetch(platform, {}).fetch(opt_in ? "optin" : "default", [])
+  # The components of this tree's Outfit ruby that the map says more of
+  # than Outfit's SBOM does (runtime/licenses.yml's outfit_lgpl).
+  private def named_components
+    @map.dig("outfit_lgpl", platform, opt_in ? "optin" : "default").to_h.keys
   end
 
   # Everything that keeps the audited tree from shipping, as lines: each

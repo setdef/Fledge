@@ -135,11 +135,21 @@ class LicensingPageTest < Minitest::Test
     end
     assert_equal [[LicensingPage::TITLES.fetch("aarch64-linux"), "opt-in", "glibc's start code", "`LGPL-2.1-or-later`", "`launcher` and `bin/ruby`", "`notices/outfit/sources/glibc/`"]],
       rows.select { |row| row[2] == "glibc's start code" }
+    files = {
+      "arm64-darwin" => "lib/libgmp.10.dylib",
+      "x86_64-linux" => "lib/libgmp.so.10",
+      "x86_64-linux-musl" => "lib/libgmp.so.10",
+      "x64-mingw-ucrt" => "ruby/bin/libgmp-10.dll",
+    }
+    files.each do |name, file|
+      assert_includes rows, [LicensingPage::TITLES.fetch(name), "opt-in", "GMP", "`LGPL-3.0-or-later OR GPL-2.0-or-later`", "`#{file}`", "`notices/outfit/sources/gmp/`"]
+    end
     musl = %w[x86_64-linux-musl aarch64-linux-musl].map { |platform| LicensingPage::TITLES.fetch(platform) }
     musl.each do |title|
-      assert_equal [[title, "opt-in", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]], rows.select { |row| row.first == title }
+      assert_includes rows, [title, "opt-in", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
     end
-    assert_equal ["Linux on x86-64 (x86_64-linux)", "Linux on ARM64 (aarch64-linux)", *musl], rows.drop(1).map(&:first).uniq
+    assert_equal %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt].map { |name| LicensingPage::TITLES.fetch(name) },
+      rows.drop(1).map(&:first).uniq
   end
 
   # The map says in which files of the app glibc's start code is (the
@@ -161,7 +171,10 @@ class LicensingPageTest < Minitest::Test
 
   def test_a_platforms_section_says_which_runtime_contains_which_library
     text = page.text
-    more = { "x86_64-linux" => " and libxcrypt (`lib/libcrypt.so.2`)", "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`launcher` and `bin/ruby`)" }
+    more = {
+      "x86_64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and GMP (`lib/libgmp.so.10`)",
+      "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`launcher` and `bin/ruby`)",
+    }
     more.each do |name, opt_in|
       section = section(text, LicensingPage::TITLES.fetch(name))
 
@@ -170,23 +183,27 @@ class LicensingPageTest < Minitest::Test
       refute_includes section, "AppImage's type 2 runtime", "the table lists the default runtime's components, and AppImage's runtime is the opt-in runtime's"
       assert_includes section, "`fledge-runtime-VERSION-#{name}-optin-lgpl-sources.tar.gz`"
     end
-    assert_includes section(text, LicensingPage::TITLES.fetch("arm64-darwin")), "no LGPL library ships on this platform"
+    darwin = section(text, LicensingPage::TITLES.fetch("arm64-darwin"))
+    assert_includes darwin, "The default runtime contains none; the opt-in runtime contains GMP (`lib/libgmp.10.dylib`)."
+    assert_includes darwin, "Outfit's release publishes the source of what its ruby holds."
+    refute_includes darwin, "Fledge's release publishes"
+    assert_includes section(text, LicensingPage::TITLES.fetch("ios")), "no LGPL library ships on this platform"
   end
 
   # A platform whose opt-in runtime holds no component Outfit rules
   # "opt-in only" comes from the audit's findings, not from a list of names.
   def test_the_opt_in_choice_names_each_platform_whose_opt_in_runtime_holds_nothing_that_asks_more_than_a_notice
     choice = section(page.text, "What each choice of `accept-additional-license-obligations` adds")[/\*\*What it puts in an app:\*\* the opt-in.*$/]
-    bare = %w[arm64-darwin ios android].map { |name| LicensingPage::TITLES.fetch(name) }
+    bare = %w[ios android].map { |name| LicensingPage::TITLES.fetch(name) }
 
-    assert_includes choice, "The opt-in runtime of #{bare[0]}, #{bare[1]}, and #{bare[2]} contains no component that asks more than a notice"
+    assert_includes choice, "The opt-in runtime of #{bare[0]} and #{bare[1]} contains no component that asks more than a notice"
+    assert_includes choice, "On #{LicensingPage::TITLES.fetch('arm64-darwin')}: GMP (LGPL-3.0-or-later OR GPL-2.0-or-later)."
     refute_includes choice, "have no opt-in runtime"
     refute_includes choice, "builds there on the default runtime"
   end
 
-  # Outfit's SBOMs show its opt-in rubies holding libxcrypt, and glibc's
-  # start code on ARM64 Linux, both named already: nothing else sends the
-  # reader to Outfit's notices for more.
+  # The page names each library Outfit's SBOMs show its opt-in rubies
+  # holding, so nothing sends the reader to Outfit's notices for more.
   def test_the_opt_in_choice_sends_the_reader_to_no_further_opt_in_code
     choice = section(page.text, "What each choice of `accept-additional-license-obligations` adds")[/\*\*What it puts in an app:\*\* the opt-in.*$/]
 
@@ -201,19 +218,69 @@ class LicensingPageTest < Minitest::Test
     assert_equal 3, choices.scan(/^\*\*What it puts in an app:\*\*.*\n\n\*\*Who answers for it:\*\*/).size
   end
 
-  # The folder comes from the map, so a map that moves Outfit's source
-  # moves the page's answer with it, and the page names no folder of its own.
-  def test_the_page_takes_the_folder_of_outfits_source_from_the_map
-    text = with_map { |map| map.fetch("outfit_lgpl").fetch("x86_64-linux").fetch("optin").first["source"] = "notices/elsewhere/libxcrypt/" }
+  # +platform+'s findings with its opt-in ruby's component +id+ changed as
+  # +fields+ say.
+  def component(platform, id, **fields)
+    outfit = findings.fetch(platform).outfit
+    changed = outfit.fetch("optin").map { |each| (each.fetch("id") == id) ? each.merge(fields.transform_keys(&:to_s)) : each }
+    change(platform, outfit: outfit.merge("optin" => changed))
+  end
 
-    assert_includes lgpl_table(text), [
+  # Where each library's source is, and which files hold it, come from
+  # what runtime/audited.yml records of Outfit's SBOM, so a release of
+  # Outfit's that moves them moves the page's answer with it.
+  def test_the_page_takes_a_librarys_files_and_source_from_the_findings
+    found = component("x86_64-linux", "gmp", files: ["lib/elsewhere/libgmp.so.11"], source: "notices/outfit/elsewhere/gmp/")
+
+    assert_includes lgpl_table(page(found).text), [
       LicensingPage::TITLES.fetch("x86_64-linux"),
       "opt-in",
-      "libxcrypt",
-      "`LGPL-2.1-or-later`",
-      "`lib/libcrypt.so.2`",
-      "`notices/outfit/elsewhere/libxcrypt/`",
+      "GMP",
+      "`LGPL-3.0-or-later OR GPL-2.0-or-later`",
+      "`lib/elsewhere/libgmp.so.11`",
+      "`notices/outfit/elsewhere/gmp/`",
 ]
+  end
+
+  # The LGPL-3.0, which GMP may be taken under, asks other things than the
+  # LGPL-2.1, so its text names them, and no other library's.
+  def test_each_license_has_a_text_of_its_own_that_names_the_libraries_under_it
+    lgpl = section(page.text, "Libraries under the LGPL")
+    three = lgpl[/^### GMP .*?(?=^### |\z)/m].to_s
+
+    assert_includes three, "### GMP (LGPL-3.0-or-later OR GPL-2.0-or-later)"
+    ["(section 4(a))", "(section 4(b))", "(section 4(c))", "(4(d)(1))", "section 4(e)"].each { |cited| assert_includes three, cited }
+    assert_includes lgpl, "### libxcrypt (LGPL-2.1-or-later)"
+    assert_includes lgpl, "### glibc's start code (LGPL-2.1-or-later)"
+  end
+
+  def test_a_text_leaves_the_page_with_the_last_library_it_is_for
+    bare = findings.transform_values do |found|
+      found.with(outfit: found.outfit.transform_values { |list| list.reject { |each| each.fetch("id").start_with?("gmp") } })
+    end
+
+    refute_includes page(bare).text, "### GMP"
+    refute_includes page(bare).text, "`lib/libgmp.so.10`"
+  end
+
+  def test_a_library_under_a_license_the_page_has_no_text_for_stops_the_page
+    message = assert_raises(RuntimeError) { page(component("x86_64-linux", "gmp", license: "MPL-2.0")).text }.message
+
+    assert_includes message, "Fledge has no text for what MPL-2.0 asks of an app's developer, which GMP on x86_64-linux is under"
+  end
+
+  # An LGPL library compiled into a program asks that whoever gets the app
+  # can link the program again, which only glibc's start code has a text for.
+  def test_a_library_compiled_into_a_program_that_the_page_has_no_text_for_stops_the_page
+    assert_raises(RuntimeError) { page(component("x86_64-linux", "gmp", files: ["bin/ruby"])).text }
+  end
+
+  def test_a_component_the_maps_outfit_lgpl_names_and_the_findings_lack_is_refused_as_stale
+    message = assert_raises(RuntimeError) do
+      with_map { |map| map.fetch("outfit_lgpl").fetch("aarch64-linux").fetch("optin")["no-such-component"] = {} }
+    end.message
+
+    assert_includes message, "records no component no-such-component on aarch64-linux"
   end
 
   # Outfit's ruby is in a phone's runtime as in a desktop's, with its notices
@@ -259,6 +326,15 @@ class LicensingPageTest < Minitest::Test
   # Outfit's notices list the components of Outfit's ruby, so a
   # platform whose ruby is Outfit's says the table lists Fledge's
   # additions alone.
+  # Outfit's rubies lack rdoc's Silk icons, so its license there names no
+  # CC-BY, as Outfit's SBOM says.
+  def test_a_gems_license_is_the_one_outfits_sbom_gives
+    linux = section(page.text, LicensingPage::TITLES.fetch("x86_64-linux"))
+
+    assert_includes linux, "- `Ruby AND BSD-3-Clause AND MIT AND OFL-1.1`: rdoc"
+    refute_includes page.text, "CC-BY-2.5`: rdoc"
+  end
+
   def test_a_platform_on_outfits_ruby_says_its_ruby_is_outfits
     text = page.text
 

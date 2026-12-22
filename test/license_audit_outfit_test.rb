@@ -31,6 +31,9 @@ class LicenseAuditOutfitTest < Minitest::Test
 
   NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-x86_64_linux-test"
 
+  # Where Outfit's SBOM says each library and its source were downloaded.
+  LIBXCRYPT = "https://example.invalid/libxcrypt-4.5.2.tar.xz"
+
   def setup
     TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit-outfit")
@@ -115,7 +118,9 @@ class LicenseAuditOutfitTest < Minitest::Test
   # contains it.
   def test_the_licensing_page_lists_only_what_fledge_adds_to_outfits_ruby
     run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
-    found = LicensingPage::Findings.of("x86_64-linux", run, run.call)
+    report = run.call
+    found = LicensingPage::Findings.of("x86_64-linux", run, report, report.outfit.opt_in_only)
+    found = found.with(outfit: found.outfit.merge("default" => []))
     text = LicensingPage.new(LicensingPage.load.merge("x86_64-linux" => found), version: "9.8.7").text
     title = Regexp.escape(LicensingPage::TITLES.fetch("x86_64-linux"))
     section = text[/^## #{title}\n.*?(?=^## )/m].to_s
@@ -168,30 +173,81 @@ class LicenseAuditOutfitTest < Minitest::Test
     pin = outfit_pin(tree)
 
     assert_equal ["RUBY_DESCRIPTION", "ruby/lib/ruby/4.1.0+8/set.rb"], LicenseAudit::OutfitRuby.new(tree, pin, folder: "ruby/").vouched(written).keys.sort
-    library = { "name" => "libexample", "file" => "bin/libexample.dll", "source" => "notices/sources/libexample" }
-    assert_equal %w[ruby/bin/libexample.dll notices/outfit/sources/libexample],
-      LicenseAudit::OutfitRuby.new(tree, pin, folder: "ruby/").library_problems([library]).map { |_, path, _| path }
+    library = LicenseAudit::OutfitRuby.new(@tree, outfit_pin, folder: "ruby/").opt_in_only.first
+
+    assert_equal %w[ruby/lib/libcrypt.so.2], library.files
+    assert_equal "notices/outfit/sources/libxcrypt/", library.source
   end
 
-  # The licensing page tells a developer which libraries a copyleft
-  # runtime contains and where its app holds their source, from
-  # runtime/licenses.yml's outfit_lgpl, so the audit of that runtime fails
-  # when its ruby doesn't hold them there.
-  def test_the_audit_of_a_opt_in_runtime_fails_when_it_lacks_a_library_or_the_folder_of_its_source_that_the_map_lists
-    pins = sources
-    pins["outfit"]["platforms"]["x86_64-linux"]["optin"] = outfit_pin
-    File.write(@sources, YAML.dump(pins))
+  # The licensing page tells a developer which libraries an opt-in runtime
+  # contains and where its app holds their source, from what Outfit's SBOM
+  # says of the components it rules "opt-in only", so the audit of that
+  # runtime fails when its tree lacks one.
+  def test_the_audit_of_an_opt_in_runtime_fails_when_it_lacks_a_file_or_the_folder_of_source_the_sbom_gives
+    opt_in_pin
     FileUtils.rm(File.join(@tree, "lib/libcrypt.so.2"))
     FileUtils.rm_rf(File.join(@tree, "notices/outfit/sources"))
-    lacking = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources, opt_in: true).call
-    problems = lacking.violations.select { |violation| violation.rule == "outfit-library" }.map(&:path)
 
-    assert_equal %w[lib/libcrypt.so.2 notices/outfit/sources/libxcrypt], problems.map { |path| path.delete_suffix("/") }
-    assert_empty audit.violations.select { |violation| violation.rule == "outfit-library" }, "the default ruby's list is empty"
+    assert_equal %w[lib/libcrypt.so.2 notices/outfit/sources/libxcrypt/], library_problems.map(&:path)
+  end
+
+  def test_a_component_under_the_lgpl_with_no_source_in_the_sbom_is_refused
+    rewrite_sbom { |bill| bill["packages"].reject! { |package| package["SPDXID"].end_with?("-source") } }
+
+    assert_equal ["lists no source of libxcrypt, which is under LGPL-2.1-or-later"], library_problems.map(&:message)
+  end
+
+  # GMP may be taken under the LGPL, version 3, or the GPL, version 2, and
+  # both ask for its source.
+  def test_a_dual_licensed_library_is_judged_by_the_license_the_page_says_to_take
+    rewrite_sbom do |bill|
+      bill["packages"].reject! { |package| package["SPDXID"].end_with?("-source") }
+      bill["packages"][1]["licenseConcluded"] = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+    end
+
+    assert_equal ["lists no source of libxcrypt, which is under LGPL-3.0-or-later OR GPL-2.0-or-later"], library_problems.map(&:message)
+  end
+
+  def test_an_opt_in_only_component_whose_license_asks_for_no_source_needs_none
+    rewrite_sbom do |bill|
+      bill["packages"].reject! { |package| package["SPDXID"].end_with?("-source") }
+      bill["packages"][1]["licenseConcluded"] = "CC-BY-2.5"
+    end
+
+    assert_empty library_problems
+  end
+
+  def test_a_component_the_maps_outfit_lgpl_names_and_the_sbom_lacks_is_refused
+    opt_in_pin
+    map = YAML.safe_load_file(LicenseAudit::MAP)
+    map["outfit_lgpl"] = { "x86_64-linux" => { "optin" => { "glibc-start-aarch64" => { "held_in" => ["launcher"] } } } }
+    path = File.join(@pins_dir, "licenses.yml")
+    File.write(path, YAML.dump(map))
+
+    assert_equal ["lists no opt-in only component glibc-start-aarch64, which runtime/licenses.yml's outfit_lgpl names"],
+      library_problems(map: path).map(&:message)
   end
 
   private def audit
     LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources).call
+  end
+
+  private def opt_in_pin
+    pins = sources
+    pins["outfit"]["platforms"]["x86_64-linux"]["optin"] = outfit_pin
+    File.write(@sources, YAML.dump(pins))
+  end
+
+  private def rewrite_sbom
+    bill = outfit_sbom
+    yield bill
+    write("notices/outfit/sbom.spdx.json", JSON.generate(bill))
+    opt_in_pin
+  end
+
+  private def library_problems(map: LicenseAudit::MAP)
+    report = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, map:, fledge: "0.0.0", sources: @sources, opt_in: true).call
+    report.violations.select { |violation| violation.rule == "outfit-library" }
   end
 
   private def write(path, content)
@@ -215,8 +271,28 @@ class LicenseAuditOutfitTest < Minitest::Test
 "fileName" => "./#{LIBRARY_SOURCE}",
 "checksums" => [{ "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest("how it was built\n") }],
 }
-    described = { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Outfit-ruby" }
-    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "files" => files, "relationships" => [described] }
+    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "packages" => outfit_packages, "files" => files, "relationships" => outfit_relationships }
+  end
+
+  private def outfit_packages
+    [
+      { "SPDXID" => "SPDXRef-Outfit-ruby", "name" => "ruby", "downloadLocation" => "NOASSERTION", "licenseConcluded" => "Ruby AND LGPL-2.1-or-later" },
+      package("libxcrypt", "libxcrypt, which backs String#crypt", "LGPL-2.1-or-later", "Ships as: lib/libcrypt.so.2"),
+      package("libxcrypt-source", "libxcrypt's source code", "LGPL-2.1-or-later", "Ships as: notices/sources/libxcrypt/, in every app"),
+    ]
+  end
+
+  private def package(id, name, license, comment)
+    { "SPDXID" => "SPDXRef-Package-#{id}", "name" => name, "downloadLocation" => LIBXCRYPT, "licenseConcluded" => license, "comment" => comment }
+  end
+
+  private def outfit_relationships
+    library = "SPDXRef-File-lib-libcrypt.so.2"
+    [
+      ["SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-Outfit-ruby"],
+      ["SPDXRef-Package-libxcrypt", "CONTAINS", library],
+      [library, "STATIC_LINK", "SPDXRef-Package-libxcrypt"],
+    ].map { |from, type, to| { "spdxElementId" => from, "relationshipType" => type, "relatedSpdxElement" => to } }
   end
 
   # runtime/sources.yml, with an outfit pin for the tree's notices and

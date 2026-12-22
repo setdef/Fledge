@@ -22,8 +22,8 @@ require_relative "licensing_page/lgpl_section"
 # versions, licenses, and words for how each component ships, and this
 # file's prose. Only the rest comes from a runtime, and
 # runtime/audited.yml records it, as Findings: which of the map's
-# components a runtime lacks, the few files the page names, and the
-# runtime's gems. So the page is written from runtime/audited.yml and the
+# components a runtime lacks, the few files the page names, the
+# runtime's gems, and what of Outfit's ruby is opt-in only. So the page is written from runtime/audited.yml and the
 # repository, in milliseconds, with no runtime, and a unit test fails
 # before a push when it is stale. Each run of CI audits the default runtime
 # of each desktop platform and each phone, and writes both files from
@@ -35,8 +35,9 @@ require_relative "licensing_page/lgpl_section"
 #   ruby tasks/licensing_page.rb               # both files, from runtime/audited.yml
 #   ruby tasks/licensing_page.rb RUNTIMES_DIR  # both files, from the runtimes
 #
-# RUNTIMES_DIR holds one fledge-runtime-VERSION-PLATFORM.tar.gz for each
-# platform; their contents, not their version, decide the page (a
+# RUNTIMES_DIR holds one fledge-runtime-VERSION-PLATFORM.tar.gz and one
+# fledge-runtime-VERSION-PLATFORM-optin.tar.gz for each platform; their
+# contents, not their version, decide the page (a
 # runtime's files do not change with Fledge's version), and the page names
 # Fledge::VERSION.
 class LicensingPage
@@ -71,24 +72,40 @@ class LicensingPage
   # runtime does not hold (+absent+); the files the page names, by
   # component id, of each component LicensingPage.files? says (+files+,
   # the files it owns; +embedded+, the files it is compiled into); and the
-  # license each gem's specification declares, by the gem's name (+gems+).
-  class Findings < Data.define(:prefix, :abi, :absent, :files, :embedded, :gems)
+  # license of each gem, by the gem's name, as Outfit's SBOM gives it, or
+  # else as its specification declares it (+gems+); and the components of
+  # Outfit's ruby that are opt-in only, by the runtime, default or optin
+  # (+outfit+, LicenseAudit::OutfitRuby#opt_in_only).
+  class Findings < Data.define(:prefix, :abi, :absent, :files, :embedded, :gems, :outfit)
     # The findings of +report+, the audit +audit+ made of +platform+'s
-    # tree.
-    def self.of(platform, audit, report)
+    # default runtime, and of +optin+, the components of its opt-in
+    # runtime's Outfit ruby that are opt-in only.
+    def self.of(platform, audit, report, optin)
       present = report.present.map(&:id)
       held, lacked = report.components.reject(&:gem_dir).partition { |component| present.include?(component.id) }
       named = held.select { |component| LicensingPage.files?(platform, component) }
       own = held.select { |component| LicensingPage.embedded?(platform, component) }
       new(prefix: audit.prefix, abi: audit.abi, absent: lacked.map(&:id), files: named.to_h { |component| [component.id, report.owned(component)] },
         embedded: own.to_h { |component| [component.id, report.embedded_in(component)] },
-        gems: LicenseAudit::Inventory.new(audit).declared_licenses.sort.to_h)
+        gems: gem_licenses(audit, report), outfit: { "default" => record(report.outfit.opt_in_only), "optin" => record(optin) })
+    end
+
+    # The license of each gem in the tree +audit+ read, by the gem's name,
+    # as Outfit's SBOM gives it, or else as its specification declares it.
+    def self.gem_licenses(audit, report)
+      declared = LicenseAudit::Inventory.new(audit).declared_licenses
+      declared.merge(report.outfit.gem_licenses.slice(*declared.keys)).sort.to_h
+    end
+
+    # +components+, of Outfit's ruby, as runtime/audited.yml records them.
+    def self.record(components)
+      components.map { |each| { "id" => each.id, "name" => each.name, "license" => each.license, "files" => each.files, "source" => each.source } }
     end
 
     # The findings runtime/audited.yml records as +entry+.
     def self.from_h(entry)
       new(prefix: entry.fetch("prefix"), abi: entry.fetch("abi"), absent: entry.fetch("absent"), files: entry.fetch("files"),
-        embedded: entry.fetch("embedded"), gems: entry.fetch("gems"))
+        embedded: entry.fetch("embedded"), gems: entry.fetch("gems"), outfit: entry.fetch("outfit"))
     end
 
     # These findings without what +components+, the map's components for
@@ -104,7 +121,7 @@ class LicensingPage
 
     # The findings as runtime/audited.yml records them.
     def to_h
-      { "prefix" => prefix, "abi" => abi, "absent" => absent, "files" => files, "embedded" => embedded, "gems" => gems }
+      { "prefix" => prefix, "abi" => abi, "absent" => absent, "files" => files, "embedded" => embedded, "gems" => gems, "outfit" => outfit }
     end
   end
 
@@ -112,9 +129,9 @@ class LicensingPage
   # gems' names by license, and its LGPL libraries.
   # +lgpl+ is those the platform's default runtime holds, and +optin_lgpl+
   # those that only its opt-in runtime does (LicensingPage.opt_in_only?),
-  # which no default runtime's audit can find. A library whose source is
-  # in the runtime in folders the map names (source_in_runtime) is a row
-  # of runtime/licenses.yml's outfit_lgpl instead.
+  # which no default runtime's audit can find. A library of Outfit's ruby,
+  # or one compiled into Fledge's programs from the source that ruby
+  # carries (source_in_runtime), is among the findings' outfit instead.
   class Summary < Data.define(:components, :gems, :lgpl, :optin_lgpl); end
 
   # A component, as the page shows it. +source+ is the pin of its
@@ -122,9 +139,10 @@ class LicensingPage
   class Row < Data.define(:name, :version, :license, :ships, :files, :embedded, :first_party, :source, :tool_only); end
 
   # An LGPL library in one of a platform's runtimes: its name, its
-  # license, where the app holds it (+held+), and the folder of the app
-  # that holds its source (+source+).
-  class Library < Data.define(:name, :license, :held, :source); end
+  # license, where the app holds it (+held+), the folder of the app that
+  # holds its source (+source+), and for one of Outfit's ruby which of
+  # LgplSection's texts says what its license asks (+text+).
+  class Library < Data.define(:name, :license, :held, :source, :text); end
 
   # The two runtimes a platform with an LGPL library has.
   RUNTIMES = %w[default opt-in].freeze
@@ -155,25 +173,48 @@ class LicensingPage
     component.kind != "source" && component.license.include?("LGPL")
   end
 
-  # The findings of each platform's runtime archive in +runtimes+, by
+  # The findings of each platform's runtime archives in +runtimes+, by
   # platform, of every platform or those of +platforms+, by the pins of
-  # +sources+. Raises when a runtime breaks Outfit's licensing rulings.
+  # +sources+. Raises when a default runtime breaks Outfit's licensing
+  # rulings, or an opt-in runtime's Outfit SBOM is not Outfit's.
   def self.audit(runtimes, version: Fledge::VERSION, platforms: PLATFORMS, sources: LicenseAudit::SOURCES)
     platforms.to_h do |platform|
-      archives = Dir.glob(File.join(runtimes, "fledge-runtime-*-#{platform}.tar.gz"))
-      raise "#{runtimes} holds no single runtime for #{platform}: #{archives}" unless archives.size == 1
-
-      Dir.mktmpdir("licensing-#{platform}") do |directory|
-        Fledge::Archive.unpack(archives.first.to_s, into: directory)
-        tree = Dir.glob(File.join(directory, "fledge-runtime-*")).first or raise "#{archives.first} holds no runtime folder"
+      with_tree(runtimes, platform) do |tree|
         audit = LicenseAudit.new(platform:, tree:, fledge: version, sources:)
         report = audit.call
         raise "the #{platform} runtime breaks Outfit's licensing rulings: #{report.violations.first}" unless report.violations.empty?
 
-        [platform, Findings.of(platform, audit, report)]
+        optin = with_tree(runtimes, platform, "-optin") do |optin_tree|
+          optin_of(LicenseAudit.new(platform:, tree: optin_tree, fledge: version, sources:, opt_in: true), report)
+        end
+        [platform, Findings.of(platform, audit, report, optin)]
       end
     end
   end
+
+  # What the block answers for the unpacked tree of the one archive of
+  # +platform+'s runtime in +runtimes+, or of its opt-in runtime with
+  # +suffix+ "-optin".
+  def self.with_tree(runtimes, platform, suffix = "")
+    archives = Dir.glob(File.join(runtimes, "fledge-runtime-*-#{platform}#{suffix}.tar.gz"))
+    raise "#{runtimes} holds no single runtime for #{platform}#{suffix}: #{archives}" unless archives.size == 1
+
+    Dir.mktmpdir("licensing-#{platform}") do |directory|
+      Fledge::Archive.unpack(archives.first.to_s, into: directory)
+      yield Dir.glob(File.join(directory, "fledge-runtime-*")).first || raise("#{archives.first} holds no runtime folder")
+    end
+  end
+
+  # The components that are opt-in only of the Outfit ruby in the opt-in
+  # runtime +audit+ is of, those beside the default ruby of +report+ among
+  # them.
+  def self.optin_of(audit, report)
+    ruby = audit.outfit_ruby
+    raise "the #{audit.platform} opt-in runtime's Outfit SBOM is not Outfit's: #{ruby.problems.first.join(' ')}" unless ruby.problems.empty?
+
+    ruby.opt_in_only(beside: report.outfit.package_names)
+  end
+  private_class_method :with_tree, :optin_of
 
   # The findings runtime/audited.yml (or +path+) records, by platform.
   def self.load(path = AUDITED)
@@ -231,7 +272,7 @@ class LicensingPage
       phones(reports),
       app_gems,
       *reports.map { |platform, report| section(platform, report) },
-      LgplSection.new(library_rows(reports)).text,
+      LgplSection.new(library_rows(reports), reports.flat_map { |platform, summary| libraries(platform, summary).values.flatten }).text,
       choices(reports),
       footer,
 ].join("\n")
@@ -295,7 +336,7 @@ class LicensingPage
     <<~EVERYWHERE
       ## On every platform
 
-      **Your own code stays yours.** Nothing in a runtime asks for your app's source code or object files. The GPL appears in a runtime only with an exception that lifts its terms from programs compiled with the code (GCC's runtime library exception, LLVM's exception, Bison's exception) or beside a permissive license you may take instead (Perl's Artistic License, for Ruby's `win32/win32.c`). The LGPL appears only in an opt-in runtime: as a separate shared library, linked into a program that is not Fledge's own (AppImage's runtime, in an opt-in Linux app's AppImage), or as glibc's start code in the launcher and `bin/ruby` of an ARM64 Linux app on the opt-in runtime, which comes with the source of both programs, so that anyone can link them again. Fledge's audit applies [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) to what Fledge adds (`runtime/licenses.yml`): a default runtime holds only what Outfit rules "both", an opt-in runtime may hold what it rules "opt-in only" with its source, and a license Outfit hasn't ruled on is in neither, so the audit fails the build of any runtime that holds anything else.
+      **Your own code stays yours.** Nothing in a runtime asks for your app's source code or object files. The GPL appears in a runtime only with an exception that lifts its terms from programs compiled with the code (GCC's runtime library exception, LLVM's exception, Bison's exception) or beside another license you may take instead (Perl's Artistic License, for Ruby's `win32/win32.c`, or the LGPL). The LGPL appears only in an opt-in runtime: as a separate shared library, linked into a program that is not Fledge's own (AppImage's runtime, in an opt-in Linux app's AppImage), or as glibc's start code in the launcher and `bin/ruby` of an ARM64 Linux app on the opt-in runtime, which comes with the source of both programs, so that anyone can link them again. Fledge's audit applies [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) to what Fledge adds (`runtime/licenses.yml`): a default runtime holds only what Outfit rules "both", an opt-in runtime may hold what it rules "opt-in only" with its source, and a license Outfit hasn't ruled on is in neither, so the audit fails the build of any runtime that holds anything else.
 
       **Keep the notices.** The permissive licenses below ask that copies of the software keep their copyright notices and license texts: MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software"; BSD-2-Clause and BSD-3-Clause ask that a redistribution in binary form "reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution"; Apache-2.0, section 4, asks for a copy of the license and the attribution notices; Ruby is under Ruby's license or, at your choice, BSD-2-Clause. The app's `notices/NOTICES.txt` holds them, and `notices/outfit/NOTICES.txt` holds those of Outfit's ruby; ship the app's folder with its `notices/` folder in it.
 
@@ -371,7 +412,7 @@ class LicensingPage
       |---|---|---|---|
       #{rows.join("\n")}
 
-      Its #{summary.gems.values.sum(&:size)} default and bundled gems, the ones its Ruby installs, by the license each one's specification declares (or `runtime/licenses.yml` corrects):
+      Its #{summary.gems.values.sum(&:size)} default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:
 
       #{gems.join("\n")}
 
@@ -397,16 +438,29 @@ class LicensingPage
   end
 
   private def obligation(platform, summary)
-    runtimes = libraries(platform, summary)
+    "keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. " \
+      "#{contents(libraries(platform, summary))} The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime." \
+      "#{published_by_fledge(platform, summary)}#{published_by_outfit(platform)}"
+  end
+
+  # Where Fledge's release publishes the source of the LGPL code that
+  # Fledge adds to the platform's runtimes, as a sentence, or none.
+  private def published_by_fledge(platform, summary)
+    return "" if summary.lgpl.empty? && summary.optin_lgpl.empty?
+
     bundles = RUNTIMES.filter_map do |runtime|
       opt_in = runtime == "opt-in"
       next if LicenseAudit::SourceBundle.new(platform:, opt_in:).components.empty?
 
       "`#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in:)}` for the #{runtime} runtime"
     end
-    "keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. " \
-      "#{contents(runtimes)} The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime, " \
-      "and Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as #{bundles.join(' and ')}."
+    " Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as #{bundles.join(' and ')}."
+  end
+
+  private def published_by_outfit(platform)
+    return "" if @findings.fetch(platform).outfit.values.all?(&:empty?)
+
+    " Outfit's release publishes the source of what its ruby holds."
   end
 
   # Which of a platform's runtimes contains which LGPL library, as a
@@ -426,24 +480,30 @@ class LicensingPage
   private def libraries(platform, summary)
     library = lambda do |row|
       Library.new(name: row.name.sub(/,.*/, ""), license: row.license, source: "#{LicenseAudit::SourceBundle::FOLDER}/#{row.source}/",
-        held: row.files.empty? ? "linked into AppImage's runtime" : row.files.map { |file| "`#{file}`" }.join(", "))
+        held: row.files.empty? ? "linked into AppImage's runtime" : row.files.map { |file| "`#{file}`" }.join(", "), text: nil)
     end
     found = summary.lgpl.map(&library)
-    outfit = outfit_libraries(platform)
-    { "default" => found + outfit.fetch("default"), "opt-in" => found + summary.optin_lgpl.map(&library) + outfit.fetch("optin") }
+    { "default" => found + outfit_libraries(platform, "default"), "opt-in" => found + summary.optin_lgpl.map(&library) + outfit_libraries(platform, "optin") }
   end
 
-  # The libraries of each of Outfit's rubies for +platform+, by ruby, as
-  # the runtime holds them.
-  private def outfit_libraries(platform)
-    none = { "default" => [], "optin" => [] }
-    @map.fetch("outfit_lgpl", {}).fetch(platform, none).transform_values do |entries|
-      entries.map do |entry|
-        held = entry.fetch("held_in", [entry.fetch("file")])
-        Library.new(name: entry.fetch("name"), license: entry.fetch("license"), held: Fledge::Config::Node.sentence(held.map { |file| "`#{file}`" }),
-          source: LicenseAudit::OutfitRuby.app_path(entry.fetch("source")))
-      end
-    end
+  # The libraries of Outfit's ruby for +platform+'s +ruby+, default or
+  # optin, as the runtime holds them, with what runtime/licenses.yml's
+  # outfit_lgpl says more of each. Raises when that names a component the
+  # ruby lacks, or the page has no text for one.
+  private def outfit_libraries(platform, ruby)
+    more = @map.dig("outfit_lgpl", platform, ruby).to_h
+    held = @findings.fetch(platform).outfit.fetch(ruby)
+    unknown = more.keys - held.map { |component| component.fetch("id") }
+    raise stale("records no component #{unknown.first} on #{platform}, which runtime/licenses.yml's outfit_lgpl names") unless unknown.empty?
+
+    held.map { |component| outfit_library(platform, component, more.fetch(component.fetch("id"), {}).fetch("held_in", [])) }
+  end
+
+  private def outfit_library(platform, component, more)
+    id, name, license, files = component.values_at("id", "name", "license", "files")
+    text = LgplSection.text_for(id, license, files) or
+      raise "Fledge has no text for what #{license} asks of an app's developer, which #{name} on #{platform} is under: write it in tasks/licensing_page/lgpl_section.rb"
+    Library.new(name:, license:, held: Fledge::Config::Node.sentence((more + files).map { |file| "`#{file}`" }), source: component.fetch("source"), text:)
   end
 
   # The section on each choice of accept-additional-license-obligations,
@@ -480,8 +540,8 @@ class LicensingPage
   # sentences, and which platforms' opt-in runtimes contain none.
   private def opt_in_components(reports)
     held = reports.to_h do |platform, summary|
-      libraries = libraries(platform, summary)
-      added = libraries.fetch("opt-in") - libraries.fetch("default")
+      runtimes = libraries(platform, summary)
+      added = runtimes.fetch("opt-in") - runtimes.fetch("default")
       tools = summary.components.select(&:tool_only).map { |row| "#{row.name.sub(/,.*/, '')} (#{row.license})" }
       [platform, added.map { |library| "#{library.name} (#{library.license})" } + tools]
     end

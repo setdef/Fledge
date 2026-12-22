@@ -110,47 +110,21 @@ signatures:
   - component: libfuse
     bytes: ["fuse: unsupported protocol version: ", "fuse: failed to allocate fuse object"]
 
-# The LGPL code in Outfit's rubies (ADR 110, 111), by platform and by
-# ruby: default, the one a default runtime takes, and optin, the one a
-# opt-in runtime takes. Fledge's audit leaves Outfit's files to Outfit's
-# audit, so no component below lists these, and docs/reference/licensing.md
-# reads them here. Outfit's notices (notices/outfit/NOTICES.txt in the
-# runtime) say what each ruby contains. source is the folder of Outfit's
-# ruby that holds the library's source; the runtime keeps it in
-# notices/outfit/ (LicenseAudit::OutfitRuby.app_path). file is the file of
-# Outfit's ruby that holds it, which the audit looks for in the runtime;
-# held_in lists every file of the app that holds it, when Fledge's own
-# programs hold it too.
+# What Outfit's SBOM can't say of the LGPL code in its rubies (ADR 110,
+# 111), by platform, by ruby (default or optin), and by the SBOM's id of
+# the component. Fledge's audit leaves Outfit's files to Outfit's audit,
+# and it and docs/reference/licensing.md read which of their components are
+# opt-in only from that SBOM. held_in lists the files of Fledge's programs
+# that hold a component beside those the SBOM names. The audit fails a
+# runtime whose SBOM lacks a component named here.
 outfit_lgpl:
-  x86_64-linux:
-    default: []
-    optin:
-      - name: libxcrypt
-        license: LGPL-2.1-or-later
-        file: lib/libcrypt.so.2
-        source: notices/sources/libxcrypt/
+  # glibc 2.28's start code for ARM64 has no linking exception, so every
+  # program linked against that glibc holds it: the launcher as well as
+  # bin/ruby, which Fledge links in place of Outfit's.
   aarch64-linux:
-    default: []
     optin:
-      - name: libxcrypt
-        license: LGPL-2.1-or-later
-        file: lib/libcrypt.so.2
-        source: notices/sources/libxcrypt/
-      # glibc 2.28's start code for ARM64, which has no linking exception.
-      # Every program linked against that glibc holds it: Outfit's bin/ruby,
-      # and in a runtime Fledge's in its place, and the launcher.
-      - name: glibc's start code
-        license: LGPL-2.1-or-later
-        file: bin/ruby
-        held_in: [launcher, bin/ruby]
-        source: notices/sources/glibc/
-  # musl's crypt(3) serves String#crypt, so neither ruby holds libxcrypt.
-  x86_64-linux-musl:
-    default: []
-    optin: []
-  aarch64-linux-musl:
-    default: []
-    optin: []
+      glibc-start-aarch64:
+        held_in: [launcher]
 
 # Components, in the order that decides which owns a file two of them
 # match. Gems come from the tree's own specifications and are placed
@@ -722,12 +696,6 @@ gems:
     why: >-
       Its specification declares no license; it is Ruby's ext/win32, and
       its repository (ruby/win32-registry) carries Ruby's COPYING.
-  rdoc:
-    license: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1 AND CC-BY-2.5
-    why: >-
-      rdoc's LEGAL.rdoc: Darkfish is BSD-3-Clause, Aliki and the SDoc and
-      peg-markdown parts MIT, its Lato and Source Code Pro fonts OFL-1.1,
-      and Darkfish's Silk icons (famfamfam) CC-BY-2.5.
   reline:
     license: Ruby AND BSD-3-Clause
     why: reline's license_of_rb-readline (rb-readline, Park Heesob, BSD-3-Clause).

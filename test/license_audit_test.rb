@@ -47,9 +47,10 @@ class LicenseAuditTest < Minitest::Test
     outfit(OUTFIT.merge("notices/sources/libxcrypt/BUILD.txt" => "how it was built\n"))
   end
 
-  # Gives Outfit's ruby in the tree the +files+, which are paths in it.
-  def outfit(files)
-    @outfit = OutfitTree.new(@tree, files)
+  # Gives Outfit's ruby in the tree the +files+, which are paths in it,
+  # and lists the opt-in only +components+ in its SBOM.
+  def outfit(files, components: [])
+    @outfit = OutfitTree.new(@tree, files, components:)
     @outfit.write
     @sources = @outfit.sources(File.join(@pins, "sources.yml"), platforms: PLATFORMS)
   end
@@ -703,7 +704,7 @@ class LicenseAuditTest < Minitest::Test
 
     arm_tree(opt_in: true)
     FileUtils.rm_rf(File.join(@tree, "notices/outfit/sources/glibc"))
-    assert_includes audit_arm(opt_in: true).violations.map(&:rule), "policy"
+    assert_equal %w[outfit-library policy], audit_arm(opt_in: true).violations.map(&:rule).uniq.sort
   end
 
   # The default runtime builds against glibc 2.39, whose start code has the
@@ -761,8 +762,10 @@ class LicenseAuditTest < Minitest::Test
     write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby: could not run GCC: (GNU) 14.4.1"))
     write("lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
     write_gem("csv", "3.3.5", ["Ruby", "BSD-2-Clause"])
-    outfit(opt_in ? OUTFIT.merge("notices/sources/libxcrypt/BUILD.txt" => "x\n", "notices/sources/glibc/BUILD.txt" => "y\n") : OUTFIT)
-    return unless opt_in
+    return outfit(OUTFIT) unless opt_in
+
+    start_code = { "id" => "glibc-start-aarch64", "name" => "glibc's start code", "license" => "LGPL-2.1-or-later", "linked" => ["bin/ruby"], "source" => "notices/sources/glibc/" }
+    outfit(OUTFIT.merge("notices/sources/libxcrypt/BUILD.txt" => "x\n", "notices/sources/glibc/BUILD.txt" => "y\n"), components: [start_code])
 
     Dir.mktmpdir do |directory|
       linux_bundle(directory)

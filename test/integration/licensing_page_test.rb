@@ -16,8 +16,8 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     Binaries.macho(needed: %w[/usr/lib/libSystem.B.dylib], payload: more)
   end
 
-  def runtime(directory, platform, files)
-    top = "fledge-runtime-0.0.0-#{platform}"
+  def runtime(directory, platform, files, suffix = "")
+    top = "fledge-runtime-0.0.0-#{platform}#{suffix}"
     FakeRuntime.pack(File.join(directory, "#{top}.tar.gz"), top, files.map { |path, bytes| Fledge::Entry.file(path, bytes) })
   end
 
@@ -55,13 +55,27 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     }
   end
 
+  # The libraries Outfit's opt-in ruby for +platform+ holds here, as its
+  # SBOM would list them.
+  def opt_in_libraries(platform)
+    library = -> (id, name, file) { { "id" => id, "name" => name, "license" => "LGPL-2.1-or-later", "linked" => [file], "source" => "notices/sources/#{name}/" } }
+    case platform
+    when "x86_64-linux" then [library.call("libxcrypt", "libxcrypt", "lib/libcrypt.so.2")]
+    when "aarch64-linux" then [library.call("libxcrypt", "libxcrypt", "lib/libcrypt.so.2"), library.call("glibc-start-aarch64", "glibc", "bin/ruby")]
+    else []
+    end
+  end
+
   # Packs +platform+'s runtime of +files+ and of +outfit+, the files of
-  # its ruby of Outfit's, with that ruby's notices and SBOM, and records
-  # the ruby's pin for the sources the audit reads.
+  # its ruby of Outfit's, with that ruby's notices and SBOM, and its
+  # opt-in runtime of the same files, whose SBOM lists the opt-in
+  # libraries, and records each ruby's pin for the sources the audit reads.
   def runtime_with_ruby(directory, platform, files, outfit, trees, folder: "")
     tree = OutfitTree.new(nil, outfit, folder:)
-    trees[platform] = tree
+    optin = OutfitTree.new(nil, outfit, folder:, components: opt_in_libraries(platform))
+    trees[platform] = [tree, optin]
     runtime(directory, platform, files.merge(tree.entries))
+    runtime(directory, platform, files.merge(optin.entries), "-optin")
   end
 
   def page
@@ -87,7 +101,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
 "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n",
 "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults,
 }, { "libexec/cert.pem" => "-----BEGIN CERTIFICATE-----\n" }, trees)
-      sources = OutfitTree.sources(File.join(directory, "sources.yml"), trees)
+      sources = OutfitTree.sources(File.join(directory, "sources.yml"), trees.transform_values(&:first), trees.transform_values(&:last))
       findings = LicensingPage.audit(directory, version: "9.8.7", sources:)
       text = LicensingPage.new(findings, version: "9.8.7").text
       recorded = LicensingPage.parse(LicensingPage.new(findings).audited)
@@ -198,7 +212,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
     Dir.mktmpdir do |directory|
       trees = {}
       runtime_with_ruby(directory, "arm64-darwin", unix(method(:darwin_binary)).merge("stray.txt" => "hello\n"), unix_ruby, trees)
-      sources = OutfitTree.sources(File.join(directory, "sources.yml"), trees)
+      sources = OutfitTree.sources(File.join(directory, "sources.yml"), trees.transform_values(&:first), trees.transform_values(&:last))
 
       error = assert_raises(RuntimeError) { LicensingPage.audit(directory, platforms: ["arm64-darwin"], sources:) }
       assert_includes error.message, "unaccounted: stray.txt"

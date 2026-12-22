@@ -8,14 +8,15 @@ require "open3"
 require "tmpdir"
 require "yaml"
 require_relative "../tasks/license_audit"
+require_relative "../tasks/licensing_page"
 
 # .github/scripts/deliver-notices.sh, which installed.yml's delivery runs
 # on a Linux app, holds the app to what its own runtime says it contains
 # and names no library, platform, or release. So these tests build, for
 # each Linux platform and each of its two runtimes, the bill of
 # materials and notices that runtime's build writes, from what
-# runtime/licenses.yml says each holds (LicenseAudit.entries, and its
-# outfit_lgpl for the libraries of Outfit's ruby), and lay out an app with
+# runtime/licenses.yml says each holds (LicenseAudit.entries), and
+# runtime/audited.yml of Outfit's ruby, and lay out an app with
 # what they promise. A change to the map, or to the words it writes, that
 # the script no longer fits fails here, before a push, and not in the first
 # run of installed.yml that meets it.
@@ -75,7 +76,7 @@ class DeliverNoticesTest < Minitest::Test
   def test_an_app_with_a_library_its_bill_lists_loads_it_from_its_own_lib
     root = app("x86_64-linux", true)
     file = libraries("x86_64-linux", true).first
-    out, err, status = deliver(root, loading: [File.basename(file)])
+    out, err, status = deliver(root, loading: libraries("x86_64-linux", true).map { |each| File.basename(each) })
 
     assert_predicate status, :success?, err
     assert_includes out, "ok: the app holds #{file}, which notices/outfit/sbom.spdx.json lists"
@@ -184,8 +185,8 @@ class DeliverNoticesTest < Minitest::Test
   end
 
   # The libraries a runtime's bills list as files the app holds, as
-  # paths in the app: what outfit_lgpl says of Outfit's ruby, less the code
-  # that is compiled into a program.
+  # paths in the app: what runtime/audited.yml records of Outfit's ruby,
+  # less the code that is compiled into a program.
   private def libraries(platform, opt_in)
     outfit_libraries(platform, opt_in).map { |library| library.fetch("file") }.grep(%r{\Alib/})
   end
@@ -210,8 +211,13 @@ class DeliverNoticesTest < Minitest::Test
     LicenseAudit.entries(MAP, platform)
   end
 
+  # Each library of Outfit's ruby for +platform+ that the record lists,
+  # with its one file and its source's folder by their paths in Outfit's
+  # ruby.
   private def outfit_libraries(platform, opt_in)
-    MAP.fetch("outfit_lgpl").fetch(platform).fetch(opt_in ? "optin" : "default")
+    LicensingPage.load.fetch(platform).outfit.fetch(opt_in ? "optin" : "default").map do |library|
+      library.merge("file" => library.fetch("files").first, "source" => library.fetch("source").sub("notices/outfit/", "notices/"))
+    end
   end
 
   # An app folder as a runtime's build leaves it, for the given runtime.

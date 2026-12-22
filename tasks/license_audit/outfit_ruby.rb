@@ -3,6 +3,8 @@
 require "digest"
 require "json"
 require_relative "../../lib/fledge/runtime_contents"
+require_relative "opt_in_terms"
+require_relative "outfit_bill"
 
 class LicenseAudit
   # The ruby a runtime takes from Outfit (ADR 110) whole, whose files
@@ -87,21 +89,65 @@ class LicenseAudit
       end
     end
 
-    # What keeps the runtime from holding each of +libraries+, the LGPL
-    # libraries runtime/licenses.yml's outfit_lgpl lists for this ruby,
-    # where the licensing page says: the library's file, and the folder
-    # of its source, as [rule, path, message].
-    def library_problems(libraries)
-      libraries.flat_map do |library|
-        file = app_path(library.fetch("file"))
-        source = app_path(library.fetch("source"))
-        [
-          ([file, "a file"] unless File.file?(File.join(@tree, file))),
-          ([source, "a folder"] unless File.directory?(File.join(@tree, source))),
-        ].compact.map do |path, kind|
-          ["outfit-library", path, "is missing, though runtime/licenses.yml says this ruby holds #{library.fetch('name')} there (#{kind})"]
-        end
+    # The components of this ruby that Outfit rules "opt-in only"
+    # (OutfitBill#opt_in_only), with their paths in the runtime; none when
+    # the SBOM is not Outfit's (#problems).
+    def opt_in_only(beside: nil)
+      return [] unless problems.empty?
+
+      bill.opt_in_only(beside:).map do |component|
+        component.with(linked: component.linked.map { |path| app_path(path) }, contents: component.contents.map { |path| app_path(path) },
+          source: component.source && app_path(component.source))
       end
+    end
+
+    # The names of the packages of Outfit's SBOM.
+    def package_names = bill.package_names
+
+    # The license Outfit's SBOM gives each gem, by the gem's name.
+    def gem_licenses = bill.gem_licenses
+
+    # What keeps the runtime from holding what docs/reference/licensing.md
+    # says of this ruby, as [rule, path, message]: each file and folder of
+    # source that Outfit's SBOM gives for a component it rules "opt-in
+    # only" and the runtime lacks; each such component whose license asks
+    # for its source (OptInTerms) and has none; and each component of
+    # +named+, the ids runtime/licenses.yml's outfit_lgpl names, that the
+    # SBOM lacks.
+    def component_problems(named)
+      return [] unless problems.empty?
+
+      components = opt_in_only
+      found = components.flat_map { |component| file_problems(component) + source_problems(component) }
+      found + (named - components.map(&:id)).map do |id|
+        ["outfit-library", sbom, "lists no opt-in only component #{id}, which runtime/licenses.yml's outfit_lgpl names"]
+      end
+    end
+
+    private def file_problems(component)
+      (component.linked | component.contents).reject { |path| present?(path) }.map do |path|
+        ["outfit-library", path, "is missing, though Outfit's SBOM says #{component.name} is there"]
+      end
+    end
+
+    private def present?(path)
+      File.file?(File.join(@tree, path)) || File.symlink?(File.join(@tree, path))
+    end
+
+    private def source_problems(component)
+      source = component.source
+      unless source
+        return [] unless OptInTerms.asks_source?(component.license)
+
+        return [["outfit-library", sbom, "lists no source of #{component.name}, which is under #{component.license}"]]
+      end
+      return [] if File.directory?(File.join(@tree, source))
+
+      [["outfit-library", source, "is missing, though Outfit's SBOM says #{component.name}'s source is there"]]
+    end
+
+    private def bill
+      @bill ||= OutfitBill.new(document)
     end
 
     # Outfit's SBOM as SPDX 2.3's external document reference, by which

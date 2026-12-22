@@ -68,9 +68,9 @@ arm64-darwin:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -95,9 +95,18 @@ arm64-darwin:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin:
+    - id: gmp-macos
+      name: GMP
+      license: LGPL-3.0-or-later OR GPL-2.0-or-later
+      files:
+      - lib/libgmp.10.dylib
+      source: notices/outfit/sources/gmp/
 x86_64-linux:
   prefix: ''
   abi: 4.1.0+8
@@ -173,9 +182,9 @@ x86_64-linux:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -200,9 +209,24 @@ x86_64-linux:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin:
+    - id: libxcrypt
+      name: libxcrypt
+      license: LGPL-2.1-or-later
+      files:
+      - lib/libcrypt.so.2
+      source: notices/outfit/sources/libxcrypt/
+    - id: gmp
+      name: GMP
+      license: LGPL-3.0-or-later OR GPL-2.0-or-later
+      files:
+      - lib/libgmp.so.10
+      source: notices/outfit/sources/gmp/
 aarch64-linux:
   prefix: ''
   abi: 4.1.0+8
@@ -275,9 +299,9 @@ aarch64-linux:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -302,9 +326,24 @@ aarch64-linux:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin:
+    - id: libxcrypt
+      name: libxcrypt
+      license: LGPL-2.1-or-later
+      files:
+      - lib/libcrypt.so.2
+      source: notices/outfit/sources/libxcrypt/
+    - id: glibc-start-aarch64
+      name: glibc's start code
+      license: LGPL-2.1-or-later
+      files:
+      - bin/ruby
+      source: notices/outfit/sources/glibc/
 x86_64-linux-musl:
   prefix: ''
   abi: 4.1.0+8
@@ -375,9 +414,9 @@ x86_64-linux-musl:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -402,9 +441,18 @@ x86_64-linux-musl:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin:
+    - id: gmp
+      name: GMP
+      license: LGPL-3.0-or-later OR GPL-2.0-or-later
+      files:
+      - lib/libgmp.so.10
+      source: notices/outfit/sources/gmp/
 aarch64-linux-musl:
   prefix: ''
   abi: 4.1.0+8
@@ -475,9 +523,9 @@ aarch64-linux-musl:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -502,9 +550,12 @@ aarch64-linux-musl:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin: []
 x64-mingw-ucrt:
   prefix: ruby/
   abi: 4.1.0+8
@@ -566,9 +617,9 @@ x64-mingw-ucrt:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -592,10 +643,19 @@ x64-mingw-ucrt:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
-    win32ole: Ruby OR BSD-2-Clause
+    win32-registry: Ruby OR BSD-2-Clause
+    win32ole: "(Ruby OR BSD-2-Clause) AND (GPL-1.0-or-later OR Artistic-1.0-Perl)"
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin:
+    - id: gmp-windows
+      name: GMP
+      license: LGPL-3.0-or-later OR GPL-2.0-or-later
+      files:
+      - ruby/bin/libgmp-10.dll
+      source: notices/outfit/sources/gmp/
 aarch64-mingw-ucrt:
   prefix: ruby/
   abi: 4.1.0+8
@@ -657,9 +717,9 @@ aarch64-mingw-ucrt:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -683,10 +743,13 @@ aarch64-mingw-ucrt:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
-    win32ole: Ruby OR BSD-2-Clause
+    win32-registry: Ruby OR BSD-2-Clause
+    win32ole: "(Ruby OR BSD-2-Clause) AND (GPL-1.0-or-later OR Artistic-1.0-Perl)"
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin: []
 ios:
   prefix: "{OutfittedRuby.xcframework/ios-arm64/,OutfittedRuby.xcframework/ios-arm64-simulator/}"
   abi: 4.1.0+8
@@ -746,9 +809,9 @@ ios:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -773,9 +836,12 @@ ios:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin: []
 android:
   prefix: ''
   abi: 4.1.0+8
@@ -835,9 +901,9 @@ android:
     racc: Ruby OR BSD-2-Clause
     rake: MIT
     rbs: BSD-2-Clause OR Ruby
-    rdoc: Ruby OR GPL-2.0-only
+    rdoc: Ruby AND BSD-3-Clause AND MIT AND OFL-1.1
     readline: Ruby
-    reline: Ruby
+    reline: Ruby AND BSD-3-Clause
     repl_type_completor: MIT
     resolv: Ruby OR BSD-2-Clause
     resolv-replace: Ruby OR BSD-2-Clause
@@ -862,6 +928,9 @@ android:
     un: Ruby OR BSD-2-Clause
     uri: Ruby OR BSD-2-Clause
     weakref: Ruby OR BSD-2-Clause
-    win32-registry: NOASSERTION
+    win32-registry: Ruby OR BSD-2-Clause
     yaml: Ruby OR BSD-2-Clause
     zlib: Ruby OR BSD-2-Clause
+  outfit:
+    default: []
+    optin: []

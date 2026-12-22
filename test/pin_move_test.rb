@@ -1285,10 +1285,11 @@ class PinMoveTest < Minitest::Test
   # a design document's table of zlib's newest release, when zlib's pin
   # moved to it), failed the move's proof, with no person there to list
   # it. So such files are listed, and this holds the two versions that
-  # failed.
+  # failed. A release of Ruby is cited all over the checkout, so no list
+  # could hold the lines that name one (releases_cited).
   def test_a_pin_may_move_to_a_version_the_checkout_names_for_itself
     entries = YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
-    parts = { "llvm-readobj" => "23.1.6", "zlib" => "1.4" }.map { |name, version| [name, entries.fetch(name), version] }
+    parts = { "llvm-readobj" => "23.1.6", "zlib" => "1.4", "ruby" => "4.1.0" }.map { |name, version| [name, entries.fetch(name), version] }
 
     assert_empty named_where_a_move_leaves_them(parts)
   end
@@ -1299,6 +1300,7 @@ class PinMoveTest < Minitest::Test
   # reads the tree for every version at once, since each takes the
   # tree's whole text to search.
   def named_where_a_move_leaves_them(parts)
+    parts = parts.reject { |_, entry, version| entry["releases_cited"] && !Gem::Version.new(version.tr("-", ".")).prerelease? }
     excluded = RECORDS.map { |path| ":!#{path}" }
     versions = parts.map { |_, _, version| version }.uniq.flat_map { |version| ["-e", version] }
     found = IO.popen(["git", "-C", ROOT, "grep", "-n", "-I", "-w", "-F", *versions, "--", ".", *excluded], &:read).lines

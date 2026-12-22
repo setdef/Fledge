@@ -171,6 +171,12 @@
 #   another build's copy of the same input (mise.toml's MSYS2 zlib), or
 #   the same release used for another purpose (mise.toml's LLVM for x64 Windows). A
 #   move leaves them as they are, and they stay true.
+# releases_cited: true for an input whose releases' numbers files cite for
+#   themselves too widely to list in named: Ruby's is also the version of
+#   an app's Ruby, its gem folder, and the data of examples and tests. The
+#   check of where the pin is named then searches for a preview's or a
+#   release candidate's number alone, so no file may rest on a release's
+#   number to say which Ruby a runtime or an app has.
 #
 # A version that Ruby's Gem::Version calls a prerelease (one with a
 # letter in it, as 4.1.0-preview2 or 9.6.0-alpha05) counts only when the
@@ -193,6 +199,7 @@ watched:
     line: 2
     names: [Ruby]
     ships: false
+    releases_cited: true
     named: [docs/contributors/adr/110.md, mise.toml]
   # Outfit's rubies (ADR 110), from outfit-rb/builds' releases, each of
   # which holds Ruby's newest release, previews and release candidates

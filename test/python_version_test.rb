@@ -26,4 +26,14 @@ class PythonVersionTest < Minitest::Test
       assert_nil Fledge::Packages::PythonVersion.of(version), version
     end
   end
+
+  def test_a_prerelease_or_post_release_is_read_with_no_separator_and_a_number_of_several_digits
+    {
+      "10.20" => "10.20",
+      "1.0.0rc12" => "1.0.0rc12",
+      "1.0.0b2" => "1.0.0b2",
+      "1.0.0-c3" => "1.0.0rc3",
+      "1.0.0post12" => "1.0.0.post12",
+    }.each { |version, written| assert_equal written, Fledge::Packages::PythonVersion.of(version), version }
+  end
 end

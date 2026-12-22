@@ -22,4 +22,12 @@ class NpmVersionTest < Minitest::Test
       assert_nil Fledge::Packages::NpmVersion.of(version), version
     end
   end
+
+  def test_a_number_of_several_digits_and_a_prerelease_of_several_characters_are_kept
+    {
+      "10.20.30" => "10.20.30",
+      "1.0.0-a.bc" => "1.0.0-a.bc",
+      "1.0.0-1a" => "1.0.0-1a",
+    }.each { |version, written| assert_equal written, Fledge::Packages::NpmVersion.of(version), version }
+  end
 end

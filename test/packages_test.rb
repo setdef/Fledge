@@ -292,4 +292,11 @@ class PackagesTest < Minitest::Test
       refute_path_exists gem
     end
   end
+
+  def test_a_file_of_a_package_is_its_content_to_read_or_to_run
+    plain = Fledge::Packages::PackedFile.of("a", "x")
+    runnable = Fledge::Packages::PackedFile.of("b", "y", executable: true)
+
+    assert_equal [["a", 0o644, nil, "x"], ["b", 0o755, nil, "y"]], [plain, runnable].map { |file| [file.path, file.mode, file.source, file.read] }
+  end
 end

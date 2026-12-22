@@ -71,4 +71,35 @@ class LinklessFolderTest < Minitest::Test
       assert_match(/to a folder it is in/, assert_raises(Fledge::Error) { held(root) }.message)
     end
   end
+
+  def test_of_several_versioned_names_the_shortest_is_the_librarys_own
+    Dir.mktmpdir do |dir|
+      root = app(dir, "lib/libfoo.so.1.2.3" => "foo", "lib/libfoo.so.1.2" => "->libfoo.so.1.2.3", "lib/libfoo.so.1" => "->libfoo.so.1.2",
+        "lib/libfoo.so" => "->libfoo.so.1", "lib/libbar.1.2.dylib" => "bar", "lib/libbar.1.dylib" => "->libbar.1.2.dylib", "lib/libbar.dylib" => "->libbar.1.dylib")
+
+      assert_equal({ "lib/libbar.1.dylib" => "bar", "lib/libfoo.so" => "INPUT(libfoo.so.1)\n", "lib/libfoo.so.1" => "foo" }, held(root))
+    end
+  end
+
+  def test_a_librarys_names_are_each_replaced_or_left_out_by_their_path_in_the_app
+    Dir.mktmpdir do |dir|
+      root = app(dir, "lib/libfoo.so.1.0" => "foo", "lib/libfoo.so.1" => "->libfoo.so.1.0", "lib/libfoo.so" => "->libfoo.so.1")
+
+      replaced = Fledge::Packages::SharedLibraries.new(root).files.transform_values { |file| file && [file.path, file.mode, file.read] }
+
+      assert_equal({
+        "lib/libfoo.so.1.0" => nil,
+        "lib/libfoo.so.1" => ["lib/libfoo.so.1", 0o755, "foo"],
+        "lib/libfoo.so" => ["lib/libfoo.so", 0o644, "INPUT(libfoo.so.1)\n"],
+      }, replaced)
+    end
+  end
+
+  def test_the_files_are_in_the_order_of_their_paths
+    Dir.mktmpdir do |dir|
+      root = app(dir, "zz" => "z", "lib/libfoo.so.1.0" => "foo", "lib/libfoo.so.1" => "->libfoo.so.1.0", "app/a" => "a")
+
+      assert_equal %w[app/a lib/libfoo.so.1 zz], Fledge::Packages::LinklessFolder.new(root).files.map(&:path)
+    end
+  end
 end

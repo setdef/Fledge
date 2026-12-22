@@ -209,4 +209,144 @@ class NpmTest < Minitest::Test
       assert_match(/Kitchen Timer.*one word/, refusal(root))
     end
   end
+
+  # npm limits a name to 214 characters, and the musl package's name is the
+  # longest here, 15 characters more than the main one's.
+  def test_the_limit_on_a_name_counts_the_longest_platforms_package
+    Dir.mktmpdir do |dir|
+      root = project(dir, "packages { npm \"#{'a' * 199}\" { platforms x86_64-linux x86_64-linux-musl } }\n")
+
+      Fledge::Packages.for(Fledge::App.at(root), LINUX).check
+
+      File.write(File.join(root, "fledge.kdl"), "packages { npm \"#{'a' * 200}\" { platforms x86_64-linux x86_64-linux-musl } }\n")
+      assert_match(/npm takes a package's name of 214 characters/, refusal(root))
+    end
+  end
+
+  def test_one_gitignore_is_warned_of_alone_and_none_not_at_all
+    Dir.mktmpdir do |dir|
+      root = project(dir)
+      one, none = StringIO.new, StringIO.new
+
+      written(dir, root, log: one, files: { "app/.gitignore" => "x" })
+      written(dir, root, platform: MACOS, log: none)
+
+      assert_equal ["fledge build: warning: the app holds app/.gitignore, and npm renames each .gitignore to .npmignore as it installs a package\n", ""],
+        [one.string, none.string]
+    end
+  end
+
+  def test_the_packages_are_written_with_nowhere_to_warn
+    Dir.mktmpdir do |dir|
+      root = project(dir)
+      folder = File.join(dir, "Alibi-x86_64-linux")
+      FileUtils.mkdir_p(folder)
+      File.write(File.join(folder, ".gitignore"), "x")
+
+      paths = Fledge::Packages.for(Fledge::App.at(root), LINUX).write(folder, work: dir, glibc: nil)
+
+      assert_equal NAMES, paths.map { |path| File.basename(path) }
+    end
+  end
+
+  def test_a_readme_that_is_not_utf8_is_refused_before_anything_is_compiled
+    Dir.mktmpdir do |dir|
+      root = project(dir)
+      File.binwrite(File.join(root, "README.md"), "\xFF")
+
+      assert_match(/fledge\.kdl: packages: README\.md .*UTF-8/, refusal(root))
+    end
+  end
+
+  def test_the_readme_is_read_as_utf8_whatever_the_computers_encoding_and_every_line_ends_alike
+    Dir.mktmpdir do |dir|
+      root = project(dir)
+      File.binwrite(File.join(root, "README.md"), "# Alibi é\r\n\r\nYes\r\n")
+      default = Encoding.default_external
+      verbose, $VERBOSE = $VERBOSE, nil
+      begin
+        Encoding.default_external = Encoding::US_ASCII
+
+        page = entries(written(dir, root).last).fetch("package/README.md").last
+
+        assert_equal "# Alibi é\n\nYes\n".b, page.b
+      ensure
+        Encoding.default_external = default
+        $VERBOSE = verbose
+      end
+    end
+  end
+
+  def test_a_manifest_lists_only_what_the_project_says
+    Dir.mktmpdir do |dir|
+      root = project(dir, "packages { npm \"alibi\" { platforms arm64-darwin } }\n")
+
+      platform, main = written(dir, root, platform: MACOS).map { |path| json(entries(path)).keys }
+
+      assert_equal [
+        %w[name version os cpu preferUnplugged],
+        %w[name version bin optionalDependencies],
+      ], [platform, main]
+    end
+  end
+
+  def test_each_file_of_the_main_package_can_be_read_and_its_commands_run
+    Dir.mktmpdir do |dir|
+      root = project(dir)
+      File.write(File.join(root, "README.md"), "# Alibi\n")
+
+      modes = entries(written(dir, root).last).transform_values { |header, _| header.mode }
+
+      assert_equal({ "package/package.json" => 0o644, "package/README.md" => 0o644, "package/bin/alibi.js" => 0o755 }, modes)
+    end
+  end
+
+  # The script's text holds the program it starts and the platforms'
+  # packages; test/integration/built_app_test.rb runs it with Node.
+  def test_a_command_is_a_script_that_knows_its_program_and_each_platforms_package
+    Dir.mktmpdir do |dir|
+      script = entries(written(dir, project(dir)).last).fetch("package/bin/alibi.js").last
+
+      packages = %w[darwin-arm64 linux-x64 linux-x64-musl win32-x64].to_h { |name| [name, "@example/alibi-#{name}"] }
+      assert script.start_with?("#!/usr/bin/env node\n// Written by fledge build: starts the app with the words it was given.\n\"use strict\";\n"), script
+      assert_includes script, "const { spawn } = require(\"node:child_process\");\nconst path = require(\"node:path\");\n"
+      constants = script.lines.grep(/\Aconst (command|file|packages) = /).to_h { |line| line.delete_prefix("const ").chomp(";\n").split(" = ", 2) }
+      assert_equal({ "command" => "alibi", "file" => "Alibi" }, constants.except("packages").transform_values { |value| JSON.parse(value) })
+      assert_equal packages, JSON.parse(constants.fetch("packages"))
+      assert_includes script, "const name = packages[platform()]"
+    end
+  end
+
+  # The header of each entry of a package that holds +paths+ alone, by the
+  # entry's whole name.
+  def headers(dir, *paths)
+    path = File.join(dir, "held.tgz")
+    Fledge::Packages::Npm::Tarball.new(path).write(paths.map { |name| Fledge::Packages::PackedFile.of(name, "x") })
+    entries(path).transform_values(&:first)
+  end
+
+  # Every entry is under package/, 8 bytes.
+  def test_a_tar_header_holds_100_bytes_of_name_and_155_of_folders_before_it
+    Dir.mktmpdir do |dir|
+      whole = "a/#{'b' * 90}"
+      split = "#{'d' * 147}/f"
+
+      found = headers(dir, whole, split)
+
+      assert_equal ["package/#{whole}", "package/#{split}"], found.keys
+      assert_equal [["", "package/#{whole}"], ["package/#{'d' * 147}", "f"]], found.values.map { |header| [header.prefix, header.name] }
+      assert_raises(Fledge::Error) { headers(dir, "#{'d' * 148}/f") }
+    end
+  end
+
+  # The time npm pack records, and the two empty blocks that end a tar.
+  def test_a_package_records_npms_time_and_ends_as_a_tar_ends
+    Dir.mktmpdir do |dir|
+      header = headers(dir, "a").fetch("package/a")
+      tar = Zlib::GzipReader.open(File.join(dir, "held.tgz")) { |gzip| gzip.read.b }
+
+      assert_equal 499_162_500, header.mtime
+      assert_equal [0, "\0".b * 1024], [tar.bytesize % 512, tar.byteslice(-1024, 1024)]
+    end
+  end
 end

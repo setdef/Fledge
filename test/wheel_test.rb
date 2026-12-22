@@ -109,7 +109,7 @@ class WheelTest < Minitest::Test
 
   def test_a_wheel_needs_nothing_but_a_name_and_a_line_break_cannot_add_a_field
     Dir.mktmpdir do |dir|
-      root = project(dir, "publisher \"Exam\\nRequires-Dist: evil\"\npackages { pypi \"alibi\" }\n")
+      root = project(dir, "publisher \" Exam\\n\\n  Requires-Dist: evil \"\npackages { pypi \"alibi\" }\n")
 
       metadata = text(entries(written(dir, root)), "alibi-0.0.0.dist-info/METADATA")
 
@@ -252,7 +252,9 @@ class WheelTest < Minitest::Test
 
       assert_includes held.keys, "fledge_app_alibi_checker/libexec/Alibi.exe"
       assert_includes held.keys, "fledge_app_alibi_checker/libexec/app/main.rb"
-      assert_includes text(held, "fledge_app_alibi_checker/__init__.py"), "def run_0():\n    _run(\"Alibi.exe\")\n"
+      module_text = text(held, "fledge_app_alibi_checker/__init__.py")
+      assert_includes module_text, "def _run(name):\n"
+      assert_includes module_text, "def run_0():\n    _run(\"Alibi.exe\")\n"
       assert_equal "[console_scripts]\nAlibi.Checker = fledge_app_alibi_checker:run_0\n", text(held, "alibi_checker-2.0.0b1.dist-info/entry_points.txt")
       assert_empty held.keys.grep(/\.data/)
     end
@@ -268,6 +270,31 @@ class WheelTest < Minitest::Test
       held = entries(Fledge::Packages.for(Fledge::App.at(root), LINUX).write(folder, work: dir, glibc: "2.28").fetch(0))
 
       assert_match(%r{^"[^"\n]*/a,b",sha256=}, text(held, "alibi_checker-2.0.0b1.dist-info/RECORD"))
+    end
+  end
+
+  # The file a wheel's command becomes can have any name an app folder holds.
+  def test_a_commands_script_quotes_a_name_with_each_of_its_quotes
+    source = Fledge::Packages::ShellStarter.new("app", "a'b'c").source
+
+    assert_includes source, "program=${self%/*}/../lib/app/'a'\\''b'\\''c'\n"
+  end
+
+  def test_each_quote_of_a_path_is_doubled_in_record
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "quotes.whl")
+
+      Fledge::Packages::Wheel::Archive.new(path, info: "x.dist-info").write([Fledge::Packages::PackedFile.of("a\"b\"c", "")])
+
+      assert text(entries(path), "x.dist-info/RECORD").start_with?("\"a\"\"b\"\"c\",sha256=")
+    end
+  end
+
+  def test_each_run_of_separators_in_a_name_is_one_underscore_in_the_wheels_name
+    Dir.mktmpdir do |dir|
+      root = project(dir, "packages { pypi \"Alibi..Checker-_x\" }\n")
+
+      assert_equal ["alibi_checker_x-0.0.0-py3-none-manylinux_*_x86_64.whl"], Fledge::Packages.for(Fledge::App.at(root), LINUX).file_patterns
     end
   end
 end

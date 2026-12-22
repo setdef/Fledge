@@ -414,6 +414,26 @@ class BuildFromTest < Minitest::Test
     assert_equal from, Fledge::BuiltApp.at(from, platform: musl, runtimes: Fledge::Runtimes.new).path
   end
 
+  # A windowed Mac app is taken by the folder fledge build wrote, by its
+  # bundle, or, as the app's program finds it, by the folder inside the
+  # bundle that holds the app folder (issue 538).
+  def test_a_mac_bundle_is_taken_by_any_of_the_folders_that_lead_to_its_app
+    platform = Fledge::Platform.find("arm64-darwin")
+    folder = File.join(@dir, "Player-#{platform}")
+    bundle = File.join(folder, "Player.app")
+    resources = File.join(bundle, "Contents", "Resources")
+    FileUtils.mkdir_p([File.join(resources, "app"), File.join(bundle, "Contents", "MacOS")])
+    File.write(File.join(bundle, "Contents", "MacOS", "Player"), "")
+    File.write(File.join(resources, "app", "Gemfile"), "")
+    File.write(File.join(resources, "app", "Gemfile.lock"), "")
+    File.write(File.join(resources, "fledge.cfg"),
+      "# Written by fledge build #{Fledge::VERSION} for #{platform}: what this app's program runs.\nentry = main.rb\ngemfile = Gemfile\n")
+
+    taken = [folder, bundle, resources].map { |from| Fledge::BuiltApp.at(from, platform:, runtimes: Fledge::Runtimes.new).files.map(&:path) }
+
+    assert_equal [%w[app/Gemfile app/Gemfile.lock]] * 3, taken
+  end
+
   # A --from with no APP, or for a phone, is the command line's own
   # mistake: status 2.
   def test_a_from_with_no_value_or_for_a_phone_is_a_usage_error

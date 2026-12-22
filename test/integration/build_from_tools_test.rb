@@ -13,7 +13,8 @@ class BuildFromToolsTest < Minitest::Test
   include BuildFromHelpers
 
   # On macOS a windowed app is its bundle, which --from takes as APP too,
-  # and the new bundle is written and sealed again with the system's own
+  # as it takes the bundle's folders that lead to the app folder, and the
+  # new bundle is written and sealed again with the system's own
   # plutil and codesign.
   def test_on_macos_the_new_bundle_has_its_own_info_plist_and_seal
     skip "codesign and plutil are macOS's" unless RUBY_PLATFORM.include?("darwin")
@@ -21,9 +22,12 @@ class BuildFromToolsTest < Minitest::Test
     from = built_player("kind windowed\nidentifier \"com.example.Player\"\ninstallers\n", host: "arm64-darwin-25")
     game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 
-    _, err, status = build("--from", File.join(from, "Player.app"), "game", host: "arm64-darwin-25")
+    ["Player.app/Contents/Resources", "Player.app/Contents/MacOS", "Player.app"].each do |given|
+      _, err, status = build("--from", File.join(from, given), "game", host: "arm64-darwin-25")
 
-    assert_equal [0, ""], [status, err]
+      assert_equal [0, ""], [status, err], given
+    end
+
     bundle = File.join(@dir, "dist", "Game-arm64-darwin", "Game.app")
     assert_equal ["Game.app"], Dir.children(File.dirname(bundle))
     plist, = Open3.capture2("plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", File.join(bundle, "Contents", "Info.plist"))

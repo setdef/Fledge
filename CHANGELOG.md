@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `fledge build --from` takes the folder that holds an app's `app` folder on macOS too, `Contents/Resources` in a windowed app's `.app`, so a program can find the app it runs in from its own path on every system.
+
 ### Changed
 
 - Outfit's rubies 0.3.9, from 0.3.2.

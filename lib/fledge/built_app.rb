@@ -74,11 +74,13 @@ module Fledge
     # of its own.
     GEMS = "--from builds no gems: build this project with fledge build"
 
-    # The app <tt>fledge build</tt> wrote at +path+, the folder it wrote
-    # or, on macOS, its <tt>.app</tt>, for +platform+, the computer's,
-    # whose runtime +runtimes+ may have at hand. Raises Fledge::Error
-    # when it is not one, another Fledge release built it, or it is for
-    # another platform.
+    # The app <tt>fledge build</tt> wrote at +path+, for +platform+, the
+    # computer's: the folder it wrote, the folder that holds the app's
+    # +app+ folder, which on macOS a windowed app's <tt>.app</tt> has
+    # inside it, or that <tt>.app</tt>. +runtimes+ may have the app's
+    # runtime at hand. Raises Fledge::Error when the folder is not an
+    # app's, another Fledge release built the app, or it is for another
+    # platform.
     #
     # === Example
     #
@@ -104,14 +106,25 @@ module Fledge
       new(given: path, contents:, bundle:, config: File.read(config), platform:, runtimes:)
     end
 
-    # The <tt>.app</tt> that is +folder+, or the one it holds, whose
-    # Resources hold a <tt>fledge.cfg</tt>; +nil+ for any other folder.
+    # The <tt>.app</tt> that is +folder+, the one it holds, or the one
+    # whose +app+ folder it holds, whose Resources hold a
+    # <tt>fledge.cfg</tt>; +nil+ for any other folder.
     private_class_method def self.bundle_in(folder) # :nodoc:
-      return nil if File.file?(File.join(folder, Assembly::CONFIG))
+      config = File.join(folder, Assembly::CONFIG)
+      return bundle_around(File.dirname(File.realpath(config))) if File.file?(config)
 
       candidates = folder.end_with?(".app") ? [folder] : Dir.glob("*.app", base: folder).map { |name| File.join(folder, name) }
       found = candidates.select { |bundle| File.file?(File.join(bundle, "Contents", "Resources", Assembly::CONFIG)) }
       found.first if found.size == 1
+    end
+
+    # The <tt>.app</tt> whose Resources +contents+ is, or +nil+. A program
+    # in a bundle finds its +app+ folder there by its real path, or
+    # through the link beside the bundle's executable
+    # (MacBundle::LINKED), which the real path of <tt>fledge.cfg</tt>
+    # leads back from.
+    private_class_method def self.bundle_around(contents) # :nodoc:
+      contents.delete_suffix("/Contents/Resources") if contents.end_with?(".app/Contents/Resources")
     end
 
     # Reads the app whose runtime and project are in +contents+, inside

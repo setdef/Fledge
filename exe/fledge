@@ -123,8 +123,9 @@
 #                        it names means that program alone.
 #     build --from APP   Build the program PATH as build does, but with
 #                        the runtime and gems of APP, the folder of an
-#                        app this Fledge built for this computer (on
-#                        macOS, its .app too), in place of the
+#                        app this Fledge built for this computer, or
+#                        the folder in it that holds its app folder
+#                        (on macOS, its .app too), in place of the
 #                        runtime's and the Gemfile.lock's. The new app
 #                        runs PATH's project with APP's Gemfile and
 #                        Gemfile.lock, and its own name and identity;

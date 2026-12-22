@@ -214,7 +214,9 @@ cmd "build" effect="write" help="Build the app for this computer" {
     flag "--from <app>" help="Build from an app fledge built, with its runtime and gems" {
         long_help """
             APP is the folder of an app this Fledge built for this platform, such as
-            dist/Greet-x86_64-linux, or its .app bundle. fledge keeps APP's runtime, gems,
+            dist/Greet-x86_64-linux, or its .app bundle. The folder that holds the app's
+            app folder is APP too, which in a .app is Contents/Resources, so a program in
+            the app finds APP from its own path. fledge keeps APP's runtime, gems,
             Gemfile, and lockfile, and takes the rest of the project from PATH. It reads
             no lockfile, compiles no gem, and downloads no runtime, so an app that carries
             Fledge's gems can build a new app from itself on a computer with no Ruby.

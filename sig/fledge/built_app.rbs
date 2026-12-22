@@ -23,6 +23,8 @@ module Fledge
 
     private def self.bundle_in: (String folder) -> String?
 
+    private def self.bundle_around: (String contents) -> String?
+
     def initialize: (given: String, contents: String, bundle: String?, config: String, platform: Platform, runtimes: Runtimes) -> void
 
     def path: () -> String

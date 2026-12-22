@@ -101,7 +101,9 @@ module Fledge
         appdir = File.join(work, "AppDir")
         FileUtils.cp_r(folder, appdir, preserve: true)
         add_appdir(appdir, identity)
-        Command.run("mksquashfs", appdir, to, "-offset", File.size(runtime).to_s, *OPTIONS, *(timestamped ? [] : MKFS_TIME), install: INSTALL)
+        arguments = [appdir, to, "-offset", File.size(runtime).to_s, *OPTIONS]
+        arguments.concat(MKFS_TIME) unless timestamped
+        Command.run("mksquashfs", *arguments, install: INSTALL)
       end
       File.open(to, "r+b") { |image| image.write(File.binread(runtime)) }
       File.chmod(0o755, to)

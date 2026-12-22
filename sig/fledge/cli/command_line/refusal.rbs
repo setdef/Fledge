@@ -21,7 +21,9 @@ module Fledge
 
         private def value_mistake: () -> String?
 
-        private def flag_without_value: () -> [String, String?]?
+        private def flag_without_value: () -> ([String] | [String, String?])?
+
+        private def lacking_value: (String word, String? following) -> ([String] | [String, String?])?
 
         private def unknown_flag: () -> String?
 

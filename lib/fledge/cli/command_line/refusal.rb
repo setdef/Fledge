@@ -66,13 +66,18 @@ module Fledge
         # <tt>--</tt>, are not flags of this command.
         private def flag_without_value
           upto = [@words.index("--") || @words.size, refused_at].min
-          @words.take(upto).zip(@words.drop(1)).each do |word, following|
-            switch = word.delete_suffix("=")
-            next unless flag_spelled(switch)
-            return [switch, nil] unless switch == word
-            return [switch, following] if following.to_s.match?(/\A(-.|\z)/)
-          end
-          nil
+          @words.take(upto).zip(@words.drop(1)).filter_map { |word, following| lacking_value(word, following) }.first
+        end
+
+        # The flag that +word+ spells and the word after it, when the flag
+        # lacks its value before +following+; a word ending in "=" lacks it
+        # whatever follows.
+        private def lacking_value(word, following)
+          switch = word.delete_suffix("=")
+          return unless flag_spelled(switch)
+          return [switch] unless switch == word
+
+          [switch, following] if following.to_s.match?(/\A(-.|\z)/)
         end
 
         private def unknown_flag

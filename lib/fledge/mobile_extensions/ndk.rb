@@ -81,7 +81,7 @@ module Fledge
         end
         looked = sdks(places)
         candidates = looked.flat_map { |sdk| Dir.glob(File.join(sdk, "ndk", "*")) }.select { |found| new(found, host:).usable? }
-        newest = candidates.max_by { |found| Gem::Version.new(File.basename(found)[/\A[\d.]+/] || "0") }
+        newest = candidates.max_by { |found| Gem::Version.new(File.basename(found)[/\A[\d.]+/].to_s) }
         return new(newest, host:) if newest
 
         raise Error, "fledge needs the Android NDK to compile a gem's extension for Android, and found none. Install it " \

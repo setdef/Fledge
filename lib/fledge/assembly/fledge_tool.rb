@@ -98,20 +98,19 @@ module Fledge
 
       # Fledge's gem and each gem it depends on.
       private def gems
-        @gems ||= begin
-          found = {} # : Hash[String, Gem::Specification]
-          names = [NAME]
-          while (name = names.shift)
-            next if found.key?(name)
+        @gems ||= with_dependencies(NAME, {}).values
+      end
 
-            spec = @specs.fetch(name) do
-              raise Error, "build-tools puts Fledge in the app, with its gems, and the gem #{name} isn't activated. Build with Fledge's app, from its release."
-            end
-            found[name] = spec
-            names.concat(spec.runtime_dependencies.map(&:name))
-          end
-          found.values
+      # +found+, gems by name, with the gem +name+ and each it depends on.
+      private def with_dependencies(name, found)
+        return found if found.key?(name)
+
+        spec = @specs.fetch(name) do
+          raise Error, "build-tools puts Fledge in the app, with its gems, and the gem #{name} isn't activated. Build with Fledge's app, from its release."
         end
+        found[name] = spec
+        spec.runtime_dependencies.each { |dependency| with_dependencies(dependency.name, found) }
+        found
       end
 
       # The entries of the gem +spec+ in the tool's RubyGems home: its
@@ -123,7 +122,7 @@ module Fledge
         [
           entry("app/specifications/#{full_name}.gemspec", specification(spec)),
           *libraries.flat_map { |library| copies(library, "#{folder}/lib") },
-          *[*own, *Dir.children(root).grep(LEGAL).sort].flat_map { |path| copies(File.join(root, path), "#{folder}/#{path}") },
+          *[*own, *Dir.children(root).grep(LEGAL)].flat_map { |path| copies(File.join(root, path), "#{folder}/#{path}") },
         ]
       end
 

@@ -31,6 +31,8 @@ module Fledge
 
       private def gems: () -> Array[Gem::Specification]
 
+      private def with_dependencies: (String name, Hash[String, Gem::Specification] found) -> Hash[String, Gem::Specification]
+
       private def gem_entries: (Gem::Specification spec) -> Array[Entry]
 
       private def source: (Gem::Specification spec) -> [String, Array[String], Array[String]]

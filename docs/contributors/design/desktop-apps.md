@@ -1,12 +1,12 @@
 # Desktop apps
 
-This part lays a runtime, a project, and its gems out as an app folder, gives each system the identity it expects, writes the installers, and packs the archive. Its input is everything [Gems](gems.md) and [Runtimes](runtimes.md) produce; its output is the files the CLI prints.
+This part lays a runtime, a project, and its gems out as an app folder, gives each system the identity it expects, writes the installers and packages, and packs the archive. Its input is everything [Gems](gems.md) and [Runtimes](runtimes.md) produce; its output is the files the CLI prints.
 
 ## The pieces
 
 | Piece | Role |
 | - | - |
-| `Assembly` | builds one app: the folder, `fledge.cfg`, the launchers, signing, installers, notarizing, and the archive, removing everything it wrote if any step fails |
+| `Assembly` | builds one app: the folder, `fledge.cfg`, the launchers, signing, installers, packages, notarizing, and the archive, removing everything it wrote if any step fails |
 | `Assembly::RuntimeFolder` | an unpacked runtime: its launchers, its tools folder, and the files that move into the app, less what the runtime holds only for compiling gems |
 | `Assembly::BuildTools` | copies the runtime's build tools into the app, for `build-tools`, but leaves NSIS out of a default app: `makensis` holds LZMA's compressor (CPL-1.0, ruled "opt-in only"), which a default app may not contain, so `BuiltApp` refuses a setup program from an app whose tools lack it |
 | `BuiltApp`, `BuiltApp::Tree` | an app fledge built, read for `--from`: its `fledge.cfg`, kept gems and lockfile, and launchers, standing in for a runtime folder |
@@ -14,6 +14,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `DesktopEntry`, `SharedMimeInfo` | a windowed Linux app's desktop entry and icons, and the definitions of the file types it defines |
 | `WindowsResources` | a Windows program's version resources and icon, written with rcedit |
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |
+| `Packages`, `Packages::RubyGem`, `Packages::Command`, `Packages::RubyStarter` | which packages the project asks for, one package manager's package each, the commands it installs, and the script a gem runs a command with |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Deb`, `Msix` | one installer each, written with that system's tool |
 | `Archive` | packs a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives, with the system's `tar` |
 | `Checksum` | writes the `.sha256` beside each file |
@@ -28,7 +29,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 2. Write `fledge.cfg`, then the project's entries under `app/`, with the files `AppGems` rewrote (the app's `.bundle/config`, evaluated gemspecs, path gems' compiled files) in place of the project's, then the gems' entries.
 3. Place a launcher for each program: the runtime's `launcher`, or `launcherw` for a windowed Windows program, renamed for the program. On Windows, apply each program's version resources; on Linux, a windowed program's desktop entry.
 4. Sign, finish the Mac bundle, and copy the build tools.
-5. Write each installer, notarize, and pack the archive.
+5. Write each installer and package, notarize, and pack the archive.
 
 Every entry is written through `Entry#write_into`, which refuses a path that leaves the app and a write through a link, and `Assembly#add` refuses to overwrite anything the runtime already holds. A name that collides with the runtime's files, with `app`, with `fledge.cfg`, or with `tools`, is refused before anything is written. A symbolic link can't go in a Windows `.zip`, so one is refused there.
 
@@ -68,6 +69,12 @@ Options that lost:
 - **`--ignore-missing-info`.** It would also pass a library of the distribution whose package has neither file, and leave that package out of `Depends` without a word. `dpkg-shlibdeps`'s manual discourages it.
 - **`-e` for every compiled file.** It doesn't change where `dpkg-shlibdeps` finds the library, so the build would stop the same way, and `Depends` would gain the package of every library of the distribution that any of the app's files needs, where it lists only those in `fledge.kdl`.
 - **A `DEBIAN/shlibs` file that lists the app's package for each shipped library, and `-x` to keep the package from depending on itself.** dpkg installs that file with the package, and `dpkg-shlibdeps` reads an installed package's file when it builds any later package on that computer, so the app would offer its private copy of libruby to them as a library to depend on.
+
+## Packages
+
+A package is the signed app folder inside a package manager's format, with a starter for each command, so that what a person installs is what they would have unpacked. Packages are written where installers are, and `Packages.check` asks every package whether its registry can take it before the build compiles anything.
+
+The gem is written by RubyGems' `Gem::Package`, from a copy of the folder in the build's work folder, and checked by RubyGems' `Gem::SpecificationPolicy`, so that a refusal is RubyGems' and not a copy of its rules. `Gem::Package` reads each file relative to the current folder, so the build changes folder while it writes one, which only a process that builds one app at a time can do. The options that lost: `gem build` in a subprocess, which would need a gemspec written to a file and a Ruby found to run it, and writing the gem's tar files directly, which would make the format Fledge's to carry.
 
 ## Building from a built app
 

@@ -1,6 +1,6 @@
 # fledge.kdl
 
-`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, build number, icon, identifier, installers, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
+`fledge.kdl` describes how an app presents itself to the person who runs it: its name, version, build number, icon, identifier, installers, packages, the files it opens, what each system needs to know about its libraries, which of the files git ignores it ships, and the choices it makes that add to what you owe. It is optional, and so is every node in it. A project with no `fledge.kdl` builds as a console app named for its gemspec or its folder.
 
 This page is the complete list of nodes. For a walk through the common ones, see the [tutorial](../tutorial.md) and [Make a windowed app](../how-to/windowed-app.md).
 
@@ -27,9 +27,10 @@ The examples on this page describe one app, Cool App, a notes app made by Exampl
 | `icon` | the icon files' path without an extension, from the project's root, such as `"icons/app"` | none, so each system shows its default icon | see [Icon files](#icon-files) |
 | `publisher` | text | the gemspec's authors, joined with commas | Windows' company name, the setup program's publisher, a `.deb`'s maintainer, an MSIX package's publisher name |
 | `copyright` | text, such as `"© 2026 Example, Inc."` | none | macOS's copyright line, Windows' copyright, the setup program's branding |
-| `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description |
-| `long-description` | text in paragraphs | none | a `.deb`'s extended description |
-| `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, and the links of the setup program's entry in Windows' installed apps |
+| `description` | one line, such as `"Keeps your notes"` | the gemspec's `summary`, on one line | a Linux desktop entry's comment, a `.deb`'s synopsis, Windows' comments, an MSIX package's description, a gem's summary |
+| `long-description` | text in paragraphs | none | a `.deb`'s extended description, a gem's description |
+| `homepage` | an `http` or `https` URL | the gemspec's `homepage`, when it is such a URL | a `.deb`'s homepage, the links of the setup program's entry in Windows' installed apps, and a gem's homepage |
+| `license` | an [SPDX license expression](https://spdx.org/licenses/), such as `"MIT"` or `"MIT OR Apache-2.0"` | the gemspec's `licenses`, joined with `OR` | a gem's licenses |
 | `license-file` | a UTF-8 file in the project, such as `"LICENSE.txt"` | none | a page the setup program shows before it installs, and a `.deb`'s `/usr/share/doc/PACKAGE/copyright` |
 
 <!-- SPDX-SnippetBegin -->
@@ -52,6 +53,7 @@ long-description """
     one file to a note.
     """
 homepage "https://example.com/cool-app"
+license "MIT"
 license-file "LICENSE.txt"
 ```
 <!-- SPDX-SnippetEnd -->
@@ -65,6 +67,7 @@ The gemspec is the one in the project's root folder, when there is exactly one. 
 - **`build`** is one to three whole numbers between periods, as Apple's `CFBundleVersion` is. Write it in quotes, as `version`: a KDL parser reads `1.10` as the number 1.1, and fledge refuses a number. fledge refuses the older `macos { build }` and the `macos` node with it, and gives the `build` line to write.
 - **`identifier`** is two or more parts between dots, each of letters, digits, and hyphens, at most 128 characters in all. Use a domain you control, reversed. Android takes stricter identifiers: see [android](#android).
 - **`description`** is one line; put the rest in `long-description`.
+- **`license`** is an SPDX license expression: license identifiers, each with `+` or `WITH` an exception if it has one, joined by `AND` and `OR`, with parentheses. fledge checks the form, and not whether an identifier is on SPDX's list. Text such as `"Apache 2.0"` is refused; write `"Apache-2.0"`. `license` names the license, and [`license-file`](#identity) is its text.
 - **`license-file`** is a file in the project, with `/` between folders. It may not leave the project (`..`) or name a folder.
 
 > [!WARNING]
@@ -113,6 +116,68 @@ Without `build`, for Android's `versionCode`, the minor and the patch may be at 
 | Android | `icons/app-48.png`, `-72`, `-96`, `-144`, `-192` | all five, one for each screen density |
 
 A build fails when a file its system needs is missing, and fledge names the file. A build reads only the files for its system, so you can add each system's icon when you start building for that system. With no `icon`, each system shows its default icon, and an iOS app's project has no asset catalog.
+
+## links
+
+The addresses a package's page links to besides `homepage`.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+links {
+    source "https://github.com/example/cool-app"
+    changelog "https://example.com/cool-app/changes"
+    issues "https://example.com/cool-app/issues"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+| Node | Value | Default: the gemspec's metadata | On a gem's page |
+| - | - | - | - |
+| `source` | an `http` or `https` URL | `source_code_uri` | Source Code |
+| `changelog` | an `http` or `https` URL | `changelog_uri` | Changelog |
+| `issues` | an `http` or `https` URL | `bug_tracker_uri` | Bug Tracker |
+
+## packages
+
+The package managers fledge writes a package for, beside the archive, each by the name the app has in that package manager's registry. fledge writes a package only for a project that asks for one here, and never publishes it: you publish each with the package manager's tool. [Publish your app to package registries](../how-to/packages.md) walks through it.
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```kdl
+packages {
+    rubygems "cool-app"
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+| Node | Value | File a build writes | Publish with |
+| - | - | - | - |
+| `rubygems` | the gem's name: letters, digits, periods, hyphens, and underscores, with at least one letter and no punctuation first | `NAME-VERSION-PLATFORM.gem` | `gem push` |
+
+Each package has a `.sha256` beside it, as the archive has.
+
+### The gem
+
+`gem install` puts the app folder in the gem's folder, under `libexec`, and installs a command for each program. The command is a Ruby script that starts the program with the words it was given, and exits with its status.
+
+- **One gem for each platform.** A build writes its own platform's gem, so build on each platform you publish for. The platform in the file's name is the one [`fledge build`](platforms.md) uses, with `-gnu` after it on Linux with glibc, such as `cool-app-1.2.3-x86_64-linux-gnu.gem`, since RubyGems would take a plain `x86_64-linux` gem on musl too.
+- **The version** is `version` as RubyGems writes it: `2.0.0-beta.1` is `2.0.0.pre.beta.1`, which `gem install` takes only with `--pre`.
+- **The command** of an app of one program is the first of these that the project has: the program's `name` in `fledge.kdl`; the file name of the gemspec's executable, when that executable is the program; or the gem's name. So `name "greet"` with `rubygems "greet-cli"` installs `greet`, and a gemspec whose executable is `exe/rg` installs `rg`. Each program of an app of several has its own name as its command.
+- **Empty folders** of the app folder are not in a gem, which holds files and links.
+
+fledge refuses, before it compiles anything, what RubyGems can't take, and says what to write:
+
+- an app with a windowed program, which [`installers`](#installers) are for
+- a project with no description, or no publisher (the gem's author)
+- a command that isn't one word on every system, such as `Kitchen Timer`: letters, digits, `.`, `_`, `-`, and `+`, with no punctuation first
+- what RubyGems' own checks refuse, such as a link whose host has no period
 
 ## installers
 

@@ -1,0 +1,21 @@
+module Fledge
+  class Config
+    class Links < Data
+      NODES: Array[String]
+
+      attr_reader source: String?
+      attr_reader changelog: String?
+      attr_reader issues: String?
+
+      def self.new: (source: String?, changelog: String?, issues: String?) -> instance
+
+      def self.none: () -> Links
+
+      def self.from: (Config::Node? node) -> Links?
+
+      private def self.url_of: (Config::Nodes nodes, String name) -> String?
+
+      def or: (Links fallback) -> Links
+    end
+  end
+end

@@ -26,7 +26,12 @@ module Fledge
     #--
     # SPDX-SnippetEnd
     #++
-    class Program < Data.define(:name, :entry, :identity)
+    class Program < Data.define(:name, :entry, :identity, :command)
+      # A Program with +command+ +nil+ unless it is given.
+      def initialize(command: nil, **fields)
+        super
+      end
+
       ##
       # :attr_reader: name
       # The program's file name in the built folder, before the
@@ -40,6 +45,14 @@ module Fledge
       ##
       # :attr_reader: identity
       # The program's Fledge::Identity.
+
+      ##
+      # :attr_reader: command
+      # What a person types to run the program once a package manager has
+      # installed it, when the project gives a word for that: the name
+      # <tt>fledge.kdl</tt> gives, or the gemspec's executable that is the
+      # program. +nil+ when it gives none, and the package's name is the
+      # command.
     end
   end
 end

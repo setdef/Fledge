@@ -22,6 +22,7 @@ class FledgeKdlSchemaTest < Minitest::Test
     Known.new("an msix node lists each dependency once, a rule between nodes", /lists the dependency .* twice/),
     Known.new("a program's file must exist in the project, which is not a fact about the file", /but the project has no such file/),
     Known.new("a path of ship-ignored must exist in the project, which is not a fact about the file", /ship-ignored lists .* and the project has nothing there/m),
+    Known.new("a license is an SPDX expression, whose parentheses a pattern can't count", /license must be an SPDX license expression/),
   ].freeze
 
   def schema = @schema ||= KdlSchema::Schema.load

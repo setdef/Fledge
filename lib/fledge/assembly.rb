@@ -10,6 +10,7 @@ require_relative "error"
 require_relative "installers"
 require_relative "mac_bundle"
 require_relative "native_build/floors"
+require_relative "packages"
 require_relative "platform"
 require_relative "project_files"
 require_relative "signing"
@@ -426,7 +427,7 @@ module Fledge
         tools = runtime.tools
         finish(bundle, runtime, tools)
         BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
-        @beside_archive = write_beside_archive(tools)
+        @beside_archive = write_beside_archive(tools, work)
         notarize(bundle)
         Archive.pack(folder, to: archive)
       end
@@ -436,11 +437,12 @@ module Fledge
       raise
     end
 
-    # Writes what a person installs the app from, beside its archive, from
-    # the folder as it is once everything in it is signed, with the
-    # runtime's +tools+, and returns the paths.
-    private def write_beside_archive(tools)
-      Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:)
+    # Writes the installers and packages that hold the app, beside its
+    # archive, from the folder as it is once everything in it is signed,
+    # with the runtime's +tools+ and in the folder +work+, and returns
+    # their paths.
+    private def write_beside_archive(tools, work)
+      [*Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:), *packages.write(folder, work:)]
     end
 
     # The runtime, unpacked into +work+: the archive's, or the runtime of
@@ -539,6 +541,10 @@ module Fledge
       (@platform.windows? && program.identity.windowed?) ? WINDOWED_LAUNCHER : LAUNCHER
     end
 
+    private def packages
+      @packages ||= Packages.for(@app, @platform)
+    end
+
     private def folder
       File.join(@out, base_name)
     end
@@ -551,6 +557,7 @@ module Fledge
       FileUtils.rm_rf(folder)
       FileUtils.rm_f(archive)
       FileUtils.rm_f(Installers::SUFFIX.keys.map { |format| Installers.file_name(format, folder) })
+      FileUtils.rm_f(packages.file_names.map { |name| File.join(@out, name) })
     end
 
     # The project's entries in +app+ under +contents+ (Assembly.app_entries).

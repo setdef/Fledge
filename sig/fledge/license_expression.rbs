@@ -1,0 +1,8 @@
+module Fledge
+  module LicenseExpression
+    ID: Regexp
+    EXPRESSION: Regexp
+
+    def self.valid?: (String text) -> bool
+  end
+end

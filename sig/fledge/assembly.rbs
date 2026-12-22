@@ -29,6 +29,7 @@ module Fledge
     @app_entries: Array[Entry]?
     @project: ProjectFiles
     @needs: Array[String]
+    @packages: Packages?
     @bundler: String?
     @visual_c_runtime: Array[String]
     @log: CLI::_Output?
@@ -57,7 +58,7 @@ module Fledge
 
     private def build: () -> String
 
-    private def write_beside_archive: (String? tools) -> Array[String]
+    private def write_beside_archive: (String? tools, String work) -> Array[String]
 
     private def runtime_folder: (String work) -> _RuntimeTree
 
@@ -75,6 +76,8 @@ module Fledge
     private def mac_signing: () -> MacSigning?
 
     private def launcher_name: (App::Program program) -> String
+
+    private def packages: () -> Packages
 
     private def folder: () -> String
 

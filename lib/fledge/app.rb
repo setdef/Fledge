@@ -125,7 +125,8 @@ module Fledge
 
       entry = File.directory?(full) ? default_entry(path, full, root, gemspec) : relative(full, root)
       name = name_for(config, gemspec, root)
-      program = Program.new(name:, entry:, identity: Identity.from(config:, gemspec:, name:, root:))
+      command = config.name || executable_running(gemspec, entry)
+      program = Program.new(name:, entry:, identity: Identity.from(config:, gemspec:, name:, root:), command:)
       new(root:, name:, gemfile:, config:, programs: [program])
     end
 
@@ -170,7 +171,7 @@ module Fledge
 
       name = program.name
       name = name ? valid_name(name, "#{file} names the program #{program.path} #{name.inspect}, but that") : project.to_s
-      Program.new(name:, entry: program.path, identity: Identity.from(config: config.for_program(program.with(name:)), gemspec:, name:, root:))
+      Program.new(name:, entry: program.path, identity: Identity.from(config: config.for_program(program.with(name:)), gemspec:, name:, root:), command: name)
     end
 
     # Refuses two of +programs+, App::Program values, with one name, ignoring case, as Windows'
@@ -248,6 +249,14 @@ module Fledge
       suggestion = executables.empty? ? "such as fledge build #{File.join(path, 'exe', 'my_app')}" : executables.join(" or ")
       raise Error, "#{path} is a folder with no main.rb, and its project names no one program to ship. " \
         "Build the program you run, #{suggestion}."
+    end
+
+    # The file name of the gemspec's executable that is +entry+, which is
+    # what the people who install the gem type.
+    private_class_method def self.executable_running(gemspec, entry) # :nodoc:
+      return unless gemspec
+
+      gemspec.executables.find { |name| entry == "#{gemspec.bindir}/#{name}" }
     end
 
     private_class_method def self.relative(full, root) # :nodoc:

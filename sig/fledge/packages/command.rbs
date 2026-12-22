@@ -1,0 +1,16 @@
+module Fledge
+  class Packages
+    class Command < Data
+      WORD: Regexp
+
+      attr_reader name: String
+      attr_reader program: App::Program
+
+      def self.new: (name: String, program: App::Program) -> instance
+
+      def self.all: (App app, String package) -> Array[Command]
+
+      def check: (App app) -> void
+    end
+  end
+end

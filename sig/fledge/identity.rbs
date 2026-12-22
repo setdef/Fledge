@@ -15,12 +15,14 @@ module Fledge
     attr_reader homepage: String?
     attr_reader file_associations: Array[Config::FileAssociation]
     attr_reader github_owner: String?
+    attr_reader license: String?
+    attr_reader links: Config::Links
 
-    def self.new: (name: String, kind: String, identifier: String?, version: String, ?build: String?, publisher: String?, copyright: String?, icon: Icon?, description: String?, long_description: String?, homepage: String?, file_associations: Array[Config::FileAssociation], ?github_owner: String?) -> instance
+    def self.new: (name: String, kind: String, identifier: String?, version: String, ?build: String?, publisher: String?, copyright: String?, icon: Icon?, description: String?, long_description: String?, homepage: String?, file_associations: Array[Config::FileAssociation], ?github_owner: String?, ?license: String?, ?links: Config::Links) -> instance
 
     def self.from: (config: Config, gemspec: Gem::Specification?, name: String, root: String) -> Identity
 
-    def initialize: (?build: String?, ?github_owner: String?, **(String | Icon | Array[Config::FileAssociation] | nil) fields) -> void
+    def initialize: (?build: String?, ?github_owner: String?, ?license: String?, ?links: Config::Links, **(String | Icon | Array[Config::FileAssociation] | nil) fields) -> void
 
     def suggestion: () -> String
 

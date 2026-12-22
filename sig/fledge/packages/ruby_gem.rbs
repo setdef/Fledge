@@ -1,0 +1,46 @@
+module Fledge
+  class Packages
+    class RubyGem
+      APP: String
+      BIN: String
+
+      @app: App
+      @platform: Platform
+      @name: String
+
+      def initialize: (App app, Platform platform, String name) -> void
+
+      def check: () -> void
+
+      def file_names: () -> Array[String]
+
+      def write: (String folder, work: String) -> Array[String]
+
+      private def check_with_rubygems: () -> void
+
+      private def refuse: (String message) -> bot
+
+      private def identity: () -> Identity
+
+      private def commands: () -> Array[Command]
+
+      private def specification: () -> Gem::Specification
+
+      private def gem_platform: () -> String
+
+      private def licenses: () -> Array[String]
+
+      private def metadata: () -> Hash[String, String]
+
+      private def placeholder: () -> String
+
+      private def write_file: (String path, String content) -> void
+
+      private def build: (String staging, to: String) -> String
+
+      private def packaged?: (String path) -> bool
+
+      private def silently: [T] () { () -> T } -> T
+    end
+  end
+end

@@ -40,6 +40,35 @@ class ConfigTest < Minitest::Test
     assert_equal Fledge::Config.none, load("// only a comment\n")
   end
 
+  def test_reads_the_license_links_and_packages
+    config = load(<<~KDL)
+      license "MIT OR Apache-2.0"
+      links {
+          source "https://github.com/example/alibi"
+          issues "https://example.com/issues"
+      }
+      packages {
+          rubygems "alibi"
+      }
+    KDL
+    assert_equal ["MIT OR Apache-2.0", "alibi"], [config.license, config.packages&.rubygems]
+    assert_equal Fledge::Config::Links.new(source: "https://github.com/example/alibi", changelog: nil, issues: "https://example.com/issues"), config.links
+    assert_nil load("links {}\npackages {}\n").packages&.rubygems
+  end
+
+  def test_refuses_a_license_link_or_package_it_cannot_take
+    assert_refusals(
+      %(license "Apache 2.0"\n) => /fledge\.kdl: license must be an SPDX license expression/,
+      %(links { home "https://example.com" }\n) => /fledge\.kdl: links: home is not a node links takes/,
+      %(links { source "example.com" }\n) => /fledge\.kdl: links: source must be an http or https URL/,
+      %(packages { npm "alibi" }\n) => /fledge\.kdl: packages: npm is not a node packages takes; it takes rubygems/,
+      %(packages { pypi "alibi" }\n) => /fledge\.kdl: packages: pypi is not a node packages takes/,
+      %(packages { rubygems "-alibi" }\n) => /fledge\.kdl: packages: rubygems is a gem's name/,
+      %(packages { rubygems "123" }\n) => /fledge\.kdl: packages: rubygems is a gem's name/,
+      %(packages { rubygems "a li" }\n) => /fledge\.kdl: packages: rubygems is a gem's name/
+    )
+  end
+
   def test_reads_a_name
     assert_equal "CoolApp", load("name CoolApp\n").name
     assert_equal "Cool App", load(%(name "Cool App"\n)).name
@@ -57,7 +86,7 @@ class ConfigTest < Minitest::Test
     KDL
     assert_equal Fledge::Config.new(name: "Hello Window", kind: "windowed", identifier: "com.example.Hello-Window", version: "1.10", build: nil,
       icon: "art/icon", publisher: "Example, Inc.", copyright: "© 2026 Example, Inc.", description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil), config
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil), config
     assert_equal "console", load("kind console\n").kind
     assert_equal "0.1.0.pre.2", load(%(version "0.1.0.pre.2"\n)).version
   end
@@ -185,7 +214,7 @@ class ConfigTest < Minitest::Test
   # code holds are gone, and fail like any other node Fledge does not
   # know.
   def test_refuses_what_it_cannot_use
-    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license-file, installers, program, ios, android, linux, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
+    known = "It knows name, kind, identifier, version, build, icon, publisher, copyright, description, long-description, homepage, license, links, license-file, installers, packages, program, ios, android, linux, windows, file-association, build-tools, ship-ignored, and accept-additional-license-obligations."
     assert_refusals(
       "name [\n" => /\Afledge\.kdl: this is not KDL 2: Failed to parse KDL document\z/,
       "nmae x\n" => /\Afledge\.kdl: nmae is not a node Fledge knows\. #{known}\z/,
@@ -303,7 +332,7 @@ class ConfigTest < Minitest::Test
 
     assert_equal Fledge::Config.new(name: "W", kind: "windowed", identifier: "com.example.W", version: "2.0", build: nil, icon: "art",
       publisher: "Me", copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil, android: nil, linux: nil, windows: nil,
-      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil), config.for_program(config.programs.to_a.first)
+      file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil, license: nil, links: nil, packages: nil), config.for_program(config.programs.to_a.first)
   end
 
   # A refusal names the node by its path, and by its first value where

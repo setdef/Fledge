@@ -14,12 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `fledge build` writes a console app as a gem for RubyGems, for the platform it builds on, when `fledge.kdl` has `packages { rubygems "NAME" }`: `gem install` gives a command that runs the app, with nothing to compile ([Publish your app to package registries](docs/how-to/packages.md)).
+- `fledge.kdl` takes `license`, an SPDX expression, and `links { source changelog issues }` ([license and links](docs/reference/fledge-kdl.md#links)).
 - `fledge build --from` takes the folder that holds an app's `app` folder on macOS too, `Contents/Resources` in a windowed app's `.app`, so a program can find the app it runs in from its own path on every system.
 
 ### Changed
 
-- `description` and `homepage` come from the gemspec when `fledge.kdl` has none, so a `.deb`, a desktop entry, a setup program, and Windows' file details show what the gemspec says where they showed nothing.
-
+- `description` and `homepage` come from the gemspec, as `license` and `links` do, when `fledge.kdl` has none, so a `.deb`, a desktop entry, a setup program, and Windows' file details show what the gemspec says where they showed nothing.
 - Outfit's rubies 0.3.10, from 0.3.2.
 - **Breaking:** an app gets the gems of your `Gemfile`'s default group and what they depend on, as `gem install` would give your gem's users, where it got every group `bundle exec` sets up. Development, test, and every other group stay out, and `fledge build`, `fledge ios project`, and `fledge android project` say which. A program or test that needs a gem of one raises `LoadError` in the app. To keep a group in, run `bundle config set --local with GROUP`, or set `BUNDLE_WITH=GROUP` for one build ([Which gems ship](docs/how-to/gem-sources.md#which-gems-ship)).
 

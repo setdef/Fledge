@@ -16,6 +16,7 @@ require_relative "../mobile_extensions"
 require_relative "../mobile_platform"
 require_relative "../mobile_project"
 require_relative "../obligations_report"
+require_relative "../packages"
 require_relative "../native_build"
 require_relative "../platform"
 require_relative "../project_files"
@@ -130,7 +131,10 @@ module Fledge
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
-        Installers.check(app, host) unless phone
+        unless phone
+          Installers.check(app, host)
+          Packages.for(app, host).check
+        end
         signing = phone ? nil : signing(options, host)
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)]).ask
         if from then build_from(from.adopt(app), project, from, host, options.out, signing)

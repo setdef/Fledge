@@ -1,0 +1,26 @@
+module Fledge
+  class Packages
+    interface _Package
+      def check: () -> void
+
+      def file_names: () -> Array[String]
+
+      def write: (String folder, work: String) -> Array[String]
+    end
+
+    @app: App
+    @packages: Array[_Package]
+
+    def self.for: (App app, Platform platform) -> Packages
+
+    def initialize: (App app, Array[_Package] packages) -> void
+
+    def check: () -> void
+
+    def file_names: () -> Array[String]
+
+    def write: (String folder, work: String) -> Array[String]
+
+    private def refuse_windowed: () -> void
+  end
+end

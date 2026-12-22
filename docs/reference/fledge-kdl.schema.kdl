@@ -152,6 +152,73 @@ document {
             pattern #"^https?://[^\t\n\v\f\r <>"]+$"#
         }
     }
+    node license description="The app's license, an SPDX expression" {
+        max 1
+        tag { pattern "(?!)"; }
+        value {
+            min 1
+            max 1
+            type string
+            tag { pattern "(?!)"; }
+            pattern #"[^\x00\t\n\v\f\r ]"#
+        }
+    }
+    node links description="Where the app's source, changelog, and issues are" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node source description="Where the source code is" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^https?://[^\t\n\v\f\r <>"]+$"#
+                }
+            }
+            node changelog description="Where the changes are listed" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^https?://[^\t\n\v\f\r <>"]+$"#
+                }
+            }
+            node issues description="Where to report a bug" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^https?://[^\t\n\v\f\r <>"]+$"#
+                }
+            }
+        }
+    }
+    node packages description="The package managers a build writes a package for" {
+        max 1
+        tag { pattern "(?!)"; }
+        children {
+            node rubygems description="The gem's name" {
+                max 1
+                tag { pattern "(?!)"; }
+                value {
+                    min 1
+                    max 1
+                    type string
+                    tag { pattern "(?!)"; }
+                    pattern #"^[A-Za-z0-9][A-Za-z0-9._-]*$"# #"[A-Za-z]"#
+                }
+            }
+        }
+    }
     node license-file description="A UTF-8 file in the project that holds the app's license" {
         max 1
         tag { pattern "(?!)"; }

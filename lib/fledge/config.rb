@@ -2,6 +2,7 @@
 
 require "rubygems"
 require_relative "error"
+require_relative "license_expression"
 
 module Fledge
   # What a project tells Fledge in its <tt>fledge.kdl</tt>, when it needs
@@ -73,7 +74,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations)
+  class Config < Data.define(:name, :kind, :identifier, :version, :build, :icon, :publisher, :copyright, :description, :long_description, :homepage, :license_file, :installers, :programs, :ios, :android, :linux, :windows, :file_associations, :build_tools, :ship_ignored, :accept_additional_license_obligations, :license, :links, :packages)
     ##
     # :attr_reader: name
     # The app's name, or +nil+ for the one Fledge makes.
@@ -123,6 +124,19 @@ module Fledge
     ##
     # :attr_reader: homepage
     # The app's web page, an http or https URL, or +nil+ for none.
+
+    ##
+    # :attr_reader: license
+    # The app's license, an SPDX expression, or +nil+ for the gemspec's.
+
+    ##
+    # :attr_reader: links
+    # The addresses of the app's source, changelog, and issues
+    # (Config::Links), or +nil+ for the gemspec's.
+
+    ##
+    # :attr_reader: packages
+    # The packages a build writes (Config::Packages), or +nil+ for none.
 
     ##
     # :attr_reader: license_file
@@ -205,8 +219,11 @@ module Fledge
       description
       long-description
       homepage
+      license
+      links
       license-file
       installers
+      packages
       program
       ios
       android
@@ -278,7 +295,8 @@ module Fledge
     #++
     def self.none
       new(name: nil, kind: nil, identifier: nil, version: nil, build: nil, icon: nil, publisher: nil, copyright: nil, description: nil, long_description: nil, homepage: nil, license_file: nil, installers: nil, programs: nil, ios: nil,
-        android: nil, linux: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil)
+        android: nil, linux: nil, windows: nil, file_associations: nil, build_tools: nil, ship_ignored: nil, accept_additional_license_obligations: nil,
+        license: nil, links: nil, packages: nil)
     end
 
     # The configuration in +root+/fledge.kdl, or Config.none when there is
@@ -328,7 +346,7 @@ module Fledge
         copyright: text(nodes, "copyright", 'copyright "© 2026 Example, Inc."'),
         description: text(nodes, "description", 'description "Keeps your notes"') { |value, node| description(value, node) },
         long_description: text(nodes, "long-description", 'long-description "Cool App keeps your notes."'),
-        homepage: text(nodes, "homepage", 'homepage "https://example.com/cool-app"') { |value, node| homepage(value, node) },
+        homepage: text(nodes, "homepage", 'homepage "https://example.com/cool-app"') { |value, node| url(value, node, "https://example.com/cool-app") },
         license_file: text(nodes, "license-file", 'license-file "LICENSE.txt"') { |value, node| file(value, node, 'license-file "LICENSE.txt"') },
         installers: installers(nodes, windowed, windows),
         programs:,
@@ -339,7 +357,10 @@ module Fledge
         file_associations: file_associations(nodes, windowed),
         build_tools: nodes.flag("build-tools", "build-tools #true"),
         ship_ignored: ship_ignored(nodes),
-        accept_additional_license_obligations: obligations
+        accept_additional_license_obligations: obligations,
+        license: text(nodes, "license", 'license "MIT"') { |value, node| license(value, node) },
+        links: Links.from(nodes.one("links")),
+        packages: Packages.from(nodes.one("packages"))
       )
     end
 
@@ -575,10 +596,16 @@ module Fledge
     # The homepage +value+: an http or https URL with no space or angle
     # bracket, as Debian Policy 5.6.23 asks of a <tt>.deb</tt>'s
     # +Homepage+.
-    private_class_method def self.homepage(value, node) # :nodoc:
+    def self.url(value, node, example) # :nodoc:
       return value if value.match?(HOMEPAGE)
 
-      node.refuse("must be an http or https URL with no spaces, such as \"https://example.com/cool-app\", not #{value.inspect}")
+      node.refuse("must be an http or https URL with no spaces, such as #{example.inspect}, not #{value.inspect}")
+    end
+
+    private_class_method def self.license(value, node) # :nodoc:
+      return value if LicenseExpression.valid?(value)
+
+      node.refuse("must be an SPDX license expression, such as \"MIT\" or \"MIT OR Apache-2.0\", not #{value.inspect}")
     end
 
     # The installers to build: a list of INSTALLERS, which may be empty,
@@ -679,7 +706,9 @@ require_relative "config/additional_license_obligations"
 require_relative "config/build"
 require_relative "config/document"
 require_relative "config/file_association"
+require_relative "config/links"
 require_relative "config/linux"
+require_relative "config/packages"
 require_relative "config/phone"
 require_relative "config/program"
 require_relative "config/windows"

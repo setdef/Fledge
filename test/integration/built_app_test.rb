@@ -178,6 +178,54 @@ class BuiltAppTest < Minitest::Test
     end
   end
 
+  # gem installs a Fledge app's gem from its file, and the command it
+  # installs runs the app with the words it was given, and exits with its
+  # status. The words are ones a shell or a program that joins arguments
+  # into one line could change.
+  def test_the_gem_of_an_app_installs_from_its_file_and_runs_the_app
+    words = ["it's", "a b", "say \"hi\"", "*", "g*", "?.rb", "[a]", "it's *", "'*'", "x*\\", "\\'*", "%PATH%", "%g*%", "a&b|c<d>e", "^", "back\\", "ünï 日本", ""]
+    gem = shared_build("a gem of the app") { |work| packaged_app(File.join(work, "alibi"), 'rubygems "alibi"') }.grep(/\.gem\z/).first
+    Dir.mktmpdir do |dir|
+      home = File.join(dir, "gems")
+      bin = File.join(dir, "bin")
+      environment = { "GEM_HOME" => home, "GEM_PATH" => home, "GEMRC" => File::NULL, "RUBYOPT" => nil, "BUNDLE_GEMFILE" => nil, **OFFLINE }
+      out, status = Open3.capture2e(environment, RbConfig.ruby, "-S", "gem", "install", "--local", "--no-document", "--bindir", bin, gem)
+      assert_predicate status, :success?, out
+
+      command = File.join(bin, @platform.windows? ? "alibi.bat" : "alibi")
+      assert_said ["it's", "a b"], Open3.capture3(environment, command, "it's", "a b", chdir: dir)
+      assert_said words, Open3.capture3(environment, *run_with(dir, home, command, words), chdir: dir)
+    end
+  end
+
+  # What runs a gem's command with +words+ as they are: the command with
+  # them, or on Windows, where the command is a batch file in which cmd.exe
+  # reads %, &, and ^, and where Ruby expands a wildcard in a word it is
+  # given, a Ruby that gives the command's script the words as its ARGV.
+  def run_with(dir, home, command, words)
+    return [command, *words] unless @platform.windows?
+
+    given = File.join(dir, "words.json")
+    File.binwrite(given, JSON.generate(words))
+    script = File.join(home, Dir.glob("gems/alibi-*/exe/alibi", base: home).fetch(0))
+    [RbConfig.ruby, "-rjson", "-e", "ARGV.replace(JSON.parse(File.binread(ARGV[0]).force_encoding(Encoding::UTF_8))); load #{script.dump}", given]
+  end
+
+  # Asserts that the app said +words+, one to a line, and exited 3.
+  def assert_said(words, (out, err, status))
+    said = out.force_encoding(Encoding::UTF_8).gsub("\r\n", "\n")
+    assert_equal [words.map { |word| "#{word.inspect}\n" }.join, 3], [said, status.exitstatus], err
+  end
+
+  # Writes a project whose app says the words it was given and exits 3,
+  # and whose fledge.kdl asks for +packages+, in +root+, and returns it.
+  def packaged_app(root, packages)
+    FileUtils.mkdir_p(File.join(root, ".git"))
+    File.write(File.join(root, "main.rb"), "$stdout.set_encoding(Encoding::UTF_8)\nARGV.each { |word| puts word.dup.force_encoding(Encoding::UTF_8).inspect }\nexit 3\n")
+    File.write(File.join(root, "fledge.kdl"), "name \"alibi\"\ndescription \"Says its words\"\npublisher \"setdef\"\npackages {\n    #{packages}\n}\n")
+    root
+  end
+
   def terminal_runs(console)
     [[DELIVER_CONSOLE, console], [DELIVER_CONSOLE, "--reference", RbConfig.ruby, File.join(CONSOLE, "main.rb")]]
   end

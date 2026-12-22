@@ -16,24 +16,46 @@ class IdentityTest < Minitest::Test
     end
   end
 
-  def test_the_gemspec_gives_the_description_and_homepage_unless_fledge_kdl_does
+  def test_the_gemspec_gives_the_description_homepage_license_and_links_unless_fledge_kdl_does
     spec = gemspec(homepage: "https://example.com")
     spec.summary = "Checks\n  alibis"
+    spec.licenses = ["MIT", "Apache-2.0", "Nonstandard"]
+    spec.metadata = {
+"source_code_uri" => "https://github.com/example/alibi",
+"changelog_uri" => "https://example.com/changes",
+"bug_tracker_uri" => "https://example.com/issues",
+}
 
     identity = Fledge::Identity.from(config:, gemspec: spec, name: "Alibi", root: "/x")
-    configured = Fledge::Identity.from(config: config(description: "Mine", homepage: "https://example.org"), gemspec: spec, name: "Alibi", root: "/x")
 
-    assert_equal ["Checks alibis", "https://example.com"], [identity.description, identity.homepage]
-    assert_equal ["Mine", "https://example.org"], [configured.description, configured.homepage]
+    assert_equal ["Checks alibis", "https://example.com", "MIT OR Apache-2.0"], [identity.description, identity.homepage, identity.license]
+    assert_equal Fledge::Config::Links.new(source: "https://github.com/example/alibi", changelog: "https://example.com/changes",
+      issues: "https://example.com/issues"), identity.links
+
+    given = Fledge::Config::Links.new(source: nil, changelog: "https://example.org/log", issues: nil)
+    configured = Fledge::Identity.from(config: config(description: "Mine", homepage: "https://example.org", license: "Zlib", links: given),
+      gemspec: spec, name: "Alibi", root: "/x")
+
+    assert_equal ["Mine", "https://example.org", "Zlib"], [configured.description, configured.homepage, configured.license]
+    assert_equal ["https://github.com/example/alibi", "https://example.org/log"], [configured.links.source, configured.links.changelog]
   end
 
   def test_a_gemspecs_unwritten_or_unreadable_values_give_nothing
     spec = gemspec(homepage: "TODO: Put your gem's website here.")
     spec.summary = "TODO: Write a short summary."
+    spec.licenses = ["Nonstandard", "Apache 2.0"]
+    spec.metadata = { "source_code_uri" => "somewhere" }
 
     identity = Fledge::Identity.from(config:, gemspec: spec, name: "Alibi", root: "/x")
 
-    assert_equal [nil, nil], [identity.description, identity.homepage]
+    assert_equal [nil, nil, nil, nil], [identity.description, identity.homepage, identity.license, identity.links.source]
+  end
+
+  def test_alternatives_that_join_parts_are_kept_apart
+    spec = gemspec
+    spec.licenses = ["MIT AND Zlib", "Apache-2.0"]
+
+    assert_equal "(MIT AND Zlib) OR Apache-2.0", Fledge::Identity.from(config:, gemspec: spec, name: "A", root: "/x").license
   end
 
   def test_a_project_with_nothing_to_say_is_a_console_app_at_version_0_0_0

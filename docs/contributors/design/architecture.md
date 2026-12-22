@@ -18,9 +18,9 @@ When two parts of the design pull apart, these settle it:
 
 | Part | What it does | Where | Design |
 | - | - | - | - |
-| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `linux_floor.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
+| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `license_expression.rb`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `linux_floor.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `native_build*`, `linkage*`, `binary*`, `shipped_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
-| Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, and archive | `assembly*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources.rb`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive.rb`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
+| Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, packages, and archive | `assembly*`, `packages*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources.rb`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive.rb`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
 | Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb` | [signing.md](signing.md) |
 | Runtimes | finds, downloads, and checks a release's runtime; builds runtimes from pinned inputs | `runtimes.rb`, `runtime_contents.rb`, `download*`, `tasks/runtime_builder*`, `runtime/sources.yml`, `runtime/rubygems` | [runtimes.md](runtimes.md) |
 | Launcher | the C program a person runs, which starts Ruby on the app's program | `runtime/launcher` | [launcher.md](launcher.md) |
@@ -63,7 +63,7 @@ flowchart LR
 5. **`NativeBuild`** compiles the packages with extensions by running the runtime's Ruby and RubyGems, and writes the gems' executables.
 6. **`RunPaths`** takes the run paths that aren't relative to the file out of every compiled file the gems carry. **`Linkage`** and **`NativeBuild::Floors`** read every compiled file and refuse those that couldn't load on another computer of the platform, or warn when one raises the glibc floor. **`ShippedLibraries`** and **`VisualCRuntime`** add what `fledge.kdl` says the app carries.
 7. **`Assembly`** unpacks the runtime, lays the runtime, the project, and the gems out as the app folder (inside a macOS bundle for a windowed Mac app), writes `fledge.cfg`, places a launcher per program, and signs.
-8. **`Installers`** writes each installer the app gets, then **`Archive`** packs the folder and **`Checksum`** writes a `.sha256` beside each file. The CLI prints each path.
+8. **`Installers`** writes each installer the app gets, and **`Packages`** each package, then **`Archive`** packs the folder and **`Checksum`** writes a `.sha256` beside each file. The CLI prints each path.
 
 `fledge build --from` replaces steps 3 to 6 with **`BuiltApp`**, which takes the runtime, gems, and launchers from an app fledge built.
 

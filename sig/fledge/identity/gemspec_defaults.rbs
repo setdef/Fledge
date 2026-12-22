@@ -11,6 +11,10 @@ module Fledge
 
       def homepage: () -> String?
 
+      def license: () -> String?
+
+      def links: () -> Config::Links
+
       private def url: (String? value) -> String?
     end
   end

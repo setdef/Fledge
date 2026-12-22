@@ -17,9 +17,9 @@ module Fledge
   # them each operating system asks for.
   #
   # This class gathers them from the project: what <tt>fledge.kdl</tt>
-  # says (Fledge::Config), and otherwise the gemspec's version and
-  # authors, and the app's name, as Tauri's bundler takes a product's
-  # version from its Cargo.toml. A windowed app needs an identifier, as
+  # says (Fledge::Config), and otherwise the gemspec's version, authors,
+  # summary, homepage, licenses, and links, and the app's name, as
+  # Tauri's bundler takes a product's version from its Cargo.toml. A windowed app needs an identifier, as
   # Tauri, Briefcase, and Flatpak require one, since macOS knows a bundle
   # and Windows an AppUserModelID by it, and no default could be one the
   # developer owns: the build fails, suggesting one.
@@ -40,7 +40,7 @@ module Fledge
   #--
   # SPDX-SnippetEnd
   #++
-  class Identity < Data.define(:name, :kind, :identifier, :version, :build, :publisher, :copyright, :icon, :description, :long_description, :homepage, :file_associations, :github_owner)
+  class Identity < Data.define(:name, :kind, :identifier, :version, :build, :publisher, :copyright, :icon, :description, :long_description, :homepage, :file_associations, :github_owner, :license, :links)
     ##
     # :attr_reader: name
     # The app's name, as people see it.
@@ -87,9 +87,17 @@ module Fledge
     # gemspec's homepage names, or +nil+ when the homepage is not a GitHub
     # repository or there is no gemspec. It shapes #suggestion.
 
-    # An Identity with +build+ and +github_owner+ +nil+ unless they are
-    # given.
-    def initialize(build: nil, github_owner: nil, **fields)
+    ##
+    # :attr_reader: license
+    # The app's license as an SPDX expression, or +nil+ for none.
+
+    ##
+    # :attr_reader: links
+    # The Fledge::Config::Links of the app's source, changelog, and issues.
+
+    # An Identity with +build+, +github_owner+, and +license+ +nil+, and no
+    # links, unless they are given.
+    def initialize(build: nil, github_owner: nil, license: nil, links: Config::Links.none, **fields)
       super
     end
 
@@ -124,7 +132,8 @@ module Fledge
         copyright: config.copyright,
         icon: config.icon && Icon.new(base: File.expand_path(config.icon.to_s, root), name: config.icon.to_s),
         description: config.description || defaults.description, long_description: config.long_description,
-        homepage: config.homepage || defaults.homepage,
+        homepage: config.homepage || defaults.homepage, license: config.license || defaults.license,
+        links: (config.links || Config::Links.none).or(defaults.links),
         file_associations: config.file_associations || [],
         github_owner: gemspec&.homepage.to_s[%r{\Ahttps?://github\.com/([A-Za-z0-9-]+)/}, 1]
       )

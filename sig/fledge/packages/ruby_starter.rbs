@@ -1,0 +1,16 @@
+module Fledge
+  class Packages
+    class RubyStarter
+      REPLACE: String
+      WAIT: String
+
+      @program: App::Program
+      @platform: Platform
+      @folder: String
+
+      def initialize: (App::Program program, Platform platform, String folder) -> void
+
+      def source: () -> String
+    end
+  end
+end

@@ -33,6 +33,8 @@ module Fledge
 
     private def self.default_entry: (String path, String folder, String root, Gem::Specification? gemspec) -> String
 
+    private def self.executable_running: (Gem::Specification? gemspec, String entry) -> String?
+
     private def self.relative: (String full, String root) -> String
 
     private def self.gemfile_in: (String root, Gem::Specification? gemspec) -> String?

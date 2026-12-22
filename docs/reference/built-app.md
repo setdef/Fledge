@@ -11,6 +11,7 @@ This page describes the app `fledge build` writes: its files, the `fledge.cfg` i
 | `NAME-PLATFORM/` | the app folder |
 | `NAME-PLATFORM.tar.gz`, or `.zip` on Windows | the app folder, packed |
 | `NAME-PLATFORM.dmg`, `-setup.exe`, `.AppImage`, `.deb`, `.msix` | each installer a windowed app gets |
+| `NAME-VERSION-PLATFORM.gem` | the gem [`packages`](fledge-kdl.md#packages) asks for |
 | each of those `.sha256` | the file's SHA-256 and name, as `sha256sum -c` reads them |
 | `CACHEDIR.TAG` | marks the folder as build output, so that backups and later builds skip it |
 

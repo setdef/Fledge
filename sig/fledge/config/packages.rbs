@@ -1,0 +1,17 @@
+module Fledge
+  class Config
+    class Packages < Data
+      NODES: Array[String]
+      GEM_NAME: Regexp
+      EXAMPLE: String
+
+      attr_reader rubygems: String?
+
+      def self.new: (rubygems: String?) -> instance
+
+      def self.from: (Config::Node? node) -> Packages?
+
+      private def self.gem_name: (Config::Node? node) -> String?
+    end
+  end
+end

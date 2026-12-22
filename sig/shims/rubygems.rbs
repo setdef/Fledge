@@ -8,11 +8,16 @@ module Gem
   class Specification
     def self.load: (String file) -> Gem::Specification?
 
+    def initialize: () ?{ (Specification) -> void } -> void
+
     attr_accessor summary: String?
+    attr_accessor description: String?
+    attr_accessor metadata: Hash[String, String]
 
     attr_accessor name: String
-    attr_accessor version: Gem::Version
+    attr_accessor version: Gem::Version | String
     attr_accessor platform: String
+    def require_paths=: (Array[String] paths) -> Array[String]
     attr_accessor bindir: String
     attr_accessor executables: Array[String]
     attr_accessor extensions: Array[String]
@@ -44,7 +49,25 @@ module Gem
   class InstallError < StandardError
   end
 
+  class InvalidSpecificationException < StandardError
+  end
+
+  class SpecificationPolicy
+    def initialize: (Specification specification) -> void
+
+    def validate: (?bool strict) -> bool
+  end
+
+  class SilentUI
+  end
+
+  module DefaultUserInteraction
+    def self.use_ui: [T] (SilentUI new_ui) { () -> T } -> T
+  end
+
   class Package
+    def self.build: (Specification spec, ?bool skip_validation, ?bool strict_validation, ?String? file_name) -> String
+
     class Error < StandardError
     end
 

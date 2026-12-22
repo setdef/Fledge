@@ -333,4 +333,53 @@ class AppTest < Minitest::Test
     error = assert_raises(Fledge::Error) { at(File.join(@dir, "win")) }
     assert_match(/a windowed app needs an identifier/, error.message)
   end
+
+  def command_of(dir, kdl: nil, files: {}, path: ".")
+    root = FakeApp.write(dir, "alibi")
+    files.each do |name, content|
+      FileUtils.mkdir_p(File.dirname(File.join(root, name)))
+      File.write(File.join(root, name), content)
+    end
+    File.write(File.join(root, "fledge.kdl"), kdl) if kdl
+    Fledge::App.at(File.join(root, path)).programs.map(&:command)
+  end
+
+  def gem_project(executable)
+    {
+"Gemfile" => "source \"https://rubygems.org\"\ngemspec\n",
+"exe/#{executable}" => "",
+"ripgrep.gemspec" => "Gem::Specification.new do |spec|\n  spec.name = \"ripgrep\"\n  spec.version = \"1.0.0\"\n" \
+  "  spec.summary = \"Searches\"\n  spec.authors = [\"x\"]\n  spec.bindir = \"exe\"\n  spec.executables = [\"#{executable}\"]\nend\n",
+}
+  end
+
+  def test_the_command_is_fledge_kdls_name
+    Dir.mktmpdir do |dir|
+      assert_equal ["greet"], command_of(dir, kdl: "name \"greet\"\n", files: gem_project("rg"))
+    end
+  end
+
+  def test_the_command_is_else_the_gemspecs_executable_when_that_is_the_program
+    Dir.mktmpdir do |dir|
+      assert_equal ["rg"], command_of(dir, files: gem_project("rg"))
+    end
+  end
+
+  def test_a_main_rb_with_neither_gives_no_command
+    Dir.mktmpdir do |dir|
+      assert_equal [nil], command_of(dir)
+    end
+  end
+
+  def test_a_gemspecs_executable_that_is_not_the_program_gives_no_command
+    Dir.mktmpdir do |dir|
+      assert_equal [nil], command_of(dir, files: gem_project("rg"), path: "main.rb")
+    end
+  end
+
+  def test_each_program_nodes_name_is_its_command
+    Dir.mktmpdir do |dir|
+      assert_equal %w[one two], command_of(dir, kdl: "program \"main.rb\" name=\"one\"\nprogram \"two\"\n", files: { "two" => "" })
+    end
+  end
 end

@@ -56,7 +56,7 @@ Hello from Ruby 4.1.0 on arm64-darwin23
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first build on a computer downloads the runtime, the Ruby Fledge puts in the app, and later builds reuse it. Fledge writes the app to `dist` in the folder you run it from: the archive, 25 MB, its `.sha256` beside it, and the app unpacked in `dist/Hello-arm64-darwin/`, where `Hello` runs `main.rb`. The app's Ruby names the macOS its runtime was built on, so its platform differs from your own Ruby's.
+The first build on a computer downloads the runtime, the Ruby Fledge puts in the app, and later builds reuse it. Fledge writes the app to `dist` in the folder you run it from: the archive, 25 MB, its `.sha256` beside it, and the app unpacked in `dist/Hello-arm64-darwin/`, where `Hello` runs `main.rb`. The line names the app's Ruby: its version is that of the Ruby in the runtime, and its platform names the macOS the runtime was built on, so both can differ from your own Ruby's.
 
 On each system, the same command builds that system's app: `dist/Hello-x64-mingw-ucrt.zip`, which holds `Hello.exe`, on Windows on x64, and a `.tar.gz` for your processor on Linux, such as `dist/Hello-x86_64-linux.tar.gz`. Hello is a console app, so it gets an archive and no installer.
 

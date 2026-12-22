@@ -615,6 +615,18 @@ class MobileParityTest < Minitest::Test
     end
   end
 
+  # A new release of Ruby reaches the phones' runtimes with no person to
+  # edit the lines their greetings are read by. The probe's report
+  # compares which Ruby a phone runs.
+  def test_the_greetings_read_the_ruby_of_any_release
+    hello = MobileParity::APPS.fetch(0)
+    libraries = '["csv","3.3.5"], prism 1.6.0 parses 1 + 2 as +, over HTTPS: certificate verify failed with an empty trust store, ' \
+      "200 with the runtime's CA certificates, no YJIT"
+
+    assert_match hello.prints, "Hello from Ruby 4.1.1 on arm64-darwin"
+    assert_match MobileParity::HELLO, "Hello from Ruby 4.1.1 on arm64-darwin: #{libraries}"
+  end
+
   # Pop, a Lota game, stays open on a phone, which has no environment
   # variable to end it with, so it passes once its third dot is on the
   # screen, and fails if it ended, if it never reached three dots, and

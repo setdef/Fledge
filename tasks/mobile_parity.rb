@@ -132,7 +132,7 @@ class MobileParity
   # YJIT, once the app enables it, writes machine code and runs it, where
   # iOS's Ruby has no YJIT.
   HELLO_LIBRARIES = '\["csv","\d+\.\d+\.\d+"\], prism \d+\.\d+\.\d+ parses 1 \+ 2 as \+, over HTTPS: certificate verify failed with an empty trust store, 200 with the runtime\'s CA certificates'
-  HELLO = /\AHello from Ruby 4\.1\.0 on (?:arm64-darwin: #{HELLO_LIBRARIES}, no YJIT|(?:aarch64|x86_64)-linux-android: #{HELLO_LIBRARIES}, YJIT on: fib\(20\) is 6765 in [1-9]\d* bytes of machine code)\z/o
+  HELLO = /\AHello from Ruby \d+\.\d+\.\d+ on (?:arm64-darwin: #{HELLO_LIBRARIES}, no YJIT|(?:aarch64|x86_64)-linux-android: #{HELLO_LIBRARIES}, YJIT on: fib\(20\) is 6765 in [1-9]\d* bytes of machine code)\z/o
 
   # The line test/fixtures/sdl_phone prints for each touch that reaches it.
   SDL_TOUCH = /\ASdlDemo touch down at \d+, \d+ in \d+x\d+, frame \d+\z/
@@ -141,7 +141,7 @@ class MobileParity
   # project writes for each phone.
   APPS = [
     App.new(path: "examples/hello", name: "Hello", identifier: "com.setdef.fledge.Hello",
-      prints: /\AHello from Ruby 4\.1\.0 on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
+      prints: /\AHello from Ruby \d+\.\d+\.\d+ on (?:arm64-darwin|aarch64-linux-android|x86_64-linux-android)\z/),
     App.new(path: "test/fixtures/mobile_app", name: "Mobile App", identifier: "com.setdef.fledge.MobileApp",
       prints: /\AMobileApp 1\.2\.3 says hello through phrasebook 1\.0\.0 and glossary 1\.0\.0, set up by Bundler\z/),
     App.new(path: "test/fixtures/native_phone", name: "NativePhone", identifier: "com.setdef.fledge.NativePhone",

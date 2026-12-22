@@ -19,7 +19,7 @@ A `.tar.gz` records no owner of yours: each entry belongs to user and group 0.
 
 The build prints the absolute path of each archive, installer, and package on standard output, one per line. It doesn't print the `.sha256` files.
 
-A build replaces the app, archive, and installers that an earlier build of the same name wrote in the folder. It writes `CACHEDIR.TAG` when it made the folder or found it empty, so a folder that already held something gets none. fledge refuses the project's folder as the output folder.
+A build replaces the app, archive, installers, and packages that an earlier build of the same name wrote in the folder. It writes `CACHEDIR.TAG` when it made the folder or found it empty, so a folder that already held something gets none. fledge refuses the project's folder as the output folder.
 
 ## Which program and project a build takes
 

@@ -47,7 +47,7 @@ config {
     prop "runtime.dir" type="path" help="A folder of Fledge runtimes to build with in place of the release's" {
         env "FLEDGE_RUNTIME_DIR"
         long_help """
-            A folder of runtime archives, named as in Fledge's release, such as fledge-runtime-0.17.0-x86_64-linux.tar.gz. When it is set, fledge looks for a runtime there and nowhere else: and downloads no runtime. fledge checks a runtime there against its SHA-256, unless runtime.unchecked is set, and reads the release's SHA256SUMS from GitHub the first time, to check it.
+            A folder of runtime archives, named as in Fledge's release, such as fledge-runtime-0.17.0-x86_64-linux.tar.gz. When it is set, fledge looks for a runtime there and nowhere else, and downloads none. fledge checks a runtime there against its SHA-256, unless runtime.unchecked is set, and reads the release's SHA256SUMS from GitHub the first time, to check it.
             """
     }
     prop "runtime.unchecked" type="bool" default=#false help="Use a runtime from runtime.dir without checking its SHA-256" {

@@ -183,7 +183,10 @@ class FledgeAppBuildTest < Minitest::Test
   # folder, which a Mac's linker writes, has an extension's name and
   # those paths, but only its debug data.
   private def rust_extensions
-    files = Dir.glob(File.join(built, "**", "gems", "**", "*.{so,bundle}")).reject { |file| file.include?(".dSYM/") }
+    # Matched from the app's folder, whose path may hold Windows'
+    # backslashes, which a glob reads as escapes.
+    found = Dir.glob("**/gems/**/*.{so,bundle}", base: built).reject { |file| file.include?(".dSYM/") }
+    files = found.map { |file| File.join(built, file) }
     files.select { |file| File.binread(file).match?(%r{library[/\\]std[/\\]src}n) }
   end
 

@@ -5,6 +5,7 @@ require "json"
 require_relative "../../lib/fledge/runtime_contents"
 require_relative "opt_in_terms"
 require_relative "outfit_bill"
+require_relative "phone_app"
 
 class LicenseAudit
   # The ruby a runtime takes from Outfit (ADR 110) whole, whose files
@@ -99,6 +100,13 @@ class LicenseAudit
         component.with(linked: component.linked.map { |path| app_path(path) }, contents: component.contents.map { |path| app_path(path) },
           source: component.source && app_path(component.source))
       end
+    end
+
+    # #opt_in_only, with the paths each component's files have in an app
+    # made from the runtime (PhoneApp).
+    def opt_in_only_in_app(beside: nil)
+      app = PhoneApp.new(@tree)
+      opt_in_only(beside:).map { |component| component.with(linked: app.paths(component.linked), contents: app.paths(component.contents)) }
     end
 
     # The names of the packages of Outfit's SBOM.

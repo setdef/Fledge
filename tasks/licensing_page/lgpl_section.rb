@@ -9,8 +9,9 @@ class LicensingPage
   # (LgplSection.text_for), and a text is in the section while a runtime
   # holds a library it is for.
   class LgplSection
-    # A shared library's file, by its name.
-    SHARED = /\.(?:so|dylib|dll)(?:\.\d+)*\z/
+    # A shared library's file, by its name, or a framework's binary in an
+    # iOS app.
+    SHARED = %r{\.(?:so|dylib|dll)(?:\.\d+)*\z|\.framework/[^/]+\z}
 
     # Which of the section's texts says what +license+ asks for the library
     # of Outfit's ruby that is the component +id+ of its SBOM, in +files+:
@@ -24,14 +25,16 @@ class LicensingPage
     end
 
     # The section, with +rows+, the lines of its table, and +libraries+,
-    # the LicensingPage::Library values of every runtime.
-    def initialize(rows, libraries)
+    # the LicensingPage::Library values of every runtime. +phones+ is
+    # whether a phone's runtime holds one of them.
+    def initialize(rows, libraries, phones:)
       @rows = rows
       @libraries = libraries
+      @phones = phones
     end
 
     def text
-      [introduction, shared_lgpl_2_1, glibc_start, libfuse, shared_lgpl_3_0].compact.join("\n")
+      [introduction, shared_lgpl_2_1, glibc_start, libfuse, shared_lgpl_3_0, phone_apps].compact.join("\n")
     end
 
     private def introduction
@@ -116,9 +119,23 @@ class LicensingPage
         - Give a prominent notice with each copy of the app that the library is used in it and that the library and its use are covered by this license (section 4(a)). Outfit's `notices/outfit/NOTICES.txt`, which the app contains, says so.
         - Accompany the app with a copy of the GNU GPL and of the LGPL (section 4(b)), where the LGPL-2.1 asks for a copy of itself. Outfit's `notices/outfit/NOTICES.txt` holds both, and so does the folder of source.
         - If your app displays copyright notices while it runs, include the library's among them, with a reference directing the user to the copies of the GNU GPL and the LGPL (section 4(c)).
-        - Do one of the two things section 4(d) lists: use a suitable shared library mechanism, one that uses at run time a copy of the library already present on the user's computer system and works with a modified, interface-compatible version (4(d)(1)); or convey the source and your application's code in a form that lets the user relink them (4(d)(0)). The app loads the library from the file the table gives, where a person can put a modified build, so leave it a separate file.
+        - Do one of the two things section 4(d) lists: use a suitable shared library mechanism, one that uses at run time a copy of the library already present on the user's computer system and works with a modified, interface-compatible version (4(d)(1)); or convey the source and your application's code in a form that lets the user relink them (4(d)(0)). The app loads the library from the file the table gives, so leave it a separate file. `BUILD.txt`, in the folder of source, says how to build a modified copy and where to put it.
         - Make the library's source available in one of the ways the GPL, version 3, lists in its section 6, which the LGPL-3.0 incorporates, such as offering it from the same place you offer the app (6(d)). Fledge puts the source, and how its copy was built, into every app whose runtime contains the library, in the folder the table gives, and Outfit's release publishes it too.
         - If you give the app to others as part of a consumer device, read section 4(e) and the GPL's section 6 on Installation Information.
+      LGPL
+    end
+
+    # What replacing a library takes in an app that a phone runs only
+    # signed, and what Outfit's ruling leaves to the developer.
+    private def phone_apps
+      return unless @phones
+
+      <<~LGPL
+        ### A library in an app for iOS or Android
+
+        A phone installs an app only when the whole app is signed, so a person who puts a modified library in your app has to sign the app again. A person who has the project that `fledge ios project` or `fledge android project` wrote can replace the library there instead, and build and sign the app from it.
+
+        For iOS, [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md), under "Apple's agreements", say that "each route's compliance is the developer's to work out". So before you give anyone an iOS app built on the opt-in runtime, read the library's license beside Apple's terms for the route you use, such as the App Store.
       LGPL
     end
   end

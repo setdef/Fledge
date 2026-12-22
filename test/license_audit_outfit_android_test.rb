@@ -94,6 +94,15 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
     assert_empty audit(opt_in: true).violations.map(&:to_s)
   end
 
+  # Gradle packs an AAR's native libraries into the APK's lib/, where the
+  # licensing page says the app holds them.
+  def test_the_licensing_page_gives_a_native_librarys_path_in_the_apk
+    opt_in("jni/x86_64/libgmp.so" => GMP)
+    held = audit(opt_in: true).outfit.opt_in_only_in_app
+
+    assert_equal [["lib/x86_64/libgmp.so"]], held.map(&:files)
+  end
+
   def test_the_audit_refuses_an_aar_that_lacks_an_opt_in_only_library_the_sbom_gives
     opt_in({})
 

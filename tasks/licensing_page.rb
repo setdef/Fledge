@@ -74,8 +74,9 @@ class LicensingPage
   # the files it owns; +embedded+, the files it is compiled into); and the
   # license of each gem, by the gem's name, as Outfit's SBOM gives it, or
   # else as its specification declares it (+gems+); and the components of
-  # Outfit's ruby that are opt-in only, by the runtime, default or optin
-  # (+outfit+, LicenseAudit::OutfitRuby#opt_in_only).
+  # Outfit's ruby that are opt-in only, by the runtime, default or optin,
+  # with the files an app holds each in
+  # (+outfit+, LicenseAudit::OutfitRuby#opt_in_only_in_app).
   class Findings < Data.define(:prefix, :abi, :absent, :files, :embedded, :gems, :outfit)
     # The findings of +report+, the audit +audit+ made of +platform+'s
     # default runtime, and of +optin+, the components of its opt-in
@@ -87,7 +88,7 @@ class LicensingPage
       own = held.select { |component| LicensingPage.embedded?(platform, component) }
       new(prefix: audit.prefix, abi: audit.abi, absent: lacked.map(&:id), files: named.to_h { |component| [component.id, report.owned(component)] },
         embedded: own.to_h { |component| [component.id, report.embedded_in(component)] },
-        gems: gem_licenses(audit, report), outfit: { "default" => record(report.outfit.opt_in_only), "optin" => record(optin) })
+        gems: gem_licenses(audit, report), outfit: { "default" => record(report.outfit.opt_in_only_in_app), "optin" => record(optin) })
     end
 
     # The license of each gem in the tree +audit+ read, by the gem's name,
@@ -212,7 +213,7 @@ class LicensingPage
     ruby = audit.outfit_ruby
     raise "the #{audit.platform} opt-in runtime's Outfit SBOM is not Outfit's: #{ruby.problems.first.join(' ')}" unless ruby.problems.empty?
 
-    ruby.opt_in_only(beside: report.outfit.package_names)
+    ruby.opt_in_only_in_app(beside: report.outfit.package_names)
   end
   private_class_method :with_tree, :optin_of
 
@@ -272,7 +273,7 @@ class LicensingPage
       phones(reports),
       app_gems,
       *reports.map { |platform, report| section(platform, report) },
-      LgplSection.new(library_rows(reports), reports.flat_map { |platform, summary| libraries(platform, summary).values.flatten }).text,
+      lgpl_section(reports),
       choices(reports),
       footer,
 ].join("\n")
@@ -380,7 +381,7 @@ class LicensingPage
     <<~PHONES
       ## On iOS and Android
 
-      For a phone, `fledge ios project` and `fledge android project` write a project that you build into the app ([Build for iPhone and Android](../how-to/phones.md)). The app links Fledge's library, `FledgeRuby.xcframework` on iOS and `FledgeRuby.aar` on Android, which holds #{ours.name.sub(/,.*/, '')} and links Ruby's library, [Outfit](https://github.com/outfit-rb)'s `OutfittedRuby.xcframework` on iOS and `OutfittedRuby.aar` on Android; it carries Ruby's default and bundled gems, and the CA certificates as files, in its bundle's `fledge/` folder on iOS and in its asset `fledge.zip` on Android; and the project's `fledge/notices/` goes into the app with them, so the app carries `NOTICES.txt` and the SBOM as a desktop app does, with Outfit's notices and SBOM for its ruby in `notices/outfit/`. Each phone's section below lists what Fledge adds to Outfit's ruby. None is under the LGPL, so keeping the notices is all they ask of you.
+      For a phone, `fledge ios project` and `fledge android project` write a project that you build into the app ([Build for iPhone and Android](../how-to/phones.md)). The app links Fledge's library, `FledgeRuby.xcframework` on iOS and `FledgeRuby.aar` on Android, which holds #{ours.name.sub(/,.*/, '')} and links Ruby's library, [Outfit](https://github.com/outfit-rb)'s `OutfittedRuby.xcframework` on iOS and `OutfittedRuby.aar` on Android; it carries Ruby's default and bundled gems, and the CA certificates as files, in its bundle's `fledge/` folder on iOS and in its asset `fledge.zip` on Android; and the project's `fledge/notices/` goes into the app with them, so the app carries `NOTICES.txt` and the SBOM as a desktop app does, with Outfit's notices and SBOM for its ruby in `notices/outfit/`. Where this page gives a file of a phone's app, `Frameworks/` is in the iOS app's bundle, `lib/arm64-v8a/` and `lib/x86_64/` are in the Android app's APK, and `notices/` is in that `fledge/` folder or that `fledge.zip`. Each phone's section below lists what Fledge adds to Outfit's ruby, which asks only that you keep the notices, and says which libraries under the LGPL each of the phone's runtimes contains.
 
       **Fledge's own code** in a phone's app is #{ours.name.sub(/,.*/, '')}, compiled into Fledge's library, and the host app in the project's template, `Host/main.m` on iOS and `MainActivity.java` on Android, which you compile into the app and may change. Both are Fledge's work under the MIT License, as the desktop launcher is, and ask only that you keep the notices. The project's Gradle wrapper (`gradlew` and `gradle/wrapper/`, Gradle's, under Apache-2.0) builds the app and is not part of it.
     PHONES
@@ -558,6 +559,11 @@ class LicensingPage
 
     "The opt-in runtime of #{Fledge::Config::Node.sentence(platforms.map { |platform| TITLES.fetch(platform) })} contains no component that asks more than a notice, " \
       "so choosing it there changes what an app contains by its notices alone, and the build says so."
+  end
+
+  private def lgpl_section(reports)
+    held = reports.to_h { |platform, summary| [platform, libraries(platform, summary).values.flatten] }
+    LgplSection.new(library_rows(reports), held.values.flatten, phones: held.values_at(*Fledge::MobilePlatform.names).any?(&:any?)).text
   end
 
   # The table's rows: each library of each runtime of each platform that

@@ -11,8 +11,36 @@ require_relative "../tasks/licensing_page"
 # from the real runtimes. test/integration/licensing_page_test.rb audits
 # runtime archives.
 class LicensingPageTest < Minitest::Test
+  def self.component(id, name, license, files)
+    { "id" => id, "name" => name, "license" => license, "files" => files, "source" => "notices/outfit/sources/#{name.downcase}/" }
+  end
+
+  def self.gmp(*files) = component("gmp", "GMP", "LGPL-3.0-or-later OR GPL-2.0-or-later", files)
+
+  LIBXCRYPT = component("libxcrypt", "libxcrypt", "LGPL-2.1-or-later", ["lib/libcrypt.so.2"]).freeze
+  GLIBC_START = component("glibc-start-aarch64", "glibc's start code", "LGPL-2.1-or-later", ["bin/ruby"]).merge("source" => "notices/outfit/sources/glibc/").freeze
+
+  # What each platform's opt-in ruby holds in these tests, whatever Outfit's
+  # latest release holds, so that no test fails when CI records another.
+  OPT_IN = {
+    "arm64-darwin" => [gmp("lib/libgmp.10.dylib")],
+    "x86_64-linux" => [LIBXCRYPT, gmp("lib/libgmp.so.10")],
+    "aarch64-linux" => [LIBXCRYPT, gmp("lib/libgmp.so.10"), GLIBC_START],
+    "x86_64-linux-musl" => [gmp("lib/libgmp.so.10")],
+    "aarch64-linux-musl" => [],
+    "x64-mingw-ucrt" => [gmp("ruby/bin/libgmp-10.dll")],
+    "aarch64-mingw-ucrt" => [],
+    "ios" => [gmp("Frameworks/OutfittedRubyGMP.framework/OutfittedRubyGMP")],
+    "android" => [gmp("lib/arm64-v8a/libgmp.so", "lib/x86_64/libgmp.so")],
+  }.freeze
+
   def findings
-    @findings ||= LicensingPage.load
+    @findings ||= LicensingPage.load.to_h { |platform, found| [platform, found.with(outfit: { "default" => [], "optin" => OPT_IN.fetch(platform) })] }
+  end
+
+  # The findings with nothing opt-in only in the rubies of +platforms+.
+  def bare(*platforms)
+    platforms.reduce(findings) { |found, platform| found.merge(platform => found.fetch(platform).with(outfit: { "default" => [], "optin" => [] })) }
   end
 
   def page(found = findings, version: "9.8.7", map: LicenseAudit::MAP)
@@ -47,7 +75,7 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_the_page_and_runtime_audited_yml_are_what_the_generator_writes
-    LicensingPage.files(findings).each do |path, expected|
+    LicensingPage.files(LicensingPage.load).each do |path, expected|
       committed = File.read(path)
       line = committed.lines.zip(expected.lines).index { |have, want| have != want }
       assert committed == expected, "#{path.delete_prefix("#{LicenseAudit::ROOT}/")} is stale from line #{line.to_i + 1}: " \
@@ -121,7 +149,7 @@ class LicensingPageTest < Minitest::Test
   # its source. On glibc Linux, whose rubies are Outfit's, only the opt-in
   # runtime contains libxcrypt, and on ARM64 glibc's start code, and Outfit's source for it is where the
   # runtime keeps Outfit's notices. Each musl Linux platform's opt-in
-  # runtime contains libfuse alone, in AppImage's runtime.
+  # runtime contains libfuse, in AppImage's runtime.
   def test_the_lgpl_table_gives_each_runtimes_libraries_and_the_app_folder_of_their_source
     rows = lgpl_table(page.text)
 
@@ -140,6 +168,8 @@ class LicensingPageTest < Minitest::Test
       "x86_64-linux" => "lib/libgmp.so.10",
       "x86_64-linux-musl" => "lib/libgmp.so.10",
       "x64-mingw-ucrt" => "ruby/bin/libgmp-10.dll",
+      "ios" => "Frameworks/OutfittedRubyGMP.framework/OutfittedRubyGMP",
+      "android" => "lib/arm64-v8a/libgmp.so` and `lib/x86_64/libgmp.so",
     }
     files.each do |name, file|
       assert_includes rows, [LicensingPage::TITLES.fetch(name), "opt-in", "GMP", "`LGPL-3.0-or-later OR GPL-2.0-or-later`", "`#{file}`", "`notices/outfit/sources/gmp/`"]
@@ -148,7 +178,7 @@ class LicensingPageTest < Minitest::Test
     musl.each do |title|
       assert_includes rows, [title, "opt-in", "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
     end
-    assert_equal %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt].map { |name| LicensingPage::TITLES.fetch(name) },
+    assert_equal %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt ios android].map { |name| LicensingPage::TITLES.fetch(name) },
       rows.drop(1).map(&:first).uniq
   end
 
@@ -173,7 +203,7 @@ class LicensingPageTest < Minitest::Test
     text = page.text
     more = {
       "x86_64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and GMP (`lib/libgmp.so.10`)",
-      "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`launcher` and `bin/ruby`)",
+      "aarch64-linux" => ", libxcrypt (`lib/libcrypt.so.2`), GMP (`lib/libgmp.so.10`), and glibc's start code (`launcher` and `bin/ruby`)",
     }
     more.each do |name, opt_in|
       section = section(text, LicensingPage::TITLES.fetch(name))
@@ -187,16 +217,30 @@ class LicensingPageTest < Minitest::Test
     assert_includes darwin, "The default runtime contains none; the opt-in runtime contains GMP (`lib/libgmp.10.dylib`)."
     assert_includes darwin, "Outfit's release publishes the source of what its ruby holds."
     refute_includes darwin, "Fledge's release publishes"
-    assert_includes section(text, LicensingPage::TITLES.fetch("ios")), "no LGPL library ships on this platform"
+    assert_includes section(text, LicensingPage::TITLES.fetch("aarch64-mingw-ucrt")), "no LGPL library ships on this platform"
+  end
+
+  # An app for a phone runs only signed, and holds the library in its APK or
+  # in a framework, so the page says what replacing one takes there while a
+  # phone's runtime holds one.
+  def test_a_phones_library_has_its_place_in_the_app_and_what_replacing_it_takes
+    text = page.text
+    lgpl = section(text, "Libraries under the LGPL")
+
+    assert_includes section(text, LicensingPage::TITLES.fetch("ios")), "The default runtime contains none; the opt-in runtime contains GMP (`Frameworks/OutfittedRubyGMP.framework/OutfittedRubyGMP`)."
+    assert_includes section(text, LicensingPage::TITLES.fetch("android")), "the opt-in runtime contains GMP (`lib/arm64-v8a/libgmp.so` and `lib/x86_64/libgmp.so`)."
+    assert_includes lgpl, "### A library in an app for iOS or Android"
+    refute_includes section(text, "On iOS and Android"), "None is under the LGPL"
+    refute_includes page(bare("ios", "android")).text, "### A library in an app for iOS or Android"
   end
 
   # A platform whose opt-in runtime holds no component Outfit rules
   # "opt-in only" comes from the audit's findings, not from a list of names.
   def test_the_opt_in_choice_names_each_platform_whose_opt_in_runtime_holds_nothing_that_asks_more_than_a_notice
-    choice = section(page.text, "What each choice of `accept-additional-license-obligations` adds")[/\*\*What it puts in an app:\*\* the opt-in.*$/]
-    bare = %w[ios android].map { |name| LicensingPage::TITLES.fetch(name) }
+    choice = section(page(bare("ios", "android")).text, "What each choice of `accept-additional-license-obligations` adds")[/\*\*What it puts in an app:\*\* the opt-in.*$/]
+    titles = %w[ios android].map { |name| LicensingPage::TITLES.fetch(name) }
 
-    assert_includes choice, "The opt-in runtime of #{bare[0]} and #{bare[1]} contains no component that asks more than a notice"
+    assert_includes choice, "The opt-in runtime of #{titles[0]} and #{titles[1]} contains no component that asks more than a notice"
     assert_includes choice, "On #{LicensingPage::TITLES.fetch('arm64-darwin')}: GMP (LGPL-3.0-or-later OR GPL-2.0-or-later)."
     refute_includes choice, "have no opt-in runtime"
     refute_includes choice, "builds there on the default runtime"
@@ -255,12 +299,12 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_a_text_leaves_the_page_with_the_last_library_it_is_for
-    bare = findings.transform_values do |found|
-      found.with(outfit: found.outfit.transform_values { |list| list.reject { |each| each.fetch("id").start_with?("gmp") } })
+    without = findings.transform_values do |found|
+      found.with(outfit: found.outfit.transform_values { |list| list.reject { |each| each.fetch("id") == "gmp" } })
     end
 
-    refute_includes page(bare).text, "### GMP"
-    refute_includes page(bare).text, "`lib/libgmp.so.10`"
+    refute_includes page(without).text, "### GMP"
+    refute_includes page(without).text, "`lib/libgmp.so.10`"
   end
 
   def test_a_library_under_a_license_the_page_has_no_text_for_stops_the_page

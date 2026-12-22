@@ -24,10 +24,11 @@ cd "$folder"
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --pattern SHA256SUMS --clobber
 
 grep "  $archive\$" SHA256SUMS > checked || { echo "install-fledge-app.sh: SHA256SUMS of $tag lists no $archive" >&2; exit 1; }
+# -c, since BusyBox's sha256sum, which Alpine has, takes no --check.
 if command -v sha256sum > /dev/null; then
-  sha256sum --check checked
+  sha256sum -c checked
 else
-  shasum -a 256 --check checked
+  shasum -a 256 -c checked
 fi
 
 case "$archive" in

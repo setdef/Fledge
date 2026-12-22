@@ -730,7 +730,10 @@ jobs:
       # Ruby in reach (test/integration/fledge_app_test.rb), when the plan
       # says so (tasks/ci_plan.rb): in a version commit's run too, whose
       # legs check nothing else, since the app holds the version that
-      # commit writes. The app's archive is the artifact
+      # commit writes. On glibc Linux both run in the manylinux image of
+      # the runtime (linux-runtime.sh PLATFORM app), so that the gems the
+      # build compiles need no newer glibc than the runtime does (issue
+      # 547). The app's archive is the artifact
       # fledge-app-PLATFORM, which the release-files job takes in a run
       # Cutter releases from (issue 513).
       - name: Build Fledge as an app, and build hello with it (${{ matrix.platform }})
@@ -741,7 +744,11 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
           FLEDGE_REQUIRE_RUNTIME: "1"
           FLEDGE_APP_OUT: ${{ runner.temp }}/fledge-app/${{ matrix.platform }}
-        run: bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose
+        run: |
+          case "$PLATFORM" in
+            *-linux) .github/scripts/linux-runtime.sh "$PLATFORM" app "$FLEDGE_RUNTIME_DIR" "$FLEDGE_APP_OUT" ;;
+            *) bundle exec ruby -Itest test/integration/fledge_app_test.rb --verbose ;;
+          esac
 
       - if: steps.plan.outputs.fledge-app == 'true'
         name: Give the run the Fledge app (${{ matrix.platform }})

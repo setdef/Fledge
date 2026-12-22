@@ -39,6 +39,14 @@
 # for the runtime KIND names, default or optin. It is for this image
 # only.
 #
+#   .github/scripts/linux-runtime.sh PLATFORM app RUNTIMES OUT
+#
+# builds Fledge as an app on PLATFORM's default runtime, which the folder
+# RUNTIMES holds, into the folder OUT, and tests it (glibc-app.sh), in the
+# image that runtime builds in, so that the app needs no newer glibc than
+# the runtime does. PLATFORM is a glibc one; run-alpine-checks.sh does the
+# same for a musl one. It needs docker or podman.
+#
 # The images are PyPA's, pinned by digest in runtime/sources.yml
 # (manylinux): manylinux_2_28 is AlmaLinux 8 with a newer GCC from its
 # gcc-toolset, binutils, make, xz, and patchelf, which is everything
@@ -53,6 +61,7 @@ set -euo pipefail
 
 usage() {
   echo "usage: linux-runtime.sh x86_64-linux|aarch64-linux|x86_64-linux-musl|aarch64-linux-musl [optin]" >&2
+  echo "       linux-runtime.sh x86_64-linux|aarch64-linux app RUNTIMES OUT" >&2
   echo "       linux-runtime.sh --in-image x86_64-linux|aarch64-linux default|optin ARCHIVE" >&2
   exit 2
 }
@@ -182,6 +191,37 @@ on_host() {
   unprivileged "$image" "$root" "$cache" "$@"
 }
 
+# app RUNTIMES OUT: builds and tests Fledge's app in the image of the
+# platform's default runtime (glibc-app.sh).
+app() {
+  same_machine
+  local runtimes out root cache mise image mount
+  runtimes=$(cd "$1" && pwd)
+  mkdir -p "$2"
+  out=$(cd "$2" && pwd)
+  root=$(cd "$(dirname "$0")/../.." && pwd)
+  cd "$root"
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/fledge/downloads
+  mkdir -p "$cache"
+  mise=$(ruby .github/scripts/fetch_pin.rb mise hosts "$platform-musl")
+  case $mise in
+    "$cache"/*) ;;
+    *) echo "linux-runtime.sh: $mise is not in $cache" >&2; exit 1 ;;
+  esac
+  image=$(ruby tasks/runtime_builder.rb glibc-image "$platform")
+  container_runner
+  if [ -z "$runner" ]; then
+    echo "linux-runtime.sh: no docker or podman to build the app in $image" >&2
+    exit 1
+  fi
+  local mounts=(-v "$root:/fledge" -v "$cache:/cache/fledge/downloads" -v "$runtimes:/runtimes" -v "$out:/fledge-app")
+  while IFS= read -r mount; do
+    mounts+=(-v "$mount")
+  done < <(.github/scripts/git-mounts.sh "$root")
+  exec "$runner" run --rm "${mounts[@]}" -w /fledge -e XDG_CACHE_HOME=/cache -e BUNDLE_FROZEN \
+    ${owner[@]+"${owner[@]}"} "$image" .github/scripts/glibc-app.sh "/cache/fledge/downloads/${mise#"$cache"/}"
+}
+
 # in_alpine ROOT CACHE: builds the musl runtime in Alpine, whose Ruby
 # runs the builder, and exits with the build's status. The opt-in
 # runtime takes AppImage's runtime as a glibc one does, from
@@ -283,6 +323,12 @@ if [ "${1:-}" = --in-image ]; then
   [ -n "${4:-}" ] || usage
   shift 3
   in_image "$@"
+elif [ "${2:-}" = app ]; then
+  [ "$#" -eq 4 ] || usage
+  platform=$1
+  case $platform in *-musl) usage ;; esac
+  architecture "$platform"
+  app "$3" "$4"
 else
   [ "$#" -le 2 ] || usage
   platform=${1:-}

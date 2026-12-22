@@ -156,6 +156,36 @@ class LinuxRuntimeScriptTest < Minitest::Test
     refute_path_exists appimage_runtime
   end
 
+  # The Fledge app's gems compile where it is built, so it is built where
+  # its runtime is, and needs no newer glibc than that does.
+  def test_the_fledge_app_is_built_in_the_image_of_the_default_runtime
+    container_program("podman", version: "podman version 5.7.0", rootless: "true")
+    runtimes = File.join(@dir, "runtimes")
+    FileUtils.mkdir_p(runtimes)
+    out = File.join(@dir, "out")
+    ran = build("app", runtimes, out)
+
+    assert_equal 1, ran.size
+    assert ran.first.end_with?(" #{manylinux} .github/scripts/glibc-app.sh /cache/fledge/downloads/mise"), ran.first
+    assert_includes ran.first, " -v #{runtimes}:/runtimes -v #{out}:/fledge-app "
+    refute_includes ran.first, "FLEDGE_OWNER"
+  end
+
+  def test_the_fledge_app_needs_a_program_that_runs_images
+    FileUtils.mkdir_p(File.join(@dir, "runtimes"))
+    out, status = run_script("app", File.join(@dir, "runtimes"), File.join(@dir, "out"))
+
+    assert_equal 1, status.exitstatus, out
+    assert_includes out, "no docker or podman to build the app in #{manylinux}"
+  end
+
+  # run-alpine-checks.sh builds the app of a musl platform.
+  def test_the_fledge_app_of_a_musl_platform_is_refused
+    out, status = run_script("app", @dir, @dir, building: "#{platform}-musl")
+
+    assert_equal 2, status.exitstatus, out
+  end
+
   # A musl runtime builds in Alpine, whose Ruby runs the builder, with no
   # manylinux image and no Ruby downloaded for one.
   def test_a_musl_runtime_builds_in_alpine_with_the_packages_for_a_runtime

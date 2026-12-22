@@ -84,7 +84,7 @@ Options that lost:
 
 ## Running the images
 
-`.github/scripts/linux-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime and the whole of a musl runtime, and the manylinux image of the runtime's floor, which builds the rest of a glibc runtime. It runs them with the first of these the computer has:
+`.github/scripts/linux-runtime.sh` runs two images, each pinned by digest: Alpine's, which builds AppImage's runtime and the whole of a musl runtime, and the manylinux image of the runtime's floor, which builds the rest of a glibc runtime. The manylinux image of a default runtime's floor also builds Fledge as an app on that runtime ([Fledge as an app](project-tools.md#fledge-as-an-app)), which needs `docker` or `podman`. A runtime's build runs the images with the first of these the computer has:
 
 1. **`docker`,** as CI's runners have it. Docker's root is the computer's root, so each container ends by giving what it wrote in the checkout and the download cache to the account that ran the script (`FLEDGE_OWNER`, `.github/scripts/hand-back.sh`).
 2. **Rootless `podman`.** Its root is that account, so what a container's root wrote is the account's already, and `FLEDGE_OWNER` would give it away to another user's ID. A file that another user of the container wrote, such as apt's `_apt`, is a subordinate ID's on the computer, which the account can neither write nor remove, so `hand-back.sh` gives it to the container's root. A `docker` command that is rootless Podman's (podman-docker) is run the same way. Podman stops on an image named without a registry unless the computer lists registries, so the script gives Alpine's image its registry.

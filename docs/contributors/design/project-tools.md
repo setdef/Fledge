@@ -279,7 +279,16 @@ Rejected: comparing with the last run that started, which loses what a red run n
 
 Each leg builds Fledge as a Fledge app on each of its platforms' default runtimes (`tasks/fledge_app.rb`), and has that app build `hello` with no Ruby in reach (`test/integration/fledge_app_test.rb`), when the plan's `fledge-app` output says so: on every leg in a run whose commit Cutter releases from, and on a leg that does something else in any other releasing run, so that a fault shows before a release, on runners the run starts for its checks anyway. Cutter releases a commit whose files state the release's version: the commit that writes it, and, when that commit's run fails, the next commit whose run passes, whatever its subject. The plan reads the version from `lib/fledge/version.rb`, so that every leg builds the app in such a run. Each app's archive becomes the artifact `fledge-app-PLATFORM`, which the release-files job gathers in a run Cutter releases from, when the plan's `release` output says so. A version commit's run checks nothing its parent's run didn't, and takes every runtime from that run, but it still builds the app, on every leg's own kind of runner, since the app holds `lib/fledge/version.rb` and `Gemfile.lock`, which that commit writes: each release takes one runner of each kind for that.
 
+On glibc Linux the leg builds and tests the app in the manylinux image of the platform's default runtime (`.github/scripts/linux-runtime.sh PLATFORM app`, which runs `.github/scripts/glibc-app.sh` there), and on musl Linux in Alpine. A gem compiled where the app is built needs that computer's glibc: built on the runner, `ubuntu-24.04`, the x86_64 app needed glibc 2.34, where its runtime and the install guide say 2.28 ([issue 547](https://github.com/setdef/Fledge/issues/547)). The test compares the glibc in the app's `fledge.cfg` with the runtime's floor, so a leg that builds the app anywhere newer fails.
+
+The image has a C compiler and binutils, and none of the other tools that build the app. The script installs `mise.toml`'s pins of Outfit's ruby, Rust, and libclang in the container, with the mise that `.config/ci-pins.yml` pins for musl Linux, a static program that runs on any glibc. So the app is compiled with the same Rust and libclang as on every other leg. Each app build downloads them again.
+
 Options that lost:
+
+- **Mounting the runner's installed tools into the container.** The container would depend on where the computer that starts it keeps mise's and rustup's folders.
+- **AlmaLinux's packages of Rust and clang.** `dnf` installs what AlmaLinux's repositories serve that day, and Fledge pins every external input.
+
+Options that lost for the version:
 
 - **Building the app in the parent's run, with the version Cutter will write.** The app would hold files that no commit holds, and the release would publish an app that wasn't built from the released commit.
 - **Writing the version into an app the parent's run built.** It changes a built app's files after the build, which a signature would no longer cover, and `fledge.cfg` would name the version that built it.

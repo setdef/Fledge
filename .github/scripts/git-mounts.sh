@@ -3,7 +3,7 @@
 # Prints each folder outside the checkout ROOT that git reads for it, as a
 # mount of the folder at its own path, one a line, for the scripts that
 # mount the checkout in a container whose git reads it
-# (run-alpine-checks.sh):
+# (run-alpine-checks.sh, and linux-runtime.sh's app build):
 #
 #   git-mounts.sh ROOT
 #

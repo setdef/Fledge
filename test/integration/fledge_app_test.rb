@@ -53,6 +53,17 @@ class FledgeAppBuildTest < Minitest::Test
     end
   end
 
+  # A gem compiled where the app is built needs the glibc it compiled
+  # with, so an app built on a newer Linux than its runtime's floor starts
+  # on fewer computers than the release promises. A platform without
+  # glibc has neither the floor nor the line.
+  def test_the_app_needs_no_newer_glibc_than_its_runtime
+    floor = @platform.linux_floor(opt_in: false)
+    config = File.read(File.join(built, "fledge.cfg"))
+
+    assert_equal [floor&.glibc], [config[Fledge::BuiltApp::GLIBC, 1]]
+  end
+
   # The app's fledge program.
   private def fledge = File.join(built, @platform.executable("fledge"))
 

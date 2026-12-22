@@ -91,7 +91,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 
 ## Traps
 
-- **Bundler is global.** Its settings and root are process state. Anything that evaluates a Gemfile does it inside `Bundle#at_project` or the like, which sets `BUNDLE_GEMFILE`, resets Bundler, and restores both, so that the developer's Bundler setup, which is running fledge, is left as it was.
+- **Bundler is global.** Its settings and root are process state. Anything that evaluates a Gemfile does it inside `Evaluation.at_project`, which sets `BUNDLE_GEMFILE`, resets Bundler, and restores both, so that the developer's Bundler setup, which is running fledge, is left as it was.
 - **A gemspec runs code.** Evaluating one can print, require project files, or depend on what the Gemfile loaded. `Bundle::GemspecLoads` runs that evaluation in a child Ruby, to record what it loaded and ship it with the evaluated gemspec.
 - **Paths on Windows.** Work folders go through `LongPath.of`, so that a gem compiles in a folder spelled with its long names, however the temporary folder is spelled; paths handed to Windows programs go through `Nsis.host_path`.
 - **A platform's tool belongs in an integration test.** A test in `test/integration` is an integration test, and every other test is a unit test. `tasks/test_tiers.rb` makes the split, and refuses a unit test that reads a runtime a build left behind ([Project tools](project-tools.md)). A test that runs a platform's tool, as `test/integration/dmg_test.rb` and `mac_signing_test.rb` do, goes in `test/integration`, since the tool exists only on its platform.

@@ -66,6 +66,19 @@ class EvaluationTest < Minitest::Test
     assert_equal 3, Fledge::Evaluation.to_stderr { 3 }
   end
 
+  # Bundler's root is the project's while the block runs, and what it was
+  # afterwards, also when the block raises.
+  def test_bundler_is_at_the_project_only_while_the_block_runs
+    project = FakeProject.write(@dir)
+    before = [ENV.fetch("BUNDLE_GEMFILE", nil), Bundler.root]
+    during = Fledge::Evaluation.at_project(File.join(project, "Gemfile")) { Bundler.root.to_s }
+    after = [ENV.fetch("BUNDLE_GEMFILE", nil), Bundler.root]
+    assert_raises(RuntimeError) { Fledge::Evaluation.at_project(File.join(project, "Gemfile")) { raise Bundler.root.to_s } }
+
+    assert_equal project, during
+    assert_equal [before, before], [after, [ENV.fetch("BUNDLE_GEMFILE", nil), Bundler.root]]
+  end
+
   # Each place fledge build evaluates what the developer wrote: the
   # project's gemspec, by Fledge::App.at; the Gemfile, the path gems'
   # gemspecs, and the project's own, by Fledge::Bundle.

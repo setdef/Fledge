@@ -1,8 +1,13 @@
 # frozen_string_literal: true
 
+require "bundler"
+
 module Fledge
-  # Keeps what a developer's Gemfile or gemspec prints out of standard
-  # output, which <tt>fledge build</tt> keeps for the paths it prints.
+  # Runs a developer's Gemfile or gemspec in Fledge's process as Bundler
+  # would, and leaves the process as it was: what it prints stays out of
+  # standard output, which <tt>fledge build</tt> keeps for the paths it
+  # prints (to_stderr), and Bundler's root is the project only while the
+  # block runs (at_project).
   #
   # A Gemfile and a gemspec are Ruby, and Fledge evaluates them in its
   # own process, as <tt>bundle install</tt> does. A +puts+ in one, or a program
@@ -27,6 +32,23 @@ module Fledge
         STDOUT.reopen(saved)
         saved.close
       end
+    end
+
+    # The value of the block, which runs with Bundler's root at the
+    # project of +gemfile+, the path of its Gemfile, as BUNDLE_GEMFILE
+    # puts it for bundle commands. Bundler goes back to where it was when
+    # the block ends, however it ends. Bundler finds a lockfile's path
+    # gems from its root (Bundler::Source::Path#root), which in Fledge's
+    # process is wherever Fledge runs: often Fledge's own bundle, and with
+    # no Gemfile there, nowhere (Bundler::GemfileNotFound).
+    def self.at_project(gemfile)
+      saved = ENV.fetch("BUNDLE_GEMFILE", nil)
+      ENV["BUNDLE_GEMFILE"] = gemfile
+      Bundler.reset_settings_and_root!
+      yield
+    ensure
+      ENV["BUNDLE_GEMFILE"] = saved
+      Bundler.reset_settings_and_root!
     end
   end
 end

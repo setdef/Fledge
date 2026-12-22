@@ -216,9 +216,9 @@ module Fledge
     # evaluates it (Bundler::Dsl#gemspec). Raises Fledge::Error when
     # Bundler cannot evaluate the Gemfile and gemspec, as
     # <tt>bundle exec</tt> could not; with no Gemfile, a gemspec Bundler
-    # cannot evaluate is none, as RubyGems takes it. While the Gemfile is
-    # evaluated, BUNDLE_GEMFILE names it, as under <tt>bundle exec</tt>,
-    # so that its code finds the project as Bundler.root.
+    # cannot evaluate is none, as RubyGems takes it. The Gemfile's code
+    # finds the project as Bundler.root, as under <tt>bundle exec</tt>
+    # (Fledge::Evaluation.at_project).
     private_class_method def self.gemspec_in(root) # :nodoc:
       paths = Dir.glob("*.gemspec", base: root)
       return nil unless paths.size == 1
@@ -228,22 +228,14 @@ module Fledge
       gemfile = %w[Gemfile gems.rb].map { |name| File.join(root, name) }.find { |file| File.file?(file) }
       return Evaluation.to_stderr { Bundler.load_gemspec(path) } unless gemfile
 
-      saved = ENV.fetch("BUNDLE_GEMFILE", nil)
-      begin
-        ENV["BUNDLE_GEMFILE"] = gemfile
-        Bundler.reset_settings_and_root!
+      Evaluation.at_project(gemfile) do
         Evaluation.to_stderr do
           Bundler::Dsl.new.eval_gemfile(gemfile)
           Bundler.load_gemspec(path)
         end
-      rescue Bundler::BundlerError => e
-        raise Error, "Bundler can't evaluate #{gemfile} and #{path}:\n#{e.message.rstrip}"
-      ensure
-        ENV["BUNDLE_GEMFILE"] = saved
-        Bundler.reset_settings_and_root!
       end
-    rescue Bundler::BundlerError
-      nil
+    rescue Bundler::BundlerError => e
+      raise Error, "Bundler can't evaluate #{gemfile} and #{path}:\n#{e.message.rstrip}" if gemfile
     end
 
     private_class_method def self.default_entry(path, folder, root, gemspec) # :nodoc:

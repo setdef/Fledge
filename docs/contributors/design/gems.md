@@ -152,7 +152,7 @@ Every compiled file the app's gems carry passes `Linkage` for the platform, judg
 
 ## Traps
 
-- **Bundler is process state.** Everything here that evaluates a Gemfile does it inside `Bundle#at_project`, which sets and restores `BUNDLE_GEMFILE` and resets Bundler's settings and root around it. The fledge process is itself running under the developer's Bundler.
+- **Bundler is process state.** Everything here that evaluates a Gemfile does it inside `Evaluation.at_project`, which sets and restores `BUNDLE_GEMFILE` and resets Bundler's settings and root around it. The fledge process is itself running under the developer's Bundler.
 - **What a gemspec prints is not the build's output.** Gemfile and gemspec evaluations run inside `Evaluation.to_stderr`, which points standard output at standard error.
 - **A cached file is not trusted by its name.** `GemFetcher` and `Download.save` check every file against its SHA-256, wherever it came from, and a downloaded file lands only once it matches.
 - **Credentials stay with their host.** A gem server's login comes from Bundler's settings, goes only to that host (not to a redirect elsewhere), and never into a message.

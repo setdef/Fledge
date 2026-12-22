@@ -166,7 +166,7 @@ module Fledge
     end
 
     private def read(gemfile)
-      at_project(gemfile) do
+      Evaluation.at_project(gemfile) do
         dsl = Bundler::Dsl.new
         Evaluation.to_stderr { dsl.eval_gemfile(gemfile) }
         # Frozen as the built app is, whatever the environment says: Bundler
@@ -217,21 +217,6 @@ module Fledge
 
         [key.delete_prefix("build."), Shellwords.shellsplit(settings[key].to_s)]
       end.to_h
-    end
-
-    # Runs the block with Bundler's root at the app's project, as
-    # BUNDLE_GEMFILE puts it for bundle commands, then puts Bundler back
-    # where it was. Bundler reads a lockfile's path gems relative to its
-    # root (Bundler::Source::Path#root), which in fledge build's own
-    # process is wherever fledge build runs, often its own bundle.
-    private def at_project(gemfile)
-      saved = ENV.fetch("BUNDLE_GEMFILE", nil)
-      ENV["BUNDLE_GEMFILE"] = gemfile
-      Bundler.reset_settings_and_root!
-      yield
-    ensure
-      ENV["BUNDLE_GEMFILE"] = saved
-      Bundler.reset_settings_and_root!
     end
 
     # The SHA-256 of each gem in the lockfile's CHECKSUMS section, by the
@@ -315,7 +300,7 @@ module Fledge
       runs = -> (spec) { runs?(spec, platform, Gem::Version.new(ruby_version), required_ruby) }
       # Bundler's settings (a mirror, a login) are read from the project's
       # own folder, so the sources ask for them there.
-      at_project(@gemfile) do
+      Evaluation.at_project(@gemfile) do
         selection = Selection.new(@definition, lockfile_name:, platform:, ruby_version:, target:, groups: @groups.shipped, runs:)
         specs = selection.specs
         @lacking = selection.lacking(@groups.left_out, specs)
@@ -350,7 +335,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def bundler_for(running, ruby_version:, &required_ruby)
-      at_project(@gemfile) do
+      Evaluation.at_project(@gemfile) do
         version = switch_version(Gem::Version.new(running)) or next nil
         gem = sources.bundler(version.to_s)
         next gem unless required_ruby
@@ -479,7 +464,7 @@ module Fledge
     # as before. The app's Bundler, frozen, refuses the developer's own
     # lockfile (Bundler::Definition#validate_platforms!) and takes this.
     private def lockfile_with(target)
-      at_project(@gemfile) do
+      Evaluation.at_project(@gemfile) do
         dsl = Bundler::Dsl.new
         Evaluation.to_stderr { dsl.eval_gemfile(@gemfile) }
         Bundler.settings.temporary(frozen: true) do

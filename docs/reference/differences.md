@@ -132,7 +132,7 @@ What to do: move a gem your program requires into the default group, or list its
 
 ### What a gem's build writes for itself
 
-A gem that fledge compiles has no `Makefile`, `mkmf.log`, `gem_make.out`, `config.log`, `config.status`, object file (`.o`), or static archive (`.a`) that the build wrote, where your `GEM_HOME` keeps the `Makefile` at least. They hold folders of the computer that built the gem. A file with one of these names that the gem itself holds ships, and so does the rest of what the build wrote, such as data an `extconf.rb` generates. The app has no `build_info` file either, so `Gem::Specification#build_args` returns `[]` for a gem you built with options.
+A gem that fledge compiles has no `Makefile`, `mkmf.log`, `gem_make.out`, `config.log`, `config.status`, object file (`.o`), or static archive (`.a`) that the build wrote. The installed gem on your computer, which your program loads under `bundle exec`, has these files, the `Makefile` at least. They hold folders of the computer that built the gem. A file with one of these names that the gem itself holds ships, and so does the rest of what the build wrote, such as data an `extconf.rb` generates. The app has no `build_info` file either, so `Gem::Specification#build_args` returns `[]` for a gem you built with options.
 
 What to do: if your program reads one of these files, have the gem's `extconf.rb` write what it needs under another name.
 

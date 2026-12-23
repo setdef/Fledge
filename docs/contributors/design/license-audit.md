@@ -27,6 +27,7 @@ An `OR` takes the most permissive alternative, an `AND` the strictest part, and 
 | `LicenseAudit::Policy`, `Fledge::LicensePolicy` | Outfit's ruling on an SPDX expression, and what the audit does with each ruling in each kind of runtime |
 | `LicenseAudit::OutfitRuby` | the files of a runtime's ruby that the audit leaves to Outfit's, by Outfit's SBOM, and Outfit's notices and SBOM, which Fledge's refer to |
 | `LicenseAudit::OutfitBill`, `::OptInTerms` | what Outfit's SBOM says of the components that are opt-in only and of each gem's license; and which license of an expression the licensing page tells a developer to take, and whether it asks for source |
+| `LicenseAudit::OptInHoldings` | what a runtime lacks of the opt-in only components that Outfit's SBOM lists |
 | `LicenseAudit::PhoneApp` | where a phone's app holds a file of Outfit's ruby, which the app's build moves |
 | `LicenseAudit::CopyleftText` | finds copyleft license text in files, such as inside a cached gem, which must have been reviewed |
 | `LicenseAudit::Notices`, `::Spdx`, `::SourceBundle` | write the runtime's `NOTICES`, its SPDX SBOM accounting for every file and link, and the bundle of LGPL components' sources and build instructions |

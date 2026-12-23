@@ -102,7 +102,7 @@ class LicenseAudit
   def call
     files = walk
     outfit = outfit_ruby
-    (outfit.problems + outfit.component_problems(named_components, files)).each { |rule, path, message| violate(rule, path, message) }
+    (outfit.problems + opt_in_problems(outfit, files)).each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit.vouched(files, archived: @archived)
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
@@ -146,6 +146,14 @@ class LicenseAudit
       where = (report.owned(component) + report.embedded_in(component)).first.to_s
       violate("optin-only", where, "#{component.id} is only in the platform's opt-in runtime, and this is its default runtime")
     end
+  end
+
+  # What the tree lacks of the opt-in only components of +outfit+'s ruby;
+  # nothing when its SBOM isn't Outfit's, which #call reports.
+  private def opt_in_problems(outfit, files)
+    return [] unless outfit.problems.empty?
+
+    OptInHoldings.new(outfit.opt_in_only, files:, sbom: outfit.sbom).problems(named_components)
   end
 
   # The components of this tree's Outfit ruby that the map says more of
@@ -516,6 +524,7 @@ require_relative "license_audit/component"
 require_relative "license_audit/copyleft_text"
 require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
+require_relative "license_audit/opt_in_holdings"
 require_relative "license_audit/policy"
 require_relative "license_audit/report"
 require_relative "license_audit/violation"

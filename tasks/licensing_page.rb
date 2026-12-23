@@ -549,7 +549,7 @@ class LicensingPage
     sentences = held.reject { |_platform, names| names.empty? }.map do |platform, names|
       "On #{TITLES.fetch(platform)}: #{Fledge::Config::Node.sentence(names)}."
     end
-    (sentences + [bare_opt_in_runtimes(held.select { |_platform, names| names.empty? }.keys)]).join(" ")
+    [*sentences, bare_opt_in_runtimes(held.select { |_platform, names| names.empty? }.keys)].compact.join(" ")
   end
 
   # The platforms whose opt-in runtime contains no component that asks

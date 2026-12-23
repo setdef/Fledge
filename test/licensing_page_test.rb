@@ -254,6 +254,12 @@ class LicensingPageTest < Minitest::Test
     refute_includes choice, "holds more code"
   end
 
+  # The opt-in choice's last sentence, on the platforms whose opt-in runtime
+  # asks nothing more, is there only when such a platform is.
+  def test_no_line_of_the_page_ends_with_a_space
+    [page, page(bare("ios", "android"))].each { |written| assert_empty written.text.lines(chomp: true).grep(/ \z/) }
+  end
+
   # Markdown joins two lines with no blank line between them into one
   # paragraph, which would run the two answers of a choice together.
   def test_each_choice_keeps_its_two_answers_in_paragraphs_of_their_own

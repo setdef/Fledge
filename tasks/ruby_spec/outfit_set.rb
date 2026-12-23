@@ -59,8 +59,8 @@ class RubySpec
     # none of this process's Bundler setup. Raises, saying why, when the
     # reader fails, or when the set has no list of the examples that may
     # fail for a platform, or of what a phone leaves out, since a set
-    # without them was not read. A list may be empty: Outfit's set for
-    # Android leaves nothing out.
+    # without them was not read. A list may be empty, and a set with no
+    # lists of what is left out, for any phone, leaves nothing out.
     def lists(folder, ruby: RbConfig.ruby)
       output, error, status = Open3.capture3({ "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil }, ruby, READER, folder, chdir: Dir.tmpdir)
       raise "reading Outfit's set at build-tools #{revision} failed:\n#{error}" unless status.success?
@@ -71,7 +71,7 @@ class RubySpec
 
     private def lists_of(platform, read)
       failing = read.fetch("failing").fetch(platform) { raise "Outfit's set at build-tools #{revision} has no list of examples that may fail on #{platform}" }
-      return Lists.new(failing:, files: [], examples: []) if DESKTOPS.include?(platform)
+      return Lists.new(failing:, files: [], examples: []) if DESKTOPS.include?(platform) || read["left_out"].nil?
 
       left_out = read.fetch("left_out").fetch(platform) { raise "Outfit's set at build-tools #{revision} has no list of what is left out on #{platform}" }
       Lists.new(failing:, files: left_out.fetch("files"), examples: left_out.fetch("examples"))

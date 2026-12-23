@@ -7,8 +7,11 @@
 # loads the builder's code.
 #
 # That file ends by requiring files of a submodule that the archive lacks,
-# after it has defined both lists, so a LoadError is no reason to stop; a
-# list that is not defined is, and the message says where loading stopped.
+# after it has defined both lists, so a LoadError is no reason to stop.
+# FAILING not defined is, and the message says where loading stopped. A
+# builder that defines no LEFT_OUT runs every spec file and example on a
+# phone, so left_out is then null: a list that wasn't read would make a
+# phone's run load more, and never excuse a failure.
 require "json"
 
 folder = ARGV.fetch(0)
@@ -22,10 +25,12 @@ end
 
 begin
   failing = RubySpec::FAILING.transform_values(&:keys)
+rescue NameError => error
+  abort "#{error.message}#{" (loading stopped at: #{stopped.message})" if stopped}"
+end
+if defined?(RubySpec::Phone::LEFT_OUT)
   left_out = RubySpec::Phone::LEFT_OUT.transform_values do |entries|
     { "files" => entries.flat_map(&:files), "examples" => entries.flat_map(&:examples) }
   end
-rescue NameError => error
-  abort "#{error.message}#{" (loading stopped at: #{stopped.message})" if stopped}"
 end
 puts JSON.generate("failing" => failing, "left_out" => left_out)

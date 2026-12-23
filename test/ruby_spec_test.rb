@@ -514,6 +514,19 @@ class RubySpecTest < Minitest::Test
     end
   end
 
+  # Outfit's builder has had a list of what a phone never runs, and none.
+  def test_a_builder_that_defines_no_list_of_what_is_left_out_leaves_nothing_out_on_a_phone
+    Dir.mktmpdir do |folder|
+      FileUtils.mkdir_p(File.join(folder, "tasks"))
+      failing = [*RubySpec::OutfitSet::PHONES, *RubySpec::OutfitSet::DESKTOPS].to_h { |platform| [platform, { "core: A#a fails" => "why" }] }
+      File.write(File.join(folder, "tasks", "ruby_spec.rb"), "module RubySpec\n  FAILING = #{failing.inspect}\nend\n")
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(folder)
+
+      assert_equal [["core: A#a fails"], [], []], lists.fetch("ios").to_h.values
+      assert_equal [["core: A#a fails"], [], []], lists.fetch("android").to_h.values
+    end
+  end
+
   def test_a_phone_with_no_list_of_examples_that_may_fail_is_an_error
     Dir.mktmpdir do |folder|
       error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => { "x" => "y" }, "x86_64-linux-musl" => {}, "aarch64-linux-musl" => {} }')) }

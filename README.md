@@ -18,7 +18,7 @@ Your program runs in the app as it runs under `bundle exec`: the app's Ruby is C
 - **Offer an installer on every desktop.** With [OCRAN](https://github.com/Largo/ocran/), your Mac and Linux users don't get an installer. With Fledge, your app gets a `.dmg` for macOS, an `.exe` or `.msix` for Windows, and a `.deb` for Linux, or an `.AppImage` too when your project [opts in to the opt-in runtime's licenses](docs/reference/fledge-kdl.md#opt-in-components).
 - **Put your icon in their Dock and Start menu.** [Tebako](https://github.com/tamatebako/tebako) gives you a bare executable. With Fledge, your app is a Mac app, a Windows program, and a Linux desktop entry, each with your app's name and icon.
 - **No terminal required.** With Traveling Ruby, your users have to know how to run a script in their terminal. With Fledge, they open your app like any other.
-- **Terminals welcome, too.** Fledge lets you distribute your CLI or TUI via [mise](https://mise.jdx.dev), [Homebrew](https://brew.sh), and [scoop](https://scoop.sh).
+- **Terminals welcome, too.** Fledge lets you distribute your CLI or TUI via [mise](https://mise.jdx.dev), [Homebrew](https://brew.sh), and [scoop](https://scoop.sh), as [Publish your app through Homebrew, Scoop, WinGet, or mise](docs/how-to/package-managers.md) shows.
 - **iPhone, iPad, and Android? Yes!** None of the rest put a full Ruby app on an iOS, iPadOS, or Android device. Fledge can.
 
 ## A first app

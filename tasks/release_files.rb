@@ -30,14 +30,19 @@ module ReleaseFiles
   # The files found are not exactly the ones a release publishes.
   class Mismatch < StandardError; end
 
+  # A default runtime holds what only an app that opts in may.
+  class OptInOnly < StandardError; end
+
   # Moves the files of a release of +version+ from the folder +runtimes+
   # into the folder +to+, copies the licensing page +page+ there under the
   # name the release gives it, and returns their names, sorted. Given the
   # folder +apps+, it moves each desktop platform's Fledge app there too
   # (FledgeApp.archive). Raises Mismatch, and moves nothing, unless each
-  # runtime and app is exactly what the release publishes.
+  # runtime and app is exactly what the release publishes, and OptInOnly
+  # when a default runtime holds what an app may only with the opt-in.
   def self.gather(runtimes:, page:, to:, apps: nil, version: Fledge::VERSION)
     exactly("runtimes", Dir.children(runtimes), RuntimeBuilder.release_assets(version:))
+    check_default(runtimes, version)
 
     platforms = apps ? Fledge::Platform.names.map { |name| Fledge::Platform.find(name) } : []
     exactly("Fledge apps", Dir.children(apps), platforms.map { |platform| FledgeApp.archive(platform) }) if apps
@@ -46,6 +51,18 @@ module ReleaseFiles
     platforms.each { |platform| FileUtils.mv(File.join(apps, FledgeApp.archive(platform)), to) }
     FileUtils.cp(page, File.join(to, "fledge-#{version}-licensing.md"))
     Dir.children(to).sort
+  end
+
+  # Raises OptInOnly when a default runtime in the folder +runtimes+ holds
+  # what an app may only with the opt-in (ADR 111), by the bill of
+  # materials its archive holds, as fledge build holds each app to it
+  # (Fledge::DefaultContents).
+  def self.check_default(runtimes, version)
+    [*Fledge::Platform.names, *Fledge::MobilePlatform.names].each do |platform|
+      name = Fledge::Runtimes.file_name(platform, version:)
+      fault = Fledge::DefaultContents.fault(Fledge::Sbom.of_archive(File.join(runtimes, name)))
+      raise OptInOnly, "#{name} #{fault}, and it is a default runtime, which every app may hold" if fault
+    end
   end
 
   # Raises Mismatch unless the names +found+ are the names +expected+,
@@ -64,7 +81,7 @@ if $PROGRAM_NAME == __FILE__
   abort "usage: ruby tasks/release_files.rb RUNTIMES PAGE OUT [APPS]" unless out
   begin
     puts ReleaseFiles.gather(runtimes:, page:, to: out, apps:)
-  rescue ReleaseFiles::Mismatch => e
+  rescue ReleaseFiles::Mismatch, ReleaseFiles::OptInOnly => e
     abort "#{'::error::' if ENV['GITHUB_ACTIONS']}#{e.message}"
   end
 end

@@ -128,7 +128,7 @@ class RuntimeContentsTest < Minitest::Test
       runtime = FakeRuntime.write(dir, linux, extra: [FakeRuntime.sbom("libxcrypt, which backs String#crypt" => "LGPL-2.1-or-later")])
       assert_equal ["libxcrypt (LGPL-2.1-or-later)"], Fledge::RuntimeContents.read(runtime).sbom.opt_in_only.map(&:to_s)
 
-      bare = FakeRuntime.write(dir, linux)
+      bare = FakeRuntime.pack(File.join(dir, "bare.tar.gz"), "top", FakeRuntime.ruby("lib/ruby", linux))
       error = assert_raises(Fledge::Error) { Fledge::RuntimeContents.read(bare).sbom }
       assert_equal "#{bare} is not a Fledge runtime: it holds no notices/sbom.spdx.json", error.message
     end

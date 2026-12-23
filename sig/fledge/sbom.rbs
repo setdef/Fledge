@@ -1,14 +1,17 @@
 module Fledge
   class Sbom
     type package = Hash[String, String]
-    type bill = { packages: Array[package], refers: bool }
+    type relationship = [String, String, String]
+    type file = { "SPDXID" => String, "checksums" => Array[Hash[String, String]] }
+    type bill = { name: String, packages: Array[package], refers: bool, files: Hash[String, String], relationships: Array[relationship] }
 
     PATH: String
     REFERRED: String
     TOOL_ONLY: String
+    OPT_IN: Regexp
     SOURCE: String
 
-    @packages: Array[package]
+    @bills: Array[bill]
 
     class Component < Data
       attr_reader name: String
@@ -21,9 +24,27 @@ module Fledge
 
     def initialize: (String text, String place, ?referred: String?) -> void
 
+    def self.in: (String folder) -> Sbom
+
+    def self.of_archive: (String path) -> Sbom
+
     def self.document: (String text, String file, String writer) -> bill
 
+    private def self.sha256: (file file) -> String
+
     def opt_in_only: () -> Array[Component]
+
+    def opt_in?: () -> bool
+
+    def not_for_every_app: () -> Array[Component]
+
+    def tool_files: () -> Array[String]
+
+    private def packages: () -> Array[package]
+
+    private def relationships: (String type) -> Array[[String, String]]
+
+    private def component: (package package) -> Component
 
     private def tool_only?: (package package) -> bool
   end

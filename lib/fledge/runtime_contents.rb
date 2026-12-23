@@ -265,14 +265,7 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def sbom
-      names = Archive.names(path)
-      text = lambda do |file|
-        entry = names.find { |name| name.split("/", 2).last == file }
-        Archive.read(path, entry).force_encoding(Encoding::UTF_8) if entry
-      end
-      own = text.call(Sbom::PATH) or raise Error, "#{path} is not a Fledge runtime: it holds no #{Sbom::PATH}"
-
-      Sbom.new(own, path, referred: text.call(Sbom::REFERRED))
+      Sbom.of_archive(path)
     end
 
     # The version of the Ruby whose rbconfig.rb is +rbconfig+ and whose

@@ -51,7 +51,7 @@ class AssemblyToolsTest < Minitest::Test
       assemble(dir, app, platform: WINDOWS)
 
       folder = File.join(dir, "dist", "Hello Window-x64-mingw-ucrt")
-      assert_equal ["Hello Window.exe", "app", "fledge.cfg", "ruby"], Dir.children(folder).sort
+      assert_equal ["Hello Window.exe", "app", "fledge.cfg", "notices", "ruby"], Dir.children(folder).sort
       program = File.join(folder, "Hello Window.exe")
       assert_equal 2, subsystem(program)
       assert_equal "Hello Window", version_info(program).fetch("FileDescription")
@@ -62,7 +62,7 @@ class AssemblyToolsTest < Minitest::Test
   def test_a_windowed_app_needs_a_runtime_with_a_windowed_launcher
     windows!
     Dir.mktmpdir do |dir|
-      runtime = FakeRuntime.pack(File.join(dir, "old.tar.gz"), "top", [Fledge::Entry.file("launcher.exe", FakeRuntime::WINDOWS_CONSOLE, mode: 0o755)])
+      runtime = FakeRuntime.pack(File.join(dir, "old.tar.gz"), "top", [Fledge::Entry.file("launcher.exe", FakeRuntime::WINDOWS_CONSOLE, mode: 0o755), FakeRuntime.sbom({})])
 
       error = assert_raises(Fledge::Error) { assemble(dir, WindowedApp.write(dir), platform: WINDOWS, runtime:) }
       assert_equal "#{runtime} is not a Fledge runtime: it has no launcherw.exe", error.message
@@ -100,7 +100,7 @@ class AssemblyToolsTest < Minitest::Test
   def test_a_windows_runtime_without_launcher_exe_is_refused
     windows!
     Dir.mktmpdir do |dir|
-      runtime = FakeRuntime.pack(File.join(dir, "unix-launcher.tar.gz"), "top", [Fledge::Entry.file("launcher", "", mode: 0o755)])
+      runtime = FakeRuntime.pack(File.join(dir, "unix-launcher.tar.gz"), "top", [Fledge::Entry.file("launcher", "", mode: 0o755), FakeRuntime.sbom({})])
 
       error = assert_raises(Fledge::Error) { assemble(dir, FakeApp.write(dir), platform: WINDOWS, runtime:) }
       assert_equal "#{runtime} is not a Fledge runtime: it has no launcher.exe", error.message
@@ -126,7 +126,7 @@ class AssemblyToolsTest < Minitest::Test
       %w[app fledge.cfg lib libexec].each do |name|
         assert_equal "../Resources/#{name}", File.readlink(File.join(contents, "MacOS", name)), name
       end
-      assert_equal ["Hello Window.icns", "app", "fledge.cfg", "lib", "libexec"], Dir.children(File.join(contents, "Resources")).sort
+      assert_equal ["Hello Window.icns", "app", "fledge.cfg", "lib", "libexec", "notices"], Dir.children(File.join(contents, "Resources")).sort
       plist = File.read(File.join(contents, "Info.plist"))
       assert_includes plist, "<key>CFBundleIdentifier</key>\n\t<string>com.example.HelloWindow</string>"
       assert_includes plist, "<key>CFBundleExecutable</key>\n\t<string>Hello Window</string>"

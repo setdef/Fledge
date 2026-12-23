@@ -61,6 +61,8 @@ module Fledge
 
     private def build: () -> String
 
+    private def check_default: (String contents) -> void
+
     private def write_beside_archive: (String? tools, String work) -> Array[String]
 
     private def runtime_folder: (String work) -> _RuntimeTree

@@ -77,6 +77,37 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
+  # The gathering of a release's files holds each default runtime to the
+  # rule again, on every platform: for a component Outfit rules "opt-in
+  # only", one it has no ruling on, the source of one, and an opt-in runtime
+  # under a default one's name.
+  def test_a_default_runtime_that_holds_what_only_an_opt_in_app_may_is_refused_and_nothing_is_gathered
+    faults = {
+      FakeRuntime.sbom("libfuse, which mounts" => "LGPL-2.1-only") => "holds libfuse (LGPL-2.1-only), which Outfit doesn't rule \"both\"",
+      FakeRuntime.sbom("odd" => "GPL-2.0-only") => "holds odd (GPL-2.0-only), which Outfit doesn't rule \"both\"",
+      FakeRuntime.sbom("NSIS's source code, as its authors released it" => "CPL-1.0") => "holds NSIS's source code (CPL-1.0), which Outfit doesn't rule \"both\"",
+      FakeRuntime.sbom({}, "fledge-runtime-x86_64-linux-optin") => "comes from an opt-in runtime",
+    }
+    default_runtimes.zip(faults.cycle).each do |name, (sbom, fault)|
+      in_folders do |runtimes, page, out|
+        pack(runtimes, name, sbom)
+
+        error = assert_raises(ReleaseFiles::OptInOnly) { ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION) }
+        assert_equal "#{name} #{fault}, and it is a default runtime, which every app may hold", error.message
+        refute_path_exists out
+      end
+    end
+  end
+
+  private def default_runtimes
+    [*Fledge::Platform.names, *Fledge::MobilePlatform.names].map { |platform| Fledge::Runtimes.file_name(platform, version: VERSION) }
+  end
+
+  # Puts in +runtimes+ the archive +name+, of a runtime that holds +sbom+.
+  private def pack(runtimes, name, sbom)
+    FakeRuntime.pack(File.join(runtimes, name), "top", [sbom])
+  end
+
   # A folder beside +out+ holding each desktop platform's Fledge app, as
   # fledge build names its archive, each file holding its own name.
   private def apps_beside(out)
@@ -94,6 +125,7 @@ class ReleaseFilesTest < Minitest::Test
       runtimes = File.join(dir, "runtimes")
       FileUtils.mkdir_p(runtimes)
       RuntimeBuilder.release_assets(version: VERSION).each { |name| File.write(File.join(runtimes, name), name) }
+      default_runtimes.each { |name| pack(runtimes, name, FakeRuntime.sbom("Fledge" => "MIT")) }
       page = File.join(dir, "licensing.md")
       File.write(page, "# What Ships\n")
       yield runtimes, page, File.join(dir, "release")

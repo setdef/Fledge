@@ -348,6 +348,7 @@ class BuildFromTest < Minitest::Test
     from = built_player
     read = -> { Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes: Fledge::Runtimes.new(folder: @runtimes)).sbom }
 
+    FileUtils.rm_rf(File.join(from, "notices"))
     error = assert_raises(Fledge::Error) { read.call }
     assert_equal "--from #{from} has no notices/sbom.spdx.json, which fledge build put in it. Build from an app that keeps its notices folder.", error.message
 

@@ -5,6 +5,7 @@ require "tmpdir"
 require_relative "archive"
 require_relative "assembly"
 require_relative "cache_tag"
+require_relative "default_contents"
 require_relative "entry"
 require_relative "error"
 require_relative "mobile_extensions"
@@ -190,6 +191,7 @@ module Fledge
     end
 
     private def build(tree, project)
+      DefaultContents.check(tree, opt_in: @app.config.opt_in_components?)
       FileUtils.cp_r(File.join(TEMPLATES, system), project, preserve: true)
       built = @built = @extensions&.call(tree)
       left = built ? built.left : [] # : Array[Entry]

@@ -4,6 +4,7 @@ require "fileutils"
 require "tmpdir"
 require_relative "archive"
 require_relative "cache_tag"
+require_relative "default_contents"
 require_relative "desktop_entry"
 require_relative "entry"
 require_relative "error"
@@ -434,6 +435,7 @@ module Fledge
         bundle = MacBundle.for(@app.identity, platform: @platform, folder:)
         contents = bundle ? bundle.resources : folder
         runtime.move_into(contents)
+        check_default(contents)
         File.write(File.join(contents, CONFIG), launch_config)
         copy_app(contents)
         @files.each { |entry| add(contents, entry) }
@@ -441,6 +443,7 @@ module Fledge
         add_fledge(contents, runtime)
         finish(bundle, runtime, tools)
         BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
+        check_default(contents)
         @beside_archive = write_beside_archive(tools, work)
         notarize(bundle)
         Archive.pack(folder, to: archive)
@@ -449,6 +452,14 @@ module Fledge
     rescue
       remove_output
       raise
+    end
+
+    # Refuses an app in +contents+ that holds what only a project that opts
+    # in may get (DefaultContents): as soon as its runtime is in place, and
+    # again once all of it is, before its archive, its installers, or its
+    # packages are written from it.
+    private def check_default(contents)
+      DefaultContents.check(contents, opt_in: @app.config.opt_in_components?)
     end
 
     # Writes the installers and packages that hold the app, beside its

@@ -117,7 +117,7 @@ class BuildCommandTest < Minitest::Test
     out, err, status = build("hello")
 
     assert_equal [0, "", "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, err, out]
-    refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux/notices"), "only the opt-in fake runtime holds notices"
+    refute_includes File.read(File.join(@dir, "dist/Hello-x86_64-linux/notices/sbom.spdx.json")), "libxcrypt"
   end
 
   # A release may lack a platform's opt-in runtime, and a build never falls

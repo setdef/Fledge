@@ -1,0 +1,9 @@
+module Fledge
+  module DefaultContents
+    def self.check: (String folder, opt_in: bool) -> void
+
+    def self.fault: (Sbom sbom) -> String?
+
+    private def self.file_of: (String folder, Array[String] sums) -> String?
+  end
+end

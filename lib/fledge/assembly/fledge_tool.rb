@@ -3,6 +3,7 @@
 require "rubygems"
 require_relative "../entry"
 require_relative "../error"
+require_relative "../license_policy"
 require_relative "../version"
 
 module Fledge
@@ -69,7 +70,11 @@ module Fledge
             "which no app may be without. Build with Fledge's app, from its release."
         end
 
-        gems
+        refused = gems.reject { |spec| LicensePolicy.ruling(LicensePolicy.gem_license(spec.licenses)) == :both }
+        return if refused.empty?
+
+        raise Error, "build-tools puts Fledge in the app, with its gems, and Outfit doesn't rule the license of #{refused.map(&:full_name).join(', ')} \"both\", " \
+          "so no app may hold it. This is a fault in Fledge: report it at https://github.com/setdef/Fledge/issues."
       end
 
       # The entries of the tool's gems, with paths relative to the app's

@@ -52,6 +52,17 @@ class SbomTest < Minitest::Test
     assert_equal ["libxcrypt (LGPL-2.1-or-later)"], held.map(&:to_s)
   end
 
+  # A bill reads the same from an app's folder as from a runtime's archive.
+  def test_reads_the_bill_in_a_folder
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "notices", "outfit"))
+      File.write(File.join(dir, "notices", "sbom.spdx.json"), FakeRuntime.sbom_beside_outfits("Fledge" => "MIT").content)
+      File.write(File.join(dir, "notices", "outfit", "sbom.spdx.json"), FakeRuntime.outfit_sbom("GMP, which backs" => "LGPL-3.0-or-later").content)
+
+      assert_equal ["GMP (LGPL-3.0-or-later)"], Fledge::Sbom.in(dir).not_for_every_app.map(&:to_s)
+    end
+  end
+
   # A runtime on a ruby Outfit built keeps Outfit's bill of materials
   # for that ruby, which its own refers to, so the copyleft components
   # of both are what the app gets.

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "archive"
 require_relative "error"
 require_relative "license_policy"
 
@@ -57,6 +58,10 @@ module Fledge
     # (runtime/licenses.yml's tool_only).
     TOOL_ONLY = "a tool that only makes an app"
 
+    # How the name of the bill of an opt-in runtime, and of an opt-in ruby
+    # of Outfit's, ends (ADR 111).
+    OPT_IN = /[_-]optin\z/
+
     # How the SPDX identifier of a component's published source ends, as
     # runtime/licenses.yml names each component of the kind +source+.
     SOURCE = "-source"
@@ -86,25 +91,84 @@ module Fledge
     # refers to an external document and +referred+ is nil.
     def initialize(text, place, referred: nil)
       bill = Sbom.document(text, "#{place}'s #{PATH}", "Fledge")
-      @packages = bill.fetch(:packages)
+      @bills = [bill]
       return unless bill.fetch(:refers)
 
       raise Error, "#{place} has no #{REFERRED}, the bill of materials of its ruby, which its #{PATH} refers to" unless referred
 
-      @packages += Sbom.document(referred, "#{place}'s #{REFERRED}", "Outfit").fetch(:packages)
+      @bills << Sbom.document(referred, "#{place}'s #{REFERRED}", "Outfit")
     end
 
-    # What the SPDX document +text+ says: its +packages+, and whether it
-    # +refers+ to an external document. Raises Fledge::Error, naming +file+
-    # and the +writer+ who wrote it, when +text+ isn't a document that lists
+    # The bill of the runtime whose files are in +folder+, a runtime's top
+    # folder or an app's folder that holds +notices+. Raises Fledge::Error
+    # when it has none, or a damaged one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Sbom.in("dist/Hello-x86_64-linux").opt_in? # => false
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.in(folder)
+      own, referred = [PATH, REFERRED].map { |file| File.join(folder, file) }.map { |path| File.read(path, encoding: "UTF-8") if File.file?(path) }
+      raise Error, "#{folder} holds no #{PATH}, which says what its runtime holds" unless own
+
+      new(own, folder, referred:)
+    end
+
+    # The bill that the runtime archive at +path+ holds. Raises
+    # Fledge::Error when it holds none, or a damaged one.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Sbom.of_archive("fledge-runtime-0.1.0-x86_64-linux.tar.gz").opt_in_only # => []
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def self.of_archive(path)
+      names = Archive.names(path)
+      own, referred = [PATH, REFERRED].map do |file|
+        entry = names.find { |name| name.split("/", 2).last == file }
+        Archive.read(path, entry).force_encoding(Encoding::UTF_8) if entry
+      end
+      raise Error, "#{path} is not a Fledge runtime: it holds no #{PATH}" unless own
+
+      new(own, path, referred:)
+    end
+
+    # What the SPDX document +text+ says: its +name+, its +packages+,
+    # whether it +refers+ to an external document, the SHA-256 of each of
+    # its +files+ by the file's SPDX identifier, and its +relationships+,
+    # each a type and the identifiers it goes from and to. Raises
+    # Fledge::Error, naming +file+ and the +writer+ who wrote it, when +text+ isn't a document that lists
     # packages.
     def self.document(text, file, writer)
       document = JSON.parse(text)
       raise TypeError unless document.is_a?(Hash) && document.fetch("packages").is_a?(Array)
 
-      { packages: document.fetch("packages"), refers: !document.fetch("externalDocumentRefs", []).empty? }
+      {
+        name: document.fetch("name", ""),
+        packages: document.fetch("packages"),
+        refers: !document.fetch("externalDocumentRefs", []).empty?,
+        files: document.fetch("files", []).to_h { |held| [held.fetch("SPDXID"), sha256(held)] },
+        relationships: document.fetch("relationships", []).map { |each| [each.fetch("relationshipType"), each.fetch("spdxElementId"), each.fetch("relatedSpdxElement")] },
+      }
     rescue JSON::ParserError, KeyError, TypeError
       raise Error, "#{file} is damaged: it is not the software bill of materials #{writer} wrote"
+    end
+
+    private_class_method def self.sha256(file)
+      file.fetch("checksums").find { |sum| sum.fetch("algorithm") == "SHA256" }.to_h.fetch("checksumValue")
     end
 
     # The components under a license Outfit rules "opt-in only", each a
@@ -122,9 +186,84 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     def opt_in_only
-      held = @packages.reject { |package| package.fetch("SPDXID").end_with?(SOURCE) || tool_only?(package) }
-      components = held.map { |package| Component.new(name: package.fetch("name").sub(/,.*/, ""), license: package.fetch("licenseConcluded")) }
-      components.select { |component| LicensePolicy.ruling(component.license) == :opt_in_only }
+      held = packages.reject { |package| package.fetch("SPDXID").end_with?(SOURCE) || tool_only?(package) }
+      held.map { |package| component(package) }.select { |component| LicensePolicy.ruling(component.license) == :opt_in_only }
+    end
+
+    # Whether the bill is an opt-in runtime's, or refers to that of an
+    # opt-in ruby of Outfit's.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   sbom.opt_in? # => true
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def opt_in?
+      @bills.any? { |bill| bill.fetch(:name).match?(OPT_IN) }
+    end
+
+    # The components, the published source of one among them, that Outfit
+    # doesn't rule "both", so that no app of a project that hasn't opted in
+    # may hold them: each it rules "opt-in only", and each under a license
+    # it has no ruling on. A tool that only makes an app isn't among them
+    # (#tool_files).
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   sbom.not_for_every_app.map(&:to_s) # => ["libfuse (LGPL-2.1-only)", "libfuse's source code (LGPL-2.1-only)"]
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def not_for_every_app
+      described = relationships("DESCRIBES").map(&:last)
+      held = packages.reject { |package| described.include?(package.fetch("SPDXID")) || tool_only?(package) }
+      held.map { |package| component(package) }.reject { |component| LicensePolicy.ruling(component.license) == :both }
+    end
+
+    # The SHA-256 of each file of a tool that only makes an app, which no
+    # app of a project that hasn't opted in may hold.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   sbom.tool_files.size # => 1
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def tool_files
+      tools = packages.select { |package| tool_only?(package) }.map { |package| package.fetch("SPDXID") }
+      held = relationships("CONTAINS").select { |from, _| tools.include?(from) }.map(&:last)
+      @bills.flat_map { |bill| bill.fetch(:files).values_at(*held).compact }
+    end
+
+    private def packages
+      @bills.flat_map { |bill| bill.fetch(:packages) }
+    end
+
+    # Each relationship of +type+, as the SPDX identifiers it goes from and
+    # to.
+    private def relationships(type)
+      found = @bills.flat_map { |bill| bill.fetch(:relationships) }.select { |kind, _, _| kind == type }
+      found.map { |_, from, to| [from, to] }
+    end
+
+    private def component(package)
+      Component.new(name: package.fetch("name").sub(/,.*/, ""), license: package.fetch("licenseConcluded"))
     end
 
     private def tool_only?(package)

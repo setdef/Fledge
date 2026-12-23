@@ -56,7 +56,7 @@ class AssemblyTest < Minitest::Test
 
       assert_equal File.join(dir, "dist", "Hello-x86_64-linux.tar.gz"), archive
       folder = File.join(dir, "dist", "Hello-x86_64-linux")
-      assert_equal %w[Hello app fledge.cfg lib], Dir.children(folder).sort
+      assert_equal %w[Hello app fledge.cfg lib notices], Dir.children(folder).sort
       assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Hello"))
       assert_equal "puts 'hi'\n", File.read(File.join(folder, "app/main.rb"))
       assert_equal "ruby", File.readlink(File.join(folder, "lib/current"))
@@ -65,7 +65,7 @@ class AssemblyTest < Minitest::Test
 
       place = unpacked(dir, archive)
       top = File.join(place, "Hello-x86_64-linux")
-      assert_equal ["Hello", "app", "app/helper.rb", "app/main.rb", "fledge.cfg", *RUNTIME_FILES].sort, tree(top)
+      assert_equal ["Hello", "app", "app/helper.rb", "app/main.rb", "fledge.cfg", "notices", "notices/sbom.spdx.json", *RUNTIME_FILES].sort, tree(top)
       assert_equal 0o755, File.stat(File.join(top, "Hello")).mode & 0o777
       assert File.symlink?(File.join(top, "lib/current"))
     end
@@ -80,7 +80,7 @@ class AssemblyTest < Minitest::Test
 
       archive = assemble(dir, FakeApp.write(dir), runtime: FakeRuntime.write(dir, LINUX, extra: [description]))
 
-      assert_equal %w[Hello app fledge.cfg lib], Dir.children(File.join(dir, "dist", "Hello-x86_64-linux")).sort
+      assert_equal %w[Hello app fledge.cfg lib notices], Dir.children(File.join(dir, "dist", "Hello-x86_64-linux")).sort
       refute_includes tree(unpacked(dir, archive)), "Hello-x86_64-linux/RUBY_DESCRIPTION"
     end
   end
@@ -200,7 +200,7 @@ class AssemblyTest < Minitest::Test
 
       folder = File.join(dir, "dist", "Game-x86_64-linux")
       assert_equal File.join(dir, "dist", "Game-x86_64-linux.tar.gz"), archive
-      assert_equal ["Play Game", "app", "com.example.Game.desktop", "fledge.cfg", "game-cli", "lib", "share", "tui"], Dir.children(folder).sort
+      assert_equal ["Play Game", "app", "com.example.Game.desktop", "fledge.cfg", "game-cli", "lib", "notices", "share", "tui"], Dir.children(folder).sort
       ["Play Game", "game-cli", "tui"].each do |program|
         assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, program)), program
         assert_equal 0o755, File.stat(File.join(folder, program)).mode & 0o777, program
@@ -221,7 +221,7 @@ class AssemblyTest < Minitest::Test
         entry = bin/tui
         identifier = com.example.GameTui
       CFG
-      assert_equal ["Play Game", "app", "com.example.Game.desktop", "fledge.cfg", "game-cli", "lib", "share", "tui"],
+      assert_equal ["Play Game", "app", "com.example.Game.desktop", "fledge.cfg", "game-cli", "lib", "notices", "share", "tui"],
         Dir.children(File.join(unpacked(dir, archive), "Game-x86_64-linux")).sort
     end
   end
@@ -352,7 +352,7 @@ class AssemblyTest < Minitest::Test
       assemble(dir, File.join(Programs.write(dir), "bin/cli"))
 
       folder = File.join(dir, "dist", "game-cli-x86_64-linux")
-      assert_equal %w[app fledge.cfg game-cli lib], Dir.children(folder).sort
+      assert_equal %w[app fledge.cfg game-cli lib notices], Dir.children(folder).sort
       assert_equal "# Written by fledge build #{Fledge::VERSION} for x86_64-linux: what this app's program runs.\n# Main program: game-cli\n# Needs glibc 2.28 or newer, the newest any of its compiled files needs.\nentry = bin/cli\n",
         File.read(File.join(folder, "fledge.cfg"))
     end
@@ -379,7 +379,7 @@ class AssemblyTest < Minitest::Test
       assemble(dir, WindowedApp.write(dir))
 
       folder = File.join(dir, "dist", "Hello Window-x86_64-linux")
-      assert_equal ["Hello Window", "app", "com.example.HelloWindow.desktop", "fledge.cfg", "lib", "share"], Dir.children(folder).sort
+      assert_equal ["Hello Window", "app", "com.example.HelloWindow.desktop", "fledge.cfg", "lib", "notices", "share"], Dir.children(folder).sort
       assert_includes File.read(File.join(folder, "com.example.HelloWindow.desktop")), "Exec=\"Hello Window\"\n"
       assert_path_exists File.join(folder, "share/icons/hicolor/512x512/apps/com.example.HelloWindow.png")
       assert_equal FakeRuntime::LAUNCHER, File.read(File.join(folder, "Hello Window"))
@@ -589,7 +589,7 @@ class AssemblyTest < Minitest::Test
   def test_a_runtime_without_a_launcher_is_refused
     unix!
     Dir.mktmpdir do |dir|
-      runtime = FakeRuntime.pack(File.join(dir, "empty.tar.gz"), "top", [Fledge::Entry.file("README", "")])
+      runtime = FakeRuntime.pack(File.join(dir, "empty.tar.gz"), "top", [Fledge::Entry.file("README", ""), FakeRuntime.sbom({})])
 
       error = assert_raises(Fledge::Error) { assemble(dir, FakeApp.write(dir), runtime:) }
       assert_equal "#{runtime} is not a Fledge runtime: it has no launcher", error.message

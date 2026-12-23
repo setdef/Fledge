@@ -47,6 +47,18 @@ class AssemblyFledgeToolTest < Minitest::Test
     refute_empty Dir.glob("app/gems/ferro-kdl-*/NOTICE", base: tool)
   end
 
+  # Fledge chooses its gems, so the app of a project that hasn't opted in
+  # may hold only those whose licenses Outfit rules "both".
+  def test_a_gem_of_fledges_under_a_license_outfit_does_not_rule_both_is_refused
+    %w[MPL-2.0 WTFPL].each do |license|
+      odd = Gem::Specification.new("bindata", "1.0") { |spec| spec.licenses = [license] }
+      tool = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir), specs: Gem.loaded_specs.merge("bindata" => odd))
+
+      error = assert_raises(Fledge::Error) { tool.check }
+      assert_includes error.message, "Outfit doesn't rule the license of #{odd.full_name} \"both\", so no app may hold it"
+    end
+  end
+
   # The app's signature covers the tool: it is in place when the app is
   # signed.
   def test_fledge_is_in_the_app_before_it_is_signed

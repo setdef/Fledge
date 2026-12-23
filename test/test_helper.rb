@@ -88,14 +88,15 @@ module FakeRuntime
       *launchers(platform, launcher),
       *ruby(platform.windows? ? "ruby/lib/ruby" : "lib/ruby", platform),
       *((platform.windows? || Gem.win_platform?) ? [] : [Fledge::Entry.symlink("lib/current", "ruby")]),
+      *(extra.map(&:path).include?(Fledge::Sbom::PATH) ? [] : [sbom("Fledge" => "MIT")]),
       *extra,
     ])
   end
 
-  # A runtime's software bill of materials, of components named by the
-  # keys of +licenses+ under their values.
-  def self.sbom(licenses)
-    Fledge::Entry.file(Fledge::Sbom::PATH, JSON.generate("packages" => packages(licenses)))
+  # A runtime's software bill of materials, called +name+, of components
+  # named by the keys of +licenses+ under their values.
+  def self.sbom(licenses, name = nil)
+    Fledge::Entry.file(Fledge::Sbom::PATH, JSON.generate({ "name" => name.to_s, "packages" => packages(licenses) }))
   end
 
   # The bill of materials of a runtime on a ruby Outfit built, which
@@ -185,6 +186,7 @@ module FakeRuntime
       *((phone.name == "ios") ? [] : [Fledge::Entry.file("bin/rake", "#!/bin/sh\n# rake's wrapper\n", mode: 0o755)]),
       *((phone.name == "ios" || !links) ? [] : [Fledge::Entry.file("outfit.links", ANDROID_LINKS + more_links)]),
       Fledge::Entry.file("notices/NOTICES.txt", "Fledge's runtime for #{phone}\n"),
+      *(extra.map(&:path).include?(Fledge::Sbom::PATH) ? [] : [sbom("Fledge" => "MIT")]),
       *extra,
     ])
   end

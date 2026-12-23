@@ -184,11 +184,6 @@ module Fledge
       File.write(plan.fetch("result"), JSON.generate(results))
     RUBY
 
-    # The files RubyGems writes into an extension's folder that only a
-    # person reading why a build failed needs, and which hold the build
-    # machine's paths.
-    LOGS = %w[gem_make.out mkmf.log].freeze
-
     # The platform this build compiles for, which is the one Fledge runs
     # on.
     attr_reader :platform
@@ -340,12 +335,10 @@ module Fledge
       gem_dir = result.fetch("gem_dir").to_s
       extension_dir = result.fetch("extension_dir").to_s
       built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)
-      extensions = files_in(extension_dir).reject { |entry| LOGS.include?(entry.path) }
-      build_info = File.join(home, "build_info", "#{package.spec.full_name}.info")
+      extensions = files_in(extension_dir).reject { |entry| entry.path.match?(BuiltFiles::OWN_USE) }
       loaded = BuiltFiles.loaded(built, package.spec.require_paths) + extensions
       CompiledGem.new(
         package:, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args,
-        build_info: File.file?(build_info) ? File.read(build_info) : nil,
         problems: Floors.problems(gem, loaded, platform), warnings: Floors.warnings(gem, loaded, platform, floor: @floor) + Skipped.warnings(gem.to_s, package.spec.extensions, loaded),
       )
     end

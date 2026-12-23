@@ -16,9 +16,10 @@ module Fledge
     # under <tt>bundle exec</tt> a gem's Ruby may read, by its path, any
     # file its build left: the library ffi-compiler leaves for ffi_lib in
     # <tt>ext/ARCH-OS</tt>, or data an extconf.rb generates. Every such
-    # file ships at its path; the linkage and floors checks read those in
-    # the gem's require paths and the shared libraries, which Ruby, ffi,
-    # and fiddle open.
+    # file ships at its path, but those the build wrote for its own use
+    # (OWN_USE); the linkage and floors checks read those in the gem's
+    # require paths and the shared libraries, which Ruby, ffi, and fiddle
+    # open.
     module BuiltFiles # :nodoc:
       # The names of shared libraries, which ffi_lib, Fiddle.dlopen, and
       # require open by path: Ruby's DLEXT on each platform (+so+,
@@ -31,6 +32,13 @@ module Fledge
       # which bear its name and are not one.
       DEBUG = %r{\.dSYM/}
 
+      # The files a build writes for its own use, which no app loads:
+      # mkmf's Makefile and log, RubyGems' log, an autotools build's log
+      # and status script, and the objects and static archives a link
+      # reads. Many hold the folders of the computer that ran the build,
+      # some of which differ with each build.
+      OWN_USE = %r{(?:\A|/)(?:Makefile|mkmf\.log|gem_make\.out|config\.log|config\.status)\z|\.(?:o|a)\z}
+
       # The entries of what the build wrote into +gem_dir+, the folder it
       # built +package+ in, with paths relative to it: each file or link
       # the package does not hold as it is there (+holds?+ of each
@@ -38,7 +46,7 @@ module Fledge
       # path gem, whose build copied its folder keeping times, the same
       # size and time, so that only what the build wrote is read). Git's
       # files, such as a submodule's <tt>.git</tt>, are never the
-      # build's.
+      # build's, and a file OWN_USE names is never read.
       #
       # Of a CMake build tree the build left (Fledge::GemFolder#build_tree?),
       # such as Lota's <tt>ext/lota/build</tt>, only what Ruby may load
@@ -47,7 +55,7 @@ module Fledge
       # ships all a build wrote there.
       def self.of(package, gem_dir, whole: false)
         copy = GemFolder.new(gem_dir)
-        wrote = copy.paths.reject { |path| package.holds?(path, copy) }
+        wrote = copy.paths.reject { |path| path.match?(OWN_USE) || package.holds?(path, copy) }
         trees, rest = wrote.partition { |path| !whole && copy.build_tree?(path) }
         outside = copy.entries(rest).reject { |entry| entry.type == :directory }
         folders = package.spec.require_paths

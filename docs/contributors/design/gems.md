@@ -17,7 +17,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `GitCheckout` | clones a git gem's repository into a cached bare mirror, and checks out the locked commit |
 | `GemPackage`, `GitPackage`, `PathPackage` | one gem's files, in the layout `gem install` or Bundler gives it, and its problems |
 | `GemFolder`, `GemFiles` | a git or path gem's folder, walked once without `.git`, its build output, and which of its files are judged and ship |
-| `CompiledGem` | a package with what its build left: compiled files, extension files, and build info |
+| `CompiledGem` | a package with what its build left: compiled files and extension files |
 | `NativeBuild` | compiles packages with extensions, and writes gems' executables, by running scripts on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |
@@ -74,7 +74,20 @@ On a phone, `AppGems` marks each extension's folder as built, so RubyGems loads 
 
 The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to the platform's oldest macOS. On Windows, the script puts RubyInstaller's MSYS2 toolchain on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's runtime where a link finds it](#gccs-runtime-on-x64-windows-and-musl-linux). A second script writes each gem's executables with RubyGems' wrapper.
 
-A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since a build may need files the gemspec doesn't list, such as a submodule's sources. The copy leaves out `.git` and build output: CMake refuses to configure a build tree copied from elsewhere, and `gem install` builds with none there. The copy keeps each file's modification time, so that after the build, `BuiltFiles` tells what the build wrote by size and time, and reads only that; for a server gem it compares bytes, since `Gem::Installer` writes every file it unpacks. `BuiltFiles` keeps what the build left that the package didn't hold, so a gem whose build writes files outside its extension folder ships them where its Ruby looks, but of a build tree the build left, only what Ruby may load. A path gem inside the project keeps all of it, whatever git ignores there.
+A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since a build may need files the gemspec doesn't list, such as a submodule's sources. The copy leaves out `.git` and build output: CMake refuses to configure a build tree copied from elsewhere, and `gem install` builds with none there. The copy keeps each file's modification time, so that after the build, `BuiltFiles` tells what the build wrote by size and time, and reads only that; for a server gem it compares bytes, since `Gem::Installer` writes every file it unpacks. `BuiltFiles` keeps what the build left that the package didn't hold, so a gem whose build writes files outside its extension folder ships them where its Ruby looks, less [what a build writes for itself](#what-a-build-writes-for-itself); of a build tree the build left, it keeps only what Ruby may load. A path gem inside the project keeps what its build tree holds too, whatever git ignores there.
+
+### What a build writes for itself
+
+Under `bundle exec`, a gem's folder holds whatever its build left there, and its Ruby may read any of it, so a build's files ship: data an `extconf.rb` generates, outside the require paths or in its extension folder. Some files a build writes only for itself. `BuiltFiles::OWN_USE` names them: mkmf's `Makefile` and `mkmf.log`, RubyGems' `gem_make.out`, an autotools build's `config.log` and `config.status`, and objects (`.o`) and static archives (`.a`), which only a link reads. The `Makefile`, the logs, and `config.status` hold folders of the computer that ran the build. Fledge's build folder gets a new name each time, so two builds of one project differed, and the app showed its builder's paths. RubyGems removes the logs of a build that succeeds and leaves the `Makefile` (RubyGems 4.1.1, seen with bigdecimal 3.1.9 on macOS); a phone's build runs `make` with no `clean`, so all of them stay.
+
+The rule covers only what Fledge's build wrote, so a file of one of these names that the gem's package holds ships as it is. It is one rule for a desktop and a phone, in the gem's folder and in its extensions folder. An app gets no `build_info/NAME.info` either: RubyGems writes there the options a gem was built with, often folders of the developer's computer, and only `gem pristine` and `Gem::Specification#build_args` read it.
+
+Options that lost:
+
+- **An allow list:** ship only the require paths and the shared libraries. It drops data an `extconf.rb` generates elsewhere, which the gem's Ruby reads under `bundle exec`.
+- **The deny list, and in each extension folder only what Ruby may load.** It also catches generated headers and more of an autotools tree, but drops a file generated in `ext/NAME` that Ruby reads by its path.
+
+Fledge can't tell which file a gem's Ruby reads, and an app that has everything it needs matters more than a stray header, such as an `extconf.h`, which still ships.
 
 ### GCC's runtime on x64 Windows and musl Linux
 

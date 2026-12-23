@@ -35,17 +35,14 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir).to_h { |entry| [entry.path, (entry.type == :symlink) ? "-> #{entry.link}" : entry.content] }
   end
 
-  # RubyGems leaves a gem's folder as its build left it, less what make
-  # clean removes after an extconf.rb's install and the logs
-  # Gem::Ext::Builder#build_extension removes, so under bundle exec a
-  # gem's Ruby may read any of it by its path: a library ffi-compiler
+  # RubyGems leaves a gem's folder as its build left it, so under bundle
+  # exec a gem's Ruby may read any of it by its path: a library ffi-compiler
   # leaves in ext/ARCH-OS (scrypt, llhttp-ffi), or data an extconf.rb
   # writes beside the gem's root.
   def test_everything_the_build_left_in_the_gems_folder_ships_at_its_path
     write("lib/greet/greet.so", "an extension")
     write("ext/x86_64-linux/libgreet.so", "a library for ffi")
-    write("ext/x86_64-linux/greet/greet.o", "an object")
-    write("ext/Makefile", "all:\n")
+    write("ext/greet/extconf.h", "#define HAVE_GREET 1\n")
     write("data/table.txt", "generated data")
     write("ext/librdkafka.so.1", "a versioned library")
     File.symlink("librdkafka.so.1", File.join(@gem_dir, "ext/librdkafka.so"))
@@ -53,13 +50,28 @@ class NativeBuildBuiltFilesTest < Minitest::Test
 
     assert_equal({
       "data/table.txt" => "generated data",
-      "ext/Makefile" => "all:\n",
+      "ext/greet/extconf.h" => "#define HAVE_GREET 1\n",
       "ext/librdkafka.so" => "-> librdkafka.so.1",
       "ext/librdkafka.so.1" => "a versioned library",
-      "ext/x86_64-linux/greet/greet.o" => "an object",
       "ext/x86_64-linux/libgreet.so" => "a library for ffi",
       "lib/greet/greet.so" => "an extension",
     }, built.sort.to_h)
+  end
+
+  # A build writes files for its own use that no app loads, and many hold
+  # the folders of the computer that built the gem: mkmf's Makefile and
+  # log, RubyGems' log, an autotools build's log and status script, and
+  # the objects and static archives a link reads. None of them ships,
+  # wherever the build left them, though a file of the package's own with
+  # one of these names is the gem's.
+  def test_no_file_a_build_writes_for_itself_ships
+    files = %w[Makefile mkmf.log gem_make.out config.log config.status greet.o libgreet.a].flat_map { |name| [name, "ext/deep/er/#{name}"] }
+    files.each { |path| write(path, "/home/builder") }
+    write("ext/Makefile.in", "a template")
+    write("data/hello.ao", "data")
+
+    assert_equal({ "data/hello.ao" => "data", "ext/Makefile.in" => "a template" }, built.sort.to_h)
+    assert_empty Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir, whole: true).map(&:path) & files
   end
 
   # The linkage and floors checks read what Ruby may load of it: every
@@ -194,7 +206,7 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     write("ports/bin/xmllint", "a build tree's program")
     write("ext/x86_64-linux/libgreet.so", "a library for ffi")
     compiled = Fledge::CompiledGem.new(package: @package, built: Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir),
-      extensions: [], extension_dir: "extensions/x86_64-linux/4.1.0/greet-1.0.0", build_args: [], build_info: nil, problems: [])
+      extensions: [], extension_dir: "extensions/x86_64-linux/4.1.0/greet-1.0.0", build_args: [], problems: [])
 
     assert_equal ["a build tree's program", "a library for ffi"], compiled.contents.values_at("ports/bin/xmllint", "ext/x86_64-linux/libgreet.so")
     assert_equal [nil, "a library for ffi"], compiled.gem_files.values_at("ports/bin/xmllint", "ext/x86_64-linux/libgreet.so")
@@ -203,7 +215,7 @@ class NativeBuildBuiltFilesTest < Minitest::Test
 
   # The options a gem's extension was built with are what extconf.rb got.
   def test_a_compiled_gem_keeps_the_options_its_extension_was_built_with
-    compiled = Fledge::CompiledGem.new(package: @package, built: [], extensions: [], extension_dir: "extensions/x", build_args: %w[--with-xml], build_info: nil, problems: [])
+    compiled = Fledge::CompiledGem.new(package: @package, built: [], extensions: [], extension_dir: "extensions/x", build_args: %w[--with-xml], problems: [])
 
     assert_equal %w[--with-xml], compiled.build_args
   end

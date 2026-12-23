@@ -5,6 +5,8 @@ module Fledge
 
       DEBUG: Regexp
 
+      OWN_USE: Regexp
+
       def self.of: (package package, String gem_dir, ?whole: bool) -> Array[Entry]
 
       def self.loaded: (Array[Entry] entries, Array[String] folders) -> Array[Entry]

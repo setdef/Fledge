@@ -45,7 +45,7 @@ class AppGemsTest < Minitest::Test
   Building = Struct.new(:built) do
     def call(packages, **)
       packages.to_h do |gem, package|
-        [gem, Fledge::CompiledGem.new(package:, built:, extensions: [], extension_dir: "extensions/x", build_args: [], build_info: nil, problems: [])]
+        [gem, Fledge::CompiledGem.new(package:, built:, extensions: [], extension_dir: "extensions/x", build_args: [], problems: [])]
       end
     end
 

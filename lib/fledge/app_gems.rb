@@ -600,7 +600,7 @@ module Fledge
         next [gem, package] unless package.extensions? && root && !package.is_a?(CompiledGem)
 
         marks = platform.gem_platforms.flat_map { |name| extension_marks(format(folder.to_s, name)) }
-        [gem, CompiledGem.new(package:, built: [], extensions: marks, extension_dir: root, build_args: [], build_info: nil, problems: [])]
+        [gem, CompiledGem.new(package:, built: [], extensions: marks, extension_dir: root, build_args: [], problems: [])]
       end
     end
 

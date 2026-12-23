@@ -97,24 +97,24 @@ class MobileBuiltFilesTest < Minitest::Test
   end
 
   # The gem's folder in +project+'s Ruby root holds the data, and none of
-  # what each target's build wrote for itself: its Makefile, which names
-  # the target's compiler, and its objects.
+  # what a build writes for its own use: its Makefile, which names the
+  # target's compiler, and its objects.
   private def assert_carried(project)
     folder = File.join(project, "fledge", "app", "tabled")
     assert_equal "from the build\n", File.read(File.join(folder, "data", "table.txt"))
-    refute_path_exists File.join(folder, "ext", "tabled", "Makefile"), "each target's Makefile is its own"
+    refute_path_exists File.join(folder, "ext", "tabled", "Makefile"), "a Makefile holds the build machine's paths"
     assert_empty Dir.glob("**/*.o", base: folder), "a phone carries no compiled code among a gem's files"
   end
 
   # +project+'s Ruby root holds, for each ABI, what that ABI's build left
-  # for itself, the data and the Makefile, under .fledge-abi/ABI/, and
-  # lists it in fledge.files.
+  # for itself, the data, under .fledge-abi/ABI/, without its Makefile,
+  # and lists it in fledge.files.
   private def assert_carried_apart(project)
     root = File.join(project, "fledge")
     Fledge::MobileExtensions::Targets::ANDROID_ABIS.each_value do |abi|
       folder = File.join(root, ".fledge-abi", abi, "app", "tabled")
       assert_includes File.read(File.join(folder, "data", "arch.txt")), "android"
-      assert_path_exists File.join(folder, "ext", "tabled", "Makefile")
+      refute_path_exists File.join(folder, "ext", "tabled", "Makefile")
       assert_includes File.read(File.join(root, "fledge.files")), "#{abi}\tapp/tabled/data/arch.txt\n"
     end
   end

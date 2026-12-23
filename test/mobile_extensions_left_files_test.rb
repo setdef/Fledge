@@ -49,16 +49,25 @@ class MobileExtensionsLeftFilesTest < Minitest::Test
       carried("data/table.txt" => -> (_) { "from the build\n" }, "lib/tabled.rb" => -> (_) { "require 'tabled/tabled'\nTABLE = 1\n" }))
   end
 
-  # A file one target's build wrote is not that file for another: a
-  # Makefile names its target's compiler, so no target's is carried with
-  # the files every target shares.
+  # A file one target's build wrote is not that file for another, so no
+  # target's is carried with the files every target shares.
   def test_what_the_targets_builds_left_differently_is_not_carried
-    assert_empty carried("ext/tabled/Makefile" => -> (target) { "CC = #{target}26-clang\n" })
+    assert_empty carried("data/arch.txt" => -> (target) { "#{target}\n" })
+  end
+
+  # A Makefile and mkmf.log name their target's compiler and the folders
+  # of this computer, and no app loads either, so neither is carried, for
+  # every target or for one.
+  def test_no_file_a_build_writes_for_itself_is_carried
+    built = builds("ext/tabled/Makefile" => -> (target) { "CC = #{target}26-clang\n" }, "ext/tabled/mkmf.log" => -> (_) { "/home/builder\n" })
+
+    assert_empty Fledge::MobileExtensions::LeftFiles.common(built)
+    assert_empty Fledge::MobileExtensions::LeftFiles.apart(TARGETS.zip(built).to_h).values.flatten
   end
 
   # What a target's build left that the others' did not leave alike is
   # that target's own, carried apart for it: data an extconf.rb writes
-  # for its target, and its Makefile, but not what every build left alike.
+  # for its target, but not what every build left alike.
   def test_what_the_targets_builds_left_differently_is_each_targets_own
     built = builds("data/arch.txt" => -> (target) { "#{target}\n" }, "data/table.txt" => -> (_) { "from the build\n" })
     apart = Fledge::MobileExtensions::LeftFiles.apart(TARGETS.zip(built).to_h)

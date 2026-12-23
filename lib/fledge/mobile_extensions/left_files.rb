@@ -18,9 +18,10 @@ module Fledge
     # writes is (#common); and each that the builds left differently, or
     # that only some left, apart for the target whose build left it
     # (#apart), since a file one target's build wrote is not that file
-    # for another: a Makefile names its target's compiler, and Cargo's
-    # records its target. Nor does it carry compiled code, which a phone
-    # runs only from the app's executable, its frameworks, or its native
+    # for another. A file a build writes for its own use, such as a
+    # Makefile, is in neither, as on a desktop
+    # (NativeBuild::BuiltFiles::OWN_USE). Nor does it carry compiled code,
+    # which a phone runs only from the app's executable, its frameworks, or its native
     # libraries, where Fledge puts what Ruby loads of it, or the files
     # Fledge's own build writes beside an extension.
     #
@@ -65,7 +66,7 @@ module Fledge
       # The entries of each of +builds+, each target's #of by the
       # target's name, that are not in every one alike (#common): what
       # each target's build left for itself, such as data an
-      # <tt>extconf.rb</tt> writes for its target, and its Makefile.
+      # <tt>extconf.rb</tt> writes for its target.
       def self.apart(builds)
         common = common(builds.values).to_set
         builds.transform_values { |entries| entries.reject { |entry| common.include?(entry) } }

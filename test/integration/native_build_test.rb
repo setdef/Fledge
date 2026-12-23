@@ -221,10 +221,10 @@ class NativeBuildTest < Minitest::Test
     assert_equal 1, extensions.size
     assert_path_exists File.join(extensions.first, "gem.build_complete")
     refute_path_exists File.join(extensions.first, "gem_make.out"), "the build's log holds the build machine's paths"
-    assert_includes File.read(File.join(gems, "build_info", "greeter-1.0.0.info")), "--with-greeting=bonjour"
+    refute_path_exists File.join(gems, "build_info", "greeter-1.0.0.info"), "the options a gem was built with are the developer's"
     left = Dir.children(File.join(gems, "gems/greeter-1.0.0/ext/greeter"))
-    assert_includes left, "Makefile", "the gem's folder ships as RubyGems leaves it"
-    refute(left.any? { |name| name.end_with?(".#{RbConfig::CONFIG['OBJEXT']}", ".log") }, "make clean removes the objects and RubyGems the logs")
+    assert_includes left, "greeter.c"
+    refute_includes left, "Makefile", "the Makefile holds the build machine's paths"
     assert_equal 1, Dir.glob(File.join(folder, @platform.windows? ? "ruby/lib/*.dll.a" : "lib/{libruby*-static.a,libruby.so,libruby.*.dylib}")).size,
       "the runtime's own library to link against, which mkmf's checks read, ships as the runtime holds it"
     assert_path_exists File.join(folder, @platform.windows? ? "ruby/include" : "include"), "Ruby's headers ship, for require \"mkmf\""
@@ -431,8 +431,8 @@ class NativeBuildTest < Minitest::Test
     out, ran, folder = run_app
     assert_equal ["hello from ext\n", true], [out, ran.success?]
     shipped = Dir.children(File.join(gem_dir(folder), "gems", "greet-1.0.0", "ext", "greet"))
-    assert_empty ["extconf.rb", "greet.c", "greet.#{RbConfig::CONFIG['DLEXT']}", "Makefile", "greet.#{RbConfig::CONFIG['OBJEXT']}"] - shipped,
-      "the gem's folder ships as RubyGems leaves it, and no make clean ran in ext/greet"
+    assert_empty ["extconf.rb", "greet.c", "greet.#{RbConfig::CONFIG['DLEXT']}"] - shipped, "what the gem has and its build left ships"
+    assert_empty shipped & ["Makefile", "greet.#{RbConfig::CONFIG['OBJEXT']}"], "no make clean ran in ext/greet, and neither file is for the app"
   end
 
   def with_tmpdir(folder)
@@ -515,8 +515,8 @@ class NativeBuildTest < Minitest::Test
     copy = File.join(folder, "app", "vendor", "cache", "greeter")
     assert_path_exists File.join(copy, "ext/greeter/greeter.c")
     assert_includes File.read(File.join(copy, "greeter.gemspec")), "s.name = \"greeter\""
-    assert_path_exists File.join(copy, "ext/greeter/Makefile"), "the build's folder ships as RubyGems leaves it"
-    assert_empty Dir.glob(File.join(copy, "ext/greeter/*.#{RbConfig::CONFIG['OBJEXT']}")), "make clean removes the objects, as gem install runs it"
+    refute_path_exists File.join(copy, "ext/greeter/Makefile"), "the Makefile holds the build machine's paths"
+    assert_empty Dir.glob(File.join(copy, "ext/greeter/*.#{RbConfig::CONFIG['OBJEXT']}")), "no object of the build ships"
   end
 
   # A gem can build only in its repository, from files its gemspec does

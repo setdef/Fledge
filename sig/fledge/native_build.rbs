@@ -7,7 +7,6 @@ module Fledge
     TOOLCHAIN: String
     SCRIPT: String
     STUBS: String
-    LOGS: Array[String]
 
     @floor: LinuxFloor?
     @work: String

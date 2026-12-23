@@ -12,16 +12,13 @@ module Fledge
   # <tt>gem.build_complete</tt> tells RubyGems and Bundler the extension
   # is built (Gem::Ext::Builder#build_extensions, at Ruby
   # 4.1.0-preview1); without it, they treat the gem as not yet installed.
-  # A gem compiled with build options also gets
-  # <tt>build_info/FULL_NAME.info</tt>, which <tt>gem pristine</tt> reads
-  # (Gem::Installer#write_build_info_file).
   #
   # This class is a gem's package (Fledge::GemPackage, or a git gem's
   # Fledge::GitPackage) and what Fledge::NativeBuild compiled for it: every
-  # file the build left in the gem's folder (NativeBuild::BuiltFiles), its
-  # extensions folder (without the build's logs, which RubyGems removes),
-  # its build information, and the options it was built with. It ships
-  # all of them where RubyGems, or for a git gem Bundler, put them, and
+  # file the build left in the gem's folder that ships
+  # (NativeBuild::BuiltFiles), its extensions folder (without the files a
+  # build writes for its own use), and the options it was built with. It
+  # ships the files where RubyGems, or for a git gem Bundler, put them, and
   # answers what the package answers, with the compiled files among the
   # gem's contents, so Fledge::Linkage reads those Ruby may load.
   #
@@ -66,18 +63,16 @@ module Fledge
     #              paths relative to that folder.
     # [extension_dir] Its extensions folder, relative to the gem folder.
     # [build_args] Its build options.
-    # [build_info] What RubyGems wrote in its build information, or +nil+.
     # [problems] What keeps the compiled files from running where the app
     #            goes, as sentences.
     # [warnings] What they need where the app goes that the runtime does
     #            not, as sentences.
-    def initialize(package:, built:, extensions:, extension_dir:, build_args:, build_info:, problems:, warnings: [])
+    def initialize(package:, built:, extensions:, extension_dir:, build_args:, problems:, warnings: [])
       @package = package
       @built = built
       @extensions = extensions
       @extension_dir = extension_dir
       @build_args = build_args
-      @build_info = build_info
       @problems = problems
       @warnings = warnings
     end
@@ -209,8 +204,8 @@ module Fledge
     end
 
     # The entries that install the gem, compiled, into the gem folder
-    # +gem_dir+: its package's, what the build wrote into its folder, its
-    # extensions folder, and its build information.
+    # +gem_dir+: its package's, what the build wrote into its folder, and
+    # its extensions folder.
     #
     # === Example
     #
@@ -227,13 +222,11 @@ module Fledge
     #++
     def entries(gem_dir)
       installed = installed_path(gem_dir)
-      info = @build_info
       [
         *package.entries(gem_dir),
         *@built.map { |entry| entry.with(path: "#{installed}/#{entry.path}") },
         Entry.directory("#{gem_dir}/#{@extension_dir}"),
         *@extensions.map { |entry| entry.with(path: "#{gem_dir}/#{@extension_dir}/#{entry.path}") },
-        *(info ? [Entry.file("#{gem_dir}/build_info/#{spec.full_name}.info", info)] : []),
       ]
     end
   end

@@ -21,7 +21,7 @@ On a computer that can reach GitHub, one build fills the cache for its platform.
 
 ## Keep the runtimes in a folder
 
-To keep runtimes with a project, or on a shared drive, download them from [Fledge's release](https://github.com/setdef/Fledge/releases/tag/v0.31.0) into a folder, and point fledge at it:
+To keep runtimes with a project, or on a shared drive, download them from [Fledge's release](https://github.com/setdef/Fledge/releases/tag/v0.32.0) into a folder, and point fledge at it:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -38,7 +38,7 @@ A folder that lacks the platform's runtime fails the build, naming the file it e
 
 ## Mirror the release
 
-A company that proxies downloads can serve the release's files from its own server. fledge downloads `MIRROR/v0.31.0/NAME`, so lay the files out by release tag:
+A company that proxies downloads can serve the release's files from its own server. fledge downloads `MIRROR/v0.32.0/NAME`, so lay the files out by release tag:
 
 <!-- SPDX-SnippetBegin -->
 <!--

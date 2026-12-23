@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each command of `fledge` has a help page, where every `--help` printed one page for all of them. `-h`, and `fledge` with no arguments, print a short page, and `--help` the full one.
 - A usage error prints the usage of the command it's about, and says to run that command with `--help`.
 - `description` and `homepage` come from the gemspec, as `license` and `links` do, when `fledge.kdl` has none, so a `.deb`, a desktop entry, a setup program, and Windows' file details show what the gemspec says where they showed nothing.
-- Outfit's rubies 0.4.1, from 0.3.2. An app of a project that chooses `opt-in-components` contains GMP, which does Ruby's arithmetic on large `Integer`s, on every platform but Windows on ARM64. GMP is under the LGPL, version 3 or later, or the GPL, version 2 or later, and you choose which. Either asks more of you than keeping the notices, on iOS and Android as on a desktop, so read [what the LGPL asks](docs/reference/licensing.md#libraries-under-the-lgpl) before you ship. An app on the default runtime doesn't contain GMP.
+- Outfit's rubies 0.4.2, from 0.3.2.
 - **Breaking:** an app gets the gems of your `Gemfile`'s default group and what they depend on, as `gem install` would give your gem's users, where it got every group `bundle exec` sets up. Development, test, and every other group stay out, and `fledge build`, `fledge ios project`, and `fledge android project` say which. A program or test that needs a gem of one raises `LoadError` in the app. To keep a group in, run `fledge bundle config set --local with GROUP`, or set `BUNDLE_WITH=GROUP` for one build ([Which gems ship](docs/how-to/gem-sources.md#which-gems-ship)).
 
 ### Removed

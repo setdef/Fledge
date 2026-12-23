@@ -217,9 +217,9 @@ watched:
   # each kind of runtime (ADR 111) that built on the day Outfit made it, and
   # a SHA256SUMS. A file's name holds its Ruby (ruby-4.1.0.macos.tar.gz),
   # so a release of another minor version of Ruby is a breaking move, which
-  # the watch makes with a breaking entry. A release whose Linux rubies
-  # need a newer glibc than their runtimes' floors is one the move's check
-  # refuses (tasks/pin_check.rb). A move also moves mise.toml's Ruby, the
+  # the watch makes with a breaking entry. The move's check refuses a
+  # release with a ruby that needs a newer system than Fledge's apps
+  # support (tasks/pin_check.rb). A move also moves mise.toml's Ruby, the
   # default rubies of Linux and macOS, which Fledge's tools and CI's jobs
   # run on there.
   outfit:

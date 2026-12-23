@@ -117,15 +117,85 @@ class PinCheckTest < Minitest::Test
     found = check_rubies({
       ["aarch64-linux", "default"] => { "lib/libruby.so.4.1.0" => late, "bin/ruby" => old, "lib/ruby/set.rb" => "class Set; end\n" },
       ["aarch64-linux", "optin"] => { "lib/libruby.so.4.1.0" => old },
-      ["arm64-darwin", "default"] => { "lib/libruby.4.1.dylib" => "never read" },
+      ["x64-mingw-ucrt", "default"] => { "bin/ruby.exe" => "never read" },
     })
     floor = Fledge::Platform.find("aarch64-linux").linux_floor(opt_in: false).glibc
 
     assert_equal [
-"ruby-aarch64-linux-default.tar.gz needs a newer glibc than #{floor}, the floor of aarch64-linux's default runtime " \
-  "(Fledge::Platform::LINUX_FLOORS): ruby-aarch64-linux-default/lib/libruby.so.4.1.0 (2.41). A higher floor is a breaking change, " \
+"ruby-aarch64-linux-default.tar.gz needs a newer glibc than #{floor}, the oldest that apps on aarch64-linux's default runtime support " \
+  "(Fledge::Platform::LINUX_FLOORS): ruby-aarch64-linux-default/lib/libruby.so.4.1.0 (2.41). Raising it is a breaking change, " \
   "which a person makes, with its image in runtime/sources.yml's manylinux pin, before this move",
 ], found
+  end
+
+  # An Android library as a zip, whose manifest gives +api+ as the oldest
+  # API level an app that takes it may run on, or none when it is nil.
+  def aar(api)
+    sdk = %(<uses-sdk android:minSdkVersion="#{api}" />) if api
+    Zip::OutputStream.write_buffer do |zip|
+      zip.put_next_entry("AndroidManifest.xml")
+      zip.write(%(<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ruby">#{sdk}</manifest>\n))
+    end.string
+  end
+
+  # Gradle refuses an app whose minSdk is older than its library's, which
+  # only the build of an Android app shows, in CI.
+  def test_an_android_ruby_whose_aar_needs_a_newer_api_than_the_apps_support_fails
+    api = RuntimeBuilder::Mobile::ANDROID_API
+    found = check_rubies({
+      ["android", "default"] => { "OutfittedRuby.aar" => aar(api + 1) },
+      ["android", "optin"] => { "OutfittedRuby.aar" => aar(api) },
+    })
+
+    assert_equal [
+"ruby-android-default.tar.gz needs a newer Android API than #{api}, the oldest that apps on android's default runtime support " \
+  "(RuntimeBuilder::Mobile::ANDROID_API): ruby-android-default/OutfittedRuby.aar (#{api + 1}). Raising it is a breaking change, " \
+  "which a person makes, with every other place that gives it, before this move",
+], found
+  end
+
+  # Gradle takes an AAR whose manifest gives no oldest API level in an app
+  # of any, as it took Outfit's 0.3.10; a ruby with no AAR is no such ruby.
+  def test_an_android_ruby_passes_when_its_aar_names_no_api_and_fails_with_no_aar
+    assert_empty check_rubies({ ["android", "default"] => { "OutfittedRuby.aar" => aar(nil) } })
+    assert_equal ["ruby-android-default.tar.gz has no AAR that could be read, so nothing shows which Android API it needs"],
+      check_rubies({ ["android", "default"] => { "outfit.links" => "libruby\n" } })
+  end
+
+  def test_an_ios_ruby_that_needs_a_newer_ios_than_the_apps_support_fails
+    TestReaders.need(self, :macho)
+    found = check_rubies({
+      ["ios", "default"] => {
+        "OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib" => Binaries.macho(minos: "17.0", platform: "ios"),
+        "OutfittedRuby.xcframework/ios-arm64/lib/libgmp.dylib" => Binaries.macho(minos: RuntimeBuilder::Mobile::IOS_MINIMUM, platform: "ios"),
+      },
+      ["ios", "optin"] => { "OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib" => Binaries.macho(minos: RuntimeBuilder::Mobile::IOS_MINIMUM, platform: "ios") },
+    })
+
+    assert_equal 1, found.size
+    assert_includes found.first, "ruby-ios-default.tar.gz needs a newer iOS than #{RuntimeBuilder::Mobile::IOS_MINIMUM}, the oldest that apps on ios's default runtime support"
+    assert_includes found.first, ": ruby-ios-default/OutfittedRuby.xcframework/ios-arm64/lib/libruby.dylib (17.0). "
+  end
+
+  def test_a_mac_ruby_that_needs_a_newer_macos_than_the_apps_support_fails
+    TestReaders.need(self, :macho)
+    found = check_rubies({
+      ["arm64-darwin", "default"] => { "lib/libruby.4.1.dylib" => Binaries.macho(minos: "27.0"), "bin/ruby" => Binaries.macho(minos: "15.0") },
+      ["arm64-darwin", "optin"] => { "bin/ruby" => Binaries.macho(minos: "15.0") },
+    })
+
+    assert_equal 1, found.size
+    assert_includes found.first, "ruby-arm64-darwin-default.tar.gz needs a newer macOS than #{Fledge::Platform::MACOS_MINIMUM}, the oldest that apps on arm64-darwin's default runtime support"
+    assert_includes found.first, ": ruby-arm64-darwin-default/lib/libruby.4.1.dylib (27.0). "
+  end
+
+  # A ruby whose files say nothing of the system they need proves nothing,
+  # so it stops the move as one that needs a newer system does.
+  def test_a_phones_or_a_macs_ruby_with_no_file_that_could_be_read_fails
+    mac, phone = check_rubies({ ["arm64-darwin", "default"] => { "bin/ruby" => "#!/bin/sh\n" }, ["ios", "default"] => { "outfit.links" => "libruby\n" } })
+
+    assert_equal "ruby-arm64-darwin-default.tar.gz has no Mach-O file that could be read, so nothing shows which macOS it needs", mac
+    assert_equal "ruby-ios-default.tar.gz has no Mach-O file that could be read, so nothing shows which iOS it needs", phone
   end
 
   def test_a_linux_ruby_the_move_leaves_as_it_was_is_not_read_again

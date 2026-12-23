@@ -6,11 +6,10 @@ require "tmpdir"
 require "yaml"
 require_relative "../lib/fledge/archive"
 require_relative "../lib/fledge/binary"
-require_relative "../lib/fledge/platform"
 require_relative "download_cache"
 require_relative "pin_watch"
 require_relative "ruby_spec/outfit_set"
-require_relative "runtime_builder/glibc_runtime"
+require_relative "pin_check/oldest_system"
 
 # The checks of a pin's move that need no run of CI, made before the
 # pin watch commits the move to trunk, where trunk's next full run of CI
@@ -24,11 +23,11 @@ require_relative "runtime_builder/glibc_runtime"
 # each entry of runtime/licenses.yml that runtime/upstreams.yml names for
 # the pin (licenses, and release's licenses) has to name the release the
 # pin moved to, as the license audit of every runtime built from it will
-# require. And no file of a Linux ruby of Outfit's that the move pins may
-# need a newer glibc than the floor of the runtime that takes it
-# (Fledge::Platform::LINUX_FLOORS), which the runtime's build refuses: a
-# release says nowhere in its listing that it raised one, so only its
-# files show it. And the ruby/spec check has to read Outfit's set in the
+# require. And no ruby of Outfit's that the move pins may need a newer
+# system than the oldest that Fledge's apps support (OldestSystem), for
+# which the build of its runtime, or of an app, would fail: a release says
+# nowhere in its listing that it raised one, so only its files show it.
+# And the ruby/spec check has to read Outfit's set in the
 # archive of the builder that the move pins (RubySpec::OutfitSet): the
 # builder can change the file the set is read from in any release, which
 # the gate, offline, can't see.
@@ -39,8 +38,7 @@ class PinCheck
   # The texts of runtime/sources.yml and runtime/licenses.yml before the
   # move and after it, as hashes of path to text; the pin's entry of
   # runtime/upstreams.yml; a cache to download with
-  # (DownloadCache#fetch); and the tools that read a Linux ruby's compiled
-  # files.
+  # (DownloadCache#fetch); and the tools that read a ruby's compiled files.
   # The check of the move of the pin whose entry of runtime/upstreams.yml
   # is +entry+, in the checkout at +root+, against its HEAD, which has not
   # committed the move; downloading with +cache+. A file of Pins::FILES
@@ -60,7 +58,16 @@ class PinCheck
     text
   end
 
-  def initialize(before:, after:, entry:, cache:, readers: Fledge::Binary::Readers.local("linux"))
+  # The tools that read a ruby's compiled files on the watch's Linux
+  # runner: its objdump for Linux's, and for the rest LLVM's, in the folder
+  # FLEDGE_LLVM names, which mise.toml sets.
+  def self.readers
+    local = Fledge::Binary::Readers.local("linux")
+    llvm = ENV.fetch("FLEDGE_LLVM", "")
+    llvm.empty? ? local : local.merge(Fledge::Binary::Readers.llvm(llvm))
+  end
+
+  def initialize(before:, after:, entry:, cache:, readers: PinCheck.readers)
     @before = before
     @after = after
     @entry = entry
@@ -72,7 +79,7 @@ class PinCheck
   # passes.
   def problems(to)
     refused = downloads
-    refused + (refused.empty? ? floors + outfit_set : []) + licenses(to).compact + verifications(to)
+    refused + (refused.empty? ? newer_systems + outfit_set : []) + licenses(to).compact + verifications(to)
   end
 
   # Why the ruby/spec check can't read Outfit's set in the builder's
@@ -124,37 +131,25 @@ class PinCheck
     Pins::FILES.filter_map { |path| texts[path] }.map { |text| YAML.safe_load(text) }.reduce({}, :merge)
   end
 
-  # What keeps each Linux ruby of Outfit's that the move pins from its
-  # runtime: a file that needs a newer glibc than the runtime's floor, for
-  # which the build of the runtime would fail (RuntimeBuilder::GlibcRuntime).
-  private def floors
-    Fledge::Platform::LINUX_FLOORS.flat_map do |platform, kinds|
-      kinds.filter_map do |kind, floor|
-        url, sha256 = sources(@after).dig("outfit", "platforms", platform, kind.to_s)&.values_at("url", "sha256")
-        past_floor(url, needing_glibc(@cache.fetch(url, sha256)), "#{platform}'s #{kind} runtime", floor.glibc) if moved.include?([url, sha256])
+  # What keeps each ruby of Outfit's that the move pins from its runtime: a
+  # file that needs a newer system than the oldest that Fledge's apps
+  # support (OldestSystem).
+  private def newer_systems
+    rubies.filter_map do |platform, kind, url, sha256|
+      oldest = OldestSystem.for(platform, kind) or next
+      problem = Dir.mktmpdir("pin-system") do |folder|
+        oldest.problem(Fledge::Archive.unpack(@cache.fetch(url, sha256), into: folder), "#{platform}'s #{kind} runtime", readers: @readers)
       end
+      "#{url} #{problem}" if problem
     end
   end
 
-  # Why the ruby at +url+, whose files need the glibc that +needing+ says,
-  # can't be in +runtime+, whose floor is +floor+; nil when it can. A tool
-  # that reads none of the files, as one that refuses another processor's
-  # would, proves nothing.
-  private def past_floor(url, needing, runtime, floor)
-    return "#{url} has no ELF file that could be read, so nothing shows which glibc it needs" if needing.empty?
-
-    late = RuntimeBuilder::GlibcRuntime.above_floor(needing, floor)
-    return if late.empty?
-
-    "#{url} needs a newer glibc than #{floor}, the floor of #{runtime} (Fledge::Platform::LINUX_FLOORS): #{late.join(', ')}. " \
-      "A higher floor is a breaking change, which a person makes, with its image in runtime/sources.yml's manylinux pin, before this move"
-  end
-
-  # The glibc each file of the ruby in +archive+ needs.
-  private def needing_glibc(archive)
-    Dir.mktmpdir("pin-floor") do |folder|
-      RuntimeBuilder::GlibcRuntime.needing_glibc(Fledge::Archive.unpack(archive, into: folder), readers: @readers)
-    end
+  # The platform, the kind of runtime, the URL, and the SHA-256 of each ruby
+  # of Outfit's that the move pins.
+  private def rubies
+    platforms = sources(@after).dig("outfit", "platforms") || {}
+    platforms.flat_map { |platform, kinds| kinds.map { |kind, file| [platform, kind, *file.values_at("url", "sha256")] } }
+      .select { |ruby| moved.include?(ruby.last(2)) }
   end
 
   private def licenses(to)

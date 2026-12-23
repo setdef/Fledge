@@ -65,7 +65,7 @@ class LicenseAudit
         first_party: false, download: "https://rubygems.org/gems/#{spec.name}/versions/#{spec.version}", notice: nil, source: nil,
         ships: default ? "Ruby's default gem; its code is in lib/ruby/#{@audit.abi}" : "files under lib/ruby/gems/#{@audit.abi}/gems/#{full}",
         supplier: nil, files: gem_files(root, spec), binaries: gem_binaries(root, full), embedded: [], sha256: {},
-        fallback: false, gem_dir: "#{gems}/gems/#{full}", optin_only: false, tool_only: nil, source_in_runtime: [], own_source: nil)
+        fallback: false, gem_dir: "#{gems}/gems/#{full}", optin_only: false, tool_only: nil, source_in_runtime: [], own_source: nil, in_app: nil)
     end
 
     private def gem_files(root, spec)

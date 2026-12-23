@@ -439,7 +439,7 @@ watched:
     page: https://sourceforge.net/projects/nsis/rss?path=/NSIS%203
     pattern: '/NSIS%203/(?<version>3\.\d+(?:\.\d+)?)/'
     names: [NSIS]
-    licenses: [nsis, nsis-source]
+    licenses: [nsis, nsis-installer, nsis-lzma-stub, nsis-source]
     advisories:
       git: https://github.com/nsis-dev/nsis
       tag: v{digits}

@@ -270,11 +270,34 @@ class LicenseAuditTest < Minitest::Test
     refute_includes package.call(sbom, "keeper").fetch("comment"), Fledge::Sbom::TOOL_ONLY
   end
 
+  # What a default Windows runtime holds of NSIS: what every setup program
+  # is made of, which any app may hold, and its compiler, the only tool a
+  # default runtime may hold that no default app or installer may.
+  def test_the_only_tool_kept_from_apps_that_a_default_runtime_may_hold_is_nsiss_compiler
+    tools = YAML.safe_load_file(LicenseAudit::MAP).fetch("components").select { |entry| entry["tool_only"] }
+
+    assert_equal [["nsis", ["tools/nsis/Bin/makensis.exe"]]], tools.map { |entry| entry.values_at("id", "files") }
+  end
+
+  # An app copies notices/ whole, and a setup program begins with the stub.
+  def test_a_default_windows_runtime_with_nsiss_lzma_stub_or_its_source_is_refused
+    write("tools/nsis/Stubs/lzma_solid-x86-unicode", Binaries.pe(needed: %w[KERNEL32.dll]))
+    write("tools/nsis/Stubs/bzip2_solid-x86-unicode", Binaries.pe(needed: %w[KERNEL32.dll]))
+    write("notices/sources/nsis/nsis-src.tar.bz2", "NSIS's source")
+    found = LicenseAudit.new(platform: "x64-mingw-ucrt", sources: @sources, tree: @tree, fledge: "0.0.0", readers: TestReaders.all).call
+      .violations.select { |violation| violation.rule == "policy" }.map(&:to_s)
+
+    assert_equal [
+      "policy: notices/sources/nsis/nsis-src.tar.bz2: nsis-source is Zlib AND bzip2-1.0.6 AND CPL-1.0, which Outfit rules opt-in only, and this is a default runtime",
+      "policy: tools/nsis/Stubs/lzma_solid-x86-unicode: nsis-lzma-stub is Zlib AND CPL-1.0, which Outfit rules opt-in only, and this is a default runtime",
+    ], found.sort
+  end
+
   # NSIS's LZMA module is under the Common Public License, which asks that
   # a binary say where its source is: NSIS ships only with its source
   # pinned, which Fledge publishes.
   def test_a_component_whose_license_asks_for_its_source_needs_its_source_published
-    write("tools/nsis/COPYING", "NSIS is under the zlib/libpng license\n")
+    write("tools/nsis/Bin/makensis.exe", Binaries.elf(payload: "makensis"))
     map = YAML.safe_load_file(LicenseAudit::MAP)
     nsis = map.fetch("components").find { |entry| entry.fetch("id") == "nsis" }
     nsis["platforms"] << "x86_64-linux"
@@ -286,7 +309,7 @@ class LicenseAuditTest < Minitest::Test
     nsis.delete("source")
     File.write(path, map.to_yaml)
     unpublished = LicenseAudit.new(platform: "x86_64-linux", sources: @sources, tree: @tree, map: path, fledge: "0.0.0").call
-    assert_includes unpublished.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/nsis/COPYING"]
+    assert_includes unpublished.violations.map { |violation| [violation.rule, violation.path] }, ["policy", "tools/nsis/Bin/makensis.exe"]
   ensure
     FileUtils.rm_f(path) if path
   end
@@ -708,8 +731,18 @@ class LicenseAuditTest < Minitest::Test
     assert_equal %w[outfit-library policy], audit_arm(opt_in: true).violations.map(&:rule).uniq.sort
   end
 
+  # A default runtime whose program was linked against an older glibc, as
+  # ARM64's once was, holds that glibc's start code.
+  def test_a_default_arm64_runtime_that_holds_an_older_glibcs_start_code_is_refused
+    arm_tree(opt_in: false)
+    write("launcher", Binaries.elf(needed: %w[libc.so.6], payload: "GCC: (GNU) 14.4.1"))
+
+    assert_includes audit_arm(opt_in: false).violations.map(&:to_s),
+      "policy: launcher: glibc-start is LGPL-2.1-or-later, which Outfit rules opt-in only, and this is a default runtime"
+  end
+
   # The default runtime builds against glibc 2.39, whose start code has the
-  # exception, so the map's component describes the opt-in runtime alone.
+  # exception, and whose programs need a symbol of glibc 2.34's.
   def test_a_default_arm64_runtime_has_no_glibc_start_code_to_account_for
     arm_tree(opt_in: false)
 
@@ -759,8 +792,9 @@ class LicenseAuditTest < Minitest::Test
   private def arm_tree(opt_in:)
     FileUtils.rm_rf(@tree)
     FileUtils.mkdir_p(@tree)
-    write("launcher", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "GCC: (GNU) 14.4.1"))
-    write("bin/ruby", Binaries.elf(needed: %w[libcrypt.so.2 libc.so.6], payload: "ruby: could not run GCC: (GNU) 14.4.1"))
+    linked = { needed: %w[libc.so.6], versions: opt_in ? [] : %w[GLIBC_2.34] }
+    write("launcher", Binaries.elf(**linked, payload: "GCC: (GNU) 14.4.1"))
+    write("bin/ruby", Binaries.elf(**linked, payload: "ruby: could not run GCC: (GNU) 14.4.1"))
     write("lib/ruby/4.1.0+5/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
     write_gem("csv", "3.3.5", ["Ruby", "BSD-2-Clause"])
     return outfit(OUTFIT) unless opt_in
@@ -850,6 +884,7 @@ class LicenseAuditTest < Minitest::Test
 
   # The tree, made aarch64 Linux's.
   def test_the_command_fails_on_a_violation_unless_it_was_expected
+    write("launcher", Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34], payload: "GCC: (GNU) 14.4.1"))
     write("stray.txt", "hello\n")
     out = StringIO.new
     expect = File.join(@tree, "..", "#{File.basename(@tree)}-expect.yml")

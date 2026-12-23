@@ -295,7 +295,7 @@ class LicensingPage
     corrections = @map.fetch("gems", {})
     gems = found.gems.group_by { |name, declared| corrections.fetch(name, {}).fetch("license", declared) }
     Summary.new(components: components.map(&row), gems: gems.transform_values { |list| list.map(&:first).sort }.sort.to_h,
-      optin: all.select { |component| added_opt_in?(component) }.map { |component| linked_into_appimage(component) })
+      optin: all.select { |component| added_opt_in?(component) }.map { |component| added(component) })
   end
 
   # Whether Fledge adds +component+ to an opt-in runtime under a license
@@ -303,12 +303,14 @@ class LicensingPage
   # source, a tool the default runtime holds too, or a component whose
   # source Outfit's ruby carries, which the findings list.
   private def added_opt_in?(component)
-    component.kind != "source" && !component.tool_only && component.source_in_runtime.empty? && LicenseAudit.ruling(component.license) == :opt_in_only
+    component.kind != "source" && !component.tool_only && LicenseAudit.ruling(component.license) == :opt_in_only &&
+      component.source_in_runtime.none? { |folder| folder.start_with?(LicenseAudit::OutfitRuby::FOLDER) }
   end
 
-  private def linked_into_appimage(component)
-    OptIn.new(id: component.id, name: component.name.sub(/,.*/, ""), license: component.license, held: "linked into AppImage's runtime",
-      source: "#{LicenseAudit::SourceBundle::FOLDER}/#{component.source}/")
+  private def added(component)
+    source = component.source_in_runtime.first || "#{LicenseAudit::SourceBundle::FOLDER}/#{component.source}"
+    held = component.in_app or raise "runtime/licenses.yml doesn't say where an app holds #{component.id} (in_app)"
+    OptIn.new(id: component.id, name: component.name.sub(/,.*/, ""), license: component.license, held:, source: "#{source}/")
   end
 
   # Why the findings cannot write the page: they come from runtimes
@@ -449,7 +451,7 @@ class LicensingPage
   # only", and where its source is, as sentences.
   private def only_opt_in(platform, summary)
     found = opt_in(platform, summary)
-    tool = " For NSIS, see [the installers](#on-every-platform)." if summary.components.any?(&:tool_only)
+    tool = " For NSIS's compiler, see [the installers](#on-every-platform)." if summary.components.any?(&:tool_only)
     return "nothing under a license Outfit rules \"opt-in only\".#{tool}" if found.empty?
 
     names = Fledge::Config::Node.sentence(found.map { |component| "#{component.name} (#{component.held})" })

@@ -174,7 +174,7 @@ class LicensingPageTest < Minitest::Test
     musl.each do |title|
       assert_includes rows, [title, "libfuse", "`LGPL-2.1-only`", "linked into AppImage's runtime", "`notices/sources/libfuse/`"]
     end
-    assert_equal %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt ios android].map { |name| LicensingPage::TITLES.fetch(name) },
+    assert_equal %w[arm64-darwin x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt ios android].map { |name| LicensingPage::TITLES.fetch(name) },
       rows.drop(1).map(&:first).uniq
   end
 
@@ -216,7 +216,8 @@ class LicensingPageTest < Minitest::Test
     assert_includes darwin, "Outfit's release publishes the source of what its ruby holds."
     refute_includes darwin, "Fledge's release publishes"
     assert_includes section(text, LicensingPage::TITLES.fetch("aarch64-mingw-ucrt")),
-      "**Only on the opt-in runtime:** nothing under a license Outfit rules \"opt-in only\". For NSIS, see [the installers](#on-every-platform)."
+      "**Only on the opt-in runtime:** NSIS's LZMA stub (the app's setup program). [The table"
+    assert_includes section(text, LicensingPage::TITLES.fetch("aarch64-mingw-ucrt")), "For NSIS's compiler, see [the installers](#on-every-platform)."
   end
 
   # A phone's app holds the library in its APK or in a framework.

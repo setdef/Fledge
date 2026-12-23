@@ -27,7 +27,7 @@ class LicensingPage
       <<~SECTION
         ## #{TITLE}
 
-        A project whose `fledge.kdl` chooses [`opt-in-components`](fledge-kdl.md#opt-in-components) builds each app on its platform's opt-in runtime. That runtime may contain components under licenses that [Outfit rules](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) "opt-in only". This table lists each one but NSIS, which [the installers](#on-every-platform) describe, with its license, where the app holds it, and the folder of the app that holds its source. Read each license, and comply with it.
+        A project whose `fledge.kdl` chooses [`opt-in-components`](fledge-kdl.md#opt-in-components) builds each app on its platform's opt-in runtime. That runtime may contain components under licenses that [Outfit rules](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) "opt-in only". This table lists each one but NSIS's compiler, which [the installers](#on-every-platform) describe, with its license, where the app holds it, and the folder of the app that holds its source. Read each license, and comply with it.
 
         | Platform | Component | License | Where the app holds it | Source in the app |
         |---|---|---|---|---|

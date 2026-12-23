@@ -112,7 +112,7 @@ class LicenseAudit
     owners = assign(audited, ordered)
     binaries = read_binaries(audited)
     links = check_links(binaries, files)
-    embeds = check_embedded(components, audited)
+    embeds = check_embedded(components, audited, binaries)
     check_binary_ownership(binaries, owners)
     check_macos_floor(binaries)
     check_signatures(binaries, embeds)
@@ -443,13 +443,13 @@ class LicenseAudit
   # still there, by its evidence string, and returns, for each file, the
   # components compiled into it. A file the tree lacks is skipped: a
   # runtime leaves things out that a whole tree holds.
-  private def check_embedded(components, files)
+  private def check_embedded(components, files, binaries)
     embeds = Hash.new { |hash, key| hash[key] = [] }
     components.each do |component|
       component.embedded.each do |entry|
-        next if entry["only"] == "opt-in" && !opt_in
-
         files.select { |path| entry.fetch("files").any? { |pattern| matches?(pattern, path) } }.each do |path|
+          next if linked_since?(binaries[path], entry["until_glibc"])
+
           evidence = entry["evidence"]
           if evidence && !bytes(path).include?(evidence.b)
             violate("stale", path, "should hold #{component.name} #{component.version}, but #{evidence.inspect} is not in it")
@@ -460,6 +460,13 @@ class LicenseAudit
       end
     end
     embeds
+  end
+
+  # Whether +binary+ was linked against glibc +version+ or a newer one, as
+  # the newest version of glibc's symbols it needs says.
+  private def linked_since?(binary, version)
+    newest = version && binary&.glibc_minimum
+    !newest.nil? && Gem::Version.new(newest) >= Gem::Version.new(version)
   end
 
   # A compiled file must be one its owner names as a binary, so that a

@@ -27,6 +27,9 @@
 #     ruled "opt-in only" must also have its source in the runtime or
 #     published.
 #
+# Before you add a component, read "What an app without the opt-in may
+# hold" in docs/contributors/design/license-audit.md.
+#
 # The rule: what Fledge adds to an app is under licenses Outfit rules
 # "both" in a default runtime, and also under those it rules "opt-in only"
 # in an opt-in one. A tool that only makes an app (tool_only below) may be
@@ -161,9 +164,13 @@ outfit_lgpl:
 #   source_in_runtime: the folders of the runtime that hold the source of
 #              a component under such a license, and of what it is linked
 #              into; the audit fails when one is missing or holds no file
-#   only: opt-in   (in an embedded entry) the entry describes the platform's
-#              opt-in runtime alone, so a default runtime's audit leaves
-#              it out
+#   until_glibc: (in an embedded entry) the component is compiled into a
+#              file only when the file was linked against a glibc before
+#              this version: a program linked against this one or a newer
+#              one needs a symbol of it
+#   in_app:    where an app on an opt-in runtime holds a component that
+#              Fledge adds under a license Outfit rules "opt-in only", as
+#              docs/reference/licensing.md says it
 #   first_party: Fledge's own work, which NOTICES.txt and
 # docs/reference/licensing.md              name as Fledge's, and into which no
 # LGPL library may be              linked
@@ -307,8 +314,12 @@ components:
   # the runtime keeps in notices/outfit/sources/glibc/, and Fledge's
   # launcher and bin/ruby, with how to build them, are in
   # notices/sources/fledge-programs/. No string of the code says its
-  # version, so no evidence: the opt-in runtime's floor, glibc 2.28, is
-  # what the build holds its files to (Fledge::Platform::LINUX_FLOORS).
+  # version, so the audit tells by what the program needs of glibc: its
+  # start code calls __libc_start_main, which glibc 2.34 gave a version of
+  # its own (GLIBC_2.34), so a program that needs nothing that new holds
+  # older start code (until_glibc), which has no exception, and a default
+  # runtime that holds such a program fails. glibc 2.34 to 2.36 have the
+  # newer symbol and no exception, and no image Fledge builds in has them.
   - id: glibc-start
     name: glibc's start code (sysdeps/aarch64/start.S), linked into the launcher and bin/ruby
     version: "2.28"
@@ -321,7 +332,7 @@ components:
     source_in_runtime: [notices/outfit/sources/glibc, notices/sources/fledge-programs]
     embedded:
       - files: [launcher, bin/ruby]
-        only: opt-in
+        until_glibc: "2.34"
 
   - id: mingw-w64-runtime
     name: The MinGW-w64 runtime (CRT startup code), linked into the launcher and every DLL
@@ -401,6 +412,7 @@ components:
     notice: libfuse
     source: libfuse
     ships: linked into tools/appimage-runtime, whose own source Fledge publishes with libfuse's, so it can be rebuilt with another libfuse
+    in_app: linked into AppImage's runtime
     platforms: [x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl]
     embedded:
       - files: [tools/appimage-runtime]
@@ -489,18 +501,50 @@ components:
       - files: [tools/appimage-runtime]
         evidence: "GCC: (Alpine 15.2.0) 15.2.0"
 
-  # NSIS: zlib-licensed, but for its compressors' modules: bzip2's, in
-  # makensis and in the stub a default runtime's setup programs begin with,
-  # and LZMA's, under the Common Public License, in makensis and in the
-  # stub an opt-in runtime's setup programs begin with. makensis holds
-  # LZMA's compressor whichever stub the runtime has, so this component,
-  # which the default runtime holds for fledge build to run, is under the
-  # CPL-1.0 too, and Outfit rules the CPL "opt-in only". No default app
-  # contains it (tool_only). The CPL asks that a binary say where its
-  # source is; Fledge publishes NSIS's source (source), and an opt-in
-  # runtime carries it.
+  # NSIS is three components, since only part of it is under the CPL-1.0,
+  # which Outfit rules "opt-in only", and only part of it is in an app's
+  # setup program. The first is what a default runtime's setup programs
+  # are made of, all of it ruled "both", which any app may hold.
+  - id: nsis-installer
+    name: NSIS's bzip2 and zlib stubs, plug-ins, and Modern UI, which an app's setup program is made of
+    version: "3.13"
+    license: Zlib AND bzip2-1.0.6
+    kind: program
+    download: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
+    notice: nsis
+    ships: the setup program fledge build compiles from tools/nsis/, but for its compiler
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    files:
+      - tools/nsis/COPYING
+      - tools/nsis/Bin/zlib1.dll
+      - "tools/nsis/Stubs/{bzip2_solid-x86-unicode,zlib-x86-unicode,uninst}"
+      - "tools/nsis/{Plugins,Include,Contrib}/**"
+    binaries: [tools/nsis/Bin/zlib1.dll, "tools/nsis/Stubs/{bzip2_solid,zlib}-x86-unicode", "tools/nsis/Plugins/x86-unicode/*.dll", "tools/nsis/Contrib/UIs/*.exe"]
+
+  # The stub that an opt-in runtime's setup programs begin with, which
+  # holds NSIS's LZMA module. A default runtime that holds it fails the
+  # audit, since its license is the CPL-1.0.
+  - id: nsis-lzma-stub
+    name: NSIS's LZMA stub, which begins the setup program of an app on the opt-in runtime
+    version: "3.13"
+    license: Zlib AND CPL-1.0
+    kind: program
+    download: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2
+    notice: nsis
+    ships: the beginning of the setup program fledge build compiles
+    in_app: the app's setup program
+    source_in_runtime: [notices/sources/nsis]
+    platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
+    files: [tools/nsis/Stubs/lzma_solid-x86-unicode]
+    binaries: [tools/nsis/Stubs/lzma_solid-x86-unicode]
+
+  # NSIS's compiler, which holds LZMA's compressor whichever stub a setup
+  # program begins with. A default runtime holds it for fledge build to
+  # run, and no default app or installer does (tool_only). The CPL asks
+  # that a binary say where its source is; Fledge publishes NSIS's source
+  # (source), and an opt-in runtime carries it.
   - id: nsis
-    name: NSIS, whose makensis, stubs, plug-ins, and Modern UI make an app's setup program
+    name: NSIS's compiler, makensis, which makes an app's setup program
     version: "3.13"
     license: Zlib AND bzip2-1.0.6 AND CPL-1.0
     kind: program
@@ -508,16 +552,15 @@ components:
     notice: nsis
     source: nsis
     tool_only: >-
-      makensis.exe holds NSIS's LZMA encoder, under the CPL-1.0, whichever
-      compressor a script names, and only an app built on an opt-in runtime
-      has it: Fledge::Assembly::BuildTools leaves tools/nsis out of a
-      default app, and a default app's setup program holds NSIS's bzip2 or
-      zlib stub, which the CPL doesn't reach
-    ships: tools/nsis/, which fledge build compiles the app's setup program with, and in its folder and archive only when fledge.kdl sets build-tools and opts in
+      fledge build runs makensis.exe to compile a setup program, which holds
+      a stub and the app, and nothing of makensis's; and only an app built on
+      an opt-in runtime holds it: Fledge::Assembly::BuildTools leaves
+      tools/nsis out of a default app, and Fledge::DefaultContents refuses a
+      default app that has a file of its bytes
+    ships: tools/nsis/Bin/makensis.exe, which fledge build runs, and in an app's folder and archive only when fledge.kdl sets build-tools and opts in
     platforms: [x64-mingw-ucrt, aarch64-mingw-ucrt]
-    files: ["tools/nsis/**"]
-    binaries: ["tools/nsis/Bin/{makensis.exe,zlib1.dll}", "tools/nsis/Stubs/{bzip2_solid,lzma_solid,zlib}-x86-unicode", "tools/nsis/Plugins/x86-unicode/*.dll",
-      "tools/nsis/Contrib/UIs/*.exe"]
+    files: [tools/nsis/Bin/makensis.exe]
+    binaries: [tools/nsis/Bin/makensis.exe]
 
   - id: rcedit
     name: rcedit, which fledge build runs to write an app's version information and icon into its program

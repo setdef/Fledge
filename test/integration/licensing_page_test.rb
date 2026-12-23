@@ -84,7 +84,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
       trees = {}
       runtime_with_ruby(directory, "arm64-darwin", unix(method(:darwin_binary)), unix_ruby, trees)
       %w[x86_64-linux aarch64-linux].each do |platform|
-        elf = -> (more) { Binaries.elf(needed: %w[libc.so.6], payload: "GCC: (#{more}") }
+        elf = -> (more) { Binaries.elf(needed: %w[libc.so.6], versions: %w[GLIBC_2.34], payload: "GCC: (#{more}") }
         runtime_with_ruby(directory, platform, unix(elf), unix_ruby, trees)
       end
       musl = -> (more) { Binaries.elf(needed: %w[libc.so], payload: "GCC: (Alpine 15.2.0) 15.2.0#{more}") }

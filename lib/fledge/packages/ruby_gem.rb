@@ -76,9 +76,10 @@ module Fledge
       end
 
       # RubyGems matches x86_64-linux on musl as well as on glibc, so a
-      # glibc app's gem says gnu.
+      # glibc app's gem says gnu. RubyGems drops the word after a musl,
+      # Mac, or Windows platform, so every platform can be given it.
       private def gem_platform
-        (@platform.os == "linux" && !@platform.musl?) ? "#{@platform}-gnu" : @platform.to_s
+        "#{@platform}-gnu"
       end
 
       # A gem's licenses are alternatives, so an expression that is one of

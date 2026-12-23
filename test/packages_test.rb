@@ -139,9 +139,10 @@ class PackagesTest < Minitest::Test
   def test_each_platforms_gem_is_named_for_it
     Dir.mktmpdir do |dir|
       app = Fledge::App.at(project(dir, KDL))
-      names = [LINUX, MUSL, MACOS, WINDOWS].flat_map { |platform| Fledge::Packages.for(app, platform).file_patterns }
+      names = [LINUX, MUSL, MACOS, WINDOWS, Fledge::Platform.find("aarch64-linux-musl"), Fledge::Platform.find("aarch64-mingw-ucrt")]
+        .flat_map { |platform| Fledge::Packages.for(app, platform).file_patterns }
 
-      assert_equal %w[x86_64-linux-gnu x86_64-linux-musl arm64-darwin x64-mingw-ucrt].map { |platform| "alibi-2.0.0.pre.beta.1-#{platform}.gem" }, names
+      assert_equal %w[x86_64-linux-gnu x86_64-linux-musl arm64-darwin x64-mingw-ucrt aarch64-linux-musl aarch64-mingw-ucrt].map { |platform| "alibi-2.0.0.pre.beta.1-#{platform}.gem" }, names
     end
   end
 

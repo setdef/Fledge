@@ -5,14 +5,15 @@ require "open3"
 require "stringio"
 
 # fledge build compiling test/fixtures/rust_lengths, a Rust gem that
-# declares Ruby's C API itself with rb_len_t as long, against the real
-# runtime's own Ruby, and the built app saying its declarations give
-# rb_len_t the runtime's Ruby's width: long's, 8 bytes everywhere but
-# Windows, where Ruby's configure leaves it long on MinGW and long is 4,
-# so that rb_ary_entry finds 3 at -1 of [1, 2, 3] and rb_range_beg_len
-# leaves the canaries beside its lengths whole. Declarations of the wrong width say another
-# width, nil, and overwritten. It exits with the status its argument
-# names.
+# declares Ruby's C API itself with rb_len_t as wide as a pointer,
+# against the real runtime's own Ruby, and the built app saying its
+# declarations give rb_len_t the runtime's Ruby's width: 8 bytes, on
+# Windows too, where long is 4 and Outfit builds Ruby with 64-bit
+# lengths. So rb_ary_entry finds 3 at -1 of [1, 2, 3], and
+# rb_range_beg_len fills both lengths and leaves the canaries beside them
+# whole. Declarations narrower than Ruby's say nil and overwritten, and
+# wider ones say lengths Ruby wrote only half of. It exits with the
+# status its argument names.
 #
 # It needs the runtime, as test/integration/native_build_test.rb finds
 # it, and the cargo of the Rust mise.toml pins. Without them it skips,
@@ -25,8 +26,8 @@ class RustLengthsTest < Minitest::Test
   # The Rust mise.toml pins.
   RUST = File.read(File.expand_path("../../mise.toml", __dir__))[/^rust = \[\n  \{ version = "([^"]+)"/, 1]
 
-  # What the app says on a platform whose rb_len_t is +width+ bytes wide.
-  def self.expected(width) = "RustLengths binds rb_len_t in #{width} bytes, finds 3 at -1 of [1, 2, 3], " \
+  # What the app says on every platform.
+  EXPECTED = "RustLengths binds rb_len_t in 8 bytes, finds 3 at -1 of [1, 2, 3], " \
     "and takes 2 and 3 of 10 for 2..4 with its canaries whole"
 
   def setup
@@ -68,6 +69,6 @@ class RustLengthsTest < Minitest::Test
       unsetenv_others: !Gem.win_platform?)
 
     assert_equal 3, ran.exitstatus, out
-    assert_equal RustLengthsTest.expected(@platform.windows? ? 4 : 8), out.strip
+    assert_equal EXPECTED, out.strip
   end
 end

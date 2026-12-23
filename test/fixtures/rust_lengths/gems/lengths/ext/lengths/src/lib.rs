@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT-0
 
 //! The extension of test/fixtures/rust_lengths, which declares the few
-//! functions of Ruby's C API it calls, with rb_len_t as long, as Ruby's
-//! headers declare it everywhere but 64-bit mswin: the width it gives
-//! rb_len_t, and two calls whose results differ when that width is not
-//! Ruby's, one that passes a negative length and one that returns
-//! lengths through pointers.
+//! functions of Ruby's C API it calls, with rb_len_t as wide as a
+//! pointer, as Outfit's rubies have it on every platform, where long is
+//! 4 bytes on Windows: the width it gives rb_len_t, and two calls whose
+//! results differ when that width is not Ruby's, one that passes a
+//! negative length and one that returns lengths through pointers.
 
 #![allow(non_camel_case_types, non_snake_case)]
 
@@ -15,7 +15,7 @@ use std::mem::{size_of, transmute};
 
 type VALUE = usize;
 
-type rb_len_t = c_long;
+type rb_len_t = isize;
 
 extern "C" {
     fn rb_define_module(name: *const c_char) -> VALUE;
@@ -40,7 +40,8 @@ unsafe extern "C" fn last(_module: VALUE, array: VALUE) -> VALUE {
 }
 
 /// Two lengths, each with a canary right after it, which Ruby's write
-/// of a wider length than this extension declares reaches.
+/// of a wider length than this extension declares reaches. Each starts at
+/// -1, so that a narrower write leaves half of it.
 #[repr(C)]
 struct Span {
     beginning: rb_len_t,
@@ -54,7 +55,7 @@ const CANARY: u32 = 0x7eadbeef;
 /// The beginning and length rb_range_beg_len gives for `range` over
 /// `total` elements, and 1 if both canaries are as they were, else 0.
 unsafe extern "C" fn span(_module: VALUE, range: VALUE, total: VALUE) -> VALUE {
-    let mut span = Span { beginning: 0, after_beginning: CANARY, length: 0, after_length: CANARY };
+    let mut span = Span { beginning: -1, after_beginning: CANARY, length: -1, after_length: CANARY };
     rb_range_beg_len(range, &mut span.beginning, &mut span.length, rb_num2long(total) as rb_len_t, 1);
     let whole = span.after_beginning == CANARY && span.after_length == CANARY;
     let result = rb_ary_new();

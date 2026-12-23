@@ -167,25 +167,16 @@ export PATH="$PWD/fledge-arm64-darwin:$PATH"
   SPDX-License-Identifier: MIT-0
 -->
 ```toml
-[tools."github:setdef/Fledge"]
-version = "latest"
-strip_components = 1
-bin_path = "."
-
-[tools."github:setdef/Fledge".platforms]
-macos-arm64 = { asset_pattern = "fledge-arm64-darwin.tar.gz" }
-linux-x64 = { asset_pattern = "fledge-x86_64-linux.tar.gz" }
-linux-arm64 = { asset_pattern = "fledge-aarch64-linux.tar.gz" }
-windows-x64 = { asset_pattern = "fledge-x64-mingw-ucrt.zip" }
-windows-arm64 = { asset_pattern = "fledge-aarch64-mingw-ucrt.zip" }
+[tools]
+"github:setdef/Fledge" = { version = "latest", strip_components = 1, bin_path = "." }
 ```
 <!-- SPDX-SnippetEnd -->
 
-`mise exec -- fledge --version` then prints the version it installed. With `strip_components` and `bin_path`, mise puts the `fledge` program on your `PATH`, and leaves the app's Ruby off it.
+`mise exec -- fledge --version` then prints the version it installed. The line is the same on every platform in [the table of archives](#pick-the-archive-for-your-computer): mise picks the archive for your system and processor, and for musl on a Linux that has it. With `strip_components` and `bin_path`, mise puts the `fledge` program on your `PATH`, and leaves the app's Ruby off it.
 
 mise's github backend applies a default `minimum_release_age` of 24 hours when it resolves `latest`, so `version = "latest"` installs the newest release that is at least a day old. To install a newer release, write its number in place of `latest`, as in `version = "X.Y.Z"`: mise doesn't hold back an exact version. A project that pins the version builds with the same Fledge, and the same runtimes, on every computer.
 
-On Linux with musl, the recipe installs the glibc build, since the `platforms` table of mise's github backend has a key for an operating system and a CPU architecture only, and mise ignores its `libc` option when `asset_pattern` is set. Use these lines in that table instead:
+Fledge has no app for an Intel Mac. `mise install` succeeds there, but mise installs an archive for Windows, and `fledge` isn't found. In a project whose developers have both kinds of Mac, add `os` to the line, so that mise skips Fledge on an Intel Mac and installs the project's other tools:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -193,9 +184,8 @@ On Linux with musl, the recipe installs the glibc build, since the `platforms` t
   SPDX-License-Identifier: MIT-0
 -->
 ```toml
-[tools."github:setdef/Fledge".platforms]
-linux-x64 = { asset_pattern = "fledge-x86_64-linux-musl.tar.gz" }
-linux-arm64 = { asset_pattern = "fledge-aarch64-linux-musl.tar.gz" }
+[tools]
+"github:setdef/Fledge" = { version = "latest", strip_components = 1, bin_path = ".", os = ["linux", "macos/arm64", "windows"] }
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -203,7 +193,7 @@ linux-arm64 = { asset_pattern = "fledge-aarch64-linux-musl.tar.gz" }
 
 Earlier releases of Fledge were also a gem, which a project kept in its `Gemfile` as `gem "fledge", github: "setdef/Fledge", tag: "vX.Y.Z"`. That is no longer a way to install Fledge, so a project that has the line moves to the app:
 
-1. Install the app of the release the line's tag names, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the recipe in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
+1. Install the app of the release the line's tag names, or a newer one. The first release with an app is 0.30.3, so a project on an older tag moves to a newer release at the same time. To pin it for everyone who works on the project, put the release's number in `version` in the line in [Install it with mise](#install-it-with-mise), in the project's `mise.toml`.
 2. Take the `fledge` line out of the project's `Gemfile`, and lock the project again, so that `Gemfile.lock` holds only your program's gems. fledge refuses a lockfile the `Gemfile` has moved past.
 
    <!-- SPDX-SnippetBegin -->

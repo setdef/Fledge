@@ -19,6 +19,8 @@
 #   - every text file whose words name a copyleft license is one a person
 #     has reviewed (reviewed);
 #   - a default runtime holds no component marked optin_only;
+#   - a default runtime's ruby is Outfit's default one, whose SBOM lists
+#     nothing but what Outfit rules "both" (LicenseAudit::DefaultRuby);
 #   - and every component's license meets Outfit's rulings
 #     (Fledge::LicensePolicy, ADR 111): "both" in either runtime, "opt-in
 #     only" in an opt-in runtime alone, and no ruling in none; a component

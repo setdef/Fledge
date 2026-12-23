@@ -102,7 +102,7 @@ class LicenseAudit
   def call
     files = walk
     outfit = outfit_ruby
-    (outfit.problems + opt_in_problems(outfit, files)).each { |rule, path, message| violate(rule, path, message) }
+    (outfit.problems + default_problems(outfit) + opt_in_problems(outfit, files)).each { |rule, path, message| violate(rule, path, message) }
     vouched = outfit.vouched(files, archived: @archived)
     audited = files.reject { |path| vouched.key?(path) }
     inventory = Inventory.new(self)
@@ -146,6 +146,11 @@ class LicenseAudit
       where = (report.owned(component) + report.embedded_in(component)).first.to_s
       violate("optin-only", where, "#{component.id} is only in the platform's opt-in runtime, and this is its default runtime")
     end
+  end
+
+  # What keeps +outfit+'s ruby out of a default runtime (DefaultRuby).
+  private def default_problems(outfit)
+    opt_in ? [] : DefaultRuby.new(outfit).problems
   end
 
   # What the tree lacks of the opt-in only components of +outfit+'s ruby;
@@ -522,6 +527,7 @@ end
 require_relative "license_audit/binaries"
 require_relative "license_audit/component"
 require_relative "license_audit/copyleft_text"
+require_relative "license_audit/default_ruby"
 require_relative "license_audit/failure"
 require_relative "license_audit/inventory"
 require_relative "license_audit/opt_in_holdings"

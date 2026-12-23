@@ -34,6 +34,8 @@ class LicenseAuditOutfitTest < Minitest::Test
   # Where Outfit's SBOM says each library and its source were downloaded.
   LIBXCRYPT = "https://example.invalid/libxcrypt-4.5.2.tar.xz"
 
+  RUBY = { "SPDXID" => "SPDXRef-Outfit-ruby", "name" => "ruby", "downloadLocation" => "NOASSERTION", "licenseConcluded" => "Ruby" }.freeze
+
   def setup
     TestReaders.need(self, :elf)
     @tree = Dir.mktmpdir("license-audit-outfit")
@@ -111,6 +113,50 @@ class LicenseAuditOutfitTest < Minitest::Test
     refute_includes text, "json (default gem)"
   end
 
+  # A default runtime takes Outfit's default ruby, which holds only what
+  # Outfit rules "both", so the audit fails one whose ruby lists anything
+  # else: every app gets what the runtime holds, whatever its project chose.
+  def test_a_default_runtime_whose_ruby_holds_an_opt_in_only_component_is_refused
+    write("notices/outfit/sbom.spdx.json", JSON.generate(opt_in_sbom))
+    repin
+
+    assert_includes default_problems, "libxcrypt, which backs String#crypt is LGPL-2.1-or-later, which Outfit rules opt-in only, and this is a default runtime"
+  end
+
+  # A part under such a license counts beside one Outfit has no ruling on,
+  # and so does the one it has no ruling on.
+  def test_a_default_runtime_whose_ruby_holds_a_component_outfit_does_not_rule_both_is_refused
+    ["CC-BY-2.5 AND LicenseRef-unknown", "LicenseRef-unknown"].each do |license|
+      write("notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom([package("icons", "icons", license, "Ships as: icons.png")])))
+      repin
+
+      assert_equal ["icons is #{license}, which Outfit has no ruling on, and this is a default runtime"], default_problems
+    end
+  end
+
+  # An opt-in ruby may hold nothing opt-in only, as macOS's once did, and
+  # is still never a default runtime's: its archive's name, or its SBOM's,
+  # says which it is.
+  def test_a_default_runtime_whose_ruby_came_from_an_opt_in_archive_is_refused
+    sources.dig("outfit", "platforms", "x86_64-linux", "default")["url"] = "https://example.invalid/ruby-4.1.0.x86_64_linux_optin.tar.gz"
+    File.write(@sources, YAML.dump(sources))
+
+    assert_equal ["comes from ruby-4.1.0.x86_64_linux_optin.tar.gz, an opt-in ruby's, and this is a default runtime"], default_problems
+
+    write("notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom.merge("name" => "ruby-x86_64_linux_optin")))
+    repin
+
+    assert_equal ["comes from ruby-x86_64_linux_optin, an opt-in ruby's, and this is a default runtime"], default_problems
+  end
+
+  def test_an_opt_in_runtime_may_hold_an_opt_in_archives_ruby
+    opt_in_pin
+    sources.dig("outfit", "platforms", "x86_64-linux", "optin")["url"] = "https://example.invalid/ruby-4.1.0.x86_64_linux_optin.tar.gz"
+    File.write(@sources, YAML.dump(sources))
+
+    assert_empty audit(opt_in: true).violations.map(&:to_s)
+  end
+
   # The licensing page's section for a platform on Outfit's ruby, written
   # from the audit of such a runtime: its table lists only what Fledge
   # adds, and libxcrypt, which is Outfit's to list, is in the table of
@@ -119,8 +165,8 @@ class LicenseAuditOutfitTest < Minitest::Test
   def test_the_licensing_page_lists_only_what_fledge_adds_to_outfits_ruby
     run = LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources)
     report = run.call
-    found = LicensingPage::Findings.of("x86_64-linux", run, report, report.outfit.opt_in_only)
-    found = found.with(outfit: found.outfit.merge("default" => []))
+    opt_in_pin
+    found = LicensingPage::Findings.of("x86_64-linux", run, report, LicenseAudit::OutfitRuby.new(@tree, outfit_pin).opt_in_only)
     text = LicensingPage.new(LicensingPage.load.merge("x86_64-linux" => found), version: "9.8.7").text
     title = Regexp.escape(LicensingPage::TITLES.fetch("x86_64-linux"))
     section = text[/^## #{title}\n.*?(?=^## )/m].to_s
@@ -139,9 +185,9 @@ class LicenseAuditOutfitTest < Minitest::Test
   # the pin lists apart from the default ruby's, so the command is told
   # which runtime a tree is.
   def test_the_command_judges_a_opt_in_runtime_by_the_opt_in_ruby
-    pins = sources
-    pins["outfit"]["platforms"]["x86_64-linux"] = { "optin" => outfit_pin }
-    File.write(@sources, YAML.dump(pins))
+    opt_in_pin
+    sources.dig("outfit", "platforms", "x86_64-linux").delete("default")
+    File.write(@sources, YAML.dump(sources))
     out = StringIO.new
     arguments = %w[--platform x86_64-linux --version 0.0.0 --opt-in --tree] << @tree
 
@@ -169,10 +215,11 @@ class LicenseAuditOutfitTest < Minitest::Test
     written.each { |path| write("windows/#{path}", text.fetch(path.delete_prefix("ruby/"))) }
     %w[NOTICES.txt sbom.spdx.json].each { |name| write("windows/notices/outfit/#{name}", File.binread(File.join(@tree, "notices/outfit", name))) }
     listed = text.map { |path, bytes| { "SPDXID" => "SPDXRef-File-#{path.tr('/+_', '---')}", "fileName" => "./#{path}", "checksums" => [{ "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest(bytes) }] } }
-    write("windows/notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom.merge("files" => listed)))
+    write("windows/notices/outfit/sbom.spdx.json", JSON.generate(opt_in_sbom.merge("files" => listed)))
     pin = outfit_pin(tree)
 
     assert_equal ["RUBY_DESCRIPTION", "ruby/lib/ruby/4.1.0+8/set.rb"], LicenseAudit::OutfitRuby.new(tree, pin, folder: "ruby/").vouched(written).keys.sort
+    opt_in_pin
     library = LicenseAudit::OutfitRuby.new(@tree, outfit_pin, folder: "ruby/").opt_in_only.first
 
     assert_equal %w[ruby/lib/libcrypt.so.2], library.files
@@ -228,21 +275,33 @@ class LicenseAuditOutfitTest < Minitest::Test
       library_problems(map: path).map(&:message)
   end
 
-  private def audit
-    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources).call
+  private def audit(opt_in: false)
+    LicenseAudit.new(platform: "x86_64-linux", tree: @tree, fledge: "0.0.0", sources: @sources, opt_in:).call
   end
 
+  # What keeps the tree's ruby, as the pin lists it, from being a default
+  # runtime's.
+  private def default_problems
+    audit.violations.select { |violation| violation.rule == "outfit-default" }.map(&:message)
+  end
+
+  # Makes the tree's ruby an opt-in one, whose SBOM lists libxcrypt.
   private def opt_in_pin
-    pins = sources
-    pins["outfit"]["platforms"]["x86_64-linux"]["optin"] = outfit_pin
-    File.write(@sources, YAML.dump(pins))
+    rewrite_sbom
   end
 
+  # Gives the tree the opt-in ruby's SBOM, as the block changes it.
   private def rewrite_sbom
-    bill = outfit_sbom
-    yield bill
+    bill = opt_in_sbom
+    yield bill if block_given?
     write("notices/outfit/sbom.spdx.json", JSON.generate(bill))
-    opt_in_pin
+    repin
+  end
+
+  # Has the outfit pin list the tree's SBOM, for either runtime.
+  private def repin
+    sources["outfit"]["platforms"]["x86_64-linux"] = %w[default optin].to_h { |runtime| [runtime, outfit_pin] }
+    File.write(@sources, YAML.dump(sources))
   end
 
   private def library_problems(map: LicenseAudit::MAP)
@@ -257,8 +316,8 @@ class LicenseAuditOutfitTest < Minitest::Test
   end
 
   # The SBOM Outfit's release writes for the ruby: every file, by its path
-  # in the ruby's folder, with its checksums.
-  private def outfit_sbom
+  # in the ruby's folder, with its checksums, and the ruby's +packages+.
+  private def outfit_sbom(packages = [])
     files = OUTFIT.map do |path, bytes|
       checksums = [
         { "algorithm" => "SHA1", "checksumValue" => Digest::SHA1.hexdigest(bytes) },
@@ -271,12 +330,14 @@ class LicenseAuditOutfitTest < Minitest::Test
 "fileName" => "./#{LIBRARY_SOURCE}",
 "checksums" => [{ "algorithm" => "SHA256", "checksumValue" => Digest::SHA256.hexdigest("how it was built\n") }],
 }
-    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "packages" => outfit_packages, "files" => files, "relationships" => outfit_relationships }
+    { "spdxVersion" => "SPDX-2.3", "documentNamespace" => NAMESPACE, "packages" => [RUBY, *packages], "files" => files, "relationships" => outfit_relationships }
   end
+
+  # The SBOM of an opt-in ruby, which holds libxcrypt.
+  private def opt_in_sbom = outfit_sbom(outfit_packages)
 
   private def outfit_packages
     [
-      { "SPDXID" => "SPDXRef-Outfit-ruby", "name" => "ruby", "downloadLocation" => "NOASSERTION", "licenseConcluded" => "Ruby AND LGPL-2.1-or-later" },
       package("libxcrypt", "libxcrypt, which backs String#crypt", "LGPL-2.1-or-later", "Ships as: lib/libcrypt.so.2"),
       package("libxcrypt-source", "libxcrypt's source code", "LGPL-2.1-or-later", "Ships as: notices/sources/libxcrypt/, in every app"),
     ]

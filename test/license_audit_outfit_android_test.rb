@@ -103,6 +103,14 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
     assert_equal [["lib/x86_64/libgmp.so"]], held.map(&:files)
   end
 
+  # A phone's default runtime is held to Outfit's rulings as a desktop's is.
+  def test_the_audit_refuses_a_default_runtime_whose_aar_holds_an_opt_in_only_library
+    opt_in("jni/x86_64/libgmp.so" => GMP)
+
+    assert_includes audit.violations.map(&:to_s), "outfit-default: notices/outfit/sbom.spdx.json: GMP, which backs Integer arithmetic is " \
+      "LGPL-3.0-or-later OR GPL-2.0-or-later, which Outfit rules opt-in only, and this is a default runtime"
+  end
+
   def test_the_audit_refuses_an_aar_that_lacks_an_opt_in_only_library_the_sbom_gives
     opt_in({})
 

@@ -75,6 +75,19 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
     assert_includes audit.violations.map { |violation| [violation.rule, violation.path] }, ["unaccounted", "OutfittedRuby.xcframework/ios-arm64/#{ABI}/set.rb"]
   end
 
+  def test_a_default_runtime_on_an_opt_in_ruby_is_refused
+    bill = outfit_sbom
+    gmp = { "SPDXID" => "SPDXRef-Package-gmp-ios", "name" => "GMP", "downloadLocation" => "NOASSERTION", "licenseConcluded" => "LGPL-3.0-or-later OR GPL-2.0-or-later" }
+    write("notices/outfit/sbom.spdx.json", JSON.generate(bill.merge("name" => "ruby-ios_optin", "packages" => [gmp])))
+    File.write(@sources, YAML.dump(sources))
+
+    assert_equal [
+      "comes from ruby-ios_optin, an opt-in ruby's, and this is a default runtime",
+      "GMP is LGPL-3.0-or-later OR GPL-2.0-or-later, which Outfit rules opt-in only, and this is a default runtime",
+    ],
+      audit.violations.select { |violation| violation.rule == "outfit-default" }.map(&:message)
+  end
+
   private def audit
     LicenseAudit.new(platform: "ios", tree: @tree, fledge: "0.0.0", sources: @sources).call
   end

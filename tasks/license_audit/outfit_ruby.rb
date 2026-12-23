@@ -108,6 +108,19 @@ class LicenseAudit
       opt_in_only(beside:).map { |component| component.with(linked: app.paths(component.linked), contents: app.paths(component.contents)) }
     end
 
+    # What Outfit calls this ruby: the file names of its archive, notices,
+    # and SBOM, and the name in the SBOM, when that is Outfit's (#problems).
+    def names
+      files = [@pin, @pin.fetch("notices"), @pin.fetch("sbom")].map { |file| File.basename(file.fetch("url")) }
+      problems.empty? ? [*files, bill.name] : files
+    end
+
+    # The name and license of each package of Outfit's SBOM; none when the
+    # SBOM is not Outfit's (#problems).
+    def licenses
+      problems.empty? ? bill.licenses : []
+    end
+
     # The names of the packages of Outfit's SBOM.
     def package_names = bill.package_names
 

@@ -38,7 +38,13 @@ module Fledge
     # The licenses Outfit rules "both", by the SPDX identifier of each
     # license its rulings name. Outfit rules Ruby's license "both, as
     # BSD-2-Clause", and its MinGW-w64 runtime license by that name,
-    # which runtime/licenses.yml writes LicenseRef-MinGW-w64-runtime.
+    # which runtime/licenses.yml writes LicenseRef-MinGW-w64-runtime. Its
+    # rulings on statements that put code in the public domain, on
+    # Unicode's mapping-file grant, on the grants without conditions of the
+    # JIS X 0213 tables and of langinfo.c, and on pty.c's terms name no
+    # identifier, so they are here by those Outfit's SBOMs give them:
+    # LicenseRef-public-domain, LicenseRef-Unicode-mapping-files,
+    # LicenseRef-X0213-tables, HPND-Markus-Kuhn, and Ruby-pty.
     BOTH = %w[
       Apache-2.0
       Artistic-1.0-Perl
@@ -48,14 +54,19 @@ module Fledge
       bzip2-1.0.6
       CC0-1.0
       CDLA-Permissive-2.0
+      HPND-Markus-Kuhn
       ICU
       ISC
       LicenseRef-MinGW-w64-runtime
+      LicenseRef-Unicode-mapping-files
+      LicenseRef-X0213-tables
+      LicenseRef-public-domain
       MIT
       MIT-0
       OFL-1.1
       PSF-2.0
       Ruby
+      Ruby-pty
       Unicode-3.0
       Zlib
       dtoa

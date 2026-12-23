@@ -36,6 +36,12 @@ class LicenseAudit
 
     def package_names = packages.map { |package| package.fetch("name") }
 
+    # Each package's name and license, in the SBOM's order.
+    def licenses = packages.map { |package| package.values_at("name", "licenseConcluded") }
+
+    # The name Outfit gives the SBOM, which says which ruby it lists.
+    def name = @document.fetch("name", "")
+
     # The license of each gem, by the gem's name.
     def gem_licenses
       gems = packages.select { |package| package.fetch("SPDXID").start_with?("#{PACKAGE}gem-") }

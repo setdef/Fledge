@@ -24,6 +24,15 @@ class GemNoticesTest < Minitest::Test
     assert_empty unlicensed.map(&:full_name), "Keep its license in #{GemNotices::STORED}/NAME-VERSION/"
   end
 
+  # build-tools puts these gems in the app of a project that chose no
+  # opt-in component (Fledge::Assembly::FledgeTool), so each is under a
+  # license Outfit rules "both".
+  def test_every_gem_of_fledges_app_is_under_a_license_every_app_may_hold
+    gems = Bundler.definition.specs_for([:default]).reject { |gem| gem.name == "bundler" }
+
+    assert_empty gems.reject { |gem| Fledge::LicensePolicy.ruling(Fledge::LicensePolicy.gem_license(gem.licenses)) == :both }.map(&:full_name)
+  end
+
   def test_a_gem_with_no_license_in_its_folder_or_kept_for_it_has_none
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "README.md"), "MIT License\n")

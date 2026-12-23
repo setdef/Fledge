@@ -111,7 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fledge build` tells you to upgrade Fledge, and gives the address of its [releases](https://github.com/setdef/Fledge/releases), when GitHub answers 404, 410, or 451 (a file withheld for legal reasons) for a runtime or the `SHA256SUMS` of your version, where it said only that it could not download the file, or that your version has no release. A failure that says nothing about the version, such as no network, a timeout, a server's error, or a mirror that lacks the file, doesn't. The message also says how to build on runtimes you built yourself. See [When the release no longer has the runtime](docs/how-to/runtimes.md#when-the-release-no-longer-has-the-runtime).
 - `fledge ios project`, and so `fledge ios run`, writes an app's Xcode project with about a third fewer processor seconds, and in less time: `examples/hello` takes 5.2 processor seconds in place of 8.8. The Xcode tools that finish the app's frameworks, `install_name_tool` and `plutil`, start once for all of them, not once for each.
 
-## [0.28.0] - 2026-12-14
+## [0.28.0] - 2026-12-14 [YANKED]
 
 ### Changed
 
@@ -125,7 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Windows, iOS, and Android, `require "openssl"` sets `SSL_CERT_FILE` in the app's `ENV` to the CA certificates the runtime contains, where it set `PORTABLE_RUBY_SSL_CERT_FILE`, and leaves `ENV` as it is when `SSL_CERT_FILE` or `SSL_CERT_DIR` is set already. A program that the app starts after that receives the variable, and one that reads it, such as curl, trusts the same certificates.
 - Desktop runtimes contain Bundler 4.1.1, where v0.27.0's contain 4.1.2. A project whose `Gemfile.lock` ends with `BUNDLED WITH 4.1.2` still builds when the lockfile has that Bundler's checksum, and then ships Bundler 4.1.2 in the app as well. To use the runtime's, run `gem install bundler -v 4.1.1`, then `bundle update --bundler=4.1.1`.
 
-## [0.27.0] - 2026-12-14
+## [0.27.0] - 2026-12-14 [YANKED]
 
 ### Changed
 

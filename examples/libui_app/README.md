@@ -11,11 +11,11 @@ A program that opens a window is where shipping Ruby hurts most. The person who 
 ## What it shows
 
 - **A windowed app.** `kind windowed` makes a `.app` bundle on macOS, a program Windows starts without a console, and a folder with a desktop entry and icons on Linux.
-- **Identity.** `name`, `identifier`, `version`, `publisher`, `copyright`, `description`, `long_description`, and `homepage`, each where its system shows it, and `license_file`, which the Windows setup program shows before it installs.
+- **Identity.** `name`, `identifier`, `version`, `publisher`, `copyright`, `description`, `long-description`, and `homepage`, each where its system shows it, and `license-file`, which the Windows setup program shows before it installs.
 - **Icons.** `icon "icons/icon"` names `icons/icon.icns` for macOS, `icons/icon.ico` for Windows, and `icons/icon-16.png` to `icons/icon-512.png` for Linux.
 - **Installers.** `installers dmg nsis` asks for a disk image and a setup program beside each archive.
 - **A gem that carries a library.** LibUI's builds for each platform carry libui-ng's shared library, and its `Gemfile.lock` locks the four platforms those builds exist for: `arm64-darwin`, `x86_64-linux`, `aarch64-linux`, and `x64-mingw-ucrt`.
-- **Libraries the desktop provides.** On Linux, libui-ng links GTK 3, Pango, Cairo, and GDK, which no gem carries, so `linux: system_libraries` names them as the distribution's ([Ship gems with C extensions](../../docs/how-to/native-gems.md#linux-libraries-from-the-distribution)).
+- **Libraries the desktop provides.** On Linux, libui-ng links GTK 3, Pango, Cairo, and GDK, which no gem carries, so `system-libraries` in the `linux` node names them as the distribution's ([Ship gems with C extensions](../../docs/how-to/native-gems.md#linux-libraries-from-the-distribution)).
 - **Microsoft's Visual C++ runtime.** On Windows, LibUI's DLL needs it, and `accept-additional-license-obligations { visual-c-runtime }` has the app ship the building computer's copies ([Ship gems with C extensions](../../docs/how-to/native-gems.md#windows-microsofts-visual-c-runtime)). You may distribute those copies only if you hold the rights to them.
 
 Focus Timer is a desktop app: LibUI has no build for a phone.
@@ -89,7 +89,7 @@ Those four platforms are the ones LibUI has a build for, so Focus Timer builds o
 
 - [`main.rb`](main.rb): the window, the menu, and the settings form, made with LibUI's calls, and the one-second tick that drives the clock. libui-ng's menus must exist before its first window, and every control must be destroyed before the app ends, or on Windows libui-ng exits with status 3; the comments say where each of those happens.
 - [`timer.rb`](timer.rb): the clock, with no window.
-- [`fledge.kdl`](fledge.kdl): every node a windowed app shows its systems, and why the `linux` and `windows` nodes are there.
+- [`fledge.kdl`](fledge.kdl): every node a windowed app shows its systems, and why the `linux` and `accept-additional-license-obligations` nodes are there.
 - [`Gemfile`](Gemfile) and [`Gemfile.lock`](Gemfile.lock): one gem, locked for the four platforms it has a build for.
 
 ## Use this example if you need to

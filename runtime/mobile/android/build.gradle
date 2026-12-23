@@ -16,7 +16,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        minSdk = 26
+        minSdk = 34
         // The library's native methods are found by name, so an app that
         // shrinks its code with R8 keeps them.
         consumerProguardFiles 'consumer-rules.pro'

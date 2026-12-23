@@ -521,14 +521,14 @@ class MobileExtensionsBuildTest < Minitest::Test
   end
 
   # What Android offers every app is the NDK's public libraries at the
-  # runtime's API level, 26, whose stubs the NDK holds for each ABI, but
+  # runtime's API level, 34, whose stubs the NDK holds for each ABI, but
   # the system's own libc++.so, which no app may link
   # (Fledge::Linkage::SYSTEM_LIBRARIES).
-  def test_the_libraries_android_offers_every_app_are_the_ndks_stubs_for_api_26
+  def test_the_libraries_android_offers_every_app_are_the_ndks_stubs_for_api_34
     ndk = android_ndk
     pattern = Fledge::Linkage::SYSTEM_LIBRARIES.fetch("android").first
     %w[aarch64-linux-android x86_64-linux-android].each do |triple|
-      stubs = Dir.children(File.join(ndk.bin, "..", "sysroot", "usr", "lib", triple, "26")).grep(/\.so\z/).sort - ["libc++.so"]
+      stubs = Dir.children(File.join(ndk.bin, "..", "sysroot", "usr", "lib", triple, "34")).grep(/\.so\z/).sort - ["libc++.so"]
       assert_equal stubs, stubs.grep(pattern), triple
       refute_match pattern, "libc++.so", triple
       assert_equal stubs.size, pattern.source.count("|") + 1, "#{triple}: one name in the pattern for each stub"
@@ -579,7 +579,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       files: { "thing.c" => "int thing(void) { return 1; }\n", "aarch64-linux/libthing.so" => "", "x86_64-linux/libthing.so" => "" })
     folder = File.join(@dir, "gems", "thing", "ext")
     %w[aarch64 x86_64].each do |arch|
-      system(File.join(ndk.bin, "#{arch}-linux-android26-clang"), "-shared", "-fPIC", "-o", File.join(folder, "#{arch}-linux", "libthing.so"),
+      system(File.join(ndk.bin, "#{arch}-linux-android34-clang"), "-shared", "-fPIC", "-o", File.join(folder, "#{arch}-linux", "libthing.so"),
         File.join(folder, "thing.c"), exception: true)
     end
 

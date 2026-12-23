@@ -67,7 +67,7 @@ Each prints the project's folder. An iOS project holds `NAME.xcodeproj`, which X
 From there, it's the platform's workflow:
 
 - **iOS:** open `dist/Basket-ios/Basket.xcodeproj` in Xcode, choose your team under Signing & Capabilities, and run or archive the app. The app runs on iOS and iPadOS 15.0 and later, on iPhone and iPad.
-- **Android:** build with the project's Gradle wrapper, `./gradlew assembleDebug` or `./gradlew bundleRelease` in `dist/Basket-android`, or open the folder in Android Studio. The app runs on Android 8.0 (API 26) and later.
+- **Android:** build with the project's Gradle wrapper, `./gradlew assembleDebug` or `./gradlew bundleRelease` in `dist/Basket-android`, or open the folder in Android Studio. The app runs on Android 14 (API 34) and later.
 
 > [!WARNING]
 > fledge replaces the project folder each time it writes it. Don't edit the project in `dist`: put your changes in a host folder (see [Change the host](#change-the-host)), so that each build carries them.

@@ -39,9 +39,9 @@ class RuntimeBuilder
     # The oldest iOS a runtime runs on, which Outfit's iOS ruby declares.
     IOS_MINIMUM = "15.0"
 
-    # The oldest Android: API 26, Android 8.0, the first whose C library
-    # has nl_langinfo, which Ruby's localeinit.c calls.
-    ANDROID_API = 26
+    # The oldest Android a runtime runs on, which Outfit's Android ruby
+    # declares: API 34, Android 14.
+    ANDROID_API = 34
 
     PLATFORMS = {
       "ios" => Platform.new(name: "ios", hosts: %w[arm64-darwin], targets: [

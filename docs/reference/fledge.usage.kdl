@@ -226,7 +226,7 @@ cmd "android" subcommand_required=#true help="Write or run the app for Android" 
         """
     cmd "project" effect="write" help="Write the app's Gradle project" {
         long_help """
-            Writes a Gradle project (Android 8.0 and later) with your program and its gems, and prints the folder's path. Build it with its gradlew, or open it in Android Studio.
+            Writes a Gradle project (Android 14 and later) with your program and its gems, and prints the folder's path. Build it with its gradlew, or open it in Android Studio.
 
             The app needs an identifier in fledge.kdl, such as identifier "com.example.Greet", and a Gemfile.lock that locks ruby.
             """

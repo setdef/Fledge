@@ -37,7 +37,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 | Phone | The app runs on | Processors | Project written on |
 | - | - | - | - |
 | `ios` | iOS and iPadOS 15.0 and later, on iPhone and iPad | the device's arm64, and the Simulator's on Apple silicon | `arm64-darwin` |
-| `android` | Android 8.0 (API 26) and later; the project targets API 36 | `arm64-v8a` and `x86_64` | `arm64-darwin`, `x86_64-linux`, `x64-mingw-ucrt` |
+| `android` | Android 14 (API 34) and later; the project targets API 36 | `arm64-v8a` and `x86_64` | `arm64-darwin`, `x86_64-linux`, `x64-mingw-ucrt` |
 
 ## Ruby
 

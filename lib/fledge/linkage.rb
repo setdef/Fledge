@@ -66,9 +66,9 @@ module Fledge
     # <tt>delvewheel/_dll_list.py</tt>); each DLL that list's
     # <tt>ignore_names_x64</tt> or <tt>ignore_names_arm64</tt> names is
     # SYSTEM_DLLS. On macOS, anything in <tt>/usr/lib</tt> and the system's
-    # frameworks. On Android, the NDK's public libraries for API 26, the
+    # frameworks. On Android, the NDK's public libraries for API 34, the
     # oldest the runtime runs on, as the pinned NDK holds their stubs in
-    # <tt>sysroot/usr/lib/TRIPLE/26/</tt>, where
+    # <tt>sysroot/usr/lib/TRIPLE/34/</tt>, where
     # bionic's <tt>android-changes-for-ndk-developers.md</tt> ("Private
     # API") says the complete list of public libraries is, since from API
     # 24 Android's linker loads an app no other library of the system's;
@@ -81,7 +81,7 @@ module Fledge
       ],
       "linux-musl" => [/\A(?:libc\.so|libc\.musl-(?:x86_64|aarch64)\.so\.1|libz\.so\.1)\z/, /\Ald-musl-(?:x86_64|aarch64)\.so\.1\z/],
       "android" => [
-        /\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\+\+|libsync|libvulkan|libz)\.so\z/,
+        /\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libamidi|libandroid|libbinder_ndk|libc|libcamera2ndk|libdl|libicu|libjnigraphics|liblog|libm|libmediandk|libnativehelper|libnativewindow|libneuralnetworks|libstdc\+\+|libsync|libvulkan|libz)\.so\z/,
       ],
       "darwin" => [%r{\A/usr/lib/[^/]+\.dylib\z}, %r{\A/System/Library/Frameworks/}],
       "windows" => [/\Aapi-ms-win-[a-z0-9-]+\.dll\z/i, /\Acombase\.dll\z/i],

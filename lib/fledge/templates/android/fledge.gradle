@@ -3,7 +3,7 @@
 // the Android Gradle plugin. Add what your app needs to build.gradle,
 // after its apply line, rather than here. The app, with its identity from
 // fledge.kdl, targeting API 36, as Google Play requires of new apps and
-// updates since 2026-08-31, and running on API 26 and later, as Fledge's
+// updates since 2026-08-31, and running on API 34 and later, as Fledge's
 // Android runtime does. Its Ruby, its program, and its gems
 // are the folder fledge/, which the task fledgeAsset stores, uncompressed,
 // as the asset fledge.zip, which org.setdef.fledge.FledgeRuby, in
@@ -45,7 +45,7 @@ android {
 
     defaultConfig {
         applicationId = '@@APPLICATION_ID@@'
-        minSdk = 26
+        minSdk = 34
         targetSdk = 36
         versionCode = @@VERSION_CODE@@
         versionName = '@@VERSION_NAME@@'

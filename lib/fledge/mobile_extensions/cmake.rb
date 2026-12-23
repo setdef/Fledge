@@ -32,8 +32,8 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30.0.16248370", abi: "x86_64", compiler: "x86_64-linux-android26-clang")
-    #   # => "...set(ANDROID_ABI x86_64)\nset(ANDROID_PLATFORM android-26)\ninclude(\"/sdk/ndk/30.0.16248370/build/cmake/android.toolchain.cmake\")\n"
+    #   Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30.0.16248370", abi: "x86_64", compiler: "x86_64-linux-android34-clang")
+    #   # => "...set(ANDROID_ABI x86_64)\nset(ANDROID_PLATFORM android-34)\ninclude(\"/sdk/ndk/30.0.16248370/build/cmake/android.toolchain.cmake\")\n"
     #--
     # SPDX-SnippetEnd
     #++
@@ -82,7 +82,7 @@ module Fledge
       # The toolchain file for the Android ABI +abi+ (<tt>x86_64</tt>),
       # from the NDK at +ndk+, for the API level in the name of the NDK's
       # +compiler+ the runtime was built with
-      # (<tt>x86_64-linux-android26-clang</tt>). It links the NDK's shared
+      # (<tt>x86_64-linux-android34-clang</tt>). It links the NDK's shared
       # C++ runtime, <tt>libc++_shared.so</tt>, which every other C++
       # library of the app links, unless the gem's build names another in
       # <tt>ANDROID_STL</tt>: the NDK's file alone would link each shared
@@ -95,7 +95,7 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileExtensions::CMake.android(ndk: "/ndk", abi: "arm64-v8a", compiler: "aarch64-linux-android26-clang")
+      #   Fledge::MobileExtensions::CMake.android(ndk: "/ndk", abi: "arm64-v8a", compiler: "aarch64-linux-android34-clang")
       #   # => "...set(ANDROID_ABI arm64-v8a)\n..."
       #--
       # SPDX-SnippetEnd

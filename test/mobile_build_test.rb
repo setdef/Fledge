@@ -843,7 +843,7 @@ class MobileBuildTest < Minitest::Test
   # that line gives way to it, and a false after it is refused.
   def test_an_android_hosts_build_gradle_applies_fledges_and_adds_to_it
     applied = "plugins {\n    id 'com.android.application'\n}\n\napply from: 'fledge.gradle'\n"
-    adds = "\nandroid {\n    defaultConfig {\n        minSdk = 28\n    }\n}\n"
+    adds = "\nandroid {\n    defaultConfig {\n        minSdk = 35\n    }\n}\n"
     off = "android.packaging.jniLibs.useLegacyPackaging = false\n"
     log = StringIO.new
 

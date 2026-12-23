@@ -143,7 +143,7 @@ module Fledge
       # have no headers for the target, or headers of another version
       # that clash with the NDK's. It gets the NDK's sysroot, and
       # the clang target +cc+ is named for, with the API level the
-      # runtime was built for (<tt>aarch64-linux-android26</tt>): left to
+      # runtime was built for (<tt>aarch64-linux-android34</tt>): left to
       # itself bindgen passes Rust's, which has none, and the NDK's
       # headers refuse a target without one (<tt>sys/cdefs.h</tt>);
       # bindgen takes an explicit <tt>--target</tt> over its own

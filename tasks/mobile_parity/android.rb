@@ -22,6 +22,9 @@ class MobileParity
     # How long an app may take, from launch to its status.
     TIMEOUT = 300
 
+    # The oldest Android the apps run on, as its API level.
+    OLDEST = RuntimeBuilder::Mobile::ANDROID_API
+
     # The host app's activity in every project fledge android project writes.
     ACTIVITY = "org.setdef.fledge.host.MainActivity"
 
@@ -157,7 +160,7 @@ class MobileParity
     # JDK's jar, which every computer that builds the project has: each
     # aligned for 16 KB pages with fledge.zip stored and its native
     # libraries compressed, and the base module's main APKs, one for each range of API
-    # levels from API 26, each holding fledge.zip and targeting API 36.
+    # levels from OLDEST, each holding fledge.zip and targeting API 36.
     def self.check_splits(apks, work:, out:)
       into = File.join(work, "apks")
       FileUtils.mkdir_p(into)
@@ -168,7 +171,7 @@ class MobileParity
 
       (splits - masters).each { |split| check(split, out, base: false) }
       lowest = masters.map { |master| check(master, out, from: nil) }.min
-      raise "#{apks} has no base-master APK for API 26, but from API #{lowest}" unless lowest == 26
+      raise "#{apks} has no base-master APK for API #{OLDEST}, but from API #{lowest}" unless lowest == OLDEST
 
       out.puts "#{File.basename(apks)}: #{splits.map { |split| "#{File.basename(split)} (#{File.size(split)} bytes)" }.sort.join(', ')}"
     end
@@ -229,7 +232,7 @@ class MobileParity
     # build tools. With +versions+ (Versions), the versionCode and
     # versionName in aapt2's badging must be those it gives. Returns the
     # lowest API the APK runs on, or nil when +base+ is false.
-    def self.check(apk, out, base: true, from: 26, versions: nil)
+    def self.check(apk, out, base: true, from: OLDEST, versions: nil)
       sdk = ENV["ANDROID_HOME"] || ENV["ANDROID_SDK_ROOT"] or raise "the check needs ANDROID_HOME, the Android SDK"
       tools = build_tools(sdk)
       host = Fledge::Platform.local
@@ -246,7 +249,7 @@ class MobileParity
       badging = Open3.capture2(File.join(tools, host.executable("aapt2")), "dump", "badging", apk).first
       lowest = badging[/^minSdkVersion:'(\d+)'\r?$/, 1]&.to_i
       if !badging.include?("targetSdkVersion:'36'") || lowest.nil? || (from && lowest != from)
-        raise "#{apk} does not target API 36 from API #{from || 26} or later:\n#{badging}"
+        raise "#{apk} does not target API 36 from API #{from || OLDEST} or later:\n#{badging}"
       end
 
       problems = versions ? versions.android_problems(*Versions.badged(badging)) : []

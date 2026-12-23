@@ -134,16 +134,16 @@ class MobileExtensionsTest < Minitest::Test
   def test_rust_for_an_android_abi_takes_the_ndks_compilers_for_that_target_alone
     bin = "/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
     resource = "/ndk/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/21"
-    environment = Fledge::MobileExtensions::Rust.android("x86_64-linux-android", bin:, cc: "#{bin}/x86_64-linux-android26-clang", resource:)
+    environment = Fledge::MobileExtensions::Rust.android("x86_64-linux-android", bin:, cc: "#{bin}/x86_64-linux-android34-clang", resource:)
 
     assert_equal({
       "CARGO_BUILD_TARGET" => "x86_64-linux-android",
-      "CC_x86_64_linux_android" => "#{bin}/x86_64-linux-android26-clang",
-      "CXX_x86_64_linux_android" => "#{bin}/x86_64-linux-android26-clang++",
+      "CC_x86_64_linux_android" => "#{bin}/x86_64-linux-android34-clang",
+      "CXX_x86_64_linux_android" => "#{bin}/x86_64-linux-android34-clang++",
       "AR_x86_64_linux_android" => "#{bin}/llvm-ar",
       "LIBCLANG_PATH" => "/ndk/toolchains/llvm/prebuilt/linux-x86_64/lib",
       "BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android" =>
-        "--target=x86_64-linux-android26 --sysroot=/ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot -resource-dir #{resource}",
+        "--target=x86_64-linux-android34 --sysroot=/ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot -resource-dir #{resource}",
     }, environment)
   end
 
@@ -169,7 +169,7 @@ class MobileExtensionsTest < Minitest::Test
   def test_the_toolchain_file_of_each_phone_names_the_command_that_wrote_it
     assert_includes Fledge::MobileExtensions::CMake.ios(triple: "arm64-apple-ios15.0", sysroot: "/s", cc: "cc", cxx: "c++"),
       "# Written by fledge ios project for one target"
-    assert_includes Fledge::MobileExtensions::CMake.android(ndk: "/ndk", abi: "x86_64", compiler: "x86_64-linux-android26-clang"),
+    assert_includes Fledge::MobileExtensions::CMake.android(ndk: "/ndk", abi: "x86_64", compiler: "x86_64-linux-android34-clang"),
       "# Written by fledge android project for one target"
   end
 
@@ -339,10 +339,10 @@ class MobileExtensionsTest < Minitest::Test
   # For an Android ABI, the NDK's own toolchain file, given the ABI and
   # the API level the runtime was built for, as Gradle gives it.
   def test_an_android_toolchain_file_takes_the_ndks_with_the_abi_and_api_level
-    text = Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30", abi: "x86_64", compiler: "x86_64-linux-android26-clang")
+    text = Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30", abi: "x86_64", compiler: "x86_64-linux-android34-clang")
 
     assert_includes text, "set(ANDROID_ABI x86_64)"
-    assert_includes text, "set(ANDROID_PLATFORM android-26)"
+    assert_includes text, "set(ANDROID_PLATFORM android-34)"
     assert_includes text, 'include("/sdk/ndk/30/build/cmake/android.toolchain.cmake")'
   end
 
@@ -350,7 +350,7 @@ class MobileExtensionsTest < Minitest::Test
   # links, unless the gem's own build names another, and before the
   # NDK's file, which would otherwise choose the static one.
   def test_an_android_toolchain_file_takes_the_shared_cpp_runtime_unless_the_build_names_one
-    text = Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30", abi: "x86_64", compiler: "x86_64-linux-android26-clang")
+    text = Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30", abi: "x86_64", compiler: "x86_64-linux-android34-clang")
 
     assert_includes text, "if(NOT DEFINED ANDROID_STL)\n  set(ANDROID_STL c++_shared)\nendif()\n"
     assert_operator text.index("ANDROID_STL"), :<, text.index("include(")
@@ -361,7 +361,7 @@ class MobileExtensionsTest < Minitest::Test
   def test_a_toolchain_file_says_what_wrote_it_and_cites_no_record
     files = [
       Fledge::MobileExtensions::CMake.ios(triple: "arm64-apple-ios15.0", sysroot: "/s", cc: "cc", cxx: "c++"),
-      Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30", abi: "x86_64", compiler: "x86_64-linux-android26-clang"),
+      Fledge::MobileExtensions::CMake.android(ndk: "/sdk/ndk/30", abi: "x86_64", compiler: "x86_64-linux-android34-clang"),
     ]
 
     files.each do |text|
@@ -371,7 +371,7 @@ class MobileExtensionsTest < Minitest::Test
   end
 
   def test_a_path_in_a_toolchain_file_stays_one_cmake_string
-    text = Fledge::MobileExtensions::CMake.android(ndk: '/my "ndk" $HOME\\x', abi: "x86_64", compiler: "x86_64-linux-android26-clang")
+    text = Fledge::MobileExtensions::CMake.android(ndk: '/my "ndk" $HOME\\x', abi: "x86_64", compiler: "x86_64-linux-android34-clang")
 
     assert_includes text, 'include("/my \\"ndk\\" \\$HOME\\\\x/build/cmake/android.toolchain.cmake")'
   end

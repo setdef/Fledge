@@ -21,6 +21,26 @@ class MobileRuntimeTest < Minitest::Test
     refute_predicate mobile("android"), :windows?
   end
 
+  # What gives a developer the oldest Android an app runs on, each with
+  # the pattern of its API level there.
+  OLDEST_ANDROID = {
+    "README.md" => /^\| Android \| 14 \(API (\d+)\) and later/,
+    "docs/how-to/phones.md" => /Android 14 \(API (\d+)\) and later/,
+    "docs/reference/platforms.md" => /Android 14 \(API (\d+)\) and later/,
+    "docs/reference/fledge-kdl.md" => /takes the place of fledge's (\d+) here/,
+    "lib/fledge/templates/android/fledge.gradle" => /^ *minSdk = (\d+)$/,
+    "runtime/mobile/android/build.gradle" => /^ *minSdk = (\d+)$/,
+  }.freeze
+
+  # Android's installer holds an app to the minSdk of its Gradle project,
+  # and Gradle holds that to the runtime's, so a page or a project that
+  # gives another level misleads whoever builds or installs the app.
+  def test_every_page_and_project_gives_the_oldest_android_a_runtime_runs_on
+    given = OLDEST_ANDROID.to_h { |path, pattern| [path, File.read(File.join(RuntimeBuilder::ROOT, path))[pattern, 1]] }
+
+    assert_equal OLDEST_ANDROID.transform_values { RuntimeBuilder::Mobile::ANDROID_API.to_s }, given
+  end
+
   # iOS's CRuby reports arm64-darwin, as macOS's does, so a target named
   # after RUBY_PLATFORM would let Bundler pick a macOS gem that can never
   # load on a phone. RubyGems knows no iOS, and reads "ios" as an unknown

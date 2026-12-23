@@ -688,13 +688,13 @@ apply from: 'fledge.gradle'
 
 android {
     defaultConfig {
-        minSdk = 28
+        minSdk = 35
     }
 }
 ```
 <!-- SPDX-SnippetEnd -->
 
-Gradle runs `fledge.gradle` where `build.gradle` applies it, so a value that `build.gradle` sets after that line takes the place of fledge's, as `minSdk = 28` takes the place of fledge's 26 here. Keep `useLegacyPackaging`, which `fledge.gradle` sets to `true`: without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a `build.gradle` that sets it to `false` after the `apply from:` line, or that neither applies `fledge.gradle` nor sets it to `true`. A host must not hold a `fledge.gradle` of its own, and fledge refuses one that does.
+Gradle runs `fledge.gradle` where `build.gradle` applies it, so a value that `build.gradle` sets after that line takes the place of fledge's, as `minSdk = 35` takes the place of fledge's 34 here. A `minSdk` below 34 fails the build, because Gradle holds an app to the oldest Android its libraries run on. Keep `useLegacyPackaging`, which `fledge.gradle` sets to `true`: without it, Android installs none of the app's native libraries as files, and Ruby can't load its extensions. fledge refuses a `build.gradle` that sets it to `false` after the `apply from:` line, or that neither applies `fledge.gradle` nor sets it to `true`. A host must not hold a `fledge.gradle` of its own, and fledge refuses one that does.
 
 Android's `applicationId` is the `identifier`, and Android is stricter than other systems: each part between dots must begin with a letter and hold only letters, digits, and underscores. fledge refuses `com.example.cool-app` for Android and suggests `com.example.cool_app`.
 

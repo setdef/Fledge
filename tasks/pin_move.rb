@@ -599,17 +599,18 @@ class PinMove
 
   # +text+, CHANGELOG.md, with the move under the unreleased changes:
   # a line already there for +title+ keeps the version it moved from,
-  # since the next release's readers never had the one between. A move
-  # that breaks Fledge's users (runtime/upstreams.yml's breaking) says so
-  # with +breaking+, its reason, and a line that said so stays breaking.
+  # since the next release's readers never had the one between, and what
+  # follows that version, since a person may have written there what the
+  # release asks of its readers. A move that breaks Fledge's users
+  # (runtime/upstreams.yml's breaking) says so with +breaking+, its
+  # reason, and a line that said so stays breaking.
   private def changelog(text, title, from, to, breaking = nil)
     head = text.index("## [Unreleased]\n") or raise Error, "CHANGELOG.md has no [Unreleased] section"
     stop = text.index(/^## \[/, head + 1) || text.size
     section = text[head...stop]
-    line = /^- (?:#{Regexp.escape(BREAKING)})?#{Regexp.escape(title)} \S+, from (\S+)\.(?: .*)?\n/
-    section = if (earlier = section[line, 1])
-      reason = breaking || section[line][/\A- #{Regexp.escape(BREAKING)}.*, from \S+\. (.*)\n/, 1]
-      section.sub(line) { entry(title, earlier, to, reason) }
+    line = /^- (?<mark>#{Regexp.escape(BREAKING)})?#{Regexp.escape(title)} \S+, from (?<from>\S+)\.(?<rest>(?: .*)?)\n/
+    section = if (earlier = line.match(section))
+      section.sub(line) { entry(title, earlier[:from], to, breaking, marked: earlier[:mark], rest: earlier[:rest]) }
     elsif section.include?("### Changed\n\n") then section.sub(/^### Changed\n\n(?:- .*\n)*/) { |list| list + entry(title, from, to, breaking) }
     else
       at = section.index(/^### (?:Deprecated|Removed|Fixed|Security)\n/) || section.size
@@ -618,10 +619,13 @@ class PinMove
     text[0...head] + section + text[stop..].to_s
   end
 
-  # The entry for a move of +title+, marked as breaking, with +reason+,
-  # when one is given.
-  private def entry(title, from, to, reason = nil)
-    reason ? "- #{BREAKING}#{title} #{to}, from #{from}. #{reason}\n" : "- #{title} #{to}, from #{from}.\n"
+  # The entry for a move of +title+, with +rest+, what already follows the
+  # version it moved from. It is marked as breaking when it was, +marked+,
+  # or when +breaking+, the reason this move breaks, is given, which goes
+  # before +rest+ unless +rest+ gives it.
+  private def entry(title, from, to, breaking, marked: nil, rest: "")
+    rest = " #{breaking}#{rest}" if breaking && !rest.include?(breaking)
+    "- #{BREAKING if marked || breaking}#{title} #{to}, from #{from}.#{rest}\n"
   end
 end
 

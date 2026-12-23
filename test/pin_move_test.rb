@@ -982,6 +982,36 @@ class PinMoveTest < Minitest::Test
     end
   end
 
+  # CHANGELOG with +entry+ under its unreleased changes.
+  def changelog_with(entry) = CHANGELOG.sub("### Fixed\n") { "### Changed\n\n#{entry}\n### Fixed\n" }
+
+  # What a person added to an entry, such as what a developer owes for a
+  # library the move brought in, outlasts every later move of the pin.
+  def test_a_later_move_keeps_what_a_person_wrote_after_the_version_an_entry_moved_from
+    entry = "- Outfit's rubies 0.1.0, from 0.0.9. Read [what GMP's license asks](docs/gmp.md) (\\1).\n  It is under the LGPL.\n"
+    move_outfit(changelog: changelog_with(entry)) do |move|
+      assert_includes move.read("CHANGELOG.md"), "### Changed\n\n#{entry.sub('0.1.0', '0.1.1')}\n### Fixed\n"
+    end
+  end
+
+  def test_a_later_move_keeps_what_a_person_wrote_after_a_breaking_entrys_reason
+    reason = entries.fetch("outfit").dig("breaking", "reason")
+    entry = "- **Breaking:** Outfit's rubies 0.1.0, from 0.0.9. #{reason} Apps now hold GMP.\n"
+    changelog = changelog_with(entry)
+    move_outfit("0.2.0", ruby: "4.2.0-dev", changelog:) do |move|
+      assert_includes move.read("CHANGELOG.md"), entry.sub("0.1.0", "0.2.0")
+    end
+  end
+
+  def test_a_breaking_move_puts_its_reason_before_what_a_person_wrote_in_a_plain_entry
+    reason = entries.fetch("outfit").dig("breaking", "reason")
+    entry = "- Outfit's rubies 0.1.0, from 0.0.9. Apps now hold GMP.\n"
+    changelog = changelog_with(entry)
+    move_outfit("0.2.0", ruby: "4.2.0-dev", changelog:) do |move|
+      assert_includes move.read("CHANGELOG.md"), "- **Breaking:** Outfit's rubies 0.2.0, from 0.0.9. #{reason} Apps now hold GMP.\n"
+    end
+  end
+
   # outfit-rb/builds holds Ruby's newest release, previews and release
   # candidates included, so one pin goes from a preview to a release and to
   # each release after it, and only a new minor is breaking.

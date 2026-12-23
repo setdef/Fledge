@@ -250,10 +250,38 @@ class RubySpecTest < Minitest::Test
     assert_raises(RuntimeError) { RubySpec::Phone.ruby("[BUG] Segmentation fault\n") }
   end
 
-  # mspec-run's arguments load the phones' formatter and run every
-  # directory the desktop runs, optional included, and leave out nothing.
-  def test_a_phones_arguments_run_every_directory
-    assert_equal ["-B", "../phone_config.rb", "--timeout", "300", *RubySpec::DIRECTORIES], RubySpec::Phone::ARGUMENTS
+  LISTS = RubySpec::OutfitSet::Lists.new(
+    failing: ["core: Process.spawn starts nothing"],
+    files: %w[core/process/daemon_spec.rb library/etc],
+    examples: ["Addrinfo#getnameinfo returns the node and service names"],
+  )
+
+  # mspec-run's arguments load the phones' formatter, leave out each
+  # example and file Outfit's set leaves out on that phone, and run every
+  # directory the desktop runs, optional included.
+  def test_a_phones_arguments_leave_out_what_outfits_set_leaves_out
+    arguments = RubySpec::Phone.arguments(LISTS)
+
+    assert_equal ["-B", "../phone_config.rb", "--timeout", "300"], arguments.first(4)
+    assert_equal RubySpec::DIRECTORIES, arguments & RubySpec::DIRECTORIES
+    assert_equal ["^core/process/daemon_spec.rb", "^library/etc"], arguments.last(2)
+    assert_operator arguments.index("^library/etc"), :>, arguments.index("security")
+    assert_includes arguments, "optional"
+  end
+
+  # An example Outfit's set leaves out is the one with that description,
+  # and no other example whose description holds it: mspec-run's -E
+  # leaves out each of those too, unseen, where -P leaves out each
+  # example its pattern matches.
+  def test_a_phone_leaves_out_only_the_examples_with_the_descriptions_outfits_set_gives
+    arguments = RubySpec::Phone.arguments(LISTS)
+    patterns = arguments.each_cons(2).filter_map { |flag, value| Regexp.new(value) if flag == "-P" }
+
+    refute_includes arguments, "-E"
+    assert_equal 1, patterns.size
+    assert_match patterns.first, "Addrinfo#getnameinfo returns the node and service names"
+    refute_match patterns.first, "Addrinfo#getnameinfo returns the node and service names for an IPv6 address"
+    refute_match patterns.first, "Socket Addrinfo#getnameinfo returns the node and service names"
   end
 
   # What mspec-run prints for a directory whose run found +failures+ and
@@ -340,6 +368,27 @@ class RubySpecTest < Minitest::Test
     end
   end
 
+  def test_a_phone_runs_every_spec_file_but_those_it_leaves_out_whole
+    Dir.mktmpdir do |folder|
+      files = %w[
+        core/array/each_spec.rb
+        command_line/dash_e_spec.rb
+        library/etc/getpwuid_spec.rb
+        library/etc/sub/struct_spec.rb
+        core/process/daemon_spec.rb
+        optional/capi/array_spec.rb
+      ]
+      files.each do |file|
+        FileUtils.mkdir_p(File.dirname(File.join(folder, "spec", file)))
+        File.write(File.join(folder, "spec", file), "")
+      end
+      nothing = RubySpec::OutfitSet::Lists.new(failing: [], files: [], examples: [])
+
+      assert_equal 3, RubySpec::Phone.held(folder, LISTS), "daemon_spec.rb and everything of library/etc are left out"
+      assert_equal 6, RubySpec::Phone.held(folder, nothing), "every spec file runs"
+    end
+  end
+
   LOG = "ruby/spec report: in /report.txt\n"
 
   def report(failures, files: 2)
@@ -396,40 +445,52 @@ class RubySpecTest < Minitest::Test
   end
 
   # What an unpacked archive of the builder holds that the reader needs:
-  # tasks/ruby_spec.rb with its lists, which ends as the real one does,
-  # requiring a file of a submodule the archive lacks.
-  def builder(folder, failing: '{ "ios" => { "core: A#a fails" => "why" }, "android" => { "core: B#b fails" => "why" }, "x86_64-linux-musl" => { "library: C.c fails" => "why" }, "aarch64-linux-musl" => {} }')
+  # tasks/ruby_spec.rb with the two lists, which ends as the real one
+  # does, requiring a file of a submodule the archive lacks.
+  def builder(folder, failing: '{ "ios" => { "core: A#a fails" => "why" }, "android" => { "core: B#b fails" => "why" }, "x86_64-linux-musl" => { "library: C.c fails" => "why" }, "aarch64-linux-musl" => {} }',
+    left_out: '{ "ios" => [LeftOut.new("r", %w[core/a_spec.rb], ["an example"])], "android" => [LeftOut.new("r", [], ["another"])] }', tail: 'require_relative "../patches/lib/series"'
+  )
     FileUtils.mkdir_p(File.join(folder, "tasks"))
     File.write(File.join(folder, "tasks", "ruby_spec.rb"), <<~RUBY)
       module RubySpec
+        module Phone
+          LeftOut = Struct.new(:reason, :files, :examples)
+          LEFT_OUT = #{left_out}
+        end
         FAILING = #{failing}
       end
-      require_relative "../patches/lib/series"
+      #{tail}
     RUBY
     folder
   end
 
   def test_the_lists_are_read_from_the_builders_own_file_in_a_ruby_of_its_own
     Dir.mktmpdir do |folder|
-      failing = RubySpec::OutfitSet.for(sources: SET_SOURCES).failing(builder(folder))
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder))
 
-      assert_equal({
-        "ios" => ["core: A#a fails"],
-        "android" => ["core: B#b fails"],
-        "x86_64-linux-musl" => ["library: C.c fails"],
-        "aarch64-linux-musl" => [],
-      }, failing)
+      assert_equal %w[ios android x86_64-linux-musl aarch64-linux-musl], lists.keys
+      assert_equal [["core: A#a fails"], %w[core/a_spec.rb], ["an example"]], lists.fetch("ios").to_h.values
+      assert_equal [["core: B#b fails"], [], ["another"]], lists.fetch("android").to_h.values
     end
   end
 
-  def test_a_platform_with_no_list_of_examples_that_may_fail_is_an_error
-    RubySpec::OutfitSet::PLATFORMS.each do |missing|
-      Dir.mktmpdir do |folder|
-        failing = (RubySpec::OutfitSet::PLATFORMS - [missing]).to_h { |platform| [platform, {}] }.inspect
-        error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).failing(builder(folder, failing:)) }
+  # Outfit's set leaves nothing out on a musl Linux platform: its run is
+  # a desktop's, and only examples that may fail are listed.
+  def test_a_musl_platform_has_examples_that_may_fail_and_leaves_nothing_out
+    Dir.mktmpdir do |folder|
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder))
 
-        assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on #{missing}", error.message
-      end
+      assert_equal [["library: C.c fails"], [], []], lists.fetch("x86_64-linux-musl").to_h.values
+      assert_equal [[], [], []], lists.fetch("aarch64-linux-musl").to_h.values
+    end
+  end
+
+  def test_a_musl_platform_with_no_list_of_examples_that_may_fail_is_an_error
+    Dir.mktmpdir do |folder|
+      failing = '{ "ios" => {}, "android" => {}, "x86_64-linux-musl" => {} }'
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing:)) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on aarch64-linux-musl", error.message
     end
   end
 
@@ -437,10 +498,35 @@ class RubySpecTest < Minitest::Test
     Dir.mktmpdir do |folder|
       FileUtils.mkdir_p(File.join(folder, "tasks"))
       File.write(File.join(folder, "tasks", "ruby_spec.rb"), "require_relative '../patches/lib/series'\n")
-      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).failing(folder) }
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(folder) }
 
       assert_includes error.message, "reading Outfit's set at build-tools 5bd945b210c2 failed"
       assert_includes error.message, "loading stopped at: cannot load such file"
+    end
+  end
+
+  def test_a_phone_whose_lists_are_empty_has_those_lists
+    Dir.mktmpdir do |folder|
+      lists = RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => {}, "android" => {}, "x86_64-linux-musl" => {}, "aarch64-linux-musl" => {} }', left_out: '{ "ios" => [], "android" => [] }'))
+
+      assert_equal [[], [], []], lists.fetch("android").to_h.values
+      assert_equal [[], [], []], lists.fetch("ios").to_h.values
+    end
+  end
+
+  def test_a_phone_with_no_list_of_examples_that_may_fail_is_an_error
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, failing: '{ "ios" => { "x" => "y" }, "x86_64-linux-musl" => {}, "aarch64-linux-musl" => {} }')) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of examples that may fail on android", error.message
+    end
+  end
+
+  def test_a_phone_with_no_list_of_what_is_left_out_is_an_error
+    Dir.mktmpdir do |folder|
+      error = assert_raises(RuntimeError) { RubySpec::OutfitSet.for(sources: SET_SOURCES).lists(builder(folder, left_out: '{ "ios" => [LeftOut.new("r", ["f"], [])] }')) }
+
+      assert_equal "Outfit's set at build-tools 5bd945b210c2 has no list of what is left out on android", error.message
     end
   end
 end

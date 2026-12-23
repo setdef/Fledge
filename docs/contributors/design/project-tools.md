@@ -357,7 +357,7 @@ Rejected:
 
 **The builder of Outfit's release.** The ruby/spec check on a phone or a musl Linux platform needs Outfit's set of examples that may fail, which Outfit's builder keeps per release (parity.md, "ruby/spec"). The `outfit-build-tools` pin is the builder's archive at the commit that the release's `.github/workflows/ci.yml` calls `rubies.yml` at, and a move of `outfit` writes that commit, its archive's URL, and the archive's SHA-256 into it (`build_tools` in `runtime/upstreams.yml`). The move reads the workflow of the release it moves to, at its tag in outfit-rb/builds, and stops when the workflow calls `rubies.yml` at no commit or at more than one.
 
-The builder is free to change the file the set is read from in any release, so `pin_check.rb` reads the set in the archive a move pins, as the ruby/spec check does (`RubySpec::OutfitSet#failing`), and a builder it can't read stops the move. The gate can't do that: its tests reach nothing on the internet. Reading the set runs the builder's code on the watch job's runner, whose token can't push ([The watch job and the push job](#the-watch-job-and-the-push-job)).
+The builder is free to change the file the set is read from in any release, so `pin_check.rb` reads the set in the archive a move pins, as the ruby/spec check does (`RubySpec::OutfitSet#lists`), and a builder it can't read stops the move. The gate can't do that: its tests reach nothing on the internet. Reading the set runs the builder's code on the watch job's runner, whose token can't push ([The watch job and the push job](#the-watch-job-and-the-push-job)).
 
 Rejected:
 

@@ -85,7 +85,7 @@ class PinCheck
     return [] unless moved.include?([set.url, set.sha256])
 
     Dir.mktmpdir("pin-set") do |folder|
-      set.failing(set.folder_in(Fledge::Archive.unpack(@cache.fetch(set.url, set.sha256), into: folder)))
+      set.lists(set.folder_in(Fledge::Archive.unpack(@cache.fetch(set.url, set.sha256), into: folder)))
     end
     []
   rescue RuntimeError => e

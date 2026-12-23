@@ -31,10 +31,10 @@ class RubySpec
   # runs DIRECTORIES in one mspec-run, with the arguments main.rb reads
   # from arguments.txt, and RubySpecPhoneFormatter names the directory of
   # each failure. Outfit's set for the phone (OutfitSet) says
-  # which examples may fail, and Fledge adds to it only
-  # JUSTIFIED_FAILURES, which Outfit's check can't see. Any other failure
-  # fails the check, as does a run that loaded fewer spec files than
-  # DIRECTORIES hold.
+  # what is left out and which examples may fail, and Fledge adds to it
+  # only JUSTIFIED_FAILURES, which Outfit's check can't see. Any other
+  # failure fails the check, as does a run that loaded fewer spec files
+  # than the phone runs.
   #
   # A phone has no compiler, so the check compiles the extensions of
   # optional's specs of the C API for the phone before it builds the app
@@ -93,9 +93,36 @@ class RubySpec
     # status.
     TIMEOUT = 1800
 
-    # The arguments of mspec-run, one to a line in arguments.txt: the
-    # formatter, the timeout the desktop's run has, then DIRECTORIES.
-    ARGUMENTS = ["-B", "../phone_config.rb", "--timeout", "300", *DIRECTORIES].freeze
+    # The arguments of mspec-run for a run of +lists+ (OutfitSet::Lists),
+    # one to a line in arguments.txt: the formatter, the timeout the
+    # desktop's run has, the examples +lists+ leaves out, then DIRECTORIES
+    # less the files +lists+ leaves out (MSpecScript#files subtracts a
+    # pattern that begins with ^). -P leaves out each example whose whole
+    # description its pattern matches, so an anchored pattern leaves out
+    # that example alone; -E would also leave out, unseen, every example
+    # whose description holds the one given.
+    def self.arguments(lists)
+      [
+        "-B",
+        "../phone_config.rb",
+        "--timeout",
+        "300",
+        *lists.examples.flat_map { |example| ["-P", "\\A#{Regexp.escape(example)}\\z"] },
+        *DIRECTORIES,
+        *lists.files.map { |file| "^#{file}" },
+      ]
+    end
+
+    # How many spec files a run of +lists+ loads, of the project in
+    # +folder+: those of DIRECTORIES less the files and folders +lists+
+    # leaves out.
+    def self.held(folder, lists)
+      spec = File.join(folder, "spec")
+      files = DIRECTORIES.flat_map { |directory| Dir.glob(File.join(spec, directory, "**", "*_spec.rb")) }
+      files.map { |file| file.delete_prefix("#{spec}/") }.count do |file|
+        lists.files.none? { |path| file == path || file.start_with?("#{path}/") }
+      end
+    end
 
     # The Ruby a RUBY_DESCRIPTION names: its version and revision.
     def self.ruby(output)
@@ -129,9 +156,9 @@ class RubySpec
 
     def initialize(phone, runtimes: ENV.fetch("FLEDGE_RUNTIME_DIR", File.join(ROOT, "tmp", "runtime")),
       work: File.join(ROOT, "tmp", "ruby-spec-#{phone}-work"), out: ENV.fetch("RUBY_SPEC_OUT", File.join(ROOT, "tmp", "ruby-spec-#{phone}")),
-      log: $stdout, failing: nil
+      log: $stdout, lists: nil
     )
-      super(platform: Fledge::Platform.local, work:, out:, runtimes:, log:, failing:)
+      super(platform: Fledge::Platform.local, work:, out:, runtimes:, log:, lists:)
       @phone = phone
     end
 
@@ -206,14 +233,14 @@ class RubySpec
       super
       File.write(File.join(into, "fledge.kdl"), "name #{NAME.inspect}\nidentifier #{IDENTIFIER.inspect}\n")
       FileUtils.cp(File.join(__dir__, "phone_config.rb"), into)
-      File.write(File.join(into, "arguments.txt"), "#{ARGUMENTS.join("\n")}\n")
+      File.write(File.join(into, "arguments.txt"), "#{Phone.arguments(lists).join("\n")}\n")
       into
     end
 
     # How many spec files the app's run loads, from the project #prepare
     # wrote, which an earlier process may have written.
     private def held_files
-      held(File.join(@work, "build", "ruby_spec")).values.sum
+      Phone.held(File.join(@work, "build", "ruby_spec"), lists)
     end
 
     # The phone is Outfit's name for its platform.
@@ -235,7 +262,7 @@ class RubySpec
       output = Phone.report(log, &app_file || -> (path) { File.binread(path) })
       File.binwrite(File.join(@out, "#{name}.out"), output)
       run = Results.read(nil, output).with(directory: LABEL)
-      in_set = run.failures.keys & failing
+      in_set = run.failures.keys & lists.failing
       justified = run.failures.keys & JUSTIFIED_FAILURES.fetch(@phone, {}).keys
       problems = run.problems(held_files, excused: in_set | justified)
       record([

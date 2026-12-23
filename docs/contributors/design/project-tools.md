@@ -7,6 +7,7 @@
 | File | Role |
 | - | - |
 | the `setup` task of `mise.toml` (`bin/setup`, which `bin/check` runs first) | installs the gems `Gemfile.lock` locks with `bundle install`, after `mise run` has installed the tools `mise.toml` pins ([Setting up](#setting-up)) |
+| `check_setup.rb` (`bin/check`) | runs the setup the check starts with, with Bundler frozen ([Setting up](#setting-up)) |
 | `fast_check.rb` (`bin/check`, `rake check`) | the check before a push: the commits since the base (by default the upstream, or else `origin/trunk`; with neither, it stops and asks for the base), and which files they changed |
 | `pre_push.rb` (`.githooks/pre-push`) | what git's pre-push hook does: runs `bin/check` on the commits a push sends, since the commit of the remote branch they go onto, and refuses the push when it fails |
 | `check_steps.rb`, `chosen_tests.rb` | the steps of that check, each a command: the lint of each changed file, Steep and the RBS checks when typed code changes, REUSE, and Alibi; and each unit test file the change calls for, but the slow ones ([Which unit tests the check runs](#which-unit-tests-the-check-runs)) |
@@ -29,6 +30,10 @@
 - **No documentation.** Nothing in setup or the check reads it, and `rake rdoc` builds it.
 - **No gems in the workspace.** A workflow that wants them elsewhere sets `BUNDLE_PATH` itself (`ci.yml`, `fast.yml`). Runs that shared one Ruby on one computer raced to install the Bundler a lockfile locks into that Ruby; no fixture's lockfile locks a Bundler, so a build of one uses the Ruby's and none installs one, and a `BUNDLE_PATH` setting prevents any other such race.
 - **No `.gem` file of a locked Bundler.** A build of a fixture ships no Bundler, so it needs none ([Traps](#traps)).
+
+`bin/check` runs that setup with `BUNDLE_FROZEN=true`, as CI's installs run, so a `Gemfile.lock` that Bundler would write another way fails the check before a push. A `bundle install` that isn't frozen rewrites such a file and passes, and the checks after it read the rewritten file, not the committed one. After a change to the `Gemfile` or `fledge.gemspec`, run `bin/setup`, which isn't frozen, and commit `Gemfile.lock`.
+
+Rejected: a step of the check that runs `bundle install` frozen, or compares the file with what `bundle lock --print` writes. Both would run after setup had rewritten it.
 
 ### Which unit tests the check runs
 

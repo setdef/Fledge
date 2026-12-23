@@ -13,7 +13,8 @@
 # (https://mise.jdx.dev/cli/exec.html), so the command finds that Ruby
 # with no shell mise has activated, and before anything is installed.
 # The script sets the checkout up (mise run setup, which installs the
-# tools mise.toml pins and then the gems), then runs rake check
+# tools mise.toml pins and then the gems, with Bundler frozen;
+# tasks/check_setup.rb), then runs rake check
 # (tasks/check.rake) with the Ruby and tools mise.toml pins, of the
 # commits since BASE, which defaults to the upstream, or else
 # origin/trunk; a checkout with neither (one cloned without its remote,
@@ -26,6 +27,8 @@
 # rake runtime:prove (tasks/runtime_proof.rb) builds this computer's
 # default and opt-in runtimes, or PLATFORM's (android), and runs CI's
 # checks of apps built from them that the files changed since BASE reach.
+require_relative "../tasks/check_setup"
+
 Dir.chdir(File.expand_path("..", __dir__))
 
 proof, arguments = ARGV.partition { |argument| argument.start_with?("--runtime") }
@@ -37,6 +40,8 @@ unless proof.empty?
   tasks << "runtime:prove[#{platform},#{arguments.first}]"
 end
 
-system("mise", "run", "setup") or abort "❌ bin/check: mise run setup failed"
+CheckSetup.run(root: Dir.pwd) or
+  abort "❌ bin/check: mise run setup failed. It runs Bundler frozen: for a Gemfile.lock Bundler would write another way, " \
+    "run bin/setup, and commit the file."
 
 exec "mise", "x", "--", "bundle", "exec", "rake", *tasks

@@ -476,8 +476,14 @@ end,
   end
 
   def outfit(releases, pin = outfit_pin("x86_64_linux", "macos"), today: Date.new(2026, 12, 14))
-    url = PinWatch::Upstream.from("outfit", entry("outfit")).url
-    watch(pin, "outfit" => entry("outfit")).run(Answers.new(url => releases), today:).first
+    url = PinWatch::Upstream.from("outfit", outfit_entry).url
+    watch(pin, "outfit" => outfit_entry).run(Answers.new(url => releases), today:).first
+  end
+
+  # The outfit pin's entry, for a test of what the watch takes, which is the
+  # same whether or not a person holds the pin today.
+  def outfit_entry
+    entry("outfit").except("hold")
   end
 
   # Outfit publishes a release for the platforms that built on its day.
@@ -525,7 +531,7 @@ end,
   # is builds' listing of 2026-12-14, cut down to each release's tag, day,
   # and the names of its files.
   def test_the_pin_is_behind_the_newest_release_of_the_listing
-    found = finding(outfit_pin("x86_64_linux", "macos"), "outfit")
+    found = finding(outfit_pin("x86_64_linux", "macos"), "outfit", outfit_entry)
 
     assert_equal [:newer, "0.1.0", "0.3.1"], [found.status, found.current, found.newer]
   end

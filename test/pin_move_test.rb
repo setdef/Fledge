@@ -99,6 +99,12 @@ class PinMoveTest < Minitest::Test
     YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched")
   end
 
+  # The outfit pin's entry, for a test of its move, which works the same
+  # whether or not a person holds the pin today.
+  def outfit_entries
+    { "outfit" => entries.fetch("outfit").except("hold") }
+  end
+
   # The files each also in +node+ names, at any depth, a release's among
   # them.
   def also_paths(node)
@@ -828,7 +834,7 @@ class PinMoveTest < Minitest::Test
   # yields the move and the checkout's root.
   def move_outfit(to = "0.1.1", ruby: "4.1.0-dev", revision: OUTFIT_NEW_REVISION, sums: outfit_sums(to, ruby:), changelog: CHANGELOG, bundler: OUTFIT_NEW_BUNDLER)
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => changelog }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers(to, ruby:, revision:, sums:, bundler:))
+      move = PinMove.new(root, outfit_entries, outfit_answers(to, ruby:, revision:, sums:, bundler:))
       move.call(finding("outfit", "0.1.0", to))
       yield move, root
     end
@@ -897,7 +903,7 @@ class PinMoveTest < Minitest::Test
   def test_a_file_pinned_where_the_move_cannot_find_its_lines_moves_nothing
     flow = outfit_sources.sub(/^( +)notices:\n +url: (\S+)\n +sha256: (\S+)\n/) { "#{Regexp.last_match(1)}notices: {url: #{Regexp.last_match(2)}, sha256: #{Regexp.last_match(3)}}\n" }
     checkout({ "runtime/sources.yml" => flow }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
-      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1")).call(finding("outfit", "0.1.0", "0.1.1")) }
+      error = assert_raises(PinMove::Error) { PinMove.new(root, outfit_entries, outfit_answers("0.1.1")).call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_includes error.message, "runtime/sources.yml's outfit.platforms.x86_64-linux.default.notices has no"
     end
@@ -913,7 +919,7 @@ class PinMoveTest < Minitest::Test
   def test_a_file_that_stands_in_no_folder_of_its_release_moves_nothing
     sources = outfit_sources.gsub("/v0.1.0/", "/latest/").sub("ruby-4.1.0-dev.x86_64_linux.tar.gz", "ruby-0.1.0.x86_64_linux.tar.gz")
     checkout("runtime/sources.yml" => sources) do |root|
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1"))
+      move = PinMove.new(root, outfit_entries, outfit_answers("0.1.1"))
       error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_equal "#{OUTFIT}/latest/ruby-0.1.0.x86_64_linux.tar.gz stands in no folder that names 0.1.0", error.message
@@ -931,7 +937,7 @@ class PinMoveTest < Minitest::Test
       answers = outfit_answers("0.1.1")
       asked = []
       answers.define_singleton_method(:call) { |url| super(url).tap { asked << url } }
-      PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1"))
+      PinMove.new(root, outfit_entries, answers).call(finding("outfit", "0.1.0", "0.1.1"))
 
       assert_equal ["#{OUTFIT}/v0.1.1/SHA256SUMS"], asked.grep(/SHA256SUMS/)
     end
@@ -956,7 +962,7 @@ class PinMoveTest < Minitest::Test
   def test_a_breaking_entry_stays_breaking_when_a_later_move_before_the_release_is_not
     reason = entries.fetch("outfit").dig("breaking", "reason")
     move_outfit("0.2.0", ruby: "4.2.0-dev") do |move, root|
-      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.2.1", ruby: "4.2.0-dev"))
+      later = PinMove.new(root, outfit_entries, outfit_answers("0.2.1", ruby: "4.2.0-dev"))
       move.save
       later.call(finding("outfit", "0.2.0", "0.2.1"))
 
@@ -967,7 +973,7 @@ class PinMoveTest < Minitest::Test
 
   def test_a_plain_entry_becomes_breaking_when_a_later_move_before_the_release_is
     move_outfit do |move, root|
-      later = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.2.0", ruby: "4.2.0-dev"))
+      later = PinMove.new(root, outfit_entries, outfit_answers("0.2.0", ruby: "4.2.0-dev"))
       move.save
       later.call(finding("outfit", "0.1.1", "0.2.0"))
 
@@ -984,7 +990,7 @@ class PinMoveTest < Minitest::Test
     checkout({ "runtime/sources.yml" => outfit_sources(ruby: "4.1.0-preview2"), "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
       releases.reduce("0.1.0") do |from, (ruby, to, revision, bundler)|
         File.write(File.join(root, "CHANGELOG.md"), CHANGELOG)
-        move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers(to, ruby:, revision:, bundler:))
+        move = PinMove.new(root, outfit_entries, outfit_answers(to, ruby:, revision:, bundler:))
         move.call(finding("outfit", from, to))
         move.save
         pins = YAML.safe_load_file(File.join(root, "runtime/sources.yml"))
@@ -1004,7 +1010,7 @@ class PinMoveTest < Minitest::Test
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK, OUTFIT_EXAMPLE)) do |root|
       listed = { "fiddle (bundled gem)" => "1.1.9", "json (default gem)" => "3.0.0", "minitest (bundled gem)" => "6.1.0", "rexml (bundled gem)" => "3.4.4" }
       answers = outfit_answers("0.1.1", gems: listed, releases: { "#{RUBYGEMS_API}/fiddle/versions/1.1.9.json" => rubygems_release("f9" * 32) })
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move = PinMove.new(root, outfit_entries, answers)
       move.call(finding("outfit", "0.1.0", "0.1.1"))
 
       lockfile = OUTFIT_EXAMPLE.fetch("examples/basket/Gemfile.lock").gsub("1.1.8", "1.1.9").sub("e8" * 32, "f9" * 32)
@@ -1019,7 +1025,7 @@ class PinMoveTest < Minitest::Test
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK, OUTFIT_EXAMPLE)) do |root|
       release = rubygems_release("f9" * 32, { "rexml" => ">= 3.0", "prism" => ">= 1.5, < 3" })
       answers = outfit_answers("0.1.1", gems: { "fiddle (bundled gem)" => "1.1.9" }, releases: { "#{RUBYGEMS_API}/fiddle/versions/1.1.9.json" => release })
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move = PinMove.new(root, outfit_entries, answers)
 
       error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
       assert_equal "examples/basket/Gemfile.lock lacks prism >= 1.5, < 3, which fiddle 1.1.9 needs", error.message
@@ -1069,7 +1075,7 @@ class PinMoveTest < Minitest::Test
   def test_a_release_built_by_the_commit_the_pin_holds_leaves_its_archive_and_downloads_nothing
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
       answers = outfit_answers("0.1.1", build_tools: [OUTFIT_OLD_BUILD_TOOLS, OUTFIT_OLD_BUILD_TOOLS])
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move = PinMove.new(root, outfit_entries, answers)
       move.call(finding("outfit", "0.1.0", "0.1.1"))
       moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-build-tools")
 
@@ -1081,7 +1087,7 @@ class PinMoveTest < Minitest::Test
   def test_a_release_whose_workflow_names_no_commit_or_two_moves_nothing
     [[], [OUTFIT_NEW_BUILD_TOOLS, "c" * 40]].each do |named|
       checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
-        move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1", build_tools: named))
+        move = PinMove.new(root, outfit_entries, outfit_answers("0.1.1", build_tools: named))
         error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
 
         assert_includes error.message, "calls the builder at #{named.size} commits, not one"
@@ -1145,7 +1151,7 @@ class PinMoveTest < Minitest::Test
       bodies = answers.instance_variable_get(:@bodies)
       bodies["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.macos.spdx.json"] = outfit_sbom(OUTFIT_NEW_REVISION, bundler: "4.1.3")
       bodies["#{OUTFIT}/v0.1.1/SHA256SUMS"] += "#{'1a' * 32}  ruby-4.1.0-dev.macos.spdx.json\n#{'1b' * 32}  ruby-4.1.0-dev.macos.tar.gz\n"
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move = PinMove.new(root, outfit_entries, answers)
       error = assert_raises(PinMove::Error) { move.call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_includes error.message, "name more than one version of Bundler: #{OUTFIT_NEW_BUNDLER}, 4.1.3"
@@ -1158,7 +1164,7 @@ class PinMoveTest < Minitest::Test
     answers.instance_variable_get(:@bodies)["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.spdx.json"] =
       JSON.generate("packages" => [{ "name" => "Ruby, with the third-party code", "versionInfo" => "4.1.0-dev (#{OUTFIT_NEW_REVISION})" }])
     checkout({ "runtime/sources.yml" => outfit_sources }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
-      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1")) }
+      error = assert_raises(PinMove::Error) { PinMove.new(root, outfit_entries, answers).call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_includes error.message, "lists 0 versions of Bundler, not one"
     end
@@ -1166,7 +1172,7 @@ class PinMoveTest < Minitest::Test
 
   def test_a_pin_that_records_no_bundler_moves_nothing
     checkout({ "runtime/sources.yml" => outfit_sources.sub("  bundler: #{OUTFIT_OLD_BUNDLER}\n", "") }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
-      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, outfit_answers("0.1.1")).call(finding("outfit", "0.1.0", "0.1.1")) }
+      error = assert_raises(PinMove::Error) { PinMove.new(root, outfit_entries, outfit_answers("0.1.1")).call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_equal "runtime/sources.yml's outfit-ruby-source records no bundler", error.message
     end
@@ -1175,7 +1181,7 @@ class PinMoveTest < Minitest::Test
   def test_a_release_built_from_the_revision_the_pin_holds_leaves_its_archive_and_downloads_nothing
     checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_PAGES, OUTFIT_MISE, OUTFIT_LOCK)) do |root|
       answers = outfit_answers("0.1.1", revision: OUTFIT_OLD_REVISION, build_tools: [OUTFIT_OLD_BUILD_TOOLS], bundler: OUTFIT_OLD_BUNDLER)
-      move = PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers)
+      move = PinMove.new(root, outfit_entries, answers)
       move.call(finding("outfit", "0.1.0", "0.1.1"))
       moved = YAML.safe_load(move.read("runtime/sources.yml")).fetch("outfit-ruby-source")
 
@@ -1191,7 +1197,7 @@ class PinMoveTest < Minitest::Test
       bodies = answers.instance_variable_get(:@bodies)
       bodies["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.macos.spdx.json"] = outfit_sbom("cccccccccc")
       bodies["#{OUTFIT}/v0.1.1/SHA256SUMS"] += "#{'1a' * 32}  ruby-4.1.0-dev.macos.spdx.json\n#{'1b' * 32}  ruby-4.1.0-dev.macos.tar.gz\n"
-      error = assert_raises(PinMove::Error) { PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1")) }
+      error = assert_raises(PinMove::Error) { PinMove.new(root, outfit_entries, answers).call(finding("outfit", "0.1.0", "0.1.1")) }
 
       assert_includes error.message, "name more than one revision of Ruby: #{OUTFIT_NEW_REVISION}, cccccccccc"
     end
@@ -1202,7 +1208,7 @@ class PinMoveTest < Minitest::Test
     answers.instance_variable_get(:@bodies)["#{OUTFIT}/v0.1.1/ruby-4.1.0-dev.x86_64_linux.spdx.json"] = JSON.generate("packages" => [])
     error = assert_raises(PinMove::Error) do
       checkout({ "runtime/sources.yml" => outfit_sources, "CHANGELOG.md" => CHANGELOG }.merge(OUTFIT_MISE)) do |root|
-        PinMove.new(root, { "outfit" => entries.fetch("outfit") }, answers).call(finding("outfit", "0.1.0", "0.1.1"))
+        PinMove.new(root, outfit_entries, answers).call(finding("outfit", "0.1.0", "0.1.1"))
       end
     end
 

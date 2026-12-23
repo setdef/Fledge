@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each command of `fledge` has a help page, where every `--help` printed one page for all of them. `-h`, and `fledge` with no arguments, print a short page, and `--help` the full one.
 - A usage error prints the usage of the command it's about, and says to run that command with `--help`.
 - `description` and `homepage` come from the gemspec, as `license` and `links` do, when `fledge.kdl` has none, so a `.deb`, a desktop entry, a setup program, and Windows' file details show what the gemspec says where they showed nothing.
-- Outfit's rubies 0.3.10, from 0.3.2. If your project chooses [`opt-in-components`](docs/reference/fledge-kdl.md#opt-in-components), an app for x86-64 Linux (glibc or musl), macOS, or x64 Windows now holds GMP 6.3.0, which does Ruby's arithmetic on large `Integer`s and is under LGPL-3.0-or-later or GPL-2.0-or-later. That adds to what you owe whoever gets your app: read [what it asks](docs/reference/licensing.md#libraries-under-the-lgpl) before you ship.
+- Outfit's rubies 0.4.2, from 0.3.2. If your project chooses [`opt-in-components`](docs/reference/fledge-kdl.md#opt-in-components), its app now holds GMP 6.3.0, on every platform, iOS and Android included. GMP does Ruby's arithmetic on large `Integer`s and is under LGPL-3.0-or-later or GPL-2.0-or-later. That adds to what you owe whoever gets your app: read [what it asks](docs/reference/licensing.md#libraries-under-the-lgpl) before you ship, and for a phone [what replacing a library in your app takes](docs/reference/licensing.md#a-library-in-an-app-for-ios-or-android).
 - **Breaking:** an app gets the gems of your `Gemfile`'s default group and what they depend on, as `gem install` would give your gem's users, where it got every group `bundle exec` sets up. Development, test, and every other group stay out, and `fledge build`, `fledge ios project`, and `fledge android project` say which. A program or test that needs a gem of one raises `LoadError` in the app. To keep a group in, run `fledge bundle config set --local with GROUP`, or set `BUNDLE_WITH=GROUP` for one build ([Which gems ship](docs/how-to/gem-sources.md#which-gems-ship)).
 
 ### Removed
@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An Android app no longer asks for the permissions `READ_PHONE_STATE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE`, which Android's Gradle plugin added to every app because of Ruby's library in it.
 - An app no longer holds the `Makefile`, logs, object files, static archives, or build options that compiling its gems wrote. Many of them showed folders of the computer that built the app, and made two builds of one project differ ([What a gem's build writes for itself](docs/reference/differences.md#what-a-gems-build-writes-for-itself)).
 - On Alpine, whose `tar` is BusyBox's, `fledge build` says to install GNU tar before it compiles anything, where it failed to pack the app after compiling its gems.
 - `fledge build --from` builds from an app whose folder, or `.app`, was renamed, and from one installed from a `.deb`, which it refused, saying the app has no program of the folder's name.

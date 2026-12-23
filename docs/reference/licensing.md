@@ -100,7 +100,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license Outf
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime), libxcrypt (`lib/libcrypt.so.2`), and glibc's start code (`launcher` and `bin/ruby`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-optin-lgpl-sources.tar.gz` for the opt-in runtime. Outfit's release publishes the source of what its ruby holds.
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime), libxcrypt (`lib/libcrypt.so.2`), GMP (`lib/libgmp.so.10`), and glibc's start code (`launcher` and `bin/ruby`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-optin-lgpl-sources.tar.gz` for the opt-in runtime. Outfit's release publishes the source of what its ruby holds.
 
 ## Linux on x86-64 with musl (x86_64-linux-musl)
 
@@ -146,7 +146,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license Outf
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-musl-optin-lgpl-sources.tar.gz` for the opt-in runtime.
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime) and GMP (`lib/libgmp.so.10`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Fledge's release publishes what is in `notices/sources/` as `fledge-runtime-VERSION-aarch64-linux-musl-optin-lgpl-sources.tar.gz` for the opt-in runtime. Outfit's release publishes the source of what its ruby holds.
 
 ## Windows on x64 (x64-mingw-ucrt)
 
@@ -206,7 +206,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license Outf
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains GMP (`ruby/bin/libgmp-10.dll`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Outfit's release publishes the source of what its ruby holds.
 
 ## iOS and iPadOS (arm64-ios, arm64-ios-simulator)
 
@@ -228,7 +228,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license Outf
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains GMP (`Frameworks/OutfittedRubyGMP.framework/OutfittedRubyGMP`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Outfit's release publishes the source of what its ruby holds.
 
 ## Android (aarch64-linux-android, x86_64-linux-android)
 
@@ -251,7 +251,7 @@ Its 82 default and bundled gems, the ones its Ruby installs, by the license Outf
 - `Ruby OR BSD-2-Clause`: abbrev, base64, benchmark, bigdecimal, csv, date, debug, delegate, digest, drb, english, erb, etc, fcntl, fiddle, fileutils, find, forwardable, getoptlong, io-console, io-nonblock, ipaddr, irb, logger, matrix, mutex_m, net-http, net-imap, net-protocol, net-smtp, nkf, observer, open-uri, open3, openssl, optparse, ostruct, pp, prettyprint, prime, pstore, racc, resolv, resolv-replace, rinda, ruby2_keywords, securerandom, shellwords, singleton, stringio, strscan, syslog, tempfile, time, timeout, tmpdir, tsort, un, uri, weakref, win32-registry, yaml, zlib
 - `Ruby OR BSD-2-Clause OR PSF-2.0`: test-unit
 
-**What you must do on this platform:** Nothing beyond keeping the notices: no LGPL library ships on this platform.
+**What you must do on this platform:** keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. The default runtime contains none; the opt-in runtime contains GMP (`lib/arm64-v8a/libgmp.so` and `lib/x86_64/libgmp.so`). The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime. Outfit's release publishes the source of what its ruby holds.
 
 ## Libraries under the LGPL
 
@@ -265,11 +265,16 @@ Some runtimes contain code under the GNU Lesser General Public License. A platfo
 | Linux on x86-64 (x86_64-linux) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.so.10` | `notices/outfit/sources/gmp/` |
 | Linux on ARM64 (aarch64-linux) | opt-in | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
 | Linux on ARM64 (aarch64-linux) | opt-in | libxcrypt | `LGPL-2.1-or-later` | `lib/libcrypt.so.2` | `notices/outfit/sources/libxcrypt/` |
+| Linux on ARM64 (aarch64-linux) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.so.10` | `notices/outfit/sources/gmp/` |
 | Linux on ARM64 (aarch64-linux) | opt-in | glibc's start code | `LGPL-2.1-or-later` | `launcher` and `bin/ruby` | `notices/outfit/sources/glibc/` |
 | Linux on x86-64 with musl (x86_64-linux-musl) | opt-in | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
 | Linux on x86-64 with musl (x86_64-linux-musl) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.so.10` | `notices/outfit/sources/gmp/` |
 | Linux on ARM64 with musl (aarch64-linux-musl) | opt-in | libfuse | `LGPL-2.1-only` | linked into AppImage's runtime | `notices/sources/libfuse/` |
+| Linux on ARM64 with musl (aarch64-linux-musl) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/libgmp.so.10` | `notices/outfit/sources/gmp/` |
 | Windows on x64 (x64-mingw-ucrt) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `ruby/bin/libgmp-10.dll` | `notices/outfit/sources/gmp/` |
+| Windows on ARM64 (aarch64-mingw-ucrt) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `ruby/bin/libgmp-10.dll` | `notices/outfit/sources/gmp/` |
+| iOS and iPadOS (arm64-ios, arm64-ios-simulator) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `Frameworks/OutfittedRubyGMP.framework/OutfittedRubyGMP` | `notices/outfit/sources/gmp/` |
+| Android (aarch64-linux-android, x86_64-linux-android) | opt-in | GMP | `LGPL-3.0-or-later OR GPL-2.0-or-later` | `lib/arm64-v8a/libgmp.so` and `lib/x86_64/libgmp.so` | `notices/outfit/sources/gmp/` |
 
 The LGPL asks nothing of your app's own source or object files used either way. It does ask the following of whoever gives the app to others. Fledge does the parts marked as Fledge's; the rest are yours.
 
@@ -312,13 +317,19 @@ GMP is a shared library of its own, in the files the table gives, which the app 
 - Make the library's source available in one of the ways the GPL, version 3, lists in its section 6, which the LGPL-3.0 incorporates, such as offering it from the same place you offer the app (6(d)). Fledge puts the source, and how its copy was built, into every app whose runtime contains the library, in the folder the table gives, and Outfit's release publishes it too.
 - If you give the app to others as part of a consumer device, read section 4(e) and the GPL's section 6 on Installation Information.
 
+### A library in an app for iOS or Android
+
+A phone installs an app only when the whole app is signed, so a person who puts a modified library in your app has to sign the app again. A person who has the project that `fledge ios project` or `fledge android project` wrote can replace the library there instead, and build and sign the app from it.
+
+For iOS, [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md), under "Apple's agreements", say that "each route's compliance is the developer's to work out". So before you give anyone an iOS app built on the opt-in runtime, read the library's license beside Apple's terms for the route you use, such as the App Store.
+
 ## What each choice of `accept-additional-license-obligations` adds
 
 Whatever is in an app and asks more of you than keeping a notice is there only because your project chose it in the `accept-additional-license-obligations` node of `fledge.kdl`, and you answer for it. [The node's reference](fledge-kdl.md#accept-additional-license-obligations) says how to write each choice. A project that writes none gets an app that contains, of what Fledge adds, only what Outfit rules "both" in its [licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md), which asks you for the app's notices and nothing else.
 
 ### `opt-in-components`
 
-**What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. On macOS on Apple Silicon (arm64-darwin): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on x86-64 (x86_64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 (aarch64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), and glibc's start code (LGPL-2.1-or-later). On Linux on x86-64 with musl (x86_64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 with musl (aarch64-linux-musl): libfuse (LGPL-2.1-only). On Windows on x64 (x64-mingw-ucrt): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later) and NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). On Windows on ARM64 (aarch64-mingw-ucrt): NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). The opt-in runtime of iOS and iPadOS (arm64-ios, arm64-ios-simulator) and Android (aarch64-linux-android, x86_64-linux-android) contains no component that asks more than a notice, so choosing it there changes what an app contains by its notices alone, and the build says so.
+**What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. On macOS on Apple Silicon (arm64-darwin): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on x86-64 (x86_64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 (aarch64-linux): libfuse (LGPL-2.1-only), libxcrypt (LGPL-2.1-or-later), GMP (LGPL-3.0-or-later OR GPL-2.0-or-later), and glibc's start code (LGPL-2.1-or-later). On Linux on x86-64 with musl (x86_64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Linux on ARM64 with musl (aarch64-linux-musl): libfuse (LGPL-2.1-only) and GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Windows on x64 (x64-mingw-ucrt): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later) and NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). On Windows on ARM64 (aarch64-mingw-ucrt): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later) and NSIS (Zlib AND bzip2-1.0.6 AND CPL-1.0). On iOS and iPadOS (arm64-ios, arm64-ios-simulator): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later). On Android (aarch64-linux-android, x86_64-linux-android): GMP (LGPL-3.0-or-later OR GPL-2.0-or-later).
 
 **Who answers for it:** you, for each component the runtime contains. Fledge puts each component's license and source in the app's `notices/` folder, and does the parts [the section on the LGPL](#libraries-under-the-lgpl) marks as Fledge's; the rest, such as your app's terms and where it shows its notices, only you can do.
 

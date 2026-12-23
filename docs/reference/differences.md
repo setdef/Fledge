@@ -174,7 +174,7 @@ What to do: carry in the app every DLL your program loads, and load one with Fid
 On Windows, the app's Ruby is built from Ruby's source with MinGW, not RubyInstaller's build:
 
 - `RubyInstaller` and `Win32::DllDirectory` are not defined.
-- Ruby does Integer arithmetic without GMP, so `Integer::GMP_VERSION` is not defined, except in an x64 app whose project chooses [`opt-in-components`](fledge-kdl.md#opt-in-components), whose Ruby uses GMP.
+- Ruby does Integer arithmetic without GMP, so `Integer::GMP_VERSION` is not defined, except in an app whose project chooses [`opt-in-components`](fledge-kdl.md#opt-in-components), whose Ruby uses GMP.
 - The C API's `rb_len_t` is `long`, 4 bytes, where RubyInstaller's Ruby makes it 8.
 - After `require "openssl"`, `ENV["SSL_CERT_FILE"]` holds the path of the certificates the runtime contains, unless `SSL_CERT_FILE` or `SSL_CERT_DIR` is set. Every program your app starts afterwards receives it.
 

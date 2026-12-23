@@ -219,9 +219,11 @@ watched:
   # so a release of another minor version of Ruby is a breaking move, which
   # the watch makes with a breaking entry. The move's check refuses a
   # release with a ruby that needs a newer system than Fledge's apps
-  # support (tasks/pin_check.rb). A move also moves mise.toml's Ruby, the
-  # default rubies of Linux and macOS, which Fledge's tools and CI's jobs
-  # run on there.
+  # support (tasks/pin_check.rb). Fledge supports the platforms that
+  # Outfit's rubies support (issue 569), so a person then raises Fledge's
+  # minimum, which is a breaking change, and lets the pin move. A move also
+  # moves mise.toml's Ruby, the default rubies of Linux and macOS, which
+  # Fledge's tools and CI's jobs run on there.
   outfit:
     pins: [outfit, outfit-ruby-source, outfit-build-tools]
     github: outfit-rb/builds
@@ -249,7 +251,6 @@ watched:
       uses: 'outfit-rb/build-tools/\.github/workflows/rubies\.yml@(\h{40})'
       archive: https://github.com/outfit-rb/build-tools/archive/{revision}.tar.gz
     names: [Outfit's rubies]
-    hold: Outfit's Android ruby needs API 34 from 0.4.0 on, and Gradle refuses its AAR in Fledge's Android apps, which support API 26 and later. Whether Fledge raises that minimum is open in https://github.com/setdef/Fledge/issues/569, and a person takes this hold away with its answer.
     also:
       mise.toml: ['\[tools\."http:outfit-ruby"\]\nversion = "(?<version>[^"]+)"']
     breaking:
@@ -555,4 +556,3 @@ unwatched:
 # in this file, which the watch writes whole.
 reverted:
   agp: {version: "9.5.3", run: "https://github.com/setdef/Fledge/actions/runs/48241335581", revert: "153b205eb2d13124c342b79b5c28b64aa3165ac3"}
-  outfit: {version: "0.4.2", revert: "f2f283e6c005fb0cb41e11734a63638b2f44178f"}

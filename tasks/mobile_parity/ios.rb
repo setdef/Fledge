@@ -77,26 +77,38 @@ class MobileParity
       File.join(Etc.getpwuid.dir, "Library", "Logs", "DiagnosticReports")
     end
 
-    # The messages of the process +pid+ in +ndjson+, or of every process
-    # when +pid+ is nil, as for an app a UI test launched, what log show
+    # The messages of the process +pid+ in +ndjson+, what log show
     # --style ndjson prints, in order, without those of standard error
-    # unless +standard_error+. The embedding API logs what Ruby writes to
+    # unless +standard_error+. With no +pid+, as for an app a UI test
+    # launched or one whose launch was denied, those of one process's run
+    # (IOS.run_of). The embedding API logs what Ruby writes to
     # standard error as errors, and standard output and the host's own
     # lines as default messages (runtime/mobile/apple.c,
     # fledge_log_write), each stream read by a thread of its own, so the
     # log holds each stream's lines in order but the two interleaved as
     # those threads happen to run.
     def self.messages(ndjson, pid, standard_error: true)
-      ndjson.each_line.filter_map do |line|
+      entries = ndjson.each_line.filter_map do |line|
         entry = JSON.parse(line)
-        next unless entry.is_a?(Hash)
-        next if pid && entry["processID"] != pid
-        next if !standard_error && entry["messageType"] == "Error"
-
-        (message = entry["eventMessage"]) && MobileParity.printed(message, MobileParity::IOS_NUL)
+        entry if entry.is_a?(Hash) && entry["eventMessage"]
       rescue JSON::ParserError
         nil
       end
+      pid ||= run_of(entries)
+      entries.filter_map do |entry|
+        next if entry["processID"] != pid
+        next if !standard_error && entry["messageType"] == "Error"
+
+        MobileParity.printed(entry["eventMessage"], MobileParity::IOS_NUL)
+      end
+    end
+
+    # The ID of the process whose run to read in +entries+: the first that
+    # logged a status (STATUS), or before any has, the first that logged.
+    # A log read with no process ID can hold more than one process of the
+    # app, each printing everything the program prints.
+    def self.run_of(entries)
+      (entries.find { |entry| entry["eventMessage"].match?(STATUS) } || entries.first)&.fetch("processID")
     end
 
     # The folder the check works in, and CI reads each project from.
@@ -235,11 +247,10 @@ class MobileParity
     # short program's lines on a slow runner, where it can attach after the
     # program has ended; and the process's ID, which simctl launch prints,
     # keeps an earlier launch's lines out. A launch the system denied has
-    # no process ID (IOS#launch_app), and its lines are those of the
-    # app's subsystem since the launch, which are the app's alone, since
-    # each simulator launches an app once. It fails when the app has not
-    # finished in +timeout+ seconds, and reports both streams, and the
-    # denial when there was one.
+    # no process ID (IOS#launch_app), and its lines are those one process
+    # of the app's subsystem logged since the launch (IOS.messages). It
+    # fails when the app has not finished in +timeout+ seconds, and
+    # reports both streams, and the denial when there was one.
     private def launch(udid, app, timeout)
       since = (Time.now - 2).strftime("%Y-%m-%d %H:%M:%S")
       if app.touches

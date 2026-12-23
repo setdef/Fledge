@@ -876,17 +876,21 @@ class MobileParityTest < Minitest::Test
       MobileParity::IOS.messages(ndjson, 7, standard_error: false)
   end
 
-  # An app that a UI test launches has a process ID the check was never
-  # told, so it reads every line the app's subsystem logged since the test
-  # began.
-  def test_ios_messages_of_no_process_are_every_process_of_the_subsystem
-    ndjson = [
-      { "processID" => 7, "messageType" => "Default", "eventMessage" => "SdlDemo drew 60 frames" },
-      { "processID" => 9, "messageType" => "Default", "eventMessage" => "SdlPhone exited with status 0" },
-    ].map { |entry| JSON.generate(entry) }.join("\n")
+  # The check is never told the process ID of an app that a UI test
+  # launches, or whose launch the system denied, and the app's subsystem
+  # can then hold the lines of more than one process. It reads one run:
+  # that of the first process to log a status, or before any has, of the
+  # first to log.
+  def test_ios_messages_of_no_process_are_one_process_s_run
+    ndjson = lambda do |*lines|
+      lines.map { |pid, message| JSON.generate({ "processID" => pid, "messageType" => "Default", "eventMessage" => message }) }.join("\n")
+    end
+    run = ["tabled says hello", "BuiltDataIOS exited with status 0"]
 
-    assert_equal ["SdlDemo drew 60 frames", "SdlPhone exited with status 0"], MobileParity::IOS.messages(ndjson, nil)
-    assert_equal ["SdlDemo drew 60 frames"], MobileParity::IOS.messages(ndjson, 7)
+    assert_equal run, MobileParity::IOS.messages(ndjson.call([7, run[0]], [7, run[1]], [9, run[0]], [9, run[1]]), nil)
+    assert_equal run, MobileParity::IOS.messages(ndjson.call([7, "cut off"], [9, run[0]], [9, run[1]]), nil)
+    assert_equal ["SdlDemo drew 60 frames"], MobileParity::IOS.messages(ndjson.call([7, "SdlDemo drew 60 frames"], [9, "another launch"]), nil)
+    assert_empty MobileParity::IOS.messages("Filtering the log data using ...\n", nil)
   end
 
   # A launch SpringBoard denies says only that it did, in a line or two,

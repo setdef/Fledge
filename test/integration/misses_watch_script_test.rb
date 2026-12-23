@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/quarantine"
 require "json"
 require "open3"
 require "time"
@@ -11,6 +12,8 @@ require "time"
 # it was asked. The script starts a run of misses.yml when none started
 # since the latest time of day its schedule is set for, 3 hours after that time.
 class MissesWatchScriptTest < Minitest::Test
+  include Quarantine
+
   SCRIPT = File.expand_path("../../.github/scripts/misses-watch.sh", __dir__)
 
   MISSES = <<~YAML
@@ -170,6 +173,23 @@ class MissesWatchScriptTest < Minitest::Test
       "GITHUB_STEP_SUMMARY" => nil,
       "WATCH_NOW" => (DAY.to_i + (at * 3600)).to_i.to_s,
     }
-    Open3.capture2e(env, "bash", SCRIPT, chdir: @work)
+    out, status = Open3.capture2e(env, "bash", "-x", SCRIPT, chdir: @work)
+    assert_bash_exited(status, out)
+    [out, status]
+  end
+
+  # On Windows on ARM64 in CI, bash running the script once ended without
+  # an exit status, with a cause not yet known (setdef/Fledge#567). Only
+  # there is that failure quarantined; take the quarantine out once the
+  # cause is fixed. Ruby on Windows reports SIGSEGV for every exit code
+  # from 0xC0000000 up that it has no other signal for (win32/win32.c,
+  # poll_child_status), so the raw status, which keeps the code's low 24
+  # bits above the signal, and the end of bash -x's trace say more than
+  # the signal does.
+  private def assert_bash_exited(status, out)
+    quarantined(issue: 567, on: "aarch64-mingw-ucrt") do
+      assert status.exited?,
+        "misses-watch.sh did not exit: #{status.inspect}, raw status 0x#{status.to_i.to_s(16)}\n#{out.lines.last(25).join}"
+    end
   end
 end

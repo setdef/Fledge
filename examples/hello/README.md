@@ -39,7 +39,7 @@ The line names `RUBY_VERSION` and `RUBY_PLATFORM`, so yours names your Ruby and 
 
 ## Build it with Fledge
 
-Install Fledge as the README's [Installation](../../README.md#installation) says, in a `Gemfile` of a folder of its own outside this one, such as `~/fledge-builder`, and run `bundle install` there. Hello has no `Gemfile` to add Fledge to, so from that folder, build Hello by its path. Here Fledge's repository is in `~/Fledge`, and the build is on a Mac with Apple silicon:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, in the top folder of Fledge's repository, build Hello by its path. Here the build is on a Mac with Apple silicon:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -47,16 +47,15 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build ~/Fledge/examples/hello
-Downloading fledge-runtime-0.17.0-arm64-darwin.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
-/Users/you/fledge-builder/dist/Hello-arm64-darwin.tar.gz
+$ fledge build examples/hello
+/Users/you/Fledge/dist/Hello-arm64-darwin.tar.gz
 $ dist/Hello-arm64-darwin/Hello 3; echo $?
-Hello from Ruby 4.1.0 on arm64-darwin23
+Hello from Ruby 4.1.0 on arm64-darwin25
 3
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first build on a computer downloads the runtime, the Ruby Fledge puts in the app, and later builds reuse it. Fledge writes the app to `dist` in the folder you run it from: the archive, 25 MB, its `.sha256` beside it, and the app unpacked in `dist/Hello-arm64-darwin/`, where `Hello` runs `main.rb`. The line names the app's Ruby: its version is that of the Ruby in the runtime, and its platform names the macOS the runtime was built on, so both can differ from your own Ruby's.
+The first build on a computer downloads the runtime, the Ruby Fledge puts in the app, and says so; later builds reuse it. Fledge writes the app to `dist` in the folder you run it from: the archive, 20 MB, its `.sha256` beside it, and the app unpacked in `dist/Hello-arm64-darwin/`, where `Hello` runs `main.rb`. The line names the app's Ruby: its version is that of the Ruby in the runtime, and its platform names the macOS the runtime was built on, so both can differ from your own Ruby's.
 
 On each system, the same command builds that system's app: `dist/Hello-x64-mingw-ucrt.zip`, which holds `Hello.exe`, on Windows on x64, and a `.tar.gz` for your processor on Linux, such as `dist/Hello-x86_64-linux.tar.gz`. Hello is a console app, so it gets an archive and no installer.
 
@@ -68,12 +67,10 @@ A phone has a command of its own. On a Mac, `fledge ios project` writes an Xcode
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge ios project ~/Fledge/examples/hello
-Downloading fledge-runtime-0.17.0-ios.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
-/Users/you/fledge-builder/dist/Hello-ios
-$ bundle exec fledge android project ~/Fledge/examples/hello
-Downloading fledge-runtime-0.17.0-android.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.17.0
-/Users/you/fledge-builder/dist/Hello-android
+$ fledge ios project examples/hello
+/Users/you/Fledge/dist/Hello-ios
+$ fledge android project examples/hello
+/Users/you/Fledge/dist/Hello-android
 ```
 <!-- SPDX-SnippetEnd -->
 

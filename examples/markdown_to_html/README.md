@@ -23,10 +23,10 @@ $ bundle exec ruby bin/md2html sample.md
 
 ## Build the app
 
-On each computer you ship to, from a folder with Fledge in its `Gemfile`:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, on a computer of each system you ship to, build the app in the top folder of Fledge's repository:
 
 ```console
-$ bundle exec fledge build examples/markdown_to_html
+$ fledge build examples/markdown_to_html
 ```
 
 This makes the app and its installers for that computer's system: a `.app` and `.dmg` on macOS, a setup program on Windows, and a `.deb` and `.tar.gz` on Linux.

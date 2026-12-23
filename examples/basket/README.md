@@ -39,7 +39,7 @@ The tests are in `test/`. On a Mac, `bundle exec ruby test/screen_test.rb` drive
 
 ## Build it with Fledge
 
-Basket's `Gemfile` does not list Fledge. Install Fledge as the README's [Installation](../../README.md#installation) says, in a `Gemfile` of a separate folder outside this one, such as `~/fledge-builder`, and run `bundle install` there. Then, from that folder, build Basket by its path. Here Fledge's repository is in `~/Fledge`:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, in the top folder of Fledge's repository, build Basket by its path:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -47,9 +47,9 @@ Basket's `Gemfile` does not list Fledge. Install Fledge as the README's [Install
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build ~/Fledge/examples/basket
-$ bundle exec fledge ios project ~/Fledge/examples/basket
-$ bundle exec fledge android project ~/Fledge/examples/basket
+$ fledge build examples/basket
+$ fledge ios project examples/basket
+$ fledge android project examples/basket
 ```
 <!-- SPDX-SnippetEnd -->
 

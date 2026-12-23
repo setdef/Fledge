@@ -45,7 +45,7 @@ A file it cannot read ends it with exit status 66, and an option it does not kno
 
 ## Build it with Fledge
 
-Install Fledge as the README's [Installation](../../README.md#installation) says, in a `Gemfile` of a folder of its own outside this one, such as `~/fledge`, and run `bundle install` there. Then, from that folder, build Lectern by its path:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, in the top folder of Fledge's repository, build Lectern by its path:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -53,7 +53,7 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build ~/path/to/Fledge/examples/lectern
+$ fledge build examples/lectern
 ```
 <!-- SPDX-SnippetEnd -->
 

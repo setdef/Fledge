@@ -57,7 +57,7 @@ timer.clock   # => "24:59 left"
 
 ## Build it with Fledge
 
-Install Fledge as the README's [Installation](../../README.md#installation) says, in a `Gemfile` of a folder of its own outside this one, such as `~/fledge-builder`, and run `bundle install` there. Then, from that folder, build Focus Timer by its path. Here Fledge's repository is in `~/Fledge`, and the build is on a Mac with Apple silicon:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, in the top folder of Fledge's repository, build Focus Timer by its path. Here the build is on a Mac with Apple silicon:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -65,15 +65,15 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build ~/Fledge/examples/libui_app
+$ fledge build examples/libui_app
 Downloading libui-0.2.5-arm64-darwin.gem from https://rubygems.org/
 Writing the gems' executables for arm64-darwin
-/Users/you/fledge-builder/dist/Focus Timer-arm64-darwin.tar.gz
-/Users/you/fledge-builder/dist/Focus Timer-arm64-darwin.dmg
+/Users/you/Fledge/dist/Focus Timer-arm64-darwin.tar.gz
+/Users/you/Fledge/dist/Focus Timer-arm64-darwin.dmg
 ```
 <!-- SPDX-SnippetEnd -->
 
-Fledge downloads the build of LibUI that the lockfile locks for this computer, which carries libui-ng's library for it, and compiles nothing. It writes the archive, 27 MB, which holds `Focus Timer.app`, and the disk image, 32 MB, which holds the app and a link to Applications to drag it onto, each with its `.sha256` beside it.
+Fledge downloads the build of LibUI that the lockfile locks for this computer, which carries libui-ng's library for it, and compiles nothing. It writes the archive, 22 MB, which holds `Focus Timer.app`, and the disk image, 27 MB, which holds the app and a link to Applications to drag it onto, each with its `.sha256` beside it.
 
 The same command builds each system's app on a computer of that system:
 

@@ -33,27 +33,27 @@ A window opens with a score and dots that appear one a second, up to five. Click
 
 ## Build it with Fledge
 
-Install Fledge as the README's [Installation](../../README.md#installation) says, in a `Gemfile` of a folder of its own outside this one, and build Pop by its path:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, in the top folder of Fledge's repository, build Pop by its path:
 
 ```sh
-bundle exec fledge build ~/Fledge/examples/lota_pop
+fledge build examples/lota_pop
 ```
 
 On each system, the same command builds that system's app. A phone's project has a command of its own:
 
 ```sh
-bundle exec fledge ios project ~/Fledge/examples/lota_pop
-bundle exec fledge android project ~/Fledge/examples/lota_pop
+fledge ios project examples/lota_pop
+fledge android project examples/lota_pop
 ```
 
-Lota's phone engines come prebuilt with its release, and Lota pins them, so a phone build compiles no SDL3 and none of LÖVE. Lota pins its extension prebuilt too, but only for the phone Ruby of one Fledge release. Under any other phone Ruby, such as the one a build of this checkout uses, the build stops and asks for Rice, the C++ library that Lota's extension compiles with, and for CMake on your `PATH`. The phone script of `.github/scripts/lota-pop.sh` unpacks Rice 4.12.0, which Lota pins, into `vendor/cache`, which `fledge ios project` and `fledge android project` never put in the app. Name it in the gem's build option:
+Lota's phone engines come prebuilt with its release, and Lota pins them, so a phone build compiles no SDL3 and none of LÖVE. Lota pins its extension prebuilt too, but only for the phone Ruby of one Fledge release. Under any other phone Ruby, such as that of a later release, the build stops and asks for Rice, the C++ library that Lota's extension compiles with, and for CMake on your `PATH`. The phone script of `.github/scripts/lota-pop.sh` unpacks Rice 4.12.0, which Lota pins, into `vendor/cache`, which `fledge ios project` and `fledge android project` never put in the app. Name it in the gem's build option:
 
 ```sh
-export BUNDLE_BUILD__LOTA="--with-rice-dir=$HOME/Fledge/examples/lota_pop/vendor/cache/rice-4.12.0"
-bundle exec fledge android project ~/Fledge/examples/lota_pop
+export BUNDLE_BUILD__LOTA="--with-rice-dir=$PWD/examples/lota_pop/vendor/cache/rice-4.12.0"
+fledge android project examples/lota_pop
 ```
 
-Run `./gradlew assembleDebug` in `dist/Pop-android` to build the Android app. Lota 0.8.0's iOS host is for the iOS runtime of Fledge v0.16.0, whose Ruby is not a framework, so `fledge ios project` stops on a runtime of this checkout until Lota has a host for it (issue 164). [Build for iPhone and Android](../../docs/how-to/phones.md) says what each project needs and how to sign and submit it.
+Run `./gradlew assembleDebug` in `dist/Pop-android` to build the Android app. Lota 0.8.0's iOS host is for the iOS runtime of Fledge v0.16.0, whose Ruby is not a framework, so `fledge ios project` of a later release stops until Lota has a host for it (issue 164). [Build for iPhone and Android](../../docs/how-to/phones.md) says what each project needs and how to sign and submit it.
 
 ## Read the code
 

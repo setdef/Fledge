@@ -54,7 +54,7 @@ Drop takes Sinatra's options: `-p PORT` for another port than 4567, Sinatra's, a
 
 ## Build it with Fledge
 
-Install Fledge as the README's [Installation](../../README.md#installation) says, in a `Gemfile` of a folder of its own outside this one, such as `~/fledge-builder`, and run `bundle install` there. Then, from that folder, build Drop by its path. Here Fledge's repository is in `~/Fledge`, and the build is on a Mac with Apple silicon, with Xcode's command line tools for the compiler:
+Put `fledge` on your `PATH`, as [Install Fledge](../../docs/how-to/install-fledge.md) says. Then, in the top folder of Fledge's repository, build Drop by its path. Here the build is on a Mac with Apple silicon, with Xcode's command line tools for the compiler:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -62,7 +62,7 @@ Install Fledge as the README's [Installation](../../README.md#installation) says
   SPDX-License-Identifier: MIT-0
 -->
 ```console
-$ bundle exec fledge build ~/Fledge/examples/file_drop
+$ fledge build examples/file_drop
 Downloading mustermann-3.1.1.gem from https://rubygems.org/
 Downloading nio4r-2.7.5.gem from https://rubygems.org/
 Downloading puma-8.1.2.gem from https://rubygems.org/
@@ -76,7 +76,7 @@ Compiling native gems for arm64-darwin with the runtime's Ruby
 Building native extensions. This could take a while...
 Building native extensions. This could take a while...
 Writing the gems' executables for arm64-darwin
-/Users/you/fledge-builder/dist/Drop-arm64-darwin.tar.gz
+/Users/you/Fledge/dist/Drop-arm64-darwin.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 

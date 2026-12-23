@@ -208,9 +208,7 @@ class LicenseAudit
 
           #{folder}
 
-        which whoever passes this app on passes on with it, as long as they
-        keep this app's notices/ folder whole; and in each Fledge release
-        that publishes this runtime, at
+        and in each Fledge release that publishes this runtime, at
 
           #{bundle}
       WHERE

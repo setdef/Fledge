@@ -177,4 +177,4 @@ Beside your program's statuses, a person can meet these, each with a message on 
 
 The `notices` folder holds the licenses and notices of everything in the runtime: Ruby, its libraries, Fledge's launcher, and the tools it carries. Its notices list the runtime alone; your app's code and gems are yours to license, and to give notices for.
 
-For each component under the LGPL, the notices say how to replace it, and say that its source is in the app's `notices` folder and in a release, Fledge's for libfuse, in an app built on the opt-in runtime, and Outfit's for libxcrypt and GMP. Fledge's release also publishes each runtime's software bill of materials, as SPDX.
+An app on the opt-in runtime also holds, in `notices`, the source of each component Outfit rules "opt-in only", with a `BUILD.txt` that says how it was built. [The licensing page](licensing.md#components-that-only-an-opt-in-runtime-contains) lists each one's folder. Fledge's and Outfit's releases publish the same source. Fledge's release also publishes each runtime's software bill of materials, as SPDX.

@@ -169,7 +169,7 @@ accept-additional-license-obligations {
 fledge copies each listed library into the app's `lib/shipped`, and points every file that loads it at the copy. When a shipped library loads another one, fledge names it, and you list it too. A Windows DLL or a Linux shared library is refused there, since `libraries` takes macOS's alone.
 
 > [!WARNING]
-> You distribute each shipped library with your app, so you need the right to distribute it. Read its license first.
+> fledge doesn't know a library's license. Read the license of each one you list, and comply with it.
 
 ## Windows: the C++ runtime of a precompiled gem
 
@@ -209,7 +209,7 @@ windows {
 
 `central` ships none. The app checks for each DLL at start, and when one is missing, names it and says where to download Microsoft's Visual C++ Redistributable. The setup program installs the Redistributable when it is missing.
 
-To copy the DLLs from your computer's System32 into the app instead, accept it. Microsoft allows that only to licensed Visual Studio users:
+To copy the DLLs from your computer's System32 into the app instead, accept it. They are under the [Microsoft Software License Terms](https://visualstudio.microsoft.com/license-terms/), for licensed Visual Studio users. Read that license, and comply with it:
 
 <!-- SPDX-SnippetBegin -->
 <!--

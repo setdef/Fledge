@@ -153,7 +153,7 @@ class RuntimeProofTest < Minitest::Test
     "runtime/audited.yml" => %i[licensing_page],
     "docs/reference/licensing.md" => %i[licensing_page],
     "tasks/licensing_page.rb" => %i[licensing_page],
-    "tasks/licensing_page/lgpl_section.rb" => %i[licensing_page],
+    "tasks/licensing_page/opt_in_section.rb" => %i[licensing_page],
     "tasks/runtime_proof.rb" => %i[parity licensing_page],
   }.freeze
 

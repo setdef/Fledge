@@ -467,7 +467,7 @@ Set `allow-unsigned=#false` for a package you sign after the build, or that the 
 
 ## accept-additional-license-obligations
 
-One node holds every choice that adds to what you owe. Whatever is in an app and asks more of you than keeping a notice is there only because your project chose it here, and you answer for it. The node takes its choices in braces. None implies another, and a project writes only the ones it accepts:
+One node holds every choice that adds to what you owe. Of what fledge puts in an app, whatever is under a license that [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) don't let every app hold is there only because your project chose it here, and you answer for it: read its license, and comply with it. The node takes its choices in braces. None implies another, and a project writes only the ones it accepts:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -489,15 +489,15 @@ accept-additional-license-obligations {
 | `libraries` | file names, each in quotes | the libraries a build copies from this computer into a macOS app |
 | `visual-c-runtime` | none | Microsoft's Visual C++ DLLs, copied from this computer into a Windows app |
 
-fledge refuses a node with no choice, a choice it doesn't know, and each older form of a choice, with the lines to write instead: `accept-additional-license-obligations #true`, the `copyleft-runtime` node of any system, `macos { carried-libraries }`, and `windows { visual-c-runtime local }`. Only you can accept these, since you know what your app shows its users and what its terms allow: there is no flag and no environment variable for any of them, and a project that accepts none leaves the node out.
+fledge refuses a node with no choice, a choice it doesn't know, and each older form of a choice, with the lines to write instead: `accept-additional-license-obligations #true`, the `copyleft-runtime` node of any system, `macos { carried-libraries }`, and `windows { visual-c-runtime local }`. Only you can accept these: there is no flag and no environment variable for any of them, and a project that accepts none leaves the node out.
 
 On standard error, a build lists what the app or its installers contain because of each choice (see [What a build says](#what-a-build-says)). A refusal that one of these choices would lift gives the line to write.
 
 ### opt-in-components
 
-Every platform has two runtimes: the default runtime, and an opt-in runtime that may hold components under licenses that ask more of you than keeping notices, such as the LGPL. A project that chooses `opt-in-components` builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime.
+Every platform has two runtimes: the default runtime, and an opt-in runtime that may hold components under licenses Outfit rules "opt-in only", such as the LGPL. A project that chooses `opt-in-components` builds each of its apps on the opt-in runtime of its platform, and a project that doesn't builds on the default runtime.
 
-These opt-in runtimes contain these components that ask more than a notice:
+The opt-in runtimes contain these components under such licenses:
 
 | Platforms | Component | What it does | License | In the default runtime too |
 | - | - | - | - | - |
@@ -516,21 +516,14 @@ On ARM64 Linux, the runtime you choose also sets the oldest system your app runs
 > [!WARNING]
 > On Linux with glibc, the default runtime doesn't contain libxcrypt, and its `String#crypt` computes only the traditional DES hash. A salt for another method, such as SHA-512's `$6$` or yescrypt's `$y$`, gives a DES hash there without raising an error, so a password your app hashes or checks with such a salt doesn't match the hash another computer made. Opt in if your app uses those methods through `String#crypt` on Linux with glibc. On Linux with musl, both runtimes compute `String#crypt` with musl's C library, which computes DES, MD5's `$1$`, bcrypt's `$2b$`, SHA-256's `$5$`, and SHA-512's `$6$` hashes, and a DES hash for a yescrypt salt, so opting in changes nothing there.
 
-fledge puts each component's license and source in the app's `notices` folder. The rest falls on you, for each component your app's runtime contains:
-
-- **For each of them:** ship the `notices` folder with the app.
-- **For libxcrypt:** if your app displays copyright notices while it runs, include libxcrypt's among them, with a reference to the license. Leave `lib/libcrypt.so.2` a file of its own. Have your app's terms, if it has any, permit a customer to modify the app for their own use, and to reverse engineer it to debug those changes.
-- **For glibc's start code, on ARM64:** do the same for glibc's copyright notice and for your app's terms. The license also asks that whoever receives the app can link its launcher and `bin/ruby` again with a modified glibc. The app contains glibc's source, in `notices/outfit/sources/glibc/`, and the source of those two programs with how to link them again, in `notices/sources/fledge-programs/`.
-- **For GMP,** which you may take under the LGPL, version 3: ship a copy of the GNU GPL and of the LGPL with the app, which `notices/outfit/` holds; if your app displays copyright notices while it runs, include GMP's among them, with a reference to those two copies; leave GMP a file of its own (`lib/libgmp.so.10` on Linux, `lib/libgmp.10.dylib` on macOS, `ruby\bin\libgmp-10.dll` on Windows, `libgmp.so` in the APK's `lib/arm64-v8a/` and `lib/x86_64/` on Android, and `Frameworks/OutfittedRubyGMP.framework` in the bundle on iOS), so that a person can replace it; and have your app's terms, if it has any, not restrict modifying GMP in the app, or reverse engineering to debug those changes. The app holds GMP's source, and how its copy was built, in `notices/outfit/sources/gmp/`, where `BUILD.txt` says how to replace it. A phone installs only a signed app, so [replacing a library in one](licensing.md#a-library-in-an-app-for-ios-or-android) takes signing it again, and on iOS you also work out how the route you ship by fits the license.
-
-[What the licenses ask of you](licensing.md#libraries-under-the-lgpl) cites the section of the license behind each.
+fledge puts each component's license text and source in the app's `notices` folder. Read the license of each component your app's runtime contains, and comply with it. [What ships inside an app](licensing.md#components-that-only-an-opt-in-runtime-contains) lists each one's files in an app, its license, and the folder of its source, for each platform.
 
 - **A build never falls back to the default runtime.** When the release has no opt-in runtime for the platform to download, the build fails. Take the choice out of `fledge.kdl` to build on the default runtime.
 - **`fledge build --from` keeps the old app's runtime,** and refuses a project that chooses the other one. An app that an earlier fledge built on a copyleft runtime, the name it gave the opt-in runtime, counts as opted in.
 
 ### libraries
 
-The libraries a build copies from this computer into a macOS app: a gem's compiled file may link a library you installed, such as Homebrew's SDL for gosu, which no Mac has from Apple. fledge refuses it until you list the library, by the name that appears in the gems' compiled files. You distribute each library with your app, so you need the right to distribute it, and its license is yours to check.
+The libraries a build copies from this computer into a macOS app: a gem's compiled file may link a library you installed, such as Homebrew's SDL for gosu, which no Mac has from Apple. fledge refuses it until you list the library, by the name that appears in the gems' compiled files. fledge doesn't know a library's license: it is yours to read and comply with.
 
 fledge copies each listed file into the app's `lib/shipped` folder, points each file that loads it at the copy, and signs the changed files again. It refuses a gem that needs a library not listed, a listed library nothing needs, a library this computer does not have where macOS's loader would look, one with no code for the app's processor, and one that needs a newer macOS than the app's minimum. When a shipped library needs another, list both: fledge names every library the list lacks at once.
 
@@ -538,7 +531,7 @@ A library's file name says which system it is for, and only macOS's are taken. f
 
 ### visual-c-runtime
 
-Microsoft's Visual C++ DLLs (`vcruntime140.dll`, `msvcp140.dll`, and the rest), copied from this computer's System32 into the app, for a gem's DLL that needs them. Microsoft allows that only to licensed Visual Studio users, which is why you choose it. Having the setup program download them from Microsoft, with `windows { visual-c-runtime central }`, ships none of them and stays in [`windows`](#windows).
+Microsoft's Visual C++ DLLs (`vcruntime140.dll`, `msvcp140.dll`, and the rest), copied from this computer's System32 into the app, for a gem's DLL that needs them. They are under the [Microsoft Software License Terms](https://visualstudio.microsoft.com/license-terms/), for licensed Visual Studio users, which is why you choose it: read that license, and comply with it. Having the setup program download them from Microsoft, with `windows { visual-c-runtime central }`, ships none of them and stays in [`windows`](#windows).
 
 ### What a build says
 
@@ -557,7 +550,7 @@ fledge.kdl's accept-additional-license-obligations puts this in the app or its i
 ```
 <!-- SPDX-SnippetEnd -->
 
-A build on an opt-in runtime that contains no component under a license that asks more than a notice names the platform and says `opt-in-components: PLATFORM's opt-in runtime, which holds no component under a license Outfit rules "opt-in only"`.
+A build on an opt-in runtime that contains no component under such a license names the platform and says `opt-in-components: PLATFORM's opt-in runtime, which holds no component under a license Outfit rules "opt-in only"`.
 
 ## ios
 

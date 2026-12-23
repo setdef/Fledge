@@ -221,10 +221,9 @@ class LicenseAudit
         the libfuse they build, and which does not apply to libfuse #{@sources.fetch('libfuse').fetch('version')}.
 
         libfuse is under the GNU Lesser General Public License, version 2.1, and
-        is linked into this program, so this folder and ../libfuse/ are what its
-        section 6(a) asks for: to replace libfuse, build libfuse (modified or not)
-        as above, link the runtime against it the same way, and put the program
-        at the front of the app's AppImage in place of this one (or into
+        is linked into this program. To replace it, build libfuse (modified or
+        not) as above, link the runtime against it the same way, and put the
+        program at the front of the app's AppImage in place of this one (or into
         tools/appimage-runtime, before fledge build runs).
       BUILD
     end
@@ -255,9 +254,8 @@ class LicenseAudit
 
         A setup program built on an opt-in runtime begins with NSIS's stub for
         solid LZMA compression, and makensis holds LZMA's compressor. NSIS's
-        LZMA module is under the Common Public License, version 1.0; its
-        section 3 asks that a program distributed in object code say that its
-        source is available and how to get it. This folder is that source.
+        LZMA module is under the Common Public License, version 1.0, and this
+        folder holds its source.
       BUILD
     end
 
@@ -278,9 +276,7 @@ class LicenseAudit
         Each holds glibc's start code, sysdeps/aarch64/start.S, linked in by
         GCC, which is under the GNU Lesser General Public License, version 2.1
         (or later), and which glibc 2.28's source, in ../../outfit/sources/glibc/,
-        holds. LGPL-2.1, section 6(a), asks that whoever receives these programs
-        can link them again with a modified glibc, so this folder and that one
-        are what it asks for.
+        holds. This says how to link the programs again with another glibc.
 
         With RUBY the runtime's own folder, whose include/ has Ruby's headers
         (ARCH is the folder of them that holds ruby/config.h), and LIBRUBY the

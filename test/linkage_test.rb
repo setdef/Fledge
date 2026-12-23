@@ -372,8 +372,8 @@ class LinkageTest < Minitest::Test
     assert_equal 1, found.size
     assert_equal "linked 1.0.0's vendor/libui.x64.dll needs MSVCP140.dll, VCRUNTIME140.dll, and VCRUNTIME140_1.dll, of Microsoft's Visual C++ runtime, which Windows does " \
       "not include, so the app could not load them on a computer without the Visual C++ Redistributable. Write " \
-      "accept-additional-license-obligations { visual-c-runtime } in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
-      "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
+      "accept-additional-license-obligations { visual-c-runtime } in fledge.kdl to copy the runtime from this computer into the app, under the " \
+      "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
       "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT).",
       found.first
   end

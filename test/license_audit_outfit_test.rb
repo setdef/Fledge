@@ -178,7 +178,7 @@ class LicenseAuditOutfitTest < Minitest::Test
     ]
     assert_equal rows, section.scan(/^\| ([^|]+?) \| \S/).flatten - ["Component"]
     assert_includes section, "is [Outfit](https://github.com/outfit-rb)'s"
-    assert_includes section, "The default runtime contains none; the opt-in runtime contains libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
+    assert_includes section, "**Only on the opt-in runtime:** libfuse (linked into AppImage's runtime) and libxcrypt (`lib/libcrypt.so.2`)."
   end
 
   # The opt-in runtime holds Outfit's opt-in ruby, whose notices and SBOM
@@ -244,15 +244,17 @@ class LicenseAuditOutfitTest < Minitest::Test
     assert_equal ["lists no source of libxcrypt, which is under LGPL-2.1-or-later"], library_problems.map(&:message)
   end
 
-  # GMP may be taken under the LGPL, version 3, or the GPL, version 2, and
-  # both ask for its source.
-  def test_a_dual_licensed_library_is_judged_by_the_license_the_page_says_to_take
-    rewrite_sbom do |bill|
-      bill["packages"].reject! { |package| package["SPDXID"].end_with?("-source") }
-      bill["packages"][1]["licenseConcluded"] = "LGPL-3.0-or-later OR GPL-2.0-or-later"
-    end
+  # A developer may take any license a component offers, so its source is
+  # there when one of them asks for it.
+  def test_a_component_with_a_choice_of_licenses_needs_its_source_when_any_asks_for_it
+    ["LGPL-3.0-or-later OR GPL-2.0-or-later", "MPL-2.0 OR GPL-2.0-or-later"].each do |license|
+      rewrite_sbom do |bill|
+        bill["packages"].reject! { |package| package["SPDXID"].end_with?("-source") }
+        bill["packages"][1]["licenseConcluded"] = license
+      end
 
-    assert_equal ["lists no source of libxcrypt, which is under LGPL-3.0-or-later OR GPL-2.0-or-later"], library_problems.map(&:message)
+      assert_equal ["lists no source of libxcrypt, which is under #{license}"], library_problems.map(&:message)
+    end
   end
 
   def test_an_opt_in_only_component_whose_license_asks_for_no_source_needs_none

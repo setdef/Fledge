@@ -735,7 +735,7 @@ class LicenseAuditTest < Minitest::Test
       assert_path_exists File.join(programs, "LICENSE")
       assert_path_exists File.join(programs, "COPYING")
       assert_includes build, "launcher:  cc unix.o loaded_ruby.o"
-      assert_includes build, "section 6(a)"
+      assert_includes build, "how to link the programs again with another glibc"
       assert_includes build, "-DFLEDGE_LIBRUBY=\\\"LIBRUBY\\\""
       assert_includes build, "-rpath,'$ORIGIN/../lib'"
     end
@@ -822,7 +822,7 @@ class LicenseAuditTest < Minitest::Test
       assert_equal Dir.glob("**/*", base: top).sort - ["README.txt"], Dir.glob("**/*", base: File.join(runtime, "notices/sources")).sort
 
       assert_equal "pretend type2-runtime.tar.gz", File.read(File.join(top, "appimage-runtime/type2-runtime.tar.gz"))
-      assert_includes File.read(File.join(top, "appimage-runtime/BUILD.txt")), "section 6(a)"
+      assert_includes File.read(File.join(top, "appimage-runtime/BUILD.txt")), "To replace it, build libfuse"
       assert_path_exists File.join(top, "appimage-runtime/LICENSE")
       assert_equal "pretend fuse-3.15.0.tar.xz", File.read(File.join(top, "libfuse/fuse-3.15.0.tar.xz"))
       assert_path_exists File.join(top, "libfuse/LGPL2.txt")

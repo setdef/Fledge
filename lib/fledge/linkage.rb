@@ -508,8 +508,8 @@ module Fledge
     private def refuse_visual_c(label, path, libraries)
       "#{label}'s #{path} needs #{list(libraries)}, of Microsoft's Visual C++ runtime, which Windows does not include, so the app could " \
         "not load #{libraries.one? ? 'it' : 'them'} on a computer without the Visual C++ Redistributable. Write " \
-        "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, if you may distribute it " \
-        "(Microsoft limits that to licensed Visual Studio users), or windows { visual-c-runtime central } if every computer the " \
+        "#{Config::AdditionalLicenseObligations::BLOCK_VISUAL_C} in fledge.kdl to copy the runtime from this computer into the app, under the " \
+        "Microsoft Software License Terms for licensed Visual Studio users, which are yours to read and comply with, or windows { visual-c-runtime central } if every computer the " \
         "app goes to has the Redistributable; or use a build of the gem that links the runtime statically (/MT)."
     end
 

@@ -168,7 +168,7 @@ Build on each platform you ship for, by hand or with a CI service that has runne
 
 - [Tutorial](docs/tutorial.md): takes a two-line program to an app you can hand to someone, with a name, a gem, and an archive.
 - [How-to guides](docs/how-to/README.md): one task each, such as installing Fledge, making a windowed app, shipping gems with C extensions, signing, building for phones, making an app smaller, and building without reaching GitHub.
-- [Reference](docs/reference/README.md): every command, flag, and environment variable of `fledge` (as a [Usage](https://usage.jdx.dev) spec), every `fledge.kdl` node, the platforms, what a built app holds, what its licenses ask of you, and every difference from `ruby main.rb`.
+- [Reference](docs/reference/README.md): every command, flag, and environment variable of `fledge` (as a [Usage](https://usage.jdx.dev) spec), every `fledge.kdl` node, the platforms, what a built app holds, under which licenses, and every difference from `ruby main.rb`.
 - [How Fledge works](docs/explanation/how-fledge-works.md) and [Ruby on a phone](docs/explanation/phones.md): why an app is built the way it is.
 - [Changelog](CHANGELOG.md): what changed in each release.
 
@@ -184,7 +184,7 @@ Ask questions and report bugs on [the Fledge forum](https://forum.setdef.com/c/f
 
 ## License
 
-Fledge's code is under the [MIT License](LICENSE), copyright setdef, and its documentation under [CC BY 4.0](LICENSES/CC-BY-4.0.txt). The apps you build with Fledge are yours, under whatever license you choose. Each app holds the runtime, whose parts come from other projects, under those projects' licenses. None of them asks for your app's source code or object files. They do ask things of whoever gives the app to others, such as keeping the app's `notices` folder in it. [What ships inside an app](docs/reference/licensing.md) lists each part, its license, what that license asks of you, and which of those things Fledge does for you. The gems your app depends on are your choice, and their licenses yours to comply with.
+Fledge's code is under the [MIT License](LICENSE), copyright setdef, and its documentation under [CC BY 4.0](LICENSES/CC-BY-4.0.txt). The code of the apps you build with Fledge is yours, to license as you choose. Each app holds the runtime, whose parts come from other projects, under those projects' licenses, which are in the app's `notices` folder. [What ships inside an app](docs/reference/licensing.md) lists each part, its license, and where its source is. Read those licenses, and comply with them. The gems your app depends on are your choice, and their licenses are yours to comply with too.
 
 ## How this was made
 

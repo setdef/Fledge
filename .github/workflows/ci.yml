@@ -1003,8 +1003,7 @@ jobs:
           marker: ${{ steps.plan.outputs[format('deb-install-{0}-marker', matrix.platform)] }}
 
       # Whoever receives a Linux app may replace lib/libcrypt.so.2
-      # (LGPL-2.1, section 6(b)), as docs/reference/licensing.md tells app
-      # developers. hello, built from a runtime that contains libxcrypt,
+      # (LGPL-2.1, section 6(b)). hello, built from a runtime that contains libxcrypt,
       # with libxcrypt rebuilt with only its strong hashes from the source
       # the app carries, and with musl's crypt in its place, must load each
       # and behave as each does (.github/scripts/replace-libcrypt.sh). The

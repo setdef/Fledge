@@ -8,16 +8,18 @@ require_relative "../lib/fledge/mobile_platform"
 require_relative "../lib/fledge/archive"
 require_relative "../lib/fledge/config/node"
 require_relative "../lib/fledge/version"
-require_relative "licensing_page/lgpl_section"
+require_relative "licensing_page/opt_in_section"
 
 # Writes docs/reference/licensing.md, the page that tells developers who build
-# apps with Fledge what ships inside each app and what each license asks of
-# them, from the license audit of each platform's runtime.
+# apps with Fledge what ships inside each app, and under which licenses,
+# from the license audit of each platform's runtime. It tells them to read
+# each license and comply with it, and never how, as Outfit's licensing
+# rulings (ADR 111) have documentation do.
 #
 # This page comes from the pipeline, never by
 # hand, so it holds only what the
 # audit finds in the runtimes, what runtime/licenses.yml records of each
-# component, and prose that names license sections. Most of a change to
+# component, and prose. Most of a change to
 # the page comes from the repository: Fledge's version, the map's names,
 # versions, licenses, and words for how each component ships, and this
 # file's prose. Only the rest comes from a runtime, and
@@ -127,32 +129,29 @@ class LicensingPage
   end
 
   # What the page needs of a platform: its components but gems, its
-  # gems' names by license, and its LGPL libraries.
-  # +lgpl+ is those the platform's default runtime holds, and +optin_lgpl+
-  # those that only its opt-in runtime does (LicensingPage.opt_in_only?),
-  # which no default runtime's audit can find. A library of Outfit's ruby,
+  # gems' names by license, and +optin+, those Fledge adds to the opt-in
+  # runtime alone under a license Outfit rules "opt-in only", which no
+  # default runtime's audit can find. A component of Outfit's ruby,
   # or one compiled into Fledge's programs from the source that ruby
   # carries (source_in_runtime), is among the findings' outfit instead.
-  class Summary < Data.define(:components, :gems, :lgpl, :optin_lgpl); end
+  class Summary < Data.define(:components, :gems, :optin); end
 
-  # A component, as the page shows it. +source+ is the pin of its
-  # published source, which a runtime keeps in notices/sources/.
-  class Row < Data.define(:name, :version, :license, :ships, :files, :embedded, :first_party, :source, :tool_only); end
+  # A component, as the page shows it.
+  class Row < Data.define(:name, :version, :license, :ships, :files, :embedded, :first_party, :tool_only); end
 
-  # An LGPL library in one of a platform's runtimes: its name, its
-  # license, where the app holds it (+held+), the folder of the app that
-  # holds its source (+source+), and for one of Outfit's ruby which of
-  # LgplSection's texts says what its license asks (+text+).
-  class Library < Data.define(:name, :license, :held, :source, :text); end
+  # A component of a platform's opt-in runtime that Outfit rules "opt-in
+  # only": its +id+, its name, its license, where the app holds it
+  # (+held+), and the folder of the app that holds its source (+source+),
+  # or nil.
+  class OptIn < Data.define(:id, :name, :license, :held, :source)
+    # The component as a sentence names it.
+    def to_s = "#{name} (#{license})"
+  end
 
-  # The two runtimes a platform with an LGPL library has.
-  RUNTIMES = %w[default opt-in].freeze
-
-  # Whether the page names the files +component+ owns on +platform+: an
-  # LGPL library's, whose obligations name them, and Fledge's own, on
-  # the platform the page names them from (OWN_FILES).
+  # Whether the page names the files +component+ owns on +platform+:
+  # Fledge's own, on the platform the page names them from (OWN_FILES).
   def self.files?(platform, component)
-    !opt_in_only?(component) && (lgpl?(component) || embedded?(platform, component))
+    !opt_in_only?(component) && embedded?(platform, component)
   end
 
   # Whether +component+ is in its platform's opt-in runtime alone, which
@@ -166,12 +165,6 @@ class LicensingPage
   # +platform+: Fledge's own, on OWN_FILES, where bin/ruby holds them.
   def self.embedded?(platform, component)
     component.first_party && platform == OWN_FILES
-  end
-
-  # Whether +component+ is an LGPL library, whose obligations the page
-  # states, and not its published source.
-  def self.lgpl?(component)
-    component.kind != "source" && component.license.include?("LGPL")
   end
 
   # The findings of each platform's runtime archives in +runtimes+, by
@@ -273,7 +266,7 @@ class LicensingPage
       phones(reports),
       app_gems,
       *reports.map { |platform, report| section(platform, report) },
-      lgpl_section(reports),
+      opt_in_section(reports),
       choices(reports),
       footer,
 ].join("\n")
@@ -297,15 +290,25 @@ class LicensingPage
       files = LicensingPage.files?(platform, component) ? found.files.fetch(component.id) { raise stale("names no files of #{component.id} on #{platform}") } : []
       embedded = LicensingPage.embedded?(platform, component) ? found.embedded.fetch(component.id) { raise stale("names nothing #{component.id} is compiled into on #{platform}") } : []
       Row.new(name: component.name, version: component.version, license: component.license, ships: component.ships, files:, embedded:,
-        first_party: component.first_party, source: component.source, tool_only: component.tool_only)
+        first_party: component.first_party, tool_only: component.tool_only)
     end
     corrections = @map.fetch("gems", {})
     gems = found.gems.group_by { |name, declared| corrections.fetch(name, {}).fetch("license", declared) }
-    _sources, libraries = components.partition { |component| component.kind == "source" }
-    optin = all.select { |component| LicensingPage.opt_in_only?(component) && LicensingPage.lgpl?(component) && component.source_in_runtime.empty? }
     Summary.new(components: components.map(&row), gems: gems.transform_values { |list| list.map(&:first).sort }.sort.to_h,
-      lgpl: libraries.select { |component| LicensingPage.lgpl?(component) }.map(&row),
-      optin_lgpl: optin.map { |component| Row.new(name: component.name, version: component.version, license: component.license, ships: component.ships, files: [], embedded: [], first_party: false, source: component.source, tool_only: nil) })
+      optin: all.select { |component| added_opt_in?(component) }.map { |component| linked_into_appimage(component) })
+  end
+
+  # Whether Fledge adds +component+ to an opt-in runtime under a license
+  # Outfit rules "opt-in only", and the page takes it from the map: not its
+  # source, a tool the default runtime holds too, or a component whose
+  # source Outfit's ruby carries, which the findings list.
+  private def added_opt_in?(component)
+    component.kind != "source" && !component.tool_only && component.source_in_runtime.empty? && LicenseAudit.ruling(component.license) == :opt_in_only
+  end
+
+  private def linked_into_appimage(component)
+    OptIn.new(id: component.id, name: component.name.sub(/,.*/, ""), license: component.license, held: "linked into AppImage's runtime",
+      source: "#{LicenseAudit::SourceBundle::FOLDER}/#{component.source}/")
   end
 
   # Why the findings cannot write the page: they come from runtimes
@@ -320,15 +323,15 @@ class LicensingPage
     <<~HEADER
       <!-- Generated by tasks/licensing_page.rb from the license audit of each runtime. Do not edit; CI writes it. -->
 
-      # What Ships Inside an App Built with Fledge, and What Its Licenses Ask of You
+      # What Ships Inside an App Built with Fledge, and Under Which Licenses
 
-      This page lists, for Fledge #{@version}, every third-party component of the runtime that `fledge build` copies into an app on each platform, the license it is under, and what that license asks of you when you give the app to other people. Where a version or a file's name below says VERSION, it is that version of Fledge. Your app's own gems are yours, not Fledge's, and [their section](#your-apps-own-gems) says what Fledge does with them. Fledge's CI writes it from the same license audit that every runtime must pass before it is published, so it lists what the runtimes hold, not what someone remembered.
+      This page lists, for Fledge #{@version}, every third-party component of the runtime that `fledge build` copies into an app on each platform, with its license, how it ships, and where its license text and its source are. Read the license of each component in your app, and comply with it. This page is not legal advice: for advice, ask your own lawyer.
 
-      It states facts and cites the sections of each license they come from. It is not legal advice, and it makes no claim about what any license requires of you in your situation: ask your own lawyer.
+      Where a version or a file's name on this page says VERSION, it is that version of Fledge. Your app's gems are yours, not Fledge's, and [their section](#your-apps-own-gems) says what Fledge does with them. Fledge's CI writes this page from the license audit that every runtime must pass before it is published.
 
-      Each app carries the same facts in `notices/NOTICES.txt` (each component, its license, and the full text of every license) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). The ruby is Outfit's on every platform, and Outfit's own `notices/outfit/NOTICES.txt` and `notices/outfit/sbom.spdx.json` say the same of it, so Fledge's two list what Fledge adds to it. Each [release](#{RELEASES}) publishes Fledge's two for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
+      Each app contains the same facts in `notices/NOTICES.txt` (each component, its license, and the license texts) and `notices/sbom.spdx.json` (an SPDX 2.3 software bill of materials listing every file with its checksums and what each compiled file links). The ruby is Outfit's on every platform, and Outfit's `notices/outfit/NOTICES.txt` and `notices/outfit/sbom.spdx.json` say the same of it, so Fledge's two list what Fledge adds to it. Each [release](#{RELEASES}) publishes Fledge's two for every platform, beside the runtime they describe, as `fledge-runtime-VERSION-PLATFORM-NOTICES.txt` and `fledge-runtime-VERSION-PLATFORM.spdx.json`, and includes this page as `fledge-VERSION-licensing.md`, written from the runtimes it includes.
 
-      Each platform's section lists its default runtime's components. A project chooses a platform's [opt-in runtime](fledge-kdl.md#opt-in-components) with `accept-additional-license-obligations { opt-in-components }`; that page's table lists the components each opt-in runtime contains that ask more than a notice, and an opt-in runtime's files in the release have `-optin` after the platform's name.
+      Each platform's section lists its default runtime's components. A project chooses a platform's [opt-in runtime](fledge-kdl.md#opt-in-components) with `accept-additional-license-obligations { opt-in-components }`. [#{OptInSection::TITLE}](#{OptInSection::LINK}) lists what that adds, and an opt-in runtime's files in the release have `-optin` after the platform's name.
     HEADER
   end
 
@@ -337,15 +340,21 @@ class LicensingPage
     <<~EVERYWHERE
       ## On every platform
 
-      **Your own code stays yours.** Nothing in a runtime asks for your app's source code or object files. The GPL appears in a runtime only with an exception that lifts its terms from programs compiled with the code (GCC's runtime library exception, LLVM's exception, Bison's exception) or beside another license you may take instead (Perl's Artistic License, for Ruby's `win32/win32.c`, or the LGPL). The LGPL appears only in an opt-in runtime: as a separate shared library, linked into a program that is not Fledge's own (AppImage's runtime, in an opt-in Linux app's AppImage), or as glibc's start code in the launcher and `bin/ruby` of an ARM64 Linux app on the opt-in runtime, which comes with the source of both programs, so that anyone can link them again. Fledge's audit applies [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) to what Fledge adds (`runtime/licenses.yml`): a default runtime holds only what Outfit rules "both", an opt-in runtime may hold what it rules "opt-in only" with its source, and a license Outfit hasn't ruled on is in neither, so the audit fails the build of any runtime that holds anything else.
+      **What Fledge may ship.** [Outfit's licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) sort licenses into those any app may hold with their notices, "both", and those only a project that opts in gets, "opt-in only". An app on a default runtime contains, of what Fledge chooses to put in it, only what Outfit rules "both". An app on an opt-in runtime may also contain what Outfit rules "opt-in only". Fledge ships nothing under a license Outfit hasn't ruled on. Fledge's audit holds each runtime to this as it is built, and the build of one that breaks it fails. An app on a default runtime contains such code under the GPL or the LGPL only where an exception for linked programs comes with it (GCC's, or Bison's) or where the component offers another license too, as Perl's code in Ruby's `win32/win32.c` offers the Artistic License.
 
-      **Keep the notices.** The permissive licenses below ask that copies of the software keep their copyright notices and license texts: MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software"; BSD-2-Clause and BSD-3-Clause ask that a redistribution in binary form "reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution"; Apache-2.0, section 4, asks for a copy of the license and the attribution notices; Ruby is under Ruby's license or, at your choice, BSD-2-Clause. The app's `notices/NOTICES.txt` holds them, and `notices/outfit/NOTICES.txt` holds those of Outfit's ruby; ship the app's folder with its `notices/` folder in it.
+      **Where the license texts are.** The app's `notices/NOTICES.txt` holds the license texts of what Fledge adds, and `notices/outfit/NOTICES.txt` holds those of Outfit's ruby. `fledge build` puts both in every app and in what each installer installs.
 
       #{certificates}
 
-      **A windowed app's installers** hold the app, its `notices/` with them, and on Windows and Linux more of the runtime's components, which its section lists as shipping in `tools/`: a Windows app's setup program is made of NSIS's stub and plug-ins (the zlib license, which asks nothing of a binary) and compressed with NSIS's bzip2 module (the bzip2 license, which asks nothing of a binary) when the app is built on a default runtime, or with NSIS's LZMA module when it is built on an opt-in runtime. The LZMA module is under the Common Public License 1.0, which Outfit rules "opt-in only", so an app on a default runtime contains none of NSIS but its stub and plug-ins: the `makensis` that makes the setup program holds LZMA's compressor whichever module the setup program uses, and `fledge build` leaves it out of a default app. Where an app does contain LZMA's module, the license's section 3 asks that a program distributed in object code say that its source is available and how to get it, and Fledge does both, putting NSIS's source in the app's `notices/sources/nsis/`, which the setup program installs with the app, and saying so in the app's `notices/NOTICES.txt`. The release also publishes NSIS's source beside each Windows runtime, a default runtime's too, whose archive holds the `makensis` that `fledge build` runs, as #{nsis_sources}. Each source bundle has `lgpl-sources` in its name, but NSIS is under `Zlib AND bzip2-1.0.6 AND CPL-1.0`, not the LGPL. An opt-in Linux app's AppImage begins with AppImage's runtime (MIT), which only the opt-in runtime contains and Fledge builds from AppImage's source, with libfuse (LGPL-2.1, as [below](#libraries-under-the-lgpl) says), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause), zlib, mimalloc, and musl (MIT) linked in. A macOS app's disk image holds nothing but the app. Each installer's notices are the app's `notices/`, which it holds: `NOTICES.txt`, and the sources in `notices/sources/` of an app on an opt-in runtime.
+      **A windowed app's installers** hold the app, with its `notices/`. On Windows and Linux they also hold components of the runtime that its section lists as shipping in `tools/`:
 
-      **Fledge's own files** in an app are #{own_files(ours)}. Fledge's code in them is Fledge's work, copyright 2026 setdef, under the MIT License, which asks only that its copyright notice and permission notice be included in all copies; `notices/NOTICES.txt` names those files and carries Fledge's license text, so keeping `notices/` meets it.
+      - A Windows app's setup program contains NSIS's stub and plug-ins (`Zlib`) and one of NSIS's compression modules: bzip2's (`bzip2-1.0.6`) in an app on a default runtime, or LZMA's (`CPL-1.0`, which Outfit rules "opt-in only") in an app on an opt-in runtime. NSIS's compiler, `makensis`, contains LZMA's compressor, so `fledge build` leaves it out of an app on a default runtime. Fledge puts NSIS's source in `notices/sources/nsis/` of an app on an opt-in runtime. The release publishes it beside each Windows runtime, whose archive contains `makensis`, as #{nsis_sources}. Each of those files has `lgpl-sources` in its name, but NSIS is under `Zlib AND bzip2-1.0.6 AND CPL-1.0`, not the LGPL.
+      - An AppImage, which only a project that opts in gets, begins with AppImage's runtime (`MIT`). Fledge builds it from AppImage's source, with libfuse (`LGPL-2.1-only`), squashfuse (`BSD-2-Clause`), zstd (`BSD-3-Clause OR GPL-2.0-only`), zlib (`Zlib`), mimalloc (`MIT`), musl (`MIT`), and GCC's runtime library (`GPL-3.0-or-later WITH GCC-exception-3.1`) linked in.
+      - A macOS app's disk image holds nothing but the app.
+
+      **What a build adds outside the runtime** comes from what `fledge build` compiles your gems with. On x64 Windows and on Linux with musl, it links GCC's C++ and unwinding libraries (`GPL-3.0-or-later WITH GCC-exception-3.1`) into a gem's extension that needs them, and on x64 Windows MinGW-w64's thread library (`LicenseRef-MinGW-w64-runtime`) too. In an Android app whose gem needs it, it puts the NDK's `libc++_shared.so` (`Apache-2.0 WITH LLVM-exception`), with its license in `notices/libc++_shared.txt`. An app whose `fledge.kdl` sets `build-tools` holds Fledge in `tools/fledge/`, with the licenses of Fledge's gems beside them.
+
+      **Fledge's own files** in an app are #{own_files(ours)}. Fledge's code in them is Fledge's work, copyright 2026 setdef, under the MIT License. `notices/NOTICES.txt` lists those files and holds that license's text.
     EVERYWHERE
   end
 
@@ -381,9 +390,9 @@ class LicensingPage
     <<~PHONES
       ## On iOS and Android
 
-      For a phone, `fledge ios project` and `fledge android project` write a project that you build into the app ([Build for iPhone and Android](../how-to/phones.md)). The app links Fledge's library, `FledgeRuby.xcframework` on iOS and `FledgeRuby.aar` on Android, which holds #{ours.name.sub(/,.*/, '')} and links Ruby's library, [Outfit](https://github.com/outfit-rb)'s `OutfittedRuby.xcframework` on iOS and `OutfittedRuby.aar` on Android; it carries Ruby's default and bundled gems, and the CA certificates as files, in its bundle's `fledge/` folder on iOS and in its asset `fledge.zip` on Android; and the project's `fledge/notices/` goes into the app with them, so the app carries `NOTICES.txt` and the SBOM as a desktop app does, with Outfit's notices and SBOM for its ruby in `notices/outfit/`. Where this page gives a file of a phone's app, `Frameworks/` is in the iOS app's bundle, `lib/arm64-v8a/` and `lib/x86_64/` are in the Android app's APK, and `notices/` is in that `fledge/` folder or that `fledge.zip`. Each phone's section below lists what Fledge adds to Outfit's ruby, which asks only that you keep the notices, and says which libraries under the LGPL each of the phone's runtimes contains.
+      For a phone, `fledge ios project` and `fledge android project` write a project that you build into the app ([Build for iPhone and Android](../how-to/phones.md)). The app links Fledge's library, `FledgeRuby.xcframework` on iOS and `FledgeRuby.aar` on Android, which holds #{ours.name.sub(/,.*/, '')} and links Ruby's library, [Outfit](https://github.com/outfit-rb)'s `OutfittedRuby.xcframework` on iOS and `OutfittedRuby.aar` on Android; it carries Ruby's default and bundled gems, and the CA certificates as files, in its bundle's `fledge/` folder on iOS and in its asset `fledge.zip` on Android; and the project's `fledge/notices/` goes into the app with them, so the app carries `NOTICES.txt` and the SBOM as a desktop app does, with Outfit's notices and SBOM for its ruby in `notices/outfit/`. Where this page gives a file of a phone's app, `Frameworks/` is in the iOS app's bundle, `lib/arm64-v8a/` and `lib/x86_64/` are in the Android app's APK, and `notices/` is in that `fledge/` folder or that `fledge.zip`. Each phone's section lists what Fledge adds to Outfit's ruby, and what the opt-in runtime contains that the default one doesn't.
 
-      **Fledge's own code** in a phone's app is #{ours.name.sub(/,.*/, '')}, compiled into Fledge's library, and the host app in the project's template, `Host/main.m` on iOS and `MainActivity.java` on Android, which you compile into the app and may change. Both are Fledge's work under the MIT License, as the desktop launcher is, and ask only that you keep the notices. The project's Gradle wrapper (`gradlew` and `gradle/wrapper/`, Gradle's, under Apache-2.0) builds the app and is not part of it.
+      **Fledge's own code** in a phone's app is #{ours.name.sub(/,.*/, '')}, compiled into Fledge's library, and the host app in the project's template, `Host/main.m` on iOS and `MainActivity.java` on Android, which you compile into the app and may change. Both are Fledge's work under the MIT License, as the desktop launcher is. The project's Gradle wrapper (`gradlew` and `gradle/wrapper/`, Gradle's, under Apache-2.0) builds the app and is not part of it.
     PHONES
   end
 
@@ -394,9 +403,9 @@ class LicensingPage
     <<~GEMS
       ## Your app's own gems
 
-      Fledge takes no position on the licenses of the gems your app depends on. Which gems your app uses, and what their licenses ask of you, are your choice and your responsibility, as they are however else you ship a Ruby app. `fledge build` ships every gem your app gets from `Gemfile.lock` for each platform ([Which gems ship](../how-to/gem-sources.md#which-gems-ship)), whatever its license, whether or not it declares one, and whatever its compiled files hold. Everything else on this page, the policy and the obligations alike, is about what Fledge itself puts into your app: its runtime.
+      Fledge takes no position on the licenses of the gems your app depends on. Which gems your app uses is your choice, and their licenses are yours to read and comply with, as they are however else you ship a Ruby app. `fledge build` ships every gem your app gets from `Gemfile.lock` for each platform ([Which gems ship](../how-to/gem-sources.md#which-gems-ship)), whatever its license, whether or not it declares one, and whatever its compiled files hold. Everything else on this page is about what Fledge puts into your app: its runtime.
 
-      Each gem ships as RubyGems or Bundler installs it, with all of its own files, its license files among them, in the app's gem folder (in `lib/ruby/gems/`, or `ruby\\lib\\ruby\\gems\\` on Windows, the folder named for its Ruby's library, such as `4.1.0+5`), and its specification, which declares its license, in that folder's `specifications/`. Fledge writes no notices of its own for your gems: `bundle licenses` lists the license each one's specification declares, and each gem's own notices say what it asks of you. `fledge build` refuses a gem only when it would not run where the app goes: one with an extension that does not compile, one whose `required_ruby_version` excludes the runtime's Ruby, or one whose compiled files need a library that neither the operating system, nor the runtime, nor the gem itself provides.
+      Each gem ships as RubyGems or Bundler installs it, with all of its own files, its license files among them, in the app's gem folder (in `lib/ruby/gems/`, or `ruby\\lib\\ruby\\gems\\` on Windows, the folder named for its Ruby's library, such as `4.1.0+5`), and its specification, which declares its license, in that folder's `specifications/`. Fledge writes no notices of its own for your gems: `bundle licenses` lists the license each one's specification declares. `fledge build` refuses a gem only when it would not run where the app goes: one with an extension that does not compile, one whose `required_ruby_version` excludes the runtime's Ruby, or one whose compiled files need a library that neither the operating system, nor the runtime, nor the gem itself provides.
     GEMS
   end
 
@@ -405,7 +414,6 @@ class LicensingPage
       "| #{cell(row.name)} | #{cell(row.version)} | `#{cell(row.license)}` | #{cell(row.ships)} |"
     end
     gems = summary.gems.map { |license, names| "- `#{cell(license)}`: #{names.join(', ')}" }
-    obligations = libraries(platform, summary).values.all?(&:empty?) ? "Nothing beyond keeping the notices: no LGPL library ships on this platform." : obligation(platform, summary)
     <<~SECTION
       ## #{TITLES.fetch(platform)}
 
@@ -417,7 +425,7 @@ class LicensingPage
 
       #{gems.join("\n")}
 
-      **What you must do on this platform:** #{obligations}
+      **Only on the opt-in runtime:** #{only_opt_in(platform, summary)}
     SECTION
   end
 
@@ -426,8 +434,7 @@ class LicensingPage
   # Outfit's SBOM lists them.
   private def certificates
     "**The CA certificates** (`cert.pem`) ship as files, inside Outfit's ruby, as the Common CA Database's root certificates that Mozilla " \
-      "trusts for TLS, under CDLA-Permissive-2.0, whose section 2.1 asks that whoever shares the certificates make the text of the " \
-      "agreement available with them; `notices/outfit/NOTICES.txt` holds that text."
+      "trusts for TLS, under CDLA-Permissive-2.0. `notices/outfit/NOTICES.txt` holds that agreement's text."
   end
 
   # What of the platform's section is Outfit's to say (ADR 110): Outfit's
@@ -438,73 +445,55 @@ class LicensingPage
       "in `notices/outfit/`, list that ruby's components. The table lists what Fledge adds to the ruby.\n\n"
   end
 
-  private def obligation(platform, summary)
-    "keep the notices, and meet the LGPL for the libraries of the runtime your app is built on, as [below](#libraries-under-the-lgpl) says. " \
-      "#{contents(libraries(platform, summary))} The source is in the app, in the folders [the table below](#libraries-under-the-lgpl) lists for each runtime." \
+  # What the platform's opt-in runtime contains that Outfit rules "opt-in
+  # only", and where its source is, as sentences.
+  private def only_opt_in(platform, summary)
+    found = opt_in(platform, summary)
+    tool = " For NSIS, see [the installers](#on-every-platform)." if summary.components.any?(&:tool_only)
+    return "nothing under a license Outfit rules \"opt-in only\".#{tool}" if found.empty?
+
+    names = Fledge::Config::Node.sentence(found.map { |component| "#{component.name} (#{component.held})" })
+    "#{names}.#{sources(platform, summary)}#{tool}"
+  end
+
+  # Where the source of the platform's opt-in only components is, as
+  # sentences.
+  private def sources(platform, summary)
+    " [The table of these components](#{OptInSection::LINK}) gives each one's license and the folder of the app that holds its source." \
       "#{published_by_fledge(platform, summary)}#{published_by_outfit(platform)}"
   end
 
-  # Where Fledge's release publishes the source of the LGPL code that
-  # Fledge adds to the platform's runtimes, as a sentence, or none.
+  # Where Fledge's release publishes the source of what Fledge adds to the
+  # platform's opt-in runtime, as a sentence, or none.
   private def published_by_fledge(platform, summary)
-    return "" if summary.lgpl.empty? && summary.optin_lgpl.empty?
+    return "" if summary.optin.empty?
 
-    bundles = RUNTIMES.filter_map do |runtime|
-      opt_in = runtime == "opt-in"
-      next if LicenseAudit::SourceBundle.new(platform:, opt_in:).components.empty?
-
-      "`#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in:)}` for the #{runtime} runtime"
-    end
-    " Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as #{bundles.join(' and ')}."
+    " Fledge's release publishes what is in `#{LicenseAudit::SourceBundle::FOLDER}/` as `#{LicenseAudit::Notices.source_bundle(NAMED, platform, opt_in: true)}`."
   end
 
   private def published_by_outfit(platform)
-    return "" if @findings.fetch(platform).outfit.values.all?(&:empty?)
+    return "" if @findings.fetch(platform).outfit.fetch("optin").empty?
 
     " Outfit's release publishes the source of what its ruby holds."
   end
 
-  # Which of a platform's runtimes contains which LGPL library, as a
-  # sentence.
-  private def contents(runtimes)
-    listed = runtimes.transform_values { |libraries| libraries.empty? ? "none" : libraries.map { |library| "#{library.name} (#{library.held})" }.then { |names| Fledge::Config::Node.sentence(names) } }
-    return "Both of its runtimes contain #{listed['default']}." if listed["default"] == listed["opt-in"]
-
-    "The default runtime contains #{listed['default']}; the opt-in runtime contains #{listed['opt-in']}."
-  end
-
-  # The LGPL libraries of each of +platform+'s runtimes, by runtime: what
-  # its audit found in the default runtime, and for a ruby that is Outfit's
-  # the libraries of Outfit's ruby for that runtime, which Fledge's audit
-  # leaves to Outfit's (runtime/licenses.yml's outfit_lgpl). The copyleft
-  # runtime has all of the default runtime's.
-  private def libraries(platform, summary)
-    library = lambda do |row|
-      Library.new(name: row.name.sub(/,.*/, ""), license: row.license, source: "#{LicenseAudit::SourceBundle::FOLDER}/#{row.source}/",
-        held: row.files.empty? ? "linked into AppImage's runtime" : row.files.map { |file| "`#{file}`" }.join(", "), text: nil)
-    end
-    found = summary.lgpl.map(&library)
-    { "default" => found + outfit_libraries(platform, "default"), "opt-in" => found + summary.optin_lgpl.map(&library) + outfit_libraries(platform, "optin") }
-  end
-
-  # The libraries of Outfit's ruby for +platform+'s +ruby+, default or
-  # optin, as the runtime holds them, with what runtime/licenses.yml's
-  # outfit_lgpl says more of each. Raises when that names a component the
-  # ruby lacks, or the page has no text for one.
-  private def outfit_libraries(platform, ruby)
-    more = @map.dig("outfit_lgpl", platform, ruby).to_h
-    held = @findings.fetch(platform).outfit.fetch(ruby)
+  # What of +platform+'s opt-in runtime Outfit rules "opt-in only": what
+  # Fledge adds, and the components of Outfit's opt-in ruby, as the runtime
+  # holds them, with what runtime/licenses.yml's outfit_lgpl says more of
+  # each. A default runtime holds none (LicenseAudit::DefaultRuby). Raises
+  # when the map names a component the ruby lacks.
+  private def opt_in(platform, summary)
+    more = @map.dig("outfit_lgpl", platform, "optin").to_h
+    held = @findings.fetch(platform).outfit.fetch("optin")
     unknown = more.keys - held.map { |component| component.fetch("id") }
     raise stale("records no component #{unknown.first} on #{platform}, which runtime/licenses.yml's outfit_lgpl names") unless unknown.empty?
 
-    held.map { |component| outfit_library(platform, component, more.fetch(component.fetch("id"), {}).fetch("held_in", [])) }
+    summary.optin + held.map { |component| of_outfits(component, more.fetch(component.fetch("id"), {}).fetch("held_in", [])) }
   end
 
-  private def outfit_library(platform, component, more)
-    id, name, license, files = component.values_at("id", "name", "license", "files")
-    text = LgplSection.text_for(id, license, files) or
-      raise "Fledge has no text for what #{license} asks of an app's developer, which #{name} on #{platform} is under: write it in tasks/licensing_page/lgpl_section.rb"
-    Library.new(name:, license:, held: Fledge::Config::Node.sentence((more + files).map { |file| "`#{file}`" }), source: component.fetch("source"), text:)
+  private def of_outfits(component, more)
+    id, name, license, files, source = component.values_at("id", "name", "license", "files", "source")
+    OptIn.new(id:, name:, license:, held: Fledge::Config::Node.sentence((more + files).map { |file| "`#{file}`" }), source:)
   end
 
   # The section on each choice of accept-additional-license-obligations,
@@ -514,37 +503,35 @@ class LicensingPage
     <<~CHOICES
       ## What each choice of `accept-additional-license-obligations` adds
 
-      Whatever is in an app and asks more of you than keeping a notice is there only because your project chose it in the `accept-additional-license-obligations` node of `fledge.kdl`, and you answer for it. [The node's reference](fledge-kdl.md#accept-additional-license-obligations) says how to write each choice. A project that writes none gets an app that contains, of what Fledge adds, only what Outfit rules "both" in its [licensing rulings](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md), which asks you for the app's notices and nothing else.
+      Of what Fledge puts in an app, whatever is not under a license that Outfit rules "both" is there only because your project chose it in the `accept-additional-license-obligations` node of `fledge.kdl`. [The node's reference](fledge-kdl.md#accept-additional-license-obligations) says how to write each choice. For whatever a choice adds, read its license, and comply with it.
 
       ### `opt-in-components`
 
       **What it puts in an app:** the opt-in runtime of the app's platform, in place of the default one, and whatever Fledge adds only with it. #{opt_in_components(reports)}
 
-      **Who answers for it:** you, for each component the runtime contains. Fledge puts each component's license and source in the app's `notices/` folder, and does the parts [the section on the LGPL](#libraries-under-the-lgpl) marks as Fledge's; the rest, such as your app's terms and where it shows its notices, only you can do.
+      **Who answers for it:** you, for each component. Fledge puts each one's license text and source in the app's `notices/` folder.
 
       ### `libraries`
 
-      **What it puts in an app:** each library file you list, copied from your computer into a macOS app's `lib/shipped` folder, such as Homebrew's SDL for a gem that links it. Fledge doesn't know the license of a library, and the build says that its license is yours to check.
+      **What it puts in an app:** each library file you list, copied from your computer into a macOS app's `lib/shipped` folder, such as Homebrew's SDL for a gem that links it. Fledge doesn't know the license of a library, or where its text and its source are, and the build says that its license is yours to check.
 
-      **Who answers for it:** you, for each library: you distribute it with your app, so you need the right to, and you meet its license.
+      **Who answers for it:** you, for each library.
 
       ### `visual-c-runtime`
 
       **What it puts in an app:** Microsoft's Visual C++ DLLs (`vcruntime140.dll`, `msvcp140.dll`, and the rest), copied from your computer's System32 into a Windows app, for a gem's DLL that needs them. Having the setup program download them from Microsoft instead (`windows { visual-c-runtime central }`) puts none of them in the app.
 
-      **Who answers for it:** you. Microsoft allows copying them only to a licensed Visual Studio user, and the build says that their license is yours to check.
+      **Who answers for it:** you. They are under the [Microsoft Software License Terms](https://visualstudio.microsoft.com/license-terms/), for licensed Visual Studio users, and the build says that their license is yours to check.
     CHOICES
   end
 
-  # What the opt-in runtime of each platform contains that
-  # its default runtime doesn't and that asks more than a notice, as
-  # sentences, and which platforms' opt-in runtimes contain none.
+  # What an app gets from each platform's opt-in runtime that Outfit
+  # rules "opt-in only", as sentences, and which platforms' opt-in runtimes
+  # contain none.
   private def opt_in_components(reports)
     held = reports.to_h do |platform, summary|
-      runtimes = libraries(platform, summary)
-      added = runtimes.fetch("opt-in") - runtimes.fetch("default")
       tools = summary.components.select(&:tool_only).map { |row| "#{row.name.sub(/,.*/, '')} (#{row.license})" }
-      [platform, added.map { |library| "#{library.name} (#{library.license})" } + tools]
+      [platform, opt_in(platform, summary).map(&:to_s) + tools]
     end
     sentences = held.reject { |_platform, names| names.empty? }.map do |platform, names|
       "On #{TITLES.fetch(platform)}: #{Fledge::Config::Node.sentence(names)}."
@@ -552,30 +539,25 @@ class LicensingPage
     [*sentences, bare_opt_in_runtimes(held.select { |_platform, names| names.empty? }.keys)].compact.join(" ")
   end
 
-  # The platforms whose opt-in runtime contains no component that asks
-  # more than a notice, as a sentence.
+  # The platforms whose opt-in runtime contains no component that Outfit
+  # rules "opt-in only", as a sentence.
   private def bare_opt_in_runtimes(platforms)
     return if platforms.empty?
 
-    "The opt-in runtime of #{Fledge::Config::Node.sentence(platforms.map { |platform| TITLES.fetch(platform) })} contains no component that asks more than a notice, " \
+    "The opt-in runtime of #{Fledge::Config::Node.sentence(platforms.map { |platform| TITLES.fetch(platform) })} contains no component that Outfit rules \"opt-in only\", " \
       "so choosing it there changes what an app contains by its notices alone, and the build says so."
   end
 
-  private def lgpl_section(reports)
-    held = reports.to_h { |platform, summary| [platform, libraries(platform, summary).values.flatten] }
-    LgplSection.new(library_rows(reports), held.values.flatten, phones: held.values_at(*Fledge::MobilePlatform.names).any?(&:any?)).text
+  private def opt_in_section(reports)
+    held = reports.to_h { |platform, summary| [platform, opt_in(platform, summary)] }
+    rows = held.flat_map { |platform, components| components.map { |component| opt_in_row(platform, component) } }
+    OptInSection.new(rows, glibc_start: held.values.flatten.any? { |component| component.id.start_with?("glibc-start") }).text
   end
 
-  # The table's rows: each library of each runtime of each platform that
-  # has one.
-  private def library_rows(reports)
-    reports.flat_map do |platform, summary|
-      libraries(platform, summary).flat_map do |runtime, list|
-        list.map do |library|
-          "| #{TITLES.fetch(platform)} | #{runtime} | #{library.name} | `#{library.license}` | #{library.held} | `#{library.source}` |"
-        end
-      end
-    end
+  # The table's row for +component+ on +platform+.
+  private def opt_in_row(platform, component)
+    source = component.source ? "`#{component.source}`" : "none"
+    "| #{TITLES.fetch(platform)} | #{component.name} | `#{component.license}` | #{component.held} | #{source} |"
   end
 
   private def footer

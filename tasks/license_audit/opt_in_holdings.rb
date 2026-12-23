@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
-require_relative "opt_in_terms"
-
 class LicenseAudit
   # Whether a runtime holds what docs/reference/licensing.md says of the
   # components that its Outfit ruby holds and Outfit rules "opt-in only".
   class OptInHoldings
     RULE = "outfit-library"
+
+    # The licenses that have whoever gives a component to others give its
+    # source too: the GPL, the LGPL, and the AGPL.
+    SOURCED = /\b[AL]?GPL-/
 
     # +components+ are the ruby's (OutfitRuby#opt_in_only), and +sbom+ the
     # path of the bill that lists them. +files+ are the runtime's, as the
@@ -20,8 +22,8 @@ class LicenseAudit
 
     # What is missing, as [rule, path, message]: each file and folder of
     # source that the bill gives for a component; the source of each
-    # component whose license asks for it (OptInTerms), when the bill gives
-    # none; and each component of +named+, the ids runtime/licenses.yml's
+    # component that may be taken under a license that asks for it (SOURCED),
+    # when the bill gives none; and each component of +named+, the ids runtime/licenses.yml's
     # outfit_lgpl names, that the bill lacks.
     def problems(named)
       found = @components.flat_map { |component| file_problems(component) + source_problems(component) }
@@ -45,7 +47,7 @@ class LicenseAudit
     end
 
     private def unsourced(component)
-      return [] unless OptInTerms.asks_source?(component.license)
+      return [] unless component.license.match?(SOURCED)
 
       [[RULE, @sbom, "lists no source of #{component.name}, which is under #{component.license}"]]
     end

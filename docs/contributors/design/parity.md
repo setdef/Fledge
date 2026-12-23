@@ -12,7 +12,7 @@ Fledge's central promise is that an app's Ruby behaves as it does under `ruby ma
 | `Parity::Windowed`, `ShellExecute` | the same comparison for a windowed app, started as a desktop starts one |
 | `tasks/mobile_parity.rb` and `MobileParity::IOS`, `::Android` | builds the phone probes and apps, runs them on the Simulator and emulators, reads their reports from the log, and compares them with `ruby main.rb` (the time zone app's, with `bundle exec ruby main.rb`) |
 | `MobileParity::IOS::Device`, `IOSSimulators` (`test/support/ios.rb`) | a Simulator device that a process made, and shut down and deleted by it; the integration tests that run an app in the Simulator share one for their process |
-| `tasks/ruby_spec.rb`, `rake ruby_spec` | runs ruby/spec in a built app with the specs of its Ruby's source, and fails on any failure; a phone's run and a musl Linux platform's run take the failures that may happen from Outfit's set for the platform (`RubySpec::OutfitSet`), and compiles the extensions of `optional`'s specs of the C API before the app is built (`RubySpec::CApiExtensions`) |
+| `tasks/ruby_spec.rb`, `rake ruby_spec` | runs ruby/spec in a built app with the specs of its Ruby's source, and fails on any failure but those that Outfit's set for the platform allows on a phone or on musl Linux (`RubySpec::OutfitSet`); compiles the extensions of `optional`'s specs of the C API before it builds the app (`RubySpec::CApiExtensions`) |
 
 ## What a report holds
 

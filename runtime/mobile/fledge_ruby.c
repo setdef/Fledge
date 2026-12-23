@@ -77,7 +77,6 @@
 
 #ifdef __ANDROID__
 #include <android/fdsan.h>
-#include <dlfcn.h>
 #endif
 
 /* Outfit's edit to ruby.c. */
@@ -230,32 +229,24 @@ join(char *path, const char *root, const char *suffix)
 }
 
 /*
- * On Android from API 30, lowers fdsan, bionic's file descriptor
- * sanitizer, from ending the process to warning once in logcat, the
- * level API 29 had (bionic's docs/fdsan.md, lines 5 to 7 and 56 to 66,
- * at 731631f). fdsan ends the process when a descriptor one owner has
- * tagged is tagged or closed as another's (libc/bionic/fdsan.cpp, lines
- * 134 to 177 and 299 to 330), which Ruby does with no bug of the app's:
- * Dir.for_fd hands a Dir's descriptor to fdopendir, which tags it as its
- * own DIR's (libc/bionic/dirent.cpp, lines 69 to 99), so a second Dir on
- * one descriptor, which glibc and every desktop allow, ended the app
- * where ruby main.rb raises Errno::EBADF at the second close. A level
- * the host or debug.fdsan set lower stays. The functions are looked up,
- * since they are API 29's and the runtime runs from API 26, where
- * nothing checks descriptors.
+ * On Android, lowers fdsan, bionic's file descriptor sanitizer, from
+ * ending the process to warning once in logcat, the level API 29 had
+ * (bionic's docs/fdsan.md, lines 5 to 7 and 56 to 66, at 731631f).
+ * fdsan ends the process when a descriptor one owner has tagged is
+ * tagged or closed as another's (libc/bionic/fdsan.cpp, lines 134 to 177
+ * and 299 to 330), which Ruby does with no bug of the app's: Dir.for_fd
+ * hands a Dir's descriptor to fdopendir, which tags it as its own DIR's
+ * (libc/bionic/dirent.cpp, lines 69 to 99), so a second Dir on one
+ * descriptor, which glibc and every desktop allow, ended the app where
+ * ruby main.rb raises Errno::EBADF at the second close. A level the host
+ * or debug.fdsan set lower stays.
  */
 static void
 soften_fdsan(void)
 {
 #ifdef __ANDROID__
-    enum android_fdsan_error_level (*get_level)(void) =
-        (enum android_fdsan_error_level (*)(void))dlsym(RTLD_DEFAULT, "android_fdsan_get_error_level");
-    enum android_fdsan_error_level (*set_level)(enum android_fdsan_error_level) =
-        (enum android_fdsan_error_level (*)(enum android_fdsan_error_level))dlsym(RTLD_DEFAULT,
-                                                                                  "android_fdsan_set_error_level");
-
-    if (get_level != NULL && set_level != NULL && get_level() == ANDROID_FDSAN_ERROR_LEVEL_FATAL) {
-        set_level(ANDROID_FDSAN_ERROR_LEVEL_WARN_ONCE);
+    if (android_fdsan_get_error_level() == ANDROID_FDSAN_ERROR_LEVEL_FATAL) {
+        android_fdsan_set_error_level(ANDROID_FDSAN_ERROR_LEVEL_WARN_ONCE);
     }
 #endif
 }

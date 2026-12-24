@@ -11,6 +11,10 @@ module Fledge
     # goes to the log, line by line, after a line that says what runs,
     # and a tool that fails, or cannot start, raises Fledge::Error.
     #
+    # On a Windows computer with no +sh+, a failure also says what needs
+    # one and what to install: the NDK's +make+ runs a recipe without a
+    # shell only when it is a plain program and arguments.
+    #
     # It also knows the environment every such command starts from: the
     # developer's own, less the variables of this computer's toolchain
     # (FOREIGN, and NativeBuild::SCRUBBED), which must not reach a cross
@@ -23,19 +27,26 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   runner = Fledge::MobileExtensions::Runner.new(log: $stderr, env: ENV)
+    #   runner = Fledge::MobileExtensions::Runner.new(log: $stderr, env: ENV, host: Fledge::Platform.local)
     #   runner.call(runner.clean_env, "make", "static", what: "compiling adder's extension", chdir: folder)
     #--
     # SPDX-SnippetEnd
     #++
     class Runner
+      # What a failed build of a Windows computer with no shell says
+      # besides.
+      NO_SHELL = "This computer has no sh on its PATH. A build that runs a shell command needs one, as does a build in a " \
+        "folder with a space in its name. Install Git for Windows or MSYS2, add its usr\\bin folder to PATH, and build again."
+
       # Creates the runner.
       #
       # [log] Where the tools' output goes, such as <tt>$stderr</tt>.
       # [env] The developer's environment, which the commands start from.
-      def initialize(log:, env:)
+      # [host] The Fledge::Platform of this computer.
+      def initialize(log:, env:, host:)
         @log = log
         @env = env
+        @host = host
       end
 
       # The variables to remove from the developer's environment for a
@@ -54,9 +65,20 @@ module Fledge
           output.each_line { |line| @log.puts line }
           thread.value
         end
-        raise Error, "#{what} failed; the tools' output is above" unless status.success?
+        raise Error, failed(env, what) unless status.success?
       rescue SystemCallError => e
         raise Command.missing(command, e)
+      end
+
+      # What says that the command +what+ describes failed, in +env+.
+      private def failed(env, what)
+        ["#{what} failed; the tools' output is above", (NO_SHELL if @host.windows? && !shell?(env))].compact.join("\n")
+      end
+
+      # Whether a command run in +env+ finds a shell.
+      private def shell?(env)
+        path = env.fetch("PATH") { @env.to_h["PATH"] }.to_s
+        path.split(File::PATH_SEPARATOR).any? { |folder| File.file?(File.join(folder, "sh.exe")) }
       end
     end
   end

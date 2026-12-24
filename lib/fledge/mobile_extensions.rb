@@ -422,7 +422,7 @@ module Fledge
       @env = env
       @ndk_places = ndk_places
       @log = log
-      @runner = Runner.new(log:, env:)
+      @runner = Runner.new(log:, env:, host:)
       @ndk = nil # : NDK?
       @ruby = nil # : String?
       @rake_build = nil # : RakeBuild?

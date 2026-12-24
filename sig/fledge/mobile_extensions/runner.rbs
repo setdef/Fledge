@@ -3,12 +3,19 @@ module Fledge
     class Runner
       @log: CLI::_Output
       @env: Runtimes::_Env
+      @host: Platform
 
-      def initialize: (log: CLI::_Output, env: Runtimes::_Env) -> void
+      NO_SHELL: String
+
+      def initialize: (log: CLI::_Output, env: Runtimes::_Env, host: Platform) -> void
 
       def clean_env: () -> Hash[String, String?]
 
       def call: (Hash[String, String?] env, *String command, what: String, ?chdir: String?) -> void
+
+      private def failed: (Hash[String, String?] env, String what) -> String
+
+      private def shell?: (Hash[String, String?] env) -> bool
     end
   end
 end

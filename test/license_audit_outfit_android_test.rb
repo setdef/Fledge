@@ -3,6 +3,7 @@
 require "digest"
 require "json"
 require "yaml"
+require "zip"
 require_relative "test_helper"
 require_relative "support/binaries"
 require_relative "../tasks/license_audit"
@@ -154,15 +155,14 @@ class LicenseAuditOutfitAndroidTest < Minitest::Test
     pack("OutfittedRuby.aar", entries.merge("jni/x86_64/#{EXTENSION}" => OUTFIT.fetch("#{ABI}/x86_64-linux-android/openssl.so")).merge(changed))
   end
 
-  # The zip +name+ in the tree, holding +entries+.
+  # The zip +name+ in the tree, holding +entries+, written with rubyzip,
+  # since not every computer has a zip program.
   private def pack(name, entries)
-    Dir.mktmpdir("aar") do |folder|
+    Zip::OutputStream.open(File.join(@tree, name)) do |zip|
       entries.each do |path, bytes|
-        FileUtils.mkdir_p(File.dirname(File.join(folder, path)))
-        File.binwrite(File.join(folder, path), bytes)
+        zip.put_next_entry(path)
+        zip << bytes
       end
-      FileUtils.rm_f(File.join(@tree, name))
-      system("zip", "-q", "-r", File.join(@tree, name), ".", chdir: folder, exception: true)
     end
   end
 

@@ -59,6 +59,7 @@ class MobileExtensionSymbolsTest < Minitest::Test
   end
 
   def teardown
+    @names&.close
     FileUtils.rm_rf(@dir)
   end
 
@@ -401,7 +402,8 @@ class MobileExtensionSymbolsTest < Minitest::Test
     Fledge::Archive.unpack(runtimes.archive(phone), into: tree)
     log = StringIO.new
     Fledge::MobileExtensions.new(platform: phone, packages: gems.to_h { |gem| [gem, Fledge::PathPackage.new(gem)] }, build_args: {},
-      host: Fledge::Platform.local, runtimes:, work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, ndk_places: PhoneBuilds.ndk_places)
+      host: Fledge::Platform.local, runtimes:, work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", env:, ndk_places: PhoneBuilds.ndk_places,
+      names: (@names = Fledge::MobileExtensions::SpacelessNames.new(host: Fledge::Platform.local)))
       .call(File.join(tree, Dir.children(tree).first))
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"

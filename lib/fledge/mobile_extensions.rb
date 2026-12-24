@@ -17,6 +17,7 @@ require_relative "mobile_extensions/ndk"
 require_relative "mobile_extensions/rake_build"
 require_relative "mobile_extensions/runner"
 require_relative "mobile_extensions/sources"
+require_relative "mobile_extensions/spaceless_names"
 require_relative "mobile_extensions/targets"
 require_relative "xcode"
 
@@ -393,10 +394,13 @@ module Fledge
     # [dependencies] The packages of the gems those gems depend on, by
     #                gem (default: none), whose code an extconf.rb may
     #                require, as rb-sys's is.
+    # [names] The SpacelessNames that names this build's folders, the
+    #         runtime, and the NDK for the compilers, which the caller
+    #         closes once it has what the build made.
     # [host_tree] The root of this computer's runtime, already unpacked,
     #             which the build runs and never changes (default: the
     #             runtime unpacked into +work+).
-    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil, ndk_places: NDK::Places.new)
+    def initialize(platform:, packages:, build_args:, host:, runtimes:, work:, log:, gem_dir:, env: ENV, dependencies: {}, host_tree: nil, ndk_places: NDK::Places.new, names:)
       @platform = platform
       @gem_dir = gem_dir
       @packages = packages
@@ -408,6 +412,7 @@ module Fledge
       @work = work
       @env = env
       @ndk_places = ndk_places
+      @names = names
       @log = log
       @runner = Runner.new(log:, env:, host:)
       @ndk = nil # : NDK?
@@ -438,7 +443,7 @@ module Fledge
     def call(tree)
       ndk = @ndk = (@platform.name == "android") ? NDK.find(@ndk_places, host: @host) : nil
       @left = {} # : Hash[String, Hash[String, Array[Entry]]]
-      builds = Targets.new(work: @work).call(tree, ndk).to_h do |target|
+      builds = targets(tree, ndk).to_h do |target|
         built = compile_target(target)
         libraries = built.grep(Library) # : Array[Library]
         ffi_libraries = built.grep(FfiLibrary) # : Array[FfiLibrary]
@@ -447,6 +452,15 @@ module Fledge
       same_files(builds.values)
       left = @left.values.flat_map { |each| LeftFiles.common(each.values) }
       Built.new(targets: builds, ndk:, left:, apart:)
+    end
+
+    # The compilers' targets of the runtime at +tree+ with +ndk+, after
+    # the build folder, the runtime, and the NDK are given names with no
+    # space in them (SpacelessNames), before anything compiles.
+    private def targets(tree, ndk)
+      @work = @names.fresh(@work)
+      aimed = ndk && NDK.new(@names.link(ndk.root), host: @host)
+      Targets.new(work: @work).call(@names.link(tree), aimed)
     end
 
     # What each target's build of every gem left for itself
@@ -617,12 +631,17 @@ module Fledge
       @ruby ||= begin
         raise Error, "Fledge compiles no extension for #{@platform} on Windows" if @host.windows? && @platform.name != "android"
 
-        @host.runtime_ruby(@host_tree || unpack_host)
+        @host.runtime_ruby(host_tree)
       end
     end
 
     # The root of this computer's runtime, unpacked into the build's
     # folder.
+    private def host_tree
+      given = @host_tree
+      given ? @names.link(given) : unpack_host
+    end
+
     private def unpack_host
       host = File.join(@work, "host")
       FileUtils.rm_rf(host)

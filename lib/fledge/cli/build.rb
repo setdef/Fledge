@@ -274,7 +274,7 @@ module Fledge
 
         runtimes = finder(opt_in: app.config.opt_in_components?)
         writer = MobileProject.for(phone)
-        work_folder do |work|
+        build_folders(host) do |work, names|
           gems = gems_for(app, project, runtimes, work)
           runtime = runtimes.archive(phone)
           contents = same_ruby(RuntimeContents.read(runtime, under: writer.ruby_under), phone)
@@ -284,7 +284,7 @@ module Fledge
             gems&.notes&.each { |note| @err.puts note }
             app_files = gems ? gems.app_files(force_ruby_platform: true) : {} # : Hash[String, String]
             gem_folders = gems ? gems.gem_folders : {} # : Hash[String, String]
-            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents),
+            writer.new(app:, runtime:, out: out_dir, app_files:, files:, extensions: extensions(gems, phone, host, runtimes, work, contents, names),
               host: MobileProject::Host.for(app, phone, gems:, work:), bundler: gems&.bundler, log: @err, gem_folders:, project:).call
           end
           @out.puts File.join(out_dir, File.basename(written))
@@ -322,7 +322,7 @@ module Fledge
       # The compiler of the app's gems' extensions for +phone+, against the
       # runtime whose RuntimeContents are +contents+, or +nil+ for an app with
       # none.
-      private def extensions(gems, phone, host, runtimes, work, contents)
+      private def extensions(gems, phone, host, runtimes, work, contents, names)
         return nil unless gems
 
         packages = gems.extension_packages
@@ -330,7 +330,7 @@ module Fledge
 
         MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,
           work: File.join(work, "mobile-extensions"), log: @err, gem_dir: contents.gem_dir, env: @env,
-          dependencies: gems.extension_dependencies, **@settings.android)
+          dependencies: gems.extension_dependencies, names:, **@settings.android)
       end
 
       # The app's gems, for an app with a Gemfile: Fledge keeps the gems it
@@ -355,6 +355,15 @@ module Fledge
       # escaped tilde names no file.
       private def work_folder(&)
         Dir.mktmpdir("fledge-build", LongPath.of(Dir.tmpdir), &)
+      end
+
+      # Yields a build's work folder and, for a phone's build, the names
+      # with no space in them its compilers take
+      # (MobileExtensions::SpacelessNames), and removes both.
+      private def build_folders(host)
+        work_folder do |work|
+          MobileExtensions::SpacelessNames.open(host:) { |names| yield work, names }
+        end
       end
 
       private def compiler(runtimes, work)

@@ -44,6 +44,7 @@ module Fledge
     @dependencies: Hash[locked_gem, package]
     @host_tree: String?
     @load_path: Array[String]?
+    @names: SpacelessNames
     @left: Hash[String, Hash[String, Array[Entry]]]
 
     def self.rbconfig_folder: (Target target, String work) -> String
@@ -52,9 +53,13 @@ module Fledge
     def self.rake?: (String path) -> bool
 
 
-    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?, ?ndk_places: NDK::Places) -> void
+    def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?, ?ndk_places: NDK::Places, names: SpacelessNames) -> void
 
     def call: (String tree) -> Built
+
+    private def targets: (String tree, NDK? ndk) -> Array[Target]
+
+    private def host_tree: () -> String
 
     private def compile_target: (Target target) -> Array[Library | FfiLibrary]
 

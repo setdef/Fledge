@@ -21,9 +21,15 @@ module PhoneBuilds
   # A test that read a runtime from the tree the tests share fails if it
   # changed that tree (UnpackedRuntimes).
   def teardown
+    @names&.close
     FileUtils.rm_rf(@dir)
     changed = (@shared || []).flat_map(&:changes)
     assert_empty changed, "this test changed the runtime that the tests share"
+  end
+
+  # The names with no space in them this test's builds give folders.
+  def names
+    @names ||= Fledge::MobileExtensions::SpacelessNames.new(host: Fledge::Platform.local)
   end
 
   def ios = Fledge::MobilePlatform.find("ios")

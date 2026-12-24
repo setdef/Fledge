@@ -652,6 +652,36 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal %w[aarch64-linux-android x86_64-linux-android], built.targets.keys
   end
 
+  # A compiler takes no path with a space: a shell splits $CC there, as
+  # a configure script runs it, and mkmf and make get the compiler's path
+  # as it is. So a build whose NDK, runtime, and folder have spaces gives
+  # each a name without one (Fledge::MobileExtensions::SpacelessNames),
+  # and makes the library it makes without them, but for what the
+  # compiler records of itself.
+  def test_android_extensions_are_the_same_when_the_ndk_runtime_and_build_folder_have_spaces
+    runtimes = real_runtimes("android")
+    ndk = android_ndk
+    spaced = spaced_folder
+    link = File.join(spaced, "Android Sdk")
+    File.symlink(ndk.root, link)
+    gem = configured_gem
+
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, folder: spaced, ndk_root: link) { nil }
+    there = built.targets.transform_values { |target| stripped(ndk, target.libraries.fetch(0).path) }
+    plain = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
+
+    assert_equal plain.targets.transform_values { |target| stripped(ndk, target.libraries.fetch(0).path) }, there
+  end
+
+  def test_ios_extensions_compile_when_the_runtime_and_build_folder_have_spaces
+    runtimes = real_runtimes("ios")
+    gem = configured_gem
+
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) }, folder: spaced_folder) { nil }
+
+    assert_equal %w[ios-arm64 ios-arm64-simulator], built.targets.keys
+  end
+
   CHECKS_EXTCONF = <<~RUBY
     require "mkmf"
     abort "no size of long double" unless check_sizeof("long double")
@@ -750,6 +780,36 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal File.binread(stripped), File.binread(carried), "#{build.target.name}: the NDK's own, for its ABI, stripped"
   end
 
+  def spaced_folder
+    File.join(@dir, "Jane Doe").tap { |folder| FileUtils.mkdir_p(folder) }
+  end
+
+  # A gem whose extconf.rb runs a configure script that builds a library
+  # with $CC and, where the target has one, $AR, as libffi's does.
+  def configured_gem
+    extconf_gem("configured", <<~'RUBY', { "configure" => <<~SH, "lib.c" => "int twice_lib(int n) { return 2 * n; }\n", "configured.c" => <<~C })
+      require "mkmf"
+      abort "configure failed" unless system("sh", "configure")
+      $LOCAL_LIBS << " #{Dir.pwd}/libtwice.a"
+      create_makefile("configured/configured")
+    RUBY
+      $CC -c lib.c -o lib.o && ${AR:-ar} rcs libtwice.a lib.o
+    SH
+      #include <ruby.h>
+      int twice_lib(int n);
+      static VALUE twice(VALUE self, VALUE n) { return INT2FIX(twice_lib(FIX2INT(n))); }
+      void Init_configured(void) { rb_define_global_function("twice", twice, 1); }
+    C
+  end
+
+  # The bytes of the library at +path+ with no symbols, debugging
+  # information, or build ID, which record where it was compiled.
+  def stripped(ndk, path)
+    into = "#{path}.stripped"
+    system(File.join(ndk.bin, "llvm-objcopy"), "--strip-all", "--remove-section=.note.gnu.build-id", path, into, exception: true)
+    File.binread(into)
+  end
+
   def tally_gem
     folder = File.expand_path("../../test/fixtures/cmake_phone/gems/tally", __dir__)
     Fledge::PathGem.new(name: "tally", version: "1.0.0", folder:, app_path: "vendor/cache/tally", glob: "{,*,*/*}.gemspec", inside: true)
@@ -845,16 +905,22 @@ class MobileExtensionsBuildTest < Minitest::Test
   # is given the root of to change; without one, it is the copy that every
   # test of the process shares, which no test may change (#teardown). This
   # computer's runtime, whose Ruby runs mkmf, is that shared copy too.
-  def compile(runtimes_dir, phone, packages, build_args: {}, dependencies: {})
+  def compile(runtimes_dir, phone, packages, build_args: {}, dependencies: {}, folder: @dir, ndk_root: nil)
     env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes_dir)
     runtimes = Fledge::Runtimes.new(folder: runtimes_dir, unchecked: !env["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.empty?)
-    root = block_given? ? changeable_runtime(runtimes, phone) { |own| yield own } : shared_runtime(runtimes, phone)
+    root = block_given? ? changeable_runtime(runtimes, phone, folder) { |own| yield own } : shared_runtime(runtimes, phone)
     host = Fledge::Platform.local
     log = StringIO.new
-    Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host:, runtimes:, work: File.join(@dir, "work"), log:,
-      gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:, host_tree: shared_runtime(runtimes, host), ndk_places: PhoneBuilds.ndk_places).call(root)
+    Fledge::MobileExtensions.new(platform: phone, packages:, build_args:, host:, runtimes:, work: File.join(folder, "work"), log:,
+      gem_dir: "lib/ruby/gems/4.1.0+5", env:, dependencies:, host_tree: shared_runtime(runtimes, host), ndk_places: ndk_places(ndk_root), names:).call(root)
   rescue Fledge::Error => e
     raise Fledge::Error, "#{e.message}\n#{log&.string}"
+  end
+
+  private def ndk_places(root)
+    return PhoneBuilds.ndk_places unless root
+
+    Fledge::MobileExtensions::NDK::Places.new(folder: root, variable: "ANDROID_NDK_ROOT")
   end
 
   # The root of the runtime of +phone+ unpacked for the whole process.
@@ -866,8 +932,8 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # The root of the runtime of +phone+ unpacked for this test alone, which
   # the block changes.
-  private def changeable_runtime(runtimes, phone)
-    tree = File.join(@dir, "tree")
+  private def changeable_runtime(runtimes, phone, folder)
+    tree = File.join(folder, "tree")
     Fledge::Archive.unpack(runtimes.archive(phone), into: tree)
     root = File.join(tree, Dir.children(tree).first)
     yield root

@@ -588,7 +588,7 @@ class MobileExtensionsTest < Minitest::Test
     ENV["PATH"] = [tools, kept].join(File::PATH_SEPARATOR)
     log = StringIO.new
     yield Fledge::MobileExtensions.new(platform: ios, packages: { gem => package }, build_args: {}, host:, runtimes:,
-      work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5"), log
+      work: File.join(@dir, "work"), log:, gem_dir: "lib/ruby/gems/4.1.0+5", names: names(host)), log
   ensure
     ENV["PATH"] = kept if kept
   end
@@ -636,7 +636,12 @@ class MobileExtensionsTest < Minitest::Test
     ndk = stand_in_ndk(host.name)
     places = Fledge::MobileExtensions::NDK::Places.new(folder: ndk.root, variable: "ANDROID_NDK_ROOT")
     yield Fledge::MobileExtensions.new(platform: android, packages: { gem => package }, build_args: {}, host:, runtimes: nil,
-      work: @work, log: StringIO.new, gem_dir: "lib/ruby/gems/4.1.0+5", ndk_places: places, host_tree:)
+      work: @work, log: StringIO.new, gem_dir: "lib/ruby/gems/4.1.0+5", ndk_places: places, host_tree:, names: names(host))
+  end
+
+  # The names of a build whose folders, the tests' own, have no space.
+  def names(host)
+    Fledge::MobileExtensions::SpacelessNames.new(host:)
   end
 
   def test_a_gem_without_extensions_asks_for_no_compiler

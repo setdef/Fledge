@@ -54,7 +54,6 @@ class RuntimeBuilder
         lib/fledge/sbom.rb
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb
-        lib/fledge/portable_executable.rb
         lib/fledge/runtime_contents.rb
       ],
     }.freeze

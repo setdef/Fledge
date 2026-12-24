@@ -244,7 +244,7 @@ module Fledge
     # package those files need, but not glibc's, which +Depends+ names
     # already. None when +libraries+ is empty, and then no file is read,
     # so a <tt>.deb</tt> whose gems load no library of the
-    # distribution's needs no objdump. A file for
+    # distribution's reads none. A file for
     # another processor is not among them: for it dpkg-shlibdeps would
     # look for that processor's packages of the libraries.
     # dpkg-shlibdeps reads <tt>debian/control</tt> in the folder it runs
@@ -309,7 +309,7 @@ module Fledge
 
     # Whether the file at +path+ is an ELF file, which alone Linux loads:
     # a gem for every platform carries its Mach-O and PE files too, and
-    # this computer's objdump may read no Mach-O file.
+    # this computer may have nothing that reads a Mach-O file.
     private_class_method def self.elf?(path)
       File.file?(path) && !File.symlink?(path) && Binary.format_of(File.binread(path, 8).to_s) == :elf
     end

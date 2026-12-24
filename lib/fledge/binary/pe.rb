@@ -43,9 +43,16 @@ module Fledge
 
       private_class_method def self.read(bytes, headers) # :nodoc:
         machine = headers.read(headers.signature + 4, "v")
-        Binary.new(format: :pe, needed: (names(bytes, headers, IMPORTS) + names(bytes, headers, DELAYED)).uniq, rpaths: [], assemblies: [],
+        Binary.new(format: :pe, needed: (names(bytes, headers, IMPORTS) + names(bytes, headers, DELAYED)).uniq, rpaths: [], assemblies: assemblies(bytes),
           macos_minimum: nil, symbol_versions: {}, subsystem: headers.read(headers.optional + 68, "v"), soname: nil,
           architectures: [MACHINES.fetch(machine) { "machine 0x#{machine.to_s(16)}" }])
+      end
+
+      # The assemblies the file's manifest names: a manifest is XML that a
+      # resource holds, so its text is in the file's bytes, as strings(1)
+      # finds it.
+      private_class_method def self.assemblies(bytes) # :nodoc:
+        bytes.scan(Binary::ASSEMBLY).flatten.map(&:to_s).uniq
       end
 
       # The DLLs the entries of +table+ name, up to the one with no name,

@@ -14,8 +14,6 @@ module Fledge
 
       def self.binary: (String section) -> Binary
 
-      def self.run_paths: (String section) -> Array[String]
-
       def self.cpus: (String section) -> Array[String]
 
       def self.dylibs: (Array[String] commands) -> Array[String]
@@ -25,8 +23,6 @@ module Fledge
       def self.install_name: (Array[String] commands) -> String?
 
       def self.macos: (Array[String] commands) -> String?
-
-      def self.symbol_versions: (String section) -> Hash[String, String]
 
       def self.major_minor: (String version) -> String
     end

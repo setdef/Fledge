@@ -5,19 +5,18 @@ require "open3"
 module Fledge
   class Binary
     # Which tool reads which format of compiled file on this computer,
-    # and how to get them. PE files need none for what Fledge::Binary says
-    # of them: Fledge reads them itself (Fledge::Binary::Pe), the same on
-    # every computer.
+    # and how to get them. ELF and PE files need none for what
+    # Fledge::Binary says of them: Fledge reads them itself
+    # (Fledge::Binary::Elf, Fledge::Binary::Pe), the same on every
+    # computer.
     #
-    # Each platform's app is built on that platform, so
-    # <tt>fledge build</tt> reads its own platform's format with that
-    # platform's tool: on a Mac, Xcode's command line tools' objdump
-    # (LLVM's), which compiling a gem needs anyway; on Linux, binutils'
-    # objdump. The license audit, which reads every platform's runtime on
-    # one Linux computer in CI, uses LLVM's own tools, from the llvm-mingw
-    # or Android NDK that <tt>runtime/sources.yml</tt> pins (#llvm), and a
-    # runtime's build runs a PE tool to see the protections a program was
-    # built with.
+    # A Mac app is built on a Mac, whose Xcode command line tools have an
+    # objdump (LLVM's), which compiling a gem needs anyway. The license
+    # audit, which reads every platform's runtime on one Linux computer in
+    # CI, uses LLVM's own tools, from the llvm-mingw or Android NDK that
+    # <tt>runtime/sources.yml</tt> pins (#llvm). A runtime's build also
+    # runs an ELF or PE tool, to see the protections a program was built
+    # with.
     #
     # === Example
     #
@@ -41,7 +40,7 @@ module Fledge
       # What to install when a tool is missing.
 
       # How each format's tool prints what Fledge reads.
-      DIALECTS = { elf: Objdump, macho: Objdump }.freeze
+      DIALECTS = { macho: Objdump }.freeze
 
       # How many files to hand a tool at once, well inside Windows' limit
       # on the length of a command line.
@@ -93,8 +92,8 @@ module Fledge
           install: "#{bin} needs LLVM's llvm-objdump and llvm-readobj, as the llvm-mingw runtime/sources.yml pins has them.")
       end
 
-      # Whether files of +format+ can be read here. PE files can anywhere,
-      # since Fledge reads them itself.
+      # Whether files of +format+ can be read here. ELF and PE files can
+      # anywhere, since Fledge reads them itself.
       def reads?(format)
         IN_RUBY.include?(format) || commands.key?(format)
       end

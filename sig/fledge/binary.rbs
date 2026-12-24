@@ -17,8 +17,6 @@ module Fledge
     attr_reader soname: String?
     attr_reader architectures: Array[String]
 
-    ELF_MACHINES: Hash[Integer, String]
-
     def self.new: (format: Symbol, needed: Array[String], rpaths: Array[String], assemblies: Array[String], macos_minimum: String?, symbol_versions: Hash[String, String],
       subsystem: Integer?, soname: String?, architectures: Array[String]) -> instance
 
@@ -42,7 +40,5 @@ module Fledge
     private def self.in_ruby: (String name, String bytes) -> Binary?
 
     private def self.written: (Hash[String, String] files, Readers readers) -> Hash[String, Binary]
-
-    private def self.with_machine: (String path, Binary binary) -> Binary
   end
 end

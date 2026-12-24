@@ -38,9 +38,9 @@ require_relative "reader_gems"
 #   ruby tasks/license_audit.rb --platform x86_64-linux --tree DIR
 # against an unpacked runtime. It exits 1 when the tree breaks the policy. With FLEDGE_LLVM
 # naming the bin folder of an LLVM, such as the llvm-mingw
-# runtime/sources.yml pins, it reads every platform's compiled files with
-# LLVM's llvm-objdump and llvm-readobj; without, with this computer's
-# objdump, which reads ELF on Linux and ELF and Mach-O on a Mac.
+# runtime/sources.yml pins, it reads every platform's Mach-O and PE files
+# with LLVM's llvm-objdump and llvm-readobj; without, a Mac's objdump
+# reads Mach-O. Fledge reads ELF itself.
 class LicenseAudit
   ROOT = File.expand_path("..", __dir__)
   MAP = File.join(ROOT, "runtime", "licenses.yml")

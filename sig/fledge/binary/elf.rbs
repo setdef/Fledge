@@ -1,0 +1,46 @@
+module Fledge
+  class Binary
+    module Elf
+      MACHINES: Hash[Integer, String]
+      TAGS: Integer
+      LIBRARIES: Integer
+      READS: Integer
+      VERSION: Regexp
+
+      class Unsound < StandardError
+      end
+
+      class Bounded < StringIO
+        @left: Integer
+
+        def initialize: (String bytes) -> void
+
+        def read: (?Integer? length, ?String outbuf) -> String?
+      end
+
+      def self.binary: (String bytes, String name) -> Binary
+
+      def self.every_run_path: (String bytes, String name) -> Array[String]
+
+      def self.newest: (Array[String] names) -> Hash[String, String]
+
+      private def self.reading: [T] (String bytes, String name) { (ELFTools::ELFFile elf, ELFTools::Segments::DynamicSegment? dynamic) -> T } -> T
+
+      private def self.check_tables: (ELFTools::ELFFile elf, Integer size) -> void
+
+      private def self.check_dynamic: (ELFTools::ELFFile elf, Integer size) -> void
+
+      private def self.needed: (ELFTools::Segments::DynamicSegment dynamic) -> Array[String]
+
+      private def self.run_paths: (ELFTools::Segments::DynamicSegment dynamic) -> Array[String]
+
+      private def self.named: (ELFTools::Dynamic::Tag? tag) -> String?
+
+      private def self.text: (String? name) -> String
+
+      private def self.symbol_versions: (ELFTools::Segments::DynamicSegment dynamic) -> Hash[String, String]
+
+      private def self.machine: (ELFTools::ELFFile elf) -> String
+    end
+  end
+end

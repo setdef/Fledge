@@ -15,6 +15,8 @@ module Fledge
 
       private def self.read: (String bytes, PortableExecutable headers) -> Binary
 
+      private def self.assemblies: (String bytes) -> Array[String]
+
       private def self.names: (String bytes, PortableExecutable headers, Hash[Symbol, Integer] table) -> Array[String]
 
       private def self.from_address: (PortableExecutable headers, Integer address) -> Integer

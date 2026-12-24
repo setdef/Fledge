@@ -4,18 +4,15 @@ require "open3"
 
 module Fledge
   class Binary
-    # The tools this computer has for compiled files, by format, and how
-    # to get them. What Fledge::Binary says of a file takes a tool for
-    # Mach-O alone, since Fledge reads ELF and PE itself
-    # (Fledge::Binary::Elf, Fledge::Binary::Pe). The ELF and PE tools are
-    # for a runtime's build, which checks what protections its programs
-    # were built with from what a tool prints.
+    # Which tool reads Mach-O files on this computer, and how to get it.
+    # ELF and PE files need no tool: Fledge reads them itself
+    # (Fledge::Binary::Elf, Fledge::Binary::Pe), the same on every computer.
     #
     # A Mac app is built on a Mac, whose Xcode command line tools have an
     # objdump (LLVM's), which compiling a gem needs anyway. The license
     # audit, which reads every platform's runtime on one Linux computer in
-    # CI, uses LLVM's own tools, from the llvm-mingw or Android NDK that
-    # <tt>runtime/sources.yml</tt> pins (#llvm).
+    # CI, uses LLVM's own llvm-objdump, from the llvm-mingw or Android NDK
+    # that <tt>runtime/sources.yml</tt> pins (#llvm).
     #
     # === Example
     #
@@ -60,19 +57,13 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.local(os)
-        case os
-        when "darwin"
-          new(commands: { elf: "objdump", macho: "objdump" },
-            install: "Install Xcode's command line tools (xcode-select --install), whose objdump reads compiled files.")
-        when "linux", "linux-musl"
-          new(commands: { elf: "objdump" },
-            install: "Install binutils, whose objdump reads compiled files (sudo apt install binutils, sudo dnf install binutils).")
-        else
-          new(commands: {}, install: "Build a Mac app on a Mac.")
-        end
+        return new(commands: {}, install: "Build a Mac app on a Mac.") unless os == "darwin"
+
+        new(commands: { macho: "objdump" },
+          install: "Install Xcode's command line tools (xcode-select --install), whose objdump reads compiled files.")
       end
 
-      # LLVM's tools in the folder +bin+.
+      # LLVM's reader in the folder +bin+.
       #
       # === Example
       #
@@ -81,14 +72,13 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::Binary::Readers.llvm("/opt/llvm-mingw/bin").commands[:pe] # => "/opt/llvm-mingw/bin/llvm-readobj"
+      #   Fledge::Binary::Readers.llvm("/opt/llvm-mingw/bin").commands[:macho] # => "/opt/llvm-mingw/bin/llvm-objdump"
       #--
       # SPDX-SnippetEnd
       #++
       def self.llvm(bin)
-        objdump = File.join(bin, "llvm-objdump")
-        new(commands: { elf: objdump, macho: objdump, pe: File.join(bin, "llvm-readobj") },
-          install: "#{bin} needs LLVM's llvm-objdump and llvm-readobj, as the llvm-mingw runtime/sources.yml pins has them.")
+        new(commands: { macho: File.join(bin, "llvm-objdump") },
+          install: "#{bin} needs LLVM's llvm-objdump, as the llvm-mingw runtime/sources.yml pins has it.")
       end
 
       # Whether files of +format+ can be read here. ELF and PE files can

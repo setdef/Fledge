@@ -13,13 +13,14 @@ require_relative "source_folder/programs"
 require_relative "source_readme"
 
 class LicenseAudit
-  # The complete corresponding source of a platform's LGPL libraries, of
-  # the programs an LGPL library is linked into (the AppImage runtime, and
-  # Fledge's launcher and bin/ruby, which hold glibc's start code on ARM64
-  # Linux's opt-in runtime), and of a component whose license asks that its
-  # source be available (NSIS), in the runtime's own notices/sources/,
-  # which every app copies, and as one .tar.gz that each release publishes
-  # beside that platform's runtime. The runtime's NOTICES names both.
+  # The source that Fledge publishes for a platform's runtime: of the LGPL
+  # libraries it adds, of the programs an LGPL library is linked into (the
+  # AppImage runtime, and Fledge's launcher and bin/ruby, which hold
+  # glibc's start code on ARM64 Linux's opt-in runtime), and of a component
+  # whose license asks that its source be available (NSIS), in the
+  # runtime's own notices/sources/, which every app copies, and as one
+  # .tar.gz that each release publishes beside that platform's runtime. The
+  # runtime's NOTICES names both.
   #
   # A component Outfit rules "opt-in only" is in an opt-in runtime's
   # folder and bundle. A default runtime has no such component in its
@@ -32,11 +33,9 @@ class LicenseAudit
   # ships on the platform, a folder holds the pinned source exactly as
   # downloaded (checked against its SHA-256), the license texts, and a
   # BUILD.txt that says how the runtime's copy was built from it and how
-  # to replace that copy. The LGPL asks for the library's source, not the
-  # app's: nothing of the app or of Fledge's launcher goes in. The source
-  # travels with the app, so that whoever conveys the app conveys the
-  # source with it (LGPL-2.1, section 6(a)) whatever becomes of the
-  # release's host.
+  # to replace that copy. Nothing of the app goes in. The source travels
+  # with the app, so that whoever conveys the app conveys the source with
+  # it (LGPL-2.1, section 6(a)) whatever becomes of the release's host.
   #
   # The bundle also holds, from the runtime it is published beside, the
   # sources Outfit's ruby has for code inside a program Fledge adds

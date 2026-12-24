@@ -613,8 +613,6 @@ class MobileExtensionsBuildTest < Minitest::Test
       built.targets.transform_values { |target| target.ffi_libraries.map(&:file) })
   end
 
-  # A Rakefile that links a library with the compiler in CC, as
-  # ffi-compiler's tasks do.
   # A phone's program can't run on the computer that builds, so mkmf
   # finds a value by compiling alone, as in any cross build, and each
   # target gets its own answer: char is signed on x86-64 Android and
@@ -674,6 +672,8 @@ class MobileExtensionsBuildTest < Minitest::Test
     void Init_checks(void) {}
   C
 
+  # A Rakefile that links a library with the compiler in CC, as
+  # ffi-compiler's tasks do.
   THING_RAKEFILE = <<~'RAKEFILE'
     task :default do
       sh "#{RbConfig::CONFIG['CC']} -c thing.c -o thing.o"

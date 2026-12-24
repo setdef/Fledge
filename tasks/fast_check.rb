@@ -58,7 +58,13 @@ class FastCheck
   # would first meet it there.
   def changed
     @changed ||= (git("diff", "--name-only", "--no-renames", "-z", base).split("\0") +
-      git("ls-files", "--others", "--exclude-standard", "-z").split("\0")).uniq.sort
+      untracked).uniq.sort
+  end
+
+  # Those of #changed that the change adds or deletes, a renamed file's two
+  # paths among them: each joins or leaves a set of files.
+  def added_or_removed
+    @added_or_removed ||= (git("diff", "--name-only", "--no-renames", "--diff-filter=AD", "-z", base).split("\0") + untracked).uniq.sort
   end
 
   # The changed files that are still there, for a lint that reads each.
@@ -83,6 +89,10 @@ class FastCheck
 
   private def touches?(pattern)
     changed.any? { |path| path.match?(pattern) }
+  end
+
+  private def untracked
+    @untracked ||= git("ls-files", "--others", "--exclude-standard", "-z").split("\0")
   end
 
   private def merge_base(ref)

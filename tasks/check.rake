@@ -47,7 +47,7 @@ task :check, [:base] do |_task, arguments|
 
   record = Misses::Record.parse(File.read(File.join(root, "test", "misses.yml")))
   durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
-  chosen = ChosenTests.new(root:, changed: check.changed, record:, durations:)
+  chosen = ChosenTests.new(root:, changed: check.changed, added_or_removed: check.added_or_removed, record:, durations:)
   tests = chosen.files
   steps = CheckSteps.new(check:, root:, tests:)
   failures.concat(steps.problems)

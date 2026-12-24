@@ -37,9 +37,16 @@ Rejected: a step of the check that runs `bundle install` frozen, or compares the
 
 ### Which unit tests the check runs
 
-The check ends in under a minute, setup included, so it runs only the unit tests that the change calls for (`chosen_tests.rb`): the unit test files changed, then the ones named for a changed file, then for a file of `lib/` those that `test/misses.yml` lists for it, and for any other file those that require it, or mention its path or that of a Ruby file that requires it. `test/misses.yml` is the record of which tests run the code of each file of `lib/` ([What lib/'s tests miss](#what-libs-tests-miss)).
+The check ends in under a minute, setup included, so it runs only the unit tests that the change calls for (`chosen_tests.rb`): the unit test files changed, then the ones named for a changed file, then some that list the repository's files, then for a file of `lib/` those that `test/misses.yml` lists for it, and for any other file those that require it, or mention its path or that of a Ruby file that requires it. `test/misses.yml` is the record of which tests run the code of each file of `lib/` ([What lib/'s tests miss](#what-libs-tests-miss)).
 
-For a file outside `lib/`, that rule follows `require_relative` and reads each test's text, so it misses a test that reaches the file another way: one that builds the path from parts, as `File.join` does, or one that reads a page or a data file through a program that knows where it is. CI runs every test after the push.
+A test that lists files holds a rule about a set of them, such as that no two test files define one class, and nothing in a change need name the test that holds the rule a changed file breaks (issue 613). A file that is added or removed may join or leave any set, so such a change runs each unit test file whose text both lists files (`Dir`, `Find`, `git ls-files`, or `LintFiles` and `TestTiers`, which list them for the lints and the test tasks) and names the repository (`ROOT`, `__dir__`, or the templates' folder). Each test starts in an empty folder, so it has no relative path to the repository. A changed test file can also break a rule with no file added, so it runs those of them whose text gives the test files' pattern or uses `TestTiers`. The words are looked for anywhere in the file, so the rule also takes a test that lists only a temporary folder and reads one file of the repository, at the cost of a test it didn't need.
+
+Rejected:
+
+- **Running every test that lists files with every change.** On x64 Windows on 2026-12-24, a change to `lib/fledge/platform.rb` ran 45 test files and ended in 38 to 40 seconds, and 78 with those tests, which took 43 to 53 seconds and didn't end within the limit.
+- **A list of each test's sets, kept by hand.** It would miss a set as soon as a test read a new one.
+
+For a file outside `lib/`, the last of those rules follows `require_relative` and reads each test's text, so it misses a test that reaches the file another way: one that builds the path from parts, as `File.join` does, or one that reads a page or a data file through a program that knows where it is. CI runs every test after the push.
 
 A file whose seconds on any system, as `test/durations.yml` records them, are over `ChosenTests::SLOW` is left to CI, and the check names it. The same files are left out on every system, so a push meets the same check everywhere. A slow file stays a unit test, so `rake misses` and CI's step count it as before. The threshold is chosen so that every fast file together ends within the limit on x64 Windows, since a change to a file such as `test/test_helper.rb` calls for all of them. `tasks/test_durations.rb` writes the record from the logs of trunk's runs.
 

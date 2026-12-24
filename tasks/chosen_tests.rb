@@ -9,7 +9,11 @@ require_relative "test_tiers"
 # 1. the unit test files changed;
 # 2. the ones named for a changed file, as test/sbom_test.rb is for
 #    lib/fledge/sbom.rb;
-# 3. for a changed file of lib/, those test/misses.yml lists for it, which
+# 3. those that list files of the repository, since each holds a rule about
+#    a set of them: all of them when a file is added or removed, which may
+#    join or leave a set, and those whose set is the test files when a
+#    test file changes;
+# 4. for a changed file of lib/, those test/misses.yml lists for it, which
 #    record the tests that run its code (tasks/misses.rb); and for any
 #    other changed file, and a file of lib/ the record lacks, those that
 #    require it, or mention its path or that of a Ruby file that does.
@@ -32,13 +36,21 @@ class ChosenTests
   UNFOLLOWED = %r{\Atest/(?:test_helper\.rb\z|fixtures/)}
   # What require_relative is given, in a Ruby file.
   REQUIRED = /^\s*require_relative[ (]+["']([^"']+)["']/
+  # A call that lists files, or one into the tasks that list them.
+  LISTS = /\bDir(?:\.(?:glob|children|each_child|entries)\b|\[)|\bFind\.find\b|ls-files|\b(?:LintFiles|TestTiers)\./
+  # A name a test reaches the repository by. Each test starts in an empty
+  # folder (test/test_helper.rb), so it has no relative path to it.
+  REPOSITORY = /\bROOT\b|__dir__|\bTEMPLATES\b/
+  # The words of a test whose set is the test files.
+  TEST_SET = %r{test/\*\*/\*_test\.rb|\bTestTiers\.}
 
   # The tests of the repository at +root+ that a change to +changed+, paths
-  # in it, calls for; +record+ is test/misses.yml (Misses::Record), and
+  # in it, of which it adds or removes +added_or_removed+, calls for; +record+ is test/misses.yml (Misses::Record), and
   # +durations+ is test/durations.yml, each file's seconds by platform.
-  def initialize(root:, changed:, record:, durations:)
+  def initialize(root:, changed:, added_or_removed:, record:, durations:)
     @root = root
     @changed = changed
+    @added_or_removed = added_or_removed
     @record = record
     @durations = durations
   end
@@ -51,7 +63,22 @@ class ChosenTests
   def slow = called_for.select { |file| @durations.any? { |_platform, seconds| seconds.fetch(file, 0) > SLOW } }
 
   private def called_for
-    @called_for ||= (@changed & tests) | @changed.flat_map { |path| named_for(path) }.uniq | @changed.flat_map { |path| reaching(path) }.uniq.sort
+    @called_for ||= (@changed & tests) | @changed.flat_map { |path| named_for(path) }.uniq | listing |
+      @changed.flat_map { |path| reaching(path) }.uniq.sort
+  end
+
+  private def listing
+    wanted = listed_sets or return []
+
+    tests.select { |test| text(test).then { |text| text.match?(LISTS) && text.match?(REPOSITORY) && text.match?(wanted) } }
+  end
+
+  # What a test that lists files says of its set when this change calls
+  # for it, or nil when it calls for none.
+  private def listed_sets
+    return // if @added_or_removed.any?
+
+    TEST_SET if @changed.any? { |path| path.start_with?("test/") && path.end_with?("_test.rb") }
   end
 
   private def tests = @tests ||= TestTiers.files(:unit, @root)

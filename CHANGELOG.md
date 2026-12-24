@@ -18,11 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `fledge build` reads the gems' Linux compiled files itself, so a build on Linux no longer needs `objdump` from binutils.
 - PyPA's manylinux images 2026.12.24-1, from 2026.12.19-1.
 - **Breaking:** A release publishes a kit for each runtime, `fledge-kit-VERSION-PLATFORM.tar.gz` (with `-optin` for an opt-in runtime), in place of `fledge-runtime-VERSION-PLATFORM.tar.gz`. A kit holds what Fledge adds to the ruby [Outfit](https://github.com/outfit-rb/builds) builds, and `fledge build` downloads that ruby from Outfit's GitHub release, `github.com/outfit-rb/builds`, beside the kit from Fledge's. A developer who moves to a Fledge on the same ruby doesn't download the ruby again. If you keep a folder for `FLEDGE_RUNTIME_DIR`, or a mirror for `FLEDGE_RUNTIME_MIRROR`, put the kit and the archive of Outfit's that it names there, and keep a folder for each version of Fledge, since two versions can need different archives of one name. Versions of Fledge can no longer share such a folder ([Build without reaching GitHub](docs/how-to/runtimes.md)). The SBOM, `NOTICES`, and source bundle of each runtime keep their names.
 
 ### Fixed
 
+- `fledge build` stops, naming the file, at a gem's Linux compiled file that is damaged, where it could pass over one that it couldn't read.
 - `fledge build` names every gem that `Gemfile.lock` locks no build of for the app's platform, where it named one and stopped.
 - The files of a gem from git ship with LF line endings, unless the gem's `.gitattributes` asks for others, whatever your git settings say. Git for Windows converts text files to CRLF by default, so an app built on Windows shipped other bytes than the same app built elsewhere.
 - On x64 Windows, `fledge android project` compiles gems' extensions when the Android NDK, the project, the output folder, or the temporary folder has a space in its path, where the compilers stopped, as it does on macOS and Linux. It needs no administrator rights, builds in a folder that only you can use, and refuses the build, naming the folder to move, when it can't make one.

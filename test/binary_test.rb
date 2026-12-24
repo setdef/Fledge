@@ -57,14 +57,6 @@ class BinaryTest < Minitest::Test
     assert_empty one(Binaries.elf(needed: %w[libc.so.6 libxml2.so.2])).rpaths
   end
 
-  # The older RPATH is read where a file has no RUNPATH, as GNU's and
-  # LLVM's objdump print either.
-  def test_reads_an_older_rpath_where_a_file_has_no_runpath
-    section = "x.so:     file format elf64-x86-64\n\nDynamic Section:\n  NEEDED               libc.so.6\n  RPATH                $ORIGIN/lib\n"
-
-    assert_equal ["$ORIGIN/lib"], Fledge::Binary::Objdump.binary(section).rpaths
-  end
-
   # The processor each file's code is for, by Fledge::Platform#cpu's
   # names, whichever processor the computer reading it has: an ELF
   # file's from its header, which GNU's objdump names only for its own
@@ -165,10 +157,12 @@ class BinaryTest < Minitest::Test
     assert_equal files.keys.sort, Fledge::Binary.parse(files, readers: Fledge::Binary::Readers.llvm(llvm)).keys.sort
   end
 
-  # musl Linux's ELF files are read as glibc Linux's are, with binutils'
-  # objdump, which Alpine packages too.
-  def test_musl_linux_reads_with_the_objdump_glibc_linux_reads_with
-    assert_equal Fledge::Binary::Readers.local("linux"), Fledge::Binary::Readers.local("linux-musl")
+  # Fledge reads ELF files itself, so no computer needs a tool for them.
+  def test_an_elf_file_is_read_on_a_computer_with_no_tool_at_all
+    readers = Fledge::Binary::Readers.new(commands: {}, install: "Install nothing.")
+
+    assert readers.reads?(:elf)
+    assert_equal %w[libc.so.6], Fledge::Binary.parse({ "x.so" => Binaries.elf(needed: %w[libc.so.6]) }, readers:).fetch("x.so").needed
   end
 
   def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_install
@@ -180,9 +174,9 @@ class BinaryTest < Minitest::Test
   end
 
   def test_a_tool_that_cannot_run_says_what_to_install
-    readers = Fledge::Binary::Readers.new(commands: { elf: "/nonexistent/objdump" }, install: "Install binutils.")
+    readers = Fledge::Binary::Readers.new(commands: { macho: "/nonexistent/objdump" }, install: "Install Xcode's tools.")
 
-    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.so" => Binaries.elf(needed: %w[libc.so.6]) }, readers:) }
-    assert_includes error.message, "Install binutils."
+    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.bundle" => Binaries.macho(needed: []) }, readers:) }
+    assert_includes error.message, "Install Xcode's tools."
   end
 end

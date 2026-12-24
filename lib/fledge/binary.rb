@@ -5,7 +5,7 @@ require_relative "error"
 
 module Fledge
   # What a compiled file links and what system it was built for, as the
-  # system's own tools read it from the file.
+  # file itself says.
   #
   # Fledge copies compiled code into every app: the runtime's, and the
   # native gems an app's Gemfile.lock locks. What a file links decides
@@ -15,21 +15,20 @@ module Fledge
   # another file loads, never compiled into it. The oldest macOS or glibc a
   # file names decides the oldest system it loads on.
   #
-  # Fledge reads none of these formats itself. An objdump reads
-  # ELF and Mach-O (<tt>objdump -p</tt>: an ELF file's dynamic section and
-  # version references, a Mach-O file's load commands), GNU's on Linux and
-  # LLVM's, which Xcode's command line tools install as objdump, on a Mac;
-  # LLVM's llvm-readobj reads PE (<tt>--coff-imports</tt>, which unlike
-  # objdump names the DLLs a file delay-loads, and
-  # <tt>--file-headers</tt>). Which tool reads which format on a computer
-  # is Fledge::Binary::Readers. This class only picks out the files that
-  # begin as compiled code does, by the bytes each format starts with, as
-  # file(1) does, hands them to the tool, and keeps what the tool printed,
-  # with an ELF file's processor, which it reads from the file's header,
-  # as file(1) does too (#architectures).
-  # A file the tool does not recognize holds no code. A static archive
-  # (ar) is code that links nothing, since what matters about it is that
-  # its code would be copied into whatever links it; no tool is asked.
+  # Fledge reads ELF in Ruby, with the elftools gem (Fledge::Binary::Elf),
+  # so that every computer judges an ELF file by the same code. Mach-O and
+  # PE are read by tools: an objdump reads Mach-O (<tt>objdump -p</tt>: a
+  # file's load commands), LLVM's, which Xcode's command line tools
+  # install as objdump; LLVM's llvm-readobj reads PE
+  # (<tt>--coff-imports</tt>, which unlike objdump names the DLLs a file
+  # delay-loads, and <tt>--file-headers</tt>). Which tool reads which
+  # format on a computer is Fledge::Binary::Readers. This class picks out
+  # the files that begin as compiled code does, by the bytes each format
+  # starts with, as file(1) does. A file a tool does not recognize holds
+  # no code, and one that begins as an ELF file does and can't be read as
+  # one is damaged, which raises Fledge::Error. A static archive (ar) is
+  # code that links nothing, since what matters about it is that its code
+  # would be copied into whatever links it; nothing reads it.
   #
   # Use it to audit a runtime, to check that an app's native
   # gems will load (Fledge::Linkage), and to check a compiled gem against
@@ -118,8 +117,6 @@ module Fledge
 
     # ELF's e_machine values for the processors #architectures names (the
     # gABI's EM_386, EM_ARM, EM_X86_64, and EM_AARCH64).
-    ELF_MACHINES = { 3 => "i386", 40 => "arm", 62 => "x86_64", 183 => "aarch64" }.freeze
-
     # The bytes each format's files begin with: ELF's, a static
     # archive's, a 64-bit and a 32-bit little-endian Mach-O file's, and
     # DOS's MZ, which begins every PE file. A universal Mach-O file's
@@ -204,7 +201,7 @@ module Fledge
       end
       binaries = formats.select { |_, format| format == :archive }.transform_values { archive }
       formats.reject { |_, format| format == :archive }.keys.group_by { |path| formats.fetch(path) }.each do |format, found|
-        readers.read(format, found).each { |path, binary| binaries[path] = with_machine(path, with_assemblies(path, binary)) }
+        readers.read(format, found).each { |path, binary| binaries[path] = with_assemblies(path, binary) }
       end
       paths.filter_map { |path| (binary = binaries[path]) && [path, binary] }.to_h
     end
@@ -226,11 +223,20 @@ module Fledge
     #++
     def self.parse(files, readers:)
       compiled = files.select { |_, bytes| format_of(bytes.byteslice(0, 8).to_s) }
-      return {} if compiled.empty?
+      elf = compiled.select { |_, bytes| format_of(bytes.byteslice(0, 8).to_s) == :elf }
+      found = written(compiled.except(*elf.keys), readers)
+      elf.each { |name, bytes| found[name] = Elf.binary(bytes, name) }
+      compiled.keys.filter_map { |name| (binary = found[name]) && [name, binary] }.to_h # : Hash[String, Binary]
+    end
+
+    # +files+, whose format a tool reads, as that tool reads them once
+    # written where it can.
+    private_class_method def self.written(files, readers) # :nodoc:
+      return {} if files.empty?
 
       Dir.mktmpdir("fledge-binary") do |dir|
-        names = compiled.keys.each_with_index.to_h { |name, index| [File.join(dir, index.to_s), name] }
-        names.each { |path, name| File.binwrite(path, compiled.fetch(name)) }
+        names = files.keys.each_with_index.to_h { |name, index| [File.join(dir, index.to_s), name] }
+        names.each { |path, name| File.binwrite(path, files.fetch(name)) }
         read(names.keys, readers:).transform_keys { |path| names.fetch(path) }
       end
     end
@@ -262,25 +268,6 @@ module Fledge
         soname: nil, architectures: [])
     end
 
-    # +binary+, with the processor the ELF file at +path+ is for, as its
-    # header's e_machine says (at byte 18, in the byte order byte 5
-    # gives, in the gABI's "ELF Header"), as file(1) reads it: GNU's
-    # objdump names a file's processor only among those it was built for,
-    # and calls an aarch64 file on an x86-64 computer "elf64-little", and
-    # readelf, which names every one, would be a second tool to run.
-    private_class_method def self.with_machine(path, binary) # :nodoc:
-      return binary unless binary.format == :elf
-
-      header = File.binread(path, 20).to_s
-      return binary if header.bytesize < 20
-
-      machine = header.byteslice(18, 2).to_s.unpack1((header.getbyte(5) == 2) ? "n" : "v")
-      binary.with(architectures: [ELF_MACHINES.fetch(machine) { "e_machine #{machine}" }])
-    end
-
-    # +binary+, with the assemblies the manifest in the PE file at +path+
-    # names, which no tool prints: a manifest is XML that a resource
-    # holds, so its text is in the file's bytes, as strings(1) finds it.
     private_class_method def self.with_assemblies(path, binary) # :nodoc:
       return binary unless binary.format == :pe
 
@@ -289,6 +276,7 @@ module Fledge
   end
 end
 
+require_relative "binary/elf"
 require_relative "binary/objdump"
 require_relative "binary/readobj"
 require_relative "binary/readers"

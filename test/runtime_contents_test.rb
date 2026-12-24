@@ -100,6 +100,29 @@ class RuntimeContentsTest < Minitest::Test
     end
   end
 
+  # An rbconfig.rb, a specification, and a plugin are Ruby's only where
+  # Ruby keeps them: a backup beside one, and a folder whose name merely
+  # ends in lib, hold none. The archive lists these first, so that a
+  # reader that took one for Ruby's would take it in place of the real one.
+  def test_reads_no_file_whose_path_only_resembles_rubys
+    Dir.mktmpdir do |dir|
+      rbconfig = -> (arch) { "CONFIG[\"MAJOR\"] = \"4\"\nCONFIG[\"MINOR\"] = \"1\"\nCONFIG[\"TEENY\"] = \"0\"\nCONFIG[\"arch\"] = \"#{arch}\"\n" }
+      entries = [
+        Fledge::Entry.file("lib/ruby/4.1.0+5/x86_64-linux/rbconfig.rb.orig", rbconfig.call("backup")),
+        Fledge::Entry.file("vendor/mylib/ruby/4.1.0+5/x86_64-linux/rbconfig.rb", rbconfig.call("vendored")),
+        Fledge::Entry.file("lib/ruby/gems/4.1.0+5/specifications/b-1.gemspec.orig", ""),
+        Fledge::Entry.file("vendor/mylib/ruby/gems/4.1.0+5/specifications/c-1.gemspec", ""),
+        Fledge::Entry.file("vendor/mylib/ruby/gems/4.1.0+5/plugins/c_plugin.rb", ""),
+        Fledge::Entry.file("lib/ruby/gems/4.1.0+5/specifications/a-1.gemspec", ""),
+        Fledge::Entry.file("lib/ruby/4.1.0+5/x86_64-linux/rbconfig.rb", rbconfig.call("x86_64-linux")),
+      ]
+
+      contents = Fledge::RuntimeContents.read(packed_in_order(File.join(dir, "runtime.tar.gz"), entries))
+
+      assert_equal ["lib/ruby/gems/4.1.0+5", ["a-1"], [], "x86_64-linux"], [contents.gem_dir, contents.gems, contents.plugins, contents.arch]
+    end
+  end
+
   def test_an_archive_that_is_not_a_runtime_is_refused
     Dir.mktmpdir do |dir|
       bare = File.join(dir, "bare.tar.gz")

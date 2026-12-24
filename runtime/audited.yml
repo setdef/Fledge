@@ -573,6 +573,7 @@ x64-mingw-ucrt:
   abi: 4.1.0+8
   absent:
   - blake3
+  - nsis-lzma-stub
   - nsis-source
   files: {}
   embedded: {}
@@ -673,6 +674,7 @@ aarch64-mingw-ucrt:
   abi: 4.1.0+8
   absent:
   - blake3
+  - nsis-lzma-stub
   - nsis-source
   files: {}
   embedded: {}

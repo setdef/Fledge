@@ -58,9 +58,10 @@ class Parity
       reason: "As for child ENV."),
     *["child ENV", "RbConfig.ruby runs"].map do |fact|
       Justification.new(fact:, app: [/\A""\z/], platforms: ["arm64-ios-simulator"],
-        reason: "Quarantined (setdef/Fledge#616): in an app in the Simulator, starting RbConfig.ruby, where no " \
-          "program is, can answer an empty string in place of raising Errno::ENOENT. It happens on some computers " \
-          "and runs and not others, at 42d684a59 as after it. Only the empty answer is allowed.")
+        reason: "Quarantined (setdef/Fledge#619): on iOS, where Ruby has no fork, IO.popen starts a program with " \
+          "the C library's popen, through a shell, and raises nothing when the program is missing, so where the " \
+          "Simulator runs that shell, starting RbConfig.ruby answers an empty string in place of raising " \
+          "Errno::ENOENT. Only the empty answer is allowed.")
     end,
     Justification.new(fact: "requireable", reference: [WIN32_REGISTRY], app: [WIN32_REGISTRY], platforms: IOS,
       reason: "Requiring win32-registry, a bundled gem that only Windows can load, raises the same Fiddle::DLError " \

@@ -263,9 +263,10 @@ class MobileParityTest < Minitest::Test
     refute differences.call("arm64-ios-simulator", home).any?(&:justified?)
   end
 
-  # setdef/Fledge#616: a child that could not start can answer nothing in
-  # place of raising in the Simulator. That answer alone is set aside, and
-  # there alone.
+  # setdef/Fledge#619: on iOS, Ruby's IO.popen goes through a shell and
+  # raises nothing when the program is missing, so in the Simulator, which
+  # runs the shell, the answer is empty. That answer alone is set aside,
+  # and there alone.
   def test_an_empty_answer_from_a_missing_ruby_is_set_aside_in_the_ios_simulator_alone
     reference = { "child ENV" => { "PATH" => "/bin" }, "RbConfig.ruby runs" => "42" }
     justified = lambda do |answer, platform|

@@ -73,8 +73,8 @@ class RubySpec
       FileUtils.rm_rf(@work)
       FileUtils.mkdir_p(@work)
       target = target(unpack(Fledge::MobilePlatform.find(@phone), "phone"))
-      runner = Fledge::MobileExtensions::Runner.new(log: @log, env: @env)
-      ruby = File.join(unpack(@host, "host"), "bin", "ruby")
+      runner = Fledge::MobileExtensions::Runner.new(log: @log, env: @env, host: @host)
+      ruby = @host.runtime_ruby(unpack(@host, "host"))
       build = Fledge::MobileExtensions::ExtconfBuild.new(ruby:, work: @work, load_path: [], environment: runner.clean_env, run: runner)
       compile(project, target, build)
     end

@@ -3,6 +3,7 @@
 require "open3"
 require "stringio"
 require "tmpdir"
+require_relative "support/stand_in_android"
 require_relative "test_helper"
 require_relative "../tasks/ruby_spec"
 
@@ -547,6 +548,8 @@ end
 # The extensions of optional's specs of the C API, compiled for a phone
 # before its app is built, where the specs look for them.
 class RubySpecCApiExtensionsTest < Minitest::Test
+  include StandInAndroid
+
   Library = Struct.new(:path)
 
   def project(folder, *names)
@@ -584,6 +587,24 @@ class RubySpecCApiExtensionsTest < Minitest::Test
       assert_equal [[:simulator, "ruby/spec", "extconf.rb", [], false]] * 2, built.map { |each| each.values_at(0, 1, 3, 4, 5) }
       built.each { |each| assert_equal ["#{File.basename(each[2])}.c", "extconf.rb", "rubyspec.h"].sort, each[6] }
     end
+  end
+
+  # Everything up to the first compile: the runtimes unpacked, the
+  # phone's target found, and what runs the tools made, with stand-ins for
+  # the runtimes and the NDK, and no spec to compile.
+  def test_the_build_of_a_phones_extensions_is_set_up_from_the_runtimes_and_the_ndk
+    host = Fledge::Platform.find("x86_64-linux")
+    ndk = stand_in_ndk(host.name)
+    runtimes = File.join(@dir, "runtimes")
+    FileUtils.mkdir_p(runtimes)
+    [[stand_in_android_runtime, Fledge::MobilePlatform.find("android")], [File.join(@dir, "host"), host]].each do |tree, platform|
+      FileUtils.mkdir_p(tree)
+      Fledge::Archive.pack(tree, to: File.join(runtimes, Fledge::Runtimes.file_name(platform, opt_in: false)))
+    end
+
+    build = RubySpec::CApiExtensions.new(phone: "android", runtimes:, work: @work, log: StringIO.new, env: { "ANDROID_NDK_ROOT" => ndk.root }, host:)
+
+    assert_empty build.call(File.join(@dir, "project"))
   end
 
   # What compile_extension asks mkmf for: an extension named for its

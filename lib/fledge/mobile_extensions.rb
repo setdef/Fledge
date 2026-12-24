@@ -413,6 +413,7 @@ module Fledge
       @env = env
       @ndk_places = ndk_places
       @names = names
+      @temporary = {} # : Hash[String, String]
       @log = log
       @runner = Runner.new(log:, env:, host:)
       @ndk = nil # : NDK?
@@ -459,6 +460,7 @@ module Fledge
     # space in them (SpacelessNames), before anything compiles.
     private def targets(tree, ndk)
       @work = @names.fresh(@work)
+      @temporary = @names.temporary_environment
       aimed = ndk && NDK.new(@names.link(ndk.root), host: @host)
       Targets.new(work: @work).call(@names.link(tree), aimed)
     end
@@ -601,8 +603,14 @@ module Fledge
 
     # The builder of extensions an <tt>extconf.rb</tt> builds
     # (ExtconfBuild), with the gems its gem depends on on its load path.
+    # What every command of the build starts from (Runner#clean_env), with
+    # a temporary folder of no space where the computer's has one.
+    private def environment
+      @runner.clean_env.merge(@temporary)
+    end
+
     private def extconf_build
-      @extconf_build ||= ExtconfBuild.new(ruby:, work: @work, load_path:, environment: @runner.clean_env, run: @runner)
+      @extconf_build ||= ExtconfBuild.new(ruby:, work: @work, load_path:, environment:, run: @runner)
     end
 
     # The builder of extensions a Rakefile builds (RakeBuild), with the
@@ -611,9 +619,9 @@ module Fledge
     private def rake_build
       @rake_build ||= begin
         specs = @packages.values.map(&:spec).select { |spec| spec.extensions.any? { |path| self.class.rake?(path) } }
-        build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, "host-gems"), log: @log, env: @env)
+        build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, "host-gems"), log: @log, env: @env.to_h.merge(@temporary))
         gems = HostGems.new(specs:, dependencies: @dependencies, build:, work: File.join(@work, "host-gems", "gems"))
-        RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))
+        RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))
       end
     end
 

@@ -89,6 +89,18 @@ class MobileSpacelessNamesTest < Minitest::Test
     assert_includes error.message, "Move #{folder} to a folder with no space in its path"
   end
 
+  def test_a_builds_temporary_folder_is_replaced_only_where_its_path_has_a_space
+    plain, spaced = make("plain"), make("my tmp")
+
+    open_names do |names|
+      assert_empty names.temporary_environment(plain)
+      environment = names.temporary_environment(spaced)
+
+      assert_equal %w[TMPDIR TEMP TMP], environment.keys
+      environment.each_value { |folder| refute_match(/\s/, folder) }
+    end
+  end
+
   # Windows names are its own to give (setdef/Fledge#605).
   def test_windows_folders_keep_their_names
     folder = make("a b")

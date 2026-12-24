@@ -682,6 +682,22 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert_equal %w[ios-arm64 ios-arm64-simulator], built.targets.keys
   end
 
+  # A program may write its temporary folder's path unquoted, so where
+  # the computer's has a space, each build gets one without.
+  def test_a_rakefile_reads_a_temporary_folder_with_no_space_for_android
+    runtimes = real_runtimes("android")
+    android_ndk
+    gem = rake_gem("thing", <<~'RAKEFILE', files: { "thing.c" => "int thing(void) { return 1; }\n" })
+      require "tmpdir"
+      task(:default) { sh "$CC -shared -fPIC -o libthing.so thing.c -L#{Dir.tmpdir}" }
+    RAKEFILE
+
+    unpack_shared_runtimes(runtimes, android)
+    built = with_temporary_folder(spaced_folder) { compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }) }
+
+    assert_equal %w[aarch64-linux-android x86_64-linux-android], built.targets.keys
+  end
+
   CHECKS_EXTCONF = <<~RUBY
     require "mkmf"
     abort "no size of long double" unless check_sizeof("long double")
@@ -778,6 +794,23 @@ class MobileExtensionsBuildTest < Minitest::Test
     assert system(File.join(ndk.bin, "llvm-strip"), "--strip-unneeded", stripped), "llvm-strip strips #{runtime}"
     assert_operator File.size(stripped), :<, File.size(runtime), "#{build.target.name}: the NDK's runtime has what stripping leaves out"
     assert_equal File.binread(stripped), File.binread(carried), "#{build.target.name}: the NDK's own, for its ABI, stripped"
+  end
+
+  # The runtimes the tests share unpack into the temporary folder the
+  # first time one is read, so a test that changes that folder reads them
+  # first, or they would go with its own.
+  def unpack_shared_runtimes(runtimes_dir, phone)
+    runtimes = Fledge::Runtimes.new(folder: runtimes_dir, unchecked: true)
+    [phone, Fledge::Platform.local].each { |each| shared_runtime(runtimes, each) }
+  end
+
+  # Yields with +folder+ as this process's temporary folder.
+  def with_temporary_folder(folder)
+    kept = ENV.to_h.slice("TMPDIR", "TEMP", "TMP")
+    ENV.update("TMPDIR" => folder, "TEMP" => folder, "TMP" => folder)
+    yield
+  ensure
+    ENV.update("TMPDIR" => kept["TMPDIR"], "TEMP" => kept["TEMP"], "TMP" => kept["TMP"]) if kept
   end
 
   def spaced_folder

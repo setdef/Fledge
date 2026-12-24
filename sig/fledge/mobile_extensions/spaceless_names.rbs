@@ -19,6 +19,8 @@ module Fledge
 
       def fresh: (String folder) -> String
 
+      def temporary_environment: (?String usual) -> Hash[String, String]
+
       def close: () -> void
 
       private def keeps?: (String folder) -> bool

@@ -45,6 +45,7 @@ module Fledge
     @host_tree: String?
     @load_path: Array[String]?
     @names: SpacelessNames
+    @temporary: Hash[String, String]
     @left: Hash[String, Hash[String, Array[Entry]]]
 
     def self.rbconfig_folder: (Target target, String work) -> String
@@ -60,6 +61,8 @@ module Fledge
     private def targets: (String tree, NDK? ndk) -> Array[Target]
 
     private def host_tree: () -> String
+
+    private def environment: () -> Hash[String, String?]
 
     private def compile_target: (Target target) -> Array[Library | FfiLibrary]
 

@@ -78,6 +78,17 @@ module Fledge
         name
       end
 
+      # The variables that give a build's programs a temporary folder with
+      # no space in its path, in place of +usual+: none when +usual+ is
+      # one. A program that writes its temporary folder's path unquoted
+      # would otherwise split it.
+      def temporary_environment(usual = Dir.tmpdir)
+        folder = fresh(usual)
+        return {} if folder == usual
+
+        %w[TMPDIR TEMP TMP].to_h { |name| [name, folder] }
+      end
+
       # Removes the private folder, with its links and the folders built
       # in, but not what the links lead to.
       def close

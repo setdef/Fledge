@@ -56,6 +56,12 @@ class Parity
         "iOS could run it; RbConfig.ruby names where it would be."),
     Justification.new(fact: "RbConfig.ruby runs", reference: [/\A"42"\z/], app: [ERRNO_SPAWN], platforms: IOS,
       reason: "As for child ENV."),
+    *["child ENV", "RbConfig.ruby runs"].map do |fact|
+      Justification.new(fact:, app: [/\A""\z/], platforms: ["arm64-ios-simulator"],
+        reason: "Quarantined (setdef/Fledge#616): in an app in the Simulator, starting RbConfig.ruby, where no " \
+          "program is, can answer an empty string in place of raising Errno::ENOENT. It happens on some computers " \
+          "and runs and not others, at 42d684a59 as after it. Only the empty answer is allowed.")
+    end,
     Justification.new(fact: "requireable", reference: [WIN32_REGISTRY], app: [WIN32_REGISTRY], platforms: IOS,
       reason: "Requiring win32-registry, a bundled gem that only Windows can load, raises the same Fiddle::DLError " \
         "on iOS as on the Mac, since neither has kernel32.dll. dlopen's message lists the paths it tried, which are " \

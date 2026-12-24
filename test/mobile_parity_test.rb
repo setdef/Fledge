@@ -263,6 +263,21 @@ class MobileParityTest < Minitest::Test
     refute differences.call("arm64-ios-simulator", home).any?(&:justified?)
   end
 
+  # setdef/Fledge#616: a child that could not start can answer nothing in
+  # place of raising in the Simulator. That answer alone is set aside, and
+  # there alone.
+  def test_an_empty_answer_from_a_missing_ruby_is_set_aside_in_the_ios_simulator_alone
+    reference = { "child ENV" => { "PATH" => "/bin" }, "RbConfig.ruby runs" => "42" }
+    justified = lambda do |answer, platform|
+      Parity::Reports.compare(reference, { "child ENV" => answer, "RbConfig.ruby runs" => answer }, platform:).map(&:justified?)
+    end
+
+    assert_equal [true, true], justified.call("", "arm64-ios-simulator")
+    assert_equal [false, false], justified.call("42 and more", "arm64-ios-simulator")
+    assert_equal [false, false], justified.call("", "arm64-ios")
+    assert_equal [false, false], justified.call("", "x86_64-linux-android")
+  end
+
   # Android's runtime puts its bin folder first on the app's PATH, as a
   # developer's shell has the bin folder of the Ruby they run, so the
   # environment the system gave the app is compared with that folder

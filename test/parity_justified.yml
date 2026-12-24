@@ -593,3 +593,21 @@
   checks:
   - script
   - bundle
+- fact: child ENV
+  reference: []
+  app:
+  - \A""\z
+  platforms:
+  - arm64-ios-simulator
+  checks:
+  - script
+  - bundle
+- fact: RbConfig.ruby runs
+  reference: []
+  app:
+  - \A""\z
+  platforms:
+  - arm64-ios-simulator
+  checks:
+  - script
+  - bundle

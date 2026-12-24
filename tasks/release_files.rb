@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../lib/fledge/default_contents"
+require_relative "../lib/fledge/mobile_platform"
+require_relative "../lib/fledge/platform"
+require_relative "../lib/fledge/runtimes"
+require_relative "../lib/fledge/sbom"
+require_relative "../lib/fledge/version"
 require_relative "fledge_app"
 require_relative "runtime_builder"
 

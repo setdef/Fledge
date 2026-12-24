@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "../tasks/release_files"
+require "open3"
 require "tmpdir"
 
 # The files a release publishes, gathered from one CI run into the
@@ -99,8 +100,21 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
-  private def default_runtimes
-    [*Fledge::Platform.names, *Fledge::MobilePlatform.names].map { |platform| Fledge::Runtimes.file_name(platform, version: VERSION) }
+  # ci.yml runs the script with Ruby alone, so it loads what it uses
+  # itself: these tests' process has all of Fledge loaded for it.
+  def test_the_script_gathers_a_release_in_a_ruby_of_its_own
+    in_folders(version: Fledge::VERSION) do |runtimes, page, out|
+      unbundled = ENV.keys.grep(/\A(RUBY|BUNDLE|GEM_)/).to_h { |name| [name, nil] }
+
+      output, status = Open3.capture2e(unbundled, RbConfig.ruby, File.expand_path("../tasks/release_files.rb", __dir__), runtimes, page, out)
+
+      assert_predicate status, :success?, output
+      assert_includes output.lines(chomp: true), "fledge-#{Fledge::VERSION}-licensing.md"
+    end
+  end
+
+  private def default_runtimes(version = VERSION)
+    [*Fledge::Platform.names, *Fledge::MobilePlatform.names].map { |platform| Fledge::Runtimes.file_name(platform, version:) }
   end
 
   # Puts in +runtimes+ the archive +name+, of a runtime that holds +sbom+.
@@ -120,12 +134,12 @@ class ReleaseFilesTest < Minitest::Test
   # A folder as ci.yml's release-files job downloads it, holding exactly
   # the runtimes a release of VERSION publishes, the licensing page, and
   # the folder to gather into.
-  private def in_folders
+  private def in_folders(version: VERSION)
     Dir.mktmpdir do |dir|
       runtimes = File.join(dir, "runtimes")
       FileUtils.mkdir_p(runtimes)
-      RuntimeBuilder.release_assets(version: VERSION).each { |name| File.write(File.join(runtimes, name), name) }
-      default_runtimes.each { |name| pack(runtimes, name, FakeRuntime.sbom("Fledge" => "MIT")) }
+      RuntimeBuilder.release_assets(version:).each { |name| File.write(File.join(runtimes, name), name) }
+      default_runtimes(version).each { |name| pack(runtimes, name, FakeRuntime.sbom("Fledge" => "MIT")) }
       page = File.join(dir, "licensing.md")
       File.write(page, "# What Ships\n")
       yield runtimes, page, File.join(dir, "release")

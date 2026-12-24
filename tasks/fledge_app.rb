@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../lib/fledge"
 require_relative "extension_notices"
 require_relative "gem_notices"
 
@@ -80,8 +81,6 @@ end
 if $PROGRAM_NAME == __FILE__
   out = ARGV.first
   abort "usage: ruby tasks/fledge_app.rb OUT" unless out
-  $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
-  require "fledge"
   require "tmpdir"
   Dir.mktmpdir("fledge-app") do |work|
     exit FledgeApp.build(root: File.expand_path("..", __dir__), work:, out: File.expand_path(out))

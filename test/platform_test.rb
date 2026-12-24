@@ -94,6 +94,13 @@ class PlatformTest < Minitest::Test
     assert_equal "héllo wörld.exe", platform.executable("héllo wörld")
   end
 
+  # A runtime keeps its Ruby at bin/ruby, and at ruby\\bin\\ruby.exe on
+  # Windows, whose launchers are at the runtime's top.
+  def test_a_runtimes_ruby_is_under_a_folder_of_its_own_on_windows
+    assert_equal "runtime/bin/ruby", Fledge::Platform.find("arm64-darwin").runtime_ruby("runtime")
+    assert_equal "runtime/ruby/bin/ruby.exe", Fledge::Platform.find("x64-mingw-ucrt").runtime_ruby("runtime")
+  end
+
   def test_lockfile_names_are_what_a_gemfile_lock_calls_each_platform
     assert_equal %w[x86_64-linux x86_64-linux-gnu], Fledge::Platform.find("x86_64-linux").lockfile_names
     assert_equal %w[aarch64-linux aarch64-linux-gnu], Fledge::Platform.find("aarch64-linux").lockfile_names

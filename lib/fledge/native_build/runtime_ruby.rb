@@ -80,7 +80,7 @@ module Fledge
           FileUtils.rm_rf(ruby)
           Archive.unpack(@runtimes.archive(@platform), into: ruby)
           top = Dir.children(ruby).first.to_s
-          File.join(ruby, top, *(@platform.windows? ? %w[ruby bin ruby.exe] : %w[bin ruby]))
+          @platform.runtime_ruby(File.join(ruby, top))
         end
       end
 

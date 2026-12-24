@@ -599,7 +599,7 @@ module Fledge
       @ruby ||= begin
         raise Error, "Fledge compiles no extension for #{@platform} on Windows" if @host.windows?
 
-        File.join(@host_tree || unpack_host, "bin", "ruby")
+        @host.runtime_ruby(@host_tree || unpack_host)
       end
     end
 

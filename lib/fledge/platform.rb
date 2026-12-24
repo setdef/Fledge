@@ -372,6 +372,24 @@ module Fledge
       windows? ? "#{name}.exe" : name
     end
 
+    # The path of Ruby in this platform's runtime, unpacked with its top
+    # folder at +root+.
+    #
+    # === Example
+    #
+    #--
+    # SPDX-SnippetBegin
+    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+    # SPDX-License-Identifier: MIT-0
+    #++
+    #   Fledge::Platform.find("x64-mingw-ucrt").runtime_ruby("runtime") # => "runtime/ruby/bin/ruby.exe"
+    #--
+    # SPDX-SnippetEnd
+    #++
+    def runtime_ruby(root)
+      File.join(root, windows? ? "ruby/bin" : "bin", executable("ruby"))
+    end
+
     # The platform's name.
     #
     # === Example

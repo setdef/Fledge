@@ -69,11 +69,11 @@ class IOSFrameworkToolsTest < Minitest::Test
     assert_equal [[], []], [recorded.runs, recorded.reads]
   end
 
-  # An edit waits until a second has started, up to five seconds: run one
-  # after another, the first would wait out its limit.
+  # An edit waits until a second has started: run one after another, the
+  # first would give up, after a minute that no load on a computer takes.
   def test_edits_run_several_at_a_time
     started = []
-    waited = 0.0
+    alone = false
     lock = Mutex.new
     together = Thread::ConditionVariable.new
     answer = proc do |*|
@@ -81,8 +81,8 @@ class IOSFrameworkToolsTest < Minitest::Test
         began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         started << began
         together.broadcast
-        together.wait(lock, 5) while started.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) - began < 5
-        waited += Process.clock_gettime(Process::CLOCK_MONOTONIC) - began
+        together.wait(lock, 60) while started.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) - began < 60
+        alone ||= started.size < 2
       end
       ""
     end
@@ -90,7 +90,7 @@ class IOSFrameworkToolsTest < Minitest::Test
 
     recording_commands(read: "install_name_tool", answer:) { Fledge::MobileProject::IOSFrameworkTools.new.install_names(edits) }
 
-    assert_operator waited, :<, 5, "no two edits were running at once"
+    refute alone, "no two edits were running at once"
   end
 
   # No more than AT_ONCE at once, however many there are.

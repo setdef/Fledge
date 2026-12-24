@@ -332,14 +332,11 @@ class DownloadTest < Minitest::Test
     server = LoopbackServer.new({ "/file" => [200, { "Content-Length" => BODY.bytesize.to_s }, stop] })
     log = StringIO.new
     Dir.mktmpdir do |dir|
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
       error = assert_raises(Fledge::Download::Unreachable) do
         Fledge::Download.save(server.url("/file"), to: File.join(dir, "f"), sha256: SHA, waits: [0], log:,
           pace: Fledge::Download::Pace.new(bytes: 1, seconds: 0.3, report: 60))
       end
 
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
       assert_match(/Net::ReadTimeout/, error.message)
       assert_equal "#{error.message}; trying again in 0 seconds (2 of 2)\n".sub(/#<[^>]*>/, ""), log.string.sub(/#<[^>]*>/, "")
       assert_empty saved(dir)

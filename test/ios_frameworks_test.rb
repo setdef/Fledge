@@ -167,12 +167,12 @@ class IOSFrameworksTest < Minitest::Test
     assert_equal "fledge.b: install_name_tool failed (exit 1):\nno room", error.message
   end
 
-  # A pack waits until a second has started, up to five seconds: packed
-  # one after another, the first would wait out its limit. Xcode's tool
+  # A pack waits until a second has started: packed one after another, the
+  # first would give up, after a minute that no load on a computer takes. Xcode's tool
   # takes about a second to start, and the iOS runtime's build packs 98.
   def test_xcodebuild_packs_several_xcframeworks_at_a_time
     started = []
-    waited = 0.0
+    alone = false
     lock = Mutex.new
     together = Thread::ConditionVariable.new
     answer = proc do |*command|
@@ -182,8 +182,8 @@ class IOSFrameworksTest < Minitest::Test
         began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         started << began
         together.broadcast
-        together.wait(lock, 5) while started.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) - began < 5
-        waited += Process.clock_gettime(Process::CLOCK_MONOTONIC) - began
+        together.wait(lock, 60) while started.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) - began < 60
+        alone ||= started.size < 2
       end
       ""
     end
@@ -194,7 +194,7 @@ class IOSFrameworksTest < Minitest::Test
     end
 
     assert_equal 4, started.size
-    assert_operator waited, :<, 5, "no two packs were running at once"
+    refute alone, "no two packs were running at once"
   end
 
   def test_a_failed_pack_names_its_framework

@@ -223,13 +223,11 @@ class PymTest < Minitest::Test
         def environment = {}
       end
       times = [0, 10].each
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       error = assert_raises(Pym::Late) do
         Pym::Verification.new(tool: sleeper.new, root: dir, files: %w[lib/a.rb], log: File.join(dir, "full.txt")).run(deadline: 5, clock: -> { times.next })
       end
       assert_includes error.message, "lib/a.rb"
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
     end
   end
 

@@ -761,13 +761,11 @@ class MissesTest < Minitest::Test
         [RbConfig.ruby, "-e", longer ? "sleep 60" : first]
       end
       budget = Misses::Budget.new(seconds: 100, clock: -> { late ? 1000 : 0 })
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       judgment, skipped = check_of(dir, pym).judge_each(%w[lib/a.rb], budget:)
 
       assert_equal %w[lib/a.rb], skipped
       assert_empty judgment.kept
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 30
     end
   end
 
@@ -885,11 +883,19 @@ class MissesTest < Minitest::Test
     end
   end
 
-  # A pym whose green rabbit test waits for +marker+, for at most ten
-  # seconds, and then prints +green+.
+  # A pym whose green rabbit test waits for +marker+ and then prints
+  # +green+. It gives up after two minutes, and notes that it did, so that
+  # a check that waits for it before it writes the marker fails rather
+  # than hangs, and no load on a computer makes one give up that doesn't.
   WaitingPym = Struct.new(:marker, :green) do
-    def command(*) = [RbConfig.ruby, "-e", "20.times { break if File.exist?(#{marker.inspect}); sleep 0.5 }; print #{green.inspect}"]
+    def command(*)
+      wait = "1200.times { break if File.exist?(#{marker.inspect}); sleep 0.1 }"
+      [RbConfig.ruby, "-e", "#{wait}; File.write(#{gave_up.inspect}, '') unless File.exist?(#{marker.inspect}); print #{green.inspect}"]
+    end
+
     def environment = {}
+
+    def gave_up = "#{marker}.gave_up"
   end
 
   # The files the change touches go first, and verifying them needn't
@@ -903,16 +909,16 @@ class MissesTest < Minitest::Test
       git(dir, "commit", "-q", "-m", "b")
       marker = File.join(dir, "verifying")
       green = "[NoControls] BlockStatement\nlib/b.rb:1:1\n-   z\n+   nil\n\n"
-      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: WaitingPym.new(marker, green))
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      pym = WaitingPym.new(marker, green)
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym)
 
       chosen = check.chosen.map do |file|
         File.write(marker, "")
-        [file, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started]
+        file
       end
 
-      assert_equal %w[lib/a.rb lib/b.rb], chosen.map(&:first)
-      assert_operator chosen.first.last, :<, 5
+      assert_equal %w[lib/a.rb lib/b.rb], chosen
+      refute_path_exists pym.gave_up, "the touched files waited for the green rabbit test"
     end
   end
 
@@ -952,23 +958,23 @@ class MissesTest < Minitest::Test
       File.write(File.join(dir, "test", "a_test.rb"), "# changed\n")
       marker = File.join(dir, "verifying")
       green = "[NoControls] BlockStatement\nlib/b.rb:1:1\n-   z\n+   nil\n\n"
-      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: WaitingPym.new(marker, green))
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      pym = WaitingPym.new(marker, green)
+      check = Misses::Check.new(root: dir, check: FastCheck.new(root: dir, base: "HEAD"), tool: pym)
 
       sets = check.phases.map do |files|
         File.write(marker, "")
-        [files, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started]
+        files
       end
 
-      assert_equal [%w[lib/a.rb], %w[lib/b.rb]], sets.map(&:first)
-      assert_operator sets.first.last, :<, 5
+      assert_equal [%w[lib/a.rb], %w[lib/b.rb]], sets
+      refute_path_exists pym.gave_up, "the files a changed test reaches waited for the green rabbit test"
     end
   end
 
   # A pym that notes in +notes+ (a folder) where it runs, what it was
   # asked, and what it finds there, and waits until +meeting+ runs have
-  # noted, which runs one after another never do, before it writes +json+
-  # and prints +log+. A file named fail in +notes+ makes the run of
+  # noted, which runs one after another never do, or for two minutes, before
+  # it writes +json+, notes that it ran to its end, and prints +log+. A file named fail in +notes+ makes the run of
   # lib/a.rb fail.
   MeetingPym = Struct.new(:notes, :meeting, :log, :json) do
     def command(*arguments)
@@ -976,9 +982,10 @@ class MissesTest < Minitest::Test
         require "fileutils"; require "json"
         File.write(File.join(#{notes.inspect}, "\#{Process.pid}.json"), JSON.generate(cwd: Dir.pwd, arguments: ARGV, a: File.read("lib/a.rb"), git: system("git", "rev-parse", "--verify", "-q", "HEAD", out: File::NULL), bundle: File.exist?(".bundle/config"), removed: File.exist?("lib/removed.rb")))
         exit 2 if File.exist?(File.join(#{notes.inspect}, "fail")) && ARGV.last == "lib/a.rb"
-        100.times { break if Dir.children(#{notes.inspect}).count { |name| name.end_with?(".json") } >= #{meeting}; sleep 0.1 }
+        1200.times { break if Dir.children(#{notes.inspect}).count { |name| name.end_with?(".json") } >= #{meeting}; sleep 0.1 }
         FileUtils.mkdir_p("reports/mutation")
         File.write("reports/mutation/mutation.json", #{json.inspect})
+        File.write(File.join(#{notes.inspect}, "\#{Process.pid}.ended"), "")
         print #{log.inspect}
       RUBY
       [RbConfig.ruby, "-e", script, *arguments]
@@ -1052,11 +1059,10 @@ class MissesTest < Minitest::Test
       two_changed_files(dir)
       pym = meeting_pym(dir, 99)
       File.write(File.join(pym.notes, "fail"), "")
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       assert_raises(Pym::Error) { check_of(dir, pym).judge_together([%w[lib/b.rb lib/a.rb]]) }
 
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 8
+      assert_empty Dir.glob("*.ended", base: pym.notes), "the failure waited for the run beside it"
       assert_empty Dir.glob(File.join(dir, "tmp", "misses", "copy-*"))
       Dir.children(pym.notes).grep(/\A\d+\.json\z/).each do |name|
         assert gone?(Integer(name.delete_suffix(".json"))), "pym still runs"

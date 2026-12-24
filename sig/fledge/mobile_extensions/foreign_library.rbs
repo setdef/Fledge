@@ -7,7 +7,6 @@ module Fledge
       attr_reader links: Array[String]
 
       PREFIX: String
-      UNSAFE: Regexp
 
       def self.new: (gem: String, file: String, path: String, links: Array[String]) -> instance
                   | (String gem, String file, String path, Array[String] links) -> instance

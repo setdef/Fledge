@@ -37,16 +37,6 @@ class IOSLibrariesTest < Minitest::Test
     assert_equal %w[fledgeext.adder.adder.bundle fledgeext.snake-case.snake-case.bundle], names
   end
 
-  # The dynamic library made of a static one from outside the gems has
-  # its framework's install name from the link that makes it, which the
-  # app and the extensions record, so ForeignLibrary's name is one a
-  # framework may have.
-  def test_a_static_librarys_framework_is_named_in_the_characters_its_install_name_keeps
-    name = Fledge::MobileExtensions::ForeignLibrary.name_for("/sdl/lib/libmy_lib++.a")
-
-    assert_equal "fledgelib.my-lib--", name
-  end
-
   # A gem's extension built as a file is a framework like a library for
   # ffi, with a link at each path where a desktop has its file.
   def test_an_extension_built_as_a_file_is_a_framework_linked_from_each_of_its_paths

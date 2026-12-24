@@ -49,17 +49,10 @@ module Fledge
       # the static library <tt>libNAME.a</tt>.
       PREFIX = "fledgelib"
 
-      # The characters a framework's name may not hold, since it ends its
-      # CFBundleIdentifier, which takes only letters, digits, hyphens, and
-      # periods (CFBundleIdentifier, developer.apple.com).
-      UNSAFE = /[^A-Za-z0-9.-]/
-
       # The name of the framework of the static library +file+, which is
-      # also the dynamic library's file name and in its install name, which
-      # the app and the extensions record: each character UNSAFE is a
-      # hyphen.
+      # also the dynamic library's file name.
       def self.name_for(file)
-        "#{PREFIX}.#{File.basename(file, '.a').delete_prefix('lib')}".gsub(UNSAFE, "-")
+        "#{PREFIX}.#{File.basename(file, '.a').delete_prefix('lib')}"
       end
 
       # Links, with the compiler of the iOS slice +target+, the dynamic

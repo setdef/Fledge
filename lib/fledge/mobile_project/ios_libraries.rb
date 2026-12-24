@@ -56,10 +56,15 @@ module Fledge
       # whichever gem has it, since <tt>require</tt> finds one file for it.
       EXTENSION = "fledgeext"
 
+      # The characters a framework's name may not hold, since it ends its
+      # CFBundleIdentifier, which takes only letters, digits, hyphens, and
+      # periods (CFBundleIdentifier, developer.apple.com).
+      UNSAFE = /[^A-Za-z0-9.-]/
+
       # The name of +library+'s framework: for an extension, EXTENSION and
       # its file; for a library for ffi, PREFIX, its gem's name, and its
-      # path in the gem; with the slashes as dots, each character
-      # MobileExtensions::ForeignLibrary::UNSAFE a hyphen; for a static library from outside the gems, the
+      # path in the gem; with the slashes as dots, each character outside
+      # UNSAFE a hyphen; for a static library from outside the gems, the
       # name MobileExtensions::ForeignLibrary.name_for gives it.
       #
       # === Example
@@ -74,10 +79,10 @@ module Fledge
       # SPDX-SnippetEnd
       #++
       def self.framework_name(library)
-        return MobileExtensions::ForeignLibrary.name_for(library.file) if library.is_a?(MobileExtensions::ForeignLibrary)
+        return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, "-") if library.is_a?(MobileExtensions::ForeignLibrary)
 
         start = library.is_a?(MobileExtensions::Library) ? EXTENSION : "#{PREFIX}.#{library.gem}"
-        "#{start}.#{library.file.tr('/', '.')}".gsub(MobileExtensions::ForeignLibrary::UNSAFE, "-")
+        "#{start}.#{library.file.tr('/', '.')}".gsub(UNSAFE, "-")
       end
 
       # [built] The MobileExtensions::Built whose libraries the app

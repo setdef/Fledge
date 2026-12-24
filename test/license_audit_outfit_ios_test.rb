@@ -4,6 +4,7 @@ require "digest"
 require "json"
 require "yaml"
 require_relative "test_helper"
+require_relative "../tasks/runtime_builder"
 require_relative "../tasks/license_audit"
 
 # The license audit of an iOS runtime on Outfit's ruby: Outfit's XCFramework,
@@ -18,6 +19,9 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
   LIBRUBY = "ruby 4.1.0dev (2026-12-12 master 8e92f5f0cb)\n"
   OPENSSL = "OpenSSL\n"
   FLEDGE_LIBRARY = "fledge_ruby_run_app\n"
+
+  # Fledge's C, which the runtime holds as source.
+  SOURCE_FILES = RuntimeBuilder::IOS::SOURCES.map { |path| File.basename(path) }.freeze
 
   NAMESPACE = "https://github.com/outfit-rb/builds/spdx/ruby-ios-test"
 
@@ -34,6 +38,7 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
       write("#{framework}/Headers/fledge_ruby.h", "/* fledge */\n")
       write("#{framework}/Modules/module.modulemap", "framework module FledgeRuby {}\n")
     end
+    SOURCE_FILES.each { |name| write("FledgeRuby/#{name}", "/* fledge */\n") }
     write("FledgeRuby.xcframework/Info.plist", "<plist/>\n")
     write("FledgeRuby.xcframework/fledge.xcframeworks/outfittedrubyext.openssl.bundle.plist", "<plist/>\n")
     write("notices/outfit/NOTICES.txt", "The ruby in this folder\n")
@@ -64,6 +69,7 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
         "OutfittedRuby.xcframework/#{slice}/#{ABI}/rubygems/defaults/operating_system.rb",
 ]
     end
+    fledge += SOURCE_FILES.map { |name| "FledgeRuby/#{name}" }
     fledge += ["FledgeRuby.xcframework/Info.plist", "FledgeRuby.xcframework/fledge.xcframeworks/outfittedrubyext.openssl.bundle.plist"]
     assert_equal fledge.sort, report.owners.keys.sort
     assert_equal [*@outfit.keys, "notices/outfit/NOTICES.txt", "notices/outfit/sbom.spdx.json"].sort, report.vouched.keys.sort

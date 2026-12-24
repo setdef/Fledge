@@ -53,12 +53,10 @@ runs:
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}.spdx.json
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-NOTICES.txt
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-lgpl-sources.tar.gz
-          tmp/runtime/fledge-kit-*-${{ inputs.platform }}.tar.gz
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin.tar.gz
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin.spdx.json
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin-NOTICES.txt
           tmp/runtime/fledge-runtime-*-${{ inputs.platform }}-optin-lgpl-sources.tar.gz
-          tmp/runtime/fledge-kit-*-${{ inputs.platform }}-optin.tar.gz
         if-no-files-found: error
         retention-days: 90
 

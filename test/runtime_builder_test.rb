@@ -96,7 +96,6 @@ class RuntimeBuilderTest < Minitest::Test
       sbom: "fledge-runtime-1.2.3-x86_64-linux.spdx.json",
       notices: "fledge-runtime-1.2.3-x86_64-linux-NOTICES.txt",
       sources: "fledge-runtime-1.2.3-x86_64-linux-lgpl-sources.tar.gz",
-      kit: "fledge-kit-1.2.3-x86_64-linux.tar.gz",
     }, builder("x86_64-linux").assets(version: "1.2.3"), "the names are the same whether or not a release publishes the bundle")
     assert_equal Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt")), builder("x64-mingw-ucrt").assets.fetch(:runtime)
   end
@@ -114,7 +113,6 @@ class RuntimeBuilderTest < Minitest::Test
       sbom: "fledge-runtime-1.2.3-x86_64-linux-optin.spdx.json",
       notices: "fledge-runtime-1.2.3-x86_64-linux-optin-NOTICES.txt",
       sources: "fledge-runtime-1.2.3-x86_64-linux-optin-lgpl-sources.tar.gz",
-      kit: "fledge-kit-1.2.3-x86_64-linux-optin.tar.gz",
     }, copyleft.assets(version: "1.2.3"))
     assert_equal Fledge::Runtimes.file_name(linux, opt_in: true), File.basename(copyleft.archive_path)
     assert_equal ["fledge-runtime-x86_64-linux-optin", "fledge-runtime-x86_64-linux"], [copyleft.top, default.top]
@@ -153,16 +151,6 @@ class RuntimeBuilderTest < Minitest::Test
     end
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin-lgpl-sources.tar.gz"
-  end
-
-  # Each runtime has a kit (RuntimeBuilder::Kit), which a run of CI
-  # uploads beside it, and which no release publishes yet.
-  def test_each_runtime_has_a_kit_that_no_release_publishes_yet
-    kits = RuntimeBuilder.kits(version: "1.2.3")
-
-    assert_equal (Fledge::Platform.names.size + RuntimeBuilder::Mobile::PLATFORMS.size) * 2, kits.size
-    assert_includes kits, "fledge-kit-1.2.3-ios-optin.tar.gz"
-    assert_empty kits & RuntimeBuilder.release_assets(version: "1.2.3")
   end
 
   # ADR 111's opt-in runtime of every platform is published beside its

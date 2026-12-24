@@ -269,22 +269,22 @@ class RuntimeBuilder
     platform.is_a?(Mobile::Platform)
   end
 
-  # The file names of what a build of this runtime can write at
+  # The file names of what a release can publish for this runtime at
   # +version+, by kind: the runtime archive Fledge::Runtimes downloads,
   # its SPDX SBOM and NOTICES (the same files as the archive's notices/),
-  # for a desktop runtime the source bundle of its LGPL libraries, named
-  # whether or not the runtime ships one (#published), and its kit
-  # (Kit), which no release publishes yet (.release_assets).
+  # and for a desktop runtime the source bundle of its LGPL libraries,
+  # named whether or not the runtime ships one (#published).
   def assets(version: Fledge::VERSION)
     archive = Fledge::Runtimes.file_name(platform, version:, opt_in: @opt_in)
     base = File.basename(archive, Fledge::Runtimes::EXTENSION)
     described = { runtime: archive, sbom: "#{base}.spdx.json", notices: "#{base}-NOTICES.txt" }
-    described[:sources] = LicenseAudit::Notices.source_bundle(version, platform.name, opt_in: @opt_in) unless mobile?
-    described.merge(kit: Fledge::Runtimes.kit_name(platform, version:, opt_in: @opt_in))
+    return described if mobile?
+
+    described.merge(sources: LicenseAudit::Notices.source_bundle(version, platform.name, opt_in: @opt_in))
   end
 
-  # The #assets a build of this runtime at +version+ writes, its archive
-  # among them: the source bundle only where the
+  # The #assets a release of +version+ publishes for this runtime, and a
+  # build writes beside its archive: the source bundle only where the
   # runtime ships a component whose source Fledge publishes.
   def published(version: Fledge::VERSION)
     assets(version:).reject { |kind, _name| kind == :sources && source_bundle.empty? }
@@ -292,22 +292,12 @@ class RuntimeBuilder
 
   # Every asset a release of +version+ publishes but SHA256SUMS, sorted:
   # what each runtime released for each desktop and mobile platform
-  # (RuntimeBuilder.released) #published, but for its kit.
-  # tasks/release_files.rb checks the release against it.
+  # (RuntimeBuilder.released) #published. tasks/release_files.rb checks
+  # the release against it.
   def self.release_assets(version: Fledge::VERSION)
-    every_published(version).flat_map { |published| published.except(:kit).values }.sort
-  end
-
-  # The kit of each of those runtimes, sorted, which a run of CI uploads
-  # beside it.
-  def self.kits(version: Fledge::VERSION)
-    every_published(version).map { |published| published.fetch(:kit) }.sort
-  end
-
-  private_class_method def self.every_published(version)
     [*Fledge::Platform.names, *Mobile::PLATFORMS.keys].flat_map do |name|
-      released(name).map { |builder| builder.published(version:) }
-    end
+      released(name).flat_map { |builder| builder.published(version:).values }
+    end.sort
   end
 
   # Renames each of this platform's #assets in +folder+ that a release of
@@ -516,7 +506,7 @@ class RuntimeBuilder
   private def archive
     join = Fledge::RuntimeJoin.new(platform)
     outfit = fetch_pin(outfit_pin)
-    kit = Kit.new(join).write(stage, outfit:, pin: outfit_pin, to: File.join(@work, assets.fetch(:kit)))
+    kit = Kit.new(join).write(stage, outfit:, pin: outfit_pin, to: File.join(build_dir, "kit#{Fledge::Archive::TAR_GZ}"))
     path = join.call(kit:, outfit:, to: archive_path)
     puts "Built #{path} (#{(File.size(path) / 1_000_000.0).round(1)} MB)"
     path

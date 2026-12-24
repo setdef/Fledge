@@ -111,26 +111,6 @@ module Fledge
       "fledge-runtime-#{version}-#{platform}#{'-optin' if opt_in}#{EXTENSION}"
     end
 
-    # The file name of the kit of the runtime for +platform+ at +version+,
-    # named as .file_name names the runtime itself: what Fledge adds to
-    # Outfit's ruby in it, which Fledge::RuntimeJoin joins with that ruby.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Runtimes.kit_name(Fledge::Platform.find("x86_64-linux"), version: "0.1.0")
-    #   # => "fledge-kit-0.1.0-x86_64-linux.tar.gz"
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.kit_name(platform, version: VERSION, opt_in: false)
-      "fledge-kit-#{version}-#{platform}#{'-optin' if opt_in}#{EXTENSION}"
-    end
-
     # Creates the finder.
     #
     # [folder] A folder of runtime archives to take runtimes from, and

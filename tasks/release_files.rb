@@ -29,8 +29,7 @@ require_relative "runtime_builder"
 # in a run Cutter releases from (issue 513).
 #
 # Nothing is gathered unless the runtimes are exactly the ones this
-# commit's Fledge downloads (RuntimeBuilder.release_assets), each with its
-# kit (RuntimeBuilder.kits), which no release publishes yet, so that a
+# commit's Fledge downloads (RuntimeBuilder.release_assets), so that a
 # platform whose job uploaded nothing, or a stray file, stops the release
 # before anything is published.
 module ReleaseFiles
@@ -48,14 +47,13 @@ module ReleaseFiles
   # runtime and app is exactly what the release publishes, and OptInOnly
   # when a default runtime holds what an app may only with the opt-in.
   def self.gather(runtimes:, page:, to:, apps: nil, version: Fledge::VERSION)
-    assets = RuntimeBuilder.release_assets(version:)
-    exactly("runtimes", Dir.children(runtimes), assets + RuntimeBuilder.kits(version:))
+    exactly("runtimes", Dir.children(runtimes), RuntimeBuilder.release_assets(version:))
     check_default(runtimes, version)
 
     platforms = apps ? Fledge::Platform.names.map { |name| Fledge::Platform.find(name) } : []
     exactly("Fledge apps", Dir.children(apps), platforms.map { |platform| FledgeApp.archive(platform) }) if apps
     FileUtils.mkdir_p(to)
-    assets.each { |name| FileUtils.mv(File.join(runtimes, name), File.join(to, name)) }
+    Dir.children(runtimes).each { |name| FileUtils.mv(File.join(runtimes, name), File.join(to, name)) }
     platforms.each { |platform| FileUtils.mv(File.join(apps, FledgeApp.archive(platform)), to) }
     FileUtils.cp(page, File.join(to, "fledge-#{version}-licensing.md"))
     Dir.children(to).sort

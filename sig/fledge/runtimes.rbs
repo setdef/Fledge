@@ -27,8 +27,6 @@ module Fledge
 
     def self.file_name: (target platform, ?version: String, ?opt_in: bool) -> String
 
-    def self.kit_name: (target platform, ?version: String, ?opt_in: bool) -> String
-
     def initialize: (?folder: String?, ?unchecked: bool, ?mirror: String?, ?cache_home: String?, ?releases: String, ?log: CLI::_Output?, ?sums: String?, ?waits: Array[Integer], ?opt_in: bool, ?env: _Env) -> void
 
     def with: (opt_in: bool) -> Runtimes

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../support/process_checks"
 require "rbconfig"
 require_relative "../../tasks/parallel_runs"
 require_relative "../../tasks/process_tree"
@@ -9,6 +10,8 @@ require_relative "../../tasks/process_tree"
 # started, with real processes: a command that starts another, as a rake
 # task that starts a test run does, and one that ignores TERM.
 class ProcessTreeTest < Minitest::Test
+  include ProcessChecks
+
   # A Ruby that writes its pid to +pidfile+, then starts a second that
   # writes its own to +child_pidfile+ and sleeps, and waits for it.
   # +trap+ is Ruby that runs first in the second.
@@ -43,21 +46,6 @@ class ProcessTreeTest < Minitest::Test
   def pid_in(path)
     Timeout.timeout(30) { sleep 0.05 until File.exist?(path) && !File.zero?(path) }
     Integer(File.read(path))
-  end
-
-  def running?(pid)
-    Process.kill(0, pid)
-    true
-  rescue Errno::ESRCH, Errno::EPERM
-    false
-  end
-
-  # Whether +pid+ has gone, which Windows' answers once Process.kill finds no process.
-  def gone?(pid)
-    Timeout.timeout(10) { sleep 0.05 while running?(pid) }
-    true
-  rescue Timeout::Error
-    false
   end
 
   def test_stopping_a_command_stops_the_command_it_started

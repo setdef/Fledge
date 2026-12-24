@@ -36,7 +36,7 @@ class RuntimeBuilder
     WINDOWED_IMPORTS = /\AUSER32\.dll\z/i
 
     # The folder of the runtime that holds its ruby.
-    RUBY = "ruby/"
+    RUBY = Fledge::RuntimeJoin::WINDOWS_RUBY
 
     def hosts
       @builder.sources.fetch("llvm-mingw").fetch("hosts").keys
@@ -45,7 +45,7 @@ class RuntimeBuilder
     def build(stage)
       @toolchain = unpack_toolchain
       ruby = File.join(stage, RUBY)
-      OutfitArchive.new(@builder).unpack(stage, folder: RUBY)
+      OutfitArchive.new(@builder).unpack(stage)
       compile(ruby, File.join(stage, "launcher.exe"))
       compile_ruby(ruby, File.join(ruby, "bin"))
       copy_nsis(File.join(stage, "tools", "nsis"))

@@ -1,0 +1,31 @@
+module Fledge
+  class RuntimeJoin
+    MANIFEST: String
+    MODES: Integer
+    WORK: String
+
+    NOTICES: String
+
+    WINDOWS_RUBY: String
+
+    attr_reader folder: String
+
+    def self.path: (String path, folder: String) -> String
+
+    def initialize: (target platform) -> void
+
+    def unpack: (String outfit, into: String) -> void
+
+    def call: (kit: String, outfit: String, to: String) -> String
+
+    private def refuse_another: (String kit, String manifest, String outfit) -> void
+
+    private def move: (String from, String to) -> void
+
+    private def known: (String outfit, String kit) -> Hash[String, Entry]
+
+    private def below_top: (String archive) -> Array[[String, Entry]]
+
+    private def within: (Entry entry) -> Entry
+  end
+end

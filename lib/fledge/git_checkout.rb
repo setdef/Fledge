@@ -42,6 +42,9 @@ module Fledge
     # What git reads from the environment that would point it at another
     # repository, or stop to ask for a password no one is there to type.
     ENVIRONMENT = { "GIT_DIR" => nil, "GIT_WORK_TREE" => nil, "GIT_INDEX_FILE" => nil, "GIT_TERMINAL_PROMPT" => "0" }.freeze
+    # Command-line settings win over the computer's, so that a checkout's
+    # bytes don't depend on where it was made.
+    LINE_ENDINGS = %w[-c core.autocrlf=false -c core.eol=lf].freeze
 
     # Creates the fetcher.
     #
@@ -165,7 +168,7 @@ module Fledge
     #++
 
     private def git(*arguments)
-      out, status = Open3.capture2e(ENVIRONMENT, "git", *arguments)
+      out, status = Open3.capture2e(ENVIRONMENT, "git", *LINE_ENDINGS, *arguments)
       raise Error, "git #{arguments.join(' ')} failed:\n#{out}" unless status.success?
 
       out

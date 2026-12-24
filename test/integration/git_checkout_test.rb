@@ -104,4 +104,28 @@ class GitCheckoutTest < Minitest::Test
   ensure
     %w[GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0].zip(allowed.to_a).each { |key, value| ENV[key] = value }
   end
+  # Git for Windows sets core.autocrlf in its system configuration, and a
+  # repository's text=auto follows core.eol. Either would give a gem other
+  # bytes on one computer than on another, and an app's gems are the same
+  # wherever it is built.
+  def test_a_checkout_keeps_lf_endings_whatever_git_is_set_to_on_this_computer
+    File.write(File.join(@repo, ".gitattributes"), "*.rb text=auto\n")
+    FakeRepo.git(@repo, "add", ".")
+    FakeRepo.git(@repo, "-c", "user.name=Fledge", "-c", "user.email=fledge@example.com", "commit", "--quiet", "-m", "Attributes")
+    revision = FakeRepo.git(@repo, "rev-parse", "HEAD").strip
+    names = %w[GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GIT_CONFIG_KEY_1 GIT_CONFIG_VALUE_1]
+    before = ENV.values_at(*names)
+
+    [%w[core.autocrlf true core.eol native], %w[core.autocrlf false core.eol crlf]].each_with_index do |(key, value, other, set), index|
+      ENV.update(names.zip(["2", key, value, other, set]).to_h)
+      checkouts = Fledge::GitCheckout.new(cache: File.join(@dir, "cache"), work: File.join(@dir, "work#{index}"), log: @log)
+
+      folder = checkouts.checkout(gem(revision:))
+
+      assert_equal "# alpha\n", File.binread(File.join(folder, "gems/alpha/lib/alpha.rb")), "#{key}=#{value}, #{other}=#{set}"
+    end
+  ensure
+    names&.zip(before.to_a)&.each { |name, value| ENV[name] = value }
+  end
+
 end

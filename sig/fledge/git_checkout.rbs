@@ -2,6 +2,10 @@ module Fledge
   class GitCheckout
     ENVIRONMENT: Hash[String, String?]
 
+    # The settings every git command takes, so that a checkout has LF line
+    # endings wherever it is made.
+    LINE_ENDINGS: Array[String]
+
     @cache: String
     @work: String
     @log: CLI::_Output?

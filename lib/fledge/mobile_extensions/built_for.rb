@@ -84,7 +84,7 @@ module Fledge
         output, status = capture(ndk.tool("llvm-readelf"), "-h", "-n", path,
           install: "Install the Android NDK again: #{ndk.root} has no llvm-readelf.")
         machine = output[/^\s*Machine:\s+(.+?)\s*$/, 1]
-        return "no Android system" if !status.success? || machine.nil?
+        return "no Android system" if !status.success? || machine.nil? || !output.include?("ELF Header:")
 
         "#{output.match?(/^\s*Android\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}"
       end

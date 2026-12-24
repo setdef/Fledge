@@ -500,7 +500,7 @@ class MobileExtensionsBuildTest < Minitest::Test
       require "tmpdir"
       task :default do
         elsewhere = Dir.mktmpdir
-        sh "#{ENV.fetch('CC')} -shared -fPIC -o #{elsewhere}/libnowhere.so -x c /dev/null"
+        sh "#{ENV.fetch('CC')} -shared -fPIC -o #{elsewhere}/libnowhere.so -x c #{File::NULL}"
         sh "#{ENV.fetch('CC')} -shared -fPIC -o libthing.so thing.c -L#{elsewhere} -Wl,--no-as-needed -lnowhere"
       end
     RAKEFILE
@@ -894,7 +894,9 @@ class MobileExtensionsBuildTest < Minitest::Test
       Dir.glob(File.join(root, "**", "rbconfig.rb")).each do |rbconfig|
         text = File.read(rbconfig)
         recorded = text[/--with-libffi-dir=([^' ]+)/, 1] or flunk "#{rbconfig} records no libffi folder"
-        File.write(rbconfig, text.gsub(recorded, libffi))
+        # A runtime records POSIX paths, since no Windows computer builds
+        # one, and Windows reads such a path on the current drive.
+        File.write(rbconfig, text.gsub(recorded, libffi.sub(/\A[A-Za-z]:/, "")))
       end
     end
     built.targets.transform_values { |target| target.libraries.flat_map(&:flags) }

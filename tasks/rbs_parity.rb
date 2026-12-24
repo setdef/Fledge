@@ -265,9 +265,6 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the patchelf gem when a build first rewrites a file, and
   # sig/shims/patchelf.rbs declares it, so it loads here too.
   require "patchelf"
-  # Fledge loads the elftools gem with the first ELF file it reads, and
-  # sig/shims/elftools.rbs declares it, so it loads here too.
-  require "elftools"
   # Fledge loads the rubyzip gem with the first wheel a build writes, and
   # sig/shims/rubyzip.rbs declares it, so it loads here too.
   require "zip"

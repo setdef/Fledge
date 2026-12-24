@@ -2,10 +2,17 @@
 
 module Fledge
   class Binary
-    # What <tt>objdump -p</tt> prints of a Mach-O file: a header line per
-    # file, then the header, with its processor, and each load command, as
-    # <tt>otool -h -l</tt> prints them (LLVM's objdump is otool's own code,
-    # llvm-otool), once for each slice of a universal file.
+    # What <tt>objdump -p</tt> prints, GNU's and LLVM's alike, which
+    # print ELF's dynamic section and version references in one form (LLVM
+    # matches GNU's): a header line per file, "FILE: file format
+    # elf64-x86-64", then for ELF a <tt>NEEDED</tt> line per library, a
+    # <tt>SONAME</tt> line for a library that names itself, a
+    # <tt>RUNPATH</tt> or <tt>RPATH</tt> line for a file that lists where
+    # to look for the libraries it needs, and, under
+    # "Version References:", a line per symbol version, and for
+    # Mach-O the header, with its processor, and each load command, as
+    # <tt>otool -h -l</tt> prints them (LLVM's objdump is otool's own
+    # code, llvm-otool), once for each slice of a universal file.
     module Objdump # :nodoc:
       # What to run the tool with before the files.
       ARGUMENTS = ["-p"].freeze
@@ -56,11 +63,26 @@ module Fledge
       # turn. An ELF
       # file's processor is not in what the tool prints (Binary.read).
       def self.binary(section)
-        commands = section.split(/^Load command \d+\s*$/)
-        Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),
-          symbol_versions: {}, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
+        if section.match?(/^Mach header\s*$/)
+          commands = section.split(/^Load command \d+\s*$/)
+          Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),
+            symbol_versions: {}, subsystem: nil, soname: install_name(commands), architectures: cpus(section))
+        else
+          Binary.new(format: :elf, needed: section.scan(/^\s+NEEDED\s+(\S+)\s*$/).flatten.map(&:to_s).uniq, rpaths: run_paths(section), assemblies: [],
+            macos_minimum: nil, symbol_versions: symbol_versions(section), subsystem: nil, soname: section[/^\s+SONAME\s+(\S+)\s*$/, 1], architectures: [])
+        end
       end
 
+      # The folders an ELF file's RUNPATH, or else its older RPATH, lists,
+      # in order, which the dynamic loader searches for a library the file
+      # needs.
+      def self.run_paths(section)
+        listed = section[/^\s+RUNPATH\s+(.+?)\s*$/, 1] || section[/^\s+RPATH\s+(.+?)\s*$/, 1]
+        listed.to_s.split(":")
+      end
+
+      # The processors the Mach-O headers in +section+ name, one for each
+      # slice: "MH_MAGIC_64 ARM64 ALL ...".
       def self.cpus(section)
         section.scan(/^\s*MH_MAGIC(?:_64)?\s+(\S+)/).flatten.map { |cpu| MACHO_CPUS.fetch(cpu.to_s) { cpu.to_s.downcase } }.uniq
       end
@@ -98,6 +120,18 @@ module Fledge
           end
         end
         versions.map { |version| major_minor(version) }.max_by { |version| Gem::Version.new(version) }
+      end
+
+      # The newest version of each family of symbol versions among the
+      # file's version references, by the family's name:
+      # <tt>GLIBC_2.34</tt> is "2.34" of "GLIBC", <tt>GLIBCXX_3.4.29</tt>
+      # "3.4.29" of "GLIBCXX". A reference with no dotted number
+      # (<tt>CXXABI_TM_1</tt>, <tt>GLIBCXX_LDBL_3.4</tt>) is no version
+      # to compare, and is left out.
+      def self.symbol_versions(section)
+        references = section[/^Version References:\s*\n(.*?)(?:\n\s*\n|\z)/m, 1].to_s
+        found = references.scan(/\s([A-Z]+)_(\d+(?:\.\d+)*)\s*$/).map { |family, version| [family.to_s, version.to_s] }
+        found.group_by(&:first).transform_values { |pairs| pairs.map(&:last).max_by { |version| Gem::Version.new(version) }.to_s }
       end
 
       # +version+ as MAJOR.MINOR.

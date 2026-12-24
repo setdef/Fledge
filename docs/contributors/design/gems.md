@@ -26,7 +26,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `LinuxFloor` | the oldest Linux a runtime's apps run on: its glibc, the libstdc++ every Linux with that glibc has, and a distribution to build on |
 | `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
-| `Binary`, `Binary::Elf`, `Binary::Readers` | reads compiled files' needs, run paths, processors, and floors: ELF in Ruby, Mach-O with `objdump`, and PE with `llvm-readobj` |
+| `Binary`, `Binary::Readers` | reads compiled files' needs, run paths, processors, and floors, with `objdump` or `llvm-readobj` |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
 | `VisualCRuntime` | copies the Visual C++ runtime's DLLs, and the DLLs they need, from System32 |
 | `GemExecutables`, `GemWrapper` | write the gems' executables as the app's RubyGems writes them, without running its Ruby ([Executables](#executables)) |
@@ -173,20 +173,7 @@ Every compiled file the app's gems carry passes `Linkage` for the platform, judg
 
 ## Reading compiled files
 
-`Binary` reads files' formats by their first bytes. ELF files it reads itself, with `elftools` (`Binary::Elf`), and it hands the others in batches to the platform's reader: `objdump -p` for Mach-O on macOS, and on Windows the `llvm-readobj` that Windows runtimes carry in their tools folder for PE. A universal Mach-O file and a Java class file begin with the same four bytes, so `Binary.format_of` reads the word after them too: a universal file counts its parts there (at most 44), and a class file gives its version, which is 45 or more. A class file is no Mach-O file, so `RunPaths` and signing leave it as it is, while a file that is a Mach-O file but that its reader refuses stops the build. Each dialect module turns a tool's text into `Binary` values, so a build whose gems hold Mach-O files needs `objdump`, and one whose gems hold only ELF files needs no tool.
-
-### Reading ELF in Ruby
-
-A build judges an ELF file by the same code on every computer, so a file gets the same verdict, in the same words, wherever the app is built, and a Linux computer needs no binutils to build an app with compiled gems. `elftools` is already a dependency, through `patchelf`.
-
-The files are other people's, so `Binary::Elf` trusts no offset or count in one. It refuses a file that begins as an ELF file does and can't be read as one, naming it, where `objdump` passed over some of them as holding no code. `elftools` makes room for as many headers as a file claims and follows its tables wherever they lead, so before asking it for anything `Binary::Elf` checks that the tables a file claims fit in it, caps the libraries and dynamic entries it reads, and ends a file that asks for more reads than any sound one does (`Elf::READS`).
-
-The options weighed:
-
-- **`elftools`,** chosen: one reader for every computer, and no tool to install.
-- **The computer's `objdump`,** what Fledge had: GNU's on Linux and LLVM's on a Mac read some files differently. LLVM's prints an address in place of the run path of a file that `patchelf.rb`'s default saver wrote.
-- **LLVM's tools on every computer:** one reader, and an LLVM for every developer to install.
-- **A reader of Fledge's own:** lost to "reuse before you build" (CONTRIBUTING.md, "Writing code").
+`Binary` reads files' formats by their first bytes, then hands batches to the platform's reader: `objdump -p` for ELF and Mach-O on macOS and Linux, and on Windows the `llvm-readobj` that Windows runtimes carry in their tools folder. A universal Mach-O file and a Java class file begin with the same four bytes, so `Binary.format_of` reads the word after them too: a universal file counts its parts there (at most 44), and a class file gives its version, which is 45 or more. A class file is no Mach-O file, so `RunPaths` and signing leave it as it is, while a file that is a Mach-O file but that its reader refuses stops the build. Each dialect module turns a tool's text into `Binary` values. Reading needs a tool, so a build whose gems hold compiled files needs `objdump` on macOS and Linux; one without needs nothing.
 
 ## Traps
 

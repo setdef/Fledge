@@ -27,7 +27,6 @@ PATH
   remote: .
   specs:
     fledge (0.33.0)
-      elftools (~> 2.2)
       ferro-kdl (~> 0.6)
       ferro-usage_lib (~> 0.12)
       fiddle (~> 1.1)

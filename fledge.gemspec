@@ -52,9 +52,6 @@ Gem::Specification.new do |spec|
   # developer can use (Fledge::MobileExtensions::LockedFolder): a gem of
   # Ruby's, which every runtime carries.
   spec.add_dependency "fiddle", "~> 1.1"
-  # Reads ELF files, so that every computer judges them by the same code
-  # (Fledge::Binary::Elf). patchelf depends on it too.
-  spec.add_dependency "elftools", "~> 2.2"
   # Edits the RUNPATH of an ELF file a gem's build wrote, in pure Ruby
   # (Fledge::NativeBuild::RunPaths).
   spec.add_dependency "patchelf", "~> 1.7"

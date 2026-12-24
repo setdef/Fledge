@@ -58,9 +58,9 @@ class PinCheck
     text
   end
 
-  # The tools that read a ruby's Mach-O and PE files on the watch's Linux
-  # runner: LLVM's, in the folder FLEDGE_LLVM names, which mise.toml sets.
-  # Fledge reads ELF itself.
+  # The tools that read a ruby's compiled files on the watch's Linux
+  # runner: its objdump for Linux's, and for the rest LLVM's, in the folder
+  # FLEDGE_LLVM names, which mise.toml sets.
   def self.readers
     local = Fledge::Binary::Readers.local("linux")
     llvm = ENV.fetch("FLEDGE_LLVM", "")

@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The source bundle a release publishes beside ARM64 Linux's opt-in runtime holds glibc's source, whose start code is in that runtime's launcher and `bin/ruby`. Every source bundle keeps its folders under `sources/`, and glibc's under `outfit/sources/`, as the runtime keeps them in `notices/`, so that a path in a `BUILD.txt` leads to the same file in both. Its `README.txt` says where the source is that it doesn't hold, such as GNU MP's: in the runtime's `notices/outfit/sources/`, and in a file of Outfit's release.
+
+## [0.32.0] - 2026-12-24
+
 ### Added
 
 - On x64 Windows, `fledge android project` compiles gems' C, C++, and Rust extensions with the Android NDK, where it refused them. You don't need MSYS2, but a build that runs a shell, as a Rust extension's does, needs Git for Windows or MSYS2 ([Gems with extensions](docs/how-to/phones.md#gems-with-extensions)).
@@ -47,12 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The source bundle a release publishes beside ARM64 Linux's opt-in runtime holds glibc's source, whose start code is in that runtime's launcher and `bin/ruby`. Every source bundle keeps its folders under `sources/`, and glibc's under `outfit/sources/`, as the runtime keeps them in `notices/`, so that a path in a `BUILD.txt` leads to the same file in both. Its `README.txt` says where the source is that it doesn't hold, such as GNU MP's: in the runtime's `notices/outfit/sources/`, and in a file of Outfit's release.
 - `fledge ios project` and `fledge android project` compile a gem whose `extconf.rb` asks mkmf for a value of the phone's, as with `check_sizeof` or `check_signedness`, where the build stopped.
-- On macOS and Linux, `fledge android project` compiles gems' extensions when the Android NDK, the output folder, or the temporary folder has a space in its path, where the compilers stopped. It builds in a folder of its own without one, with that as the temporary folder of what a gem's build runs, and refuses the build, naming the folder to move, when it can't make one.
+- On macOS and Linux, `fledge android project` compiles gems' extensions when the Android NDK, the output folder, or the temporary folder has a space in its path, where the compilers stopped. It builds in a folder of its own without one, and refuses the build, naming the folder to move, when it can't make one.
 - An Android app no longer asks for the permissions `READ_PHONE_STATE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE`, which Android's Gradle plugin added to every app because of Ruby's library in it.
 - An app no longer holds the `Makefile`, logs, object files, static archives, or build options that compiling its gems wrote. Many of them showed folders of the computer that built the app, and made two builds of one project differ ([What a gem's build writes for itself](docs/reference/differences.md#what-a-gems-build-writes-for-itself)).
-- `fledge build` on Alpine, whose `tar` is BusyBox's, packs the app, where it failed after compiling its gems.
+- On Alpine, whose `tar` is BusyBox's, `fledge build` says to install GNU tar before it compiles anything, where it failed to pack the app after compiling its gems.
 - `fledge build --from` builds from an app whose folder, or `.app`, was renamed, and from one installed from a `.deb`, which it refused, saying the app has no program of the folder's name.
 - `fledge build --from` an installed app, or a mounted AppImage, leaves out what the installer added, such as a setup program's `uninstall.exe`, which the new app's archive held.
 - The `fledge` app, and the Fledge that `build-tools` puts in an app, hold the license of the `elftools` gem, whose package has no copy of it, and which v0.31.0's app lacks.
@@ -922,7 +927,8 @@ Nothing an app's developer or its users can observe changed: this release proves
 - Each release attaches, per platform, the runtime, its SBOM (`.spdx.json`) and NOTICES (`-NOTICES.txt`), and for Linux and Windows the source of their LGPL libraries, libxcrypt and GNU MP (`-lgpl-sources.tar.gz`), with `SHA256SUMS` over all of them.
 - `doc/licensing.md`: what ships in an app on each platform, under which license, and what each license asks of app developers.
 
-[Unreleased]: https://github.com/setdef/Fledge/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/setdef/Fledge/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/setdef/Fledge/releases/tag/v0.32.0
 [0.31.0]: https://github.com/setdef/Fledge/releases/tag/v0.31.0
 [0.30.3]: https://github.com/setdef/Fledge/releases/tag/v0.30.3
 [0.30.2]: https://github.com/setdef/Fledge/releases/tag/v0.30.2

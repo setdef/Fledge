@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/process_checks"
 require_relative "../tasks/pym"
 
 # How Fledge runs pym (tasks/pym.rb), and what it reads of pym's
 # clear-text log, in the form pym's documentation gives
 # (docs/reference/reporters-and-logs.md at v0.1.6).
 class PymTest < Minitest::Test
+  include ProcessChecks
+
   LOG = <<~TEXT
 
     All poka-yokes/invoice_test.rb
@@ -270,7 +273,7 @@ class PymTest < Minitest::Test
       waiting.raise(Interrupt)
       assert_raises(Interrupt) { waiting.join }
 
-      assert_raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(marker))) }
+      assert gone?(Integer(File.read(marker))), "pym still runs"
     end
   end
 

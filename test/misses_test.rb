@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/process_checks"
 require "open3"
 require_relative "../tasks/fast_check"
 require_relative "../tasks/misses"
@@ -8,6 +9,8 @@ require_relative "../tasks/misses"
 # The record of what lib/'s tests miss, and the check that holds each
 # file to it (tasks/misses.rb), with pym's logs written by hand.
 class MissesTest < Minitest::Test
+  include ProcessChecks
+
   A = %w[NoControls BlockStatement x nil].freeze
   B = %w[FalselyAccepted EqualityOperator a\ >=\ b a\ >\ b].freeze
   C = %w[NoControls StringLiteral "hi" ""].freeze
@@ -932,7 +935,7 @@ class MissesTest < Minitest::Test
         end
       end
 
-      assert_raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(pid))) }
+      assert gone?(Integer(File.read(pid))), "pym still runs"
     end
   end
 
@@ -1056,7 +1059,7 @@ class MissesTest < Minitest::Test
       assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 8
       assert_empty Dir.glob(File.join(dir, "tmp", "misses", "copy-*"))
       Dir.children(pym.notes).grep(/\A\d+\.json\z/).each do |name|
-        assert_raises(Errno::ESRCH) { Process.kill(0, Integer(name.delete_suffix(".json"))) }
+        assert gone?(Integer(name.delete_suffix(".json"))), "pym still runs"
       end
     end
   end

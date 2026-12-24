@@ -45,8 +45,9 @@ class ChosenTests
   TEST_SET = %r{test/\*\*/\*_test\.rb|\bTestTiers\.}
 
   # The tests of the repository at +root+ that a change to +changed+, paths
-  # in it, of which it adds or removes +added_or_removed+, calls for; +record+ is test/misses.yml (Misses::Record), and
-  # +durations+ is test/durations.yml, each file's seconds by platform.
+  # in it, of which it adds or removes +added_or_removed+, calls for;
+  # +record+ is test/misses.yml (Misses::Record), and +durations+ is
+  # test/durations.yml, each file's seconds by platform.
   def initialize(root:, changed:, added_or_removed:, record:, durations:)
     @root = root
     @changed = changed

@@ -58,8 +58,7 @@ In that folder, build it with `fledge`, which [Installation](#installation) puts
 ```console
 $ fledge build
 Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.30.1
-Downloading fledge-kit-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
-...
+Downloading fledge-runtime-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
 /home/you/greet/dist/greet-x86_64-linux.tar.gz
 $ ls dist
 CACHEDIR.TAG        greet-x86_64-linux.tar.gz

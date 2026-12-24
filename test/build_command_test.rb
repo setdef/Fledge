@@ -34,7 +34,6 @@ class BuildCommandTest < Minitest::Test
     out = StringIO.new
     err = StringIO.new
     sums ||= FakeRuntime.sums(@runtimes)
-    env = { "XDG_CACHE_HOME" => File.join(@dir, "cache") }.merge(env)
     status = Dir.chdir(@dir) { Fledge::CLI::Build.new(out:, err:, env:, host:, ruby:, sums:, fledge:).call(argv) }
     [out.string, err.string, status]
   end
@@ -61,10 +60,13 @@ class BuildCommandTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-x86_64-linux")
   end
 
-  # +platform+'s fake opt-in runtime, holding a bill of materials of
-  # +licenses+, and +extra+.
+  # A copy of +platform+'s fake runtime under its opt-in runtime's name,
+  # holding a bill of materials of +licenses+, and +extra+.
   def opt_in_runtime(platform, licenses, extra = [])
-    FakeRuntime.write(@runtimes, platform, opt_in: true, extra: [FakeRuntime.sbom(licenses), *extra])
+    Dir.mktmpdir do |dir|
+      written = FakeRuntime.write(dir, platform, extra: [FakeRuntime.sbom(licenses), *extra])
+      FileUtils.cp(written, File.join(@runtimes, Fledge::Runtimes.file_name(platform, opt_in: true)))
+    end
   end
 
   # ADR 111: the choice is the project's, and every build for a platform
@@ -93,8 +95,10 @@ class BuildCommandTest < Minitest::Test
   # every component the app gets that asks more than a notice.
   def test_a_build_on_an_opt_in_runtime_of_outfits_ruby_names_outfits_components_too
     platform = Fledge::Platform.find("x86_64-linux")
-    bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
-    FakeRuntime.write(@runtimes, platform, opt_in: true, extra: bills)
+    Dir.mktmpdir do |dir|
+      bills = [FakeRuntime.sbom_beside_outfits("libfuse, which mounts" => "LGPL-2.1-only"), FakeRuntime.outfit_sbom("libxcrypt, which backs" => "LGPL-2.1-or-later")]
+      FileUtils.cp(FakeRuntime.write(dir, platform, extra: bills), File.join(@runtimes, Fledge::Runtimes.file_name(platform, opt_in: true)))
+    end
     File.write(File.join(@app, "fledge.kdl"), "accept-additional-license-obligations { opt-in-components }\n")
 
     out, err, status = build("hello")
@@ -123,7 +127,7 @@ class BuildCommandTest < Minitest::Test
 
     out, err, status = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), env: { "XDG_CACHE_HOME" => File.join(@dir, "cache") })
 
-    file = Fledge::Runtimes.kit_name(Fledge::Platform.find("x64-mingw-ucrt"), opt_in: true)
+    file = Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), opt_in: true)
     message = "fledge build: The v#{Fledge::VERSION} release's SHA256SUMS lists no #{file}, so Fledge #{Fledge::VERSION} has no opt-in runtime for x64-mingw-ucrt " \
       "to download, and builds on no other runtime in its place. To build on its default runtime, take accept-additional-license-obligations out of fledge.kdl.\n"
     assert_equal [1, "", message], [status, out, err]
@@ -290,7 +294,7 @@ class BuildCommandTest < Minitest::Test
   def test_the_path_defaults_to_the_current_directory
     out = StringIO.new
     status = Dir.chdir(@app) do
-      Fledge::CLI::Build.new(out:, err: StringIO.new, env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") },
+      Fledge::CLI::Build.new(out:, err: StringIO.new, env: { "FLEDGE_RUNTIME_DIR" => @runtimes },
         host: Gem::Platform.new("x86_64-linux"), sums: FakeRuntime.sums(@runtimes)).call(["-o", "../dist"])
     end
 
@@ -389,13 +393,13 @@ class BuildCommandTest < Minitest::Test
   end
 
   def test_a_missing_runtime_is_an_error
-    FileUtils.rm_f(Dir.glob(File.join(@runtimes, "fledge-{runtime,kit}-*-aarch64-linux.tar.gz")))
+    FileUtils.rm_f(File.join(@runtimes, FakeRuntime.archive_name(Fledge::Platform.find("aarch64-linux"))))
 
     _, err, status = build("hello", host: Gem::Platform.new("aarch64-linux"))
 
     assert_equal 1, status
     assert_equal "fledge build: FLEDGE_RUNTIME_DIR is #{@runtimes}, which has no " \
-      "fledge-kit-#{Fledge::VERSION}-aarch64-linux.tar.gz\n", err
+      "fledge-runtime-#{Fledge::VERSION}-aarch64-linux.tar.gz\n", err
   end
 
   # A copy of a release in FLEDGE_RUNTIME_DIR that is not the release's
@@ -403,15 +407,15 @@ class BuildCommandTest < Minitest::Test
   # yourself builds, and standard error says it was not checked.
   def test_a_runtime_in_the_folder_that_does_not_match_the_release_fails_unless_you_say_you_built_it
     sums = FakeRuntime.sums(@runtimes)
-    kit = File.join(@runtimes, Fledge::Runtimes.kit_name(Fledge::Platform.find("x86_64-linux")))
-    pinned = Digest::SHA256.file(kit).hexdigest
-    File.binwrite(kit, File.binread(kit)[0, 200])
+    runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::Platform.find("x86_64-linux")))
+    pinned = Digest::SHA256.file(runtime).hexdigest
+    File.binwrite(runtime, File.binread(runtime)[0, 200])
 
     out, err, status = build("hello", sums:)
 
     assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: FLEDGE_RUNTIME_DIR is #{@runtimes}, whose #{File.basename(kit)} has SHA-256 " \
-      "#{Digest::SHA256.file(kit).hexdigest}, but the v#{Fledge::VERSION} release's SHA256SUMS lists #{pinned} for it. " \
+    assert_equal "fledge build: FLEDGE_RUNTIME_DIR is #{@runtimes}, whose #{File.basename(runtime)} has SHA-256 " \
+      "#{Digest::SHA256.file(runtime).hexdigest}, but the v#{Fledge::VERSION} release's SHA256SUMS lists #{pinned} for it. " \
       "Copy it again " \
       "from the v#{Fledge::VERSION} release, or, if you built it yourself (rake runtime), set " \
       "FLEDGE_RUNTIME_DIR_UNCHECKED=1 to use it unchecked.\n", err
@@ -421,7 +425,7 @@ class BuildCommandTest < Minitest::Test
     out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "FLEDGE_RUNTIME_DIR_UNCHECKED" => "1" }, sums:)
 
     assert_equal [0, "#{absolute('dist/Hello-x86_64-linux.tar.gz')}\n"], [status, out]
-    assert_equal "#{File.basename(kit)} in FLEDGE_RUNTIME_DIR (#{@runtimes}) is used unchecked, " \
+    assert_equal "#{File.basename(runtime)} in FLEDGE_RUNTIME_DIR (#{@runtimes}) is used unchecked, " \
       "since FLEDGE_RUNTIME_DIR_UNCHECKED is set\n", err
   end
 
@@ -464,7 +468,7 @@ class BuildCommandTest < Minitest::Test
     argv = %w[-o dist hello].freeze
 
     Dir.chdir(@dir) do
-      Fledge::CLI::Build.new(out: StringIO.new, err: StringIO.new, env: { "FLEDGE_RUNTIME_DIR" => @runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache") },
+      Fledge::CLI::Build.new(out: StringIO.new, err: StringIO.new, env: { "FLEDGE_RUNTIME_DIR" => @runtimes },
         sums: FakeRuntime.sums(@runtimes)).call(argv)
     end
 

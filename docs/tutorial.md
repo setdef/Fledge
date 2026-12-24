@@ -67,13 +67,12 @@ This is the program we'll ship, unchanged: the app runs `main.rb` as `ruby main.
 ```console
 $ fledge build
 Downloading SHA256SUMS from https://github.com/setdef/Fledge/releases/download/v0.30.1
-Downloading fledge-kit-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
-...
+Downloading fledge-runtime-0.30.1-x86_64-linux.tar.gz from https://github.com/setdef/Fledge/releases/download/v0.30.1
 /home/you/greet/dist/Greet-x86_64-linux.tar.gz
 ```
 <!-- SPDX-SnippetEnd -->
 
-The downloads are the slow part, and the `...` stands for the second one. A Fledge runtime is a complete Ruby, built to run from any folder, and fledge puts it together from two downloads: a kit of what Fledge adds, from Fledge's GitHub release, and the ruby that [Outfit](https://github.com/outfit-rb/builds) built, from Outfit's. It checks the kit's SHA-256 against the release's `SHA256SUMS`, and the ruby's against the one the kit gives, and keeps both in `~/.cache/fledge`. Later builds reuse them, and a later Fledge on the same ruby downloads only its kit. On a slow connection, fledge also says every so often how much of a file has arrived.
+The second line is the slow one. A Fledge runtime is a complete Ruby, built to run from any folder, and fledge downloads it once per platform, checks its SHA-256 against the release's `SHA256SUMS`, and keeps it in `~/.cache/fledge`. Later builds reuse it. On a slow connection, fledge also says every so often how much of the runtime has arrived.
 
 The last line is the only one on standard output: the absolute path of each file fledge wrote that you would hand to someone. Everything else is on standard error, so a script can read the paths alone.
 

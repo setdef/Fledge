@@ -1137,11 +1137,6 @@ jobs:
           job: Check (x86_64 Linux)
           path: ${{ runner.temp }}/runtimes/android
 
-      - if: matrix.system != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
-        name: Put Outfit's archives beside the android runtime's kits (${{ matrix.platform }})
-        shell: bash
-        run: ruby tasks/runtime_builder.rb outfit "$RUNNER_TEMP/runtimes/android"
-
       - name: Write test/fixtures/mobile_app's Android project, build it with Gradle, and check the APK and the bundle (${{ matrix.platform }})
         if: matrix.system != 'Linux' && steps.plan.outputs[format('android-project-{0}', matrix.platform)] == 'true'
         env:

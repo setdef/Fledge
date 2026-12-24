@@ -3,7 +3,7 @@
 # have not changed since (tasks/ci_plan.rb), the one the run that built
 # them uploaded, which is downloaded into tmp/runtime first. Either way
 # the run's other legs, its tests, and the release's files take it from
-# this run, each with its kit. A runtime built here is recorded as passed. A
+# this run. A runtime built here is recorded as passed. A
 # platform's opt-in runtime (ADR 111) travels in the same artifact,
 # built and taken with its default runtime (RuntimeBuilder.released).
 
@@ -62,21 +62,17 @@ runs:
         if-no-files-found: error
         retention-days: 90
 
-    # A folder of the platform's runtimes alone, for FLEDGE_RUNTIME_DIR:
-    # the kit of its default runtime and of its opt-in runtime where it has
-    # one, and the archive of Outfit's that each is joined with, which
-    # fledge build reads; and the runtimes themselves, which tests and tasks
-    # read by their names.
+    # A folder of the platform's runtimes alone, for FLEDGE_RUNTIME_DIR: its
+    # default runtime, and its opt-in runtime where it has one.
     - shell: bash
       env:
         PLATFORM: ${{ inputs.platform }}
       run: |
         mkdir -p "$RUNNER_TEMP/runtimes/$PLATFORM"
-        cp tmp/runtime/fledge-runtime-*-"$PLATFORM".tar.gz tmp/runtime/fledge-kit-*-"$PLATFORM".tar.gz "$RUNNER_TEMP/runtimes/$PLATFORM/"
-        for optin in tmp/runtime/fledge-runtime-*-"$PLATFORM"-optin.tar.gz tmp/runtime/fledge-kit-*-"$PLATFORM"-optin.tar.gz; do
+        cp tmp/runtime/fledge-runtime-*-"$PLATFORM".tar.gz "$RUNNER_TEMP/runtimes/$PLATFORM/"
+        for optin in tmp/runtime/fledge-runtime-*-"$PLATFORM"-optin.tar.gz; do
           if [ -e "$optin" ]; then cp "$optin" "$RUNNER_TEMP/runtimes/$PLATFORM/"; fi
         done
-        ruby tasks/runtime_builder.rb outfit "$RUNNER_TEMP/runtimes/$PLATFORM"
 
     - if: inputs.built == 'true'
       uses: ./.github/actions/passed

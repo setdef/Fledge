@@ -22,7 +22,7 @@ When two parts of the design pull apart, these settle it:
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `carried_versions.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `native_build*`, `linkage*`, `binary*`, `shipped_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
 | Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, packages, and archive | `assembly*`, `packages*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources*`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive*`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
 | Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb` | [signing.md](signing.md) |
-| Runtimes | finds, downloads, and checks a runtime's two parts and joins them; builds runtimes from pinned inputs | `runtimes*`, `runtime_join*`, `file_lock.rb`, `runtime_contents.rb`, `download*`, `tasks/runtime_builder*`, `runtime/sources.yml`, `runtime/rubygems` | [runtimes.md](runtimes.md) |
+| Runtimes | finds, downloads, and checks a release's runtime; joins one of Outfit's ruby and Fledge's additions; builds runtimes from pinned inputs | `runtimes.rb`, `runtime_join.rb`, `runtime_contents.rb`, `download*`, `tasks/runtime_builder*`, `runtime/sources.yml`, `runtime/rubygems` | [runtimes.md](runtimes.md) |
 | Launcher | the C program a person runs, which starts Ruby on the app's program | `runtime/launcher` | [launcher.md](launcher.md) |
 | Phone projects | writes an Xcode or Gradle project, compiles gems' extensions for phones, and runs a program on a Simulator or emulator | `mobile_project*`, `mobile_extensions*`, `phone_run*`, `lib/fledge/templates` | [phone-projects.md](phone-projects.md) |
 | Phone runtimes | Ruby as a library for iOS and Android, and the C and Java that embed it | `runtime/mobile`, `tasks/runtime_builder/{mobile,ios,android}.rb` | [phone-runtimes.md](phone-runtimes.md) |
@@ -74,7 +74,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 ## Concepts
 
 - **Platform:** where an app runs, named as RubyGems names it (`x86_64-linux`, `arm64-darwin`, `x64-mingw-ucrt`), or `ios` or `android`. `Platform` and `MobilePlatform` answer each part's questions about it: its archive format, its executables' names, its oldest macOS or glibc, its lockfile names.
-- **Runtime:** an archive of a relocatable CRuby that Outfit builds, Fledge's launchers, the tools a build needs on that platform, and notices. Its **kit** is what Fledge adds to the ruby, which a release publishes and `fledge build` joins with Outfit's archive (see [Runtimes](runtimes.md#the-kit-and-the-join)).
+- **Runtime:** an archive of a relocatable CRuby that Outfit builds, Fledge's launchers, the tools a build needs on that platform, and notices, assembled by Fledge's CI.
 - **Project:** the folder an app's files come from, found from the path the developer gives. It is copied into the app's `app` folder, less what git ignores there, every `.git`, Bundler's folders, and folders a `CACHEDIR.TAG` marks (see [What ships of a project](interface.md#what-ships-of-a-project)).
 - **Program:** one file of the project that a launcher runs, with its **identity**: name, kind, identifier, version, icon, and what the systems show. A project has one program, or the several `fledge.kdl` lists.
 - **App:** the folder a build writes, in which every program shares one runtime, one project, and one set of gems.
@@ -111,8 +111,8 @@ ADRs live in [`docs/contributors/adr`](../adr). Each records one decision that i
 
 - [ADR 001](../adr/001.md): ship an app as a C launcher that embeds CRuby, beside a relocatable Ruby.
 - [ADR 105](../adr/105.md): on a phone, the app's Ruby drives the platform's widgets from the main thread, with only what Ruby gives every program.
+- [ADR 109](../adr/109.md): prebuild each platform's runtime in Fledge's CI, publish with each release the runtimes a passing run tested, and check each against that release's `SHA256SUMS`.
 - [ADR 110](../adr/110.md): a separate project builds CRuby for every platform from pinned source, and Fledge's launchers load the builds it publishes.
 - [ADR 111](../adr/111.md): Outfit's licensing rulings determine what Fledge ships in an app, and each platform has a default and an opt-in runtime, each tested whole.
-- [ADR 112](../adr/112.md): publish only what Fledge adds to Outfit's rubies with each release, and have `fledge build` join it with the ruby CI tested it with.
 
 Software design that refactoring can change cheaply belongs in these design documents, not in an ADR. Write an ADR only for a decision whose reversal would mean rebuilding a part, such as the shape of a runtime or what an app may call.

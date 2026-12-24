@@ -6,7 +6,6 @@ require "net/http"
 require "openssl"
 require "uri"
 require_relative "error"
-require_relative "file_lock"
 
 module Fledge
   # Downloads a file and proves it is the file you expected.
@@ -194,7 +193,7 @@ module Fledge
       clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
     )
       FileUtils.mkdir_p(File.dirname(to))
-      FileLock.hold(to, log:, waiting: "waiting for another download of #{File.basename(to)} to finish") do
+      locked(to, log) do
         next if File.file?(to) && Digest::SHA256.file(to).hexdigest == sha256.downcase
 
         partial = "#{to}.part"
@@ -206,6 +205,22 @@ module Fledge
         end
       end
       to
+    end
+
+    # Calls the block holding the lock on +to+, an empty file beside it
+    # named for it with <tt>.lock</tt> added, which every process that
+    # saves +to+ takes in turn (flock, as Cargo locks its package cache),
+    # saying on +log+ when it must wait. So builds that share a cache
+    # download each file once: the next finds it there when its turn
+    # comes.
+    private_class_method def self.locked(to, log) # :nodoc:
+      File.open("#{to}.lock", File::RDWR | File::CREAT, 0o644) do |lock|
+        unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+          log&.puts "waiting for another download of #{File.basename(to)} to finish"
+          lock.flock(File::LOCK_EX)
+        end
+        yield
+      end
     end
 
     # Writes the body at +url+ to +partial+, from its first byte, held to

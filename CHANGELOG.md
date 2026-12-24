@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - PyPA's manylinux images 2026.12.24-1, from 2026.12.19-1.
-- **Breaking:** A release publishes a kit for each runtime, `fledge-kit-VERSION-PLATFORM.tar.gz` (with `-optin` for an opt-in runtime), in place of `fledge-runtime-VERSION-PLATFORM.tar.gz`. A kit holds what Fledge adds to the ruby [Outfit](https://github.com/outfit-rb/builds) builds, and `fledge build` downloads that ruby from Outfit's GitHub release, `github.com/outfit-rb/builds`, beside the kit from Fledge's. A developer who moves to a Fledge on the same ruby doesn't download the ruby again. If you keep a folder for `FLEDGE_RUNTIME_DIR`, or a mirror for `FLEDGE_RUNTIME_MIRROR`, put the kit and the archive of Outfit's that it names there, and keep a folder for each version of Fledge, since two versions can need different archives of one name. Versions of Fledge can no longer share such a folder ([Build without reaching GitHub](docs/how-to/runtimes.md)). The SBOM, `NOTICES`, and source bundle of each runtime keep their names.
 
 ### Fixed
 

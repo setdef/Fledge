@@ -1,5 +1,0 @@
-module Fledge
-  module FileLock
-    def self.hold: [T] (String path, waiting: String, ?log: CLI::_Output?) { () -> T } -> T
-  end
-end

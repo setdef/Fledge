@@ -169,12 +169,6 @@ jobs:
           bundle config set --local without development
           bundle install
 
-      # The archive of Outfit's that each downloaded kit was tested with,
-      # which fledge build joins it with.
-      - name: Put Outfit's archives beside the kits
-        shell: bash
-        run: ruby tasks/runtime_builder.rb outfit runtimes
-
       - name: Run ruby/spec in the built app
         env:
           FLEDGE_RUNTIME_DIR: runtimes
@@ -279,12 +273,6 @@ jobs:
         run: |
           bundle config set --local without development
           bundle install
-
-      # The archive of Outfit's that each downloaded kit was tested with,
-      # which fledge build joins it with.
-      - name: Put Outfit's archives beside the kits
-        shell: bash
-        run: ruby tasks/runtime_builder.rb outfit runtimes
 
       - name: Run ruby/spec in the app in the iOS Simulator
         env:
@@ -400,12 +388,6 @@ jobs:
         run: |
           bundle config set --local without development
           bundle install
-
-      # The archive of Outfit's that each downloaded kit was tested with,
-      # which fledge build joins it with.
-      - name: Put Outfit's archives beside the kits
-        shell: bash
-        run: ruby tasks/runtime_builder.rb outfit runtimes
 
       - name: Build the app with fledge android project and Gradle
         env:

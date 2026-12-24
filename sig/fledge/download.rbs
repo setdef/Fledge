@@ -56,6 +56,8 @@ module Fledge
 
     def self.save: (String url, to: String, sha256: String, ?credentials: String?, ?waits: Array[Integer], ?log: CLI::_Output?, ?pace: Pace, ?env: Runtimes::_Env, ?sleeper: _Sleeper, ?clock: _Clock) -> String
 
+    private def self.locked: (String to, CLI::_Output? log) { () -> void } -> void
+
     private def self.stream: (String url, String partial, String? credentials, Pace pace, CLI::_Output? log, Runtimes::_Env env, _Clock clock) -> String
 
     private def self.again: [T] (Array[Integer] waits, CLI::_Output? log, ?_Sleeper sleeper) { () -> T } -> T

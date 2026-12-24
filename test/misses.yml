@@ -77,10 +77,10 @@ lib/fledge/app_gems.rb:
   - ["FalselyAccepted","ArrayDeclaration","package.library_entries(@libraries.fetch(gem, [])).map { |entry| entry.with(path: \"#{installed}/#{entry.path}\") }","package.library_entries(@libraries.fetch(gem, [\"pym was here\"])).map { |entry| entry.with(path: \"#{installed}/#{entry.path}\") }"]
   - ["FalselyAccepted","ArrayDeclaration","stubs = [] # : Array[Entry]","stubs = [\"pym was here\"] # : Array[Entry]"]
   - ["FalselyAccepted","ArrayDeclaration","when GemPackage then [\"extensions\", \"%s/#{api}/#{package.spec.full_name}\"]","when GemPackage then []"]
-  - ["FalselyAccepted","AssignmentOperator","@extension_packages ||= {} # : Hash[locked_gem, package]","@extension_packages &&= {} # : Hash[locked_gem, package]"]
+  - ["FalselyAccepted","AssignmentOperator","@extension_dependencies ||= {} # : Hash[locked_gem, package]","@extension_dependencies &&= {} # : Hash[locked_gem, package]"]
   - ["FalselyAccepted","BlockStatement","(platform.name == \"android\") ? executables(packages, runtime, windows: false) : []","(platform.name == \"android\") ? executables(packages, runtime, windows: false) : nil"]
   - ["FalselyAccepted","BlockStatement",".reject { |entry| runtime.binaries.include?(entry.path) }",".reject { |entry| nil }"]
-  - ["FalselyAccepted","BlockStatement","@extension_packages = packages.select { |_, package| package.extensions? }","@extension_packages = packages.select { |_, package| nil }"]
+  - ["FalselyAccepted","BlockStatement","@extension_dependencies ||= {} # : Hash[locked_gem, package]","nil # : Hash[locked_gem, package]"]
   - ["FalselyAccepted","BlockStatement","@run_paths = RunPaths.new(readers: Binary::Readers.local(platform.os), os: platform.os) unless platform.is_a?(MobilePlatform)","nil unless platform.is_a?(MobilePlatform)"]
   - ["FalselyAccepted","BlockStatement","@shipping&.sources || {}","nil"]
   - ["FalselyAccepted","BlockStatement","@visual_c_runtime = (way == \"central\") ? linkage.visual_c_libraries.map(&:downcase).sort : []","@visual_c_runtime = (way == \"central\") ? linkage.visual_c_libraries.map(&:downcase).sort : nil"]
@@ -90,6 +90,7 @@ lib/fledge/app_gems.rb:
   - ["FalselyAccepted","BlockStatement","built = package.is_a?(CompiledGem) ? package.built.select { |entry| entry.type == :file } : [] # : Array[Entry]","built = package.is_a?(CompiledGem) ? package.built.select { |entry| nil } : [] # : Array[Entry]"]
   - ["FalselyAccepted","BlockStatement","by_name = packages.keys.to_h { |gem| [gem.name, gem] }","nil"]
   - ["FalselyAccepted","BlockStatement","case package","nil"]
+  - ["FalselyAccepted","BlockStatement","extension_packages.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] }","nil"]
   - ["FalselyAccepted","BlockStatement","files.transform_values { |content| @run_paths.removed(content) }.reject { |_, taken| taken.empty? }","files.transform_values { |content| @run_paths.removed(content) }.reject { |_, taken| nil }"]
   - ["FalselyAccepted","BlockStatement","files.transform_values { |content| @run_paths.removed(content) }.reject { |_, taken| taken.empty? }","nil"]
   - ["FalselyAccepted","BlockStatement","names = wanted.values.flat_map { |package| package.spec.runtime_dependencies.map(&:name) }","names = wanted.values.flat_map { |package| nil }"]
@@ -159,17 +160,12 @@ lib/fledge/app_gems.rb:
   - ["FalselyAccepted","SymbolLiteral","@compiler.call(packages, build_args: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })","@compiler.call(packages, pym_was_here: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })"]
   - ["FalselyAccepted","SymbolLiteral","built = package.is_a?(CompiledGem) ? package.built.select { |entry| entry.type == :file } : [] # : Array[Entry]","built = package.is_a?(CompiledGem) ? package.built.select { |entry| entry.type == :pym_was_here } : [] # : Array[Entry]"]
   - ["FalselyAccepted","SymbolLiteral","names = wanted.values.flat_map { |package| package.spec.runtime_dependencies.map(&:name) }","names = wanted.values.flat_map { |package| package.spec.runtime_dependencies.map(&:pym_was_here) }"]
-  - ["NoControls","ArrayDeclaration","extension_packages.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] }","extension_packages.keys.to_h { |gem| [] }"]
   - ["NoControls","ArrayDeclaration","when GitPackage then [\"bundler/gems/extensions\", \"%s/#{api}/#{package.scope}\"]","when GitPackage then []"]
-  - ["NoControls","AssignmentOperator","@extension_dependencies ||= {} # : Hash[locked_gem, package]","@extension_dependencies &&= {} # : Hash[locked_gem, package]"]
   - ["NoControls","AssignmentOperator","problems += shipping.problems if shipping","problems -= shipping.problems if shipping"]
-  - ["NoControls","BlockStatement","@extension_dependencies ||= {} # : Hash[locked_gem, package]","nil # : Hash[locked_gem, package]"]
   - ["NoControls","BlockStatement","@project_entries, entries = (shipping ? shipping.entries(@app.name) : shipped).partition { |entry| held.include?(entry.path) }","@project_entries, entries = (shipping ? nil : shipped).partition { |entry| held.include?(entry.path) }"]
   - ["NoControls","BlockStatement","@visual_c_runtime = (way == \"central\") ? linkage.visual_c_libraries.map(&:downcase).sort : []","@visual_c_runtime = (way == \"central\") ? nil : []"]
   - ["NoControls","BlockStatement","FileUtils.rm_rf(dir)","nil"]
   - ["NoControls","BlockStatement","else GitPackage.new(gem, @checkouts.checkout(gem))","else nil"]
-  - ["NoControls","BlockStatement","extension_packages.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] }","extension_packages.keys.to_h { |gem| nil }"]
-  - ["NoControls","BlockStatement","extension_packages.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] }","nil"]
   - ["NoControls","BlockStatement","folder.merge(built.to_h { |entry| [entry.path, -> { entry.content.to_s }] }).to_h do |path, read|","folder.merge(built.to_h { |entry| [entry.path, -> { nil }] }).to_h do |path, read|"]
   - ["NoControls","BlockStatement","gem = by_name[names.shift.to_s]","nil"]
   - ["NoControls","BlockStatement","next if gem.nil? || found.key?(gem)","nil if gem.nil? || found.key?(gem)"]
@@ -204,9 +200,6 @@ lib/fledge/app_gems.rb:
   - "test/gem_app_build_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
-  static:
-  - ["FalselyAccepted","StringLiteral","PROJECT = \"app/\"","PROJECT = \"\""]
-  - ["FalselyAccepted","StringLiteral","READOBJ = \"llvm-readobj.exe\"","READOBJ = \"\""]
   unsure:
   - ["BooleanLiteral","until names.empty?","while names.empty?"]
 lib/fledge/app_image.rb:
@@ -1163,15 +1156,12 @@ lib/fledge/cli/build.rb:
   - ["FalselyAccepted","AssignmentOperator","command ||= @settings.sign_command if host.windows? && !options.sign","command &&= @settings.sign_command if host.windows? && !options.sign"]
   - ["FalselyAccepted","BlockStatement","command ||= @settings.sign_command if host.windows? && !options.sign","nil if host.windows? && !options.sign"]
   - ["FalselyAccepted","BlockStatement","gems&.notes&.each { |note| @err.puts note }","gems&.notes&.each { |note| nil }"]
-  - ["FalselyAccepted","BlockStatement","return nil unless gems","nil"]
   - ["FalselyAccepted","BlockStatement","return unless app.config.build_tools","nil unless app.config.build_tools"]
   - ["FalselyAccepted","BooleanLiteral","command ||= @settings.sign_command if host.windows? && !options.sign","command ||= @settings.sign_command if host.windows? && options.sign"]
   - ["FalselyAccepted","CallExpression","Packages.for(app, host).check","nil"]
   - ["FalselyAccepted","ConditionalExpression","command ||= @settings.sign_command if host.windows? && !options.sign","command ||= @settings.sign_command if false"]
   - ["FalselyAccepted","ConditionalExpression","gone(options.path) unless phone","gone(options.path) unless false"]
   - ["FalselyAccepted","ConditionalExpression","replacements = gems ? gems.replacements : {} # : Hash[String, String]","replacements = false ? gems.replacements : {} # : Hash[String, String]"]
-  - ["FalselyAccepted","ConditionalExpression","return nil if packages.empty?","return nil if true"]
-  - ["FalselyAccepted","ConditionalExpression","return nil unless gems","return nil unless false"]
   - ["FalselyAccepted","ConditionalExpression","return unless app.config.build_tools","return unless true"]
   - ["FalselyAccepted","ConditionalExpression","signing = phone ? nil : signing(options, host)","signing = false ? nil : signing(options, host)"]
   - ["FalselyAccepted","ConditionalExpression","unless phone","unless false"]
@@ -1182,18 +1172,8 @@ lib/fledge/cli/build.rb:
   - ["FalselyAccepted","StringLiteral","Dir.mktmpdir(\"fledge-build\", LongPath.of(Dir.tmpdir), &)","Dir.mktmpdir(\"\", LongPath.of(Dir.tmpdir), &)"]
   - ["FalselyAccepted","StringLiteral","checkouts = GitCheckout.new(cache: File.join(cache, \"git\"), work:, log: @err)","checkouts = GitCheckout.new(cache: File.join(cache, \"\"), work:, log: @err)"]
   - ["FalselyAccepted","StringLiteral","fetcher = GemFetcher.new(cache: File.join(cache, \"gems\"), project: app.root, log: @err, env: @env)","fetcher = GemFetcher.new(cache: File.join(cache, \"\"), project: app.root, log: @err, env: @env)"]
+  - ["FalselyAccepted","StringLiteral","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,","work: File.join(work, \"\"), log: @err, gem_dir: contents.gem_dir, env: @env,"]
   - ["NoControls","NullLiteral","private def say_obligations(app, platform, holder = nil, libraries: nil, dlls: nil)","private def say_obligations(app, platform, holder = \"pym was here!\", libraries: nil, dlls: nil)"]
-  - ["NoControls","StringLiteral","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,","work: File.join(work, \"\"), log: @err, gem_dir: contents.gem_dir, env: @env,"]
-  - ["NoControls","SymbolLiteral","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, pym_was_here: runtimes,"]
-  - ["NoControls","SymbolLiteral","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, pym_was_here: host, runtimes:,"]
-  - ["NoControls","SymbolLiteral","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,","MobileExtensions.new(platform: phone, packages:, pym_was_here: gems.extension_build_args, host:, runtimes:,"]
-  - ["NoControls","SymbolLiteral","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,","MobileExtensions.new(platform: phone, pym_was_here: packages, build_args: gems.extension_build_args, host:, runtimes:,"]
-  - ["NoControls","SymbolLiteral","MobileExtensions.new(platform: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,","MobileExtensions.new(pym_was_here: phone, packages:, build_args: gems.extension_build_args, host:, runtimes:,"]
-  - ["NoControls","SymbolLiteral","dependencies: gems.extension_dependencies, **@settings.android)","pym_was_here: gems.extension_dependencies, **@settings.android)"]
-  - ["NoControls","SymbolLiteral","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,","pym_was_here: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,"]
-  - ["NoControls","SymbolLiteral","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, pym_was_here: @env,"]
-  - ["NoControls","SymbolLiteral","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,","work: File.join(work, \"mobile-extensions\"), log: @err, pym_was_here: contents.gem_dir, env: @env,"]
-  - ["NoControls","SymbolLiteral","work: File.join(work, \"mobile-extensions\"), log: @err, gem_dir: contents.gem_dir, env: @env,","work: File.join(work, \"mobile-extensions\"), pym_was_here: @err, gem_dir: contents.gem_dir, env: @env,"]
   tests:
   - "test/assembly_fledge_tool_test.rb"
   - "test/build_command_test.rb"
@@ -2857,7 +2837,7 @@ lib/fledge/linkage.rb:
   - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
   - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
   - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","/\\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,","/(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,"]
+  - ["FalselyAccepted","Regex","/\\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libamidi|libandroid|libbinder_ndk|libc|libcamera2ndk|libdl|libicu|libjnigraphics|liblog|libm|libmediandk|libnativehelper|libnativewindow|libneuralnetworks|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,","/(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libamidi|libandroid|libbinder_ndk|libc|libcamera2ndk|libdl|libicu|libjnigraphics|liblog|libm|libmediandk|libnativehelper|libnativewindow|libneuralnetworks|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,"]
   - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,"]
   - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)/,"]
   - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/\\Ald-linux[-\\w.]*\\.so\\.\\d/,"]
@@ -2968,37 +2948,6 @@ lib/fledge/linkage.rb:
   - "test/mobile_gem_host_test.rb"
   - "test/mobile_template_contract_test.rb"
   - "test/precompiled_gems_test.rb"
-  static:
-  - ["FalselyAccepted","ArrayDeclaration","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [],"]
-  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],"]
-  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{/System/Library/Frameworks/}],"]
-  - ["FalselyAccepted","Regex","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib\\z}, %r{\\A/System/Library/Frameworks/}],","\"darwin\" => [%r{\\A/usr/lib/[^/]+\\.dylib}, %r{\\A/System/Library/Frameworks/}],"]
-  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll/i],"]
-  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[^a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll/i],"]
-  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /combase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","\"windows-arm64\" => [/\\Aapi-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],","\"windows-arm64\" => [/api-ms-win-[a-z0-9-]+\\.dll\\z/i, /\\Acombase\\.dll\\z/i],"]
-  - ["FalselyAccepted","Regex","/\\A(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,","/(?:libEGL|libGLESv1_CM|libGLESv2|libGLESv3|libOpenMAXAL|libOpenSLES|libaaudio|libandroid|libc|libcamera2ndk|libdl|libjnigraphics|liblog|libm|libmediandk|libnativewindow|libstdc\\+\\+|libsync|libvulkan|libz)\\.so\\z/,"]
-  - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,"]
-  - ["FalselyAccepted","Regex","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)\\z/,","/\\A(?:libGL\\.so\\.1|libICE\\.so\\.6|libSM\\.so\\.6|libX11\\.so\\.6|libXext\\.so\\.6|libXrender\\.so\\.1|libanl\\.so\\.1|libatomic\\.so\\.1|libc\\.so\\.6|libdl\\.so\\.2|libexpat\\.so\\.1|libgcc_s\\.so\\.1|libglib-2\\.0\\.so\\.0|libgobject-2\\.0\\.so\\.0|libgthread-2\\.0\\.so\\.0|libm\\.so\\.6|libnsl\\.so\\.1|libpthread\\.so\\.0|libresolv\\.so\\.2|librt\\.so\\.1|libstdc\\+\\+\\.so\\.6|libutil\\.so\\.1|libz\\.so\\.1)/,"]
-  - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/\\Ald-linux[-\\w.]*\\.so\\.\\d/,"]
-  - ["FalselyAccepted","Regex","/\\Ald-linux[-\\w.]*\\.so\\.\\d\\z/,","/ld-linux[-\\w.]*\\.so\\.\\d\\z/,"]
-  - ["FalselyAccepted","Regex","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i","GCC_RUNTIME = /(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i"]
-  - ["FalselyAccepted","Regex","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll\\z/i","GCC_RUNTIME = /\\A(?:libstdc\\+\\+-6|libgcc_s_seh-1|libwinpthread-1)\\.dll/i"]
-  - ["FalselyAccepted","Regex","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll\\z/i","RUBY_DLL = /[\\w-]*-ruby\\d+\\.dll\\z/i"]
-  - ["FalselyAccepted","Regex","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll\\z/i","RUBY_DLL = /\\A[\\w-]*-ruby\\d+\\.dll/i"]
-  - ["FalselyAccepted","Regex","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i","VISUAL_C_RUNTIME = /(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i"]
-  - ["FalselyAccepted","Regex","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll\\z/i","VISUAL_C_RUNTIME = /\\A(?:concrt140|msvcp140(?:_1|_2|_atomic_wait|_codecvt_ids)?|vccorlib140|vcruntime140(?:_1)?|vcamp140|vcomp140)\\.dll/i"]
-  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :pym_was_here, :folder, :removed)"]
-  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :searched, :folder, :pym_was_here)"]
-  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :copies, :searched, :pym_was_here, :removed)"]
-  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:library, :pym_was_here, :searched, :folder, :removed)"]
-  - ["FalselyAccepted","SymbolLiteral","class Carried < Data.define(:library, :copies, :searched, :folder, :removed)","class Carried < Data.define(:pym_was_here, :copies, :searched, :folder, :removed)"]
   unsure:
   - ["BlockStatement","return [binaries.sort.to_h, added.sort] if wanted.empty?","nil if wanted.empty?"]
   - ["BlockStatement","wanted = loaded_beside(binaries, beside)","nil"]
@@ -3258,10 +3207,9 @@ lib/fledge/mobile_extensions.rb:
   - ["FalselyAccepted","BlockStatement","return [] unless package.extensions?","nil unless package.extensions?"]
   - ["FalselyAccepted","CallExpression","FileUtils.rm_rf(host)","nil"]
   - ["FalselyAccepted","CallExpression","same_files(builds.values)","nil"]
-  - ["FalselyAccepted","ConditionalExpression","if platform.name == \"android\" && host.windows?","if true && host.windows?"]
+  - ["FalselyAccepted","ConditionalExpression","if platform.name == \"android\" && host.windows? && host.name != \"x64-mingw-ucrt\"","if true && host.windows? && host.name != \"x64-mingw-ucrt\""]
   - ["FalselyAccepted","ConditionalExpression","library = extconf_build.call(target, gem, folder, File.basename(extension), args, rust:, within: (root if target.abi.nil?))","library = extconf_build.call(target, gem, folder, File.basename(extension), args, rust:, within: (root if false))"]
   - ["FalselyAccepted","ConditionalExpression","library = extconf_build.call(target, gem, folder, File.basename(extension), args, rust:, within: (root if target.abi.nil?))","library = extconf_build.call(target, gem, folder, File.basename(extension), args, rust:, within: (root if true))"]
-  - ["FalselyAccepted","ConditionalExpression","ndk = @ndk = (@platform.name == \"android\") ? NDK.find(@ndk_places, host: @host) : nil","ndk = @ndk = (false) ? NDK.find(@ndk_places, host: @host) : nil"]
   - ["FalselyAccepted","ConditionalExpression","next reports.concat(rake(target, gem, package, root, extension, args)) if self.class.rake?(extension)","next reports.concat(rake(target, gem, package, root, extension, args)) if false"]
   - ["FalselyAccepted","ConditionalExpression","package.extensions? ? naming(gem) { compile(target, gem, package, @build_args.fetch(gem.name, [])) } : []","true ? naming(gem) { compile(target, gem, package, @build_args.fetch(gem.name, [])) } : []"]
   - ["FalselyAccepted","ConditionalExpression","return [] unless package.extensions?","return [] unless true"]
@@ -3271,7 +3219,6 @@ lib/fledge/mobile_extensions.rb:
   - ["FalselyAccepted","NullLiteral","@load_path = nil # : Array[String]?","@load_path = \"pym was here!\" # : Array[String]?"]
   - ["FalselyAccepted","NullLiteral","@ndk = nil # : NDK?","@ndk = \"pym was here!\" # : NDK?"]
   - ["FalselyAccepted","NullLiteral","@rake_build = nil # : RakeBuild?","@rake_build = \"pym was here!\" # : RakeBuild?"]
-  - ["FalselyAccepted","StringLiteral","ndk = @ndk = (@platform.name == \"android\") ? NDK.find(@ndk_places, host: @host) : nil","ndk = @ndk = (@platform.name == \"\") ? NDK.find(@ndk_places, host: @host) : nil"]
   - ["FalselyAccepted","SymbolLiteral","features = builds.map { |build| build.libraries.map(&:feature) }.uniq","features = builds.map { |build| build.libraries.map(&:pym_was_here) }.uniq"]
   - ["NoControls","ArrayDeclaration","@left.each_value { |builds| LeftFiles.apart(builds).each { |name, entries| (apart[name] ||= []).concat(entries) } }","@left.each_value { |builds| LeftFiles.apart(builds).each { |name, entries| (apart[name] ||= [\"pym was here\"]).concat(entries) } }"]
   - ["NoControls","ArrayDeclaration","return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, links: []))","return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, links: [\"pym was here\"]))"]
@@ -3295,7 +3242,6 @@ lib/fledge/mobile_extensions.rb:
   - ["NoControls","BlockStatement","library.with(links: Library.links(package, library.feature, platform: apple ? @platform.gem_platforms.first : target.name,","library.with(links: Library.links(package, library.feature, platform: apple ? @platform.gem_platforms.first : nil,"]
   - ["NoControls","BlockStatement","library.with(links: Library.links(package, library.feature, platform: apple ? @platform.gem_platforms.first : target.name,","library.with(links: Library.links(package, library.feature, platform: apple ? nil : target.name,"]
   - ["NoControls","BlockStatement","names = Command.read(\"xcrun\", \"nm\", \"--defined-only\", \"--extern-only\", \"-j\", \"--no-llvm-bc\", path, install: Xcode::INSTALL)","nil"]
-  - ["NoControls","BlockStatement","ndk = @ndk = (@platform.name == \"android\") ? NDK.find(@ndk_places, host: @host) : nil","ndk = @ndk = (@platform.name == \"android\") ? nil : nil"]
   - ["NoControls","BlockStatement","next reports.concat(rake(target, gem, package, root, extension, args)) if self.class.rake?(extension)","nil if self.class.rake?(extension)"]
   - ["NoControls","BlockStatement","package.spec.require_paths.map { |path| File.expand_path(path, root) }","package.spec.require_paths.map { |path| nil }"]
   - ["NoControls","BlockStatement","raise","nil"]
@@ -3312,7 +3258,7 @@ lib/fledge/mobile_extensions.rb:
   - ["NoControls","BooleanLiteral","\"#{File.basename(@gem_dir)}#{'-static' unless shared}\"","\"#{File.basename(@gem_dir)}#{'-static' if shared}\""]
   - ["NoControls","BooleanLiteral","folder = package.spec.require_paths.find { |path| !File.absolute_path?(path) }","folder = package.spec.require_paths.find { |path| File.absolute_path?(path) }"]
   - ["NoControls","BooleanLiteral","if apple && !defines?(library.path, \"Init_#{File.basename(library.feature)}\")","if apple && defines?(library.path, \"Init_#{File.basename(library.feature)}\")"]
-  - ["NoControls","CallExpression","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","nil"]
+  - ["NoControls","CallExpression","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","nil"]
   - ["NoControls","CallExpression","built_as_file(target, package, library)","nil"]
   - ["NoControls","ConditionalExpression","\"#{File.basename(@gem_dir)}#{'-static' unless shared}\"","\"#{File.basename(@gem_dir)}#{'-static' unless false}\""]
   - ["NoControls","ConditionalExpression","\"#{File.basename(@gem_dir)}#{'-static' unless shared}\"","\"#{File.basename(@gem_dir)}#{'-static' unless true}\""]
@@ -3333,7 +3279,7 @@ lib/fledge/mobile_extensions.rb:
   - ["NoControls","StringLiteral","\"#{File.basename(@gem_dir)}#{'-static' unless shared}\"","\"\""]
   - ["NoControls","StringLiteral","(@left[gem.name] ||= {})[target.name] = LeftFiles.of(package, root).map { |entry| entry.with(path: \"#{where}/#{entry.path}\") }","(@left[gem.name] ||= {})[target.name] = LeftFiles.of(package, root).map { |entry| entry.with(path: \"\") }"]
   - ["NoControls","StringLiteral","File.realpath(path).delete_prefix(\"#{File.realpath(root)}/\")","File.realpath(path).delete_prefix(\"\")"]
-  - ["NoControls","StringLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"\"), log: @log, env: @env)"]
+  - ["NoControls","StringLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"\"), log: @log, env: @env.to_h.merge(@temporary))"]
   - ["NoControls","StringLiteral","ext = File.extname(library.file).delete_prefix(\".\")","ext = File.extname(library.file).delete_prefix(\"\")"]
   - ["NoControls","StringLiteral","gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(\".\")))","gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(\"\")))"]
   - ["NoControls","StringLiteral","gems = HostGems.new(specs:, dependencies: @dependencies, build:, work: File.join(@work, \"host-gems\", \"gems\"))","gems = HostGems.new(specs:, dependencies: @dependencies, build:, work: File.join(@work, \"\", \"gems\"))"]
@@ -3353,20 +3299,20 @@ lib/fledge/mobile_extensions.rb:
   - ["NoControls","StringLiteral","rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == \"rb_sys\" }","rust = package.spec.runtime_dependencies.any? { |dependency| dependency.name == \"\" }"]
   - ["NoControls","StringLiteral","shared = File.read(File.join(target.arch_dir, \"rbconfig.rb\")).match?(RuntimeContents::SHARED)","shared = File.read(File.join(target.arch_dir, \"\")).match?(RuntimeContents::SHARED)"]
   - ["NoControls","SymbolLiteral","(@left[gem.name] ||= {})[target.name] = LeftFiles.of(package, root).map { |entry| entry.with(path: \"#{where}/#{entry.path}\") }","(@left[gem.name] ||= {})[target.name] = LeftFiles.of(package, root).map { |entry| entry.with(pym_was_here: \"#{where}/#{entry.path}\") }"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(pym_was_here: ruby, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, pym_was_here: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, pym_was_here: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(pym_was_here: @ndk))"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, pym_was_here: BuiltFor.new(ndk: @ndk))"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, pym_was_here: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
-  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, pym_was_here: @runner.clean_env, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(pym_was_here: ruby, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, pym_was_here: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment:, pym_was_here: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(pym_was_here: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, pym_was_here: BuiltFor.new(ndk: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, pym_was_here: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
+  - ["NoControls","SymbolLiteral","RakeBuild.new(ruby:, work: @work, environment:, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))","RakeBuild.new(ruby:, work: @work, pym_was_here: environment, run: @runner, load_path: gems.load_path, built_for: BuiltFor.new(ndk: @ndk))"]
   - ["NoControls","SymbolLiteral","api: extension_api(target), ext:)","api: extension_api(target), pym_was_here: ext)"]
   - ["NoControls","SymbolLiteral","api: extension_api(target), ext:)","pym_was_here: extension_api(target), ext:)"]
-  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)","build = NativeBuild.new(platform: @host, pym_was_here: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)"]
-  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)","build = NativeBuild.new(platform: @host, runtimes: @runtimes, pym_was_here: File.join(@work, \"host-gems\"), log: @log, env: @env)"]
-  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, pym_was_here: @env)"]
-  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), pym_was_here: @log, env: @env)"]
-  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)","build = NativeBuild.new(pym_was_here: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env)"]
+  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))","build = NativeBuild.new(platform: @host, pym_was_here: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))"]
+  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))","build = NativeBuild.new(platform: @host, runtimes: @runtimes, pym_was_here: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))"]
+  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, pym_was_here: @env.to_h.merge(@temporary))"]
+  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), pym_was_here: @log, env: @env.to_h.merge(@temporary))"]
+  - ["NoControls","SymbolLiteral","build = NativeBuild.new(platform: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))","build = NativeBuild.new(pym_was_here: @host, runtimes: @runtimes, work: File.join(@work, \"host-gems\"), log: @log, env: @env.to_h.merge(@temporary))"]
   - ["NoControls","SymbolLiteral","gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(\".\")))","gem_dir: @gem_dir, api: extension_api(target), pym_was_here: File.extname(library.path).delete_prefix(\".\")))"]
   - ["NoControls","SymbolLiteral","gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(\".\")))","gem_dir: @gem_dir, pym_was_here: extension_api(target), ext: File.extname(library.path).delete_prefix(\".\")))"]
   - ["NoControls","SymbolLiteral","gem_dir: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(\".\")))","pym_was_here: @gem_dir, api: extension_api(target), ext: File.extname(library.path).delete_prefix(\".\")))"]
@@ -3381,7 +3327,6 @@ lib/fledge/mobile_extensions.rb:
   - ["NoControls","SymbolLiteral","links = Library.links(package, library.file.delete_suffix(\".#{ext}\"), platform: @platform.gem_platforms.first, gem_dir: @gem_dir,","links = Library.links(package, library.file.delete_suffix(\".#{ext}\"), platform: @platform.gem_platforms.first, pym_was_here: @gem_dir,"]
   - ["NoControls","SymbolLiteral","links = Library.links(package, library.file.delete_suffix(\".#{ext}\"), platform: @platform.gem_platforms.first, gem_dir: @gem_dir,","links = Library.links(package, library.file.delete_suffix(\".#{ext}\"), pym_was_here: @platform.gem_platforms.first, gem_dir: @gem_dir,"]
   - ["NoControls","SymbolLiteral","names = Command.read(\"xcrun\", \"nm\", \"--defined-only\", \"--extern-only\", \"-j\", \"--no-llvm-bc\", path, install: Xcode::INSTALL)","names = Command.read(\"xcrun\", \"nm\", \"--defined-only\", \"--extern-only\", \"-j\", \"--no-llvm-bc\", path, pym_was_here: Xcode::INSTALL)"]
-  - ["NoControls","SymbolLiteral","ndk = @ndk = (@platform.name == \"android\") ? NDK.find(@ndk_places, host: @host) : nil","ndk = @ndk = (@platform.name == \"android\") ? NDK.find(@ndk_places, pym_was_here: @host) : nil"]
   - ["NoControls","SymbolLiteral","raise Error, \"the app's gems built different extensions for each target of #{@platform}: #{features.map(&:inspect).join(' and ')}\"","raise Error, \"the app's gems built different extensions for each target of #{@platform}: #{features.map(&:pym_was_here).join(' and ')}\""]
   - ["NoControls","SymbolLiteral","return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, links: []))","return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, pym_was_here: []))"]
   - ["NoControls","SymbolLiteral","return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, path: library.path, links: []))","return ffi_library(target, package, FfiLibrary.new(gem: library.gem, file: library.file, pym_was_here: library.path, links: []))"]
@@ -3404,9 +3349,20 @@ lib/fledge/mobile_extensions.rb:
   - ["ArithmeticOperator","SHIM = TOOLS + SHARED_LINK + <<~'RUBY'","SHIM = TOOLS - SHARED_LINK + <<~'RUBY'"]
 lib/fledge/mobile_extensions/built_for.rb:
   misses:
-  - ["FalselyAccepted","BlockStatement","@ndk = ndk","nil"]
+  - ["FalselyAccepted","ConditionalExpression","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{false ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","ConditionalExpression","return \"no Android system\" if !status.success? || machine.nil? || !output.include?(\"ELF Header:\")","return \"no Android system\" if false || !output.include?(\"ELF Header:\")"]
+  - ["FalselyAccepted","ConditionalExpression","target.abi ? elf(path) : apple(path)","true ? elf(path) : apple(path)"]
+  - ["FalselyAccepted","LogicalOperator","return \"no Android system\" if !status.success? || machine.nil? || !output.include?(\"ELF Header:\")","return \"no Android system\" if !status.success? && machine.nil? || !output.include?(\"ELF Header:\")"]
   - ["FalselyAccepted","ObjectLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = {}.freeze"]
-  - ["FalselyAccepted","ObjectLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = {}.freeze"]
+  - ["FalselyAccepted","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/\\A\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\S*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\S+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\s0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\sAndroid\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/\\s*Machine:\\s+(.+?)\\s*$/, 1]"]
+  - ["FalselyAccepted","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\s$/, 1]"]
+  - ["FalselyAccepted","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\s*\\z/, 1]"]
   - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
@@ -3417,91 +3373,51 @@ lib/fledge/mobile_extensions/built_for.rb:
   - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"\" }.freeze"]
-  - ["NoControls","BlockStatement","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : nil} #{MACHINES.fetch(machine, machine)}\""]
+  - ["FalselyAccepted","StringLiteral","install: \"Install the Android NDK again: #{ndk.root} has no llvm-readelf.\")","install: \"\")"]
+  - ["FalselyAccepted","StringLiteral","output, status = capture(ndk.tool(\"llvm-readelf\"), \"-h\", \"-n\", path,","output, status = capture(ndk.tool(\"llvm-readelf\"), \"\", \"-n\", path,"]
+  - ["FalselyAccepted","StringLiteral","output, status = capture(ndk.tool(\"llvm-readelf\"), \"-h\", \"-n\", path,","output, status = capture(ndk.tool(\"llvm-readelf\"), \"-h\", \"\", path,"]
   - ["NoControls","BlockStatement","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\s+0x/) ? nil : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","BlockStatement","Open3.capture2e(*command)","nil"]
-  - ["NoControls","BlockStatement","ndk = @ndk or raise Error, \"reading an Android library needs the NDK\"","nil"]
   - ["NoControls","BlockStatement","output, status = capture(\"xcrun\", \"vtool\", \"-show-build\", path, install: Xcode::INSTALL)","nil"]
   - ["NoControls","BlockStatement","platforms.map { |platform| APPLE.fetch(platform, platform) }.join(\" and \")","platforms.map { |platform| nil }.join(\" and \")"]
   - ["NoControls","BlockStatement","raise Command.missing(command, e, install:)","nil"]
-  - ["NoControls","BlockStatement","return \"no Android system\" if !status.success? || machine.nil?","nil if !status.success? || machine.nil?"]
   - ["NoControls","BlockStatement","return \"no Apple system\" if !status.success? || platforms.empty?","nil if !status.success? || platforms.empty?"]
   - ["NoControls","BlockStatement","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","nil"]
   - ["NoControls","BlockStatement","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : nil)"]
   - ["NoControls","BlockStatement","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? nil : \"IOS\")"]
   - ["NoControls","BlockStatement","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : nil"]
   - ["NoControls","BlockStatement","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? nil : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")"]
-  - ["NoControls","BlockStatement","target.abi ? elf(path) : apple(path)","nil"]
   - ["NoControls","BlockStatement","target.abi ? elf(path) : apple(path)","target.abi ? elf(path) : nil"]
-  - ["NoControls","BlockStatement","target.abi ? elf(path) : apple(path)","target.abi ? nil : apple(path)"]
   - ["NoControls","BlockStatement","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","nil"]
   - ["NoControls","BlockStatement","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? nil : system == \"macOS\""]
   - ["NoControls","BlockStatement","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.start_with?(\"Linux \") : nil"]
-  - ["NoControls","BooleanLiteral","return \"no Android system\" if !status.success? || machine.nil?","return \"no Android system\" if status.success? || machine.nil?"]
   - ["NoControls","BooleanLiteral","return \"no Apple system\" if !status.success? || platforms.empty?","return \"no Apple system\" if status.success? || platforms.empty?"]
-  - ["NoControls","ConditionalExpression","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{false ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","ConditionalExpression","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{true ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","ConditionalExpression","ndk = @ndk or raise Error, \"reading an Android library needs the NDK\"","false"]
-  - ["NoControls","ConditionalExpression","ndk = @ndk or raise Error, \"reading an Android library needs the NDK\"","true"]
-  - ["NoControls","ConditionalExpression","return \"no Android system\" if !status.success? || machine.nil?","return \"no Android system\" if false"]
-  - ["NoControls","ConditionalExpression","return \"no Android system\" if !status.success? || machine.nil?","return \"no Android system\" if true"]
   - ["NoControls","ConditionalExpression","return \"no Apple system\" if !status.success? || platforms.empty?","return \"no Apple system\" if false"]
   - ["NoControls","ConditionalExpression","return \"no Apple system\" if !status.success? || platforms.empty?","return \"no Apple system\" if true"]
   - ["NoControls","ConditionalExpression","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","false ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")"]
   - ["NoControls","ConditionalExpression","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(false ? \"IOSSIMULATOR\" : \"IOS\")"]
   - ["NoControls","ConditionalExpression","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(true ? \"IOSSIMULATOR\" : \"IOS\")"]
   - ["NoControls","ConditionalExpression","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","true ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")"]
-  - ["NoControls","ConditionalExpression","target.abi ? elf(path) : apple(path)","false ? elf(path) : apple(path)"]
-  - ["NoControls","ConditionalExpression","target.abi ? elf(path) : apple(path)","true ? elf(path) : apple(path)"]
   - ["NoControls","ConditionalExpression","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","false ? system.start_with?(\"Linux \") : system == \"macOS\""]
   - ["NoControls","ConditionalExpression","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.start_with?(\"Linux \") : false"]
   - ["NoControls","ConditionalExpression","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.start_with?(\"Linux \") : true"]
   - ["NoControls","ConditionalExpression","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","true ? system.start_with?(\"Linux \") : system == \"macOS\""]
   - ["NoControls","EqualityOperator","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.start_with?(\"Linux \") : system != \"macOS\""]
-  - ["NoControls","LogicalOperator","ndk = @ndk or raise Error, \"reading an Android library needs the NDK\"","ndk = @ndk and raise Error, \"reading an Android library needs the NDK\""]
-  - ["NoControls","LogicalOperator","return \"no Android system\" if !status.success? || machine.nil?","return \"no Android system\" if !status.success? && machine.nil?"]
   - ["NoControls","LogicalOperator","return \"no Apple system\" if !status.success? || platforms.empty?","return \"no Apple system\" if !status.success? && platforms.empty?"]
   - ["NoControls","MethodExpression","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/^\\s*platform (\\S+)/).flatten"]
   - ["NoControls","MethodExpression","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/^\\s*platform (\\S+)/).uniq"]
   - ["NoControls","MethodExpression","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.start_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")"]
   - ["NoControls","MethodExpression","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.end_with?(\"Linux \") : system == \"macOS\""]
-  - ["NoControls","NumberLiteral","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 0]"]
-  - ["NoControls","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/\\A\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\S*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\S+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\s*Android\\s0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","Regex","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"#{output.match?(/^\\sAndroid\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\""]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/\\A\\s*Machine:\\s+(.+?)\\s*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/\\s*Machine:\\s+(.+?)\\s*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\S*Machine:\\s+(.+?)\\s*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\S+(.+?)\\s*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s(.+?)\\s*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.)\\s*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\S*$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\s$/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\s*/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\s*Machine:\\s+(.+?)\\s*\\z/, 1]"]
-  - ["NoControls","Regex","machine = output[/^\\s*Machine:\\s+(.+?)\\s*$/, 1]","machine = output[/^\\sMachine:\\s+(.+?)\\s*$/, 1]"]
   - ["NoControls","Regex","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/\\A\\s*platform (\\S+)/).flatten.uniq"]
   - ["NoControls","Regex","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/\\s*platform (\\S+)/).flatten.uniq"]
   - ["NoControls","Regex","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/^\\S*platform (\\S+)/).flatten.uniq"]
   - ["NoControls","Regex","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/^\\s*platform (\\S)/).flatten.uniq"]
   - ["NoControls","Regex","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/^\\s*platform (\\s+)/).flatten.uniq"]
   - ["NoControls","Regex","platforms = output.scan(/^\\s*platform (\\S+)/).flatten.uniq","platforms = output.scan(/^\\splatform (\\S+)/).flatten.uniq"]
-  - ["NoControls","StringLiteral","\"#{output.match?(/^\\s*Android\\s+0x/) ? 'Android' : 'Linux'} #{MACHINES.fetch(machine, machine)}\"","\"\""]
-  - ["NoControls","StringLiteral","install: \"Install the Android NDK again: #{ndk.root} has no llvm-readelf.\")","install: \"\")"]
   - ["NoControls","StringLiteral","ndk = @ndk or raise Error, \"reading an Android library needs the NDK\"","ndk = @ndk or raise Error, \"\""]
   - ["NoControls","StringLiteral","output, status = capture(\"xcrun\", \"vtool\", \"-show-build\", path, install: Xcode::INSTALL)","output, status = capture(\"\", \"vtool\", \"-show-build\", path, install: Xcode::INSTALL)"]
   - ["NoControls","StringLiteral","output, status = capture(\"xcrun\", \"vtool\", \"-show-build\", path, install: Xcode::INSTALL)","output, status = capture(\"xcrun\", \"\", \"-show-build\", path, install: Xcode::INSTALL)"]
   - ["NoControls","StringLiteral","output, status = capture(\"xcrun\", \"vtool\", \"-show-build\", path, install: Xcode::INSTALL)","output, status = capture(\"xcrun\", \"vtool\", \"\", path, install: Xcode::INSTALL)"]
-  - ["NoControls","StringLiteral","output, status = capture(File.join(ndk.bin, \"llvm-readelf\"), \"-h\", \"-n\", path,","output, status = capture(File.join(ndk.bin, \"\"), \"-h\", \"-n\", path,"]
-  - ["NoControls","StringLiteral","output, status = capture(File.join(ndk.bin, \"llvm-readelf\"), \"-h\", \"-n\", path,","output, status = capture(File.join(ndk.bin, \"llvm-readelf\"), \"\", \"-n\", path,"]
-  - ["NoControls","StringLiteral","output, status = capture(File.join(ndk.bin, \"llvm-readelf\"), \"-h\", \"-n\", path,","output, status = capture(File.join(ndk.bin, \"llvm-readelf\"), \"-h\", \"\", path,"]
   - ["NoControls","StringLiteral","platforms.map { |platform| APPLE.fetch(platform, platform) }.join(\" and \")","platforms.map { |platform| APPLE.fetch(platform, platform) }.join(\"\")"]
-  - ["NoControls","StringLiteral","return \"no Android system\" if !status.success? || machine.nil?","return \"\" if !status.success? || machine.nil?"]
   - ["NoControls","StringLiteral","return \"no Apple system\" if !status.success? || platforms.empty?","return \"\" if !status.success? || platforms.empty?"]
   - ["NoControls","StringLiteral","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")"]
   - ["NoControls","StringLiteral","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"\") ? \"IOSSIMULATOR\" : \"IOS\")"]
@@ -3509,26 +3425,11 @@ lib/fledge/mobile_extensions/built_for.rb:
   - ["NoControls","StringLiteral","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"IOS\")","target.abi ? \"Android #{target.abi}\" : APPLE.fetch(target.name.end_with?(\"-simulator\") ? \"IOSSIMULATOR\" : \"\")"]
   - ["NoControls","StringLiteral","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.start_with?(\"\") : system == \"macOS\""]
   - ["NoControls","StringLiteral","target.abi ? system.start_with?(\"Linux \") : system == \"macOS\"","target.abi ? system.start_with?(\"Linux \") : system == \"\""]
-  - ["NoControls","SymbolLiteral","install: \"Install the Android NDK again: #{ndk.root} has no llvm-readelf.\")","pym_was_here: \"Install the Android NDK again: #{ndk.root} has no llvm-readelf.\")"]
   - ["NoControls","SymbolLiteral","output, status = capture(\"xcrun\", \"vtool\", \"-show-build\", path, install: Xcode::INSTALL)","output, status = capture(\"xcrun\", \"vtool\", \"-show-build\", path, pym_was_here: Xcode::INSTALL)"]
   - ["NoControls","SymbolLiteral","raise Command.missing(command, e, install:)","raise Command.missing(command, e, pym_was_here: install)"]
   tests:
+  - "test/mobile_built_for_test.rb"
   - "test/mobile_extensions_test.rb"
-  static:
-  - ["FalselyAccepted","ObjectLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = {}.freeze"]
-  - ["FalselyAccepted","ObjectLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = {}.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"\" => \"Mac Catalyst\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"Mac Catalyst\" }.freeze","APPLE = { \"IOS\" => \"iOS\", \"IOSSIMULATOR\" => \"the iOS Simulator\", \"MACOS\" => \"macOS\", \"MACCATALYST\" => \"\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"x86_64\" }.freeze","MACHINES = { \"AArch64\" => \"arm64-v8a\", \"Advanced Micro Devices X86-64\" => \"\" }.freeze"]
 lib/fledge/mobile_extensions/cmake.rb:
   misses:
   - ["FalselyAccepted","Regex","match = /\\A(?<arch>[^-]+)-apple-ios(?<version>[\\d.]+)(?:-simulator)?\\z/.match(triple) or","match = /(?<arch>[^-]+)-apple-ios(?<version>[\\d.]+)(?:-simulator)?\\z/.match(triple) or"]
@@ -3756,15 +3657,13 @@ lib/fledge/mobile_extensions/linking.rb:
 lib/fledge/mobile_extensions/ndk.rb:
   misses:
   - ["FalselyAccepted","StringLiteral","RECOMMENDED = \"30.0.16248370\"","RECOMMENDED = \"\""]
-  - ["FalselyAccepted","StringLiteral","TAGS = { \"arm64-darwin\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze","TAGS = { \"\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","TAGS = { \"arm64-darwin\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze","TAGS = { \"arm64-darwin\" => \"\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze"]
   tests:
+  - "test/mobile_android_targets_test.rb"
+  - "test/mobile_build_test.rb"
+  - "test/mobile_built_for_test.rb"
   - "test/mobile_extensions_test.rb"
+  - "test/ruby_spec_test.rb"
   - "test/settings_test.rb"
-  static:
-  - ["FalselyAccepted","StringLiteral","RECOMMENDED = \"30.0.16248370\"","RECOMMENDED = \"\""]
-  - ["FalselyAccepted","StringLiteral","TAGS = { \"arm64-darwin\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze","TAGS = { \"\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","TAGS = { \"arm64-darwin\" => \"darwin-x86_64\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze","TAGS = { \"arm64-darwin\" => \"\", \"x86_64-linux\" => \"linux-x86_64\" }.freeze"]
 lib/fledge/mobile_extensions/rake_build.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","return FfiLibrary.new(gem: gem.name, file:, path:, links: []) if system == wanted","return FfiLibrary.new(gem: gem.name, file:, path:, links: [\"pym was here\"]) if system == wanted"]
@@ -3857,14 +3756,17 @@ lib/fledge/mobile_extensions/rake_build.rb:
 lib/fledge/mobile_extensions/runner.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","scrubbed = @env.to_h.keys.grep(NativeBuild::SCRUBBED) + FOREIGN","scrubbed = @env.to_h.keys.grep(NativeBuild::SCRUBBED) - FOREIGN"]
-  - ["FalselyAccepted","ConditionalExpression","raise Error, \"#{what} failed; the tools' output is above\" unless status.success?","raise Error, \"#{what} failed; the tools' output is above\" unless false"]
-  - ["FalselyAccepted","LogicalOperator","status = Open3.popen2e(env, *command, chdir: chdir || Dir.pwd) do |_, output, thread|","status = Open3.popen2e(env, *command, chdir: chdir && Dir.pwd) do |_, output, thread|"]
+  - ["FalselyAccepted","BlockStatement","output.each_line { |line| @log.puts line }","output.each_line { |line| nil }"]
+  - ["FalselyAccepted","ConditionalExpression","raise Error, failed(env, what) unless status.success?","raise Error, failed(env, what) unless false"]
   - ["FalselyAccepted","OptionalChaining","@log.puts \"#{what[0]&.upcase}#{what[1..]}\"","@log.puts \"#{what[0].upcase}#{what[1..]}\""]
-  - ["NoControls","BlockStatement","output.each_line { |line| @log.puts line }","output.each_line { |line| nil }"]
+  - ["NoControls","BlockStatement","path = env.fetch(\"PATH\") { @env.to_h[\"PATH\"] }.to_s","path = env.fetch(\"PATH\") { nil }.to_s"]
   - ["NoControls","BlockStatement","raise Command.missing(command, e)","nil"]
-  - ["NoControls","NullLiteral","def call(env, *command, what:, chdir: nil)","def call(env, *command, what:, chdir: \"pym was here!\")"]
+  - ["NoControls","StringLiteral","path = env.fetch(\"PATH\") { @env.to_h[\"PATH\"] }.to_s","path = env.fetch(\"PATH\") { @env.to_h[\"\"] }.to_s"]
   tests:
+  - "test/mobile_build_test.rb"
   - "test/mobile_extensions_test.rb"
+  - "test/mobile_runner_test.rb"
+  - "test/ruby_spec_test.rb"
 lib/fledge/mobile_extensions/rust.rb:
   misses:
   - ["FalselyAccepted","StringLiteral","SHIM = <<~'RUBY'","SHIM = \"\""]
@@ -3895,30 +3797,49 @@ lib/fledge/mobile_extensions/sources.rb:
   - ["NoControls","StringLiteral","else raise Error, \"#{package.spec.full_name} is not a gem from a gem server, from git, or from a folder\"","else raise Error, \"\""]
   tests:
   - "test/mobile_extensions_test.rb"
+lib/fledge/mobile_extensions/spaceless_names.rb:
+  misses: []
+  tests:
+  - "test/mobile_build_test.rb"
+  - "test/mobile_extensions_test.rb"
+  - "test/mobile_gem_host_test.rb"
+  - "test/mobile_spaceless_names_test.rb"
 lib/fledge/mobile_extensions/targets.rb:
   misses:
-  - ["FalselyAccepted","ArrayDeclaration","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact","tools = [].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact"]
   - ["FalselyAccepted","BlockStatement","framework = File.join(root, \"OutfittedRuby.framework\")","nil"]
   - ["FalselyAccepted","BlockStatement","path = File.join(@work, \"toolchains\", \"#{name}.cmake\")","nil"]
+  - ["FalselyAccepted","BlockStatement","return into if File.directory?(File.join(into, \"jni\"))","nil if File.directory?(File.join(into, \"jni\"))"]
   - ["FalselyAccepted","CallExpression","File.write(path, text)","nil"]
-  - ["FalselyAccepted","ConditionalExpression","if ndk","if false"]
+  - ["FalselyAccepted","ConditionalExpression","next unless entry.file? && entry.name.start_with?(\"jni/\")","next unless true"]
+  - ["FalselyAccepted","ConditionalExpression","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(script)","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless true"]
+  - ["FalselyAccepted","ConditionalExpression","return into if File.directory?(File.join(into, \"jni\"))","return into if false"]
   - ["FalselyAccepted","ConditionalExpression","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\"","sdk = false ? \"iphonesimulator\" : \"iphoneos\""]
   - ["FalselyAccepted","ConditionalExpression","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\"","sdk = true ? \"iphonesimulator\" : \"iphoneos\""]
+  - ["FalselyAccepted","LogicalOperator","next unless entry.file? && entry.name.start_with?(\"jni/\")","next unless entry.file? || entry.name.start_with?(\"jni/\")"]
+  - ["FalselyAccepted","MethodExpression","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\"), ndk.make_folder].compact.join(File::PATH_SEPARATOR),","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\"), ndk.make_folder].join(File::PATH_SEPARATOR),"]
   - ["FalselyAccepted","MethodExpression","Command.run(\"xcrun\", \"--sdk\", sdk, *, install: Xcode::INSTALL).strip","Command.run(\"xcrun\", \"--sdk\", sdk, *, install: Xcode::INSTALL)"]
+  - ["FalselyAccepted","MethodExpression","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).last.to_s, arch)"]
   - ["FalselyAccepted","MethodExpression","path = Dir.glob(File.join(root, \"lib\", \"ruby\", \"*\", \"*\", \"rbconfig.rb\")).first or raise Error, \"#{root} holds no Ruby for a phone: no rbconfig.rb\"","path = Dir.glob(File.join(root, \"lib\", \"ruby\", \"*\", \"*\", \"rbconfig.rb\")).last or raise Error, \"#{root} holds no Ruby for a phone: no rbconfig.rb\""]
   - ["FalselyAccepted","MethodExpression","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\"","sdk = slice.start_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\""]
   - ["FalselyAccepted","MethodExpression","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }"]
   - ["FalselyAccepted","NullLiteral","Target.new(name: slice, root:, arch_dir:, libdir: root, environment: with_tools(environment), abi: nil)","Target.new(name: slice, root:, arch_dir:, libdir: root, environment: with_tools(environment), abi: \"pym was here!\")"]
   - ["FalselyAccepted","ObjectLiteral","environment = {","environment = {}"]
   - ["FalselyAccepted","ObjectLiteral","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }","{}"]
+  - ["FalselyAccepted","Regex","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\d/).first.to_s, arch)"]
+  - ["FalselyAccepted","StringLiteral","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),","\"\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),"]
   - ["FalselyAccepted","StringLiteral","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(slice, CMake.ios(triple:, sysroot:, cc:, cxx:)),","\"\" => toolchain_file(slice, CMake.ios(triple:, sysroot:, cc:, cxx:)),"]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_CC\" => \"#{cc} -target #{triple} -isysroot #{sysroot}\",","\"\" => \"#{cc} -target #{triple} -isysroot #{sysroot}\","]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_CC\" => \"#{cc} -target #{triple} -isysroot #{sysroot}\",","\"FLEDGE_CC\" => \"\","]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_CXX\" => \"#{cxx} -target #{triple} -isysroot #{sysroot}\",","\"\" => \"#{cxx} -target #{triple} -isysroot #{sysroot}\","]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_CXX\" => \"#{cxx} -target #{triple} -isysroot #{sysroot}\",","\"FLEDGE_CXX\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"FLEDGE_DLDFLAGS\" => DLDFLAGS,","\"\" => DLDFLAGS,"]
   - ["FalselyAccepted","StringLiteral","\"FLEDGE_DLDFLAGS\" => IOS_DLDFLAGS,","\"\" => IOS_DLDFLAGS,"]
-  - ["FalselyAccepted","StringLiteral","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze","ANDROID_ABIS = { \"\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"\" => \"x86_64\" }.freeze"]
+  - ["FalselyAccepted","StringLiteral","\"FLEDGE_LDSHAREDXX\" => \"$(CXX) -shared\",","\"\" => \"$(CXX) -shared\","]
+  - ["FalselyAccepted","StringLiteral","\"FLEDGE_LDSHAREDXX\" => \"$(CXX) -shared\",","\"FLEDGE_LDSHAREDXX\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"FLEDGE_LIBRUBYARG\" => \"-L#{libdir} -lruby\",","\"\" => \"-L#{libdir} -lruby\","]
+  - ["FalselyAccepted","StringLiteral","\"FLEDGE_LIBRUBYARG\" => \"-L#{libdir} -lruby\",","\"FLEDGE_LIBRUBYARG\" => \"\","]
+  - ["FalselyAccepted","StringLiteral","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\"), ndk.make_folder].compact.join(File::PATH_SEPARATOR),","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"\", \"\"), ndk.make_folder].compact.join(File::PATH_SEPARATOR),"]
+  - ["FalselyAccepted","StringLiteral","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\"), ndk.make_folder].compact.join(File::PATH_SEPARATOR),","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"pym was here!\"), ndk.make_folder].compact.join(File::PATH_SEPARATOR),"]
   - ["FalselyAccepted","StringLiteral","Command.run(\"xcrun\", \"--sdk\", sdk, *, install: Xcode::INSTALL).strip","Command.run(\"xcrun\", \"\", sdk, *, install: Xcode::INSTALL).strip"]
   - ["FalselyAccepted","StringLiteral","IOS_DLDFLAGS = \"-Wl,-headerpad_max_install_names\"","IOS_DLDFLAGS = \"\""]
   - ["FalselyAccepted","StringLiteral","cc = xcrun(sdk, \"--find\", \"clang\")","cc = xcrun(sdk, \"\", \"clang\")"]
@@ -3927,96 +3848,31 @@ lib/fledge/mobile_extensions/targets.rb:
   - ["FalselyAccepted","StringLiteral","cxx = xcrun(sdk, \"--find\", \"clang++\")","cxx = xcrun(sdk, \"--find\", \"\")"]
   - ["FalselyAccepted","StringLiteral","environment.merge(tools, \"PKG_CONFIG\" => \"false\")","environment.merge(tools, \"\" => \"false\")"]
   - ["FalselyAccepted","StringLiteral","environment.merge(tools, \"PKG_CONFIG\" => \"false\")","environment.merge(tools, \"PKG_CONFIG\" => \"\")"]
+  - ["FalselyAccepted","StringLiteral","folder = File.join(@work, \"android-tools\")","folder = File.join(@work, \"\")"]
   - ["FalselyAccepted","StringLiteral","framework = File.join(root, \"OutfittedRuby.framework\")","framework = File.join(root, \"\")"]
+  - ["FalselyAccepted","StringLiteral","into = File.join(@work, \"aar\")","into = File.join(@work, \"\")"]
+  - ["FalselyAccepted","StringLiteral","next unless entry.file? && entry.name.start_with?(\"jni/\")","next unless entry.file? && entry.name.start_with?(\"\")"]
   - ["FalselyAccepted","StringLiteral","path = File.join(@work, \"toolchains\", \"#{name}.cmake\")","path = File.join(@work, \"\", \"#{name}.cmake\")"]
+  - ["FalselyAccepted","StringLiteral","return into if File.directory?(File.join(into, \"jni\"))","return into if File.directory?(File.join(into, \"\"))"]
   - ["FalselyAccepted","StringLiteral","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\"","sdk = slice.end_with?(\"\") ? \"iphonesimulator\" : \"iphoneos\""]
   - ["FalselyAccepted","StringLiteral","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\"","sdk = slice.end_with?(\"-simulator\") ? \"\" : \"iphoneos\""]
   - ["FalselyAccepted","StringLiteral","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"iphoneos\"","sdk = slice.end_with?(\"-simulator\") ? \"iphonesimulator\" : \"\""]
   - ["FalselyAccepted","StringLiteral","sysroot = xcrun(sdk, \"--show-sdk-path\")","sysroot = xcrun(sdk, \"\")"]
-  - ["FalselyAccepted","StringLiteral","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"FLEDGE_#{name}\"]] }.compact","tools = %w[CC CXX AR RANLIB].to_h { |name| [name, environment[\"\"]] }.compact"]
   - ["FalselyAccepted","StringLiteral","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }","{ \"\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }"]
   - ["FalselyAccepted","StringLiteral","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }","{ \"FLEDGE_HEADERS\" => File.join(framework, \"\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }"]
   - ["FalselyAccepted","StringLiteral","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"\" => \"-F#{root} -framework OutfittedRuby\" }"]
   - ["FalselyAccepted","StringLiteral","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"-F#{root} -framework OutfittedRuby\" }","{ \"FLEDGE_HEADERS\" => File.join(framework, \"Headers\"), \"FLEDGE_LIBRUBYARG\" => \"\" }"]
-  - ["NoControls","ArrayDeclaration","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\")].join(File::PATH_SEPARATOR),","\"PATH\" => [].join(File::PATH_SEPARATOR),"]
-  - ["NoControls","BlockStatement","ANDROID_ABIS.map { |arch, abi| android_target(arch, abi, tree, aar, ndk) }","ANDROID_ABIS.map { |arch, abi| nil }"]
-  - ["NoControls","BlockStatement","Command.run(cc, \"-print-resource-dir\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip","nil"]
-  - ["NoControls","BlockStatement","aar = unpack_aar(File.join(tree, \"OutfittedRuby.aar\"))","nil"]
-  - ["NoControls","BlockStatement","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","nil"]
-  - ["NoControls","BlockStatement","folder = File.join(@work, \"android-tools\")","nil"]
-  - ["NoControls","BlockStatement","into = File.join(@work, \"aar\")","nil"]
-  - ["NoControls","BlockStatement","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(cc)","nil unless File.file?(cc)"]
-  - ["NoControls","BlockStatement","return into if File.directory?(File.join(into, \"jni\"))","nil if File.directory?(File.join(into, \"jni\"))"]
-  - ["NoControls","BooleanLiteral","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(cc)","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" if File.file?(cc)"]
-  - ["NoControls","CallExpression","FileUtils.mkdir_p(folder)","nil"]
-  - ["NoControls","CallExpression","FileUtils.mkdir_p(into)","nil"]
-  - ["NoControls","CallExpression","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","nil"]
-  - ["NoControls","ConditionalExpression","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(cc)","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless false"]
-  - ["NoControls","ConditionalExpression","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(cc)","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless true"]
-  - ["NoControls","ConditionalExpression","return into if File.directory?(File.join(into, \"jni\"))","return into if false"]
-  - ["NoControls","ConditionalExpression","return into if File.directory?(File.join(into, \"jni\"))","return into if true"]
-  - ["NoControls","MethodExpression","Command.run(cc, \"-print-resource-dir\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip","Command.run(cc, \"-print-resource-dir\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\")"]
-  - ["NoControls","MethodExpression","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).last.to_s, arch)"]
-  - ["NoControls","ObjectLiteral","environment = {","environment = {}"]
-  - ["NoControls","Regex","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\D/).first.to_s, arch)"]
-  - ["NoControls","Regex","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\d/).first.to_s, arch)"]
-  - ["NoControls","StringLiteral","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),","\"\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),"]
-  - ["NoControls","StringLiteral","\"FLEDGE_AR\" => File.join(ndk.bin, \"llvm-ar\"),","\"\" => File.join(ndk.bin, \"llvm-ar\"),"]
-  - ["NoControls","StringLiteral","\"FLEDGE_AR\" => File.join(ndk.bin, \"llvm-ar\"),","\"FLEDGE_AR\" => File.join(ndk.bin, \"\"),"]
-  - ["NoControls","StringLiteral","\"FLEDGE_CC\" => cc,","\"\" => cc,"]
-  - ["NoControls","StringLiteral","\"FLEDGE_CXX\" => \"#{cc}++\",","\"\" => \"#{cc}++\","]
-  - ["NoControls","StringLiteral","\"FLEDGE_CXX\" => \"#{cc}++\",","\"FLEDGE_CXX\" => \"\","]
-  - ["NoControls","StringLiteral","\"FLEDGE_DLDFLAGS\" => DLDFLAGS,","\"\" => DLDFLAGS,"]
-  - ["NoControls","StringLiteral","\"FLEDGE_LDSHAREDXX\" => \"$(CXX) -shared\",","\"\" => \"$(CXX) -shared\","]
-  - ["NoControls","StringLiteral","\"FLEDGE_LDSHAREDXX\" => \"$(CXX) -shared\",","\"FLEDGE_LDSHAREDXX\" => \"\","]
-  - ["NoControls","StringLiteral","\"FLEDGE_LIBRUBYARG\" => \"-L#{libdir} -lruby\",","\"\" => \"-L#{libdir} -lruby\","]
-  - ["NoControls","StringLiteral","\"FLEDGE_LIBRUBYARG\" => \"-L#{libdir} -lruby\",","\"FLEDGE_LIBRUBYARG\" => \"\","]
-  - ["NoControls","StringLiteral","\"FLEDGE_RANLIB\" => File.join(ndk.bin, \"llvm-ranlib\"),","\"\" => File.join(ndk.bin, \"llvm-ranlib\"),"]
-  - ["NoControls","StringLiteral","\"FLEDGE_RANLIB\" => File.join(ndk.bin, \"llvm-ranlib\"),","\"FLEDGE_RANLIB\" => File.join(ndk.bin, \"\"),"]
-  - ["NoControls","StringLiteral","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\")].join(File::PATH_SEPARATOR),","\"\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\")].join(File::PATH_SEPARATOR),"]
-  - ["NoControls","StringLiteral","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\")].join(File::PATH_SEPARATOR),","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"\", \"\")].join(File::PATH_SEPARATOR),"]
-  - ["NoControls","StringLiteral","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"\")].join(File::PATH_SEPARATOR),","\"PATH\" => [strip_folder(ndk), ENV.fetch(\"PATH\", \"pym was here!\")].join(File::PATH_SEPARATOR),"]
-  - ["NoControls","StringLiteral","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")","Command.run(\"\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")"]
-  - ["NoControls","StringLiteral","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")","Command.run(\"unzip\", \"\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")"]
-  - ["NoControls","StringLiteral","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")","Command.run(\"unzip\", \"-q\", \"\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")"]
-  - ["NoControls","StringLiteral","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")"]
-  - ["NoControls","StringLiteral","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"\")"]
-  - ["NoControls","StringLiteral","Command.run(cc, \"-print-resource-dir\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip","Command.run(cc, \"\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip"]
-  - ["NoControls","StringLiteral","Command.run(cc, \"-print-resource-dir\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip","Command.run(cc, \"-print-resource-dir\", install: \"\").strip"]
+  - ["NoControls","BlockStatement","next unless entry.file? && entry.name.start_with?(\"jni/\")","nil unless entry.file? && entry.name.start_with?(\"jni/\")"]
+  - ["NoControls","BlockStatement","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(script)","nil unless File.file?(script)"]
   - ["NoControls","StringLiteral","File.read(path)[/CONFIG\\[\"CC\"\\] = \"([^\"]+)\"/, 1] or raise Error, \"#{path} records no compiler\"","File.read(path)[/CONFIG\\[\"CC\"\\] = \"([^\"]+)\"/, 1] or raise Error, \"\""]
-  - ["NoControls","StringLiteral","FileUtils.ln_sf(File.join(ndk.bin, \"llvm-strip\"), File.join(folder, \"strip\"))","FileUtils.ln_sf(File.join(ndk.bin, \"\"), File.join(folder, \"strip\"))"]
-  - ["NoControls","StringLiteral","FileUtils.ln_sf(File.join(ndk.bin, \"llvm-strip\"), File.join(folder, \"strip\"))","FileUtils.ln_sf(File.join(ndk.bin, \"llvm-strip\"), File.join(folder, \"\"))"]
-  - ["NoControls","StringLiteral","aar = unpack_aar(File.join(tree, \"OutfittedRuby.aar\"))","aar = unpack_aar(File.join(tree, \"\"))"]
-  - ["NoControls","StringLiteral","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)"]
-  - ["NoControls","StringLiteral","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)"]
-  - ["NoControls","StringLiteral","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)"]
-  - ["NoControls","StringLiteral","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"ruby\")).grep(/\\A\\d/).first.to_s, arch)","arch_dir = File.join(tree, \"lib\", \"ruby\", Dir.children(File.join(tree, \"lib\", \"\")).grep(/\\A\\d/).first.to_s, arch)"]
-  - ["NoControls","StringLiteral","folder = File.join(@work, \"android-tools\")","folder = File.join(@work, \"\")"]
-  - ["NoControls","StringLiteral","into = File.join(@work, \"aar\")","into = File.join(@work, \"\")"]
-  - ["NoControls","StringLiteral","libdir = File.join(aar, \"jni\", abi)","libdir = File.join(aar, \"\", abi)"]
   - ["NoControls","StringLiteral","path = Dir.glob(File.join(root, \"lib\", \"ruby\", \"*\", \"*\", \"rbconfig.rb\")).first or raise Error, \"#{root} holds no Ruby for a phone: no rbconfig.rb\"","path = Dir.glob(File.join(root, \"lib\", \"ruby\", \"*\", \"*\", \"rbconfig.rb\")).first or raise Error, \"\""]
-  - ["NoControls","StringLiteral","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(cc)","raise Error, \"\" unless File.file?(cc)"]
-  - ["NoControls","StringLiteral","return into if File.directory?(File.join(into, \"jni\"))","return into if File.directory?(File.join(into, \"\"))"]
+  - ["NoControls","StringLiteral","raise Error, \"#{ndk.root} has no #{compiler}, which Android's Ruby was built with\" unless File.file?(script)","raise Error, \"\" unless File.file?(script)"]
   - ["NoControls","StringLiteral","triple = recorded_compiler(arch_dir)[/-target (\\S+)/, 1] or raise Error, \"#{arch_dir}/rbconfig.rb records no target triple\"","triple = recorded_compiler(arch_dir)[/-target (\\S+)/, 1] or raise Error, \"\""]
-  - ["NoControls","SymbolLiteral","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, pym_was_here: compiler)),"]
-  - ["NoControls","SymbolLiteral","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, pym_was_here: abi, compiler:)),"]
-  - ["NoControls","SymbolLiteral","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),","\"CMAKE_TOOLCHAIN_FILE\" => toolchain_file(arch, CMake.android(pym_was_here: ndk.root, abi:, compiler:)),"]
-  - ["NoControls","SymbolLiteral","**Rust.android(arch, bin: ndk.bin, cc:, resource: resource_dir(cc, ndk)),","**Rust.android(arch, bin: ndk.bin, cc:, pym_was_here: resource_dir(cc, ndk)),"]
-  - ["NoControls","SymbolLiteral","**Rust.android(arch, bin: ndk.bin, cc:, resource: resource_dir(cc, ndk)),","**Rust.android(arch, bin: ndk.bin, pym_was_here: cc, resource: resource_dir(cc, ndk)),"]
-  - ["NoControls","SymbolLiteral","**Rust.android(arch, bin: ndk.bin, cc:, resource: resource_dir(cc, ndk)),","**Rust.android(arch, pym_was_here: ndk.bin, cc:, resource: resource_dir(cc, ndk)),"]
-  - ["NoControls","SymbolLiteral","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, install: \"Install unzip, which unpacks the Android runtime's AAR.\")","Command.run(\"unzip\", \"-q\", \"-o\", aar, \"-d\", into, pym_was_here: \"Install unzip, which unpacks the Android runtime's AAR.\")"]
-  - ["NoControls","SymbolLiteral","Command.run(cc, \"-print-resource-dir\", install: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip","Command.run(cc, \"-print-resource-dir\", pym_was_here: \"Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.\").strip"]
-  - ["NoControls","SymbolLiteral","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","Target.new(name: arch, pym_was_here: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)"]
-  - ["NoControls","SymbolLiteral","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), pym_was_here: abi)"]
-  - ["NoControls","SymbolLiteral","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","Target.new(name: arch, root: tree, arch_dir:, libdir:, pym_was_here: with_tools(environment), abi:)"]
-  - ["NoControls","SymbolLiteral","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","Target.new(name: arch, root: tree, arch_dir:, pym_was_here: libdir, environment: with_tools(environment), abi:)"]
-  - ["NoControls","SymbolLiteral","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","Target.new(name: arch, root: tree, pym_was_here: arch_dir, libdir:, environment: with_tools(environment), abi:)"]
-  - ["NoControls","SymbolLiteral","Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)","Target.new(pym_was_here: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)"]
   tests:
+  - "test/mobile_android_targets_test.rb"
   - "test/mobile_extensions_test.rb"
+  - "test/ruby_spec_test.rb"
   static:
-  - ["FalselyAccepted","StringLiteral","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze","ANDROID_ABIS = { \"\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze"]
-  - ["FalselyAccepted","StringLiteral","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"x86_64-linux-android\" => \"x86_64\" }.freeze","ANDROID_ABIS = { \"aarch64-linux-android\" => \"arm64-v8a\", \"\" => \"x86_64\" }.freeze"]
   - ["FalselyAccepted","StringLiteral","IOS_DLDFLAGS = \"-Wl,-headerpad_max_install_names\"","IOS_DLDFLAGS = \"\""]
 lib/fledge/mobile_platform.rb:
   misses:
@@ -4412,12 +4268,10 @@ lib/fledge/mobile_project/ios_libraries.rb:
   - ["FalselyAccepted","MethodExpression","(files.first || {}).keys.to_h { |name| [name, slices.transform_values { |named| named.fetch(name) }] }","(files.last || {}).keys.to_h { |name| [name, slices.transform_values { |named| named.fetch(name) }] }"]
   - ["FalselyAccepted","MethodExpression","@built.targets.values.first&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }","@built.targets.values.last&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }"]
   - ["FalselyAccepted","MethodExpression","raise Error, \"the app's gems built different libraries for each iOS slice: #{files.map { |named| named.values.sort }.join(' and ')}\" if","raise Error, \"the app's gems built different libraries for each iOS slice: #{files.map { |named| named.values }.join(' and ')}\" if"]
-  - ["FalselyAccepted","MethodExpression","return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, \"-\") if library.is_a?(MobileExtensions::ForeignLibrary)","return MobileExtensions::ForeignLibrary.name_for(library.file).sub(UNSAFE, \"-\") if library.is_a?(MobileExtensions::ForeignLibrary)"]
   - ["FalselyAccepted","MethodExpression","slices.values.first&.links&.each do |path|","slices.values.last&.links&.each do |path|"]
   - ["FalselyAccepted","OptionalChaining","@built.targets.values.first&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }","@built.targets.values.first.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }"]
   - ["FalselyAccepted","OptionalChaining","slices.values.first&.links&.each do |path|","slices.values.first&.links.each do |path|"]
   - ["FalselyAccepted","OptionalChaining","slices.values.first&.links&.each do |path|","slices.values.first.links&.each do |path|"]
-  - ["FalselyAccepted","StringLiteral","return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, \"-\") if library.is_a?(MobileExtensions::ForeignLibrary)","return MobileExtensions::ForeignLibrary.name_for(library.file).gsub(UNSAFE, \"\") if library.is_a?(MobileExtensions::ForeignLibrary)"]
   tests:
   - "test/ios_libraries_test.rb"
   - "test/mobile_build_test.rb"
@@ -4492,7 +4346,6 @@ lib/fledge/msix.rb:
   - ["BlockStatement","number += 1","nil"]
 lib/fledge/native_build.rb:
   misses:
-  - ["FalselyAccepted","BlockStatement","@platform = platform","nil"]
   - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
   - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
   - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)/i"]
@@ -4605,6 +4458,15 @@ lib/fledge/native_build.rb:
   - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
   - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
   - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)/i"]
+  unsure:
+  - ["ArithmeticOperator","SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + File.read(TOOLCHAIN) + <<~RUBY","SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) - File.read(TOOLCHAIN) + <<~RUBY"]
+  - ["ArithmeticOperator","SCRIPT = File.read(MSYS2) + File.read(GCC_RUNTIME) + File.read(TOOLCHAIN) + <<~RUBY","SCRIPT = File.read(MSYS2) - File.read(GCC_RUNTIME) + File.read(TOOLCHAIN) + <<~RUBY"]
+  - ["StringLiteral","GCC_RUNTIME = File.join(File.dirname(__FILE__), \"native_build\", \"gcc_runtime.rb\")","GCC_RUNTIME = File.join(File.dirname(__FILE__), \"\", \"gcc_runtime.rb\")"]
+  - ["StringLiteral","GCC_RUNTIME = File.join(File.dirname(__FILE__), \"native_build\", \"gcc_runtime.rb\")","GCC_RUNTIME = File.join(File.dirname(__FILE__), \"native_build\", \"\")"]
+  - ["StringLiteral","MSYS2 = File.join(File.dirname(__FILE__), \"native_build\", \"msys2.rb\")","MSYS2 = File.join(File.dirname(__FILE__), \"\", \"msys2.rb\")"]
+  - ["StringLiteral","MSYS2 = File.join(File.dirname(__FILE__), \"native_build\", \"msys2.rb\")","MSYS2 = File.join(File.dirname(__FILE__), \"native_build\", \"\")"]
+  - ["StringLiteral","TOOLCHAIN = File.join(File.dirname(__FILE__), \"native_build\", \"toolchain.rb\")","TOOLCHAIN = File.join(File.dirname(__FILE__), \"\", \"toolchain.rb\")"]
+  - ["StringLiteral","TOOLCHAIN = File.join(File.dirname(__FILE__), \"native_build\", \"toolchain.rb\")","TOOLCHAIN = File.join(File.dirname(__FILE__), \"native_build\", \"\")"]
 lib/fledge/native_build/built_files.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| path.start_with?(\"#{folder}/\") } }","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| nil } }"]
@@ -4624,14 +4486,12 @@ lib/fledge/native_build/built_files.rb:
   - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)\\z/","LIBRARY = /\\.(?:so(?:\\.\\d+)*|bundle|dylib|dll)/"]
 lib/fledge/native_build/floors.rb:
   misses:
-  - ["FalselyAccepted","BlockStatement","return [] unless floor","nil unless floor"]
   - ["FalselyAccepted","BlockStatement","return nil unless floor","nil unless floor"]
   - ["FalselyAccepted","ConditionalExpression","[entry.path, content] if entry.type == :file && Binary.format_of(content.byteslice(0, 8).to_s) == format","[entry.path, content] if entry.type == :file && true"]
   - ["FalselyAccepted","ConditionalExpression","[entry.path, content] if entry.type == :file && Binary.format_of(content.byteslice(0, 8).to_s) == format","[entry.path, content] if true"]
   - ["FalselyAccepted","ConditionalExpression","[entry.path, content] if entry.type == :file && Binary.format_of(content.byteslice(0, 8).to_s) == format","[entry.path, content] if true && Binary.format_of(content.byteslice(0, 8).to_s) == format"]
   - ["FalselyAccepted","ConditionalExpression","[path, found] if found","[path, found] if true"]
   - ["FalselyAccepted","ConditionalExpression","entries = entries.uniq { |entry| (entry.type == :file) ? entry.content.to_s : entry.path }","entries = entries.uniq { |entry| (true) ? entry.content.to_s : entry.path }"]
-  - ["FalselyAccepted","ConditionalExpression","return [] unless floor","return [] unless true"]
   - ["FalselyAccepted","ConditionalExpression","return nil unless floor","return nil unless true"]
   - ["FalselyAccepted","LogicalOperator","[entry.path, content] if entry.type == :file && Binary.format_of(content.byteslice(0, 8).to_s) == format","[entry.path, content] if entry.type == :file || Binary.format_of(content.byteslice(0, 8).to_s) == format"]
   - ["FalselyAccepted","MethodExpression","paths = newer.flat_map(&:keys).uniq","paths = newer.flat_map(&:keys)"]
@@ -4639,12 +4499,17 @@ lib/fledge/native_build/floors.rb:
   - ["NoControls","BlockStatement","entries = entries.uniq { |entry| (entry.type == :file) ? entry.content.to_s : entry.path }","entries = entries.uniq { |entry| (entry.type == :file) ? entry.content.to_s : nil }"]
   tests:
   - "test/app_gems_test.rb"
+  - "test/assembly_fledge_tool_test.rb"
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
   - "test/deb_test.rb"
+  - "test/default_contents_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/native_build_floors_test.rb"
+  - "test/npm_test.rb"
+  - "test/packages_test.rb"
+  - "test/wheel_test.rb"
 lib/fledge/native_build/gcc_runtime.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","found = LIBRARIES.fetch(platform, []).map { |name| File.join(from, name) }.select { |path| File.file?(path) }","found = LIBRARIES.fetch(platform, [\"pym was here\"]).map { |name| File.join(from, name) }.select { |path| File.file?(path) }"]
@@ -5721,6 +5586,7 @@ lib/fledge/runtime_contents.rb:
   - ["FalselyAccepted","MethodExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.end_with?(prefix) && !inside.end_with?(\"/\") }"]
   - ["FalselyAccepted","MethodExpression","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.end_with?(\"/\") }","binaries = inside_all.select { |inside| inside.start_with?(prefix) && !inside.start_with?(\"/\") }"]
   - ["FalselyAccepted","MethodExpression","contents.with(patchlevel:, libraries: found.map { |library| File.basename(library) }.uniq.sort.freeze, arch: arch.to_s,","contents.with(patchlevel:, libraries: found.map { |library| File.basename(library) }.sort.freeze, arch: arch.to_s,"]
+  - ["FalselyAccepted","MethodExpression","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.first.to_s, gems: gems.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")"]
   - ["FalselyAccepted","MethodExpression","new(gem_dir: gem_dirs.first.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")","new(gem_dir: gem_dirs.last.to_s, gems: gems.sort.freeze, ruby_version: version, patchlevel: \"\", libraries: [], arch: \"\", path:, plugins: [], binaries: [], extension_api: \"\")"]
   - ["FalselyAccepted","MethodExpression","plugins: plugins.sort.freeze, binaries: binaries.sort.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")","plugins: plugins.freeze, binaries: binaries.sort.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")"]
   - ["FalselyAccepted","MethodExpression","plugins: plugins.sort.freeze, binaries: binaries.sort.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")","plugins: plugins.sort.freeze, binaries: binaries.freeze, extension_api: \"#{File.basename(contents.gem_dir)}#{'-static' unless shared}\")"]
@@ -5729,13 +5595,9 @@ lib/fledge/runtime_contents.rb:
   - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d)*|dylib|dll)\\z/i"]
   - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)/i"]
   - ["FalselyAccepted","Regex","LIBRARY = /\\.(?:so(?:\\.\\d+)*|dylib|dll)\\z/i","LIBRARY = /\\.(?:so(?:\\.\\d+)|dylib|dll)\\z/i"]
-  - ["FalselyAccepted","Regex","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}","PLUGIN = %r{(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}"]
   - ["FalselyAccepted","Regex","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+\\z}","PLUGIN = %r{\\A(?:[^/]+/)*lib/ruby/gems/[^/]+/plugins/[^/]+_plugin\\.[^/]+}"]
-  - ["FalselyAccepted","Regex","RBCONFIG = %r{\\A(?:[^/]+/)*lib/ruby/\\d[^/]*/[^/]+/rbconfig\\.rb\\z}","RBCONFIG = %r{(?:[^/]+/)*lib/ruby/\\d[^/]*/[^/]+/rbconfig\\.rb\\z}"]
   - ["FalselyAccepted","Regex","SHARED = /^\\s*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/","SHARED = /\\s*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/"]
   - ["FalselyAccepted","Regex","SHARED = /^\\s*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/","SHARED = /^\\S*CONFIG\\[\"ENABLE_SHARED\"\\] = \"yes\"/"]
-  - ["FalselyAccepted","Regex","SPECIFICATION = %r{\\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec\\z}","SPECIFICATION = %r{(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec\\z}"]
-  - ["FalselyAccepted","Regex","SPECIFICATION = %r{\\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec\\z}","SPECIFICATION = %r{\\A(?<gem_dir>(?:[^/]+/)*lib/ruby/gems/[^/]+)/specifications/(?:default/)?(?<full_name>[^/]+)\\.gemspec}"]
   - ["FalselyAccepted","Regex","VERSION_PARTS = /^\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d+)\"/","VERSION_PARTS = /\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d+)\"/"]
   - ["FalselyAccepted","Regex","VERSION_PARTS = /^\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d+)\"/","VERSION_PARTS = /^\\s*CONFIG\\[\"(MAJOR|MINOR|TEENY|PATCHLEVEL)\"\\] = \"(-?\\d)\"/"]
   - ["FalselyAccepted","Regex","[gem_dir.sub(%r{/?lib/ruby/gems/[^/]+\\z}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")","[gem_dir.sub(%r{/?lib/ruby/gems/[^/]+}, \"\"), \"bin\"].reject(&:empty?).join(\"/\")"]
@@ -5773,6 +5635,19 @@ lib/fledge/runtime_contents.rb:
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/runtime_contents_test.rb"
+lib/fledge/runtime_join.rb:
+  misses: []
+  tests:
+  - "test/deliver_notices_test.rb"
+  - "test/license_audit_outfit_android_test.rb"
+  - "test/license_audit_outfit_ios_test.rb"
+  - "test/license_audit_outfit_test.rb"
+  - "test/license_audit_test.rb"
+  - "test/runtime_builder_kit_test.rb"
+  - "test/runtime_builder_outfit_test.rb"
+  - "test/runtime_builder_test.rb"
+  - "test/runtime_join_test.rb"
+  - "test/source_bundle_test.rb"
 lib/fledge/runtimes.rb:
   misses:
   - ["FalselyAccepted","ConditionalExpression","next if line.strip.empty?","next if false"]
@@ -5780,7 +5655,6 @@ lib/fledge/runtimes.rb:
   - ["FalselyAccepted","MethodExpression","next if line.strip.empty?","next if line.empty?"]
   - ["FalselyAccepted","NullLiteral","sha256 = kept_sums&.fetch(name, nil)","sha256 = kept_sums&.fetch(name, \"pym was here!\")"]
   - ["FalselyAccepted","OptionalChaining","@log&.puts \"#{cached} does not match the v#{VERSION} release's #{SUMS}; downloading it again\"","@log.puts \"#{cached} does not match the v#{VERSION} release's #{SUMS}; downloading it again\""]
-  - ["FalselyAccepted","OptionalChaining","@log&.puts \"#{name} in FLEDGE_RUNTIME_DIR (#{directory}) is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set\"","@log.puts \"#{name} in FLEDGE_RUNTIME_DIR (#{directory}) is used unchecked, since FLEDGE_RUNTIME_DIR_UNCHECKED is set\""]
   - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /(?<sha256>\\h{64}) [ *](?<name>.+)\\z/"]
   - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)/"]
   - ["FalselyAccepted","Regex","mirror = @mirror.sub(%r{/+\\z}, \"\")","mirror = @mirror.sub(%r{/\\z}, \"\")"]
@@ -5794,6 +5668,7 @@ lib/fledge/runtimes.rb:
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
   - "test/bundle_command_test.rb"
+  - "test/default_contents_test.rb"
   - "test/download_cache_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/license_audit_outfit_test.rb"
@@ -5820,21 +5695,33 @@ lib/fledge/runtimes.rb:
   - "test/unpacked_runtimes_test.rb"
   - "test/wheel_test.rb"
   - "test/workflow_artifacts_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /(?<sha256>\\h{64}) [ *](?<name>.+)\\z/"]
+  - ["FalselyAccepted","Regex","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)\\z/","SUM = /\\A(?<sha256>\\h{64}) [ *](?<name>.+)/"]
+  - ["FalselyAccepted","StringLiteral","RELEASES = \"https://github.com/setdef/Fledge/releases/download\"","RELEASES = \"\""]
 lib/fledge/sbom.rb:
-  misses:
-  - ["FalselyAccepted","BlockStatement","raise TypeError unless document.is_a?(Hash) && document.fetch(\"packages\").is_a?(Array)","nil unless document.is_a?(Hash) && document.fetch(\"packages\").is_a?(Array)"]
-  - ["FalselyAccepted","ConditionalExpression","raise TypeError unless document.is_a?(Hash) && document.fetch(\"packages\").is_a?(Array)","raise TypeError unless true"]
-  - ["FalselyAccepted","LogicalOperator","raise TypeError unless document.is_a?(Hash) && document.fetch(\"packages\").is_a?(Array)","raise TypeError unless document.is_a?(Hash) || document.fetch(\"packages\").is_a?(Array)"]
-  - ["FalselyAccepted","MethodExpression","components = held.map { |package| Component.new(name: package.fetch(\"name\").sub(/,.*/, \"\"), license: package.fetch(\"licenseConcluded\")) }","components = held.map { |package| Component.new(name: package.fetch(\"name\").gsub(/,.*/, \"\"), license: package.fetch(\"licenseConcluded\")) }"]
-  - ["FalselyAccepted","StringLiteral","package.fetch(\"comment\", \"\").include?(TOOL_ONLY)","package.fetch(\"comment\", \"pym was here!\").include?(TOOL_ONLY)"]
+  misses: []
   tests:
+  - "test/assembly_fledge_tool_test.rb"
+  - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
+  - "test/default_contents_test.rb"
+  - "test/gem_app_build_test.rb"
   - "test/license_audit_test.rb"
   - "test/mobile_build_test.rb"
+  - "test/mobile_gem_host_test.rb"
+  - "test/mobile_template_contract_test.rb"
+  - "test/npm_test.rb"
   - "test/obligations_report_test.rb"
+  - "test/packages_test.rb"
+  - "test/release_files_test.rb"
   - "test/runtime_contents_test.rb"
   - "test/sbom_test.rb"
+  - "test/wheel_test.rb"
+  unsure:
+  - ["StringLiteral","PATH = \"notices/sbom.spdx.json\"","PATH = \"\""]
+  - ["StringLiteral","REFERRED = \"notices/outfit/sbom.spdx.json\"","REFERRED = \"\""]
 lib/fledge/shared_mime_info.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","%(  <mime-type type=\"#{association.mime_types.first}\">\\n    <comment>#{SharedMimeInfo.escape(association.name)}</comment>\\n) \\","%(  <mime-type type=\"#{association.mime_types.last}\">\\n    <comment>#{SharedMimeInfo.escape(association.name)}</comment>\\n) \\"]

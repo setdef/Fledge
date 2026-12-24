@@ -86,7 +86,7 @@ A Mac with Apple silicon, Xcode, and [XcodeGen](https://github.com/yonaskolb/Xco
 
 ### Android
 
-The Android SDK, a JDK 17 or later, and the project's Gradle wrapper, which downloads Gradle 9.9.4. For a gem's extension, the Android NDK (Fledge's runtime is built with r30). On Windows, fledge compiles what an `extconf.rb` or a Rakefile builds, without Cargo. For a Rust extension, Rust with the `aarch64-linux-android` and `x86_64-linux-android` targets.
+The Android SDK, a JDK 17 or later, and the project's Gradle wrapper, which downloads Gradle 9.9.4. For a gem's extension, the Android NDK (Fledge's runtime is built with r30), on a Mac, x86-64 Linux, or x64 Windows. For a Rust extension, Rust with the `aarch64-linux-android` and `x86_64-linux-android` targets.
 
 ## What the computer that runs the app needs
 

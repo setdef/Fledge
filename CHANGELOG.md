@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- On x64 Windows, `fledge android project` compiles a gem's extension that an `extconf.rb` or a Rakefile builds, in C or C++, with the Android NDK, where it refused it. No MSYS2 is needed, except for a build that runs a shell ([Gems with extensions](docs/how-to/phones.md#gems-with-extensions)).
+- On x64 Windows, `fledge android project` compiles gems' C, C++, and Rust extensions with the Android NDK, where it refused them. You don't need MSYS2, but a build that runs a shell, as a Rust extension's does, needs Git for Windows or MSYS2 ([Gems with extensions](docs/how-to/phones.md#gems-with-extensions)).
 - `fledge bundle` runs the Bundler of the `fledge` app on its Ruby, so a computer with no Ruby can lock and install a project's gems, as with `fledge bundle lock`. The gems it installs go into fledge's cache, never into the app, and `fledge build`'s messages say `fledge bundle` where they said `bundle` or `gem` ([Run Bundler with fledge](docs/how-to/gem-sources.md#run-bundler-with-fledge)).
 - `fledge build` writes a console app as a gem for RubyGems, for the platform it builds on, when `fledge.kdl` has `packages { rubygems "NAME" }`: `gem install` gives a command that runs the app, with nothing to compile ([Publish your app to package registries](docs/how-to/packages.md)).
 - `fledge build` writes a console app as packages for npm too, when `fledge.kdl` has `packages { npm "NAME" { platforms ... } }`: `npm`, `npx`, pnpm, and Yarn run the app, with nothing to compile, no install script, and no Ruby ([Publish to npm](docs/how-to/packages.md#publish-to-npm)).

@@ -23,13 +23,23 @@ module Fledge
 
       def self.find: (Places places, host: Platform) -> NDK
 
-      private def self.sdks: (Places places) -> Array[String]
+      private def self.sdks: (Places places, Platform host) -> Array[String]
 
       def initialize: (String root, host: Platform) -> void
 
       def bin: () -> String
 
       def usable?: () -> bool
+
+      def tool: (String name) -> String
+
+      def compiler: (String name) -> String
+
+      def executable_extension: () -> String
+
+      def place_strip: (String folder) -> void
+
+      def make_folder: () -> String?
     end
   end
 end

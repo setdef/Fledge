@@ -18,6 +18,76 @@ class MobileAndroidTargetsTest < Minitest::Test
     targets.each { |target| assert_equal "libruby of #{target.abi}", File.binread(File.join(target.libdir, "libruby.so")) }
   end
 
+  def test_a_linux_computers_ndk_gives_each_target_its_own_compiler_scripts
+    ndk = stand_in_ndk("x86_64-linux")
+
+    environment = android_targets(ndk).fetch("x86_64").environment
+
+    assert_equal File.join(ndk.bin, "x86_64-linux-android34-clang"), environment.fetch("CC")
+    assert_equal File.join(ndk.bin, "x86_64-linux-android34-clang++"), environment.fetch("CXX")
+    assert_equal [File.join(ndk.bin, "llvm-ar"), File.join(ndk.bin, "llvm-ranlib")], environment.values_at("AR", "RANLIB")
+    assert_equal "", environment.fetch("FLEDGE_EXEEXT")
+  end
+
+  # Windows' NDK has, for each target, a shell script and a batch file,
+  # which make can run only with a shell, so the compiler is clang.exe
+  # itself, told its target.
+  def test_a_windows_computers_ndk_gives_each_target_clang_told_its_target
+    ndk = stand_in_ndk("x64-mingw-ucrt")
+
+    environment = android_targets(ndk).fetch("arm64-v8a").environment
+
+    target = "--target=aarch64-linux-android34"
+    assert_equal "#{File.join(ndk.bin, 'clang.exe')} #{target}", environment.fetch("CC")
+    assert_equal "#{File.join(ndk.bin, 'clang++.exe')} #{target}", environment.fetch("CXX")
+    assert_equal [File.join(ndk.bin, "llvm-ar.exe"), File.join(ndk.bin, "llvm-ranlib.exe")], environment.values_at("AR", "RANLIB")
+    assert_equal ".exe", environment.fetch("FLEDGE_EXEEXT")
+  end
+
+  def test_strip_is_a_link_to_llvm_strip_except_on_windows_where_not_every_account_may_make_one
+    { "x86_64-linux" => ["strip", true], "x64-mingw-ucrt" => ["strip.exe", false] }.each do |host, (name, link)|
+      FileUtils.rm_rf([@work, File.join(@dir, "ndk")])
+
+      path = android_targets(stand_in_ndk(host)).fetch("x86_64").environment.fetch("PATH")
+
+      strip = File.join(path.split(File::PATH_SEPARATOR).first, name)
+      assert_equal "strips", File.binread(strip), host
+      assert_equal link, File.symlink?(strip), host unless Gem.win_platform?
+    end
+  end
+
+  # A make on the PATH comes first, and the NDK's is the one found when
+  # there is none.
+  def test_a_windows_computer_without_make_finds_the_ndks_after_everything_else_on_the_path
+    ndk = stand_in_ndk("x64-mingw-ucrt")
+    linux = stand_in_ndk("x86_64-linux", root: File.join(@dir, "linux-ndk"))
+
+    last = android_targets(ndk).fetch("x86_64").environment.fetch("PATH").split(File::PATH_SEPARATOR).last
+
+    assert_equal File.join(ndk.root, "prebuilt", "windows-x86_64", "bin"), last
+    refute_includes android_targets(linux).fetch("x86_64").environment.fetch("PATH"), "prebuilt/windows"
+  end
+
+  # ANDROID_HOME and ANDROID_NDK_ROOT name Windows' folders with
+  # backslashes, which a shell that make runs reads as escapes.
+  def test_a_windows_computers_ndk_is_named_with_forward_slashes
+    windows = Fledge::Platform.find("x64-mingw-ucrt")
+
+    assert_equal "C:/Android/Sdk/ndk/30", Fledge::MobileExtensions::NDK.new("C:\\Android\\Sdk\\ndk\\30", host: windows).root
+    assert_equal "/odd\\name", Fledge::MobileExtensions::NDK.new("/odd\\name", host: Fledge::Platform.find("x86_64-linux")).root
+  end
+
+  # Where Android Studio installs the SDK on Windows.
+  def test_the_ndk_is_found_in_windows_default_sdk
+    bin = File.join(@dir, "AppData", "Local", "Android", "Sdk", "ndk", "30.0.1", "toolchains", "llvm", "prebuilt", "windows-x86_64", "bin")
+    FileUtils.mkdir_p(bin)
+    places = Fledge::MobileExtensions::NDK::Places.new(home: @dir)
+
+    found = Fledge::MobileExtensions::NDK.find(places, host: Fledge::Platform.find("x64-mingw-ucrt"))
+
+    assert_equal bin, found.bin
+  end
+
   # Windows renames no file that is open, and a project's runtime, the AAR
   # in it, is renamed into place.
   def test_the_aar_is_closed_once_unpacked

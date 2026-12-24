@@ -36,7 +36,7 @@ Each phone's project is written on a computer whose tools build it:
 | Phone | Write the project on | And have |
 | - | - | - |
 | iOS and iPadOS | a Mac with Apple silicon | Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH` |
-| Android | a Mac with Apple silicon, x86-64 Linux, or x64 Windows | the Android SDK and a Java 17 or newer to build the project; the Android NDK to compile a gem's extension, on the Mac or Linux only |
+| Android | a Mac with Apple silicon, x86-64 Linux, or x64 Windows | the Android SDK and a Java 17 or newer to build the project; the Android NDK to compile a gem's extension |
 
 ## Write the project
 
@@ -134,7 +134,8 @@ On a phone, what the program prints goes to the system's log. fledge reads it fr
 fledge compiles each gem's extension for the phone's processors (an iPhone and the Simulator; Android's `arm64-v8a` and `x86_64`). On Android each is a native library of the app, and on iOS each is a framework of the app; Ruby loads either from the path where a desktop has the extension's file. On iOS, a static library that an `extconf.rb` links from outside its gem, such as SDL3's for a game whose host calls SDL3 too, becomes a framework of its own, which the app and each extension that links the library share. It compiles what an `extconf.rb` builds (including an `extconf.rb` that runs CMake), what a Rakefile builds, and Rust extensions that build through `rb_sys`. A gem whose extension builds any other way is refused, with the gem named.
 
 - **iOS:** Xcode's compilers do it, on the Mac.
-- **Android:** the NDK's do, on a Mac or Linux. fledge takes the NDK at the path in `ANDROID_NDK_ROOT` or `ANDROID_NDK_HOME`, and stops with an error when that folder has no toolchain for this computer. With neither set, it takes the newest NDK in the `ndk` folders of the SDKs at the paths in `ANDROID_HOME` and `ANDROID_SDK_ROOT`, `~/Library/Android/sdk`, and `~/Android/Sdk`. Fledge's Android runtime is built with NDK r30.
+- **Android:** the NDK's do, on a Mac, x86-64 Linux, or x64 Windows. fledge takes the NDK at the path in `ANDROID_NDK_ROOT` or `ANDROID_NDK_HOME`, and stops with an error when that folder has no toolchain for this computer. With neither set, it takes the newest NDK in the `ndk` folders of the SDKs at the paths in `ANDROID_HOME` and `ANDROID_SDK_ROOT`, `~/Library/Android/sdk`, `~/Android/Sdk`, and, on Windows, `%LOCALAPPDATA%\Android\Sdk`. Fledge's Android runtime is built with NDK r30.
+- **Android on Windows:** fledge runs the `make` on `PATH`, or else the NDK's, so you don't need MSYS2. It refuses an extension that a Rakefile builds, or that builds through `rb_sys`: compile those on a Mac or Linux.
 - **Rust:** install Rust's standard library for each target with `rustup target add aarch64-apple-ios aarch64-apple-ios-sim` or `rustup target add aarch64-linux-android x86_64-linux-android`.
 
 A compiled library a gem carries for a desktop, such as a Linux `.so` or a macOS `.bundle`, cannot load on a phone, and fledge refuses the gem.

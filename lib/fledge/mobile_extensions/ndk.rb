@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require_relative "../error"
 
 module Fledge
@@ -30,7 +31,7 @@ module Fledge
       # The name of NDK's prebuilt toolchain folder for each computer
       # that builds an Android project with extensions: the NDK's Mac
       # toolchain is one program for Intel and Apple silicon alike.
-      TAGS = { "arm64-darwin" => "darwin-x86_64", "x86_64-linux" => "linux-x86_64" }.freeze
+      TAGS = { "arm64-darwin" => "darwin-x86_64", "x86_64-linux" => "linux-x86_64", "x64-mingw-ucrt" => "windows-x86_64" }.freeze
 
       # The variables that name an NDK, in the order Google's tools prefer
       # them (<tt>ANDROID_NDK_HOME</tt> is the older and deprecated).
@@ -79,7 +80,7 @@ module Fledge
 
           raise Error, "#{places.variable} names #{folder}, which has no NDK toolchain for #{host}: #{ndk.bin} is missing."
         end
-        looked = sdks(places)
+        looked = sdks(places, host)
         candidates = looked.flat_map { |sdk| Dir.glob(File.join(sdk, "ndk", "*")) }.select { |found| new(found, host:).usable? }
         newest = candidates.max_by { |found| Gem::Version.new(File.basename(found)[/\A[\d.]+/].to_s) }
         return new(newest, host:) if newest
@@ -90,17 +91,21 @@ module Fledge
           "#{looked.map { |sdk| File.join(sdk, 'ndk') }.join(', ')}."
       end
 
-      # The Android SDKs +places+ names or the SDK Manager makes by default.
-      def self.sdks(places)
-        [*places.sdks, File.join(places.home, "Library", "Android", "sdk"), File.join(places.home, "Android", "Sdk")]
-          .reject(&:empty?).uniq
+      # The Android SDKs +places+ names or the SDK Manager makes by default
+      # on +host+.
+      def self.sdks(places, host)
+        defaults = [%w[Library Android sdk], %w[Android Sdk]]
+        defaults << %w[AppData Local Android Sdk] if host.windows?
+        [*places.sdks, *defaults.map { |folders| File.join(places.home, *folders) }].reject(&:empty?).uniq
       end
       private_class_method :sdks
 
       # Creates the NDK at +root+ for +host+, the Fledge::Platform of this
       # computer.
       def initialize(root, host:)
-        @root = root
+        # Windows takes either slash, and make's shell reads a backslash
+        # as an escape.
+        @root = host.windows? ? root.tr("\\", "/") : root
         @host = host
       end
 
@@ -119,6 +124,103 @@ module Fledge
       #++
       def bin
         File.join(@root, "toolchains", "llvm", "prebuilt", TAGS.fetch(@host.name, @host.name), "bin")
+      end
+
+      # The path of the NDK's tool +name+, such as <tt>llvm-ar</tt>.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.tool("llvm-ar") # => "/opt/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def tool(name)
+        File.join(bin, @host.executable(name))
+      end
+
+      # The command that compiles as the NDK's +name+ does, such as
+      # <tt>x86_64-linux-android34-clang++</tt>: that script, or on Windows,
+      # where the NDK's scripts need a shell to run, clang itself, told
+      # the script's target.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.compiler("x86_64-linux-android34-clang")
+      #   # => "C:/ndk/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe --target=x86_64-linux-android34"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def compiler(name)
+        return File.join(bin, name) unless @host.windows?
+
+        target, driver = name.split(/-(?=clang)/, 2)
+        "#{tool(driver.to_s)} --target=#{target}"
+      end
+
+      # The ending of a program's file name on this computer.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.executable_extension # => ".exe"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def executable_extension
+        @host.executable("")
+      end
+
+      # Makes +folder+, and in it +strip+, which is the NDK's
+      # <tt>llvm-strip</tt>: a link to it, or on Windows a copy, since not
+      # every account there may make a link.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.place_strip("work/android-tools")
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def place_strip(folder)
+        FileUtils.mkdir_p(folder)
+        strip = File.join(folder, @host.executable("strip"))
+        @host.windows? ? FileUtils.cp(tool("llvm-strip"), strip) : FileUtils.ln_sf(tool("llvm-strip"), strip)
+      end
+
+      # The folder of the NDK's own +make+, which only Windows' NDK brings
+      # and only a Windows computer may lack, or +nil+.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.make_folder # => "C:/ndk/prebuilt/windows-x86_64/bin"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def make_folder
+        File.join(@root, "prebuilt", TAGS.fetch(@host.name), "bin") if @host.windows?
       end
 
       # Whether the NDK has a toolchain for this computer.

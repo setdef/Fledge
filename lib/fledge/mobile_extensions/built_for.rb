@@ -81,7 +81,7 @@ module Fledge
       # +path+.
       private def elf(path)
         ndk = @ndk or raise Error, "reading an Android library needs the NDK"
-        output, status = capture(File.join(ndk.bin, "llvm-readelf"), "-h", "-n", path,
+        output, status = capture(ndk.tool("llvm-readelf"), "-h", "-n", path,
           install: "Install the Android NDK again: #{ndk.root} has no llvm-readelf.")
         machine = output[/^\s*Machine:\s+(.+?)\s*$/, 1]
         return "no Android system" if !status.success? || machine.nil?

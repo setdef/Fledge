@@ -141,25 +141,28 @@ module Fledge
       # The ABI's tools: the NDK's clang of the very name the runtime was
       # built with, its llvm-ar and llvm-ranlib, its llvm-strip as strip
       # (#strip_folder), the library that holds Ruby, from the AAR, and a
-      # CMake toolchain file for the same.
+      # CMake toolchain file for the same. On Windows, the NDK's make comes
+      # last on the PATH, so that a make already there is the one a build
+      # runs.
       private def android_target(arch, abi, tree, aar, ndk)
         arch_dir = File.join(tree, "lib", "ruby", Dir.children(File.join(tree, "lib", "ruby")).grep(/\A\d/).first.to_s, arch)
         compiler = File.basename(recorded_compiler(arch_dir))
-        cc = File.join(ndk.bin, compiler)
-        raise Error, "#{ndk.root} has no #{compiler}, which Android's Ruby was built with" unless File.file?(cc)
+        script = File.join(ndk.bin, compiler)
+        raise Error, "#{ndk.root} has no #{compiler}, which Android's Ruby was built with" unless File.file?(script)
 
         libdir = File.join(aar, "jni", abi)
         environment = {
-          "FLEDGE_CC" => cc,
-          "FLEDGE_CXX" => "#{cc}++",
-          "FLEDGE_AR" => File.join(ndk.bin, "llvm-ar"),
-          "FLEDGE_RANLIB" => File.join(ndk.bin, "llvm-ranlib"),
+          "FLEDGE_CC" => ndk.compiler(compiler),
+          "FLEDGE_CXX" => ndk.compiler("#{compiler}++"),
+          "FLEDGE_AR" => ndk.tool("llvm-ar"),
+          "FLEDGE_RANLIB" => ndk.tool("llvm-ranlib"),
+          "FLEDGE_EXEEXT" => ndk.executable_extension,
           "FLEDGE_LIBRUBYARG" => "-L#{libdir} -lruby",
           "FLEDGE_DLDFLAGS" => DLDFLAGS,
           "FLEDGE_LDSHAREDXX" => "$(CXX) -shared",
           "CMAKE_TOOLCHAIN_FILE" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),
-          "PATH" => [strip_folder(ndk), ENV.fetch("PATH", "")].join(File::PATH_SEPARATOR),
-          **Rust.android(arch, bin: ndk.bin, cc:, resource: resource_dir(cc, ndk)),
+          "PATH" => [strip_folder(ndk), ENV.fetch("PATH", ""), ndk.make_folder].compact.join(File::PATH_SEPARATOR),
+          **Rust.android(arch, bin: ndk.bin, cc: script, resource: resource_dir(ndk)),
         }
         Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)
       end
@@ -195,15 +198,14 @@ module Fledge
       # the folders keep their order.
       private def strip_folder(ndk)
         folder = File.join(@work, "android-tools")
-        FileUtils.mkdir_p(folder)
-        FileUtils.ln_sf(File.join(ndk.bin, "llvm-strip"), File.join(folder, "strip"))
+        ndk.place_strip(folder)
         folder
       end
 
-      # The resource folder of the NDK's compiler +cc+, which holds the
-      # headers it brings itself (<tt>stdarg.h</tt> and the rest).
-      private def resource_dir(cc, ndk)
-        Command.run(cc, "-print-resource-dir", install: "Install the Android NDK again: #{ndk.root} has no working #{File.basename(cc)}.").strip
+      # The resource folder of the NDK's clang, which holds the headers it
+      # brings itself (<tt>stdarg.h</tt> and the rest).
+      private def resource_dir(ndk)
+        Command.run(ndk.tool("clang"), "-print-resource-dir", install: "Install the Android NDK again: #{ndk.root} has no working clang.").strip
       end
 
       # Writes +text+, the CMake toolchain file of the target +name+, into

@@ -217,7 +217,7 @@ cmd "ios" subcommand_required=#true help="Write or run the app for iPhone and iP
 
 cmd "android" subcommand_required=#true help="Write or run the app for Android" {
     long_help """
-        An Android app's project is written on a Mac with Apple silicon, x86-64 Linux, or x64 Windows, and built with Gradle. A gem with an extension needs the Android NDK, on the Mac or Linux.
+        An Android app's project is written on a Mac with Apple silicon, x86-64 Linux, or x64 Windows, and built with Gradle. A gem with an extension needs the Android NDK.
         """
 
     after_help "Run fledge android --help for more."

@@ -38,13 +38,23 @@ module StandInAndroid
     tree
   end
 
-  # An NDK for the computer +host+, in a folder of the test's own.
+  # An NDK for the computer +host+, in a folder of the test's own: each
+  # ABI's compiler, clang itself, which names its resource folder, and
+  # llvm-strip, named as that computer's NDK names them.
   def stand_in_ndk(host, root: File.join(@dir, "ndk"))
-    ndk = Fledge::MobileExtensions::NDK.new(root, host: Fledge::Platform.find(host))
+    platform = Fledge::Platform.find(host)
+    ndk = Fledge::MobileExtensions::NDK.new(root, host: platform)
     Fledge::MobileExtensions::Targets::ANDROID_ABIS.each_key do |arch|
-      StandInProgram.write(File.join(ndk.bin, "#{arch}34-clang"), "puts #{File.join(root, 'resource').dump}\n")
+      File.join(ndk.bin, "#{arch}34-clang").then { |path| Fledge::Entry.file(File.basename(path), "").write_into(File.dirname(path)) }
     end
+    StandInProgram.write(File.join(ndk.bin, platform.executable("clang")), "puts #{File.join(root, 'resource').dump}\n")
+    Fledge::Entry.file(platform.executable("llvm-strip"), "strips", mode: 0o755).write_into(ndk.bin)
     ndk
+  end
+
+  # The targets of the stand-in runtime with +ndk+, by their ABI.
+  def android_targets(ndk)
+    Fledge::MobileExtensions::Targets.new(work: @work).call(stand_in_android_runtime, ndk).to_h { |target| [target.abi, target] }
   end
 
   # Yields with no program on the PATH, and a stand-in that runs there

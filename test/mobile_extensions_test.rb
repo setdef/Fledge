@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "support/stand_in_android"
 require_relative "support/stand_in_program"
 require "stringio"
 require_relative "support/gems"
@@ -10,15 +11,7 @@ require_relative "support/gems"
 # compiles a real gem for every target of a phone, with the real mobile
 # runtimes and tools where this computer has them.
 class MobileExtensionsTest < Minitest::Test
-  # The folder by its long names, as Dir.glob names what it finds in it
-  # (Fledge::LongPath), where Windows' TMP names it by an 8.3 name.
-  def setup
-    @dir = Fledge::LongPath.of(Dir.mktmpdir)
-  end
-
-  def teardown
-    FileUtils.rm_rf(@dir)
-  end
+  include StandInAndroid
 
   def native_gem(name: "native", extensions: ["ext/native/extconf.rb"], dependencies: {}, files: nil)
     files ||= extensions.to_h { |path| [path, "# #{path}\n"] }.merge("lib/#{name}.rb" => "")
@@ -51,6 +44,46 @@ class MobileExtensionsTest < Minitest::Test
     makefile = File.read(File.join(@dir, "Makefile"))
     refute_includes makefile, "-DInit_probe="
     assert_includes makefile, "-Wl,-z,now"
+  end
+
+  # Runs +extconf+ in @dir with +shim+ on this computer's Ruby.
+  def shimmed(shim, extconf, env = {})
+    path = File.join(@dir, "shim.rb")
+    File.write(path, shim)
+    File.write(File.join(@dir, "extconf.rb"), extconf)
+    base = { "RUBYOPT" => nil, "RUBYLIB" => nil, "FLEDGE_REPORT" => File.join(@dir, "report.json"), "FLEDGE_LIBRUBYARG" => "-lruby" }
+    output, status = Open3.capture2e(base.merge(env), RbConfig.ruby, "--disable-gems", "-r", path, "extconf.rb", chdir: @dir)
+    assert status.success?, output
+    output
+  end
+
+  # A Windows computer's Ruby is mingw's, whose mkmf has every object
+  # depend on a win32.h, which a phone's headers lack.
+  def test_the_makefile_of_a_mingw_ruby_depends_on_no_header_of_windows
+    File.write(File.join(@dir, "probe.c"), "void Init_probe(void) {}\n")
+    File.write(File.join(@dir, "depend"), "probe.o: probe.c\n")
+
+    shimmed(Fledge::MobileExtensions::SHIM, "$mingw = 0\ncreate_header\ncreate_makefile(\"probe\")\n")
+
+    refute_includes File.read(File.join(@dir, "Makefile")), "win32.h"
+  end
+
+  # mkmf's checks link a program, which Windows runs only when its name
+  # ends in .exe, and so the linker's output has that name there.
+  def test_a_windows_computer_names_the_programs_mkmfs_checks_link_with_exe
+    File.write(File.join(@dir, "probe.c"), "void Init_probe(void) {}\n")
+    extconf = "File.write(\"said\", [$EXEEXT, RbConfig::CONFIG[\"EXEEXT\"]].join(\" \"))\ncreate_makefile(\"probe\")\n"
+
+    said = shimmed(Fledge::MobileExtensions::SHIM, extconf, { "FLEDGE_EXEEXT" => ".exe" })
+
+    assert_equal ".exe .exe", File.read(File.join(@dir, "said")), said
+  end
+
+  def test_a_build_that_starts_ruby_again_names_this_computers_ruby_with_its_exe
+    shimmed(Fledge::MobileExtensions::TOOLS, "File.write(\"said\", RbConfig.ruby)\n",
+      { "FLEDGE_EXEEXT" => ".exe", "FLEDGE_RUBY" => "/host/ruby/bin/ruby.exe" })
+
+    assert_equal "/host/ruby/bin/ruby.exe", File.read(File.join(@dir, "said"))
   end
 
   def test_an_extconf_extension_is_one_fledge_compiles
@@ -158,12 +191,33 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes error.message, "rustup target add aarch64-apple-ios"
   end
 
-  def test_android_extensions_are_compiled_on_a_mac_or_linux_not_on_windows
+  def test_x64_windows_compiles_an_extconf_extension_for_android
     gem, package = native_gem
 
-    problems = Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
+    assert_empty Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
+  end
 
-    assert_includes problems.first, "native 1.0.0 has an extension to compile for android, and Fledge compiles those on a Mac or Linux"
+  def test_windows_refuses_for_android_the_extensions_it_does_not_compile_there
+    { { extensions: ["ext/native/Rakefile"] } => "a Rakefile", { dependencies: { "rb_sys" => ">= 0" } } => "Cargo" }.each do |shape, kind|
+      gem, package = native_gem(**shape)
+
+      problems = Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
+
+      assert_equal 1, problems.size, kind
+      assert_includes problems.first, "native 1.0.0 has an extension that #{kind} builds"
+      assert_includes problems.first, "on a Mac or Linux"
+      assert_includes problems.first, 'gem "native", platforms: [...]'
+    end
+  end
+
+  # Google publishes no NDK that runs as ARM64 Windows' own.
+  def test_arm64_windows_compiles_no_extension_for_android
+    gem, package = native_gem
+
+    problems = Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("aarch64-mingw-ucrt"))
+
+    assert_includes problems.first, "native 1.0.0 has an extension to compile for android"
+    assert_includes problems.first, "x64 Windows, a Mac, or Linux"
   end
 
   def test_the_toolchain_file_of_each_phone_names_the_command_that_wrote_it
@@ -560,6 +614,26 @@ class MobileExtensionsTest < Minitest::Test
       assert_equal "Fledge compiles no extension for ios on Windows", error.message
       refute_path_exists asked
     end
+  end
+
+  def test_an_android_build_on_windows_runs_the_runtimes_ruby_from_its_folder_on_windows
+    gem, package = native_gem
+    asked = File.join(@dir, "asked.txt")
+    top = File.join(@dir, "windows-runtime", "fledge-runtime-x64-mingw-ucrt")
+    StandInProgram.write(File.join(top, "ruby", "bin", "ruby.exe"), "File.write(#{asked.dump}, ARGV.join(\"\\n\"))\nexit 1\n")
+    host = Fledge::Platform.find("x64-mingw-ucrt")
+    android_build(gem, package, host, host_tree: top) do |build|
+      assert_raises(Fledge::Error) { build.call(stand_in_android_runtime) }
+
+      assert_equal ["--disable-gems", "extconf.rb"], File.readlines(asked, chomp: true).values_at(0, -1)
+    end
+  end
+
+  def android_build(gem, package, host, host_tree:)
+    ndk = stand_in_ndk(host.name)
+    places = Fledge::MobileExtensions::NDK::Places.new(folder: ndk.root, variable: "ANDROID_NDK_ROOT")
+    yield Fledge::MobileExtensions.new(platform: android, packages: { gem => package }, build_args: {}, host:, runtimes: nil,
+      work: @work, log: StringIO.new, gem_dir: "lib/ruby/gems/4.1.0+5", ndk_places: places, host_tree:)
   end
 
   def test_a_gem_without_extensions_asks_for_no_compiler

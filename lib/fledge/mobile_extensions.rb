@@ -48,9 +48,9 @@ module Fledge
   #
   # It compiles for every target of the phone, one after the other: the
   # device and the Simulator slices for iOS, which Xcode builds on a Mac;
-  # arm64-v8a and x86_64 for Android, which the NDK builds on a Mac or on
-  # x86-64 Linux. It refuses an extension that no <tt>extconf.rb</tt>
-  # builds, naming the gem and what to do (.problems).
+  # arm64-v8a and x86_64 for Android, which the NDK builds on a Mac, on
+  # x86-64 Linux, or on x64 Windows. It refuses an extension it cannot
+  # compile, naming the gem and what to do (.problems).
   #
   # Use it once in <tt>fledge ios project</tt> and <tt>fledge android
   # project</tt>, for an app with a gem that has an extension.
@@ -100,6 +100,10 @@ module Fledge
     # which cannot run here, so that a build that starts Ruby again
     # (<tt>RbConfig.ruby</tt>, mkmf's <tt>$(RUBY)</tt>) starts this one.
     #
+    # On a computer whose programs' names end in .exe, the phone's
+    # +EXEEXT+ is that computer's (+FLEDGE_EXEEXT+), since mkmf's checks
+    # link programs and Windows runs no other.
+    #
     # And the folders of the computer that built the runtime taken out of
     # its flags and its configure options. That build gave Ruby's
     # configure its OpenSSL, libyaml, and libffi as
@@ -135,7 +139,7 @@ module Fledge
         end.shelljoin
       end
       {
-        "CC" => "FLEDGE_CC", "CXX" => "FLEDGE_CXX", "AR" => "FLEDGE_AR", "RANLIB" => "FLEDGE_RANLIB",
+        "CC" => "FLEDGE_CC", "CXX" => "FLEDGE_CXX", "AR" => "FLEDGE_AR", "RANLIB" => "FLEDGE_RANLIB", "EXEEXT" => "FLEDGE_EXEEXT",
         "rubyhdrdir" => "FLEDGE_HEADERS", "rubyarchhdrdir" => "FLEDGE_HEADERS",
         "LIBRUBYARG" => "FLEDGE_LIBRUBYARG", "LIBRUBYARG_STATIC" => "FLEDGE_LIBRUBYARG",
       }.each do |key, name|
@@ -145,7 +149,8 @@ module Fledge
       end
       if ENV.key?("FLEDGE_RUBY")
         ruby = ENV.fetch("FLEDGE_RUBY")
-        { "bindir" => File.dirname(ruby), "ruby_install_name" => File.basename(ruby), "EXEEXT" => "" }.each do |key, value|
+        name = File.basename(ruby, RbConfig::CONFIG["EXEEXT"].to_s)
+        { "bindir" => File.dirname(ruby), "ruby_install_name" => name }.each do |key, value|
           [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each { |config| config[key] = value.dup }
         end
       end
@@ -177,6 +182,9 @@ module Fledge
       module FledgeSharedLink
         CXX_RUNTIME = /(?:\A|\s)-l(?:c\+\+|stdc\+\+)(?=\s|\z)/
         def create_makefile(target, *rest, &block)
+          # mkmf takes the Ruby it runs on for the one it builds for, and
+          # for a mingw Ruby has every object depend on ruby/win32.h.
+          $mingw = nil
           $LIBRUBYARG = ENV.fetch("FLEDGE_LIBRUBYARG").dup
           $DLDFLAGS << " #{ENV.fetch('FLEDGE_DLDFLAGS', '')}"
           if ENV.key?("FLEDGE_LDSHAREDXX") && $libs.match?(CXX_RUNTIME)
@@ -299,9 +307,9 @@ module Fledge
 
     # Why each of the gem's extensions cannot be compiled for +platform+
     # from +host+, as sentences naming +gem+ and what to do, or none:
-    # an extension that something other than an <tt>extconf.rb</tt>
-    # builds (Rake, CMake, configure, Cargo), and, for Android, a
-    # computer the NDK's toolchain does not run on here.
+    # an extension that something other than an <tt>extconf.rb</tt> or a
+    # Rakefile builds, and, for Android on Windows, one that a Rakefile or
+    # Cargo builds, or any on ARM64 Windows.
     #
     # === Example
     #
@@ -326,14 +334,37 @@ module Fledge
   "extconf.rb or a Rakefile builds (an extconf.rb may run CMake first). #{advice}, or ask its author for an extconf.rb.",
 ]
       end
-      if platform.name == "android" && host.windows?
+      return [] unless platform.name == "android" && host.windows?
+
+      windows_problems(gem, spec, host, advice)
+    end
+
+    # Why +spec+'s extensions cannot be compiled for Android from +host+,
+    # a Windows computer, or none. Google publishes no NDK for ARM64
+    # Windows.
+    private_class_method def self.windows_problems(gem, spec, host, advice)
+      unless host.name == "x64-mingw-ucrt"
         return [
-"#{gem} has an extension to compile for android, and Fledge compiles those on a Mac or Linux, and this computer " \
-  "is #{host}. Build the project on one, or leave the gem out of the app's android build.",
+"#{gem} has an extension to compile for android, and the Android NDK has no toolchain for #{host}. Build the project " \
+  "on x64 Windows, a Mac, or Linux. #{advice} to build it here.",
 ]
       end
 
-      []
+      kind = unbuilt_on_windows(spec)
+      return [] unless kind
+
+      [
+"#{gem} has an extension that #{kind} builds, and Fledge compiles those for android on a Mac or Linux, and this " \
+  "computer is #{host}. Build the project on one. #{advice} to build it here.",
+]
+    end
+
+    # What builds +spec+'s extensions that Fledge does not yet run on
+    # Windows, or +nil+.
+    private_class_method def self.unbuilt_on_windows(spec)
+      return "a Rakefile" if spec.extensions.any? { |path| rake?(path) }
+
+      "Cargo" if spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
     end
 
     # Whether RubyGems builds the extension at +path+ with Rake, as
@@ -597,7 +628,7 @@ module Fledge
     # This computer's runtime's Ruby, which runs mkmf.
     private def ruby
       @ruby ||= begin
-        raise Error, "Fledge compiles no extension for #{@platform} on Windows" if @host.windows?
+        raise Error, "Fledge compiles no extension for #{@platform} on Windows" if @host.windows? && @platform.name != "android"
 
         @host.runtime_ruby(@host_tree || unpack_host)
       end

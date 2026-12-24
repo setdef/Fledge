@@ -191,23 +191,23 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes error.message, "rustup target add aarch64-apple-ios"
   end
 
-  def test_x64_windows_compiles_an_extconf_extension_for_android
-    gem, package = native_gem
+  def test_x64_windows_compiles_an_extconf_and_a_rakefile_extension_for_android
+    %w[ext/native/extconf.rb ext/native/Rakefile].each do |builder|
+      gem, package = native_gem(extensions: [builder])
 
-    assert_empty Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
+      assert_empty Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt")), builder
+    end
   end
 
-  def test_windows_refuses_for_android_the_extensions_it_does_not_compile_there
-    { { extensions: ["ext/native/Rakefile"] } => "a Rakefile", { dependencies: { "rb_sys" => ">= 0" } } => "Cargo" }.each do |shape, kind|
-      gem, package = native_gem(**shape)
+  def test_windows_refuses_for_android_an_extension_cargo_builds
+    gem, package = native_gem(dependencies: { "rb_sys" => ">= 0" })
 
-      problems = Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
+    problems = Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
 
-      assert_equal 1, problems.size, kind
-      assert_includes problems.first, "native 1.0.0 has an extension that #{kind} builds"
-      assert_includes problems.first, "on a Mac or Linux"
-      assert_includes problems.first, 'gem "native", platforms: [...]'
-    end
+    assert_equal 1, problems.size
+    assert_includes problems.first, "native 1.0.0 has an extension that Cargo builds"
+    assert_includes problems.first, "on a Mac or Linux"
+    assert_includes problems.first, 'gem "native", platforms: [...]'
   end
 
   # Google publishes no NDK that runs as ARM64 Windows' own.

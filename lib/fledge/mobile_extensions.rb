@@ -308,8 +308,8 @@ module Fledge
     # Why each of the gem's extensions cannot be compiled for +platform+
     # from +host+, as sentences naming +gem+ and what to do, or none:
     # an extension that something other than an <tt>extconf.rb</tt> or a
-    # Rakefile builds, and, for Android on Windows, one that a Rakefile or
-    # Cargo builds, or any on ARM64 Windows.
+    # Rakefile builds, and, for Android on Windows, one that Cargo builds,
+    # or any on ARM64 Windows.
     #
     # === Example
     #
@@ -362,8 +362,6 @@ module Fledge
     # What builds +spec+'s extensions that Fledge does not yet run on
     # Windows, or +nil+.
     private_class_method def self.unbuilt_on_windows(spec)
-      return "a Rakefile" if spec.extensions.any? { |path| rake?(path) }
-
       "Cargo" if spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
     end
 

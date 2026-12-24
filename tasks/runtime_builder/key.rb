@@ -54,6 +54,7 @@ class RuntimeBuilder
         lib/fledge/sbom.rb
         lib/fledge/binary.rb
         lib/fledge/binary/**/*.rb
+        lib/fledge/portable_executable.rb
         lib/fledge/runtime_contents.rb
         lib/fledge/xcode.rb
         lib/fledge/mobile_project/ios_frameworks.rb

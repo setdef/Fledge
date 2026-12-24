@@ -381,11 +381,6 @@ watched:
     licenses: [compiler-rt]
     also:
       mise.toml: ['\[tools\."http:llvm-mingw"\]\nversion = "(?<version>[^"]+)"']
-  rcedit:
-    pins: [rcedit]
-    github: electron/rcedit
-    tag: '\Av(?<version>\d+\.\d+\.\d+)\z'
-    licenses: [rcedit]
   llvm-readobj:
     pins: [llvm-readobj]
     github: llvm/llvm-project

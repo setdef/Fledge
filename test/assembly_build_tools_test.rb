@@ -15,7 +15,7 @@ class AssemblyBuildToolsTest < Minitest::Test
     @dir = Dir.mktmpdir("fledge-build-tools")
     @tools = File.join(@dir, "tools")
     FileUtils.mkdir_p([File.join(@tools, "nsis"), File.join(@dir, "launchers")])
-    %w[rcedit.exe llvm-readobj.exe].each { |name| File.write(File.join(@tools, name), name) }
+    %w[llvm-readobj.exe stamp.exe].each { |name| File.write(File.join(@tools, name), name) }
     File.write(File.join(@tools, "nsis", "makensis.exe"), "nsis")
     [Fledge::Assembly::LAUNCHER, Fledge::Assembly::WINDOWED_LAUNCHER].each { |name| File.write(File.join(@dir, "launchers", name), name) }
   end
@@ -35,17 +35,17 @@ class AssemblyBuildToolsTest < Minitest::Test
   def test_the_fledge_of_the_app_built_from_is_left_out
     FileUtils.mkdir_p(File.join(@tools, "fledge"))
 
-    assert_equal [*launchers, "rcedit.exe"].sort, copied("x64-mingw-ucrt", opt_in: false)
+    assert_equal [*launchers, "stamp.exe"].sort, copied("x64-mingw-ucrt", opt_in: false)
   end
 
   def launchers = [Fledge::Assembly::LAUNCHER, Fledge::Assembly::WINDOWED_LAUNCHER]
 
   def test_a_default_windows_app_has_no_nsis
-    assert_equal [*launchers, "rcedit.exe"].sort, copied("x64-mingw-ucrt", opt_in: false)
+    assert_equal [*launchers, "stamp.exe"].sort, copied("x64-mingw-ucrt", opt_in: false)
   end
 
   def test_an_opt_in_windows_app_has_nsis
-    assert_equal [*launchers, "nsis", "rcedit.exe"].sort, copied("x64-mingw-ucrt", opt_in: true)
+    assert_equal [*launchers, "nsis", "stamp.exe"].sort, copied("x64-mingw-ucrt", opt_in: true)
   end
 
   def test_only_windows_has_nsis_to_leave_out

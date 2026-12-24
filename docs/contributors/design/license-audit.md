@@ -94,7 +94,7 @@ LGPL-2.1, section 6(a), asks for the library's source and for what is needed to 
 - A component under a license Outfit hasn't ruled on, or one it rules "opt-in only" in a default runtime, but for a tool that only makes an app.
 - A component under a license Outfit rules "opt-in only" whose source is neither published nor in the runtime, and an LGPL library linked into a file whose own source is neither.
 - A gem in the runtime under a license Outfit hasn't ruled on or rules "opt-in only" in a default runtime, one that declares none, or a cached gem holding copyleft text nobody reviewed.
-- A file whose SHA-256 isn't the one its entry pins (rcedit's and llvm-readobj's), and a component whose version changed from the pin.
+- A file whose SHA-256 isn't the one its entry pins (llvm-readobj's), and a component whose version changed from the pin.
 - On macOS, a Mach-O file that needs a newer macOS than the floor, or declares none.
 
 The audit runs inside every runtime build, so a runtime that breaks the rulings is never archived, and runs again on each platform's archive when `docs/reference/licensing.md` is regenerated.

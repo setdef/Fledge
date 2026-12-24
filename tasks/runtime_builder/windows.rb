@@ -49,7 +49,6 @@ class RuntimeBuilder
       compile(ruby, File.join(stage, "launcher.exe"))
       compile_ruby(ruby, File.join(ruby, "bin"))
       copy_nsis(File.join(stage, "tools", "nsis"))
-      copy_rcedit(File.join(stage, "tools", "rcedit.exe"))
       copy_readobj(File.join(stage, "tools", "llvm-readobj.exe"))
     end
 
@@ -92,16 +91,6 @@ class RuntimeBuilder
 
       FileUtils.mkdir_p(File.dirname(to))
       FileUtils.cp(file, to)
-      FileUtils.chmod(0o755, to)
-    end
-
-    # rcedit, which fledge build runs on Windows to write an app's
-    # version information and icon into its program: Electron's
-    # release of it, as electron-builder downloads it, pinned by SHA-256.
-    private def copy_rcedit(to)
-      pin = @builder.sources.fetch("rcedit")
-      FileUtils.mkdir_p(File.dirname(to))
-      FileUtils.cp(@builder.fetch(pin.fetch("url"), pin.fetch("sha256")), to)
       FileUtils.chmod(0o755, to)
     end
 

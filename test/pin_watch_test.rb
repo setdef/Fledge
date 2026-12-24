@@ -50,6 +50,9 @@ class PinWatchTest < Minitest::Test
     PinWatch.new(sources:, upstreams: upstreams.map { |name, entry| PinWatch::Upstream.from(name, entry) }, unwatched: {})
   end
 
+  # An upstream whose release files keep their names from release to release.
+  TOOL = { "pins" => ["tool"], "github" => "owner/tool", "tag" => '\Av(?<version>\d+\.\d+\.\d+)\z' }.freeze
+
   def entry(name)
     YAML.safe_load_file(File.join(ROOT, "runtime/upstreams.yml")).fetch("watched").fetch(name) { UpstreamEntries::ALL.fetch(name) }
   end
@@ -342,9 +345,10 @@ class PinWatchTest < Minitest::Test
   end
 
   def test_an_upstream_that_cannot_be_read_is_an_error_and_the_rest_are_still_asked
-    sources = { "libxcrypt" => { "version" => "4.5.1" }, "rcedit" => { "version" => "2.0.0" }, "nsis" => { "version" => "3.13" } }
-    upstreams = %w[libxcrypt rcedit nsis].to_h { |name| [name, entry(name)] }
+    sources = { "libxcrypt" => { "version" => "4.5.1" }, "tool" => { "version" => "2.0.0" }, "nsis" => { "version" => "3.13" } }
+    upstreams = { "libxcrypt" => entry("libxcrypt"), "tool" => TOOL, "nsis" => entry("nsis") }
     answers = Answers.new(PinWatch::Upstream.from("libxcrypt", entry("libxcrypt")).url => PinWatch::Error.new("answered 503"),
+      PinWatch::Upstream.from("tool", TOOL).url => JSON.generate([{ "tag_name" => "v2.0.0", "draft" => false, "prerelease" => false, "assets" => [] }]),
       entry("nsis")["page"] => "<rss>nothing</rss>")
     report = watch(sources, upstreams).run(answers)
 
@@ -593,15 +597,15 @@ end,
     assert_equal [:newer, "23.1.9", {}], [found.status, found.newer, found.withheld]
   end
 
-  # A file that no release renames, as rcedit's is, is a file a release may
+  # A file that no release renames, as the tool's is, is a file a release may
   # lack too.
   def test_a_release_without_a_file_that_keeps_its_name_in_every_release_is_withheld
-    pin = { "rcedit" => { "version" => "2.0.0", "url" => "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" } }
-    release = { "tag_name" => "v2.0.1", "draft" => false, "prerelease" => false, "assets" => [{ "name" => "rcedit-x86.exe" }] }
-    url = PinWatch::Upstream.from("rcedit", entry("rcedit")).url
-    found = watch(pin, "rcedit" => entry("rcedit")).run(Answers.new(url => JSON.generate([release]))).first
+    pin = { "tool" => { "version" => "2.0.0", "url" => "https://github.com/owner/tool/releases/download/v2.0.0/tool-x64.exe" } }
+    release = { "tag_name" => "v2.0.1", "draft" => false, "prerelease" => false, "assets" => [{ "name" => "tool-x86.exe" }] }
+    url = PinWatch::Upstream.from("tool", TOOL).url
+    found = watch(pin, "tool" => TOOL).run(Answers.new(url => JSON.generate([release]))).first
 
-    assert_equal [:withheld, { "2.0.1" => "the release lacks rcedit-x64.exe, which a move of the pin needs" }], [found.status, found.withheld]
+    assert_equal [:withheld, { "2.0.1" => "the release lacks tool-x64.exe, which a move of the pin needs" }], [found.status, found.withheld]
   end
 
   def test_a_release_withheld_for_longer_than_the_held_days_fails_the_watch

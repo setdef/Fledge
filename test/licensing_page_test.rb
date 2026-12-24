@@ -105,14 +105,14 @@ class LicensingPageTest < Minitest::Test
   end
 
   def test_a_component_the_runtime_lacks_has_no_row_and_one_newly_mapped_has_one
-    lacking = windows(page(change("x64-mingw-ucrt", absent: [*findings.fetch("x64-mingw-ucrt").absent, "rcedit"])).text)
+    lacking = windows(page(change("x64-mingw-ucrt", absent: [*findings.fetch("x64-mingw-ucrt").absent, "llvm-readobj"])).text)
     mapped = windows(with_map do |map|
-      rcedit = LicenseAudit.entries(map, "x64-mingw-ucrt").find { |entry| entry.fetch("id") == "rcedit" }
-      map.fetch("components") << Marshal.load(Marshal.dump(rcedit)).merge("id" => "rcedit-new", "name" => "rcedit, newly mapped")
+      readobj = LicenseAudit.entries(map, "x64-mingw-ucrt").find { |entry| entry.fetch("id") == "llvm-readobj" }
+      map.fetch("components") << Marshal.load(Marshal.dump(readobj)).merge("id" => "llvm-readobj-new", "name" => "llvm-readobj, newly mapped")
     end)
 
-    refute_includes lacking, "| rcedit, which"
-    assert_includes mapped, "| rcedit, newly mapped |"
+    refute_includes lacking, "| llvm-readobj, which"
+    assert_includes mapped, "| llvm-readobj, newly mapped |"
   end
 
   def test_the_maps_correction_of_a_gems_license_wins_over_what_its_specification_declares

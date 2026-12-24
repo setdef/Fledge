@@ -153,12 +153,6 @@ SPDX-FileCopyrightText = ["2012 Dave Vasilevsky <dave@vasilevsky.ca>", "2012 Phi
 SPDX-License-Identifier = "BSD-2-Clause"
 
 [[annotations]]
-path = "runtime/notices/rcedit/**"
-precedence = "override"
-SPDX-FileCopyrightText = "2013 GitHub Inc."
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
 path = "runtime/notices/glibc/**"
 precedence = "override"
 SPDX-FileCopyrightText = "1991, 1999 Free Software Foundation, Inc."

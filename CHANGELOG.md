@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `fledge android project` unpacks the Android runtime's AAR itself, so compiling a gem's extension no longer needs `unzip`.
+- `fledge build` writes a Windows program's icon and version information itself, where it ran rcedit, so Windows runtimes, and the `tools` folder of an app that sets `build-tools`, no longer hold `rcedit.exe` ([the `build-tools` key](docs/reference/fledge-kdl.md#build-tools)).
 - When a gem's extension doesn't compile and your computer has no C compiler or no `make`, `fledge build` ends by saying so, with what to install on your system.
 - When a gem doesn't compile, or its compiled file is refused, and Fledge's Ruby carries that gem at another version than `Gemfile.lock` locks, as it can with `fiddle`, the message says so first, with the command that locks the carried one.
 - Each command of `fledge` has a help page, where every `--help` printed one page for all of them. `-h`, and `fledge` with no arguments, print a short page, and `--help` the full one.

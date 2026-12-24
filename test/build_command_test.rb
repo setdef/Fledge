@@ -252,7 +252,7 @@ class BuildCommandTest < Minitest::Test
   # it there; an app on the opt-in runtime says nothing.
   def test_build_tools_says_it_leaves_nsis_out_of_a_default_windows_app
     windows = Fledge::Platform.find("x64-mingw-ucrt")
-    FakeRuntime.write(@runtimes, windows, extra: [Fledge::Entry.file("tools/rcedit.exe", "MZ"), Fledge::Entry.file("tools/nsis/Bin/makensis.exe", "MZ")])
+    FakeRuntime.write(@runtimes, windows, extra: [Fledge::Entry.file("tools/nsis/Bin/makensis.exe", "MZ")])
     File.write(File.join(@app, "fledge.kdl"), "build-tools #true\n")
 
     _, err, = build("hello", host: Gem::Platform.new("x64-mingw-ucrt"), fledge: Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir)))

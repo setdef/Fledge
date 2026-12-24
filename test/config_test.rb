@@ -696,7 +696,7 @@ class ConfigTest < Minitest::Test
   # for any kind of app.
   def test_reads_whether_the_app_carries_its_build_tools
     assert_equal [true, false, nil], ["build-tools #true\n", "build-tools #false\n", "name a\n"].map { |kdl| load(kdl).build_tools }
-    assert_refusals("build-tools rcedit\n" => /\Afledge\.kdl: build-tools takes #true or #false, such as build-tools #true, not "rcedit"\z/)
+    assert_refusals("build-tools nsis\n" => /\Afledge\.kdl: build-tools takes #true or #false, such as build-tools #true, not "nsis"\z/)
   end
 
   # ship-ignored: the files and folders that ship though git ignores them.

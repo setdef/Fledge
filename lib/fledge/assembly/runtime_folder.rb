@@ -61,11 +61,42 @@ module Fledge
       # but its launchers, its tools folder, the description of its
       # Ruby that fledge build reads (RuntimeContents::DESCRIPTION), and
       # what it holds for compiling gems (#for_compiling), into +folder+,
-      # once nothing of the app's could collide with it.
+      # once nothing of the app's could collide with it. Returns the
+      # entries of what it moved, by their paths in +folder+, with the mode
+      # and the link each has in the archive.
       def move_into(folder)
         FileUtils.mkdir_p(folder)
+        left_out = for_compiling.map { |path| path.delete_prefix("#{@top}/") }
         FileUtils.rm_rf(for_compiling)
-        held.each { |name| FileUtils.mv(File.join(@top, name), File.join(folder, name)) }
+        names = held
+        names.each { |name| FileUtils.mv(File.join(@top, name), File.join(folder, name)) }
+        entries_under(names).reject { |entry| left_out.any? { |path| entry.path == path || entry.path.start_with?("#{path}/") } }
+      end
+
+      # The entry of the launcher named +name+, as the runtime's archive
+      # lists it.
+      def launcher_entry(name)
+        entries_under([@platform.executable(name)]).fetch(0)
+      end
+
+      # The entries of the runtime's tools folder, by their paths from the
+      # runtime's top folder, such as <tt>tools/appimage-runtime</tt>.
+      def tool_entries
+        entries_under([TOOLS])
+      end
+
+      private def entries_under(names)
+        entries.select { |entry| names.include?(entry.path.partition("/").first) }
+      end
+
+      # The archive's entries below its top folder, as its headers list
+      # them, so that they are right on a disk that keeps no mode and no
+      # link.
+      private def entries
+        @entries ||= Archive::Headers.read(@path).filter_map do |entry|
+          _, path = entry.path.split("/", 2)
+          entry.with(path:) if path
+        end
       end
 
       # The headers, static libraries, and pkg-config files of the

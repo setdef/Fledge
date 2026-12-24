@@ -99,7 +99,11 @@ module Gem
     def extract_files: (String destination_dir) -> void
 
     class TarHeader
-      def initialize: (name: String, prefix: String, mode: Integer, size: Integer, mtime: Integer) -> void
+      def initialize: (name: String, prefix: String, mode: Integer, size: Integer, ?mtime: Integer, ?typeflag: String, ?linkname: String, ?uname: String, ?gname: String) -> void
+
+      def typeflag: () -> String
+
+      def full_name: () -> String
 
       def mode: () -> Integer
 
@@ -123,7 +127,7 @@ module Gem
 
       include Enumerable[Entry]
 
-      def initialize: (IO | StringIO io) -> void
+      def initialize: (IO | StringIO | Zlib::GzipReader io) -> void
 
       def each: () { (Entry) -> void } -> void
     end

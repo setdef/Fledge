@@ -19,6 +19,7 @@ require_relative "version"
 require_relative "windows_resources"
 require_relative "assembly/build_tools"
 require_relative "assembly/fledge_tool"
+require_relative "assembly/record"
 require_relative "assembly/runtime_folder"
 
 module Fledge
@@ -52,11 +53,10 @@ module Fledge
   # everything it must describe or seal is there, and signs what it signs;
   # then it writes the installers, has Apple notarize a macOS app when
   # the build notarizes (Fledge::Notary), so that the archive carries
-  # the ticket stapled to its bundle, and packs the
-  # folder with tar, which keeps the permissions and symlinks the runtime
-  # was built with, as the platform names its archive
-  # (Fledge::Platform#archive_extension). Each platform is built on its
-  # own computer, whose disk keeps what its archive needs. It
+  # the ticket stapled to its bundle, and writes the
+  # folder's archive (Fledge::Archive.pack), as the platform names it
+  # (Fledge::Platform#archive_extension), with the permissions and
+  # symlinks the runtime was built with and those of what it added. It
   # refuses to let an added file replace one the runtime holds, replaces
   # a previous build of the same app and platform, and removes what it
   # wrote if the build fails.
@@ -430,11 +430,12 @@ module Fledge
     private def build
       remove_output
       CacheTag.make_folder(@out)
+      @record = Record.new(folder)
       Dir.mktmpdir(".fledge-build-", @out) do |work|
         runtime = runtime_folder(work)
         bundle = MacBundle.for(@app.identity, platform: @platform, folder:)
         contents = bundle ? bundle.resources : folder
-        runtime.move_into(contents)
+        @record.note(contents, runtime.move_into(contents))
         check_default(contents)
         File.write(File.join(contents, CONFIG), launch_config)
         copy_app(contents)
@@ -442,11 +443,11 @@ module Fledge
         tools = runtime.tools
         add_fledge(contents, runtime)
         finish(bundle, runtime)
-        BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
+        add_build_tools(contents, runtime) if @app.config.build_tools
         check_default(contents)
         @beside_archive = write_beside_archive(tools, work)
         notarize(bundle)
-        Archive.pack(folder, to: archive)
+        Archive.pack(folder, to: archive, known: @record.to_h)
       end
       archive
     rescue
@@ -486,6 +487,11 @@ module Fledge
       entries.each { |entry| add(contents, entry) }
     end
 
+    private def add_build_tools(contents, runtime)
+      tools = BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?)
+      @record.note(contents, tools.copy_into(contents))
+    end
+
     # Places a copy of the runtime's launcher for +program+ in +into+:
     # on Windows with the program's resources in it
     # (Fledge::WindowsResources); on Linux, after a windowed program's
@@ -495,10 +501,17 @@ module Fledge
       raise Error, "an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name." if File.exist?(path) || File.symlink?(path)
 
       FileUtils.cp(runtime.launcher(launcher_name(program)), path, preserve: true)
+      note_launcher(into, program.name, runtime, launcher_name(program))
       identity = program.identity
       WindowsResources.apply(path, identity:) if @platform.windows?
       desktop(identity) if @platform.os == "linux" && identity.windowed?
       path
+    end
+
+    # Notes that the launcher named +launcher+ is in +into+ as the program
+    # +name+.
+    private def note_launcher(into, name, runtime, launcher)
+      @record.note(into, [runtime.launcher_entry(launcher).with(path: @platform.executable(name))])
     end
 
     # Writes the desktop entry and icons of the windowed Linux program
@@ -527,6 +540,7 @@ module Fledge
       end
 
       entry.write_into(root)
+      @record.note(root, [entry])
     end
 
     # Makes a copy of +runtime+'s launcher each of the app's programs,
@@ -548,9 +562,12 @@ module Fledge
       macos = bundle.executables
       FileUtils.mkdir_p(macos)
       helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }
+      note_launcher(macos, main.name, runtime, LAUNCHER)
+      @record.note(bundle.path, bundle.links)
       bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)
       helpers.each do |helper|
-        File.symlink(File.join(File.basename(bundle.path), "Contents", "MacOS", File.basename(helper)), File.join(folder, File.basename(helper)))
+        name = File.basename(helper)
+        add(folder, Entry.symlink(name, File.join(File.basename(bundle.path), "Contents", "MacOS", name)))
       end
     end
 

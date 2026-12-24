@@ -1,0 +1,43 @@
+module Fledge
+  module Archive
+    class Members
+      class Member < Data
+        attr_reader name: String
+        attr_reader type: Entry::kind
+        attr_reader mode: Integer
+        attr_reader link: String
+        attr_reader source: String
+        attr_reader size: Integer
+        attr_reader time: Integer
+
+        def self.new: (name: String, type: Entry::kind, mode: Integer, link: String, source: String, size: Integer, time: Integer) -> instance
+      end
+
+      MODES: Hash[Symbol, Integer]
+
+      @folder: String
+      @known: Hash[String, Entry]?
+      @top: String
+
+      def initialize: (String folder, known: Hash[String, Entry]?) -> void
+
+      def to_a: () -> Array[Member]
+
+      private def walk: (String relative, Array[String] paths) -> void
+
+      private def links: () -> Array[String]
+
+      private def member: (String path) -> Member
+
+      private def mode_of: (String path, Entry::kind type) -> Integer
+
+      private def link_of: (String path, Entry::kind type, String source) -> String
+
+      private def type_of: (String source) -> Entry::kind
+
+      private def known: (String path) -> Entry?
+
+      private def utf8: (String path) -> String
+    end
+  end
+end

@@ -52,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On macOS and Linux, `fledge android project` compiles gems' extensions when the Android NDK, the output folder, or the temporary folder has a space in its path, where the compilers stopped. It builds in a folder of its own without one, and refuses the build, naming the folder to move, when it can't make one.
 - An Android app no longer asks for the permissions `READ_PHONE_STATE`, `READ_EXTERNAL_STORAGE`, and `WRITE_EXTERNAL_STORAGE`, which Android's Gradle plugin added to every app because of Ruby's library in it.
 - An app no longer holds the `Makefile`, logs, object files, static archives, or build options that compiling its gems wrote. Many of them showed folders of the computer that built the app, and made two builds of one project differ ([What a gem's build writes for itself](docs/reference/differences.md#what-a-gems-build-writes-for-itself)).
-- On Alpine, whose `tar` is BusyBox's, `fledge build` says to install GNU tar before it compiles anything, where it failed to pack the app after compiling its gems.
+- `fledge build` on Alpine, whose `tar` is BusyBox's, packs the app, where it failed after compiling its gems.
 - `fledge build --from` builds from an app whose folder, or `.app`, was renamed, and from one installed from a `.deb`, which it refused, saying the app has no program of the folder's name.
 - `fledge build --from` an installed app, or a mounted AppImage, leaves out what the installer added, such as a setup program's `uninstall.exe`, which the new app's archive held.
 - The `fledge` app, and the Fledge that `build-tools` puts in an app, hold the license of the `elftools` gem, whose package has no copy of it, and which v0.31.0's app lacks.

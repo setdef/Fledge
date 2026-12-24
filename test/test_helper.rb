@@ -119,9 +119,9 @@ module FakeRuntime
     licenses.map.with_index { |(name, license), index| { "SPDXID" => "SPDXRef-Package-#{index}", "name" => name, "licenseConcluded" => license } }
   end
 
-  # Writes +entries+ under the folder +top+ into the archive +path+, with
-  # the computer's tar, as rake runtime packs a runtime, and returns
-  # +path+. Each archive is packed once in a test run and copied
+  # Writes +entries+ under the folder +top+ into the archive +path+, as
+  # rake runtime packs a runtime, but with each entry's mode and link
+  # whatever the disk here can keep, and returns +path+. Each archive is packed once in a test run and copied
   # wherever it is asked for again, as the same bytes: most tests write
   # every platform's runtime, and packing each anew took most of their
   # time.
@@ -139,9 +139,10 @@ module FakeRuntime
       Dir.mktmpdir("fake-runtime") do |stage|
         folder = File.join(stage, top)
         FileUtils.mkdir_p(folder)
-        entries.each { |entry| entry.write_into(folder) }
+        entries.each { |entry| entry.write_into(folder) unless entry.type == :symlink && Gem.win_platform? }
         FileUtils.mkdir_p(File.join(@cache, @packed.size.to_s))
-        Fledge::Archive.pack(folder, to: File.join(@cache, @packed.size.to_s, name))
+        known = entries.to_h { |entry| [entry.path, entry] }
+        Fledge::Archive.pack(folder, to: File.join(@cache, @packed.size.to_s, name), known:)
       end
     end
   end

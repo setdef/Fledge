@@ -3,6 +3,9 @@
 require_relative "test_helper"
 require_relative "support/assembly"
 require_relative "support/gems"
+require_relative "support/recorded_commands"
+require "rubygems/package"
+require "zlib"
 
 # Dir.children lists a folder in its file system's order, which differs
 # from one computer to the next, so a test that needs the code to sort
@@ -23,6 +26,7 @@ Dir.singleton_class.prepend(ChildrenListedBackwards)
 # those tools make what only they make.
 class AssemblyTest < Minitest::Test
   include AssemblyHelpers
+  include RecordedCommands
 
   RUNTIME_FILES = %w[
     lib
@@ -151,6 +155,59 @@ class AssemblyTest < Minitest::Test
       assert_includes held, "ruby/lib/libx64-ucrt-ruby410.dll.a"
       assert_empty held.grep(%r{\Aruby/(?:include/(?:openssl|yaml)|lib/(?:libssl|libcrypto|pkgconfig))})
     end
+  end
+
+  # A disk may keep no executable bit, as NTFS keeps none, so the modes
+  # and links the archive gives the runtime's files are those the
+  # runtime's archive lists, wherever the files are moved.
+  def test_the_runtimes_files_keep_the_modes_its_archive_lists_whatever_the_disk_keeps
+    Dir.mktmpdir do |dir|
+      runtime = FakeRuntime.write(dir, LINUX, extra: [
+        Fledge::Entry.file("libexec/tool", "#!", mode: 0o755),
+        APPIMAGE_RUNTIME,
+        Fledge::Entry.file("lib/libcompiling.a", ""),
+        Fledge::Entry.file("lib/pkgconfig/ruby.pc", ""),
+      ])
+      unpacked = Fledge::Assembly::RuntimeFolder.new(runtime, platform: LINUX, app_names: ["Hello"], work: File.join(dir, "work"))
+      Dir.glob("**/*", base: dir).map { |path| File.join(dir, "work", path) }.select { |path| File.file?(path) }.each { |path| File.chmod(0o600, path) }
+
+      moved = unpacked.move_into(File.join(dir, "app")).to_h { |entry| [entry.path, entry.mode] }
+
+      assert_equal 0o755, moved.fetch("libexec/tool")
+      refute_includes moved.keys, "lib/libcompiling.a"
+      refute_includes moved.keys, "lib/pkgconfig"
+      refute_includes moved.keys, "lib/pkgconfig/ruby.pc"
+      refute_includes moved.keys, "launcher"
+      assert_equal 0o755, unpacked.launcher_entry("launcher").mode
+      assert_equal [["tools/appimage-runtime", 0o755]], unpacked.tool_entries.select { |entry| entry.type == :file }.map { |entry| [entry.path, entry.mode] }
+    end
+  end
+
+  # What the archive is written from says what this disk, which keeps
+  # them, says: nothing the build put in the app was left unsaid. The disk
+  # gives a folder or a file the build makes the umask's mode, and the
+  # archive 0755 or 0644, which are the same under a umask of 022.
+  def test_the_archive_gives_every_file_the_mode_and_link_the_folder_has
+    unix!
+    umask = File.umask(0o022)
+    Dir.mktmpdir do |dir|
+      root = WindowedApp.write(dir)
+      File.write(File.join(root, "run.sh"), "#!/bin/sh\n")
+      File.chmod(0o755, File.join(root, "run.sh"))
+      File.symlink("main.rb", File.join(root, "start.rb"))
+
+      archive = assemble(dir, root)
+
+      assert_equal listing(Fledge::Archive::Members.new(archive.delete_suffix(".tar.gz"), known: nil).to_a.map { |member| [member.name, member.type, member.mode, member.link] }),
+        listing(Fledge::Archive::Headers.read(archive).map { |entry| [entry.path, entry.type, entry.mode, entry.link] })
+    end
+  ensure
+    File.umask(umask) if umask
+  end
+
+  # +members+ by name, but the modes of links, which no system reads.
+  def listing(members)
+    members.to_h { |name, type, mode, link| [name, [type, (mode unless type == :symlink), link]] }
   end
 
   # The launcher reads fledge.cfg, beside it, to learn what to run
@@ -450,6 +507,53 @@ class AssemblyTest < Minitest::Test
 
       assert_includes error.message, "the runtime has no tools/appimage-runtime"
       assert_empty left_in(dir)
+    end
+  end
+
+  # A Mac app's links are what the build says they are, with plutil and
+  # codesign recorded rather than run, so that every computer whose disk
+  # takes a link checks the archive they go into.
+  def test_a_windowed_macos_apps_archive_has_the_bundles_links_and_each_programs
+    unix!
+    Dir.mktmpdir do |dir|
+      root = Programs.write(dir)
+      run = Fledge::Command.method(:run)
+      archive = nil # : String?
+
+      recording_commands(answer: -> (*command) { %w[codesign plutil].include?(command.first) ? "" : run.call(*command, install: nil) }) do
+        archive = assemble(dir, root, platform: MACOS)
+      end
+
+      # Read block by block: Archive::Headers refuses a link that goes up a
+      # folder, as these into Resources do, in an archive it is given.
+      found = Zlib::GzipReader.open(archive) do |gzip|
+        Gem::Package::TarReader.new(gzip).to_h do |entry|
+          header = entry.header
+          [entry.full_name.delete_prefix("Game-arm64-darwin/").delete_suffix("/"), [header.typeflag, header.mode, header.linkname]]
+        end
+      end
+      bundle = "Play Game.app/Contents"
+      %w[app fledge.cfg lib].each { |name| assert_equal ["2", "../Resources/#{name}"], found.fetch("#{bundle}/MacOS/#{name}").values_at(0, 2) }
+      %w[game-cli tui].each do |name|
+        assert_equal ["2", "#{bundle.delete_suffix('/Contents')}/Contents/MacOS/#{name}"], found.fetch(name).values_at(0, 2)
+        assert_equal ["0", 0o755], found.fetch("#{bundle}/MacOS/#{name}").values_at(0, 1)
+      end
+      assert_equal ["0", 0o755], found.fetch("#{bundle}/MacOS/Play Game").values_at(0, 1)
+    end
+  end
+
+  # A .zip for Windows holds no link, so an app with one is refused as soon
+  # as the link is to go in, before anything of the app is signed.
+  def test_a_link_in_an_app_for_windows_is_refused_before_the_app_is_signed
+    Dir.mktmpdir do |dir|
+      signing = Object.new
+      def signing.sign_folder(_folder) = raise("signed an app that holds a link")
+      assembly = Fledge::Assembly.new(app: Fledge::App.at(FakeApp.write(dir)), platform: WINDOWS, runtime: FakeRuntime.write(dir, WINDOWS),
+        out: File.join(dir, "dist"), files: [Fledge::Entry.symlink("app/link.rb", "main.rb")], signing:)
+
+      error = assert_raises(Fledge::Error) { assembly.call }
+
+      assert_match(%r{\AHello-x64-mingw-ucrt/app/link\.rb is a symbolic link, }, error.message)
     end
   end
 

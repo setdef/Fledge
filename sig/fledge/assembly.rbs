@@ -5,7 +5,11 @@ module Fledge
 
       def tools: () -> String?
 
-      def move_into: (String folder) -> void
+      def move_into: (String folder) -> Array[Entry]
+
+      def launcher_entry: (String name) -> Entry
+
+      def tool_entries: () -> Array[Entry]
     end
 
     LAUNCHER: String
@@ -20,6 +24,7 @@ module Fledge
     @platform: Platform
     @runtime: String
     @out: String
+    @record: Record
     @app_files: Hash[String, String]
     @replacements: Hash[String, String]
     @files: Array[Entry]
@@ -70,6 +75,10 @@ module Fledge
     private def add_fledge: (String contents, _RuntimeTree runtime) -> void
 
     private def place_launcher: (_RuntimeTree runtime, App::Program program, ?into: String) -> String
+
+    private def add_build_tools: (String contents, _RuntimeTree runtime) -> void
+
+    private def note_launcher: (String into, String name, _RuntimeTree runtime, String launcher) -> void
 
     private def desktop: (Identity identity) -> void
 

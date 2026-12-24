@@ -14,7 +14,9 @@ module Fledge
 
       private def left_for_default: () -> Array[String]
 
-      def copy_into: (String folder) -> void
+      def copy_into: (String folder) -> Array[Entry]
+
+      private def launcher_entries: () -> Array[Entry]
 
       private def files: () -> Array[String]
     end

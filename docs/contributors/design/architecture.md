@@ -9,7 +9,7 @@ When two parts of the design pull apart, these settle it:
 1. **A person who runs the app never meets Ruby.** No install step, no message that mentions Ruby, and no Ruby they happen to have changes the app (ADR 001).
 2. **The app's Ruby runs as it does under `ruby main.rb`, or `bundle exec`,** on every desktop and every phone. A difference is a bug unless Fledge records why it must be (see [Parity](parity.md)).
 3. **Fledge gives the app nothing to call.** No helpers, no bridges, no APIs. When an app's pure Ruby can't do something on a platform, the fix is a truer Ruby there, never a library of Fledge's (ADR 105). A GUI toolkit, a game framework, or a bridge to Objective-C or Java is the app's or a gem's.
-4. **Each platform's app is built on a computer of that platform, with that platform's tools.** No cross-building, and no emulated toolchains.
+4. **Only what needs a platform's tools needs a computer of that platform.** `fledge build --target` builds for another platform what copying files can build, and refuses the rest before it compiles anything. No cross-compiling, and no emulated toolchains.
 5. **Every external input is pinned** by version, and by SHA-256 where it is downloaded: gems, Outfit's rubies, toolchains, container images.
 6. **Code is a liability.** Use a maintained tool or gem before writing one; what Fledge writes is the order of other tools' commands, and the checks between them.
 7. **Fledge ships in an app only what Outfit's licensing rulings allow, and never polices what the developer chooses.** Without the developer's opt-in, an app contains only code that Fledge ships under licenses Outfit's [`licensing.md`](https://github.com/outfit-rb/build-tools/blob/trunk/docs/contributors/licensing.md) rules "both"; with it, also code ruled "opt-in only". Fledge works fully on both runtimes. The developer chooses the runtime, the app's code, each gem, and each file or library they list in `fledge.kdl`, and Fledge polices none of those by license; what `fledge build` adds without the developer choosing it is Fledge's choice, and meets the rulings (ADR 111; see [License audit](license-audit.md)).
@@ -18,7 +18,7 @@ When two parts of the design pull apart, these settle it:
 
 | Part | What it does | Where | Design |
 | - | - | - | - |
-| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `license_expression.rb`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `linux_floor.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
+| Interface | the `fledge` command, `fledge.kdl`, and the model of a project, its programs, and their identity | `exe/fledge`, `lib/fledge/cli*`, `config*`, `license_expression.rb`, `app*`, `project_files*`, `ignored_files.rb`, `identity.rb`, `platform.rb`, `cross_build.rb`, `linux_floor.rb`, `mobile_platform.rb`, `icon.rb` | [interface.md](interface.md) |
 | Gems | turns `Gemfile.lock` into the files an app's gems are, compiled for the runtime, and judges whether each compiled file can load | `bundle*`, `app_gems.rb`, `carried_versions.rb`, `gem_*`, `git_*`, `path_*`, `locked_gem.rb`, `compiled_gem.rb`, `native_build*`, `linkage*`, `binary*`, `shipped_libraries*`, `visual_c_runtime.rb` | [gems.md](gems.md) |
 | Desktop apps | lays a runtime, a project, and gems out as an app folder, then its bundle, installers, packages, and archive | `assembly*`, `packages*`, `mac_bundle.rb`, `desktop_entry.rb`, `shared_mime_info.rb`, `windows_resources*`, `installers.rb`, `dmg.rb`, `nsis*`, `app_image.rb`, `deb.rb`, `msix.rb`, `built_app.rb`, `archive*`, `checksum.rb`, `cache_tag.rb`, `entry.rb` | [desktop-apps.md](desktop-apps.md) |
 | Signing | signs a desktop app's code, and has Apple notarize it | `signing.rb`, `mac_signing.rb`, `windows_signing.rb`, `sign_command.rb`, `notary.rb`, `windows_sdk.rb` | [signing.md](signing.md) |
@@ -56,7 +56,7 @@ flowchart LR
 ```
 <!-- SPDX-SnippetEnd -->
 
-1. **CLI** parses the command line and picks the platform: always this computer's, `Platform.local`.
+1. **CLI** parses the command line and picks the platform: this computer's, `Platform.local`, or `--target`'s. For another platform, `CrossBuild` refuses what that build can't do, before anything is downloaded.
 2. **`App.at`** finds the project's root from the path given, reads `fledge.kdl` into a `Config`, and resolves the programs to build and each one's `Identity`.
 3. **`Runtimes`** finds the runtime archive for the platform, downloading and checking it when needed, and `RuntimeContents` reads what it holds (its Ruby version, gem folder, libraries) without unpacking it.
 4. **`Bundle`** reads the `Gemfile` and lockfile as Bundler does, frozen, and **`AppGems`** turns the locked gems for this platform into packages: `.gem` files fetched and checked, git checkouts, and folders.
@@ -98,7 +98,7 @@ The same steps 1 to 4, for a `MobilePlatform` instead of a `Platform`, with ever
 
 ## What Fledge deliberately doesn't do
 
-- Build for a platform other than the one it runs on (a desktop's `--target` is refused with that reason).
+- Compile for another desktop platform. `--target` builds a Windows app on macOS or Linux from gems that are Ruby alone, and refuses every other pair.
 - Give an app's Ruby a module, method, bridge, or screen of Fledge's, on a desktop or a phone.
 - Make the app a single file that unpacks itself or mounts a file system to start (ADR 001). The app is a folder that runs as it is. An AppImage wraps that folder for people who want one file, and AppImage's runtime, not Fledge's launcher, mounts it.
 - Judge an app's gems by their licenses.

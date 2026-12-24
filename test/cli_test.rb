@@ -117,16 +117,13 @@ class CLITest < Minitest::Test
     end
   end
 
-  # Each platform's app is built on that platform, so the
-  # --target of Fledge 0.0.1.pre.7 is a usage error that says so.
-  def test_a_target_is_a_usage_error_that_says_to_build_on_that_platform
-    %w[--target -t].each do |flag|
-      out, err, status = fledge("build", flag, "x86_64-linux", "examples/hello")
+  # A platform is given by its name after --target, so the -t of Fledge
+  # 0.0.1.pre.7 is a usage error that says what to write.
+  def test_the_short_form_of_target_is_a_usage_error_that_says_what_to_write
+    out, err, status = fledge("build", "-t", "x86_64-linux", "examples/hello")
 
-      assert_equal [2, ""], [status, out]
-      assert_equal "fledge build: #{flag} is gone: a build is for this computer. " \
-        "Build each platform's app on that platform.\n#{BUILD_USAGE}", err
-    end
+    assert_equal [2, ""], [status, out]
+    assert_equal "fledge build: -t is gone: write --target PLATFORM.\n#{BUILD_USAGE}", err
   end
 
   def test_a_build_that_fails_exits_with_status_one_and_no_usage
@@ -190,7 +187,8 @@ class CLITest < Minitest::Test
       %w[build -- -o -x] => "fledge build: takes one PATH, but got '-o' and '-x'",
       %w[build -- -o --] => "fledge build: takes one PATH, but got '-o' and '--'",
       %w[build -- a -o] => "fledge build: takes one PATH, but got 'a' and '-o'",
-      %w[build --target=x] => "fledge build: --target is gone: a build is for this computer. Build each platform's app on that platform.",
+      %w[build --target=x] => "fledge build: 'x' is not a platform Fledge has runtimes for. " \
+        "Platforms: #{Fledge::Platform.names.join(', ')}.",
       %w[--sign x] => "fledge: unrecognized option '--sign'",
       %w[ios --sign x] => "fledge ios: '--sign' is not a fledge ios command: it takes project or run",
       %w[ios -o v project] => "fledge ios: '-o' is not a fledge ios command: it takes project or run",

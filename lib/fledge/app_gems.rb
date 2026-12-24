@@ -696,8 +696,6 @@ module Fledge
     # The packages, with each one that has an extension compiled.
     private def compile(packages)
       uncompiled = packages.select { |_, package| package.extensions? }
-      return packages if uncompiled.empty?
-
       @compiler.call(packages, build_args: uncompiled.keys.to_h { |gem| [gem.name, @bundle.build_args(gem.name)] })
     end
   end

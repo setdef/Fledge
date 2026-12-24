@@ -9,6 +9,7 @@ require_relative "../built_app"
 require_relative "../bundle"
 require_relative "../carried_versions"
 require_relative "../checksum"
+require_relative "../cross_build"
 require_relative "../error"
 require_relative "../gem_fetcher"
 require_relative "../git_checkout"
@@ -112,6 +113,7 @@ module Fledge
         @gemspec_loads = gemspec_loads
         @phone = phone
         @fledge = fledge
+        @bundle = nil # : Bundle?
         @name = name || (phone ? phone.project_command : "fledge build")
       end
 
@@ -140,23 +142,26 @@ module Fledge
       # 0 when every target built, 1 otherwise. Raises Fledge::UsageError
       # for a phone's name with no such folder.
       def perform(options)
-        host = Platform.local(@host)
-        from = options.from&.then { |path| BuiltApp.at(path, platform: host, runtimes: finder) }
+        computer = Platform.local(@host)
+        @cross = CrossBuild.new(computer:, target: options.target ? Platform.find(options.target) : computer)
+        platform = @cross.target
+        from = options.from&.then { |path| BuiltApp.at(path, platform:, runtimes: finder) unless @cross.cross? }
         phone = @phone
         gone(options.path) unless phone
         app = App.at(options.path)
         warn_of_licenses(app)
+        check_target(app, options) unless phone
         unless phone
-          Installers.check(app, host)
-          Packages.for(app, host).check
+          Installers.check(app, platform)
+          Packages.for(app, platform).check
           @fledge.check if app.config.build_tools
         end
-        signing = phone ? nil : signing(options, host)
+        signing = phone ? nil : signing(options, computer, platform)
         project = ProjectFiles.new(app, skip: [out_dir(app, options.out)]).ask
-        if from then build_from(from.adopt(app), project, from, host, options.out, signing)
+        if from then build_from(from.adopt(app), project, from, platform, options.out, signing)
         # A phone's app runs one program: App#main.
-        elsif phone then build_project(app.with(programs: [app.main]), project, phone, host, options.out)
-        else build(app, project, host, options.out, signing)
+        elsif phone then build_project(app.with(programs: [app.main]), project, phone, computer, options.out)
+        else build(app, project, platform, options.out, signing)
         end
         0
       rescue UsageError
@@ -186,10 +191,22 @@ module Fledge
       # +nil+. FLEDGE_SIGN_COMMAND stands for <tt>--sign-command</tt> in a
       # Windows build whose command line asks for no signing of its own,
       # as an environment variable gives a default an option overrides.
-      private def signing(options, host)
+      # Refuses what a build for another platform can't do, before
+      # anything is downloaded.
+      private def check_target(app, options)
+        @cross.check(app, options, sign_command: @settings.sign_command) do
+          bundle(app).check_locks(@cross.target) if app.gemfile
+        end
+      end
+
+      private def bundle(app)
+        @bundle ||= Bundle.new(app, gemspec_loads: @gemspec_loads)
+      end
+
+      private def signing(options, computer, platform)
         command = options.sign_command
-        command ||= @settings.sign_command if host.windows? && !options.sign
-        Signing.for(host, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
+        command ||= @settings.sign_command if computer.windows? && platform.windows? && !options.sign
+        Signing.for(platform, options.sign, command:, notarize: options.notarize, env: @env, log: @err)
       end
 
       # The finder of runtimes, as the settings have it.
@@ -213,7 +230,7 @@ module Fledge
           say_obligations(app, platform, contents, libraries: gems&.shipped_libraries, dlls: gems&.shipped_dlls)
           say_tools_left_out(app, platform)
           written(Assembly.new(app:, platform:, runtime:, out: out_dir, app_files:, replacements:, files:, signing:, bundler: gems&.bundler,
-            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage, fledge: @fledge), out_dir)
+            visual_c_runtime: gems&.visual_c_runtime || [], log: @err, project:, needs: gems&.needs || [], **@settings.appimage, fledge: @fledge, installers: @cross.installers?), out_dir, app)
         end
       end
 
@@ -223,7 +240,7 @@ module Fledge
         say_obligations(app, platform, from)
         out_dir = out_dir(app, out)
         written(Assembly.new(app:, platform:, runtime: from.path, out: out_dir, files: from.files, signing:, from:, bundler: from.bundler,
-          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **@settings.appimage, fledge: @fledge), out_dir)
+          visual_c_runtime: from.visual_c_runtime, log: @err, project:, **@settings.appimage, fledge: @fledge), out_dir, app)
       end
 
       # Says what the project's accept-additional-license-obligations
@@ -250,8 +267,11 @@ module Fledge
       # Writes +assembly+'s archive and installers, each with its checksum
       # file, and prints each one's path in the folder +out_dir+, which is
       # absolute, since the person may use it from another folder than the build ran in.
-      private def written(assembly, out_dir)
-        [assembly.call, *assembly.beside_archive].each do |path|
+      private def written(assembly, out_dir, app)
+        paths = [assembly.call, *assembly.beside_archive]
+        left_out = @cross.left_out(app)
+        @err.puts "#{@name}: #{left_out}" if left_out
+        paths.each do |path|
           Checksum.write(path)
           @out.puts File.join(out_dir, File.basename(path))
         end
@@ -342,7 +362,7 @@ module Fledge
         cache = File.dirname(runtimes.cache)
         fetcher = GemFetcher.new(cache: File.join(cache, "gems"), project: app.root, log: @err, env: @env)
         checkouts = GitCheckout.new(cache: File.join(cache, "git"), work:, log: @err)
-        AppGems.new(app:, bundle: Bundle.new(app, gemspec_loads: @gemspec_loads), fetcher:, checkouts:, compiler: compiler(runtimes, work), system32: VisualCRuntime.system32(@env),
+        AppGems.new(app:, bundle: bundle(app), fetcher:, checkouts:, compiler: @cross.compiler(compiler(runtimes, work)), system32: VisualCRuntime.system32(@env),
           project:)
       end
 

@@ -15,7 +15,7 @@ about "Ship a Ruby app to people who don't use Ruby"
 long_about """
     fledge builds your Ruby program, with its project, its gems, and a Ruby, into an app that runs on a computer with no Ruby.
 
-    Each platform's app is built on a computer of that platform. A phone's app is an Xcode or Gradle project that fledge writes, which you build, sign, and ship with that tool.
+    fledge build builds for the computer it runs on, and on macOS and Linux it can build a Windows app whose gems are all Ruby alone (fledge build --target). A phone's app is an Xcode or Gradle project that fledge writes, which you build, sign, and ship with that tool.
     """
 after_help "Run fledge --help for more."
 after_long_help """
@@ -93,11 +93,11 @@ config {
     }
 }
 
-cmd "build" effect="write" help="Build the app for this computer" {
+cmd "build" effect="write" help="Build the app for this computer, or another platform" {
     long_help """
-        Builds the app for this computer: its folder, an archive, a windowed app's installers, and the packages fledge.kdl asks for, each with a .sha256 file, and prints their paths.
+        Builds the app for this computer, or for the platform --target gives: its folder, an archive, a windowed app's installers, and the packages fledge.kdl asks for, each with a .sha256 file, and prints their paths.
 
-        A project with a Gemfile needs a Gemfile.lock that locks ruby or this platform, with a checksum for each gem.
+        A Gemfile.lock must lock ruby or the app's platform, with checksums.
         """
 
     arg "[path]" default="." help="The program to ship, or its project's folder" {
@@ -108,33 +108,39 @@ cmd "build" effect="write" help="Build the app for this computer" {
             """
     }
 
+    flag "--target <platform>" help="Build for another platform than this computer's" {
+        long_help """
+            Builds for PLATFORM: arm64-darwin, x86_64-linux, aarch64-linux, x86_64-linux-musl, aarch64-linux-musl, x64-mingw-ucrt, or aarch64-mingw-ucrt. macOS and Linux also build for the last two, when every gem is Ruby alone, and write no installer.
+            """
+    }
+
     flag "-o --out <dir>" default="dist" help="Where to write the app" {
         long_help """
-            Where to write the app: any folder but the project's. A build replaces what an earlier build of the same name wrote there.
+            Any folder but the project's. A build replaces an earlier one there.
             """
     }
 
     flag "--sign <identity>" available_if="macos windows" help="Sign the app's code" {
         long_help #"""
-            Signs the app's code. On macOS, with an identity in your keychain, such as "Developer ID Application", or - for ad hoc. On Windows, with the SHA-1 thumbprint of a certificate, 40 hex digits. Refused on Linux.
+            Signs the app's code. macOS takes a keychain identity, such as "Developer ID Application", or - for ad hoc; Windows takes a certificate's SHA-1 thumbprint, 40 hex digits.
             """#
     }
 
     flag "--sign-command <command>" available_if="windows" conflicts="--sign" help="Sign each Windows file of code with a command you give" {
         long_help """
-            Signs each Windows file of code with a command of yours, in place of --sign. The command signs one file, such as "sign.cmd %1", and fledge runs it through cmd.exe with the path at %1, or at the end. With neither flag, fledge uses the command in FLEDGE_SIGN_COMMAND.
+            Signs each Windows file of code with a command such as "sign.cmd %1", which cmd.exe runs with the path at %1, or at the end. Without either flag, FLEDGE_SIGN_COMMAND gives the command.
             """
     }
 
     flag "--notarize <profile>" available_if="macos" requires="--sign" help="Have Apple notarize the app, and staple its ticket to a disk image or bundle" {
         long_help """
-            Has Apple notarize the app, and staples its ticket to a disk image or bundle. macOS only, with a Developer ID --sign. Give the profile you saved with xcrun notarytool store-credentials, such as notary. Takes minutes, and the network.
+            Has Apple notarize the app, signed with a Developer ID. Give the name of a profile saved by xcrun notarytool store-credentials.
             """
     }
 
     flag "--from <app>" help="Build from an app fledge built, with its runtime and gems" {
         long_help """
-            Builds from an app this fledge version built for this platform, such as dist/Greet-x86_64-linux or its .app, and keeps that app's runtime and gems. The new project can't have a Gemfile or a gemspec.
+            Takes the runtime and gems of an app this fledge built for this computer. The new project can't have a Gemfile or gemspec.
             """
     }
 
@@ -148,6 +154,7 @@ cmd "build" effect="write" help="Build the app for this computer" {
 
     example "fledge build" header="Build the project in this folder"
     example "fledge build --out build bin/greet" header="Build one program into another folder"
+    example "fledge build --target x64-mingw-ucrt" header="Build a Windows app on a Mac or Linux"
     example "fledge build --sign \"Developer ID Application\" --notarize notary" header="Sign and notarize a Mac app"
 }
 

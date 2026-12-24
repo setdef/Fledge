@@ -2,6 +2,10 @@ module Fledge
   class Platform < Data
     NAMES: Array[String]
     MACOS_MINIMUM: String
+
+    # The platform a person who writes another word for one most likely
+    # means.
+    LIKELY: Hash[String, String]
     LINUX_FLOORS: Hash[String, Hash[Symbol, LinuxFloor]]
 
     attr_reader name: String

@@ -101,8 +101,10 @@ class ArchiveHeadersTest < Minitest::Test
     assert_equal "#{@path} says an entry's size in a pax header, which fledge does not read", error.message
   end
 
+  # A record starts with the digits of its length and ends with its
+  # newline, both counted.
   def test_a_damaged_pax_header_stops_it
-    ["no length\n", "99 path=short\n", "0 \n", "9 path=ab", "8 path \n"].each do |data|
+    ["no length\n", "99 path=short\n", "0 \n", "9 path=ab", "8 path \n", "+12 path=ab\n", "11 path=a\nX"].each do |data|
       error = assert_raises(Fledge::Error) { read(block("x", type: "x", data:), block("top/a")) }
 
       assert_equal "#{@path} holds a damaged pax header", error.message

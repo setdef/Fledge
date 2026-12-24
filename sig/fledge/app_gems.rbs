@@ -1,5 +1,6 @@
 module Fledge
   class AppGems
+    READOBJ: String
     PROJECT: String
 
     @app: App
@@ -88,6 +89,8 @@ module Fledge
     private def desktop_problems: (Hash[locked_gem, package] packages, Platform platform, RuntimeContents runtime) -> Array[String]
 
     private def shipping: (target platform, RuntimeContents runtime, Array[Entry] entries, Array[Entry] originals) -> ShippedLibraries::AppFiles?
+
+    private def readers: (Platform platform, RuntimeContents runtime) { (Binary::Readers readers) -> Array[String] } -> Array[String]
 
     @refused: Array[String]
 

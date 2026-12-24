@@ -73,8 +73,8 @@ class RuntimeBuilder
       Fledge::Binary::Readers.llvm(File.join(@toolchain, "bin"))
     end
 
-    # llvm-readobj, which the test of Fledge's PE reader compares it with:
-    # the one file of LLVM's own release,
+    # llvm-readobj, which fledge build runs on Windows to read what an
+    # app's compiled gems import: the one file of LLVM's own release,
     # which zstd or 7-Zip unpacks from its long-window archive, pinned by
     # its archive's SHA-256 and its own.
     private def copy_readobj(to)

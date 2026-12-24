@@ -150,7 +150,7 @@ class BinaryTest < Minitest::Test
     skip "FLEDGE_LLVM names no LLVM bin folder" if llvm.empty?
 
     files = Binaries::CATALOG.to_h { |spec| [Binaries.name(spec), Binaries.file(spec, "")] }
-    own = Fledge::Binary::Readers.local(TestReaders.os)
+    own = Fledge::Binary::Readers.local(TestReaders.os, readobj: TestReaders.readobj)
     mine = files.select { |_, bytes| own.reads?(Fledge::Binary.format_of(bytes)) }
 
     assert_equal Fledge::Binary.parse(mine, readers: own), Fledge::Binary.parse(mine, readers: Fledge::Binary::Readers.llvm(llvm))
@@ -165,12 +165,12 @@ class BinaryTest < Minitest::Test
     assert_equal %w[libc.so.6], Fledge::Binary.parse({ "x.so" => Binaries.elf(needed: %w[libc.so.6]) }, readers:).fetch("x.so").needed
   end
 
-  def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_do
+  def test_a_format_no_tool_here_reads_is_an_error_that_says_what_to_install
     readers = Fledge::Binary::Readers.local("windows")
 
-    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.bundle" => Binaries.macho(needed: []) }, readers:) }
-    assert_includes error.message, "no tool on this computer reads macho files"
-    assert_includes error.message, "Build a Mac app on a Mac."
+    error = assert_raises(Fledge::Error) { Fledge::Binary.parse({ "x.dll" => Binaries.pe(needed: %w[KERNEL32.dll]) }, readers:) }
+    assert_includes error.message, "no tool on this computer reads pe files"
+    assert_includes error.message, "tools/llvm-readobj.exe"
   end
 
   def test_a_tool_that_cannot_run_says_what_to_install

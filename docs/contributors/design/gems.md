@@ -26,7 +26,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `LinuxFloor` | the oldest Linux a runtime's apps run on: its glibc, the libstdc++ every Linux with that glibc has, and a distribution to build on |
 | `NativeBuild::Floors`, `::Skipped`, `::BuiltFiles` | the oldest macOS, glibc, and libstdc++ a compiled file needs; extensions that built nothing; which built files ship |
 | `Linkage`, `Linkage::Dyld` | judges whether each compiled file's needed libraries are provided where it will load |
-| `Binary`, `Binary::Elf`, `Binary::Pe`, `Binary::Readers`, `PortableExecutable` | reads compiled files' needs, run paths, processors, and floors: ELF and PE in Ruby, and Mach-O with `objdump` |
+| `Binary`, `Binary::Elf`, `Binary::Readers` | reads compiled files' needs, run paths, processors, and floors: ELF in Ruby, Mach-O with `objdump`, and PE with `llvm-readobj` |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
 | `VisualCRuntime` | copies the Visual C++ runtime's DLLs, and the DLLs they need, from System32 |
 | `GemExecutables`, `GemWrapper` | write the gems' executables as the app's RubyGems writes them, without running its Ruby ([Executables](#executables)) |
@@ -173,7 +173,7 @@ Every compiled file the app's gems carry passes `Linkage` for the platform, judg
 
 ## Reading compiled files
 
-`Binary` reads files' formats by their first bytes. ELF and PE files it reads itself (`Binary::Elf`, with `elftools`, and `Binary::Pe`), and it hands Mach-O files in batches to `objdump -p`, which a Mac has. A universal Mach-O file and a Java class file begin with the same four bytes, so `Binary.format_of` reads the word after them too: a universal file counts its parts there (at most 44), and a class file gives its version, which is 45 or more. A class file is no Mach-O file, so `RunPaths` and signing leave it as it is, while a file that is a Mach-O file but that its reader refuses stops the build. A build whose gems hold Mach-O files needs `objdump`, and one whose gems hold only ELF and PE files needs no tool.
+`Binary` reads files' formats by their first bytes. ELF files it reads itself, with `elftools` (`Binary::Elf`), and it hands the others in batches to the platform's reader: `objdump -p` for Mach-O on macOS, and on Windows the `llvm-readobj` that Windows runtimes carry in their tools folder for PE. A universal Mach-O file and a Java class file begin with the same four bytes, so `Binary.format_of` reads the word after them too: a universal file counts its parts there (at most 44), and a class file gives its version, which is 45 or more. A class file is no Mach-O file, so `RunPaths` and signing leave it as it is, while a file that is a Mach-O file but that its reader refuses stops the build. Each dialect module turns a tool's text into `Binary` values, so a build whose gems hold Mach-O files needs `objdump`, and one whose gems hold only ELF files needs no tool.
 
 ### Reading ELF in Ruby
 
@@ -187,16 +187,6 @@ The options weighed:
 - **The computer's `objdump`,** what Fledge had: GNU's on Linux and LLVM's on a Mac read some files differently. LLVM's prints an address in place of the run path of a file that `patchelf.rb`'s default saver wrote.
 - **LLVM's tools on every computer:** one reader, and an LLVM for every developer to install.
 - **A reader of Fledge's own:** lost to "reuse before you build" (CONTRIBUTING.md, "Writing code").
-
-### Reading PE in Ruby
-
-`Binary` takes of a PE file the DLLs its import and delay import tables name, its processor, and its subsystem. `PortableExecutable` reads the headers, sections, and data directories, for `Binary::Pe` and for `WindowsResources::Executable`, which rewrites a program and so refuses what reading passes by, such as a signature after the last section. `Binary::Pe` bounds what a file can make it do: at most the 96 sections Windows loads, a capped number of table entries, and a capped name. A file that begins with `MZ` and has no byte of zero among its first 64 is text, not a program.
-
-The options weighed:
-
-- **A reader of the two import tables beside the headers Fledge already read,** chosen. It gave the same DLL names, processor, and subsystem as `llvm-readobj` for every PE file of v0.32.0's two Windows runtimes and hundreds of Windows' DLLs, in about the same time. This is the written reason "reuse before you build" (CONTRIBUTING.md) asks for.
-- **[pedump](https://github.com/zed-0xff/pedump) 0.7.6:** it parses no delay-loaded DLLs and knows no ARM64 processor, by its source.
-- **`llvm-readobj`,** what Fledge had, carried in the Windows runtime: it runs on Windows alone, so a build elsewhere would need an LLVM of the developer's. `test/integration/binary_pe_readobj_test.rb` still compares the two over the runtime's DLLs while the runtime carries it.
 
 ## Traps
 

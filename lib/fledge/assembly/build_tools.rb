@@ -16,8 +16,8 @@ module Fledge
     # and NSIS; on Linux, AppImage's runtime, for an AppImage.
     # Those are the runtime's launchers and tools folder, which no app
     # holds otherwise. This class copies them, as the runtime has them,
-    # into the app's own TOOLS folder, but llvm-readobj, which no build
-    # runs.
+    # into the app's own TOOLS folder, but llvm-readobj, which reads the
+    # DLLs compiled gems import, and <tt>--from</tt> compiles none.
     # Fledge itself, which every system gets there, is
     # Assembly::FledgeTool's.
     # Fledge::BuiltApp finds them there.

@@ -23,9 +23,6 @@ module SystemOpenGL
   # The DLLs Fledge lists for ARM64 beyond delvewheel's list.
   DLLS = %w[opengl32.dll glu32.dll].freeze
 
-  # The llvm-readobj a Windows runtime keeps in its tools folder.
-  READOBJ = "llvm-readobj.exe"
-
   # The machine types llvm-readobj prints for a file a native ARM64
   # process loads.
   MACHINES = %w[IMAGE_FILE_MACHINE_ARM64 IMAGE_FILE_MACHINE_ARM64X].freeze
@@ -70,8 +67,8 @@ module SystemOpenGL
       runtimes = Fledge::Runtimes.new(folder: ENV["FLEDGE_RUNTIME_DIR"], unchecked: !ENV["FLEDGE_RUNTIME_DIR_UNCHECKED"].to_s.empty?,
         mirror: ENV["FLEDGE_RUNTIME_MIRROR"], cache_home: ENV["XDG_CACHE_HOME"])
       archive = runtimes.archive(Fledge::Platform.local)
-      readobj = Fledge::RuntimeContents.read(archive).tool(READOBJ, into: dir)
-      puts "#{READOBJ}: #{readobj || 'not in the runtime'}"
+      readobj = Fledge::RuntimeContents.read(archive).tool(Fledge::AppGems::READOBJ, into: dir)
+      puts "#{Fledge::AppGems::READOBJ}: #{readobj || 'not in the runtime'}"
 
       DLLS.each do |name|
         path = File.join(system32, name)

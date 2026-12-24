@@ -183,14 +183,6 @@ module Fledge
     end
 
     private def elf(path, content)
-      # Read before patchelf is asked, which follows whatever a damaged
-      # file says. A file with nothing to drop needs no patchelf.
-      return [content, []] if Binary::Elf.every_run_path(content, path).all?(RELATIVE)
-
-      rewritten(path, content)
-    end
-
-    private def rewritten(path, content)
       # Required here, where a build rewrites a file: code that loads
       # lib/ without the bundle, as .github/scripts/fetch_pin.rb does
       # through tasks/runtime_builder.rb, never needs the gem.

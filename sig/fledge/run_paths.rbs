@@ -36,8 +36,6 @@ module Fledge
 
     private def elf: (String path, String content) -> [String, Array[String]]
 
-    private def rewritten: (String path, String content) -> [String, Array[String]]
-
     private def relative_folders: (String? listed) -> [String?, Array[String]]
   end
 end

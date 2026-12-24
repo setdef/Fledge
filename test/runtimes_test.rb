@@ -25,6 +25,12 @@ class RuntimesTest < Minitest::Test
       Fledge::Runtimes.file_name(Fledge::Platform.find("x64-mingw-ucrt"), version: "1.2.3", opt_in: true)
   end
 
+  def test_a_kit_is_named_as_its_runtime_is
+    assert_equal "fledge-kit-#{Fledge::VERSION}-x86_64-linux.tar.gz", Fledge::Runtimes.kit_name(LINUX)
+    assert_equal "fledge-kit-1.2.3-x64-mingw-ucrt-optin.tar.gz",
+      Fledge::Runtimes.kit_name(Fledge::Platform.find("x64-mingw-ucrt"), version: "1.2.3", opt_in: true)
+  end
+
   # A finder asked for opt-in runtimes takes each platform's opt-in
   # runtime, checked as any other, and never the default one beside it.
   def test_a_finder_for_opt_in_runtimes_takes_only_the_opt_in_runtime

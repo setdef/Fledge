@@ -162,8 +162,8 @@ module Fledge
       def compiler(name)
         return File.join(bin, name) unless @host.windows?
 
-        target, driver = name.split(/-(?=clang)/, 2)
-        "#{tool(driver.to_s)} --target=#{target}"
+        target, _, driver = name.rpartition("-")
+        "#{tool(driver)} --target=#{target}"
       end
 
       # The folder of the NDK's libclang, which Windows' NDK keeps beside

@@ -82,6 +82,31 @@ class MobileAndroidTargetsTest < Minitest::Test
     ENV["CMAKE_GENERATOR"] = kept
   end
 
+  # The NDK has one toolchain for both kinds of Mac, named for Intel's,
+  # and a make of its own on Windows alone.
+  def test_each_computers_toolchain_has_the_ndks_name_for_it
+    ndk = -> (host) { Fledge::MobileExtensions::NDK.new("/ndk", host: Fledge::Platform.find(host)) }
+    bins = %w[arm64-darwin x86_64-linux x64-mingw-ucrt].map { |host| ndk.call(host).bin }
+
+    assert_equal %w[darwin-x86_64 linux-x86_64 windows-x86_64].map { |tag| "/ndk/toolchains/llvm/prebuilt/#{tag}/bin" }, bins
+    assert_equal [nil, "/ndk/prebuilt/windows-x86_64/bin"], %w[x86_64-linux x64-mingw-ucrt].map { |host| ndk.call(host).make_folder }
+  end
+
+  def test_the_resource_folder_is_the_one_clang_prints_when_asked_for_it
+    ndk = stand_in_ndk(Fledge::Platform.local.name)
+    StandInProgram.write(ndk.tool("clang"), "abort unless ARGV == ['-print-resource-dir']\nputs '/ndk/lib/clang/21'\n")
+
+    assert_equal "/ndk/lib/clang/21", ndk.resource_dir
+  end
+
+  def test_an_ndk_with_no_clang_says_to_install_the_ndk_again
+    ndk = Fledge::MobileExtensions::NDK.new(File.join(@dir, "empty"), host: Fledge::Platform.local)
+
+    error = assert_raises(Fledge::Error) { ndk.resource_dir }
+
+    assert_includes error.message, "Install the Android NDK again: #{ndk.root} has no working clang."
+  end
+
   # ANDROID_HOME and ANDROID_NDK_ROOT name Windows' folders with
   # backslashes, which a shell that make runs reads as escapes.
   def test_a_windows_computers_ndk_is_named_with_forward_slashes

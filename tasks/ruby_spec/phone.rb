@@ -86,6 +86,7 @@ class RubySpec
         "core: FileTest.grpowned? takes non primary groups into account" => NO_USER,
         "core: Process.euid= sets the effective user id to its own uid if given the username corresponding to its own uid" => NO_USER,
         "core: Process.initgroups initializes the supplemental group access list" => NO_USER,
+        "library: Etc.getpwuid uses Process.uid as the default value for the argument" => NO_USER,
       }.freeze,
     }.freeze
 

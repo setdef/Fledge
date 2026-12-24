@@ -13,10 +13,11 @@ require_relative "test_tiers"
 #    a set of them: all of them when a file is added or removed, which may
 #    join or leave a set, and those whose set is the test files when a
 #    test file changes;
-# 4. for a changed file of lib/, those test/misses.yml lists for it, which
-#    record the tests that run its code (tasks/misses.rb); and for any
-#    other changed file, and a file of lib/ the record lacks, those that
-#    require it, or mention its path or that of a Ruby file that does.
+# 4. those that require a changed file, or mention its path or that of a
+#    Ruby file that does;
+# 5. for a changed Ruby file of lib/, those that name its constant, as
+#    Config::Windows is config/windows.rb's; where none does, those that
+#    name the constant of a file of lib/ that uses it, and so on.
 #
 # Of those it leaves the slow ones to CI: a file whose seconds on any
 # system, as test/durations.yml records them, are over SLOW. The same files
@@ -30,6 +31,8 @@ class ChosenTests
   # The Ruby files outside lib/ whose require_relative is followed to find
   # which tests reach a file.
   SCRIPTS = "{tasks,test,.github/scripts}/**/*.rb"
+  # The Ruby files of lib/.
+  LIB = %r{\Alib/.*\.rb\z}
   # The files of SCRIPTS left out: every test requires test_helper.rb, so
   # following it would choose every test for each file it requires, and the
   # fixtures are data.
@@ -46,13 +49,11 @@ class ChosenTests
 
   # The tests of the repository at +root+ that a change to +changed+, paths
   # in it, of which it adds or removes +added_or_removed+, calls for;
-  # +record+ is test/misses.yml (Misses::Record), and +durations+ is
-  # test/durations.yml, each file's seconds by platform.
-  def initialize(root:, changed:, added_or_removed:, record:, durations:)
+  # +durations+ is test/durations.yml, each file's seconds by platform.
+  def initialize(root:, changed:, added_or_removed:, durations:)
     @root = root
     @changed = changed
     @added_or_removed = added_or_removed
-    @record = record
     @durations = durations
   end
 
@@ -92,9 +93,36 @@ class ChosenTests
   private def reaching(path)
     return [] if tests.include?(path)
 
-    mapped = path.start_with?("lib/") && @record.entries.key?(path)
-    mapped ? @record[path].tests & tests : mentioning(path)
+    mentioning(path) | (path.match?(LIB) ? naming(path) : [])
   end
+
+  # The tests that name the constant of the file of lib/ at +path+, or
+  # where none does, of the nearest files of lib/ that use it. Fledge's
+  # tests load all of lib/, so they seldom require one file of it.
+  private def naming(path)
+    seen = files = [path]
+    until files.empty?
+      named = Regexp.union(files.map { |file| constant(file, 2) })
+      found = tests.select { |test| named.match?(text(test)) }
+      return found unless found.empty?
+
+      # Code inside the module uses a constant by its last name alone.
+      used = Regexp.union(files.map { |file| constant(file, 1) })
+      files = (lib - seen).select { |file| used.match?(text(file)) }
+      seen += files
+    end
+    []
+  end
+
+  # The last +parts+ names of the constant a file of lib/ is named for,
+  # whatever their capitals: mac_signing.rb's is MacSigning, and cli.rb's
+  # is CLI.
+  private def constant(path, parts)
+    names = path.delete_prefix("lib/").delete_suffix(".rb").split("/").last(parts)
+    /\b(?=[A-Z])(?i:#{names.map { |name| Regexp.escape(name.delete('_')) }.join('::')})\b/
+  end
+
+  private def lib = @lib ||= Dir.glob("lib/**/*.rb", base: @root).sort
 
   private def mentioning(path)
     reached = requirers(path)

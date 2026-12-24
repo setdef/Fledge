@@ -2,34 +2,33 @@
 
 require_relative "test_helper"
 require_relative "../tasks/chosen_tests"
-require_relative "../tasks/misses"
 
 # Which unit test files the check before a push runs for a change
 # (tasks/chosen_tests.rb), in a repository of a few files.
 class ChosenTestsTest < Minitest::Test
   FILES = {
     "lib/fledge/sbom.rb" => "",
-    "lib/fledge/new.rb" => "",
+    "lib/fledge/mac_signing.rb" => "",
+    "lib/fledge/config/windows.rb" => "",
+    "lib/fledge/bundle/groups.rb" => "class Groups\nend\n",
+    "lib/fledge/bundle/selection.rb" => "Groups.read\n",
     "lib/fledge/templates/entitlements.plist" => "",
     "tasks/reader.rb" => "",
     "tasks/audit.rb" => "require_relative \"reader\"\n",
     "tasks/audit_page.rb" => "",
     "test/support/trees.rb" => "require_relative \"../../tasks/audit\"\n",
     "test/sbom_test.rb" => "",
-    "test/build_test.rb" => "",
-    "test/assembly_test.rb" => "",
+    "test/build_test.rb" => "Fledge::Sbom.new\n",
+    "test/assembly_test.rb" => "Fledge::Sbom.new\n",
     "test/audit_test.rb" => "require_relative \"support/trees\"\n",
     "test/page_test.rb" => "require_relative \"../tasks/audit_page\"\n",
     "test/plist_test.rb" => "File.read(\"lib/fledge/templates/entitlements.plist\")\n",
-    "test/new_test.rb" => "require \"fledge/new\"\n",
+    "test/signing_test.rb" => "Fledge::MacSigning.new\n",
+    "test/config_test.rb" => "Fledge::Config::Windows.new\n",
+    "test/platform_test.rb" => "platform.windows? # Windows\n",
+    "test/selection_test.rb" => "Fledge::Bundle::Selection.new\n",
     "test/integration/sbom_build_test.rb" => "",
   }.freeze
-
-  RECORD = Misses::Record.parse(<<~YAML)
-    lib/fledge/sbom.rb:
-      misses: []
-      tests: ["test/assembly_test.rb", "test/build_test.rb", "test/integration/sbom_build_test.rb", "test/gone_test.rb"]
-  YAML
 
   # test/build_test.rb is slow on one system alone.
   DURATIONS = {
@@ -43,13 +42,28 @@ class ChosenTestsTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(root, path)))
         File.write(File.join(root, path), text)
       end
-      chosen = ChosenTests.new(root:, changed:, added_or_removed:, record: RECORD, durations:)
+      chosen = ChosenTests.new(root:, changed:, added_or_removed:, durations:)
       [chosen.files, chosen.slow]
     end
   end
 
-  def test_a_changed_file_of_lib_runs_the_test_named_for_it_first_then_those_the_record_lists
+  # test/assembly_test.rb and test/build_test.rb name Fledge::Sbom.
+  def test_a_changed_file_of_lib_runs_the_test_named_for_it_first_then_those_that_name_its_constant
     assert_equal %w[test/sbom_test.rb test/assembly_test.rb test/build_test.rb], chosen("lib/fledge/sbom.rb").first
+  end
+
+  def test_a_constant_is_found_whatever_its_capitals
+    assert_equal %w[test/signing_test.rb], chosen("lib/fledge/mac_signing.rb").first
+  end
+
+  # Windows alone would be every test that says Windows.
+  def test_a_constant_in_a_module_is_named_with_the_module
+    assert_equal %w[test/config_test.rb], chosen("lib/fledge/config/windows.rb").first
+  end
+
+  # No test names Fledge::Bundle::Groups, and Selection uses Groups.
+  def test_a_file_of_lib_whose_constant_no_test_names_runs_the_tests_of_the_files_that_use_it
+    assert_equal %w[test/selection_test.rb], chosen("lib/fledge/bundle/groups.rb").first
   end
 
   def test_a_changed_unit_test_file_runs_first_and_an_integration_test_is_left_to_ci
@@ -61,10 +75,6 @@ class ChosenTestsTest < Minitest::Test
     assert_equal %w[test/audit_test.rb], chosen("tasks/reader.rb").first
     assert_equal %w[test/page_test.rb], chosen("tasks/audit_page.rb").first
     assert_equal %w[test/plist_test.rb], chosen("lib/fledge/templates/entitlements.plist").first
-  end
-
-  def test_a_file_of_lib_that_the_record_lacks_is_found_as_any_other_file_is
-    assert_equal %w[test/new_test.rb], chosen("lib/fledge/new.rb").first
   end
 
   # A test that lists files of the repository holds a rule about a set of

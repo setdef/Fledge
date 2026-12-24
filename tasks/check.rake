@@ -24,10 +24,10 @@
 # tests and RubyCritic, on every system.
 desc "The fast check before a push, of the commits since BASE (default: the upstream, or origin/trunk, and with neither it stops and asks for one); bin/check sets up and runs it"
 task :check, [:base] do |_task, arguments|
+  require "yaml"
   require_relative "check_steps"
   require_relative "chosen_tests"
   require_relative "fast_check"
-  require_relative "misses"
   require_relative "ruby_header"
 
   # The hook's 60 seconds, less what setup takes before the check starts.
@@ -45,9 +45,8 @@ task :check, [:base] do |_task, arguments|
   # step "Fail if the gate changed a file" then fails the run.
   failures = RubyHeader.check(root, check.present)
 
-  record = Misses::Record.parse(File.read(File.join(root, "test", "misses.yml")))
   durations = YAML.safe_load_file(File.join(root, ParallelRuns::DURATIONS))
-  chosen = ChosenTests.new(root:, changed: check.changed, added_or_removed: check.added_or_removed, record:, durations:)
+  chosen = ChosenTests.new(root:, changed: check.changed, added_or_removed: check.added_or_removed, durations:)
   tests = chosen.files
   steps = CheckSteps.new(check:, root:, tests:)
   failures.concat(steps.problems)

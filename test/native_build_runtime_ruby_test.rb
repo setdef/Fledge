@@ -256,24 +256,25 @@ class NativeBuildRuntimeRubyTest < Minitest::Test
         exit 1
       RUBY
 
-      error = assert_raises(Fledge::Error) { ruby.run([], source:, failure: "nothing built") }
+      error = assert_raises(Fledge::Error) { ruby.run([], source:) }
 
-      assert_equal ["nothing built\n", Fledge::NativeBuild::Toolchain.advice(["make"], platform)], error.message.lines
+      failure = "a gem's extension did not compile for #{platform}; the compiler's output is above\n"
+      assert_equal [failure, Fledge::NativeBuild::Toolchain.advice(["make"], platform)], error.message.lines
     end
   end
 
-  # A build that fails raises the failure it is given, and what the
-  # runtime's Ruby printed is on the log.
+  # A build that fails says so, and what the runtime's Ruby printed is on
+  # the log.
   def test_a_build_that_fails_says_so_after_the_rubys_own_output
     Dir.mktmpdir do |dir|
       platform, runtimes = runtime_with_a_ruby(dir)
       log = StringIO.new
       ruby = Fledge::NativeBuild::RuntimeRuby.new(platform:, runtimes:, work: File.join(dir, "work"), log:, env: ENV.to_h, glibc: nil)
 
-      error = assert_raises(Fledge::Error) { ruby.run([], source: "puts \"mkmf gave up\"\nexit 1\n", message: "Building", failure: "nothing built") }
+      error = assert_raises(Fledge::Error) { ruby.run([], source: "puts \"mkmf gave up\"\nexit 1\n") }
 
-      assert_equal "nothing built", error.message
-      assert_equal "Building\nmkmf gave up\n", log.string
+      assert_equal "a gem's extension did not compile for #{platform}; the compiler's output is above", error.message
+      assert_equal "Compiling native gems for #{platform} with the runtime's Ruby\nmkmf gave up\n", log.string
     end
   end
 end

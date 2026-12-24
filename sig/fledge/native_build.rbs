@@ -6,7 +6,6 @@ module Fledge
 
     TOOLCHAIN: String
     SCRIPT: String
-    STUBS: String
 
     @floor: LinuxFloor?
     @work: String
@@ -18,11 +17,6 @@ module Fledge
 
     def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
 
-    def binstubs: (Hash[locked_gem, package] packages) -> Hash[locked_gem, Array[Entry]]
-
-    private def stub_job: (locked_gem gem, package package) -> [locked_gem, Hash[String, String]]?
-
-    private def program: (String bin, String name) -> Entry?
 
     private def install_order: (Hash[locked_gem, package] packages, Hash[locked_gem, package] wanted) -> Array[locked_gem]
 

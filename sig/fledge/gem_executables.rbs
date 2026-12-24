@@ -1,0 +1,18 @@
+module Fledge
+  class GemExecutables
+    @bin_dir: String
+    @windows: bool
+
+    def initialize: (bin_dir: String, windows: bool) -> void
+
+    def entries: (Array[package] packages) -> Array[Entry]
+
+    private def files_of: (package package) -> Hash[String, String]
+
+    private def utf8: (String name) -> String
+
+    private def wrapped: (GemWrapper wrapper) -> Hash[String, String]
+
+    private def script: (String folder, Gem::Specification spec, String program) -> String?
+  end
+end

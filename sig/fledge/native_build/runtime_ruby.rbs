@@ -12,9 +12,9 @@ module Fledge
 
       def initialize: (platform: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, env: Runtimes::_Env, ?prefix: String, ?glibc: String?) -> void
 
-      def run: (Array[Hash[String, String | Array[String]]] jobs, ?source: String, ?message: String, ?failure: String) -> Array[Hash[String, String | Array[String]]]
+      def run: (Array[Hash[String, String | Array[String]]] jobs, ?source: String) -> Array[Hash[String, String | Array[String]]]
 
-      private def failed: (String result, String failure) -> Error
+      private def failed: (String result) -> Error
 
       private def prepare: () -> String
 

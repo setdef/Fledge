@@ -4,11 +4,11 @@ require_relative "test_helper"
 require "rubygems/installer"
 
 # Fledge::GemWrapper writes RubyGems' wrapper for a gem's command without
-# running a Ruby. Each test holds it to the text the RubyGems of the Ruby
+# running a Ruby. Each test holds it to what the RubyGems of the Ruby
 # running the tests writes, which mise.toml pins to the Ruby the
-# runtimes carry, for a wrapper as Fledge's runtimes have it written
-# (Fledge::NativeBuild::STUBS): Gem.ruby is /usr/bin/env ruby, no
-# custom_shebang, and a Ruby built with --enable-load-relative.
+# runtimes carry, for a wrapper as a runtime's RubyGems writes it: with
+# Gem.ruby as /usr/bin/env ruby, no custom_shebang, and a Ruby built
+# with --enable-load-relative.
 class GemWrapperTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
@@ -35,12 +35,16 @@ class GemWrapperTest < Minitest::Test
   end
 
   # RubyGems' installer for a Ruby built with --enable-load-relative,
-  # which the Ruby running the tests need not be.
+  # which the Ruby running the tests need not be, and named as a Windows
+  # runtime's is.
   class LoadRelative < Gem::Installer
-    def rb_config = RbConfig::CONFIG.merge("LIBRUBY_RELATIVE" => "yes")
+    def rb_config = RbConfig::CONFIG.merge("LIBRUBY_RELATIVE" => "yes", "RUBY_INSTALL_NAME" => "ruby", "EXEEXT" => ".exe")
+
+    # What it writes into a .bat file in +bindir+ for +program+.
+    def batch(bindir, program) = windows_stub_script(bindir, program)
   end
 
-  # Runs the block with Gem.ruby as Fledge::NativeBuild::STUBS sets it,
+  # Runs the block with Gem.ruby as an app's is, /usr/bin/env ruby,
   # and no custom_shebang from a .gemrc of this computer's.
   def as_runtimes_write
     ruby = Gem.instance_variable_get(:@ruby)
@@ -77,12 +81,37 @@ class GemWrapperTest < Minitest::Test
   end
 
   def test_a_name_with_a_quote_or_a_backslash_is_escaped
-    assert_written_as_rubygems_writes("o'neil", "it's\\here", "#!/usr/bin/env ruby\n")
+    assert_written_as_rubygems_writes("tool", "it's\\here", "#!/usr/bin/env ruby\n")
   end
 
   # Bundler's own wrapper loads no gemdeps, and passes a version given
   # as _VERSION_ on to Bundler.
   def test_bundlers_wrapper_is_bundlers
     assert_written_as_rubygems_writes("bundler", "bundle", "#!/usr/bin/env ruby\n")
+  end
+
+  # RubyGems writes a .bat on Windows, in text mode, so each of its lines
+  # ends with a carriage return.
+  def test_the_batch_file_is_the_one_rubygems_writes_on_windows
+    FileUtils.touch(File.join(@dir, "ruby.exe"))
+    installer = LoadRelative.for_spec(Gem::Specification.new("tool", "1.0.0"), install_dir: @dir)
+
+    expected = installer.batch(@dir, "tool").gsub("\n", "\r\n")
+
+    assert_equal expected, Fledge::GemWrapper.new(gem: "tool", program: "tool", script: "").batch_file
+  end
+
+  def test_a_gems_name_that_rubygems_refuses_is_refused
+    error = assert_raises(Fledge::Error) { Fledge::GemWrapper.new(gem: "o'neil", program: "run", script: "") }
+
+    assert_equal "a gem named \"o'neil\" can't have executables: RubyGems takes letters, numbers, dots, hyphens, and underscores", error.message
+  end
+
+  def test_a_commands_name_that_is_not_a_files_is_refused
+    ["", ".", "..", "a/b", "a\nb"].each do |program|
+      error = assert_raises(Fledge::Error) { Fledge::GemWrapper.new(gem: "tool", program:, script: "") }
+
+      assert_equal "gem tool's executable #{program.inspect} is not a file's name", error.message
+    end
   end
 end

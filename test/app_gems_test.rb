@@ -37,7 +37,6 @@ class AppGemsTest < Minitest::Test
     def notes = []
   end
   Nothing = Object.new
-  def Nothing.binstubs(_packages) = {}
   def Nothing.platform = Fledge::Platform.local
 
   # A Fledge::NativeBuild whose build wrote +built+ (entries, by path in
@@ -48,8 +47,6 @@ class AppGemsTest < Minitest::Test
         [gem, Fledge::CompiledGem.new(package:, built:, extensions: [], extension_dir: "extensions/x", build_args: [], problems: [])]
       end
     end
-
-    def binstubs(_packages) = {}
   end
 
   def setup

@@ -60,7 +60,7 @@ flowchart LR
 2. **`App.at`** finds the project's root from the path given, reads `fledge.kdl` into a `Config`, and resolves the programs to build and each one's `Identity`.
 3. **`Runtimes`** finds the runtime archive for the platform, downloading and checking it when needed, and `RuntimeContents` reads what it holds (its Ruby version, gem folder, libraries) without unpacking it.
 4. **`Bundle`** reads the `Gemfile` and lockfile as Bundler does, frozen, and **`AppGems`** turns the locked gems for this platform into packages: `.gem` files fetched and checked, git checkouts, and folders.
-5. **`NativeBuild`** compiles the packages with extensions by running the runtime's Ruby and RubyGems, and writes the gems' executables.
+5. **`NativeBuild`** compiles the packages with extensions by running the runtime's Ruby and RubyGems. **`GemExecutables`** writes the gems' executables, without running it.
 6. **`RunPaths`** takes the run paths that aren't relative to the file out of every compiled file the gems carry. **`Linkage`** and **`NativeBuild::Floors`** read every compiled file and refuse those that couldn't load on another computer of the platform, or warn when one raises the glibc floor. **`ShippedLibraries`** and **`VisualCRuntime`** add what `fledge.kdl` says the app carries.
 7. **`Assembly`** unpacks the runtime, lays the runtime, the project, and the gems out as the app folder (inside a macOS bundle for a windowed Mac app), writes `fledge.cfg`, places a launcher per program, and signs.
 8. **`Installers`** writes each installer the app gets, and **`Packages`** each package, then **`Archive`** packs the folder and **`Checksum`** writes a `.sha256` beside each file. The CLI prints each path.

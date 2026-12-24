@@ -7,9 +7,9 @@ require_relative "shipped_libraries"
 require_relative "shipped_libraries/app_files"
 require_relative "entry"
 require_relative "error"
+require_relative "gem_executables"
 require_relative "gem_folder"
 require_relative "gem_package"
-require_relative "gem_wrapper"
 require_relative "git_checkout"
 require_relative "git_package"
 require_relative "ignored_files"
@@ -199,7 +199,7 @@ module Fledge
       else
         packages = compile(packages)
         @warnings = packages.flat_map { |gem, package| warnings_for(gem, package, platform) }
-        stubs = executables(packages, runtime)
+        stubs = executables(packages, runtime, windows: platform.windows?)
         desktop_problems(packages, platform, runtime)
       end
       if platform.is_a?(MobilePlatform)
@@ -354,43 +354,23 @@ module Fledge
       @bundle.bundler_for(running, ruby_version: runtime.ruby_version) { |gem| required_ruby(gem) }
     end
 
-    # The wrappers of the executables of the gems in +packages+, as the
-    # runtime's RubyGems writes them (Fledge::NativeBuild#binstubs), in the
-    # runtime's bin folder, where it keeps its own gems': all but
-    # a program the runtime already has under that name, whose wrapper
-    # finds whichever version of its gem the app's Bundler activates.
-    private def executables(packages, runtime)
-      @compiler.binstubs(packages).values.flatten.map { |entry| entry.with(path: "#{runtime.bin_dir}/#{entry.path}") }
+    # The executables of the gems in +packages+, as the app's RubyGems
+    # writes them (Fledge::GemExecutables), in the runtime's bin folder,
+    # where it keeps its own gems': all but a program the runtime already
+    # has under that name, whose wrapper finds whichever version of its gem
+    # the app's Bundler activates.
+    private def executables(packages, runtime, windows:)
+      GemExecutables.new(bin_dir: runtime.bin_dir, windows:).entries(packages.values)
         .reject { |entry| runtime.binaries.include?(entry.path) }
     end
 
-    # The wrappers of the executables of the gems in +packages+ for an
-    # app on the phone +platform+: on Android, RubyGems' wrapper of each
-    # command in a gem's bin folder, written as the phone's RubyGems
-    # writes it (Fledge::GemWrapper), with no Ruby to run, in the
-    # runtime's bin folder, as #executables puts them: all but a program
-    # the runtime already has under that name. Android runs none of
+    # The executables of the gems in +packages+ for an app on the phone
+    # +platform+: on Android, those of #executables. Android runs none of
     # them as a script: the app's Ruby reads each where it reads
     # <tt>bin/NAME</tt>, a link to its ruby program. iOS lets no app run a
     # program, so there are none.
     private def phone_executables(packages, runtime, platform)
-      return [] unless platform.name == "android"
-
-      packages.values.flat_map { |package| wrappers(package.spec, package, runtime.bin_dir) }
-        .reject { |entry| runtime.binaries.include?(entry.path) }
-    end
-
-    # RubyGems' wrapper, in +bin_dir+, of each command of +package+, whose
-    # specification is +spec+, that its bin folder has, as
-    # <tt>gem install</tt> writes one only for a script that is there.
-    private def wrappers(spec, package, bin_dir)
-      return [] if spec.executables.empty?
-
-      files = package.gem_files
-      spec.executables.filter_map do |program|
-        script = files["#{spec.bindir}/#{program}"] or next
-        Entry.file("#{bin_dir}/#{program}", GemWrapper.new(gem: spec.name, program:, script:).text, mode: 0o755)
-      end
+      (platform.name == "android") ? executables(packages, runtime, windows: false) : []
     end
 
     # The entries that install +gem+ (as +package+, compiled or not) in a

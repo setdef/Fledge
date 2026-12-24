@@ -1,22 +1,26 @@
 # frozen_string_literal: true
 
+require "rubygems"
+require_relative "error"
+
 module Fledge
   # RubyGems' wrapper for one command of one gem: the file
   # <tt>gem install</tt> and <tt>bundle install</tt> write in Ruby's bin
   # folder, which activates the gem and loads the command's script from
   # its folder, so that the person who types the command's name runs it.
+  # On Windows, RubyGems writes a <tt>.bat</tt> file beside it.
   #
-  # A desktop build has its runtime's RubyGems write the wrapper
-  # (Fledge::NativeBuild#binstubs). An Android build has no Ruby to run
-  # that RubyGems: the phone's cannot run where the project is written,
-  # and the desktop runtime of the computer that writes it is one more
-  # download, and one CI's computers that write a phone's project do not
-  # have. So this writes the text the phone's RubyGems writes, at the
-  # Ruby the runtimes carry, for a wrapper written as Fledge has its
-  # runtime's RubyGems write one: with <tt>/usr/bin/env ruby</tt> for
+  # The Ruby that would run that RubyGems is the app's, which need not run
+  # on the computer that builds the app: a phone's does not, and nor does
+  # another system's. So this writes what a runtime's RubyGems writes, at
+  # the Ruby the runtimes carry, with <tt>/usr/bin/env ruby</tt> for
   # Ruby's path, which a relocatable Ruby cannot know, and no
   # <tt>custom_shebang</tt> of anyone's <tt>.gemrc</tt>.
-  # test/gem_wrapper_test.rb holds it to the text RubyGems itself writes.
+  # test/gem_wrapper_test.rb holds it to what RubyGems itself writes.
+  #
+  # Making one raises Fledge::Error for a gem's or a command's name that
+  # RubyGems refuses (Gem::Installer#verify_spec), since both go into the
+  # wrapper's Ruby and the second names its file.
   #
   # [gem] The gem's name.
   # [program] The command's name, a file in the gem's bin folder.
@@ -39,8 +43,22 @@ module Fledge
     # Ruby first on +PATH+, which is the app's own.
     RUBY = "/usr/bin/env ruby"
 
-    # The phone's rbconfig.rb's +ruby_install_name+.
+    # A runtime's rbconfig.rb's +ruby_install_name+.
     RUBY_INSTALL_NAME = "ruby"
+
+    # A command's name that would not be one file in the bin folder.
+    NOT_A_FILE_NAME = %r{\A\.{0,2}\z|/|\R}
+
+    # The wrapper of the command +program+, whose script holds +script+,
+    # of the gem +gem+.
+    def initialize(gem:, program:, script:)
+      unless Gem::Specification::VALID_NAME_PATTERN.match?(gem)
+        raise Error, "a gem named #{gem.inspect} can't have executables: RubyGems takes letters, numbers, dots, hyphens, and underscores"
+      end
+      raise Error, "gem #{gem}'s executable #{program.inspect} is not a file's name" if program.match?(NOT_A_FILE_NAME)
+
+      super
+    end
 
     #--
     # SPDX-SnippetBegin
@@ -53,7 +71,10 @@ module Fledge
     #   1039 to 1056, for a gem's script given as text, Gem.ruby as RUBY,
     #   no custom_shebang or env_shebang, the default prerelease
     #   requirement as its text, and a Ruby built with
-    #   --enable-load-relative, as every runtime of Fledge's is.
+    #   --enable-load-relative, as every runtime of Fledge's is; and
+    #   Gem::Installer#windows_stub_script and #generate_windows_script,
+    #   for a ruby.exe in the folder the .bat is written to, with the
+    #   line endings Windows' text mode writes.
     #++
 
     # The wrapper's text.
@@ -89,6 +110,12 @@ module Fledge
           load Gem.activate_bin_path('#{gem}', '#{escaped_bin_file_name}', version)
         end
       TEXT
+    end
+
+    # The text of the <tt>.bat</tt> file beside the wrapper on Windows,
+    # which has that wrapper run by the ruby.exe in their folder.
+    def batch_file
+      "@ECHO OFF\r\n@\"%~dp0#{RUBY_INSTALL_NAME}.exe\" \"%~dpn0\" %*\r\n"
     end
 
     private def gemdeps_load

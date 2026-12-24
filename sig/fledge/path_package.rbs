@@ -35,7 +35,6 @@ module Fledge
 
     def copy_to: (String destination) -> String
 
-    def copy_listed_to: (String destination) -> String
 
     def folder_files: () -> Hash[String, ^() -> String]
 

@@ -5,7 +5,6 @@ require_relative "compiled_gem"
 require_relative "error"
 require_relative "git_package"
 require_relative "path_package"
-require_relative "archive"
 require_relative "native_build/msys2"
 require_relative "native_build/gcc_runtime"
 require_relative "native_build/toolchain"
@@ -139,51 +138,6 @@ module Fledge
       File.write(plan.fetch("result"), JSON.generate(results))
     RUBY
 
-    # What the runtime's Ruby runs to write each gem's executables, given
-    # the path of a plan: for each gem, a copy of it with its extensions
-    # taken out (already compiled, or compiled elsewhere, by now), packed
-    # as <tt>gem build</tt> packs it and installed as <tt>gem install</tt>
-    # installs it, into a gem folder and bin folder of its own, so that
-    # RubyGems writes the very wrappers it writes for the runtime's own
-    # gems: ones that find the ruby beside them (Gem::Installer#shebang and
-    # #bash_prolog_script, for a Ruby built to be relocated, and
-    # #windows_stub_script, when ruby.exe is in the folder they are written
-    # to), so they go in the unpacked runtime's own bin folder
-    # (Gem.default_bindir; Gem.bindir is the build's gem folder's, as
-    # GEM_HOME names it). Their
-    # interpreter line is the one the runtime's own wrappers have,
-    # <tt>#!/usr/bin/env ruby</tt>, which <tt>ruby -x</tt> skips, so
-    # that no path of this computer is in them. It packs each gem under
-    # RubyGems' silent interface (Gem::SilentUI), since
-    # Gem::Package#build reports what it packed through +say+
-    # (<tt>rubygems/package.rb</tt>, line 314, at RubyGems 4.0.20), and
-    # that report is no business of the build's log.
-    STUBS = <<~RUBY
-      require "fileutils"
-      require "json"
-      require "rubygems/installer"
-      require "rubygems/package"
-      def Gem.ruby = "/usr/bin/env ruby"
-      plan = JSON.parse(File.read(ARGV.fetch(0)))
-      results = plan.fetch("jobs").each_with_index.map do |job, index|
-        if job["gem"]
-          package = Gem::Package.new(job.fetch("gem"))
-          dir = File.join(File.dirname(plan.fetch("home")), "stubs", index.to_s)
-          package.extract_files(dir)
-          spec = package.spec
-        else
-          dir = job.fetch("dir")
-          spec = Gem::Specification.load(job.fetch("gemspec"))
-        end
-        spec.extensions = []
-        built = Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Dir.chdir(dir) { File.expand_path(Gem::Package.build(spec, true)) } }
-        Gem::Installer.at(built, install_dir: File.join(File.dirname(plan.fetch("home")), "stub-gems"), bin_dir: Gem.default_bindir,
-          ignore_dependencies: true, document: [], wrappers: true, env_shebang: false, force: true).install
-        { "executables" => spec.executables, "bin" => Gem.default_bindir }
-      end
-      File.write(plan.fetch("result"), JSON.generate(results))
-    RUBY
-
     # The platform this build compiles for, which is the one Fledge runs
     # on.
     attr_reader :platform
@@ -230,59 +184,6 @@ module Fledge
         compiled[gem] = compiled_gem(gem, package, args, result.to_h) if wanted.key?(gem)
       end
       packages.to_h { |gem, package| [gem, compiled.fetch(gem, package)] }
-    end
-
-    # The executables of the gems in +packages+, as the runtime's RubyGems
-    # writes them (STUBS): for each gem with executables, an Entry for each
-    # program with its path relative to the runtime's bin folder, by gem.
-    # +packages+ are as #call returns them, compiled or not.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   build.binstubs(packages).transform_values { |entries| entries.map(&:path) } # => {tool => ["tool-cli"]}
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def binstubs(packages)
-      jobs = packages.filter_map { |gem, package| stub_job(gem, package) }
-      return {} if jobs.empty?
-
-      results = @runtime_ruby.run(jobs.map { |_, job| job }, source: STUBS, message: "Writing the gems' executables for #{@platform}",
-        failure: "the runtime's RubyGems could not write a gem's executables; its output is above")
-      jobs.zip(results).to_h do |(gem, _), result|
-        result = result.to_h
-        names = Array(result.fetch("executables")).flat_map { |name| [name.to_s, "#{name}.bat"] }
-        [gem, names.filter_map { |name| program(result.fetch("bin").to_s, name) }]
-      end
-    end
-
-    # The plan's job that writes +package+'s executables, or +nil+ when it
-    # has none.
-    private def stub_job(gem, package)
-      base = package.is_a?(CompiledGem) ? package.package : package
-      return nil if base.spec.executables.empty?
-
-      case base
-      when GemPackage then [gem, { "gem" => base.path }]
-      when GitPackage then [gem, { "dir" => File.dirname(File.join(base.checkout, base.gemspec)), "gemspec" => File.join(base.checkout, base.gemspec) }]
-      when PathPackage
-        copy = base.copy_listed_to(File.join(home, "..", "stub-copies", base.scope))
-        [gem, { "dir" => copy, "gemspec" => File.join(copy, base.gemspec) }]
-      else raise Error, "#{gem} is not a gem from a gem server, from git, or from a folder"
-      end
-    end
-
-    # The program +name+ the stubs run wrote, as an Entry with the name for
-    # its path, or +nil+ when it wrote none (a Windows wrapper
-    # that a platform does not write).
-    private def program(bin, name)
-      path = File.join(bin, name)
-      Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0o755 : 0o644) if File.file?(path)
     end
 
     # The gems to install for the build, each after the gems it depends on:

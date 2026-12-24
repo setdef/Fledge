@@ -34,33 +34,32 @@ module Fledge
 
       # Runs +source+ (default: SCRIPT) on the runtime's Ruby for +jobs+, and
       # returns what it wrote for each: where each gem and its extensions
-      # went, for SCRIPT. +message+ says what it is doing, and +failure+
-      # what went wrong when it fails.
-      def run(jobs, source: SCRIPT, message: "Compiling native gems for #{@platform} with the runtime's Ruby",
-        failure: "a gem's extension did not compile for #{@platform}; the compiler's output is above"
-      )
+      # went.
+      def run(jobs, source: SCRIPT)
         ruby = prepare
         plan = File.join(@work, "plan.json")
         result = File.join(@work, "result.json")
         script = File.join(@work, "build.rb")
         File.write(script, source)
         File.write(plan, JSON.generate({ "home" => home, "jobs" => jobs, "result" => result, "developers_ruby" => @prefix }))
-        @log.puts message
+        @log.puts "Compiling native gems for #{@platform} with the runtime's Ruby"
         status = Open3.popen2e(env, ruby, script, plan) do |_, output, thread|
           output.each_line { |line| @log.puts line }
           thread.value
         end
-        raise failed(result, failure) unless status.success?
+        raise failed(result) unless status.success?
 
         JSON.parse(File.read(result))
       end
 
-      # The error of a run that failed: +failure+, or, when SCRIPT wrote the
+      # The error of a run that failed: that an extension did not compile,
+      # or, when SCRIPT wrote the
       # gem whose extension did not compile, a GemError that names it. The
       # build's output, which RubyGems' own error message holds, is already
       # in the log. A compiler or make that SCRIPT found missing is said
       # last, with how to install it (Toolchain).
-      private def failed(result, failure)
+      private def failed(result)
+        failure = "a gem's extension did not compile for #{@platform}; the compiler's output is above"
         written = JSON.parse(File.read(result))
         return Error.new(failure) unless written.is_a?(Hash)
 

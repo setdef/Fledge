@@ -18,7 +18,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `GemPackage`, `GitPackage`, `PathPackage` | one gem's files, in the layout `gem install` or Bundler gives it, and its problems |
 | `GemFolder`, `GemFiles` | a git or path gem's folder, walked once without `.git`, its build output, and which of its files are judged and ship |
 | `CompiledGem` | a package with what its build left: compiled files and extension files |
-| `NativeBuild` | compiles packages with extensions, and writes gems' executables, by running scripts on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
+| `NativeBuild` | compiles packages with extensions, by running a script on the runtime's Ruby (`NativeBuild::RuntimeRuby`) |
 | `NativeBuild::Toolchain` | after a failed build, says whether the C compiler and `make` run, and what to install when one doesn't |
 | `RunPaths` | takes every run path that isn't relative to the file out of the files an app's gems carry in its system's format (ELF or Mach-O), and out of the libraries a Mac app ships |
 | `InstallNameTool` | edits a Mach-O file with `install_name_tool` and signs it ad hoc |
@@ -29,7 +29,7 @@ This part turns a project's `Gemfile.lock` into the files of an app's gems, laid
 | `Binary`, `Binary::Readers` | reads compiled files' needs, run paths, processors, and floors, with `objdump` or `llvm-readobj` |
 | `ShippedLibraries` | copies listed macOS libraries into the app, found with the run paths the gems' files came with, and points the files that load them at the copies |
 | `VisualCRuntime` | copies the Visual C++ runtime's DLLs, and the DLLs they need, from System32 |
-| `GemWrapper` | writes a gem executable's wrapper for Android, as RubyGems writes it |
+| `GemExecutables`, `GemWrapper` | write the gems' executables as the app's RubyGems writes them, without running its Ruby ([Executables](#executables)) |
 
 ## The lockfile is the truth
 
@@ -72,7 +72,7 @@ On a phone, `AppGems` marks each extension's folder as built, so RubyGems loads 
 
 `NativeBuild` unpacks the runtime into the work folder, writes a plan of jobs as JSON, and runs a script on the runtime's `ruby` that installs each gem with `Gem::Installer`, or builds a git or path gem's extensions with `Gem::Ext::Builder`, and writes back where each landed. The gems compile as `gem install` compiles them, with the runtime's `rbconfig`, headers, and libraries, so their compiled files link what the app has. Dependencies compile first, in order, so an extension that builds against another gem finds it.
 
-The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to the platform's oldest macOS. On Windows, the script puts RubyInstaller's MSYS2 toolchain on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's runtime where a link finds it](#gccs-runtime-on-x64-windows-and-musl-linux). A second script writes each gem's executables with RubyGems' wrapper.
+The script's environment is the developer's minus `RUBY*`, `GEM_*`, `BUNDLE_*`, and `BUNDLER_*`, with `GEM_HOME` the work folder, the runtime's `pkgconfig` and headers first on the search paths and the developer's Ruby's taken off them, and `MACOSX_DEPLOYMENT_TARGET` set to the platform's oldest macOS. On Windows, the script puts RubyInstaller's MSYS2 toolchain on `PATH`, as `gem install` does, and on x64 Windows and musl Linux [GCC's runtime where a link finds it](#gccs-runtime-on-x64-windows-and-musl-linux).
 
 A git or path gem compiles in a copy of its folder (`GemFolder#copy_to`), since a build may need files the gemspec doesn't list, such as a submodule's sources. The copy leaves out `.git` and build output: CMake refuses to configure a build tree copied from elsewhere, and `gem install` builds with none there. The copy keeps each file's modification time, so that after the build, `BuiltFiles` tells what the build wrote by size and time, and reads only that; for a server gem it compares bytes, since `Gem::Installer` writes every file it unpacks. `BuiltFiles` keeps what the build left that the package didn't hold, so a gem whose build writes files outside its extension folder ships them where its Ruby looks, less [what a build writes for itself](#what-a-build-writes-for-itself); of a build tree the build left, it keeps only what Ruby may load. A path gem inside the project keeps what its build tree holds too, whatever git ignores there.
 
@@ -113,6 +113,16 @@ Options that lost for Rust on musl, each tried with Alpine 3.24's Rust 1.96.1 an
 - **`RUSTFLAGS` with `-L` and the folder.** It links the static library, but cargo then ignores the `rustflags` in the gem's `.cargo/config.toml`, so the gem would compile without flags its developer chose.
 - **A linker of Fledge's, which passes `-lgcc_eh` for `-lgcc_s` and starts the compiler.** It links the static library, but it is a program to maintain, and a gem that names its linker, as rb_sys does with `-C linker=gcc`, passes it by unless it also stands in for `gcc` on `PATH`.
 - **A copy of `libgcc_eh.a` named `libgcc_s.a`.** It lacks the functions of `libgcc.a`, so a gem that links C code using one of them, such as `__mulxc3`, would not link.
+
+## Executables
+
+A gem's commands are files in Ruby's bin folder, one that RubyGems writes for each command and, on Windows, a `.bat` file beside it. `GemExecutables` writes them for every platform, so no part of this needs the app's Ruby to run on the computer that builds the app, and an app's executables are the same bytes wherever it is built. `GemWrapper` holds the two texts, ported from RubyGems.
+
+The port follows what a runtime's RubyGems would write: the sh lines that find the `ruby` beside the file, since every runtime is relocatable, `/usr/bin/env ruby`, since no path of the build computer may be in the app, and the `.bat` for a `ruby.exe` in the same folder. A change in RubyGems' wrapper reaches an app only through this port; `test/gem_wrapper_test.rb` fails when the RubyGems of the pinned Ruby writes another text.
+
+A gem's scripts are read from its files as RubyGems unpacks them, before anything compiles it, which is what `gem build` would have packed. A command whose script the gem doesn't have gets no file, and of two gems with one command the one installed later has it, both as `gem install` does.
+
+Writing them by running the runtime's RubyGems lost: it needs a Ruby of the app's platform to run on the build computer.
 
 ## The run paths of compiled files
 

@@ -10,6 +10,8 @@ module Gem
   end
 
   class Specification
+    VALID_NAME_PATTERN: Regexp
+
     def self.load: (String file) -> Gem::Specification?
 
     def initialize: () ?{ (Specification) -> void } -> void

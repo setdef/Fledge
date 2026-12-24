@@ -58,14 +58,25 @@ module Fledge
       end
 
       # Copies the tools into <tt>FOLDER/tools</tt>, when the platform
-      # needs any.
+      # needs any, and returns their entries, by their paths in +folder+,
+      # with the mode and the link the runtime gives each.
       def copy_into(folder)
         sources = files
-        return if sources.empty?
+        return [] if sources.empty?
 
         target = File.join(folder, TOOLS)
         FileUtils.mkdir_p(target)
         sources.each { |source| FileUtils.cp_r(source, target, preserve: true) }
+        copied = sources.map { |source| "#{TOOLS}/#{File.basename(source)}" }
+        [*launcher_entries, *@runtime.tool_entries.select { |entry| copied.any? { |path| entry.path == path || entry.path.start_with?("#{path}/") } }]
+      end
+
+      # The entries of the launchers among the tools, which a Windows app
+      # carries.
+      private def launcher_entries
+        return [] unless @platform.windows?
+
+        [LAUNCHER, WINDOWED_LAUNCHER].map { |name| @runtime.launcher_entry(name).with(path: "#{TOOLS}/#{@platform.executable(name)}") }
       end
 
       # The files and folders to copy: on Windows the launchers, and the

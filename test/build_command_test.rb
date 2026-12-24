@@ -262,29 +262,6 @@ class BuildCommandTest < Minitest::Test
       "To have NSIS in the app, write accept-additional-license-obligations { opt-in-components } in fledge.kdl.\n"
   end
 
-  # BusyBox's tar can't leave the builder's account out of an archive,
-  # and a build says so before it looks for a runtime or compiles.
-  def test_a_build_with_busyboxs_tar_fails_before_anything_is_built
-    skip "Windows packs a .zip with PowerShell, and has its own tar" if Gem.win_platform?
-
-    bin = File.join(@dir, "bin")
-    FileUtils.mkdir_p(bin)
-    File.write(File.join(bin, "tar"), "#!/bin/sh\necho 'tar (busybox) 1.37.0'\n")
-    File.chmod(0o755, File.join(bin, "tar"))
-    path = ENV.fetch("PATH")
-
-    begin
-      ENV["PATH"] = bin
-      out, err, status = build("hello", env: { "FLEDGE_RUNTIME_DIR" => File.join(@dir, "none") })
-    ensure
-      ENV["PATH"] = path
-    end
-
-    assert_equal [1, ""], [status, out]
-    assert_match(/\Afledge build: this computer's tar is BusyBox's/, err)
-    refute_path_exists File.join(@dir, "dist")
-  end
-
   # A command that signs runs only for Windows, and notarization is
   # Apple's, for macOS; Apple notarizes no ad hoc signature.
   def test_signing_a_build_for_the_wrong_system_fails

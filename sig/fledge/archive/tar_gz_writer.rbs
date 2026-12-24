@@ -1,0 +1,22 @@
+module Fledge
+  module Archive
+    class TarGzWriter
+      SIZE_LIMIT: Integer
+      TYPEFLAGS: Hash[Symbol, String]
+
+      @path: String
+
+      def initialize: (String path) -> void
+
+      def write: (Array[Members::Member] members) -> void
+
+      private def add: (Zlib::GzipWriter io, Members::Member member) -> void
+
+      private def extend_header: (Zlib::GzipWriter io, Members::Member member, String name, [String, String]? split) -> void
+
+      private def record: (String keyword, String value) -> String
+
+      private def copy: (Zlib::GzipWriter io, String source, Integer size) -> void
+    end
+  end
+end

@@ -40,8 +40,6 @@ module Fledge
     end
 
     private_class_method def self.file_of(folder, sums)
-      return if sums.empty?
-
       paths = Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).select { |path| File.file?(File.join(folder, path)) }
       paths.find { |path| sums.include?(Digest::SHA256.file(File.join(folder, path)).hexdigest) }
     end

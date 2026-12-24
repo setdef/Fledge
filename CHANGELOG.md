@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An iOS app loads the framework of a static library that a gem's extension links, such as `libmy_lib.a`, when the library's name has an underscore or another character a framework's name can't hold.
 - The source bundle a release publishes beside ARM64 Linux's opt-in runtime holds glibc's source, whose start code is in that runtime's launcher and `bin/ruby`. Every source bundle keeps its folders under `sources/`, and glibc's under `outfit/sources/`, as the runtime keeps them in `notices/`, so that a path in a `BUILD.txt` leads to the same file in both. Its `README.txt` says where the source is that it doesn't hold, such as GNU MP's: in the runtime's `notices/outfit/sources/`, and in a file of Outfit's release.
 
 ## [0.32.0] - 2026-12-24

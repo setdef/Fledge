@@ -5,7 +5,6 @@ module Fledge
 
       PREFIX: String
       EXTENSION: String
-      UNSAFE: Regexp
 
       @built: MobileExtensions::Built
       @identifier: String

@@ -15,8 +15,10 @@ class CommandFolderAndMissingToolTest < Minitest::Test
   end
 
   def test_a_tool_this_computer_lacks_says_how_to_get_it
-    error = assert_raises(Fledge::Error) { Fledge::Command.run("fledge-no-such-tool", install: "Install it.") }
+    [:run, :read].each do |way|
+      error = assert_raises(Fledge::Error) { Fledge::Command.public_send(way, "fledge-no-such-tool", install: "Install it.") }
 
-    assert_match(/\Afledge could not run fledge-no-such-tool \(.+\)\. Install it\.\z/, error.message)
+      assert_match(/\Afledge could not run fledge-no-such-tool \(.+\)\. Install it\.\z/, error.message)
+    end
   end
 end

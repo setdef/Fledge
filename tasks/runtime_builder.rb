@@ -9,9 +9,9 @@ require "yaml"
 require_relative "decompressor"
 require_relative "download_cache"
 require_relative "license_audit"
+require_relative "release_archive"
 require_relative "../lib/fledge/download"
 require_relative "../lib/fledge/platform"
-require_relative "../lib/fledge/runtime_join"
 require_relative "../lib/fledge/runtimes"
 require_relative "../lib/fledge/version"
 
@@ -500,16 +500,8 @@ class RuntimeBuilder
     end
   end
 
-  # Packs the runtime as a release publishes it, joined of its kit
-  # (Kit) and Outfit's archive by the object fledge build joins them with
-  # (Fledge::RuntimeJoin).
   private def archive
-    join = Fledge::RuntimeJoin.new(platform)
-    outfit = fetch_pin(outfit_pin)
-    kit = Kit.new(join).write(stage, outfit:, pin: outfit_pin, to: File.join(build_dir, "kit#{Fledge::Archive::TAR_GZ}"))
-    path = join.call(kit:, outfit:, to: archive_path)
-    puts "Built #{path} (#{(File.size(path) / 1_000_000.0).round(1)} MB)"
-    path
+    ReleaseArchive.pack(stage, archive_path, top:)
   end
 end
 
@@ -521,7 +513,6 @@ require_relative "runtime_builder/unix"
 require_relative "runtime_builder/darwin_programs"
 require_relative "runtime_builder/glibc_runtime"
 require_relative "runtime_builder/outfit_archive"
-require_relative "runtime_builder/kit"
 require_relative "runtime_builder/outfit"
 require_relative "runtime_builder/outfit_linux"
 require_relative "runtime_builder/outfit_musl"

@@ -2,7 +2,7 @@
 
 require "digest"
 require "json"
-require_relative "../../lib/fledge/runtime_join"
+require_relative "../../lib/fledge/runtime_contents"
 require_relative "outfit_bill"
 require_relative "phone_app"
 
@@ -25,7 +25,7 @@ class LicenseAudit
   # to a file of Outfit's: Outfit's SBOM lists files only.
   class OutfitRuby
     # Where a runtime keeps Outfit's notices and SBOM.
-    FOLDER = Fledge::RuntimeJoin::NOTICES
+    FOLDER = "notices/outfit"
     # The SPDX id by which Fledge's SBOM refers to Outfit's.
     DOCUMENT = "DocumentRef-outfit-ruby"
     # The address Outfit's notices give for the source of what its ruby
@@ -41,10 +41,16 @@ class LicenseAudit
         raise(ArgumentError, "runtime/sources.yml's outfit pin has no #{opt_in ? 'optin' : 'default'} ruby for #{platform}"), folder:)
     end
 
-    # The path in a runtime of the file at +path+ in Outfit's ruby, with
-    # the ruby in the runtime's folder +folder+ (Fledge::RuntimeJoin).
+    # The path in a runtime of the file at +path+ in Outfit's ruby: what
+    # Outfit keeps in notices/, such as the source of its LGPL libraries,
+    # a runtime keeps in FOLDER, the description of the ruby is at the
+    # runtime's top, where fledge build reads it, and every other file
+    # keeps its path in +folder+, such as <tt>ruby/</tt> in a Windows
+    # runtime.
     def self.app_path(path, folder: "")
-      Fledge::RuntimeJoin.path(path, folder:)
+      return path.sub("notices/", "#{FOLDER}/") if path.start_with?("notices/")
+
+      (path == Fledge::RuntimeContents::DESCRIPTION) ? path : "#{folder}#{path}"
     end
 
     # Outfit's ruby in +tree+, from the release whose files +pin+ lists:

@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+require_relative "../lib/fledge/archive"
+
+# How the build tasks pack a runtime, as a release publishes it: a
+# .tar.gz that unpacks into one top folder.
+module ReleaseArchive
+  # Packs +folder+, whose name must be +top+, as the archive at +path+,
+  # says how large it is, and returns +path+.
+  def self.pack(folder, path, top:)
+    raise ArgumentError, "#{folder} is not named #{top}" unless File.basename(folder) == top
+
+    Fledge::Archive.pack(folder, to: path)
+    puts "Built #{path} (#{(File.size(path) / 1_000_000.0).round(1)} MB)"
+    path
+  end
+end

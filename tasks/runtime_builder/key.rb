@@ -29,6 +29,7 @@ class RuntimeBuilder
         tasks/runtime_builder/**/*.rb
         tasks/license_audit.rb
         tasks/license_audit/**/*.rb
+        tasks/release_archive.rb
         tasks/download_cache.rb
         tasks/decompressor.rb
         tasks/gradle_build.rb
@@ -38,7 +39,6 @@ class RuntimeBuilder
         lib/fledge/platform.rb
         lib/fledge/linux_floor.rb
         lib/fledge/runtimes.rb
-        lib/fledge/runtime_join.rb
         lib/fledge/download.rb
         lib/fledge/download/meter.rb
         lib/fledge/archive.rb

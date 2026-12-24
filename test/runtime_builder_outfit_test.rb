@@ -29,7 +29,7 @@ class RuntimeBuilderOutfitTest < Minitest::Test
   # A Windows runtime keeps the ruby in ruby/, beside the launchers, with
   # its notices and its description where every runtime has them.
   def test_a_windows_runtime_unpacks_outfits_ruby_into_its_ruby_folder
-    unpacked("x64-mingw-ucrt", "x86_64_windows") do |stage|
+    unpacked("x64-mingw-ucrt", "x86_64_windows", folder: RuntimeBuilder::Windows::RUBY) do |stage|
       assert_equal %w[
         RUBY_DESCRIPTION
         notices/outfit/NOTICES.txt

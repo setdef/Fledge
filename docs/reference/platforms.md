@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.33.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build a Windows or Linux app](#build-for-windows-or-linux-on-macos-or-linux) whose gems are all Ruby alone. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.33.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build a Windows or Linux app](#build-for-windows-or-linux-on-macos-or-linux) when none of its gems has to be compiled. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -51,7 +51,7 @@ The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must l
 
 The build can't write an installer here (a setup program, an MSIX package, a `.deb`, or an AppImage), and says which ones it left out. To get those, build on a computer of the app's platform.
 
-The build stops, before it compiles anything, when a gem has an extension to compile or holds compiled files for the app's system. It also stops for each of these:
+A gem ships when it is Ruby alone or `Gemfile.lock` locks a build of it for the app's platform, and `fledge build` checks that build's compiled files as a build on that platform does. The build stops, before it compiles anything, when a gem has an extension to compile. It also stops for each of these:
 
 - `--from`, `--sign`, `--sign-command`, and `--notarize`;
 - `FLEDGE_SIGN_COMMAND`: unset it to build an unsigned app;

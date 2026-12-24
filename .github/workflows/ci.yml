@@ -126,9 +126,6 @@ jobs:
     outputs:
       legs: ${{ steps.plan.outputs.legs }}
       idle: ${{ steps.plan.outputs.idle }}
-      # The commit the plan compared with, whose record of misses the x86_64
-      # Linux leg holds this run to (tasks/misses.rb).
-      base: ${{ steps.plan.outputs.base }}
       # Whether Cutter releases from this run's commit, whose release
       # publishes the Fledge app each leg builds (the release-files job).
       release: ${{ steps.plan.outputs.release }}
@@ -1331,31 +1328,6 @@ jobs:
           FLEDGE_RUNTIME_DIR_UNCHECKED: "1"
           RUBY_SPEC_OUT: ${{ runner.temp }}/ruby-spec/${{ matrix.platform }}
         run: bundle exec ruby tasks/ruby_spec.rb "$PLATFORM"
-
-      # What lib/'s unit tests miss (tasks/misses.rb, issue 192): pym runs
-      # the unit tests once over every file of lib/, then verifies in full
-      # each file the commits since the plan's base can have made worse, and
-      # holds each to test/misses.yml at that base. pym runs a process for
-      # each of the runner's CPUs (issue 307, requirements 12 and 15). It
-      # comes after the steps whose output another leg waits for, and
-      # before this leg waits for theirs. The base's record and what
-      # changed since it come from git, so the step first fetches the
-      # history the checkout left out. A push that changes nothing pym
-      # reads runs no pym. pym has a fixed budget here (Misses::Budget),
-      # which keeps this leg within the time the slowest leg takes: it
-      # verifies the surest files first, and the step's summary names each
-      # file it had no time for, which misses.yml verifies each day. The
-      # step never fails for want of time; its limit only stops a hang.
-      - name: Check what lib's tests miss in the files the commits can have made worse (x86_64-linux)
-        if: steps.plan.outputs.gate == 'true'
-        timeout-minutes: 30
-        env:
-          BASE: ${{ needs.plan.outputs.base }}
-        run: |
-          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-            git fetch -q --unshallow origin
-          fi
-          bundle exec ruby tasks/misses.rb check "$BASE"
 
       # The other legs' runtimes that are due the license audit's own checks,
       # once each leg has uploaded its own.

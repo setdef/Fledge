@@ -1,6 +1,5 @@
 module Fledge
   class RuntimeJoin
-    MANIFEST: String
     MODES: Integer
     WORK: String
 
@@ -18,7 +17,9 @@ module Fledge
 
     def call: (kit: String, outfit: String, to: String) -> String
 
-    private def refuse_another: (String kit, String manifest, String outfit) -> void
+    private def write: (String work, Kit kit, String outfit, String to) -> void
+
+    private def refuse_another: (Kit kit, String outfit) -> void
 
     private def move: (String from, String to) -> void
 

@@ -600,10 +600,10 @@ class RubySpecCApiExtensionsTest < Minitest::Test
     FileUtils.mkdir_p(runtimes)
     [[stand_in_android_runtime, Fledge::MobilePlatform.find("android")], [File.join(@dir, "host"), host]].each do |tree, platform|
       FileUtils.mkdir_p(tree)
-      Fledge::Archive.pack(tree, to: File.join(runtimes, Fledge::Runtimes.file_name(platform, opt_in: false)))
+      FakeRuntime.write_runtime(runtimes, platform, entries: Fledge::Entry.walk(tree), opt_in: false)
     end
 
-    build = RubySpec::CApiExtensions.new(phone: "android", runtimes:, work: @work, log: StringIO.new, env: { "ANDROID_NDK_ROOT" => ndk.root }, host:)
+    build = RubySpec::CApiExtensions.new(phone: "android", runtimes:, work: @work, log: StringIO.new, env: { "ANDROID_NDK_ROOT" => ndk.root, "XDG_CACHE_HOME" => File.join(@dir, "cache") }, host:)
 
     assert_empty build.call(File.join(@dir, "project"))
   end

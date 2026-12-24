@@ -142,27 +142,29 @@ class RuntimeBuilderTest < Minitest::Test
 
     assert_equal 62, assets.size
     assert_equal assets.sort, assets
-    Fledge::Platform.names.each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-dev.tar.gz" }
+    Fledge::Platform.names.each { |name| refute_includes assets, "fledge-kit-1.2.3-#{name}-dev.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-x64-mingw-ucrt-lgpl-sources.tar.gz"
     assert_includes assets, "fledge-runtime-1.2.3-aarch64-mingw-ucrt-lgpl-sources.tar.gz"
     %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl arm64-darwin].each { |name| refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz" }
     assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin.spdx.json"
     %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl x64-mingw-ucrt aarch64-mingw-ucrt].each do |name|
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.tar.gz"
+      assert_includes assets, "fledge-kit-1.2.3-#{name}-optin.tar.gz"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin-lgpl-sources.tar.gz"
     end
-    assert_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin.tar.gz"
+    assert_includes assets, "fledge-kit-1.2.3-arm64-darwin-optin.tar.gz"
     refute_includes assets, "fledge-runtime-1.2.3-arm64-darwin-optin-lgpl-sources.tar.gz"
   end
 
-  # Each runtime has a kit (RuntimeBuilder::Kit), which a run of CI
-  # uploads beside it, and which no release publishes yet.
-  def test_each_runtime_has_a_kit_that_no_release_publishes_yet
-    kits = RuntimeBuilder.kits(version: "1.2.3")
+  # A release publishes each runtime's kit, and never the runtime, which
+  # a run of CI uploads beside it.
+  def test_a_release_publishes_each_runtimes_kit_and_no_runtime
+    runtimes = RuntimeBuilder.runtimes(version: "1.2.3")
+    assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
-    assert_equal (Fledge::Platform.names.size + RuntimeBuilder::Mobile::PLATFORMS.size) * 2, kits.size
-    assert_includes kits, "fledge-kit-1.2.3-ios-optin.tar.gz"
-    assert_empty kits & RuntimeBuilder.release_assets(version: "1.2.3")
+    assert_equal (Fledge::Platform.names.size + RuntimeBuilder::Mobile::PLATFORMS.size) * 2, runtimes.size
+    assert_includes assets, "fledge-kit-1.2.3-ios-optin.tar.gz"
+    assert_includes runtimes, "fledge-runtime-1.2.3-ios-optin.tar.gz"
+    assert_empty runtimes & assets
   end
 
   # ADR 111's opt-in runtime of every platform is published beside its

@@ -113,7 +113,7 @@ class MobileBuildTest < Minitest::Test
       files: { "lib/tool.rb" => "# tool\n", "exe/tool" => "#!/usr/bin/env ruby -w\nputs 'tool'\n" })
     root = gem_project(dependencies: { "tool" => ">= 0" }, locked: [tool], platforms: %w[ruby arm64-darwin x86_64-linux])
     assert_equal %w[android ios].map { |name| FakeRuntime.archive_name(Fledge::MobilePlatform.find(name)) }.sort,
-      Dir.children(@runtimes).grep(/\.tar\.gz\z/).sort, "only the phones' runtimes are at hand"
+      Dir.children(@runtimes).grep(/\Afledge-runtime-/).sort, "only the phones' runtimes are at hand"
 
     out, err, status = build("android", root)
 

@@ -22,8 +22,9 @@ module Fledge
     @sums: String?
     @waits: Array[Integer]
     @opt_in: bool
-    @checked: Hash[String, String]
-    @released: Hash[String, String]?
+    @archives: Hash[String, String]
+    @release: Release?
+    @parts_folder: Folder?
 
     def self.file_name: (target platform, ?version: String, ?opt_in: bool) -> String
 
@@ -43,36 +44,18 @@ module Fledge
 
     private def file_name: (target platform) -> String
 
-    private def in_directory: (String directory, String name) { () -> Hash[String, String]? } -> String?
+    private def kit_name: (target platform) -> String
 
-    private def checked: (String directory, String name, String path, ^() -> Hash[String, String]? sums) -> String
+    private def source: () -> (Folder | Release)
 
-    private def cached_matches?: (String cached, String sha256) -> bool
+    private def folder: () -> Folder
 
-    private def download: (String name, String destination, String sha256) -> String
+    private def release: () -> Release
 
-    private def from_mirror: (String mirror, String name, String destination, String sha256) -> String
+    private def join: (target platform, String kit, String outfit) -> String
 
-    private def from_release: (String name, String destination, String sha256) -> String
-
-    private def no_longer_available: (String name, Download::Missing error) -> String
-
-    private def from: (String base, String name, String destination, String sha256) -> String
-
-    private def listed: (String name, target platform) -> String
+    private def released_kit: (target platform) -> String
 
     private def lacking: (target platform) -> String
-
-    private def released: () -> Hash[String, String]
-
-    private def kept_sums: () -> Hash[String, String]?
-
-    private def kept: () -> String
-
-    private def fetched_sums: () -> Hash[String, String]
-
-    private def keep: (String text) -> void
-
-    private def parse: (String text, String source) -> Hash[String, String]
   end
 end

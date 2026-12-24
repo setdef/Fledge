@@ -99,19 +99,20 @@ class MobileRuntimeTest < Minitest::Test
     assets = RuntimeBuilder.release_assets(version: "1.2.3")
 
     %w[ios android].each do |name|
-      assert_includes assets, "fledge-runtime-1.2.3-#{name}.tar.gz"
+      assert_includes assets, "fledge-kit-1.2.3-#{name}.tar.gz"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}.spdx.json"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-NOTICES.txt"
       refute_includes assets, "fledge-runtime-1.2.3-#{name}-lgpl-sources.tar.gz"
-      %w[tar.gz spdx.json].each { |extension| assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.#{extension}" }
+      assert_includes assets, "fledge-kit-1.2.3-#{name}-optin.tar.gz"
+      assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin.spdx.json"
       assert_includes assets, "fledge-runtime-1.2.3-#{name}-optin-NOTICES.txt"
     end
     ios = {
-runtime: "fledge-runtime-1.2.3-ios.tar.gz",
-sbom: "fledge-runtime-1.2.3-ios.spdx.json",
-notices: "fledge-runtime-1.2.3-ios-NOTICES.txt",
-kit: "fledge-kit-1.2.3-ios.tar.gz",
-}
+      runtime: "fledge-runtime-1.2.3-ios.tar.gz",
+      sbom: "fledge-runtime-1.2.3-ios.spdx.json",
+      notices: "fledge-runtime-1.2.3-ios-NOTICES.txt",
+      kit: "fledge-kit-1.2.3-ios.tar.gz",
+    }
     assert_equal ios, RuntimeBuilder.new(platform: mobile("ios")).assets(version: "1.2.3")
   end
 

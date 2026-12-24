@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "json"
 require_relative "test_helper"
 require_relative "../tasks/runtime_builder"
@@ -84,6 +85,23 @@ class RuntimeBuilderKitTest < Minitest::Test
   def test_a_kit_says_which_archive_of_outfits_it_was_built_on
     assert_equal({ "outfit" => { "url" => PIN.fetch("url"), "sha256" => PIN.fetch("sha256") } },
       JSON.parse(Fledge::Archive.read(kit, "x86_64-linux/fledge-kit.json")))
+  end
+
+  # A folder of kits gets the archive each kit says it was tested with,
+  # here from a download cache that has it, under Outfit's name.
+  def test_a_folder_of_kits_gets_the_archives_they_were_tested_with
+    folder = File.join(@dir, "folder")
+    downloads = File.join(@dir, "downloads")
+    sha256 = Digest::SHA256.file(@outfit).hexdigest
+    pin = { "url" => "https://example.invalid/releases/download/v1/ruby.tar.gz", "sha256" => sha256 }
+    FileUtils.mkdir_p([folder, File.join(downloads, sha256)])
+    FileUtils.cp(@outfit, File.join(downloads, sha256, "ruby.tar.gz"))
+    RuntimeBuilder::Kit.new(@join).write(@stage, outfit: @outfit, pin:, to: File.join(folder, "fledge-kit-1.2.3-x86_64-linux.tar.gz"))
+    File.write(File.join(folder, "ruby.tar.gz"), "another release's")
+
+    RuntimeBuilder.keep_outfits(folder, downloads:)
+
+    assert_equal sha256, Digest::SHA256.file(File.join(folder, "ruby.tar.gz")).hexdigest
   end
 
   def test_a_folder_that_lacks_a_file_of_outfits_is_refused

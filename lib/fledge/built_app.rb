@@ -374,7 +374,7 @@ module Fledge
       if archive.nil? && @platform.windows?
         raise Error, "--from takes a Windows app's launchers from the tools folder of an app built with build-tools #true, " \
           "which #{@given} has not, or else from Fledge #{VERSION}'s runtime for #{@platform}, which this computer has not: " \
-          "put #{Runtimes.file_name(@platform, opt_in: @opt_in)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
+          "put #{Runtimes.kit_name(@platform, opt_in: @opt_in)} and the archive of Outfit's ruby it names in FLEDGE_RUNTIME_DIR, or build once without --from."
       end
 
       only = [Assembly::LAUNCHER, Assembly::WINDOWED_LAUNCHER].map { |name| @platform.executable(name) } + [Assembly::TOOLS]

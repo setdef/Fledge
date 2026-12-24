@@ -1,0 +1,18 @@
+module Fledge
+  class Runtimes
+    class Joined
+      @cache: String
+      @log: CLI::_Output?
+
+      def initialize: (String cache, log: CLI::_Output?) -> void
+
+      def call: (target platform, kit: String, outfit: String, name: String) -> String
+
+      private def join: (target platform, String kit, String outfit, String path) -> void
+
+      private def record: (String path) -> String
+
+      private def whole?: (String path) -> bool
+    end
+  end
+end

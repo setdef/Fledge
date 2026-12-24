@@ -44,22 +44,22 @@ exit_code 1 "Fledge could not finish. Standard error says why, and what to chang
 exit_code 2 "The command line is wrong. Standard error says what, and shows the usage."
 
 config {
-    prop "runtime.dir" type="path" help="A folder of Fledge runtimes to build with in place of the release's" {
+    prop "runtime.dir" type="path" help="A folder to take the two files of a runtime from, in place of the releases" {
         env "FLEDGE_RUNTIME_DIR"
         long_help """
-            A folder of runtime archives, named as in Fledge's release, such as fledge-runtime-0.17.0-x86_64-linux.tar.gz. When it is set, fledge looks for a runtime there and nowhere else, and downloads none. fledge checks a runtime there against its SHA-256, unless runtime.unchecked is set, and reads the release's SHA256SUMS from GitHub the first time, to check it.
+            A folder that holds a kit, named as in Fledge's release, such as fledge-kit-0.33.0-x86_64-linux.tar.gz, and the archive of Outfit's ruby that the kit names, under Outfit's name for it. Keep a folder for each version of Fledge. When it is set, fledge looks there and nowhere else, and downloads neither. It checks the kit against its SHA-256, unless runtime.unchecked is set, and reads the release's SHA256SUMS from GitHub the first time, to check it, and checks the archive against the kit.
             """
     }
-    prop "runtime.unchecked" type="bool" default=#false help="Use a runtime from runtime.dir without checking its SHA-256" {
+    prop "runtime.unchecked" type="bool" default=#false help="Use a kit from runtime.dir without checking its SHA-256" {
         env "FLEDGE_RUNTIME_DIR_UNCHECKED"
         long_help """
-            For a runtime you built yourself from Fledge's source. Any value but an empty one, 0, false, f, no, or n, in any case, turns it on, and fledge says on standard error each time it uses a runtime unchecked.
+            For a kit you built yourself from Fledge's source. Any value but an empty one, 0, false, f, no, or n, in any case, turns it on, and fledge says on standard error each time it uses a kit unchecked, and still checks Outfit's archive against the kit.
             """
     }
-    prop "runtime.mirror" type="url" help="A server that holds copies of Fledge's release files" {
+    prop "runtime.mirror" type="url" help="A server that holds copies of the files of Fledge's and Outfit's releases" {
         env "FLEDGE_RUNTIME_MIRROR"
         long_help """
-            fledge downloads a runtime from MIRROR/v0.33.0/NAME in place of Fledge's release, and checks its SHA-256. A mirror that lacks the file, or serves other bytes, fails the build: fledge never falls back to the release. runtime.dir wins over a mirror.
+            fledge downloads the kit and Outfit's archive from MIRROR/v0.33.0/NAME in place of the two releases, and checks their SHA-256s. A mirror that lacks a file, or serves other bytes, fails the build: fledge never falls back to a release. runtime.dir wins over a mirror.
             """
     }
     prop "cache.home" type="path" default_note="~/.cache" help="The folder of every program's cache, which holds fledge's in its fledge folder" {
@@ -140,7 +140,7 @@ cmd "build" effect="write" help="Build the app for this computer" {
 
     after_help "Run fledge build --help for more."
     after_long_help """
-        fledge downloads its runtime once and caches it. FLEDGE_RUNTIME_DIR has fledge take runtimes from a folder, and FLEDGE_RUNTIME_MIRROR from another server:
+        fledge downloads the two files of its runtime, from Fledge's and Outfit's GitHub releases, once, and caches them. FLEDGE_RUNTIME_DIR has fledge take them from a folder, and FLEDGE_RUNTIME_MIRROR from another server:
         https://github.com/setdef/Fledge/blob/trunk/docs/how-to/runtimes.md
         """
 

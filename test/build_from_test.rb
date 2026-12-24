@@ -314,7 +314,7 @@ class BuildFromTest < Minitest::Test
 
     app = Fledge::App.at(File.join(@dir, "game"))
     choosing = app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN))
-    runtimes = Fledge::Runtimes.new(folder: @runtimes)
+    runtimes = Fledge::Runtimes.new(folder: @runtimes, cache_home: File.join(@dir, "cache"))
     assert Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes:).adopt(choosing).config.opt_in_components?
 
     built = Fledge::BuiltApp.at(built_player, platform: Fledge::Platform.find(LINUX), runtimes:)
@@ -346,7 +346,7 @@ class BuildFromTest < Minitest::Test
   # app's, in the notices folder a person may have deleted.
   def test_the_old_apps_bill_of_materials_is_read_from_its_notices
     from = built_player
-    read = -> { Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes: Fledge::Runtimes.new(folder: @runtimes)).sbom }
+    read = -> { Fledge::BuiltApp.at(from, platform: Fledge::Platform.find(LINUX), runtimes: Fledge::Runtimes.new(folder: @runtimes, cache_home: File.join(@dir, "cache"))).sbom }
 
     FileUtils.rm_rf(File.join(from, "notices"))
     error = assert_raises(Fledge::Error) { read.call }
@@ -377,7 +377,7 @@ class BuildFromTest < Minitest::Test
 
     built.adopt(app.with(config: app.config.with(accept_additional_license_obligations: OPTING_IN)))
     error = assert_raises(Fledge::Error) { built.unpack(app_names: ["Game"], work: File.join(@dir, "work")) }
-    assert_includes error.message, "put #{Fledge::Runtimes.file_name(windows, opt_in: true)} in FLEDGE_RUNTIME_DIR"
+    assert_includes error.message, "put #{Fledge::Runtimes.kit_name(windows, opt_in: true)} and the archive of Outfit's ruby it names in FLEDGE_RUNTIME_DIR"
   end
 
   # An app whose own project is a gem (Gemfile's gemspec) has no project
@@ -550,7 +550,8 @@ class BuildFromTest < Minitest::Test
     assert_equal [1, ""], [status, out]
     assert_equal "fledge build: --from takes a Windows app's launchers from the tools folder of an app built with build-tools #true, " \
       "which #{from} has not, or else from Fledge #{Fledge::VERSION}'s runtime for x64-mingw-ucrt, which this computer has not: " \
-      "put #{FakeRuntime.archive_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
+      "put #{Fledge::Runtimes.kit_name(Fledge::Platform.find('x64-mingw-ucrt'))} and the archive of Outfit's ruby it names in FLEDGE_RUNTIME_DIR, " \
+      "or build once without --from.\n", err
     refute_path_exists File.join(@dir, "dist", "Game-x64-mingw-ucrt")
   end
 

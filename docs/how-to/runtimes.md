@@ -1,27 +1,27 @@
 # Build without reaching GitHub
 
-Each app carries a Fledge runtime, a Ruby built to run from any folder. `fledge build` downloads the runtime for its platform from Fledge's GitHub release the first time it needs it, checks its SHA-256, and keeps it in its cache. This guide covers building on a computer that can't, or shouldn't, reach GitHub.
+Each app carries a Fledge runtime, a Ruby built to run from any folder. `fledge build` puts it together from two files: the kit, which holds what Fledge adds to Ruby, and an archive of the ruby that [Outfit](https://github.com/outfit-rb/builds) builds. It downloads the kit from Fledge's GitHub release and the archive from Outfit's, checks the SHA-256 of each, and keeps them in its cache. This guide covers building on a computer that can't, or shouldn't, reach GitHub.
 
 ## Where fledge looks
 
-fledge takes the first of these that applies:
+fledge takes both files from the first of these that applies:
 
-1. **`FLEDGE_RUNTIME_DIR`**, when it is set: a folder of runtime archives. fledge looks there and nowhere else.
+1. **`FLEDGE_RUNTIME_DIR`**, when it is set: a folder that holds both. fledge looks there and nowhere else.
 2. **The cache**, `$XDG_CACHE_HOME/fledge/runtimes`, or `~/.cache/fledge/runtimes` when `XDG_CACHE_HOME` is not set.
-3. **`FLEDGE_RUNTIME_MIRROR`**, when it is set: a server that holds copies of the release's files, which fledge downloads from into the cache, in place of GitHub.
-4. **Fledge's release** on GitHub, downloaded into the cache.
+3. **`FLEDGE_RUNTIME_MIRROR`**, when it is set: a server that holds copies of both, which fledge downloads from into the cache.
+4. **The two releases** on GitHub, `setdef/Fledge` for the kit and `outfit-rb/builds` for the archive, downloaded into the cache.
 
-Whichever it is, fledge checks the runtime's SHA-256, and refuses one that differs: a runtime in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build, naming both hashes.
+A kit must have the SHA-256 that Fledge's release lists for it in `SHA256SUMS`, and the archive the SHA-256 that the kit gives, so fledge uses only a pair that Fledge's CI built and tested together. A file in the cache that doesn't match is downloaded again, and one from a mirror or a folder fails the build.
 
-The hashes are those of the release's `SHA256SUMS`, which fledge reads from GitHub the first time, whether the runtime comes from a folder, a mirror, or the release, and keeps in its cache. A computer that never reaches GitHub needs that file in its cache's `fledge/runtimes` folder, as `vVERSION/SHA256SUMS`, or a runtime [used unchecked](#a-runtime-you-built-yourself).
+fledge reads `SHA256SUMS` from GitHub the first time, whether the files come from a folder, a mirror, or the releases, and keeps it in its cache. A computer that never reaches GitHub needs that file in its cache's `fledge/runtimes` folder, as `vVERSION/SHA256SUMS`, or a kit [used unchecked](#a-runtime-you-built-yourself).
 
 ## Fill the cache ahead of time
 
-On a computer that can reach GitHub, one build fills the cache for its platform. Copy `~/.cache/fledge/runtimes` to the same place on the offline computer, and its builds find the runtime there. A runtime's file name carries its version and platform, such as `fledge-runtime-0.17.0-x86_64-linux.tar.gz`, so runtimes of several versions and platforms can share a cache. A platform's [opt-in runtime](../reference/fledge-kdl.md#opt-in-components) is a file of its own, whose name has `-optin` after the platform, such as `fledge-runtime-0.19.1-x86_64-linux-optin.tar.gz`. Only a project that sets `opt-in-components` in `accept-additional-license-obligations` uses it, so for such a project, fill the cache with a build of it, and put that file in the folder or on the mirror.
+On a computer that can reach GitHub, one build fills the cache for its platform. Copy `~/.cache/fledge/runtimes` to the same place on the offline computer, and its builds find the files there. A kit's name has the version and platform, such as `fledge-kit-0.33.0-x86_64-linux.tar.gz`, and Outfit's archives are kept apart by SHA-256, so files for several versions and platforms can share a cache. A platform's [opt-in runtime](../reference/fledge-kdl.md#opt-in-components) has a kit of its own, whose name has `-optin` after the platform, such as `fledge-kit-0.33.0-x86_64-linux-optin.tar.gz`, and takes another archive. Only a project that sets `opt-in-components` in `accept-additional-license-obligations` uses it, so for such a project, fill the cache with a build of it, and put both of its files in the folder or on the mirror.
 
-## Keep the runtimes in a folder
+## Keep the files in a folder
 
-To keep runtimes with a project, or on a shared drive, download them from [Fledge's release](https://github.com/setdef/Fledge/releases/tag/v0.33.0) into a folder, and point fledge at it:
+To keep the files with a project, or on a shared drive, download the kit from [Fledge's release](https://github.com/setdef/Fledge/releases/tag/v0.33.0) and the archive from Outfit's into one folder, each under the name its release gives it, and point fledge at it:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -34,11 +34,23 @@ $ fledge build
 ```
 <!-- SPDX-SnippetEnd -->
 
-A folder that lacks the platform's runtime fails the build, naming the file it expected.
+The `fledge-kit.json` in a kit gives the URL and SHA-256 of the archive it takes. To print it, run:
 
-## Mirror the release
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ tar -xzOf fledge-kit-0.33.0-x86_64-linux.tar.gz fledge-runtime-x86_64-linux/fledge-kit.json
+```
+<!-- SPDX-SnippetEnd -->
 
-A company that proxies downloads can serve the release's files from its own server. fledge downloads `MIRROR/v0.33.0/NAME`, so lay the files out by release tag:
+Keep a folder for each version of Fledge. Outfit publishes the archive of one Ruby under the same name in each of its releases, so two versions of Fledge can need different files of that name. A folder that lacks a file, or holds another archive than the kit's, fails the build, naming the file it needs.
+
+## Mirror the releases
+
+A company that proxies downloads can serve the files from its own server. fledge downloads both from `MIRROR/v0.33.0/NAME`, so lay the files out by Fledge's release tag:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -48,15 +60,16 @@ A company that proxies downloads can serve the release's files from its own serv
 ```console
 $ export FLEDGE_RUNTIME_MIRROR=https://artifacts.example.com/fledge
 $ fledge build
-Downloading fledge-runtime-0.17.0-x86_64-linux.tar.gz from https://artifacts.example.com/fledge/v0.17.0
+Downloading fledge-kit-0.33.0-x86_64-linux.tar.gz from https://artifacts.example.com/fledge/v0.33.0
+...
 ```
 <!-- SPDX-SnippetEnd -->
 
-A mirror that lacks the file, or serves other bytes, fails the build. fledge never falls back to GitHub when a mirror is set, so a build that passes got its runtime from the mirror.
+A mirror that lacks a file, or serves other bytes, fails the build. fledge never falls back to GitHub for either file when a mirror is set, so a build that passes got both from the mirror.
 
 ## A runtime you built yourself
 
-A runtime built from Fledge's source has a SHA-256 no release lists. Put it in `FLEDGE_RUNTIME_DIR`, and tell fledge to use it unchecked:
+A kit built from Fledge's source has a SHA-256 no release lists. `bundle exec rake runtime` writes it to `tmp/runtime`, with the archive of Outfit's it takes. Point `FLEDGE_RUNTIME_DIR` there, and tell fledge to use the kit unchecked:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -69,11 +82,11 @@ $ export FLEDGE_RUNTIME_DIR_UNCHECKED=1
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge says on standard error, each time, that it used a runtime unchecked. A Fledge that has no SHA-256 for its platform's runtime downloads none, and builds only from a runtime folder.
+fledge says on standard error, each time, that it used a kit unchecked. It still checks Outfit's archive against the kit. A Fledge whose version has no release downloads no kit, and builds only from a folder.
 
-## When the release no longer has the runtime
+## When a release no longer has a file
 
-A Fledge release may have to be withdrawn, or a runtime in it. When GitHub answers 404, 410, or 451 (the status for a file withheld for legal reasons) for a file of your Fledge's version, the build fails and tells you to upgrade:
+A release, of Fledge's or of Outfit's, may have to be withdrawn, or a file in it. When GitHub answers 404, 410, or 451 (the status for a file withheld for legal reasons) for a file your Fledge needs, the build fails and tells you to upgrade:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -82,15 +95,15 @@ A Fledge release may have to be withdrawn, or a runtime in it. When GitHub answe
 -->
 ```console
 $ fledge build
-fledge build: could not download https://github.com/setdef/Fledge/releases/download/v0.28.0/fledge-runtime-0.28.0-x86_64-linux.tar.gz: 404 Not Found. Fledge 0.28.0's fledge-runtime-0.28.0-x86_64-linux.tar.gz is no longer available there. Upgrade Fledge: its releases are listed at https://github.com/setdef/Fledge/releases. To build on runtimes you built yourself (rake runtime), set FLEDGE_RUNTIME_DIR to a folder of them and FLEDGE_RUNTIME_DIR_UNCHECKED=1.
+fledge build: could not download https://github.com/setdef/Fledge/releases/download/v0.33.0/fledge-kit-0.33.0-x86_64-linux.tar.gz: 404 Not Found. Fledge 0.33.0's fledge-kit-0.33.0-x86_64-linux.tar.gz is no longer available there. Upgrade Fledge: its releases are listed at https://github.com/setdef/Fledge/releases. To build on runtimes you built yourself (rake runtime), set FLEDGE_RUNTIME_DIR to a folder of them and FLEDGE_RUNTIME_DIR_UNCHECKED=1.
 ```
 <!-- SPDX-SnippetEnd -->
 
-The message says nothing of why the file is gone. A computer that has the runtime in its cache keeps building with it. No network, a timeout, a server's error, and a mirror that lacks the file don't say the file is gone, so none of them tells you to upgrade.
+The message says nothing of why the file is gone. A computer that has both files in its cache keeps building with them. No network, a timeout, a server's error, and a mirror that lacks a file don't say the file is gone, so none of them tells you to upgrade.
 
 ## Gems
 
-The runtime is one download; the gems are others. fledge takes each gem's `.gem` file from the project's `vendor/cache`, from RubyGems' caches, or from its own cache before it downloads it, so `fledge bundle cache --all-platforms` on a connected computer readies a project for an offline one. See [Ship gems from private servers, git, and folders](gem-sources.md).
+The kit and the archive are two downloads; the gems are others. fledge takes each gem's `.gem` file from the project's `vendor/cache`, from RubyGems' caches, or from its own cache before it downloads it, so `fledge bundle cache --all-platforms` on a connected computer readies a project for an offline one. See [Ship gems from private servers, git, and folders](gem-sources.md).
 
 ## Downloads that stall
 

@@ -227,7 +227,9 @@ The note is one line on standard error when something stayed out or shipped on i
 
 `Platform` (the desktops) and `MobilePlatform` (`ios`, `android`) are different classes that answer one role, so `Bundle`, `AppGems`, and the linkage checks take either: `windows?`, `lockfile_names`, `force_ruby_platform?`, and `to_s`. Beyond that role they differ. A `Platform` answers for its OS, processor, archive format, executable names, and oldest macOS or glibc; `Platform.local` maps the running Ruby's `Gem::Platform` to one, and refuses a computer Fledge has no runtime for. A `MobilePlatform` answers which desktops can write its project, and which gem platforms its extensions compile for.
 
-The CLI never takes a desktop platform from the developer: a build is always `Platform.local`. The `--target` option of earlier versions is refused with that reason.
+A build is for `Platform.local`, or for the platform `--target` gives. `CrossBuild` holds the two platforms and answers what differs when they aren't the same: what the build refuses, which compiler the gems get (one that refuses whatever would need compiling), and whether installers are written. The rest of the build is given the target platform and never asks which computer it is on, so what a build for another platform can't do is written in one place. A phone's command takes no `--target`, since its own word says the platform.
+
+The refusals that need no download come first and all at once: the options, `fledge.kdl`, and what `Gemfile.lock` alone shows (`Bundle#check_locks`). That a gem needs compiling shows only in its `.gem` file, so those refusals come together after the gems are fetched, before anything compiles.
 
 ## Traps
 

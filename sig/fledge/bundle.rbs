@@ -43,6 +43,13 @@ module Fledge
 
     def gems_for: (target platform, ruby_version: String, patchlevel: String, bundler: String, arch: String) ?{ (LockedGem gem) -> Gem::Requirement } -> Array[locked_gem]
 
+    # Raises Fledge::Error when the lockfile alone shows that +platform+'s
+    # app can't be built: it doesn't lock the platform, or a gem of the
+    # app's groups has no build for it. It needs no runtime and no
+    # download, so that a build for another platform is refused before it
+    # starts one.
+    def check_locks: (Platform platform) -> void
+
     def notes: () -> Array[String]
 
     def bundler_for: (String running, ruby_version: String) ?{ (LockedGem gem) -> Gem::Requirement } -> LockedGem?

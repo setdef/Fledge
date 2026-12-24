@@ -104,6 +104,7 @@ class GitCheckoutTest < Minitest::Test
   ensure
     %w[GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0].zip(allowed.to_a).each { |key, value| ENV[key] = value }
   end
+
   # Git for Windows sets core.autocrlf in its system configuration, and a
   # repository's text=auto follows core.eol. Either would give a gem other
   # bytes on one computer than on another, and an app's gems are the same
@@ -127,5 +128,4 @@ class GitCheckoutTest < Minitest::Test
   ensure
     names&.zip(before.to_a)&.each { |name, value| ENV[name] = value }
   end
-
 end

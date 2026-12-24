@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.32.0 builds apps for these platforms. Each platform's app is built on a computer of that platform: `fledge build` builds for the computer it runs on, and has no way to build for another. A phone's project is the exception, written on a desktop whose tools build it.
+Fledge 0.32.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build a Windows app](#build-a-windows-app-on-macos-or-linux) whose gems are all Ruby alone. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -31,6 +31,38 @@ A gem's compiled file can need a newer glibc or libstdc++ than its runtime does.
 The platform's name is the one RubyGems and Bundler use, and it ends every file a build writes: `greet-x86_64-linux.tar.gz`. A Mac with an Intel processor has no Fledge runtime, and neither does 32-bit Windows or Linux. On such a computer, `fledge build` stops and names its platform.
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.
+
+## Build a Windows app on macOS or Linux
+
+Give `fledge build` the Windows platform with `--target`, `x64-mingw-ucrt` or `aarch64-mingw-ucrt`:
+
+<!-- SPDX-SnippetBegin -->
+<!--
+  SPDX-FileCopyrightText: 2026 setdef <kerrick@setdef.com>
+  SPDX-License-Identifier: MIT-0
+-->
+```console
+$ fledge bundle lock --add-platform x64-mingw-ucrt
+$ fledge build --target x64-mingw-ucrt
+```
+<!-- SPDX-SnippetEnd -->
+
+The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the Windows platform. The second writes the app's folder, its `.zip`, and the packages `fledge.kdl` asks for. Try the app on Windows before you hand it out.
+
+The build can't write a setup program or an MSIX package here, and says which one it left out. To get those, build on Windows.
+
+The build stops, before it compiles anything, when a gem has an extension to compile or holds compiled files for Windows. It also stops for each of these:
+
+- `--from`, `--sign`, `--sign-command`, and `--notarize`;
+- `FLEDGE_SIGN_COMMAND`, which only a build on Windows runs: unset it to build an unsigned app;
+- [`build-tools`](fledge-kdl.md#build-tools);
+- [`visual-c-runtime`](fledge-kdl.md#accept-additional-license-obligations) in `accept-additional-license-obligations`, which copies Microsoft's DLLs from the computer that builds. `windows { visual-c-runtime central }` works.
+
+The app holds the same files, by path, bytes, and mode, as one built on Windows, but for these:
+
+- Your `Gemfile` and gemspecs are evaluated on the computer that builds. A condition such as `Gem.win_platform?` in one of them answers for that computer. Use Bundler's `platforms:` for a gem only Windows needs, which `fledge build` judges by the app's platform.
+- Your project's files ship as your checkout has them, line endings included.
+- A file that is executable on macOS or Linux, such as a script, is executable in the `.zip` too, where one built on Windows is not. Windows ignores the difference.
 
 ## Phones
 

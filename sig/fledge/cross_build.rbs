@@ -1,0 +1,63 @@
+module Fledge
+  # A build on +computer+ of an app for +target+, two Fledge::Platform
+  # values. When they differ, the build can do what copying files does and
+  # nothing that takes the target's tools: this class holds what differs,
+  # so that the rest of a build is given the target and never asks which
+  # computer it is on. When they are the same, every answer is a plain
+  # build's.
+  class CrossBuild < Data
+    attr_reader computer: Platform
+    attr_reader target: Platform
+
+    def self.new: (computer: Platform, target: Platform) -> instance
+
+    def cross?: () -> bool
+
+    # Raises Fledge::Error with every reason that shows before a download
+    # why +app+'s build with +options+ can't be made for the target, one
+    # a line. +sign_command+ is FLEDGE_SIGN_COMMAND's value, or +nil+.
+    # The block raises Fledge::Error for what the lockfile refuses, which
+    # is listed with the rest.
+    def check: (App app, CLI::Build::Options options, sign_command: String?) { () -> void } -> void
+
+    # What compiles the app's gems: +native+ for this computer's
+    # platform, and for another, a Compiler that refuses.
+    def compiler: (NativeBuild native) -> (NativeBuild | Compiler)
+
+    # Whether the build writes the installers fledge.kdl's +installers+
+    # asks for.
+    def installers?: () -> bool
+
+    # The line that names the installers +app+ would have and this build
+    # leaves out, or +nil+ when it leaves out none.
+    def left_out: (App app) -> String?
+
+    private def a_computer: () -> String
+
+    private def unsupported: () -> String?
+
+    private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]
+
+    private def windows_signer: (String what) -> String
+
+    private def unsigned_from_the_environment: () -> String?
+
+    private def config_problems: (Config config) -> Array[String?]
+
+    # Takes a NativeBuild's place in a build for another platform, where no
+    # Ruby of the target's runs: it hands back gems that need nothing
+    # compiled, and refuses the rest.
+    class Compiler < Data
+      attr_reader platform: Platform
+
+      def self.new: (Platform platform) -> instance
+
+      # +packages+ as they are. Raises Fledge::GemError naming every gem
+      # that has an extension, or holds compiled files in the format the
+      # platform loads.
+      def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
+
+      private def problem: (package package) -> String?
+    end
+  end
+end

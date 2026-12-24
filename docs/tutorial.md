@@ -281,7 +281,7 @@ On macOS the check is `shasum -a 256 -c`, and on Windows, `Get-FileHash` in Powe
 
 To put `greet` on the person's `PATH`, so that they type `greet` and not its folder, see [Install a console app by hand](how-to/install-a-console-app.md).
 
-To ship the same tool for macOS and Windows, install Fledge on a Mac and on a Windows computer, and run `fledge build` on each, by hand or on a CI service's runners: each platform's app is built on a computer of that platform. [Platforms](reference/platforms.md) lists what each one needs.
+To ship the same tool for macOS and Windows, install Fledge on a Mac, and run `fledge build` there for macOS and `fledge build --target x64-mingw-ucrt` for Windows. [Build a Windows app on macOS or Linux](reference/platforms.md#build-a-windows-app-on-macos-or-linux) says what that build can't take. Try each app on its own system before you hand it out.
 
 ## What's next
 

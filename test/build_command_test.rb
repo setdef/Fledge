@@ -341,8 +341,10 @@ class BuildCommandTest < Minitest::Test
   # exit status 2 (Fledge::CLI), so the command raises them.
   def test_usage_mistakes_raise_a_usage_error
     {
-      %w[-t x86_64-linux hello] => "-t is gone: a build is for this computer. Build each platform's app on that platform.",
-      %w[--target=x64-mingw-ucrt hello] => "--target is gone: a build is for this computer. Build each platform's app on that platform.",
+      %w[-t x86_64-linux hello] => "-t is gone: write --target PLATFORM.",
+      %w[--target=windows hello] => "'windows' is not a platform Fledge has runtimes for. Did you mean x64-mingw-ucrt? " \
+        "Platforms: #{Fledge::Platform.names.join(', ')}.",
+      %w[--target] => "--target needs a PLATFORM",
       %w[--out] => "--out needs a DIR",
       %w[--out=] => "--out needs a DIR",
       %w[--out --sign x] => "--out needs a DIR, but the next word, '--sign', starts with a dash; write a value that starts with a dash as --out=VALUE",

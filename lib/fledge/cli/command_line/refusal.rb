@@ -9,10 +9,11 @@ module Fledge
       # "unexpected word: y".
       class Refusal
         # Flags that earlier versions of Fledge took.
-        REMOVED = %w[-t --target].freeze
+        REMOVED = %w[-t].freeze
 
         # Why a phone's commands lack each of these flags of fledge build's.
         DESKTOP_ONLY = {
+          "--target" => "picks a desktop app's platform; a phone's command writes its own phone's project",
           "--sign" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
           "--sign-command" => "signs desktop apps; sign a phone's app with Xcode or Gradle",
           "--notarize" => "notarizes desktop apps; sign a phone's app with Xcode or Gradle",
@@ -84,7 +85,7 @@ module Fledge
           token = @tokens.find { |each| role?(each, Ferro::UsageLib::Parse::TokenRole::UnknownFlag) } or return
 
           name, = token.word.split("=")
-          return "#{name} is gone: a build is for this computer. Build each platform's app on that platform." if REMOVED.include?(name)
+          return "#{name} is gone: write --target PLATFORM." if REMOVED.include?(name)
           return "#{name} #{DESKTOP_ONLY[name.to_s]}" if @path.size == 2 && DESKTOP_ONLY.key?(name.to_s)
           return "'#{token.word}' is not a #{subcommands}" unless @path.empty? || @command.subcommands.empty?
 

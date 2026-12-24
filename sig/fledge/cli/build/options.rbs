@@ -8,12 +8,13 @@ module Fledge
         attr_reader from: String?
         attr_reader sign_command: String?
         attr_reader notarize: String?
+        attr_reader target: String?
 
-        def self.new: (out: String, path: String, ?sign: String?, ?from: String?, ?sign_command: String?, ?notarize: String?) -> instance
+        def self.new: (out: String, path: String, ?sign: String?, ?from: String?, ?sign_command: String?, ?notarize: String?, ?target: String?) -> instance
 
         def self.of: (CLI::values values) -> Options
 
-        def initialize: (out: String, path: String, ?sign: String?, ?from: String?, ?sign_command: String?, ?notarize: String?) -> void
+        def initialize: (out: String, path: String, ?sign: String?, ?from: String?, ?sign_command: String?, ?notarize: String?, ?target: String?) -> void
       end
     end
   end

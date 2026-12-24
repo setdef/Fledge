@@ -157,7 +157,7 @@ module Fledge
       raise TypeError unless document.is_a?(Hash) && document.fetch("packages").is_a?(Array)
 
       {
-        name: document.fetch("name", ""),
+        name: document["name"].to_s,
         packages: document.fetch("packages"),
         refers: !document.fetch("externalDocumentRefs", []).empty?,
         files: document.fetch("files", []).to_h { |held| [held.fetch("SPDXID"), sha256(held)] },
@@ -263,11 +263,11 @@ module Fledge
     end
 
     private def component(package)
-      Component.new(name: package.fetch("name").sub(/,.*/, ""), license: package.fetch("licenseConcluded"))
+      Component.new(name: package.fetch("name").partition(",").first, license: package.fetch("licenseConcluded"))
     end
 
     private def tool_only?(package)
-      package.fetch("comment", "").include?(TOOL_ONLY)
+      package["comment"].to_s.include?(TOOL_ONLY)
     end
   end
 end

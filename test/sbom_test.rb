@@ -25,7 +25,7 @@ class SbomTest < Minitest::Test
       ["zlib", "zlib, compiled into Ruby's zlib extension", "Zlib"],
       ["gcc-runtime", "GCC's runtime library (libgcc)", "GPL-3.0-or-later WITH GCC-exception-3.1"],
       ["ca-certificates", "Mozilla's CA certificates, as curl publishes them", "MPL-2.0"],
-      ["libxcrypt", "libxcrypt, which backs String#crypt", "LGPL-2.1-or-later"],
+      ["libxcrypt", "libxcrypt, which backs String#crypt, as Alpine builds it", "LGPL-2.1-or-later"],
       ["nsis", "NSIS, whose makensis makes an app's setup program", "Zlib AND bzip2-1.0.6 AND CPL-1.0"],
       ["libxcrypt-source", "libxcrypt's source code, as its authors released it", "LGPL-2.1-or-later"],
       ["unruled", "something under a license Outfit has not ruled on", "GPL-2.0-only"],
@@ -70,7 +70,7 @@ class SbomTest < Minitest::Test
     own = { "externalDocumentRefs" => [{ "externalDocumentId" => "DocumentRef-outfit-ruby" }], "packages" => rows([["libfuse", "libfuse, which mounts", "LGPL-2.1-only"]]) }
     outfit = rows([
       ["ruby", "ruby-x86_64_linux_optin", "NOASSERTION"],
-      ["libxcrypt", "libxcrypt, which backs String#crypt", "LGPL-2.1-or-later"],
+      ["libxcrypt", "libxcrypt, which backs String#crypt, as Alpine builds it", "LGPL-2.1-or-later"],
       ["libxcrypt-source", "libxcrypt's source code", "LGPL-2.1-or-later"],
     ])
 
@@ -91,10 +91,71 @@ class SbomTest < Minitest::Test
   end
 
   def test_a_file_that_is_not_the_bill_of_materials_is_refused
-    ["", "not JSON", "{}", "[]"].each do |text|
+    ["", "not JSON", "{}", "[]", '{"packages": 1}'].each do |text|
       error = assert_raises(Fledge::Error, text) { Fledge::Sbom.new(text, "dist/Player") }
       assert_equal "dist/Player's notices/sbom.spdx.json is damaged: it is not the software bill of materials Fledge wrote", error.message
     end
+  end
+
+  # The bill's own package is the runtime, which no license ruling is
+  # about, though what it contains is judged.
+  def test_judges_what_the_described_runtime_contains_and_not_the_runtime
+    packages = rows([["runtime", "fledge-runtime-x86_64-linux", "NOASSERTION"], ["libfuse", "libfuse, which mounts", "LGPL-2.1-only"]])
+    relationships = [
+      { "spdxElementId" => "SPDXRef-DOCUMENT", "relationshipType" => "DESCRIBES", "relatedSpdxElement" => "SPDXRef-Package-runtime" },
+      { "spdxElementId" => "SPDXRef-Package-runtime", "relationshipType" => "CONTAINS", "relatedSpdxElement" => "SPDXRef-Package-libfuse" },
+    ]
+
+    held = Fledge::Sbom.new(JSON.generate("packages" => packages, "relationships" => relationships), "the runtime").not_for_every_app
+
+    assert_equal ["libfuse (LGPL-2.1-only)"], held.map(&:to_s)
+  end
+
+  # A tool's files are those it contains: not a package it contains, which
+  # has no bytes of its own, nor a file it only depends on, nor another
+  # package's file. A file may list checksums besides its SHA-256.
+  def test_gives_the_sha256_of_each_file_that_a_tool_that_only_makes_an_app_contains
+    packages = rows([["nsis", "NSIS", "CPL-1.0"], ["other", "another component", "MIT"]])
+    packages.first["comment"] = "It is #{Fledge::Sbom::TOOL_ONLY}"
+    files = %w[1 2 3].map do |number|
+      sums = [{ "algorithm" => "SHA1", "checksumValue" => "sha1 of #{number}" }, { "algorithm" => "SHA256", "checksumValue" => "sha256 of #{number}" }]
+      { "SPDXID" => "SPDXRef-File-#{number}", "checksums" => sums }
+    end
+    held = [%w[nsis CONTAINS File-1], %w[nsis CONTAINS Package-plugin], %w[nsis DEPENDS_ON File-2], %w[other CONTAINS File-3]]
+    relationships = held.map do |tool, type, to|
+      { "spdxElementId" => "SPDXRef-Package-#{tool}", "relationshipType" => type, "relatedSpdxElement" => "SPDXRef-#{to}" }
+    end
+
+    bill = Fledge::Sbom.new(JSON.generate("packages" => packages, "files" => files, "relationships" => relationships), "the runtime")
+
+    assert_equal ["sha256 of 1"], bill.tool_files
+  end
+
+  # One opt-in bill of the two makes the runtime opt-in, and only the end
+  # of a bill's name says so.
+  def test_a_runtime_is_opt_in_when_the_name_of_either_of_its_bills_ends_as_an_opt_in_ones
+    own = -> (name) { JSON.generate("name" => name, "externalDocumentRefs" => [{ "externalDocumentId" => "DocumentRef-outfit-ruby" }], "packages" => []) }
+    outfit = -> (name) { JSON.generate("name" => name, "packages" => []) }
+    opt_in = -> (first, second) { Fledge::Sbom.new(own.call(first), "the runtime", referred: outfit.call(second)).opt_in? }
+
+    assert opt_in.call("fledge-runtime-x86_64-linux", "ruby-x86_64_linux_optin")
+    refute opt_in.call("fledge-runtime-x86_64-linux_optin_tools", "ruby-x86_64_linux")
+  end
+
+  # A bill is UTF-8, whatever encoding the developer's locale gives Ruby.
+  def test_reads_the_bill_in_a_folder_as_utf_8_in_any_locale
+    default = Encoding.default_external
+    verbose, $VERBOSE = $VERBOSE, nil
+    Encoding.default_external = Encoding::US_ASCII
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "notices"))
+      File.binwrite(File.join(dir, "notices", "sbom.spdx.json"), FakeRuntime.sbom("Jos\u00e9's library" => "MPL-2.0").content)
+
+      assert_equal ["Jos\u00e9's library (MPL-2.0)"], Fledge::Sbom.in(dir).opt_in_only.map(&:to_s)
+    end
+  ensure
+    Encoding.default_external = default
+    $VERBOSE = verbose
   end
 
   # Fledge::Sbom tells a component's published source by its identifier.

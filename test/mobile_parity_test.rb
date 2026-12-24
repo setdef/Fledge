@@ -529,6 +529,55 @@ class MobileParityTest < Minitest::Test
     private def started? = !@started.nil? && @step >= @started
   end
 
+  # The device Android#call installs on, which, as Android does, refuses
+  # an APK signed with another key than the installed app's, and fails to
+  # uninstall an app it doesn't hold.
+  class Device < Emulator
+    # The key each installed app is signed with, by its identifier.
+    attr_reader :installed
+
+    def initialize(app, **options)
+      super
+      @installed = {}
+    end
+
+    # Reads the log with no wait between its reads.
+    def launch(app, **) = super(app, timeout: 60, interval: 0)
+
+    private def adb(*arguments)
+      case arguments
+      in ["install", "-r", _] then install("debug")
+      in ["uninstall", identifier] then @installed.delete(identifier) ? "Success\n" : raise("adb uninstall #{identifier} failed")
+      in ["shell", "pm", "list", "packages", _] then @installed.keys.map { |identifier| "package:#{identifier}\n" }.join
+      else super
+      end
+    end
+
+    private def install_apks(_app) = install("upload")
+
+    private def install(key)
+      held = @installed.fetch(@app.identifier, key)
+      raise "INSTALL_FAILED_UPDATE_INCOMPATIBLE: #{@app.identifier}" unless held == key
+
+      @installed[@app.identifier] = key
+      "Success\n"
+    end
+  end
+
+  # ci.yml runs the check on the default runtime and then on the opt-in
+  # one, on one emulator, and each leaves an app installed from its
+  # release bundle.
+  def test_a_check_installs_over_the_app_an_earlier_check_left
+    app = MobileParity.apps("android").find { |each| each.name == "Mobile App" }
+    Dir.mktmpdir do |work|
+      device = Device.new(app, work:, finishes: 2, said: ["MobileApp 1.2.3 says hello through phrasebook 1.0.0 and glossary 1.0.0, set up by Bundler"])
+
+      2.times { assert device.call([app]) }
+
+      assert_equal({ app.identifier => "upload" }, device.installed)
+    end
+  end
+
   # SdlPhone is a game that waits for a touch: the check taps the screen a
   # third of the way across and down, as the iOS check's UI test does,
   # once the game has drawn (its line), and not before; and again while

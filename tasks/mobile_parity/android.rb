@@ -281,25 +281,42 @@ class MobileParity
     # release bundle, as Play would install them, and returns whether every
     # app printed what it should each time and every difference the probe
     # found is justified.
-    def call
+    def call(apps = MobileParity.apps("android"))
       adb("logcat", "-G", "16M")
       parity = MobileParity.new(target:, work: @work, out: @out)
-      apps = MobileParity.apps("android")
       HTTPS.serving(apps) do |url|
         # The app asks the server at HTTPS::PORT on the emulator's own
         # loopback, which adb carries to the computer's.
         adb("reverse", "tcp:#{HTTPS::PORT}", "tcp:#{HTTPS.port(url)}") if url
         apps.flat_map do |app|
+          # An earlier check on this emulator leaves each app installed
+          # from its release bundle.
+          uninstall(app)
           adb("install", "-r", File.join(Android.apks(@work), "#{app.identifier}.apk"))
           from_apk = check_launch(app, parity, "from its debug APK")
-          # The bundle's APKs are signed with another key than the debug
-          # APK, which Android refuses to install over it.
-          adb("uninstall", app.identifier)
-          installed = Android.bundletool("install-apks", "--apks=#{File.join(Android.apks(@work), "#{app.identifier}.apks")}")
+          uninstall(app)
+          installed = install_apks(app)
           installed_or_raise(app, installed)
           [from_apk, check_launch(app, parity, "from its release bundle")]
         end.all?
       end
+    end
+
+    # Uninstalls +app+ if the emulator has it. Android refuses to install an
+    # APK over an app signed with another key, and the debug APK's key and
+    # each check's upload key all differ.
+    private def uninstall(app)
+      adb("uninstall", app.identifier) if installed?(app)
+    end
+
+    private def installed?(app)
+      adb("shell", "pm", "list", "packages", app.identifier).lines(chomp: true).include?("package:#{app.identifier}")
+    end
+
+    # Installs the APKs bundletool made from +app+'s release bundle, and
+    # returns what bundletool printed.
+    private def install_apks(app)
+      Android.bundletool("install-apks", "--apks=#{File.join(Android.apks(@work), "#{app.identifier}.apks")}")
     end
 
     # Waits, up to +timeout+ seconds, until the package manager knows
@@ -309,7 +326,7 @@ class MobileParity
     # installed.
     private def installed_or_raise(app, printed, timeout: 30)
       deadline = Time.now + timeout
-      until Open3.capture2e("adb", "shell", "pm", "path", app.identifier).first.include?("package:")
+      until installed?(app)
         if Time.now > deadline
           packages = adb("shell", "pm", "list", "packages", "com.setdef").lines.map(&:strip).join(", ")
           raise "#{app.name} is not installed after install-apks (the device holds: #{packages}):\n#{printed}"

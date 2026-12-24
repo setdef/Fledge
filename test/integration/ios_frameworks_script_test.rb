@@ -1,0 +1,157 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+require_relative "../support/ios"
+require "json"
+require "open3"
+
+# The build phase's script of an iOS project,
+# lib/fledge/templates/ios/fledge-frameworks.sh, run with /bin/sh as Xcode
+# runs it, over a project and a built app written here, whose libraries are
+# the Mac's own dynamic libraries. It runs where Apple's tools do, on a Mac.
+class IOSFrameworksScriptTest < Minitest::Test
+  include IOSRequired
+
+  SCRIPT = File.expand_path("../../lib/fledge/templates/ios/fledge-frameworks.sh", __dir__)
+  SLICE = "ios-arm64-simulator"
+  EXTENSION = "lib/ruby/4.1.0/arm64-darwin/etc.bundle"
+  GEM_PATHS = ["app/gems/adder/lib/adder/adder.bundle", "lib/ruby/gems/4.1.0/extensions/adder.bundle"].freeze
+
+  def setup
+    ios_missing("Apple's tools run on a Mac only") unless Fledge::Platform.local.name == "arm64-darwin"
+    @dir = Dir.mktmpdir("fledge frameworks ")
+    @project = File.join(@dir, "My App-ios")
+    @app = File.join(@dir, "Build Products", "My App.app")
+    write_ruby
+    write_gem("fledgeext.adder.adder.bundle", GEM_PATHS)
+    write_gem("fledgelib.SDL3", [""])
+    File.write(File.join(@project, "fledge", "main.rb"), "puts 1\n")
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir) if @dir
+  end
+
+  def test_each_library_is_a_signed_framework_with_its_install_name_and_a_link_at_each_path
+    out, status = run_script
+
+    assert_predicate status, :success?, out
+    assert_equal %w[OutfittedRubyGMP fledgeext.adder.adder.bundle fledgelib.SDL3 outfittedrubyext.etc.bundle], frameworks
+    frameworks.each do |name|
+      folder = File.join(@app, "Frameworks", "#{name}.framework")
+      assert_equal "@rpath/#{name}.framework/#{name}", install_name(File.join(folder, name))
+      assert_signed folder
+      info = JSON.parse(capture("plutil", "-convert", "json", "-o", "-", File.join(folder, "Info.plist")))
+      assert_equal [name, "com.example.App.#{name}", "1.2.3", ["iPhoneSimulator"]],
+        info.values_at("CFBundleExecutable", "CFBundleIdentifier", "CFBundleVersion", "CFBundleSupportedPlatforms")
+    end
+    assert_path_exists File.join(@app, "Frameworks", "outfittedrubyext.etc.bundle.framework", "PrivacyInfo.xcprivacy")
+    assert_links_to "outfittedrubyext.etc.bundle", EXTENSION
+    assert_links_to "OutfittedRuby", "lib/libruby.dylib"
+    GEM_PATHS.each { |path| assert_links_to "fledgeext.adder.adder.bundle", path }
+    assert_equal "puts 1\n", File.read(File.join(@app, "fledge", "main.rb"))
+    assert_equal "a certificate\n", File.read(File.join(@app, "fledge", "libexec", "cert.pem"))
+  end
+
+  # A library the project no longer has leaves no framework behind, and
+  # one that Xcode embeds, as it embeds FledgeRuby's, stays.
+  def test_the_next_build_removes_the_frameworks_the_last_one_made_and_no_other
+    assert_predicate run_script.last, :success?
+    FileUtils.mkdir_p(File.join(@app, "Frameworks", "FledgeRuby.framework"))
+    File.write(File.join(@project, "Libraries", SLICE, "fledge.links"), "fledgelib.SDL3\t\n")
+
+    out, status = run_script
+
+    assert_predicate status, :success?, out
+    assert_equal %w[FledgeRuby OutfittedRubyGMP fledgelib.SDL3 outfittedrubyext.etc.bundle], frameworks
+  end
+
+  def test_the_script_signs_nothing_where_xcode_signs_nothing
+    out, status = run_script("CODE_SIGNING_ALLOWED" => "NO")
+
+    assert_predicate status, :success?, out
+    refute_path_exists File.join(@app, "Frameworks", "fledgelib.SDL3.framework", "_CodeSignature")
+  end
+
+  def test_a_library_that_is_not_one_fails_the_build
+    File.write(File.join(@project, "Libraries", SLICE, "fledgelib.SDL3"), "not a library\n")
+
+    out, status = run_script
+
+    refute_predicate status, :success?
+    assert_includes out, "fledgelib.SDL3"
+  end
+
+  def test_a_library_that_cannot_be_signed_fails_the_build
+    out, status = run_script("EXPANDED_CODE_SIGN_IDENTITY" => "no such identity")
+
+    refute_predicate status, :success?, out
+  end
+
+  private def run_script(env = {})
+    environment = {
+      "PROJECT_DIR" => @project,
+      "FLEDGE_SLICE" => SLICE,
+      "PLATFORM_NAME" => "iphonesimulator",
+      "TARGET_BUILD_DIR" => File.dirname(@app),
+      "UNLOCALIZED_RESOURCES_FOLDER_PATH" => File.basename(@app),
+      "FRAMEWORKS_FOLDER_PATH" => "#{File.basename(@app)}/Frameworks",
+      "TARGET_TEMP_DIR" => File.join(@dir, "temp"),
+      "PRODUCT_BUNDLE_IDENTIFIER" => "com.example.App",
+      "MARKETING_VERSION" => "1.2.3",
+      "CODE_SIGNING_ALLOWED" => "YES",
+    }.merge(env)
+    Open3.capture2e(environment, "/bin/sh", SCRIPT)
+  end
+
+  # The slice's Ruby: its library, one of its extensions with a privacy
+  # manifest, GMP, and the list that names their frameworks.
+  private def write_ruby
+    slice = File.join(@project, "OutfittedRuby.xcframework", SLICE)
+    ["lib/libruby.dylib", "lib/libgmp.dylib", EXTENSION].each { |path| dylib(File.join(slice, path)) }
+    FileUtils.mkdir_p([File.join(slice, "libexec"), File.join(slice, "include"), File.join(slice, "privacy"), File.join(@project, "fledge")])
+    File.write(File.join(slice, "libexec", "cert.pem"), "a certificate\n")
+    File.write(File.join(slice, "privacy", "outfittedrubyext.etc.bundle.xcprivacy"), "<plist/>\n")
+    File.write(File.join(slice, "outfit.links"),
+      "OutfittedRuby\tlib/libruby.dylib\noutfittedrubyext.etc.bundle\t#{EXTENSION}\nOutfittedRubyGMP\tlib/libgmp.dylib\n")
+  end
+
+  private def write_gem(name, paths)
+    folder = File.join(@project, "Libraries", SLICE)
+    dylib(File.join(folder, name))
+    File.write(File.join(folder, "fledge.links"), paths.map { |path| "#{name}\t#{path}\n" }.join, mode: "a")
+  end
+
+  private def dylib(path)
+    FileUtils.mkdir_p(File.dirname(path))
+    source = File.join(@dir, "library.c")
+    File.write(source, "int fledge_library(void) { return 1; }\n")
+    capture("xcrun", "clang", "-dynamiclib", "-Wl,-headerpad_max_install_names", source, "-o", path)
+  end
+
+  private def frameworks
+    Dir.children(File.join(@app, "Frameworks")).map { |name| name.delete_suffix(".framework") }.sort
+  end
+
+  # The link at +path+ in the app's fledge/ folder leads, relatively, to the
+  # binary of the framework +name+, whether or not it is there.
+  private def assert_links_to(name, path)
+    link = File.join(@app, "fledge", path)
+    assert_equal File.join(@app, "Frameworks", "#{name}.framework", name), File.expand_path(File.readlink(link), File.dirname(link)), path
+  end
+
+  private def install_name(binary)
+    capture("xcrun", "otool", "-D", binary).lines.last.strip
+  end
+
+  private def assert_signed(folder)
+    out, status = Open3.capture2e("codesign", "--verify", "--strict", folder)
+    assert_predicate status, :success?, out
+  end
+
+  private def capture(*command)
+    out, status = Open3.capture2(*command)
+    assert_predicate status, :success?, command.join(" ")
+    out
+  end
+end

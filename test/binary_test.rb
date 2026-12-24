@@ -173,6 +173,15 @@ class BinaryTest < Minitest::Test
     assert_includes error.message, "Build a Mac app on a Mac."
   end
 
+  # A runtime's build runs a tool on its programs to see the protections
+  # they were built with (RuntimeBuilder::Hardening), ELF and PE ones too.
+  def test_the_tools_a_runtimes_build_runs_are_named_for_each_format
+    assert_equal %i[elf], Fledge::Binary::Readers.local("linux").commands.keys
+    assert_equal %i[elf], Fledge::Binary::Readers.local("linux-musl").commands.keys
+    assert_equal %i[elf macho], Fledge::Binary::Readers.local("darwin").commands.keys
+    assert_equal({ elf: "bin/llvm-objdump", macho: "bin/llvm-objdump", pe: "bin/llvm-readobj" }, Fledge::Binary::Readers.llvm("bin").commands)
+  end
+
   def test_a_tool_that_cannot_run_says_what_to_install
     readers = Fledge::Binary::Readers.new(commands: { macho: "/nonexistent/objdump" }, install: "Install Xcode's tools.")
 

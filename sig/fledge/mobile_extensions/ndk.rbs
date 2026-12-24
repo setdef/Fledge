@@ -40,6 +40,8 @@ module Fledge
       def place_strip: (String folder) -> void
 
       def make_folder: () -> String?
+
+      def cmake_generator: () -> String?
     end
   end
 end

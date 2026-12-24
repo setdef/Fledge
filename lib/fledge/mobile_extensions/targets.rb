@@ -164,6 +164,8 @@ module Fledge
           "PATH" => [strip_folder(ndk), ENV.fetch("PATH", ""), ndk.make_folder].compact.join(File::PATH_SEPARATOR),
           **Rust.android(arch, bin: ndk.bin, cc: script, resource: resource_dir(ndk)),
         }
+        generator = ndk.cmake_generator
+        environment["CMAKE_GENERATOR"] = generator if generator && !ENV.key?("CMAKE_GENERATOR")
         Target.new(name: arch, root: tree, arch_dir:, libdir:, environment: with_tools(environment), abi:)
       end
 

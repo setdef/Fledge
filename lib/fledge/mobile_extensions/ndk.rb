@@ -223,6 +223,26 @@ module Fledge
         File.join(@root, "prebuilt", TAGS.fetch(@host.name), "bin") if @host.windows?
       end
 
+      # The CMake generator a build takes on this computer unless the
+      # developer names one, or +nil+ for CMake's own choice: on Windows
+      # that is Microsoft's tools, which can't build for Android, so it is
+      # the Makefiles CMake writes elsewhere, which the NDK's +make+ runs.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.cmake_generator # => "Unix Makefiles"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def cmake_generator
+        "Unix Makefiles" if @host.windows?
+      end
+
       # Whether the NDK has a toolchain for this computer.
       def usable?
         File.directory?(bin)

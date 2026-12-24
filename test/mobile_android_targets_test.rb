@@ -68,6 +68,20 @@ class MobileAndroidTargetsTest < Minitest::Test
     refute_includes android_targets(linux).fetch("x86_64").environment.fetch("PATH"), "prebuilt/windows"
   end
 
+  # CMake on Windows otherwise writes a build for Microsoft's tools, which
+  # take no toolchain file of the NDK's.
+  def test_cmake_on_windows_writes_makefiles_as_elsewhere_unless_the_developer_names_a_generator
+    kept = ENV.delete("CMAKE_GENERATOR")
+    environment = -> (host) { android_targets(stand_in_ndk(host, root: File.join(@dir, host))).fetch("x86_64").environment }
+
+    assert_equal "Unix Makefiles", environment.call("x64-mingw-ucrt")["CMAKE_GENERATOR"]
+    assert_nil environment.call("x86_64-linux")["CMAKE_GENERATOR"]
+    ENV["CMAKE_GENERATOR"] = "Ninja"
+    assert_nil environment.call("x64-mingw-ucrt")["CMAKE_GENERATOR"]
+  ensure
+    ENV["CMAKE_GENERATOR"] = kept
+  end
+
   # ANDROID_HOME and ANDROID_NDK_ROOT name Windows' folders with
   # backslashes, which a shell that make runs reads as escapes.
   def test_a_windows_computers_ndk_is_named_with_forward_slashes

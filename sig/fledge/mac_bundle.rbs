@@ -22,8 +22,6 @@ module Fledge
 
     def executables: () -> String
 
-    def links: () -> Array[Entry]
-
     def finish: (String launcher, ?helpers: Array[String], ?signing: MacSigning?) -> String
 
     private def write_info_plist: () -> String

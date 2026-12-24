@@ -203,28 +203,12 @@ module Fledge
     # [link] A symlink's target.
     def initialize(path:, type:, mode:, content: "", link: "")
       raise ArgumentError, "unknown entry type #{type.inspect}" unless TYPES.include?(type)
-      raise Error, "#{path.inspect} is not a safe path for a file in an app" unless Entry.safe_path?(path)
+      raise Error, "#{path.inspect} is not a safe path for a file in an app" unless safe?(path)
 
       super
     end
 
-    # Whether +path+ is relative, with <tt>/</tt> between names, and with
-    # no empty, <tt>.</tt>, or <tt>..</tt> name in it, so that writing
-    # there stays in the folder it is relative to.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   Fledge::Entry.safe_path?("app/main.rb") # => true
-    #   Fledge::Entry.safe_path?("../escape")   # => false
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def self.safe_path?(path)
+    private def safe?(path)
       return false if path.empty? || path.start_with?("/") || path.include?("\0") || path.include?("\\")
 
       path.split("/", -1).none? { |name| name.empty? || name == "." || name == ".." || name.end_with?(":") }

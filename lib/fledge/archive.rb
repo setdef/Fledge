@@ -1,36 +1,39 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require_relative "archive/headers"
-require_relative "archive/members"
-require_relative "archive/tar_gz_writer"
-require_relative "archive/zip_writer"
 require_relative "command"
 
 module Fledge
-  # Packs a folder into the archive it ships in, and unpacks one.
+  # Packs a folder into the archive it ships in, and unpacks one, with
+  # the computer's own tools.
   #
   # A runtime arrives as a <tt>.tar.gz</tt>, and a built app leaves as
   # one, or as a <tt>.zip</tt> on Windows, where a person opens one with
-  # a double-click. Fledge writes both itself, the same way on every
-  # system, with a neutral owner, id 0 with no name, as an archive meant
-  # to be passed on has, not the account that built it. A file's bytes
-  # come from the disk, and its mode and where a link leads from what the
-  # caller knows, when it says (Archive.pack), so that the archive is
-  # right whatever the disk can keep.
+  # a double-click. Every computer that builds an app has a tar that
+  # reads and writes a <tt>.tar.gz</tt> without losing an executable bit
+  # or a symbolic link: GNU tar on Linux, bsdtar (libarchive) on macOS,
+  # and on Windows 11 the bsdtar Windows ships as
+  # <tt>System32\\tar.exe</tt>. Fledge wrote its own tar and ZIP formats
+  # only so that one computer could build every platform.
   #
-  # It unpacks an archive into a folder, lists its paths, and reads one
-  # file from it, which is how Fledge reads what a runtime holds before
-  # it unpacks it, with the computer's own tar: GNU tar or BusyBox's on
-  # Linux, bsdtar (libarchive) on macOS, and on Windows 11 the bsdtar
-  # Windows ships as <tt>System32\\tar.exe</tt>. On Windows it names that
-  # one, since another tar on the +PATH+, such as Git's GNU tar, reads
-  # <tt>C:</tt> as a host name. That tar reads its arguments in the
-  # system's ANSI code page, which turns a folder named
-  # <tt>Prüfung 日本</tt> into <tt>Pr?fung ??</tt>, so no path of a folder
-  # goes to it as an argument there: it unpacks in the folder it unpacks
-  # into, with the archive on its standard input, which Ruby opens by its
-  # UTF-16 name.
+  # This module runs that tar. It packs a folder under its own name, so
+  # the archive unpacks into one folder; it unpacks an archive into a
+  # folder; and it lists an archive's paths and reads one file from it,
+  # which is how Fledge reads what a runtime holds before it unpacks it.
+  # It records a neutral owner, id 0 with no name, as an archive meant
+  # to be passed on does, not the account that built it. On macOS it
+  # asks bsdtar for no AppleDouble files (+COPYFILE_DISABLE+),
+  # which no other computer reads. On Windows it names
+  # <tt>System32\\tar.exe</tt> itself, since another tar on the +PATH+,
+  # such as Git's GNU tar, reads <tt>C:</tt> as a host name. That tar
+  # reads its arguments in the system's ANSI code page, which turns a
+  # folder named <tt>Prüfung 日本</tt> into <tt>Pr?fung ??</tt>, so no
+  # path of a folder goes to it as an argument there: it unpacks in the
+  # folder it unpacks into, with the archive on its standard input,
+  # which Ruby opens by its UTF-16 name. And it crashes on a name the
+  # code page cannot write inside the folder it packs, so on Windows a
+  # built app's <tt>.zip</tt> is written by .NET's +ZipFile+, through
+  # Windows PowerShell, instead.
   #
   # Use it to unpack a runtime and to pack a built app.
   #
@@ -57,16 +60,22 @@ module Fledge
     # What to do when this computer has no tar.
     INSTALL = "Every macOS, Linux, and Windows 11 or newer has one; install tar."
 
+    # Raises Fledge::Error when this computer's tar can't pack the
+    # archive whose name ends in +extension+, so that a build can say so
+    # before it compiles anything.
+    def self.check_packing(extension)
+      neutral_owner unless extension == ZIP
+    end
+
     # Packs +folder+ into the archive +to+, whose extension, TAR_GZ or
     # ZIP, says which, under +folder+'s own name, and returns +to+.
+    # Raises Fledge::Error when tar fails.
     #
-    # +known+ says each file's and folder's mode, and each symbolic link,
-    # whether or not the disk has it, as a Hash of Fledge::Entry by path
-    # relative to +folder+; a path it does not hold is a file or a folder
-    # of the usual mode. With +nil+, the disk says both.
-    #
-    # Raises Fledge::Error for a symbolic link a ZIP would hold, or one on
-    # the disk that +known+ does not.
+    # On Windows nothing Fledge builds is a TAR_GZ: an app there ships
+    # as a ZIP, and runtimes are built on Linux and macOS. Its tar.exe
+    # packs one there only for ArchiveTest, which unpacks it, so the
+    # folder's name, and +to+'s path when it is not beside the folder,
+    # must be in the ANSI code page, and so must every name inside.
     #
     # === Example
     #
@@ -75,16 +84,74 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   known = { "hello" => Fledge::Entry.file("hello", "", mode: 0o755) }
-    #   Fledge::Archive.pack("dist/Hello-x86_64-linux", to: "dist/Hello-x86_64-linux.tar.gz", known:)
+    #   Fledge::Archive.pack("dist/MyApp-x64-mingw-ucrt", to: "dist/MyApp-x64-mingw-ucrt.zip")
     #--
     # SPDX-SnippetEnd
     #++
-    def self.pack(folder, to:, known: nil)
+    def self.pack(folder, to:)
+      zip = to.end_with?(ZIP)
       FileUtils.rm_f(to)
-      writer = to.end_with?(ZIP) ? ZipWriter : TarGzWriter
-      writer.new(to).write(Members.new(folder, known:).to_a)
+      return pack_with_dotnet(folder, to) if zip && Gem.win_platform?
+
+      format = zip ? ["--format", "zip", "-cf"] : ["-cz", *neutral_owner, "-f"]
+      parent = File.dirname(folder)
+      file = (File.dirname(to) == parent) ? File.basename(to) : File.expand_path(to)
+      Command.run(tar, *format, file, File.basename(folder), env: { "COPYFILE_DISABLE" => "1" }, chdir: parent, install: INSTALL)
       to
+    end
+
+    # The options that make tar record owner id 0 and group id 0, with
+    # no names, in place of the account that packs: +--numeric-owner+
+    # drops the names in both tars, and each takes the ids in its own
+    # spelling, GNU tar's +--owner+ and +--group+, bsdtar's +--uid+ and
+    # +--gid+. GNU tar says "GNU tar" in its +--version+; bsdtar, which
+    # macOS and Windows ship, does not.
+    private_class_method def self.neutral_owner
+      owner_options(Command.read(tar, "--version", install: INSTALL))
+    end
+
+    # The options that have the tar whose <tt>--version</tt> is +version+
+    # record user and group 0 as each entry's owner. BusyBox's, which
+    # Alpine comes with, has none, so fledge asks for another.
+    def self.owner_options(version)
+      if version.include?("busybox")
+        raise Error, "this computer's tar is BusyBox's, as Alpine's is, which would record your account as the owner of the app's files in its archive. " \
+          "Install GNU tar, as with apk add tar."
+      end
+      return ["--owner=0", "--group=0", "--numeric-owner"] if version.include?("GNU tar")
+
+      ["--uid", "0", "--gid", "0", "--numeric-owner"]
+    end
+
+    # What Windows PowerShell runs to zip the folder its +FLEDGE_FOLDER+
+    # names into the file its +FLEDGE_ZIP+ names, under the folder's own
+    # name: .NET's +ZipFile+, which writes each name in UTF-8 with the
+    # ZIP's UTF-8 flag. The switch makes it separate a name's folders
+    # with slashes, as the ZIP format asks (APPNOTE.TXT 4.4.17.1), not
+    # the backslashes .NET Framework writes for a program built for a
+    # version before 4.6.1, as Windows PowerShell 5.1 is.
+    PACK_ZIP = "$ErrorActionPreference = 'Stop'; " \
+      "[AppContext]::SetSwitch('Switch.System.IO.Compression.ZipFile.UseBackslash', $false); " \
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem; " \
+      "[IO.Compression.ZipFile]::CreateFromDirectory($env:FLEDGE_FOLDER, $env:FLEDGE_ZIP, " \
+      "[IO.Compression.CompressionLevel]::Optimal, $true)"
+
+    # Packs +folder+ into the ZIP +to+ on Windows, with .NET's +ZipFile+
+    # in Windows PowerShell, which Windows 11 has. Windows'
+    # tar.exe cannot: it reads its arguments in the ANSI code page, and
+    # crashes on a name inside the folder that code page cannot write.
+    # The paths reach PowerShell in its environment, which Windows hands
+    # it in UTF-16, so no code page comes between.
+    private_class_method def self.pack_with_dotnet(folder, to)
+      paths = { "FLEDGE_FOLDER" => File.expand_path(folder), "FLEDGE_ZIP" => File.expand_path(to) }
+      Command.run(powershell, "-NoProfile", "-NonInteractive", "-Command", PACK_ZIP, env: paths,
+        install: "Windows 11 has Windows PowerShell 5.1 there.")
+      to
+    end
+
+    # Windows PowerShell, named in full, as #tar names Windows' tar.
+    private_class_method def self.powershell
+      File.join(ENV.fetch("SystemRoot", "C:\\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
     end
 
     # Unpacks the archive +archive+ into the folder +into+, which it

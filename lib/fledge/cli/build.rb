@@ -147,6 +147,7 @@ module Fledge
         app = App.at(options.path)
         warn_of_licenses(app)
         unless phone
+          Archive.check_packing(host.archive_extension)
           Installers.check(app, host)
           Packages.for(app, host).check
           @fledge.check if app.config.build_tools

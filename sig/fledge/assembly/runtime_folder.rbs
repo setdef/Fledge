@@ -7,7 +7,6 @@ module Fledge
       @platform: Platform
       @app_names: Array[String]
       @top: String
-      @entries: Array[Entry]?
 
       def initialize: (String path, platform: Platform, app_names: Array[String], work: String, ?only: Array[String]) -> void
 
@@ -17,15 +16,7 @@ module Fledge
 
       def tools: () -> String?
 
-      def move_into: (String folder) -> Array[Entry]
-
-      def launcher_entry: (String name) -> Entry
-
-      def tool_entries: () -> Array[Entry]
-
-      private def entries_under: (Array[String] names) -> Array[Entry]
-
-      private def entries: () -> Array[Entry]
+      def move_into: (String folder) -> void
 
       private def for_compiling: () -> Array[String]
 

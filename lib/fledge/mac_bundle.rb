@@ -3,7 +3,6 @@
 require "fileutils"
 require "json"
 require_relative "command"
-require_relative "entry"
 require_relative "platform"
 
 module Fledge
@@ -226,26 +225,6 @@ module Fledge
       version.split(".").take_while { |part| part.match?(/\A\d+\z/) }.first(3).join(".")
     end
 
-    # The links in +MacOS+ to what the launcher finds in +Resources+, for
-    # what the runtime and the build have there (LINKED), as entries by
-    # their paths in the bundle.
-    #
-    # === Example
-    #
-    #--
-    # SPDX-SnippetBegin
-    # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-    # SPDX-License-Identifier: MIT-0
-    #++
-    #   bundle.links.map(&:path) # => ["Contents/MacOS/app", "Contents/MacOS/bin", "Contents/MacOS/fledge.cfg"]
-    #--
-    # SPDX-SnippetEnd
-    #++
-    def links
-      names = LINKED.select { |name| File.exist?(File.join(resources, name)) }
-      names.map { |name| Entry.symlink("Contents/MacOS/#{name}", "../Resources/#{name}") }
-    end
-
     # Puts the launcher at +launcher+ into the bundle as its program,
     # writes <tt>Info.plist</tt>, the icon, and the links in +MacOS+, and
     # signs the bundle: ad hoc, or with +signing+'s identity
@@ -268,7 +247,9 @@ module Fledge
     def finish(launcher, helpers: [], signing: nil)
       macos = executables
       FileUtils.mkdir_p(macos)
-      links.each { |link| link.write_into(path) }
+      LINKED.each do |name|
+        File.symlink(File.join("..", "Resources", name), File.join(macos, name)) if File.exist?(File.join(resources, name))
+      end
       FileUtils.mv(launcher, File.join(macos, @identity.name))
       write_info_plist
       icon = @identity.icon

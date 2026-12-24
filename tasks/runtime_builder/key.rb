@@ -42,7 +42,6 @@ class RuntimeBuilder
         lib/fledge/download.rb
         lib/fledge/download/meter.rb
         lib/fledge/archive.rb
-        lib/fledge/archive/**/*.rb
         lib/fledge/entry.rb
         lib/fledge/error.rb
         lib/fledge/command.rb

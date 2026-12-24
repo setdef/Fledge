@@ -5,7 +5,6 @@ require_relative "../package"
 require "rubygems"
 require "rubygems/package"
 require "zlib"
-require_relative "../../archive/ustar_name"
 require_relative "../../error"
 
 module Fledge
@@ -45,9 +44,16 @@ module Fledge
           io.write(header.to_s, data, "\0" * (-data.bytesize % 512))
         end
 
+        # A tar header holds a name of 100 bytes, and 155 of the folders
+        # before it.
         private def split(path)
-          Fledge::Archive::UstarName.split(path) or
-            raise Error, "#{path} is too long a path for a package for npm, which holds 100 bytes of a file's name and 155 of its folders"
+          bytes = path.b
+          return [bytes, "".b] if bytes.bytesize <= 100
+
+          at = bytes.index("/", bytes.bytesize - 101)
+          return [bytes.byteslice(at + 1, bytes.bytesize).to_s, bytes.byteslice(0, at).to_s] if at && at <= 155
+
+          raise Error, "#{path} is too long a path for a package for npm, which holds 100 bytes of a file's name and 155 of its folders"
         end
       end
     end

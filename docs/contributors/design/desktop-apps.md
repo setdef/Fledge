@@ -20,9 +20,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
 | `Packages::LinklessFolder`, `Packages::SharedLibraries` | the app folder's files for a package that can't hold a symbolic link |
 | `Dmg`, `Nsis` and `Nsis::Script`, `AppImage`, `Deb`, `Msix` | one installer each, written with that system's tool |
-| `Archive` | writes a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives with the system's `tar` ([Archives](#archives)) |
-| `Assembly::Record` | the mode and link the build knows of each file it puts in the app |
-| `Archive::Headers` | the names, types, modes, and link targets a `.tar.gz` lists |
+| `Archive` | packs a folder as `.tar.gz` or `.zip`, and lists, reads, and unpacks archives, with the system's `tar` |
 | `Checksum` | writes the `.sha256` beside each file |
 | `CacheTag` | marks the output folder, and recognizes marked folders |
 | `Entry` | a file, folder, or link to write into the app at a safe relative path |
@@ -105,29 +103,9 @@ The wheel is written by rubyzip, since Ruby's standard library writes no ZIP, wi
 
 npm's packages are tarballs that Fledge writes with RubyGems' tar header and Ruby's gzip, so that the main package is the same bytes from every platform's build: the gzip header's time is fixed and its system byte is unknown. The options that lost: `npm pack`, which leaves out what a gem's `.gitignore` lists, and would make a build need Node; RubyGems' tar writer, which stamps each entry with the time of the build; and a command that merges the platforms' builds into one main package, one more step to learn and run.
 
-## Archives
-
-Fledge writes both formats itself, so that a macOS or Linux app's archive is right even when written on a disk that keeps no executable bit and takes no symbolic link, as NTFS keeps and takes neither. So a file's bytes come from the app's folder, and its mode and each link from what the build knows:
-
-- **The runtime's files** have what the runtime's archive lists for them. `Archive::Headers` reads its headers, and `Assembly::RuntimeFolder`, which unpacks it and moves its files, says where they went. Unpacking stays `tar`'s.
-- **What the build adds** has its `Fledge::Entry`'s: the project's files, the gems', the desktop entry, Fledge's in `tools`, and a Mac bundle's links.
-- **What a tool writes,** such as `Info.plist` and a signature, is a file of mode 0644 that nothing needs to say.
-
-`Assembly::Record` collects them as the build goes, and `Archive::Members` lays them over the folder. A link the disk has and the record lacks stops the build, since a step that made it did not record it, and `AssemblyTest` holds an archive to the folder's modes and links on macOS and Linux, where the disk keeps them.
-
-A `.tar.gz` is ustar with a pax header for what ustar can't say: a path too long for its two fields, or one outside ASCII. A `.zip` holds files and empty folders, with UTF-8 names, and no link.
-
-Options that lost:
-
-- **The system's `tar`, and .NET through PowerShell for a `.zip`.** Each takes modes and links from the disk, and the two `tar`s and .NET each write another archive.
-- **Modes and links from the unpacked runtime.** Right on macOS and Linux, and wrong on Windows.
-- **Parsing `tar -tv`,** which GNU tar and bsdtar print each their own way, and whose columns can't be told apart in a name with spaces or an arrow.
-- **A list of modes in the runtime.** An archive Fledge takes from elsewhere would have none.
-- **The [minitar](https://github.com/halostatue/minitar) gem** to read the headers: at 1.2.1 it applies a GNU `L` record, but no `K`, and of a pax header only its `size`.
-
 ## Building from a built app
 
-`BuiltApp` reads the modes and links of the old app's files from the disk, since it builds only for its own system, whose disk keeps them. It reads an app's `fledge.cfg` to recover what its build knew: the Fledge version and platform (which must be this one's), the Gemfile and Bundler, the system libraries and typelibs, the Visual C++ runtime, the glibc floor, and whether the app was built on its platform's opt-in runtime (ADR 111), which a comment records as one records the glibc floor. Apps that an earlier Fledge wrote say "copyleft runtime" in that comment, and `BuiltApp` reads it as the opt-in runtime. It refuses a new project that chooses the other runtime, since the new app keeps the old one's, and a new project that would change the gems, or that holds a file the old app's project supplies. Its `Tree` takes a runtime folder's place in Assembly: the old app's files (less its programs, identity files, and `fledge.cfg`) as the runtime, and launchers from the old app's tools folder, from a runtime on this computer, or, on macOS and Linux, a copy of the old app's launcher, signed ad hoc on macOS.
+`BuiltApp` reads an app's `fledge.cfg` to recover what its build knew: the Fledge version and platform (which must be this one's), the Gemfile and Bundler, the system libraries and typelibs, the Visual C++ runtime, the glibc floor, and whether the app was built on its platform's opt-in runtime (ADR 111), which a comment records as one records the glibc floor. Apps that an earlier Fledge wrote say "copyleft runtime" in that comment, and `BuiltApp` reads it as the opt-in runtime. It refuses a new project that chooses the other runtime, since the new app keeps the old one's, and a new project that would change the gems, or that holds a file the old app's project supplies. Its `Tree` takes a runtime folder's place in Assembly: the old app's files (less its programs, identity files, and `fledge.cfg`) as the runtime, and launchers from the old app's tools folder, from a runtime on this computer, or, on macOS and Linux, a copy of the old app's launcher, signed ad hoc on macOS.
 
 ## Fledge in an app
 
@@ -147,8 +125,7 @@ Options that lost:
 - **A failed build leaves nothing.** `Assembly` removes the folder, the archive, and every installer of the same base name before it starts, and again when any step raises. Don't write output anywhere it doesn't know to remove.
 - **The output folder may be inside the project.** `dist` usually is. `ProjectFiles` skips it by its `CACHEDIR.TAG`, and Assembly skips the output folder by path, so an app never contains itself.
 - **Windows paths go to Windows tools as Windows paths.** NSIS's script, `makeappx`'s mapping, and signtool's arguments all take `Nsis.host_path`, with backslashes.
-- **Windows' `tar.exe` reads its arguments in the ANSI code page,** so `Archive` runs it in the folder it unpacks into, with the archive on its standard input.
-- **A new file the app must run needs its mode recorded.** Without it the archive gives it 0644, and `AssemblyTest` catches it only for what its app has.
+- **`tar` differs.** GNU tar and BSD tar take different options to record a neutral owner; `Archive` asks the tar which it is. On Windows, `Archive` runs the `tar.exe` in System32, which reads each archive from standard input, and writes a `.zip` with .NET through PowerShell, with forward slashes.
 
 ## What this part doesn't do
 

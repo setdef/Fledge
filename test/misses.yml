@@ -223,26 +223,59 @@ lib/fledge/app_image.rb:
 lib/fledge/archive.rb:
   misses:
   - ["FalselyAccepted","CallExpression","FileUtils.rm_f(to)","nil"]
+  - ["FalselyAccepted","ConditionalExpression","file = (File.dirname(to) == parent) ? File.basename(to) : File.expand_path(to)","file = (false) ? File.basename(to) : File.expand_path(to)"]
+  - ["FalselyAccepted","ConditionalExpression","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = false ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]"]
   - ["FalselyAccepted","ConditionalExpression","if Gem.win_platform?","if false"]
   - ["FalselyAccepted","ConditionalExpression","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)","listing = false ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)"]
+  - ["FalselyAccepted","ConditionalExpression","neutral_owner unless extension == ZIP","neutral_owner unless false"]
   - ["FalselyAccepted","ConditionalExpression","return \"tar\" unless Gem.win_platform?","return \"tar\" unless false"]
   - ["FalselyAccepted","ConditionalExpression","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, install: INSTALL) if Gem.win_platform?","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, install: INSTALL) if false"]
+  - ["FalselyAccepted","ConditionalExpression","return pack_with_dotnet(folder, to) if zip && Gem.win_platform?","return pack_with_dotnet(folder, to) if false"]
+  - ["FalselyAccepted","LogicalOperator","return pack_with_dotnet(folder, to) if zip && Gem.win_platform?","return pack_with_dotnet(folder, to) if zip || Gem.win_platform?"]
+  - ["FalselyAccepted","MethodExpression","zip = to.end_with?(ZIP)","zip = to.start_with?(ZIP)"]
+  - ["FalselyAccepted","ObjectLiteral","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"1\" }, chdir: parent, install: INSTALL)","Command.run(tar, *format, file, File.basename(folder), env: {}, chdir: parent, install: INSTALL)"]
+  - ["FalselyAccepted","StringLiteral","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"1\" }, chdir: parent, install: INSTALL)","Command.run(tar, *format, file, File.basename(folder), env: { \"\" => \"1\" }, chdir: parent, install: INSTALL)"]
+  - ["FalselyAccepted","StringLiteral","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"1\" }, chdir: parent, install: INSTALL)","Command.run(tar, *format, file, File.basename(folder), env: { \"COPYFILE_DISABLE\" => \"\" }, chdir: parent, install: INSTALL)"]
+  - ["FalselyAccepted","StringLiteral","PACK_ZIP = \"$ErrorActionPreference = 'Stop'; \" \\","PACK_ZIP = \"\""]
+  - ["NoControls","ArrayDeclaration","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = zip ? [] : [\"-cz\", *neutral_owner, \"-f\"]"]
   - ["NoControls","BlockStatement","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, install: INSTALL)","nil"]
+  - ["NoControls","BlockStatement","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","nil"]
+  - ["NoControls","BlockStatement","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = zip ? nil : [\"-cz\", *neutral_owner, \"-f\"]"]
   - ["NoControls","BlockStatement","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)","listing = Gem.win_platform? ? nil : Command.read(tar, \"-tf\", archive, install: INSTALL)"]
+  - ["NoControls","BlockStatement","paths = { \"FLEDGE_FOLDER\" => File.expand_path(folder), \"FLEDGE_ZIP\" => File.expand_path(to) }","nil"]
   - ["NoControls","BlockStatement","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, install: INSTALL) if Gem.win_platform?","nil if Gem.win_platform?"]
+  - ["NoControls","BlockStatement","return pack_with_dotnet(folder, to) if zip && Gem.win_platform?","nil if zip && Gem.win_platform?"]
+  - ["NoControls","ObjectLiteral","paths = { \"FLEDGE_FOLDER\" => File.expand_path(folder), \"FLEDGE_ZIP\" => File.expand_path(to) }","paths = {}"]
+  - ["NoControls","StringLiteral","Command.run(powershell, \"-NoProfile\", \"-NonInteractive\", \"-Command\", PACK_ZIP, env: paths,","Command.run(powershell, \"\", \"-NonInteractive\", \"-Command\", PACK_ZIP, env: paths,"]
+  - ["NoControls","StringLiteral","Command.run(powershell, \"-NoProfile\", \"-NonInteractive\", \"-Command\", PACK_ZIP, env: paths,","Command.run(powershell, \"-NoProfile\", \"\", \"-Command\", PACK_ZIP, env: paths,"]
+  - ["NoControls","StringLiteral","Command.run(powershell, \"-NoProfile\", \"-NonInteractive\", \"-Command\", PACK_ZIP, env: paths,","Command.run(powershell, \"-NoProfile\", \"-NonInteractive\", \"\", PACK_ZIP, env: paths,"]
   - ["NoControls","StringLiteral","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, install: INSTALL)","Command.run(tar, \"\", \"-\", *only, chdir: into, input: archive, install: INSTALL)"]
   - ["NoControls","StringLiteral","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, install: INSTALL)","Command.run(tar, \"-xf\", \"\", *only, chdir: into, input: archive, install: INSTALL)"]
+  - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","File.join(ENV.fetch(\"\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")"]
+  - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")"]
+  - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")"]
+  - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"\", \"v1.0\", \"powershell.exe\")"]
+  - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"\", \"powershell.exe\")"]
+  - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"WindowsPowerShell\", \"v1.0\", \"\")"]
   - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"tar.exe\")","File.join(ENV.fetch(\"\", \"C:\\\\Windows\"), \"System32\", \"tar.exe\")"]
   - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"tar.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"\"), \"System32\", \"tar.exe\")"]
   - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"tar.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"\", \"tar.exe\")"]
   - ["NoControls","StringLiteral","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"tar.exe\")","File.join(ENV.fetch(\"SystemRoot\", \"C:\\\\Windows\"), \"System32\", \"\")"]
+  - ["NoControls","StringLiteral","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = zip ? [\"\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]"]
+  - ["NoControls","StringLiteral","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = zip ? [\"--format\", \"\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]"]
+  - ["NoControls","StringLiteral","format = zip ? [\"--format\", \"zip\", \"-cf\"] : [\"-cz\", *neutral_owner, \"-f\"]","format = zip ? [\"--format\", \"zip\", \"\"] : [\"-cz\", *neutral_owner, \"-f\"]"]
+  - ["NoControls","StringLiteral","install: \"Windows 11 has Windows PowerShell 5.1 there.\")","install: \"\")"]
   - ["NoControls","StringLiteral","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)","listing = Gem.win_platform? ? Command.read(tar, \"\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)"]
   - ["NoControls","StringLiteral","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)"]
+  - ["NoControls","StringLiteral","paths = { \"FLEDGE_FOLDER\" => File.expand_path(folder), \"FLEDGE_ZIP\" => File.expand_path(to) }","paths = { \"\" => File.expand_path(folder), \"FLEDGE_ZIP\" => File.expand_path(to) }"]
+  - ["NoControls","StringLiteral","paths = { \"FLEDGE_FOLDER\" => File.expand_path(folder), \"FLEDGE_ZIP\" => File.expand_path(to) }","paths = { \"FLEDGE_FOLDER\" => File.expand_path(folder), \"\" => File.expand_path(to) }"]
   - ["NoControls","StringLiteral","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, install: INSTALL) if Gem.win_platform?","return Command.read(tar, \"\", \"-\", name, input: archive, install: INSTALL) if Gem.win_platform?"]
   - ["NoControls","StringLiteral","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, install: INSTALL) if Gem.win_platform?","return Command.read(tar, \"-xOf\", \"\", name, input: archive, install: INSTALL) if Gem.win_platform?"]
+  - ["NoControls","SymbolLiteral","Command.run(powershell, \"-NoProfile\", \"-NonInteractive\", \"-Command\", PACK_ZIP, env: paths,","Command.run(powershell, \"-NoProfile\", \"-NonInteractive\", \"-Command\", PACK_ZIP, pym_was_here: paths,"]
   - ["NoControls","SymbolLiteral","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, install: INSTALL)","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, pym_was_here: INSTALL)"]
   - ["NoControls","SymbolLiteral","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, install: INSTALL)","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, pym_was_here: archive, install: INSTALL)"]
   - ["NoControls","SymbolLiteral","Command.run(tar, \"-xf\", \"-\", *only, chdir: into, input: archive, install: INSTALL)","Command.run(tar, \"-xf\", \"-\", *only, pym_was_here: into, input: archive, install: INSTALL)"]
+  - ["NoControls","SymbolLiteral","install: \"Windows 11 has Windows PowerShell 5.1 there.\")","pym_was_here: \"Windows 11 has Windows PowerShell 5.1 there.\")"]
   - ["NoControls","SymbolLiteral","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, pym_was_here: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)"]
   - ["NoControls","SymbolLiteral","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", input: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)","listing = Gem.win_platform? ? Command.read(tar, \"-tf\", \"-\", pym_was_here: archive, install: INSTALL) : Command.read(tar, \"-tf\", archive, install: INSTALL)"]
   - ["NoControls","SymbolLiteral","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, install: INSTALL) if Gem.win_platform?","return Command.read(tar, \"-xOf\", \"-\", name, input: archive, pym_was_here: INSTALL) if Gem.win_platform?"]
@@ -250,13 +283,11 @@ lib/fledge/archive.rb:
   tests:
   - "test/app_gems_test.rb"
   - "test/archive_test.rb"
-  - "test/archive_writer_test.rb"
   - "test/assembly_fledge_tool_test.rb"
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
   - "test/carried_gems_test.rb"
-  - "test/default_contents_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/license_audit_test.rb"
   - "test/linkage_test.rb"
@@ -270,126 +301,11 @@ lib/fledge/archive.rb:
   - "test/own_tool_page_test.rb"
   - "test/packages_test.rb"
   - "test/pin_check_test.rb"
-  - "test/release_files_test.rb"
-  - "test/ruby_spec_test.rb"
   - "test/runtime_comparison_test.rb"
   - "test/runtime_contents_test.rb"
   - "test/runtime_proof_test.rb"
   - "test/unpacked_runtimes_test.rb"
   - "test/wheel_test.rb"
-lib/fledge/archive/headers.rb:
-  misses: []
-  tests:
-  - "test/archive_headers_test.rb"
-  - "test/archive_tar_gz_writer_test.rb"
-  - "test/archive_writer_test.rb"
-  - "test/assembly_fledge_tool_test.rb"
-  - "test/assembly_test.rb"
-  - "test/build_command_test.rb"
-  - "test/build_from_test.rb"
-  - "test/default_contents_test.rb"
-  - "test/gem_app_build_test.rb"
-  - "test/npm_test.rb"
-  - "test/packages_test.rb"
-  - "test/wheel_test.rb"
-  unsure:
-  - ["BlockStatement","length = data.to_i","nil"]
-lib/fledge/archive/members.rb:
-  misses: []
-  tests:
-  - "test/app_gems_test.rb"
-  - "test/archive_test.rb"
-  - "test/archive_writer_test.rb"
-  - "test/assembly_fledge_tool_test.rb"
-  - "test/assembly_test.rb"
-  - "test/build_command_test.rb"
-  - "test/build_from_test.rb"
-  - "test/built_app_tree_test.rb"
-  - "test/default_contents_test.rb"
-  - "test/gem_app_build_test.rb"
-  - "test/license_audit_test.rb"
-  - "test/linkage_test.rb"
-  - "test/mobile_build_test.rb"
-  - "test/mobile_extensions_test.rb"
-  - "test/mobile_parity_test.rb"
-  - "test/native_build_runtime_ruby_test.rb"
-  - "test/npm_test.rb"
-  - "test/own_tool_page_test.rb"
-  - "test/packages_test.rb"
-  - "test/pin_check_test.rb"
-  - "test/release_files_test.rb"
-  - "test/ruby_spec_test.rb"
-  - "test/runtime_comparison_test.rb"
-  - "test/runtime_contents_test.rb"
-  - "test/runtime_proof_test.rb"
-  - "test/unpacked_runtimes_test.rb"
-  - "test/wheel_test.rb"
-lib/fledge/archive/tar_gz_writer.rb:
-  misses: []
-  tests:
-  - "test/app_gems_test.rb"
-  - "test/archive_tar_gz_writer_test.rb"
-  - "test/archive_test.rb"
-  - "test/archive_writer_test.rb"
-  - "test/assembly_fledge_tool_test.rb"
-  - "test/assembly_test.rb"
-  - "test/build_command_test.rb"
-  - "test/build_from_test.rb"
-  - "test/default_contents_test.rb"
-  - "test/gem_app_build_test.rb"
-  - "test/license_audit_test.rb"
-  - "test/linkage_test.rb"
-  - "test/mobile_build_test.rb"
-  - "test/mobile_extensions_test.rb"
-  - "test/mobile_parity_test.rb"
-  - "test/native_build_runtime_ruby_test.rb"
-  - "test/npm_test.rb"
-  - "test/own_tool_page_test.rb"
-  - "test/packages_test.rb"
-  - "test/pin_check_test.rb"
-  - "test/release_files_test.rb"
-  - "test/ruby_spec_test.rb"
-  - "test/runtime_comparison_test.rb"
-  - "test/runtime_contents_test.rb"
-  - "test/runtime_proof_test.rb"
-  - "test/unpacked_runtimes_test.rb"
-  - "test/wheel_test.rb"
-lib/fledge/archive/ustar_name.rb:
-  misses: []
-  tests:
-  - "test/app_gems_test.rb"
-  - "test/archive_tar_gz_writer_test.rb"
-  - "test/archive_test.rb"
-  - "test/archive_ustar_name_test.rb"
-  - "test/archive_writer_test.rb"
-  - "test/assembly_fledge_tool_test.rb"
-  - "test/assembly_test.rb"
-  - "test/build_command_test.rb"
-  - "test/build_from_test.rb"
-  - "test/default_contents_test.rb"
-  - "test/gem_app_build_test.rb"
-  - "test/license_audit_test.rb"
-  - "test/linkage_test.rb"
-  - "test/mobile_build_test.rb"
-  - "test/mobile_extensions_test.rb"
-  - "test/mobile_parity_test.rb"
-  - "test/native_build_runtime_ruby_test.rb"
-  - "test/npm_test.rb"
-  - "test/own_tool_page_test.rb"
-  - "test/packages_test.rb"
-  - "test/pin_check_test.rb"
-  - "test/release_files_test.rb"
-  - "test/ruby_spec_test.rb"
-  - "test/runtime_comparison_test.rb"
-  - "test/runtime_contents_test.rb"
-  - "test/runtime_proof_test.rb"
-  - "test/unpacked_runtimes_test.rb"
-  - "test/wheel_test.rb"
-lib/fledge/archive/zip_writer.rb:
-  misses: []
-  tests:
-  - "test/archive_writer_test.rb"
-  - "test/build_command_test.rb"
 lib/fledge/assembly.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [])], @platform, floor:)"]
@@ -398,7 +314,6 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","BlockStatement","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : nil)], @platform, floor:)"]
   - ["FalselyAccepted","BlockStatement","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? nil : [*@files, *@fledge.files])], @platform, floor:)"]
   - ["FalselyAccepted","BlockStatement","WindowsResources.apply(path, identity:) if @platform.windows?","nil if @platform.windows?"]
-  - ["FalselyAccepted","BlockStatement","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| nil }"]
   - ["FalselyAccepted","BlockStatement","image = @beside_archive.find { |path| path.end_with?(Installers::SUFFIX.fetch(\"dmg\")) }","image = @beside_archive.find { |path| nil }"]
   - ["FalselyAccepted","BlockStatement","image = @beside_archive.find { |path| path.end_with?(Installers::SUFFIX.fetch(\"dmg\")) }","nil"]
   - ["FalselyAccepted","BlockStatement","return @glibc if defined?(@glibc)","nil if defined?(@glibc)"]
@@ -409,14 +324,15 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","ConditionalExpression","(@platform.windows? && program.identity.windowed?) ? WINDOWED_LAUNCHER : LAUNCHER","(false) ? WINDOWED_LAUNCHER : LAUNCHER"]
   - ["FalselyAccepted","ConditionalExpression","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(true ? [] : [*@files, *@fledge.files])], @platform, floor:)"]
   - ["FalselyAccepted","ConditionalExpression","WindowsResources.apply(path, identity:) if @platform.windows?","WindowsResources.apply(path, identity:) if false"]
+  - ["FalselyAccepted","ConditionalExpression","contents = bundle ? bundle.resources : folder","contents = false ? bundle.resources : folder"]
   - ["FalselyAccepted","ConditionalExpression","desktop(identity) if @platform.os == \"linux\" && identity.windowed?","desktop(identity) if true && identity.windowed?"]
   - ["FalselyAccepted","ConditionalExpression","entry = entry.with(content:) if content && entry.type == :file","entry = entry.with(content:) if content && true"]
-  - ["FalselyAccepted","ConditionalExpression","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| false }"]
   - ["FalselyAccepted","ConditionalExpression","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if false"]
   - ["FalselyAccepted","ConditionalExpression","return @glibc if defined?(@glibc)","return @glibc if false"]
   - ["FalselyAccepted","ConditionalExpression","return if entry.type == :directory && File.directory?(target)","return if true && File.directory?(target)"]
   - ["FalselyAccepted","ConditionalExpression","signing if signing.is_a?(MacSigning)","signing if false"]
   - ["FalselyAccepted","ConditionalExpression","taken_names[TOOLS] = \"the tools it carries\" if @app.config.build_tools","taken_names[TOOLS] = \"the tools it carries\" if true"]
+  - ["FalselyAccepted","ConditionalExpression","unless bundle","unless false"]
   - ["FalselyAccepted","LogicalOperator","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) && File.symlink?(path)"]
   - ["FalselyAccepted","LogicalOperator","return if entry.type == :directory && File.directory?(target)","return if entry.type == :directory || File.directory?(target)"]
   - ["FalselyAccepted","MethodExpression","app_names = [@app.name, *@app.programs.map(&:name)].uniq","app_names = [@app.name, *@app.programs.map(&:name)]"]
@@ -430,11 +346,25 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","SymbolLiteral","mac_signing&.notary&.notarize(folder, bundle: bundle&.path, image:)","mac_signing&.notary&.notarize(folder, pym_was_here: bundle&.path, image:)"]
   - ["NoControls","BlockStatement","(@platform.windows? && program.identity.windowed?) ? WINDOWED_LAUNCHER : LAUNCHER","(@platform.windows? && program.identity.windowed?) ? nil : LAUNCHER"]
   - ["NoControls","BlockStatement","@project.notes.each { |note| @log&.puts note }","@project.notes.each { |note| nil }"]
+  - ["NoControls","BlockStatement","File.symlink(File.join(File.basename(bundle.path), \"Contents\", \"MacOS\", File.basename(helper)), File.join(folder, File.basename(helper)))","nil"]
+  - ["NoControls","BlockStatement","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| nil }"]
+  - ["NoControls","BlockStatement","helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }","helpers = helpers.map { |program| nil }"]
   - ["NoControls","BlockStatement","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","nil if File.exist?(path) || File.symlink?(path)"]
   - ["NoControls","BlockStatement","signing if signing.is_a?(MacSigning)","nil if signing.is_a?(MacSigning)"]
+  - ["NoControls","CallExpression","FileUtils.mkdir_p(macos)","nil"]
+  - ["NoControls","CallExpression","bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)","nil"]
+  - ["NoControls","ConditionalExpression","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| false }"]
+  - ["NoControls","ConditionalExpression","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| true }"]
+  - ["NoControls","EqualityOperator","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| program != main }"]
+  - ["NoControls","MethodExpression","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.select { |program| program == main }"]
   - ["NoControls","OptionalChaining","@project.notes.each { |note| @log&.puts note }","@project.notes.each { |note| @log.puts note }"]
   - ["NoControls","OptionalChaining","mac_signing&.notary&.notarize(folder, bundle: bundle&.path, image:)","mac_signing&.notary&.notarize(folder, bundle: bundle.path, image:)"]
+  - ["NoControls","StringLiteral","File.symlink(File.join(File.basename(bundle.path), \"Contents\", \"MacOS\", File.basename(helper)), File.join(folder, File.basename(helper)))","File.symlink(File.join(File.basename(bundle.path), \"\", \"MacOS\", File.basename(helper)), File.join(folder, File.basename(helper)))"]
+  - ["NoControls","StringLiteral","File.symlink(File.join(File.basename(bundle.path), \"Contents\", \"MacOS\", File.basename(helper)), File.join(folder, File.basename(helper)))","File.symlink(File.join(File.basename(bundle.path), \"Contents\", \"\", File.basename(helper)), File.join(folder, File.basename(helper)))"]
   - ["NoControls","StringLiteral","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","raise Error, \"\" if File.exist?(path) || File.symlink?(path)"]
+  - ["NoControls","SymbolLiteral","bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)","bundle.finish(runtime.launcher(LAUNCHER), helpers:, pym_was_here: mac_signing)"]
+  - ["NoControls","SymbolLiteral","bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)","bundle.finish(runtime.launcher(LAUNCHER), pym_was_here: helpers, signing: mac_signing)"]
+  - ["NoControls","SymbolLiteral","helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }","helpers = helpers.map { |program| place_launcher(runtime, program, pym_was_here: macos) }"]
   tests:
   - "test/app_gems_test.rb"
   - "test/assembly_fledge_tool_test.rb"
@@ -453,8 +383,10 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","StringLiteral","EARLIER_OPT_IN = \"# Built on its platform's copyleft runtime.\"","EARLIER_OPT_IN = \"\""]
 lib/fledge/assembly/build_tools.rb:
   misses:
-  - ["FalselyAccepted","BooleanLiteral","def initialize(runtime, platform:, opt_in: false)","def initialize(runtime, platform:, opt_in: true)"]
+  - ["FalselyAccepted","BlockStatement","return if sources.empty?","nil if sources.empty?"]
+  - ["FalselyAccepted","ConditionalExpression","return if sources.empty?","return if false"]
   - ["FalselyAccepted","MethodExpression","held = tools ? (Dir.children(tools).sort - LEFT_OUT - left_for_default).map { |name| File.join(tools, name) } : [] # : Array[String]","held = tools ? (Dir.children(tools) - LEFT_OUT - left_for_default).map { |name| File.join(tools, name) } : [] # : Array[String]"]
+  - ["NoControls","BooleanLiteral","def initialize(runtime, platform:, opt_in: false)","def initialize(runtime, platform:, opt_in: true)"]
   tests:
   - "test/assembly_build_tools_test.rb"
   - "test/assembly_fledge_tool_test.rb"
@@ -477,24 +409,14 @@ lib/fledge/assembly/fledge_tool.rb:
   - "test/packages_test.rb"
   - "test/phone_command_test.rb"
   - "test/wheel_test.rb"
-lib/fledge/assembly/record.rb:
-  misses: []
-  tests:
-  - "test/assembly_fledge_tool_test.rb"
-  - "test/assembly_record_test.rb"
-  - "test/assembly_test.rb"
-  - "test/build_command_test.rb"
-  - "test/build_from_test.rb"
-  - "test/default_contents_test.rb"
-  - "test/gem_app_build_test.rb"
-  - "test/npm_test.rb"
-  - "test/packages_test.rb"
-  - "test/wheel_test.rb"
 lib/fledge/assembly/runtime_folder.rb:
   misses:
+  - ["FalselyAccepted","ArrayDeclaration","def initialize(path, platform:, app_names:, work:, only: [])","def initialize(path, platform:, app_names:, work:, only: [\"pym was here\"])"]
   - ["FalselyAccepted","BlockStatement","names = Archive.names(@path).map { |name| name.chomp(\"/\") }","names = Archive.names(@path).map { |name| nil }"]
   - ["FalselyAccepted","BlockStatement","only.map { |name| \"#{top}/#{name}\" } & names","only.map { |name| nil } & names"]
   - ["FalselyAccepted","BlockStatement","return [] if only.empty?","nil"]
+  - ["FalselyAccepted","BlockStatement","return [] if only.empty?","nil if only.empty?"]
+  - ["FalselyAccepted","ConditionalExpression","return [] if only.empty?","return [] if false"]
   - ["FalselyAccepted","ConditionalExpression","return [] if only.empty?","return [] if true"]
   - ["FalselyAccepted","MethodExpression","@top = File.join(unpacked, tops.first.to_s)","@top = File.join(unpacked, tops.last.to_s)"]
   - ["FalselyAccepted","MethodExpression","names = Archive.names(@path).map { |name| name.chomp(\"/\") }","names = Archive.names(@path).map { |name| name }"]
@@ -513,7 +435,6 @@ lib/fledge/assembly/runtime_folder.rb:
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
-  - "test/default_contents_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/npm_test.rb"
   - "test/packages_test.rb"
@@ -929,7 +850,6 @@ lib/fledge/built_app.rb:
   tests:
   - "test/assembly_fledge_tool_test.rb"
   - "test/build_from_test.rb"
-  - "test/built_app_tree_test.rb"
   static:
   - ["FalselyAccepted","Regex","GLIBC = /^# Needs glibc (\\S+) or newer/","GLIBC = /# Needs glibc (\\S+) or newer/"]
   - ["FalselyAccepted","Regex","HEADER = /\\A# Written by fledge build (\\S+) for (\\S+):/","HEADER = /# Written by fledge build (\\S+) for (\\S+):/"]
@@ -2130,6 +2050,7 @@ lib/fledge/entry.rb:
   - ["FalselyAccepted","MethodExpression","[*folders.uniq.map { |path| directory(path) }, *paths.uniq.map { |path| from_disk(File.join(full, path), path, &read) }].sort_by(&:path)","[*folders.uniq.map { |path| directory(path) }, *paths.map { |path| from_disk(File.join(full, path), path, &read) }].sort_by(&:path)"]
   - ["FalselyAccepted","MethodExpression","parent = File.join(root, *parents.first(index + 1))","parent = File.join(root, *parents.last(index + 1))"]
   - ["FalselyAccepted","MethodExpression","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","return false if path.empty? || path.end_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")"]
+  - ["FalselyAccepted","NumberLiteral","new(path:, type: :symlink, mode: 0o777, content: \"\", link:)","new(path:, type: :symlink, mode: 0, content: \"\", link:)"]
   - ["FalselyAccepted","RangeOperator","parents = path.split(\"/\")[0...-1] || []","parents = path.split(\"/\")[0..-1] || []"]
   - ["FalselyAccepted","StringLiteral","def initialize(path:, type:, mode:, content: \"\", link: \"\")","def initialize(path:, type:, mode:, content: \"\", link: \"pym was here!\")"]
   - ["FalselyAccepted","StringLiteral","def initialize(path:, type:, mode:, content: \"\", link: \"\")","def initialize(path:, type:, mode:, content: \"pym was here!\", link: \"\")"]
@@ -2139,27 +2060,18 @@ lib/fledge/entry.rb:
   tests:
   - "test/app_gems_test.rb"
   - "test/app_image_test.rb"
-  - "test/archive_headers_test.rb"
-  - "test/archive_tar_gz_writer_test.rb"
-  - "test/archive_writer_test.rb"
-  - "test/assembly_build_tools_test.rb"
   - "test/assembly_fledge_tool_test.rb"
-  - "test/assembly_record_test.rb"
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
-  - "test/built_app_tree_test.rb"
   - "test/deb_test.rb"
-  - "test/default_contents_test.rb"
   - "test/desktop_entry_test.rb"
   - "test/entry_test.rb"
   - "test/gem_app_build_test.rb"
-  - "test/gem_executables_test.rb"
   - "test/gem_files_test.rb"
   - "test/gem_folder_test.rb"
   - "test/gem_package_test.rb"
   - "test/linkage_test.rb"
-  - "test/mobile_android_targets_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_extensions_left_files_test.rb"
   - "test/mobile_extensions_test.rb"
@@ -2173,15 +2085,11 @@ lib/fledge/entry.rb:
   - "test/npm_test.rb"
   - "test/nsis_test.rb"
   - "test/packages_test.rb"
-  - "test/precompiled_gems_test.rb"
   - "test/project_files_test.rb"
-  - "test/release_files_test.rb"
-  - "test/ruby_spec_test.rb"
   - "test/run_paths_systems_test.rb"
   - "test/run_paths_test.rb"
   - "test/runtime_contents_test.rb"
   - "test/runtimes_test.rb"
-  - "test/sbom_test.rb"
   - "test/unpacked_runtimes_test.rb"
   - "test/visual_c_runtime_test.rb"
   - "test/wheel_test.rb"
@@ -3117,29 +3025,16 @@ lib/fledge/long_path.rb:
   - "test/mobile_parity_test.rb"
 lib/fledge/mac_bundle.rb:
   misses:
-  - ["FalselyAccepted","BlockStatement","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","nil if icon"]
-  - ["FalselyAccepted","BlockStatement","FileUtils.rm_f(json) if json","nil"]
-  - ["FalselyAccepted","BlockStatement","FileUtils.rm_f(json) if json","nil if json"]
-  - ["FalselyAccepted","BlockStatement","keys[\"CFBundleIconFile\"] = icon_file if @identity.icon","nil if @identity.icon"]
-  - ["FalselyAccepted","BlockStatement","links.each { |link| link.write_into(path) }","links.each { |link| nil }"]
-  - ["FalselyAccepted","BlockStatement","plist = File.join(path, \"Contents\", \"Info.plist\")","nil"]
+  - ["FalselyAccepted","BlockStatement","new(identity, folder:) if platform.os == \"darwin\" && identity.windowed?","nil"]
   - ["FalselyAccepted","BooleanLiteral","\"NSHighResolutionCapable\" => true,","\"NSHighResolutionCapable\" => false,"]
-  - ["FalselyAccepted","CallExpression","File.write(json, JSON.generate(info))","nil"]
-  - ["FalselyAccepted","CallExpression","FileUtils.mkdir_p(macos)","nil"]
-  - ["FalselyAccepted","CallExpression","write_info_plist","nil"]
-  - ["FalselyAccepted","ConditionalExpression","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if false"]
-  - ["FalselyAccepted","ConditionalExpression","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if true"]
-  - ["FalselyAccepted","ConditionalExpression","FileUtils.rm_f(json) if json","FileUtils.rm_f(json) if false"]
-  - ["FalselyAccepted","ConditionalExpression","FileUtils.rm_f(json) if json","FileUtils.rm_f(json) if true"]
   - ["FalselyAccepted","ConditionalExpression","keys[\"CFBundleIconFile\"] = icon_file if @identity.icon","keys[\"CFBundleIconFile\"] = icon_file if false"]
   - ["FalselyAccepted","ConditionalExpression","keys[\"CFBundleIconFile\"] = icon_file if @identity.icon","keys[\"CFBundleIconFile\"] = icon_file if true"]
   - ["FalselyAccepted","ConditionalExpression","keys[\"NSHumanReadableCopyright\"] = copyright if copyright","keys[\"NSHumanReadableCopyright\"] = copyright if false"]
   - ["FalselyAccepted","ConditionalExpression","keys[\"NSHumanReadableCopyright\"] = copyright if copyright","keys[\"NSHumanReadableCopyright\"] = copyright if true"]
-  - ["FalselyAccepted","ConditionalExpression","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if false"]
+  - ["FalselyAccepted","ConditionalExpression","new(identity, folder:) if platform.os == \"darwin\" && identity.windowed?","new(identity, folder:) if false"]
   - ["FalselyAccepted","MethodExpression","version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(3).join(\".\")","version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.last(3).join(\".\")"]
   - ["FalselyAccepted","Regex","version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(3).join(\".\")","version.split(\".\").take_while { |part| part.match?(/\\A\\d+/) }.first(3).join(\".\")"]
   - ["FalselyAccepted","Regex","version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(3).join(\".\")","version.split(\".\").take_while { |part| part.match?(/\\d+\\z/) }.first(3).join(\".\")"]
-  - ["FalselyAccepted","StringLiteral","\"#{@identity.name}.icns\"","\"\""]
   - ["FalselyAccepted","StringLiteral","\"CFBundleDevelopmentRegion\" => \"en\",","\"\" => \"en\","]
   - ["FalselyAccepted","StringLiteral","\"CFBundleDevelopmentRegion\" => \"en\",","\"CFBundleDevelopmentRegion\" => \"\","]
   - ["FalselyAccepted","StringLiteral","\"CFBundleDisplayName\" => @identity.name,","\"\" => @identity.name,"]
@@ -3151,42 +3046,75 @@ lib/fledge/mac_bundle.rb:
   - ["FalselyAccepted","StringLiteral","\"CFBundlePackageType\" => \"APPL\",","\"\" => \"APPL\","]
   - ["FalselyAccepted","StringLiteral","\"CFBundlePackageType\" => \"APPL\",","\"CFBundlePackageType\" => \"\","]
   - ["FalselyAccepted","StringLiteral","\"NSHighResolutionCapable\" => true,","\"\" => true,"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"\", @identity.identifier.to_s, path, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"\", \"xml1\", \"-o\", plist, json, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"-convert\", \"\", \"-o\", plist, json, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"-convert\", \"xml1\", \"\", plist, json, install: INSTALL)"]
-  - ["FalselyAccepted","StringLiteral","File.join(path, \"Contents\", \"Resources\")","File.join(path, \"\", \"Resources\")"]
   - ["FalselyAccepted","StringLiteral","INSTALL = \"It comes with macOS, in /usr/bin.\"","INSTALL = \"\""]
-  - ["FalselyAccepted","StringLiteral","keys[\"CFBundleIconFile\"] = icon_file if @identity.icon","keys[\"\"] = icon_file if @identity.icon"]
-  - ["FalselyAccepted","StringLiteral","plist = File.join(path, \"Contents\", \"Info.plist\")","plist = File.join(path, \"\", \"Info.plist\")"]
-  - ["FalselyAccepted","StringLiteral","plist = File.join(path, \"Contents\", \"Info.plist\")","plist = File.join(path, \"Contents\", \"\")"]
-  - ["FalselyAccepted","SymbolLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, pym_was_here: INSTALL)"]
-  - ["FalselyAccepted","SymbolLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, pym_was_here: INSTALL)"]
+  - ["FalselyAccepted","StringLiteral","new(identity, folder:) if platform.os == \"darwin\" && identity.windowed?","new(identity, folder:) if platform.os == \"\" && identity.windowed?"]
   - ["NoControls","ArrayDeclaration","def finish(launcher, helpers: [], signing: nil)","def finish(launcher, helpers: [\"pym was here\"], signing: nil)"]
+  - ["NoControls","BlockStatement","\"#{@identity.name}.icns\"","nil"]
+  - ["NoControls","BlockStatement","File.join(@folder, \"#{@identity.name}.app\")","nil"]
+  - ["NoControls","BlockStatement","File.join(path, \"Contents\", \"MacOS\")","nil"]
+  - ["NoControls","BlockStatement","File.join(path, \"Contents\", \"Resources\")","nil"]
+  - ["NoControls","BlockStatement","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))","nil"]
+  - ["NoControls","BlockStatement","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))","nil if File.exist?(File.join(resources, name))"]
+  - ["NoControls","BlockStatement","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","nil if icon"]
+  - ["NoControls","BlockStatement","FileUtils.rm_f(json) if json","nil"]
+  - ["NoControls","BlockStatement","FileUtils.rm_f(json) if json","nil if json"]
+  - ["NoControls","BlockStatement","keys[\"CFBundleIconFile\"] = icon_file if @identity.icon","nil if @identity.icon"]
   - ["NoControls","BlockStatement","keys[\"NSHumanReadableCopyright\"] = copyright if copyright","nil if copyright"]
+  - ["NoControls","BlockStatement","macos = executables","nil"]
+  - ["NoControls","BlockStatement","new(identity, folder:) if platform.os == \"darwin\" && identity.windowed?","nil if platform.os == \"darwin\" && identity.windowed?"]
+  - ["NoControls","BlockStatement","plist = File.join(path, \"Contents\", \"Info.plist\")","nil"]
   - ["NoControls","BlockStatement","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing","nil if signing"]
+  - ["NoControls","CallExpression","File.write(json, JSON.generate(info))","nil"]
+  - ["NoControls","CallExpression","FileUtils.mkdir_p(macos)","nil"]
+  - ["NoControls","CallExpression","FileUtils.mv(launcher, File.join(macos, @identity.name))","nil"]
+  - ["NoControls","CallExpression","write_info_plist","nil"]
+  - ["NoControls","ConditionalExpression","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if false"]
+  - ["NoControls","ConditionalExpression","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if true"]
+  - ["NoControls","ConditionalExpression","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if false"]
+  - ["NoControls","ConditionalExpression","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if true"]
+  - ["NoControls","ConditionalExpression","FileUtils.rm_f(json) if json","FileUtils.rm_f(json) if false"]
+  - ["NoControls","ConditionalExpression","FileUtils.rm_f(json) if json","FileUtils.rm_f(json) if true"]
+  - ["NoControls","ConditionalExpression","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if false"]
+  - ["NoControls","ConditionalExpression","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if true"]
   - ["NoControls","NullLiteral","def finish(launcher, helpers: [], signing: nil)","def finish(launcher, helpers: [], signing: \"pym was here!\")"]
+  - ["NoControls","StringLiteral","\"#{@identity.name}.icns\"","\"\""]
+  - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"\", @identity.identifier.to_s, path, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"\", \"xml1\", \"-o\", plist, json, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"-convert\", \"\", \"-o\", plist, json, install: INSTALL)"]
+  - ["NoControls","StringLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"-convert\", \"xml1\", \"\", plist, json, install: INSTALL)"]
+  - ["NoControls","StringLiteral","File.join(@folder, \"#{@identity.name}.app\")","File.join(@folder, \"\")"]
+  - ["NoControls","StringLiteral","File.join(path, \"Contents\", \"MacOS\")","File.join(path, \"\", \"MacOS\")"]
+  - ["NoControls","StringLiteral","File.join(path, \"Contents\", \"MacOS\")","File.join(path, \"Contents\", \"\")"]
+  - ["NoControls","StringLiteral","File.join(path, \"Contents\", \"Resources\")","File.join(path, \"\", \"Resources\")"]
+  - ["NoControls","StringLiteral","File.join(path, \"Contents\", \"Resources\")","File.join(path, \"Contents\", \"\")"]
+  - ["NoControls","StringLiteral","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))","File.symlink(File.join(\"\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))"]
+  - ["NoControls","StringLiteral","File.symlink(File.join(\"..\", \"Resources\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))","File.symlink(File.join(\"..\", \"\", name), File.join(macos, name)) if File.exist?(File.join(resources, name))"]
+  - ["NoControls","StringLiteral","FileUtils.cp(icon.file(\"icns\"), File.join(resources, icon_file)) if icon","FileUtils.cp(icon.file(\"\"), File.join(resources, icon_file)) if icon"]
+  - ["NoControls","StringLiteral","json = \"#{plist}.json\"","json = \"\""]
+  - ["NoControls","StringLiteral","keys[\"CFBundleIconFile\"] = icon_file if @identity.icon","keys[\"\"] = icon_file if @identity.icon"]
   - ["NoControls","StringLiteral","keys[\"NSHumanReadableCopyright\"] = copyright if copyright","keys[\"\"] = copyright if copyright"]
+  - ["NoControls","StringLiteral","plist = File.join(path, \"Contents\", \"Info.plist\")","plist = File.join(path, \"\", \"Info.plist\")"]
+  - ["NoControls","StringLiteral","plist = File.join(path, \"Contents\", \"Info.plist\")","plist = File.join(path, \"Contents\", \"\")"]
+  - ["NoControls","SymbolLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, install: INSTALL)","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", \"--identifier\", @identity.identifier.to_s, path, pym_was_here: INSTALL)"]
+  - ["NoControls","SymbolLiteral","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, install: INSTALL)","Command.run(\"plutil\", \"-convert\", \"xml1\", \"-o\", plist, json, pym_was_here: INSTALL)"]
+  - ["NoControls","SymbolLiteral","new(identity, folder:) if platform.os == \"darwin\" && identity.windowed?","new(identity, pym_was_here: folder) if platform.os == \"darwin\" && identity.windowed?"]
   - ["NoControls","SymbolLiteral","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, pym_was_here: helpers) if signing"]
   - ["NoControls","SymbolLiteral","return signing.sign_bundle(path, identifier: @identity.identifier.to_s, helpers:) if signing","return signing.sign_bundle(path, pym_was_here: @identity.identifier.to_s, helpers:) if signing"]
   tests:
-  - "test/assembly_fledge_tool_test.rb"
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
-  - "test/default_contents_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/mac_bundle_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
   - "test/mobile_template_contract_test.rb"
   - "test/mobile_versions_test.rb"
-  - "test/npm_test.rb"
-  - "test/packages_test.rb"
-  - "test/wheel_test.rb"
   static:
   - ["FalselyAccepted","StringLiteral","INSTALL = \"It comes with macOS, in /usr/bin.\"","INSTALL = \"\""]
 lib/fledge/mac_signing.rb:

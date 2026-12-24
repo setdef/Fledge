@@ -28,7 +28,7 @@ module Fledge
 
     private def self.from_disk: (String full, String path) ?{ (String path) -> String } -> Entry
 
-    def self.safe_path?: (String path) -> bool
+    private def safe?: (String) -> bool
 
     def write_into: (String root) -> void
 

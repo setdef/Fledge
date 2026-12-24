@@ -3,10 +3,11 @@
 require_relative "test_helper"
 require "etc"
 
-# What Fledge::Archive packs, unpacked and read by the computer's own
-# tar, in folders whose names are not ASCII: Windows' tar.exe reads its
-# arguments in the ANSI code page, where they are not, and CI runs this
-# test there too. ArchiveWriterTest has what the archive holds.
+# Fledge::Archive with the computer's own tar, in folders whose names are
+# not ASCII: Windows' tar.exe reads its arguments in the ANSI code page,
+# where they are not, and CI runs this test there too. A Windows app's
+# .zip, which Windows PowerShell writes there, is BuiltAppTest's: a unit
+# test starts no shell.
 class ArchiveTest < Minitest::Test
   def test_an_app_packs_and_unpacks_in_folders_named_outside_ascii
     Dir.mktmpdir do |dir|
@@ -43,16 +44,35 @@ class ArchiveTest < Minitest::Test
     end
   end
 
+  def test_gnu_tar_and_bsdtar_each_get_their_own_options_for_a_neutral_owner
+    assert_equal %w[--owner=0 --group=0 --numeric-owner], Fledge::Archive.owner_options("tar (GNU tar) 1.35\n")
+    assert_equal %w[--uid 0 --gid 0 --numeric-owner], Fledge::Archive.owner_options("bsdtar 3.5.3 - libarchive 3.7.4\n")
+  end
+
+  def test_busyboxs_tar_which_has_no_such_option_is_refused
+    error = assert_raises(Fledge::Error) { Fledge::Archive.owner_options("tar (busybox) 1.37.0\n") }
+
+    assert_equal "this computer's tar is BusyBox's, as Alpine's is, which would record your account as the owner of the app's files in its archive. " \
+      "Install GNU tar, as with apk add tar.", error.message
+  end
+
+  # Every computer's own tar can pack what its builds write.
+  def test_this_computers_tar_can_pack_an_app
+    Fledge::Archive.check_packing(Fledge::Archive::TAR_GZ)
+    Fledge::Archive.check_packing(Fledge::Archive::ZIP)
+  end
+
   # A computer with no tar where Fledge looks for one (on PATH, or in
   # Windows' System32) is told that every macOS, Linux, and Windows 11 has
   # one.
   def test_a_computer_without_tar_is_told_which_systems_have_one
     Dir.mktmpdir do |dir|
-      File.binwrite(File.join(dir, "Spiel.tar.gz"), "")
+      folder = File.join(dir, "Spiel")
+      FileUtils.mkdir_p(folder)
       kept = %w[PATH SystemRoot].to_h { |name| [name, ENV[name]] }
       ENV.update("PATH" => File.join(dir, "empty"), "SystemRoot" => File.join(dir, "empty"))
 
-      error = assert_raises(Fledge::Error) { Fledge::Archive.unpack(File.join(dir, "Spiel.tar.gz"), into: File.join(dir, "out")) }
+      error = assert_raises(Fledge::Error) { Fledge::Archive.pack(folder, to: File.join(dir, "Spiel.tar.gz")) }
 
       assert_match(/\Afledge could not run tar(\.exe)? \(.*\)\. Every macOS, Linux, and Windows 11 or newer has one; install tar\.\z/, error.message)
     ensure

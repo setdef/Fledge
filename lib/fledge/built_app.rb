@@ -566,32 +566,9 @@ module Fledge
       # The tools folder, or +nil+.
       attr_reader :tools
 
-      # Copies the app's runtime and gems into +folder+, and returns their
-      # entries. An app is built from one on its own system alone, so the
-      # disk says their modes and links.
+      # Copies the app's runtime and gems into +folder+.
       def move_into(folder)
         @built_app.copy_into(folder, @app_names)
-        on_disk(folder)
-      end
-
-      # The entry of the launcher named +name+, with the mode the disk
-      # gives it.
-      def launcher_entry(name)
-        path = launcher(name)
-        Entry.new(path: File.basename(path), type: :file, mode: File.stat(path).mode & 0o7777)
-      end
-
-      # The entries of the tools folder, by their paths from the folder
-      # that holds it.
-      def tool_entries
-        folder = tools
-        folder ? on_disk(folder).map { |entry| entry.with(path: "#{Assembly::TOOLS}/#{entry.path}") } : []
-      end
-
-      private def on_disk(folder)
-        Archive::Members.new(folder, known: nil).to_a.drop(1).map do |member|
-          Entry.new(path: member.name.split("/", 2).last.to_s, type: member.type, mode: member.mode, link: member.link)
-        end
       end
     end
   end

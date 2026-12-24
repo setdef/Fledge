@@ -1,7 +1,0 @@
-module Fledge
-  module Archive
-    module UstarName
-      def self.split: (String path) -> [String, String]?
-    end
-  end
-end

@@ -51,9 +51,6 @@ module Fledge
 
     def self.rake?: (String path) -> bool
 
-    private def self.windows_problems: (locked_gem gem, Gem::Specification spec, Platform host, String advice) -> Array[String]
-
-    private def self.unbuilt_on_windows: (Gem::Specification spec) -> String?
 
     def initialize: (platform: MobilePlatform, packages: Hash[locked_gem, package], build_args: Hash[String, Array[String]], host: Platform, runtimes: Runtimes, work: String, log: CLI::_Output, gem_dir: String, ?env: Runtimes::_Env, ?dependencies: Hash[locked_gem, package], ?host_tree: String?, ?ndk_places: NDK::Places) -> void
 

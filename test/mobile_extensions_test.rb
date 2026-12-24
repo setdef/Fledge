@@ -163,21 +163,35 @@ class MobileExtensionsTest < Minitest::Test
   # alone, and bindgen the NDK's own libclang, with its own headers, the
   # NDK's sysroot, and the target with the API level the compiler's name
   # holds, as the NDK's headers ask, so a build script compiled for this
-  # computer keeps this computer's compilers.
+  # computer keeps this computer's compilers. On Windows, whose NDK keeps
+  # libclang beside clang.exe, a compiler is clang told its target.
   def test_rust_for_an_android_abi_takes_the_ndks_compilers_for_that_target_alone
-    bin = "/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-    resource = "/ndk/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/21"
-    environment = Fledge::MobileExtensions::Rust.android("x86_64-linux-android", bin:, cc: "#{bin}/x86_64-linux-android34-clang", resource:)
+    { "x86_64-linux" => ["lib", ""], "x64-mingw-ucrt" => ["bin", ".exe"] }.each do |host, (libclang, exe)|
+      ndk = Fledge::MobileExtensions::NDK.new("/ndk", host: Fledge::Platform.find(host))
+      compiler = "x86_64-linux-android34-clang"
 
-    assert_equal({
-      "CARGO_BUILD_TARGET" => "x86_64-linux-android",
-      "CC_x86_64_linux_android" => "#{bin}/x86_64-linux-android34-clang",
-      "CXX_x86_64_linux_android" => "#{bin}/x86_64-linux-android34-clang++",
-      "AR_x86_64_linux_android" => "#{bin}/llvm-ar",
-      "LIBCLANG_PATH" => "/ndk/toolchains/llvm/prebuilt/linux-x86_64/lib",
-      "BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android" =>
-        "--target=x86_64-linux-android34 --sysroot=/ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot -resource-dir #{resource}",
-    }, environment)
+      environment = Fledge::MobileExtensions::Rust.android("x86_64-linux-android", ndk:, compiler:, resource: "/r")
+
+      toolchain = File.dirname(ndk.bin)
+      assert_equal({
+        "CARGO_BUILD_TARGET" => "x86_64-linux-android",
+        "CC_x86_64_linux_android" => ndk.compiler(compiler),
+        "CXX_x86_64_linux_android" => ndk.compiler("#{compiler}++"),
+        "AR_x86_64_linux_android" => "#{ndk.bin}/llvm-ar#{exe}",
+        "LIBCLANG_PATH" => "#{toolchain}/#{libclang}",
+        "BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android" =>
+          "--target=x86_64-linux-android34 --sysroot=#{toolchain}/sysroot -resource-dir /r",
+      }, environment, host)
+    end
+  end
+
+  # clang on Windows names its resource folder with backslashes, which
+  # bindgen's arguments would read as escapes.
+  def test_the_resource_folder_of_windows_clang_is_named_with_forward_slashes
+    ndk = stand_in_ndk("x64-mingw-ucrt")
+    StandInProgram.write(ndk.tool("clang"), "puts 'C:\\ndk\\clang\\21'\n")
+
+    assert_equal "C:/ndk/clang/21", ndk.resource_dir
   end
 
   # Without Rust, or without its standard library for the target, the
@@ -191,23 +205,12 @@ class MobileExtensionsTest < Minitest::Test
     assert_includes error.message, "rustup target add aarch64-apple-ios"
   end
 
-  def test_x64_windows_compiles_an_extconf_and_a_rakefile_extension_for_android
-    %w[ext/native/extconf.rb ext/native/Rakefile].each do |builder|
-      gem, package = native_gem(extensions: [builder])
+  def test_x64_windows_compiles_for_android_what_a_mac_or_linux_does
+    [{ extensions: ["ext/native/extconf.rb"] }, { extensions: ["ext/native/Rakefile"] }, { dependencies: { "rb_sys" => ">= 0" } }].each do |shape|
+      gem, package = native_gem(**shape)
 
-      assert_empty Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt")), builder
+      assert_empty Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt")), shape
     end
-  end
-
-  def test_windows_refuses_for_android_an_extension_cargo_builds
-    gem, package = native_gem(dependencies: { "rb_sys" => ">= 0" })
-
-    problems = Fledge::MobileExtensions.problems(gem, package, android, Fledge::Platform.find("x64-mingw-ucrt"))
-
-    assert_equal 1, problems.size
-    assert_includes problems.first, "native 1.0.0 has an extension that Cargo builds"
-    assert_includes problems.first, "on a Mac or Linux"
-    assert_includes problems.first, 'gem "native", platforms: [...]'
   end
 
   # Google publishes no NDK that runs as ARM64 Windows' own.

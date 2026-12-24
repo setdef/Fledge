@@ -33,8 +33,6 @@ module Fledge
 
       private def with_tools: (Hash[String, String] environment) -> Hash[String, String]
 
-      private def resource_dir: (NDK ndk) -> String
-
       private def toolchain_file: (String name, String text) -> String
 
       private def xcrun: (String sdk, *String arguments) -> String

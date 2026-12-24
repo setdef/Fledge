@@ -308,8 +308,7 @@ module Fledge
     # Why each of the gem's extensions cannot be compiled for +platform+
     # from +host+, as sentences naming +gem+ and what to do, or none:
     # an extension that something other than an <tt>extconf.rb</tt> or a
-    # Rakefile builds, and, for Android on Windows, one that Cargo builds,
-    # or any on ARM64 Windows.
+    # Rakefile builds, and, for Android, any on ARM64 Windows.
     #
     # === Example
     #
@@ -334,35 +333,15 @@ module Fledge
   "extconf.rb or a Rakefile builds (an extconf.rb may run CMake first). #{advice}, or ask its author for an extconf.rb.",
 ]
       end
-      return [] unless platform.name == "android" && host.windows?
-
-      windows_problems(gem, spec, host, advice)
-    end
-
-    # Why +spec+'s extensions cannot be compiled for Android from +host+,
-    # a Windows computer, or none. Google publishes no NDK for ARM64
-    # Windows.
-    private_class_method def self.windows_problems(gem, spec, host, advice)
-      unless host.name == "x64-mingw-ucrt"
+      # Google publishes no NDK for ARM64 Windows.
+      if platform.name == "android" && host.windows? && host.name != "x64-mingw-ucrt"
         return [
 "#{gem} has an extension to compile for android, and the Android NDK has no toolchain for #{host}. Build the project " \
   "on x64 Windows, a Mac, or Linux. #{advice} to build it here.",
 ]
       end
 
-      kind = unbuilt_on_windows(spec)
-      return [] unless kind
-
-      [
-"#{gem} has an extension that #{kind} builds, and Fledge compiles those for android on a Mac or Linux, and this " \
-  "computer is #{host}. Build the project on one. #{advice} to build it here.",
-]
-    end
-
-    # What builds +spec+'s extensions that Fledge does not yet run on
-    # Windows, or +nil+.
-    private_class_method def self.unbuilt_on_windows(spec)
-      "Cargo" if spec.runtime_dependencies.any? { |dependency| dependency.name == "rb_sys" }
+      []
     end
 
     # Whether RubyGems builds the extension at +path+ with Rake, as

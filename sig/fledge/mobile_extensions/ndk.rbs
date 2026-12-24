@@ -42,6 +42,14 @@ module Fledge
       def make_folder: () -> String?
 
       def cmake_generator: () -> String?
+
+      def libclang_folder: () -> String
+
+      def sysroot: () -> String
+
+      def resource_dir: () -> String
+
+      private def forward_slashes: (String path) -> String
     end
   end
 end

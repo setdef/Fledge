@@ -8,7 +8,7 @@ module Fledge
 
       def self.ios: (String name, triple: String, sysroot: String) -> Hash[String, String]
 
-      def self.android: (String name, bin: String, cc: String, resource: String) -> Hash[String, String]
+      def self.android: (String name, ndk: NDK, compiler: String, resource: String) -> Hash[String, String]
 
       private def self.bindgen: (String rust) -> String
 

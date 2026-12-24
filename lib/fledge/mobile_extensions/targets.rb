@@ -162,7 +162,7 @@ module Fledge
           "FLEDGE_LDSHAREDXX" => "$(CXX) -shared",
           "CMAKE_TOOLCHAIN_FILE" => toolchain_file(arch, CMake.android(ndk: ndk.root, abi:, compiler:)),
           "PATH" => [strip_folder(ndk), ENV.fetch("PATH", ""), ndk.make_folder].compact.join(File::PATH_SEPARATOR),
-          **Rust.android(arch, bin: ndk.bin, cc: script, resource: resource_dir(ndk)),
+          **Rust.android(arch, ndk:, compiler:, resource: ndk.resource_dir),
         }
         generator = ndk.cmake_generator
         environment["CMAKE_GENERATOR"] = generator if generator && !ENV.key?("CMAKE_GENERATOR")
@@ -202,12 +202,6 @@ module Fledge
         folder = File.join(@work, "android-tools")
         ndk.place_strip(folder)
         folder
-      end
-
-      # The resource folder of the NDK's clang, which holds the headers it
-      # brings itself (<tt>stdarg.h</tt> and the rest).
-      private def resource_dir(ndk)
-        Command.run(ndk.tool("clang"), "-print-resource-dir", install: "Install the Android NDK again: #{ndk.root} has no working clang.").strip
       end
 
       # Writes +text+, the CMake toolchain file of the target +name+, into

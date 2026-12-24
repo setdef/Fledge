@@ -9,7 +9,8 @@ require "shellwords"
 # Rust flags, and its environment, and a Makefile whose RUSTLIB is the
 # library Cargo writes for CARGO_BUILD_TARGET, or for this computer, with
 # SOEXT its extension, which RB_SYS_EXTRA_CARGO_ARGS in the environment
-# gives Cargo's arguments in place of the block's, under which make
+# gives Cargo's arguments in place of the block's, with each = in them
+# left as it is (lib/rb_sys/mkmf.rb, cargo_command), under which make
 # exports RbConfig's ruby_version to Cargo as RBCONFIG_ruby_version and
 # the extra Rust flags in RUSTFLAGS, which rustc links with RbConfig's
 # CC, and whose all copies RUSTLIB to the extension's file and install
@@ -52,7 +53,7 @@ module RbSys
         all: $(DLLIB)
 
         $(RUSTLIB): FORCE
-        \t$(CARGO) rustc $(RB_SYS_EXTRA_CARGO_ARGS) --manifest-path Cargo.toml --target-dir target --release --lib -- #{[*link_args, *config.extra_rustc_args].shelljoin}
+        \t$(CARGO) rustc $(RB_SYS_EXTRA_CARGO_ARGS) --manifest-path Cargo.toml --target-dir target --release --lib -- #{[*link_args, *config.extra_rustc_args].shelljoin.gsub('\\=', '=')}
 
         $(DLLIB): $(RUSTLIB)
         \tcp $(RUSTLIB) $@

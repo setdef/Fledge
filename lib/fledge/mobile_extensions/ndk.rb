@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../command"
 require_relative "../error"
 
 module Fledge
@@ -103,10 +104,8 @@ module Fledge
       # Creates the NDK at +root+ for +host+, the Fledge::Platform of this
       # computer.
       def initialize(root, host:)
-        # Windows takes either slash, and make's shell reads a backslash
-        # as an escape.
-        @root = host.windows? ? root.tr("\\", "/") : root
         @host = host
+        @root = forward_slashes(root)
       end
 
       # The folder of the NDK's compilers and binutils for this computer.
@@ -165,6 +164,60 @@ module Fledge
 
         target, driver = name.split(/-(?=clang)/, 2)
         "#{tool(driver.to_s)} --target=#{target}"
+      end
+
+      # The folder of the NDK's libclang, which Windows' NDK keeps beside
+      # clang.exe.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.libclang_folder # => "/opt/ndk/toolchains/llvm/prebuilt/linux-x86_64/lib"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def libclang_folder
+        @host.windows? ? bin : File.join(File.dirname(bin), "lib")
+      end
+
+      # The NDK's sysroot, which holds Android's headers and libraries.
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.sysroot # => "/opt/ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def sysroot
+        File.join(File.dirname(bin), "sysroot")
+      end
+
+      # The resource folder of the NDK's clang, which holds the headers it
+      # brings itself (<tt>stdarg.h</tt> and the rest).
+      #
+      # === Example
+      #
+      #--
+      # SPDX-SnippetBegin
+      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
+      # SPDX-License-Identifier: MIT-0
+      #++
+      #   ndk.resource_dir # => "/opt/ndk/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/21"
+      #--
+      # SPDX-SnippetEnd
+      #++
+      def resource_dir
+        path = Command.run(tool("clang"), "-print-resource-dir", install: "Install the Android NDK again: #{@root} has no working clang.").strip
+        forward_slashes(path)
       end
 
       # The ending of a program's file name on this computer.
@@ -246,6 +299,12 @@ module Fledge
       # Whether the NDK has a toolchain for this computer.
       def usable?
         File.directory?(bin)
+      end
+
+      # +path+ as the NDK's users take it: Windows takes either slash, and
+      # make's shell and bindgen read a backslash as an escape.
+      private def forward_slashes(path)
+        @host.windows? ? path.tr("\\", "/") : path
       end
     end
   end

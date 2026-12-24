@@ -132,9 +132,9 @@ module Fledge
         }
       end
 
-      # The same for the Android target +name+ with the NDK's tools in
-      # +bin+, its compiler +cc+, and that compiler's resource folder
-      # +resource+ (<tt>cc -print-resource-dir</tt>). bindgen parses with
+      # The same for the Android target +name+ with the tools of +ndk+
+      # (NDK), the compiler it names +compiler+, and clang's resource folder
+      # +resource+ (NDK#resource_dir). bindgen parses with
       # the NDK's own libclang (<tt>LIBCLANG_PATH</tt>, the one folder
       # clang-sys then searches), the very clang the C build compiles
       # with, and that clang's own headers (<tt>stdarg.h</tt>,
@@ -142,7 +142,7 @@ module Fledge
       # libclang does not find by itself: this computer's libclang may
       # have no headers for the target, or headers of another version
       # that clash with the NDK's. It gets the NDK's sysroot, and
-      # the clang target +cc+ is named for, with the API level the
+      # the clang target +compiler+ is named for, with the API level the
       # runtime was built for (<tt>aarch64-linux-android34</tt>): left to
       # itself bindgen passes Rust's, which has none, and the NDK's
       # headers refuse a target without one (<tt>sys/cdefs.h</tt>);
@@ -157,23 +157,21 @@ module Fledge
       # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
       # SPDX-License-Identifier: MIT-0
       #++
-      #   Fledge::MobileExtensions::Rust.android("x86_64-linux-android", bin: ndk.bin, cc:, resource:)
+      #   Fledge::MobileExtensions::Rust.android("x86_64-linux-android", ndk:, compiler: "x86_64-linux-android34-clang", resource: ndk.resource_dir)
       #   # => { "CARGO_BUILD_TARGET" => "x86_64-linux-android", "CC_x86_64_linux_android" => cc, ... }
       #--
       # SPDX-SnippetEnd
       #++
-      def self.android(name, bin:, cc:, resource:)
+      def self.android(name, ndk:, compiler:, resource:)
         rust = triple(name)
         variable = rust.tr("-", "_")
-        toolchain = File.dirname(bin)
         {
           "CARGO_BUILD_TARGET" => rust,
-          "CC_#{variable}" => cc,
-          "CXX_#{variable}" => "#{cc}++",
-          "AR_#{variable}" => File.join(bin, "llvm-ar"),
-          "LIBCLANG_PATH" => File.join(toolchain, "lib"),
-          bindgen(rust) => "--target=#{File.basename(cc).delete_suffix('-clang')} --sysroot=#{File.join(toolchain, 'sysroot')} " \
-            "-resource-dir #{resource}",
+          "CC_#{variable}" => ndk.compiler(compiler),
+          "CXX_#{variable}" => ndk.compiler("#{compiler}++"),
+          "AR_#{variable}" => ndk.tool("llvm-ar"),
+          "LIBCLANG_PATH" => ndk.libclang_folder,
+          bindgen(rust) => "--target=#{compiler.delete_suffix('-clang')} --sysroot=#{ndk.sysroot} -resource-dir #{resource}",
         }
       end
 

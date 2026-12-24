@@ -38,6 +38,22 @@ class ReleaseFilesTest < Minitest::Test
     end
   end
 
+  # A run of CI uploads each runtime's kit beside it, and a release
+  # publishes none yet, but a runtime with no kit is one whose job
+  # uploaded less than it built.
+  def test_a_runtime_without_its_kit_is_refused_and_no_kit_is_gathered
+    in_folders do |runtimes, page, out|
+      kit = "fledge-kit-#{VERSION}-x86_64-linux.tar.gz"
+      File.delete(File.join(runtimes, kit))
+
+      error = assert_raises(ReleaseFiles::Mismatch) { ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION) }
+      assert_equal "The runtimes are not the release's (missing: #{kit}; unexpected: )", error.message
+
+      File.write(File.join(runtimes, kit), kit)
+      assert_empty ReleaseFiles.gather(runtimes:, page:, to: out, version: VERSION).grep(/kit/)
+    end
+  end
+
   def test_given_the_fledge_apps_each_desktop_platforms_is_gathered_under_its_archives_name
     in_folders do |runtimes, page, out|
       apps = apps_beside(out)
@@ -138,7 +154,7 @@ class ReleaseFilesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       runtimes = File.join(dir, "runtimes")
       FileUtils.mkdir_p(runtimes)
-      RuntimeBuilder.release_assets(version:).each { |name| File.write(File.join(runtimes, name), name) }
+      [*RuntimeBuilder.release_assets(version:), *RuntimeBuilder.kits(version:)].each { |name| File.write(File.join(runtimes, name), name) }
       default_runtimes(version).each { |name| pack(runtimes, name, FakeRuntime.sbom("Fledge" => "MIT")) }
       page = File.join(dir, "licensing.md")
       File.write(page, "# What Ships\n")

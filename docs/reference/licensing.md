@@ -220,7 +220,7 @@ The ruby in this platform's runtimes is [Outfit](https://github.com/outfit-rb)'s
 
 | Component | Version | License | How it ships |
 |---|---|---|---|
-| Fledge's embedding API, and the framework and index it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices |
+| Fledge's embedding API, and the framework and index it is built into | VERSION | `MIT` | FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices, and its C source in FledgeRuby/ |
 | Fledge's RubyGems defaults | VERSION | `MIT` | lib/ruby/4.1.0+8/rubygems/defaults/operating_system.rb in each slice of Outfit's XCFramework, which RubyGems loads as the app's Ruby starts |
 
 Its 82 default and bundled gems, the ones its Ruby installs, by the license Outfit's software bill of materials, `notices/outfit/sbom.spdx.json`, gives each:

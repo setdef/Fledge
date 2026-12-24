@@ -8,7 +8,9 @@ module Fledge
     # folder that holds nothing, with every name in UTF-8 and flagged as
     # such, as .NET's +ZipFile+ writes a folder. A <tt>.zip</tt> is a
     # Windows app's, which holds no symbolic link. It reads one file at a
-    # time, a piece at a time, so its memory does not grow with the app.
+    # time, a piece at a time, and never holds a whole file. Its memory still
+    # rises with the app's size, and levels off, and grows with the number of
+    # files, whose entries rubyzip keeps for the directory at the end.
     class ZipWriter # :nodoc:
       PIECE = 65_536
 
@@ -36,8 +38,7 @@ module Fledge
         end
       end
 
-      # A piece of this many bytes at a time, so that memory does not grow
-      # with the file.
+      # A piece of this many bytes at a time, so that no file is held whole.
       private def copy(zip, source)
         File.open(source, "rb") do |file|
           piece = String.new(capacity: PIECE)

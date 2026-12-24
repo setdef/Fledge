@@ -23,7 +23,7 @@ Signing seals files, so it comes after everything that changes them, and before 
 3. **The installers.** The disk image is signed after `hdiutil` writes it. NSIS signs the uninstaller and then the setup program as it writes them, through `!uninstfinalize` and `!finalize` lines that run the signer's command line. An MSIX package is signed after `makeappx` packs it.
 4. **Notarizing,** after the installers and before the archive: the disk image, or else the bundle, or else the folder, zipped with `ditto`. Stapling changes the bundle and the image, so the archive packs the stapled ones.
 
-Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon rcedit wrote.
+Because every app's specifics are in `fledge.cfg`, the launcher compiles nothing of one app in (ADR 001): what signing seals is the runtime's launcher, renamed, with, on Windows, the version resources and icon `fledge build` wrote.
 
 ## Retries
 

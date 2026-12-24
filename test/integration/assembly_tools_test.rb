@@ -7,7 +7,7 @@ require "open3"
 
 # Fledge::Assembly with the tools of the platform the app is for, on that
 # platform: on a Mac, codesign, plutil, and hdiutil; on
-# Windows, the real Windows runtime's launchers and rcedit, and Windows'
+# Windows, the real Windows runtime's launchers, and Windows'
 # own reading of a program's version information. test/assembly_test.rb
 # covers what fake runtimes alone show.
 class AssemblyToolsTest < Minitest::Test
@@ -42,19 +42,25 @@ class AssemblyToolsTest < Minitest::Test
   end
 
   # A windowed app runs launcherw.exe, a GUI program, renamed, with its
-  # identity; fledge.cfg names its identifier for the launcher's
+  # identity, which Windows reads back: its strings, its versions, and its
+  # icon at each size. fledge.cfg names its identifier for the launcher's
   # AppUserModelID.
   def test_a_windowed_windows_app_runs_the_gui_launcher
     windows!
     Dir.mktmpdir do |dir|
       app = WindowedApp.write(dir)
+      about = ['version "1.2.3.pre.4"', 'publisher "Zoë 株式会社"', 'copyright "© 2026 Zoë"', 'description "Grüße"']
+      File.write(File.join(app, "fledge.kdl"), about.join("\n"), mode: "a")
       assemble(dir, app, platform: WINDOWS)
 
       folder = File.join(dir, "dist", "Hello Window-x64-mingw-ucrt")
       assert_equal ["Hello Window.exe", "app", "fledge.cfg", "notices", "ruby"], Dir.children(folder).sort
       program = File.join(folder, "Hello Window.exe")
       assert_equal 2, subsystem(program)
-      assert_equal "Hello Window", version_info(program).fetch("FileDescription")
+      names = %w[FileDescription ProductName CompanyName LegalCopyright Comments OriginalFilename FileVersion ProductVersion]
+      assert_equal ["Hello Window", "Hello Window", "Zoë 株式会社", "© 2026 Zoë", "Grüße", "Hello Window.exe", "1.2.3.pre.4", "1.2.3.pre.4"],
+        version_info(program).values_at(*names)
+      assert_equal ["16 True", "32 True", "48 True", "64 True", "256 True"], program_icons(program, File.join(app, "art.ico"), [16, 32, 48, 64, 256])
       assert_includes File.read(File.join(folder, "fledge.cfg")), "\nidentifier = com.example.HelloWindow\n"
     end
   end
@@ -85,7 +91,7 @@ class AssemblyToolsTest < Minitest::Test
     end
   end
 
-  # The fake Windows runtime has the real runtime's launchers and rcedit
+  # The fake Windows runtime has the real runtime's launchers
   # but no NSIS, so its installer fails, and leaves nothing behind.
   def test_a_windows_runtime_without_nsis_fails_and_leaves_nothing
     windows!

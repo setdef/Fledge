@@ -8,7 +8,7 @@ require "open3"
 # fledge build --from APP, through real streams, with the tools
 # of the platform the app is for: on a Mac, plutil and codesign, which
 # write and seal the new bundle; on Windows, the real Windows runtime's
-# launchers and rcedit. test/build_from_test.rb covers the rest with
+# launchers. test/build_from_test.rb covers the rest with
 # fake runtimes alone.
 class BuildFromToolsTest < Minitest::Test
   include BuildFromHelpers
@@ -55,19 +55,22 @@ class BuildFromToolsTest < Minitest::Test
     refute_includes info, "com.example.Player"
   end
 
-  # On Windows the app has the runtime's launchers and rcedit, and NSIS
+  # On Windows the app has the runtime's launchers, and NSIS
   # only on an opt-in runtime (the build says it leaves NSIS out of this
   # one's), but not llvm-readobj, which reads compiled gems, and --from
   # builds none; with them, a Windows app is built from it with no runtime.
   def test_on_windows_an_app_with_build_tools_is_built_from_with_no_runtime
-    skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless Gem.win_platform? && FakeRuntime.windows
+    skip "a Windows app is built on Windows, with the real runtime's launchers" unless Gem.win_platform? && FakeRuntime.windows
     host = Fledge::Platform.local.name
     left_out = "build-tools leaves NSIS out of the app's tools folder, since its makensis holds LZMA's compressor, which is under the CPL-1.0 and which only an app on " \
       "the opt-in runtime may contain. Without NSIS, fledge build --from this app writes no setup program. " \
       "To have NSIS in the app, write accept-additional-license-obligations { opt-in-components } in fledge.kdl.\n"
     fledge = Fledge::Assembly::FledgeTool.new(FledgeFolder.write(@dir))
     from = built_player("build-tools #true\n", host:, says: left_out, fledge:)
-    assert_equal %w[fledge launcher.exe launcherw.exe rcedit.exe], Dir.children(File.join(from, "tools")).sort
+    assert_equal %w[fledge launcher.exe launcherw.exe], Dir.children(File.join(from, "tools")).sort
+    # An app an earlier build of this release wrote has rcedit beside its
+    # launchers, which --from has no use for.
+    File.write(File.join(from, "tools", "rcedit.exe"), "MZ")
     game("kind windowed\nidentifier \"com.example.Game\"\ninstallers\n")
 
     _, err, status = build("--from", from, "game", host:, env: no_runtime)

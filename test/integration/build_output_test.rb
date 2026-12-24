@@ -9,12 +9,9 @@ require "tmpdir"
 # What fledge build prints to standard output when the project's Gemfile
 # and gemspec print: the paths of what it wrote, and nothing else. The
 # evaluation runs in fledge build's own process, as bundle install's does.
-# Which resources a Windows program gets is not what it checks, so FLEDGE
-# runs exe/fledge with none written, and a Windows computer needs no
-# built runtime to run this test.
 class BuildOutputTest < Minitest::Test
   LIB = File.expand_path("../../lib", __dir__)
-  FLEDGE = File.expand_path("../support/fledge_without_rcedit.rb", __dir__)
+  FLEDGE = File.expand_path("../../exe/fledge", __dir__)
 
   def test_what_a_gemfile_and_a_gemspec_print_does_not_reach_standard_output
     Dir.mktmpdir do |dir|

@@ -5,13 +5,13 @@ require_relative "../support/binaries"
 require_relative "../support/gem_app_build"
 
 # fledge build for a gem-shaped app for Windows, on Windows,
-# where the build edits the launchers with rcedit, so the fake runtime
+# where the build edits the launchers, so the fake runtime
 # carries the real Windows runtime's (FakeRuntime.windows).
 class GemAppWindowsBuildTest < Minitest::Test
   include GemAppBuild
 
   def test_the_locked_gems_ship_for_windows_beside_the_runtimes_own
-    skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless FakeRuntime.windows
+    skip "a Windows app is built on Windows, with the real runtime's launchers" unless FakeRuntime.windows
     root, _, windows = locked_gems_project
 
     out, err, status = build(File.join(root, "exe/my_app"), host: "x64-mingw-ucrt")
@@ -25,7 +25,7 @@ class GemAppWindowsBuildTest < Minitest::Test
   # it the gems need, which the launcher looks for in System32 before
   # Ruby starts.
   def test_the_launcher_is_told_the_visual_c_runtime_a_central_app_assumes
-    skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless FakeRuntime.windows
+    skip "a Windows app is built on Windows, with the real runtime's launchers" unless FakeRuntime.windows
     linked = FakeGem.build(@gems, "linked", "1.0.0", platform: "x64-mingw-ucrt",
       files: { "vendor/libui.x64.dll" => Binaries.pe(needed: %w[d2d1.dll DWrite.dll msvcrt.dll WINDOWSCODECS.dll MSVCP140.dll VCRUNTIME140.dll VCRUNTIME140_1.dll]) })
     root = project(dependencies: { "linked" => ">= 0" }, locked: [linked])
@@ -44,7 +44,7 @@ class GemAppWindowsBuildTest < Minitest::Test
   # does not look for it, as Fledge 0.17.0's runtime held libffi-8.dll,
   # and builds when the runtime holds it in its bin folder.
   def test_a_runtime_dll_where_windows_does_not_look_is_refused_in_plain_words
-    skip "a Windows app is built on Windows, with the real runtime's launchers and rcedit" unless FakeRuntime.windows
+    skip "a Windows app is built on Windows, with the real runtime's launchers" unless FakeRuntime.windows
     windows = Fledge::Platform.find("x64-mingw-ucrt")
     linked = FakeGem.build(@gems, "linked", "1.0.0", platform: "x64-mingw-ucrt",
       files: { "lib/linked.so" => Binaries.pe(needed: %w[libgmp-10.dll KERNEL32.dll]) })

@@ -534,7 +534,7 @@ class BuildFromTest < Minitest::Test
   end
 
   # Windows' programs carry their app's identity in their resources, so
-  # a Windows app built from another takes fresh launchers, and rcedit,
+  # a Windows app built from another takes fresh launchers
   # from the runtime, which no app holds yet, and downloads nothing.
   def test_on_windows_the_runtime_must_be_on_this_computer
     from = File.join(@dir, "Player-x64-mingw-ucrt")
@@ -548,10 +548,27 @@ class BuildFromTest < Minitest::Test
     out, err, status = build("--from", from, "game", host: "x64-mingw-ucrt", env: { "XDG_CACHE_HOME" => cache })
 
     assert_equal [1, ""], [status, out]
-    assert_equal "fledge build: --from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
+    assert_equal "fledge build: --from takes a Windows app's launchers from the tools folder of an app built with build-tools #true, " \
       "which #{from} has not, or else from Fledge #{Fledge::VERSION}'s runtime for x64-mingw-ucrt, which this computer has not: " \
       "put #{FakeRuntime.archive_name(Fledge::Platform.find('x64-mingw-ucrt'))} in FLEDGE_RUNTIME_DIR or #{File.join(cache, 'fledge', 'runtimes')}.\n", err
     refute_path_exists File.join(@dir, "dist", "Game-x64-mingw-ucrt")
+  end
+
+  # A tools folder that lacks a launcher of either kind gives a Windows
+  # app none, so they come from the runtime.
+  def test_on_windows_tools_without_both_launchers_give_none
+    from = File.join(@dir, "Player-x64-mingw-ucrt")
+    FileUtils.mkdir_p([File.join(from, "app"), File.join(from, "tools")])
+    File.write(File.join(from, "Player.exe"), "MZ")
+    File.write(File.join(from, "tools", "launcher.exe"), "MZ")
+    File.write(File.join(from, "fledge.cfg"),
+      "# Written by fledge build #{Fledge::VERSION} for x64-mingw-ucrt: what this app's program runs.\n# Main program: Player\nentry = main.rb\n")
+    game
+
+    _, err, status = build("--from", from, "game", host: "x64-mingw-ucrt", env: no_runtime)
+
+    assert_equal 1, status
+    assert_includes err, "--from takes a Windows app's launchers from the tools folder of an app built with build-tools #true"
   end
 
   # ADR 111: build-tools puts NSIS in an app only when its project chose

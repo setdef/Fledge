@@ -318,7 +318,7 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","ArrayDeclaration","log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new","log: nil, project: ProjectFiles.new(app), needs: [\"pym was here\"], timestamped: false, fledge: FledgeTool.new"]
   - ["FalselyAccepted","BlockStatement","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : nil)], @platform, floor:)"]
   - ["FalselyAccepted","BlockStatement","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? nil : [*@files, *@fledge.files])], @platform, floor:)"]
-  - ["FalselyAccepted","BlockStatement","WindowsResources.apply(path, identity:, tools:) if @platform.windows?","nil if @platform.windows?"]
+  - ["FalselyAccepted","BlockStatement","WindowsResources.apply(path, identity:) if @platform.windows?","nil if @platform.windows?"]
   - ["FalselyAccepted","BlockStatement","image = @beside_archive.find { |path| path.end_with?(Installers::SUFFIX.fetch(\"dmg\")) }","image = @beside_archive.find { |path| nil }"]
   - ["FalselyAccepted","BlockStatement","image = @beside_archive.find { |path| path.end_with?(Installers::SUFFIX.fetch(\"dmg\")) }","nil"]
   - ["FalselyAccepted","BlockStatement","return @glibc if defined?(@glibc)","nil if defined?(@glibc)"]
@@ -328,7 +328,7 @@ lib/fledge/assembly.rb:
   - ["FalselyAccepted","CallExpression","notarize(bundle)","nil"]
   - ["FalselyAccepted","ConditionalExpression","(@platform.windows? && program.identity.windowed?) ? WINDOWED_LAUNCHER : LAUNCHER","(false) ? WINDOWED_LAUNCHER : LAUNCHER"]
   - ["FalselyAccepted","ConditionalExpression","@glibc = NativeBuild::Floors.glibc([*app_entries, *(from ? [] : [*@files, *@fledge.files])], @platform, floor:)","@glibc = NativeBuild::Floors.glibc([*app_entries, *(true ? [] : [*@files, *@fledge.files])], @platform, floor:)"]
-  - ["FalselyAccepted","ConditionalExpression","WindowsResources.apply(path, identity:, tools:) if @platform.windows?","WindowsResources.apply(path, identity:, tools:) if false"]
+  - ["FalselyAccepted","ConditionalExpression","WindowsResources.apply(path, identity:) if @platform.windows?","WindowsResources.apply(path, identity:) if false"]
   - ["FalselyAccepted","ConditionalExpression","contents = bundle ? bundle.resources : folder","contents = false ? bundle.resources : folder"]
   - ["FalselyAccepted","ConditionalExpression","desktop(identity) if @platform.os == \"linux\" && identity.windowed?","desktop(identity) if true && identity.windowed?"]
   - ["FalselyAccepted","ConditionalExpression","entry = entry.with(content:) if content && entry.type == :file","entry = entry.with(content:) if content && true"]
@@ -353,7 +353,7 @@ lib/fledge/assembly.rb:
   - ["NoControls","BlockStatement","@project.notes.each { |note| @log&.puts note }","@project.notes.each { |note| nil }"]
   - ["NoControls","BlockStatement","File.symlink(File.join(File.basename(bundle.path), \"Contents\", \"MacOS\", File.basename(helper)), File.join(folder, File.basename(helper)))","nil"]
   - ["NoControls","BlockStatement","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| nil }"]
-  - ["NoControls","BlockStatement","helpers = helpers.map { |program| place_launcher(runtime, program, tools, into: macos) }","helpers = helpers.map { |program| nil }"]
+  - ["NoControls","BlockStatement","helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }","helpers = helpers.map { |program| nil }"]
   - ["NoControls","BlockStatement","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","nil if File.exist?(path) || File.symlink?(path)"]
   - ["NoControls","BlockStatement","signing if signing.is_a?(MacSigning)","nil if signing.is_a?(MacSigning)"]
   - ["NoControls","CallExpression","FileUtils.mkdir_p(macos)","nil"]
@@ -369,7 +369,7 @@ lib/fledge/assembly.rb:
   - ["NoControls","StringLiteral","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","raise Error, \"\" if File.exist?(path) || File.symlink?(path)"]
   - ["NoControls","SymbolLiteral","bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)","bundle.finish(runtime.launcher(LAUNCHER), helpers:, pym_was_here: mac_signing)"]
   - ["NoControls","SymbolLiteral","bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)","bundle.finish(runtime.launcher(LAUNCHER), pym_was_here: helpers, signing: mac_signing)"]
-  - ["NoControls","SymbolLiteral","helpers = helpers.map { |program| place_launcher(runtime, program, tools, into: macos) }","helpers = helpers.map { |program| place_launcher(runtime, program, tools, pym_was_here: macos) }"]
+  - ["NoControls","SymbolLiteral","helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }","helpers = helpers.map { |program| place_launcher(runtime, program, pym_was_here: macos) }"]
   tests:
   - "test/app_gems_test.rb"
   - "test/assembly_fledge_tool_test.rb"
@@ -798,14 +798,12 @@ lib/fledge/built_app.rb:
   - ["FalselyAccepted","ConditionalExpression","return nil if @system_libraries.empty? && typelibs.empty? && depends.empty? && changelog.nil?","return nil if false"]
   - ["FalselyAccepted","ConditionalExpression","return nil unless File.directory?(folder)","return nil unless true"]
   - ["FalselyAccepted","ConditionalExpression","return unless File.directory?(folder) && @platform.windows?","return unless true"]
-  - ["FalselyAccepted","ConditionalExpression","return unless Installers.formats(app, @platform).include?(\"nsis\")","return unless true"]
   - ["FalselyAccepted","ConditionalExpression","runtime = archive && Assembly::RuntimeFolder.new(archive, platform: @platform, app_names:, work:, only:)","runtime = false"]
   - ["FalselyAccepted","ConditionalExpression","while parent != \".\" && Dir.empty?(File.join(folder, parent))","while true && Dir.empty?(File.join(folder, parent))"]
   - ["FalselyAccepted","LogicalOperator","folder unless folder.start_with?(\"../\", \"/\") || folder == \"..\"","folder unless folder.start_with?(\"../\", \"/\") && folder == \"..\""]
   - ["FalselyAccepted","LogicalOperator","return unless File.directory?(folder) && @platform.windows?","return unless File.directory?(folder) || @platform.windows?"]
   - ["FalselyAccepted","MethodExpression","@programs = config.scan(/^\\[(.+)\\]$/).flatten","@programs = config.scan(/^\\[(.+)\\]$/)"]
   - ["FalselyAccepted","MethodExpression","Dir.children(@contents).sort - [\"app\", Assembly::CONFIG, Assembly::TOOLS] - packaged - programs - identity","Dir.children(@contents) - [\"app\", Assembly::CONFIG, Assembly::TOOLS] - packaged - programs - identity"]
-  - ["FalselyAccepted","MethodExpression","folder if launchers.all? { |launcher| File.file?(launcher) }","folder if launchers.any? { |launcher| File.file?(launcher) }"]
   - ["FalselyAccepted","MethodExpression","folder unless folder.start_with?(\"../\", \"/\") || folder == \"..\"","folder unless folder.end_with?(\"../\", \"/\") || folder == \"..\""]
   - ["FalselyAccepted","MethodExpression","found.first if found.size == 1","found.last if found.size == 1"]
   - ["FalselyAccepted","MethodExpression","paths.uniq.select { |path| File.exist?(File.join(project, path)) }","paths.select { |path| File.exist?(File.join(project, path)) }"]
@@ -846,7 +844,6 @@ lib/fledge/built_app.rb:
   - ["NoControls","BlockStatement","raise Error, \"an app named #{taken} would collide with #{@given}'s #{name}. Give it another name.\" if taken","nil if taken"]
   - ["NoControls","BlockStatement","return -> (name) { File.join(folder, @platform.executable(name)) } if @platform.windows?","nil if @platform.windows?"]
   - ["NoControls","BlockStatement","return -> (name) { File.join(folder, @platform.executable(name)) } if @platform.windows?","return -> (name) { nil } if @platform.windows?"]
-  - ["NoControls","BlockStatement","return unless Installers.formats(app, @platform).include?(\"nsis\")","nil unless Installers.formats(app, @platform).include?(\"nsis\")"]
   - ["NoControls","NumberLiteral","next [Entry.file(\"app/#{path}\", File.binread(full), mode: File.executable?(full) ? 0o755 : 0o644)] unless File.directory?(full)","next [Entry.file(\"app/#{path}\", File.binread(full), mode: File.executable?(full) ? 0 : 0o644)] unless File.directory?(full)"]
   - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"darwin\"","Command.run(\"\", \"--force\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"darwin\""]
   - ["NoControls","StringLiteral","Command.run(\"codesign\", \"--force\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"darwin\"","Command.run(\"codesign\", \"\", \"--sign\", \"-\", copy, install: MacBundle::INSTALL) if @platform.os == \"darwin\""]
@@ -1266,24 +1263,23 @@ lib/fledge/cli/settings.rb:
 lib/fledge/command.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : \"\")","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : nil)"]
+  - ["FalselyAccepted","BlockStatement","output.dup.force_encoding(Encoding::UTF_8).scrub.strip","nil"]
   - ["FalselyAccepted","BlockStatement","stdin_data = input ? File.binread(input) : \"\"","stdin_data = input ? File.binread(input) : nil"]
   - ["FalselyAccepted","BooleanLiteral","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : \"\")","output, error, status = Open3.capture3(*command, binmode: false, chdir:, stdin_data: input ? File.binread(input) : \"\")"]
   - ["FalselyAccepted","ConditionalExpression","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : \"\")","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: false ? File.binread(input) : \"\")"]
   - ["FalselyAccepted","ConditionalExpression","return output if status.success?","return output if true"]
-  - ["FalselyAccepted","ConditionalExpression","return output if status.success?","return output if true"]
   - ["FalselyAccepted","ConditionalExpression","stdin_data = input ? File.binread(input) : \"\"","stdin_data = false ? File.binread(input) : \"\""]
   - ["FalselyAccepted","MethodExpression","Error.new([\"fledge could not run #{File.basename(command.first.to_s)} (#{error.message}).\", install].compact.join(\" \"))","Error.new([\"fledge could not run #{File.basename(command.first.to_s)} (#{error.message}).\", install].join(\" \"))"]
+  - ["FalselyAccepted","MethodExpression","output.dup.force_encoding(Encoding::UTF_8).scrub.strip","output.dup.force_encoding(Encoding::UTF_8).scrub"]
+  - ["FalselyAccepted","MethodExpression","raise Error, \"#{File.basename(command.first.to_s)} failed (#{status}):\\n#{text(output)}\"","raise Error, \"#{File.basename(command.last.to_s)} failed (#{status}):\\n#{text(output)}\""]
   - ["FalselyAccepted","StringLiteral","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : \"\")","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : \"pym was here!\")"]
+  - ["FalselyAccepted","StringLiteral","raise Error, \"#{File.basename(command.first.to_s)} failed (#{status}):\\n#{text(output)}\"","raise Error, \"\""]
   - ["FalselyAccepted","StringLiteral","stdin_data = input ? File.binread(input) : \"\"","stdin_data = input ? File.binread(input) : \"pym was here!\""]
   - ["NoControls","BlockStatement","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? File.binread(input) : \"\")","output, error, status = Open3.capture3(*command, binmode: true, chdir:, stdin_data: input ? nil : \"\")"]
-  - ["NoControls","BlockStatement","output.dup.force_encoding(Encoding::UTF_8).scrub.strip","nil"]
   - ["NoControls","BlockStatement","stdin_data = input ? File.binread(input) : \"\"","stdin_data = input ? nil : \"\""]
-  - ["NoControls","MethodExpression","output.dup.force_encoding(Encoding::UTF_8).scrub.strip","output.dup.force_encoding(Encoding::UTF_8).scrub"]
   - ["NoControls","MethodExpression","raise Error, \"#{File.basename(command.first.to_s)} failed (#{status}):\\n#{text(error)}\"","raise Error, \"#{File.basename(command.last.to_s)} failed (#{status}):\\n#{text(error)}\""]
-  - ["NoControls","MethodExpression","raise Error, \"#{File.basename(command.first.to_s)} failed (#{status}):\\n#{text(output)}\"","raise Error, \"#{File.basename(command.last.to_s)} failed (#{status}):\\n#{text(output)}\""]
   - ["NoControls","NullLiteral","def self.missing(command, error, install: nil)","def self.missing(command, error, install: \"pym was here!\")"]
   - ["NoControls","StringLiteral","raise Error, \"#{File.basename(command.first.to_s)} failed (#{status}):\\n#{text(error)}\"","raise Error, \"\""]
-  - ["NoControls","StringLiteral","raise Error, \"#{File.basename(command.first.to_s)} failed (#{status}):\\n#{text(output)}\"","raise Error, \"\""]
   tests:
   - "test/app_gems_test.rb"
   - "test/app_image_test.rb"
@@ -1294,10 +1290,12 @@ lib/fledge/command.rb:
   - "test/build_from_test.rb"
   - "test/carried_gems_test.rb"
   - "test/deb_test.rb"
+  - "test/default_contents_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/ios_framework_tools_test.rb"
   - "test/license_audit_test.rb"
   - "test/linkage_test.rb"
+  - "test/mobile_android_targets_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_extensions_test.rb"
   - "test/mobile_gem_host_test.rb"
@@ -1309,6 +1307,7 @@ lib/fledge/command.rb:
   - "test/packages_test.rb"
   - "test/phone_run_test.rb"
   - "test/pin_check_test.rb"
+  - "test/release_files_test.rb"
   - "test/runtime_comparison_test.rb"
   - "test/runtime_contents_test.rb"
   - "test/runtime_proof_test.rb"
@@ -6085,52 +6084,70 @@ lib/fledge/visual_c_runtime.rb:
   - "test/visual_c_runtime_test.rb"
 lib/fledge/windows_resources.rb:
   misses:
-  - ["FalselyAccepted","ArrayDeclaration","arguments += [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]","arguments += []"]
-  - ["FalselyAccepted","ArrayDeclaration","arguments = strings(identity, File.basename(program)).flat_map { |key, value| [\"--set-version-string\", key, value] }","arguments = strings(identity, File.basename(program)).flat_map { |key, value| [] }"]
-  - ["FalselyAccepted","AssignmentOperator","arguments += [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]","arguments -= [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]"]
-  - ["FalselyAccepted","BlockStatement","FileUtils.rm_rf(work)","nil"]
-  - ["FalselyAccepted","BlockStatement","copy = File.join(work, RCEDIT)","nil"]
-  - ["FalselyAccepted","BlockStatement","rcedit = tools && File.join(tools, RCEDIT)","nil"]
-  - ["FalselyAccepted","BlockStatement","work = Dir.mktmpdir(\"fledge-rcedit\")","nil"]
-  - ["FalselyAccepted","BooleanLiteral","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit && File.file?(rcedit)","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" if rcedit && File.file?(rcedit)"]
-  - ["FalselyAccepted","CallExpression","FileUtils.cp(rcedit, copy)","nil"]
-  - ["FalselyAccepted","CallExpression","numbers(identity.version)","nil"]
-  - ["FalselyAccepted","CallExpression","run(rcedit, program, *arguments)","nil"]
-  - ["FalselyAccepted","ConditionalExpression","arguments += [\"--set-icon\", icon.file(\"ico\")] if icon","arguments += [\"--set-icon\", icon.file(\"ico\")] if false"]
-  - ["FalselyAccepted","ConditionalExpression","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit && File.file?(rcedit)","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless false"]
-  - ["FalselyAccepted","ConditionalExpression","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit && File.file?(rcedit)","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless true"]
-  - ["FalselyAccepted","ConditionalExpression","raise Error, \"the version #{version} does not begin with a number\" if parts.empty?","raise Error, \"the version #{version} does not begin with a number\" if false"]
-  - ["FalselyAccepted","ConditionalExpression","rcedit = tools && File.join(tools, RCEDIT)","rcedit = false"]
   - ["FalselyAccepted","EqualityOperator","too_large = parts.find { |part| part > MAX_PART }","too_large = parts.find { |part| part >= MAX_PART }"]
-  - ["FalselyAccepted","LogicalOperator","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit && File.file?(rcedit)","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit || File.file?(rcedit)"]
-  - ["FalselyAccepted","LogicalOperator","rcedit = tools && File.join(tools, RCEDIT)","rcedit = tools || File.join(tools, RCEDIT)"]
-  - ["FalselyAccepted","MethodExpression","parts = version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(4).map(&:to_i)","parts = version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.last(4).map(&:to_i)"]
+  - ["FalselyAccepted","Regex","LEADING_NUMBERS = /\\A\\d+(?:\\.\\d+)*/","LEADING_NUMBERS = /\\A\\d(?:\\.\\d+)*/"]
+  - ["FalselyAccepted","Regex","LEADING_NUMBERS = /\\A\\d+(?:\\.\\d+)*/","LEADING_NUMBERS = /\\A\\d+(?:\\.\\d)*/"]
   - ["FalselyAccepted","Regex","parts = version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(4).map(&:to_i)","parts = version.split(\".\").take_while { |part| part.match?(/\\A\\d+/) }.first(4).map(&:to_i)"]
   - ["FalselyAccepted","Regex","parts = version.split(\".\").take_while { |part| part.match?(/\\A\\d+\\z/) }.first(4).map(&:to_i)","parts = version.split(\".\").take_while { |part| part.match?(/\\d+\\z/) }.first(4).map(&:to_i)"]
-  - ["FalselyAccepted","StringLiteral","\"LegalCopyright\" => identity.copyright,","\"\" => identity.copyright,"]
-  - ["FalselyAccepted","StringLiteral","Command.run(copy, *, install: \"Windows runtimes from Fledge 0.0.1.pre.8 on carry it.\")","Command.run(copy, *, install: \"\")"]
-  - ["FalselyAccepted","StringLiteral","RCEDIT = \"rcedit.exe\"","RCEDIT = \"\""]
-  - ["FalselyAccepted","StringLiteral","arguments += [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]","arguments += [\"\", identity.version, \"--set-product-version\", identity.version]"]
-  - ["FalselyAccepted","StringLiteral","arguments += [\"--set-file-version\", identity.version, \"--set-product-version\", identity.version]","arguments += [\"--set-file-version\", identity.version, \"\", identity.version]"]
-  - ["FalselyAccepted","StringLiteral","arguments = strings(identity, File.basename(program)).flat_map { |key, value| [\"--set-version-string\", key, value] }","arguments = strings(identity, File.basename(program)).flat_map { |key, value| [\"\", key, value] }"]
-  - ["FalselyAccepted","StringLiteral","work = Dir.mktmpdir(\"fledge-rcedit\")","work = Dir.mktmpdir(\"\")"]
-  - ["NoControls","ArrayDeclaration","arguments += [\"--set-icon\", icon.file(\"ico\")] if icon","arguments += [] if icon"]
-  - ["NoControls","AssignmentOperator","arguments += [\"--set-icon\", icon.file(\"ico\")] if icon","arguments -= [\"--set-icon\", icon.file(\"ico\")] if icon"]
-  - ["NoControls","BlockStatement","arguments += [\"--set-icon\", icon.file(\"ico\")] if icon","nil if icon"]
-  - ["NoControls","BlockStatement","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit && File.file?(rcedit)","nil unless rcedit && File.file?(rcedit)"]
-  - ["NoControls","BlockStatement","raise Error, \"the version #{version} does not begin with a number\" if parts.empty?","nil if parts.empty?"]
-  - ["NoControls","StringLiteral","arguments += [\"--set-icon\", icon.file(\"ico\")] if icon","arguments += [\"\", icon.file(\"ico\")] if icon"]
-  - ["NoControls","StringLiteral","arguments += [\"--set-icon\", icon.file(\"ico\")] if icon","arguments += [\"--set-icon\", icon.file(\"\")] if icon"]
-  - ["NoControls","StringLiteral","raise Error, \"the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on\" unless rcedit && File.file?(rcedit)","raise Error, \"\" unless rcedit && File.file?(rcedit)"]
-  - ["NoControls","StringLiteral","raise Error, \"the version #{version} does not begin with a number\" if parts.empty?","raise Error, \"\" if parts.empty?"]
   tests:
   - "test/build_command_test.rb"
   - "test/installers_test.rb"
   - "test/msix_test.rb"
   - "test/nsis_test.rb"
   - "test/windows_resources_test.rb"
-  static:
-  - ["FalselyAccepted","StringLiteral","RCEDIT = \"rcedit.exe\"","RCEDIT = \"\""]
+lib/fledge/windows_resources/executable.rb:
+  misses: []
+  tests:
+  - "test/build_command_test.rb"
+  - "test/windows_resources_executable_test.rb"
+  - "test/windows_resources_test.rb"
+lib/fledge/windows_resources/icon.rb:
+  misses: []
+  tests:
+  - "test/windows_resources_icon_test.rb"
+  - "test/windows_resources_test.rb"
+lib/fledge/windows_resources/tree.rb:
+  misses: []
+  tests:
+  - "test/build_command_test.rb"
+  - "test/windows_resources_executable_test.rb"
+  - "test/windows_resources_test.rb"
+  - "test/windows_resources_tree_test.rb"
+  unsure:
+  - ["ArithmeticOperator","[0, 0, 0, 0, 0, entries.size].pack(\"VVvvvv\") + entries.map { |entry| entry.pack(\"VV\") }.join","[0, 0, 0, 0, 0, entries.size].pack(\"VVvvvv\") - entries.map { |entry| entry.pack(\"VV\") }.join"]
+  - ["ArithmeticOperator","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size + 1) if key.first(directory.size) == directory }.uniq] }","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size - 1) if key.first(directory.size) == directory }.uniq] }"]
+  - ["ArithmeticOperator","data << (\"\\0\".b * (-(at + data.bytesize) % 8))","data << (\"\\0\".b * (-(at + data.bytesize) * 8))"]
+  - ["ArithmeticOperator","data << (\"\\0\".b * (-(at + data.bytesize) % 8))","data << (\"\\0\".b / (-(at + data.bytesize) % 8))"]
+  - ["ArithmeticOperator","directories + entries.join + data","directories + entries.join - data"]
+  - ["ArithmeticOperator","directories + entries.join + data","directories - entries.join + data"]
+  - ["ArrayDeclaration","[0, 0, 0, 0, 0, entries.size].pack(\"VVvvvv\") + entries.map { |entry| entry.pack(\"VV\") }.join","[].pack(\"VVvvvv\") + entries.map { |entry| entry.pack(\"VV\") }.join"]
+  - ["ArrayDeclaration","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size + 1) if key.first(directory.size) == directory }.uniq] }","children = directories.to_h { |directory| [] }"]
+  - ["ArrayDeclaration","entries = children.fetch(directory).map { |child| [child.last, offsets.fetch(child) | ((child.size < 3) ? HIGH : 0)] }","entries = children.fetch(directory).map { |child| [] }"]
+  - ["ArrayDeclaration","entry = [rva + at + data.bytesize, bytes.bytesize, 0, 0].pack(\"VVVV\")","entry = [].pack(\"VVVV\")"]
+  - ["BlockStatement","@leaves = leaves","nil"]
+  - ["BlockStatement","at = directories.bytesize + (sorted.size * 16)","nil"]
+  - ["BlockStatement","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size + 1) if key.first(directory.size) == directory }.uniq] }","children = directories.to_h { |directory| nil }"]
+  - ["BlockStatement","directories = (0..2).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }","directories = (0..2).flat_map { |depth| nil }"]
+  - ["BlockStatement","directories = (0..2).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }","directories = (0..2).flat_map { |depth| sorted.map { |key, _| nil }.uniq }"]
+  - ["BlockStatement","entries = children.fetch(directory).map { |child| [child.last, offsets.fetch(child) | ((child.size < 3) ? HIGH : 0)] }","entries = children.fetch(directory).map { |child| [child.last, offsets.fetch(child) | ((child.size < 3) ? HIGH : nil)] }"]
+  - ["BlockStatement","entries = children.fetch(directory).map { |child| [child.last, offsets.fetch(child) | ((child.size < 3) ? HIGH : 0)] }","entries = children.fetch(directory).map { |child| [child.last, offsets.fetch(child) | ((child.size < 3) ? nil : 0)] }"]
+  - ["BlockStatement","entries = children.fetch(directory).map { |child| [child.last, offsets.fetch(child) | ((child.size < 3) ? HIGH : 0)] }","entries = children.fetch(directory).map { |child| nil }"]
+  - ["BlockStatement","offsets[directory] = offset","nil"]
+  - ["BlockStatement","sorted = @leaves.sort","nil"]
+  - ["BlockStatement","sorted.each_with_index { |(key, _), index| offsets[key] = used + (index * 16) }","sorted.each_with_index { |(key, _), index| nil }"]
+  - ["CallExpression","lay_out(tables.join, sorted, rva)","nil"]
+  - ["MethodExpression","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size + 1) if key.first(directory.size) == directory }.uniq] }","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.last(directory.size + 1) if key.first(directory.size) == directory }.uniq] }"]
+  - ["MethodExpression","directories = (0..2).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }","directories = (0..2).flat_map { |depth| sorted.map { |key, _| key.last(depth) }.uniq }"]
+  - ["NumberLiteral","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size + 1) if key.first(directory.size) == directory }.uniq] }","children = directories.to_h { |directory| [directory, sorted.filter_map { |key, _| key.first(directory.size + 0) if key.first(directory.size) == directory }.uniq] }"]
+  - ["NumberLiteral","data << (\"\\0\".b * (-(at + data.bytesize) % 8))","data << (\"\\0\".b * (-(at + data.bytesize) % 0))"]
+  - ["NumberLiteral","directories = (0..2).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }","directories = (0..0).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }"]
+  - ["RangeOperator","directories = (0..2).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }","directories = (0...2).flat_map { |depth| sorted.map { |key, _| key.first(depth) }.uniq }"]
+lib/fledge/windows_resources/version_info.rb:
+  misses: []
+  tests:
+  - "test/build_command_test.rb"
+  - "test/windows_resources_test.rb"
+  - "test/windows_resources_version_info_test.rb"
 lib/fledge/windows_sdk.rb:
   misses: []
   tests:

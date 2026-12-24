@@ -92,8 +92,8 @@ module Fledge
     WINDOWED_LAUNCHER = "launcherw"
 
     # The runtime's folder of what fledge build runs or copies and no app
-    # holds: the AppImage runtime in a Linux runtime, and rcedit and NSIS
-    # in a Windows one.
+    # holds: the AppImage runtime in a Linux runtime, and NSIS and
+    # llvm-readobj in a Windows one.
     TOOLS = "tools"
 
     # The file beside the launcher that says what it runs. The launcher
@@ -441,7 +441,7 @@ module Fledge
         @files.each { |entry| add(contents, entry) }
         tools = runtime.tools
         add_fledge(contents, runtime)
-        finish(bundle, runtime, tools)
+        finish(bundle, runtime)
         BuildTools.new(runtime, platform: @platform, opt_in: @app.config.opt_in_components?).copy_into(contents) if @app.config.build_tools
         check_default(contents)
         @beside_archive = write_beside_archive(tools, work)
@@ -487,15 +487,16 @@ module Fledge
     end
 
     # Places a copy of the runtime's launcher for +program+ in +into+:
-    # on Windows with the program's resources in it, which the rcedit in
-    # +tools+ writes; on Linux, after a windowed program's desktop entry.
-    private def place_launcher(runtime, program, tools, into: folder)
+    # on Windows with the program's resources in it
+    # (Fledge::WindowsResources); on Linux, after a windowed program's
+    # desktop entry.
+    private def place_launcher(runtime, program, into: folder)
       path = File.join(into, @platform.executable(program.name))
       raise Error, "an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name." if File.exist?(path) || File.symlink?(path)
 
       FileUtils.cp(runtime.launcher(launcher_name(program)), path, preserve: true)
       identity = program.identity
-      WindowsResources.apply(path, identity:, tools:) if @platform.windows?
+      WindowsResources.apply(path, identity:) if @platform.windows?
       desktop(identity) if @platform.os == "linux" && identity.windowed?
       path
     end
@@ -535,9 +536,9 @@ module Fledge
     # A bundle's program is the windowed one (App#main); a console program
     # beside it lives in the bundle's +MacOS+ folder, as a bundle's helper
     # tools do, linked from the app's folder.
-    private def finish(bundle, runtime, tools)
+    private def finish(bundle, runtime)
       unless bundle
-        @app.programs.each { |program| place_launcher(runtime, program, tools) }
+        @app.programs.each { |program| place_launcher(runtime, program) }
         @signing&.sign_folder(folder)
         return
       end
@@ -546,7 +547,7 @@ module Fledge
       helpers = @app.programs.reject { |program| program == main }
       macos = bundle.executables
       FileUtils.mkdir_p(macos)
-      helpers = helpers.map { |program| place_launcher(runtime, program, tools, into: macos) }
+      helpers = helpers.map { |program| place_launcher(runtime, program, into: macos) }
       bundle.finish(runtime.launcher(LAUNCHER), helpers:, signing: mac_signing)
       helpers.each do |helper|
         File.symlink(File.join(File.basename(bundle.path), "Contents", "MacOS", File.basename(helper)), File.join(folder, File.basename(helper)))

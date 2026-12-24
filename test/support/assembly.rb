@@ -57,12 +57,12 @@ module AssemblyHelpers
   end
 
   # A Windows app is built on Windows, with the real Windows runtime's
-  # launchers and rcedit (FakeRuntime.windows).
+  # launchers (FakeRuntime.windows).
   def windows!
     skip "a Windows app is built on Windows" unless Gem.win_platform?
     return if FakeRuntime.windows
 
-    message = "no Windows runtime in FLEDGE_RUNTIME_DIR or tmp/runtime, whose launchers and rcedit these tests run"
+    message = "no Windows runtime in FLEDGE_RUNTIME_DIR or tmp/runtime, whose launchers these tests run"
     ENV["FLEDGE_REQUIRE_RUNTIME"] ? flunk(message) : skip(message)
   end
 
@@ -77,10 +77,44 @@ module AssemblyHelpers
   # Explorer's Properties dialog shows it.
   def version_info(path)
     script = "(Get-Item -LiteralPath $env:PROGRAM).VersionInfo | Select-Object FileDescription, ProductName, CompanyName, " \
-      "LegalCopyright, OriginalFilename, FileVersion, ProductVersion, FileMajorPart | ConvertTo-Json"
-    out, status = Open3.capture2e({ "PROGRAM" => path }, "powershell", "-NoProfile", "-NonInteractive", "-Command", script)
+      "LegalCopyright, Comments, OriginalFilename, FileVersion, ProductVersion, FileMajorPart | ConvertTo-Json"
+    JSON.parse(powershell(script, "PROGRAM" => path))
+  end
+
+  # Whether the icon Windows takes from the program at +path+ at each of
+  # +sizes+, as Explorer and the taskbar do, is the one it loads from the
+  # .ico file at +ico+ at that size, as "SIZE True" lines.
+  def program_icons(path, ico, sizes)
+    powershell(ICONS_SCRIPT, "PROGRAM" => path, "ICO" => ico, "SIZES" => sizes.join(" ")).split(/\r?\n/)
+  end
+
+  ICONS_SCRIPT = <<~POWERSHELL
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName System.Drawing
+    Add-Type -Namespace Fledge -Name User -MemberDefinition @'
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern uint PrivateExtractIconsW(string file, int index, int width, int height, IntPtr[] icons, uint[] ids, uint count, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr LoadImageW(IntPtr instance, string name, uint type, int width, int height, uint flags);
+    '@
+    function Pixels($handle) {
+      $stream = New-Object IO.MemoryStream
+      [Drawing.Icon]::FromHandle($handle).ToBitmap().Save($stream, [Drawing.Imaging.ImageFormat]::Png)
+      [Convert]::ToBase64String($stream.ToArray())
+    }
+    foreach ($size in [int[]]($env:SIZES -split ' ')) {
+      $found = New-Object IntPtr[] 1
+      [void][Fledge.User]::PrivateExtractIconsW($env:PROGRAM, 0, $size, $size, $found, (New-Object uint32[] 1), 1, 0)
+      $file = [Fledge.User]::LoadImageW([IntPtr]::Zero, $env:ICO, 1, $size, $size, 0x10)
+      "$size $((Pixels $found[0]) -ceq (Pixels $file))"
+    }
+  POWERSHELL
+
+  private def powershell(script, env)
+    script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8\n#{script}"
+    out, status = Open3.capture2e(env, "powershell", "-NoProfile", "-NonInteractive", "-Command", script)
     assert_predicate status, :success?, out
-    JSON.parse(out)
+    out.force_encoding(Encoding::UTF_8)
   end
 
   def mac!

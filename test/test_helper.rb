@@ -19,6 +19,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "tmpdir"
+require_relative "support/windows_program"
 
 # The runtimes the integration tests build apps from, in tmp/runtime or
 # the folder FLEDGE_RUNTIME_DIR names, are this checkout's own, which
@@ -29,7 +30,7 @@ ENV["FLEDGE_RUNTIME_DIR_UNCHECKED"] = "1"
 
 # Builds runtime archives shaped like the ones rake runtime writes, small
 # enough for a unit test: a launcher that is a shell script (on Windows,
-# the real Windows runtime's launchers and rcedit when they are at hand
+# the real Windows runtime's launchers when they are at hand
 # in an integration test, FakeRuntime.windows), a library file, Ruby's rbconfig.rb and a default
 # gem's specification where a real runtime keeps them, and, except on
 # Windows, whose runtimes hold none, a symlink, under one top folder.
@@ -38,8 +39,8 @@ module FakeRuntime
   # Windows launchers where no real Windows runtime is at hand
   # (FakeRuntime.windows): only Windows' own tools read a program, and
   # only on Windows.
-  WINDOWS_CONSOLE = "MZ console"
-  WINDOWS_GUI = "MZ gui"
+  WINDOWS_CONSOLE = WindowsProgram.bytes
+  WINDOWS_GUI = WindowsProgram.bytes(subsystem: WindowsProgram::GUI)
 
   # Each runtime's Ruby's architecture, as its rbconfig.rb records it:
   # rv-ruby's macOS build is for macOS 14 (Darwin 23).
@@ -192,9 +193,9 @@ module FakeRuntime
   end
 
   # The launchers of +platform+'s runtime: +launcher+, and on Windows the
-  # console and windowed programs, with the rcedit a Windows runtime
-  # carries: the real runtime's (FakeRuntime.windows) where there is one,
-  # since only real programs and rcedit show what Windows makes of them.
+  # console and windowed programs: the real runtime's (FakeRuntime.windows)
+  # where there is one, since only a real program shows what Windows makes
+  # of it.
   def self.launchers(platform, launcher)
     return [Fledge::Entry.file("launcher", launcher, mode: 0o755)] unless platform.windows?
 
@@ -209,7 +210,7 @@ module FakeRuntime
     attr_accessor :real
   end
 
-  # The launchers and rcedit of the real Windows runtime, in
+  # The launchers and llvm-readobj of the real Windows runtime, in
   # FLEDGE_RUNTIME_DIR or tmp/runtime, on Windows, where they run, for an
   # integration test (FakeRuntime.real); or nil.
   def self.windows
@@ -234,7 +235,7 @@ module FakeRuntime
     Dir.mktmpdir("windows-runtime") do |dir|
       Fledge::Archive.unpack(archive, into: dir)
       top = Dir.glob(File.join(dir, "*")).first.to_s
-      %w[launcher.exe launcherw.exe tools/rcedit.exe tools/llvm-readobj.exe].map do |path|
+      %w[launcher.exe launcherw.exe tools/llvm-readobj.exe].map do |path|
         Fledge::Entry.file(path, File.binread(File.join(top, path)), mode: 0o755)
       end
     end

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "fileutils"
-require "tmpdir"
-require_relative "command"
 require_relative "error"
+require_relative "windows_resources/executable"
+require_relative "windows_resources/icon"
+require_relative "windows_resources/version_info"
 
 module Fledge
   # Puts an app's identity into its Windows program: its icon and its
@@ -15,19 +15,18 @@ module Fledge
   # them, every app built with Fledge would show the launcher's blank icon and
   # its bare file name.
   #
-  # This module has rcedit write them, as electron-builder and
-  # electron-packager have it write an Electron app's: Electron's own
-  # resource editor (MIT), which calls Windows' UpdateResource, so it
-  # runs on Windows, where each Windows app is built. The
-  # Windows runtime carries a pinned build of it in its +tools+ folder,
-  # which no app holds. It sets FileDescription, ProductName, and
+  # This module writes them, on any computer, since Windows' own call for
+  # it, UpdateResource, runs only on Windows: the version information
+  # (VersionInfo) and the icon (Icon), in a new resource section of the
+  # program (Executable). It sets FileDescription, ProductName, and
   # InternalName to the app's name, OriginalFilename to its program's,
   # CompanyName, LegalCopyright, and Comments when there are a
-  # publisher, a copyright, and a description, FileVersion and ProductVersion to the version as written,
-  # whose leading numbers rcedit makes FILEVERSION and PRODUCTVERSION,
-  # and the icon. rcedit keeps the launcher's manifest, which makes it
-  # aware of long paths and runs it as the person who starts it. A
-  # console app gets them too.
+  # publisher, a copyright, and a description, FileVersion and
+  # ProductVersion to the version as written, whose leading numbers are
+  # FILEVERSION and PRODUCTVERSION, and the icon. It keeps the launcher's
+  # manifest, which makes it aware of long paths and runs it as the person
+  # who starts it. A console app gets them too. It writes before the
+  # program is signed, and refuses a signed one.
   #
   # Use it through Fledge::Assembly.
   #
@@ -39,21 +38,22 @@ module Fledge
   # SPDX-License-Identifier: MIT-0
   #++
   #   identity = Fledge::App.at("my_app").identity
-  #   Fledge::WindowsResources.apply("dist/MyApp-x64-mingw-ucrt/MyApp.exe", identity:, tools: "/tmp/runtime/tools")
+  #   Fledge::WindowsResources.apply("dist/MyApp-x64-mingw-ucrt/MyApp.exe", identity:)
   #--
   # SPDX-SnippetEnd
   #++
   module WindowsResources
-    # rcedit's name in the Windows runtime's +tools+ folder.
-    RCEDIT = "rcedit.exe"
-
     # The largest part a Windows version number holds: 16 bits.
     MAX_PART = 65_535
 
-    # Writes the identity +identity+ into the Windows program at +program+
-    # with the rcedit in +tools+, the runtime's tools folder. Raises
-    # Fledge::Error when the runtime has no rcedit, the version cannot be
-    # a Windows one, or rcedit fails.
+    # The numbers a version begins with, though a letter or a hyphen
+    # follows the last without a period: 3.4 of 3.4rc1, which .numbers
+    # alone reads as 3.
+    LEADING_NUMBERS = /\A\d+(?:\.\d+)*/
+
+    # Writes the identity +identity+ into the Windows program at +program+.
+    # Raises Fledge::Error when the version cannot be a Windows one, the
+    # icon isn't a whole .ico file, or the program can't be rewritten whole.
     #
     # === Example
     #
@@ -62,37 +62,20 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   Fledge::WindowsResources.apply("dist/Hello-x64-mingw-ucrt/Hello.exe", identity:, tools:)
+    #   Fledge::WindowsResources.apply("dist/Hello-x64-mingw-ucrt/Hello.exe", identity:)
     #--
     # SPDX-SnippetEnd
     #++
-    def self.apply(program, identity:, tools:)
-      rcedit = tools && File.join(tools, RCEDIT)
-      raise Error, "the runtime has no tools/#{RCEDIT}, which Windows runtimes carry from Fledge 0.0.1.pre.8 on" unless rcedit && File.file?(rcedit)
-
-      numbers(identity.version)
-      arguments = strings(identity, File.basename(program)).flat_map { |key, value| ["--set-version-string", key, value] }
-      arguments += ["--set-file-version", identity.version, "--set-product-version", identity.version]
+    def self.apply(program, identity:)
+      name = File.basename(program)
+      version = identity.version
+      info = VersionInfo.new(numbers: numbers(version[LEADING_NUMBERS] || version),
+        strings: strings(identity, name).merge("FileVersion" => version, "ProductVersion" => version))
+      executable = Executable.new(File.binread(program), name:)
+      resources = executable.resources.replace(info.resources)
       icon = identity.icon
-      arguments += ["--set-icon", icon.file("ico")] if icon
-      run(rcedit, program, *arguments)
-    end
-
-    # Runs rcedit from a copy in the system's temporary folder. On
-    # Windows on ARM, the x86-64 emulator's cache service (XtaCache)
-    # keeps an emulated program open for a while after it exits, so the
-    # build's own folder, where the runtime's rcedit is, could not be
-    # deleted after it ran; the copy is the temporary folder's to clear,
-    # as makensis's is (Fledge::Nsis).
-    private_class_method def self.run(rcedit, *)
-      work = Dir.mktmpdir("fledge-rcedit")
-      begin
-        copy = File.join(work, RCEDIT)
-        FileUtils.cp(rcedit, copy)
-        Command.run(copy, *, install: "Windows runtimes from Fledge 0.0.1.pre.8 on carry it.")
-      ensure
-        FileUtils.rm_rf(work)
-      end
+      resources = resources.replace(Icon.new(File.binread(icon.file("ico")), name: "#{icon.name}.ico").resources(VersionInfo::LANGUAGE)) if icon
+      File.binwrite(program, executable.with_resources(resources))
     end
 
     # The version information's strings for +identity+, whose program is

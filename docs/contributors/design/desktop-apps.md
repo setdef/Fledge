@@ -14,7 +14,7 @@ This part lays a runtime, a project, and its gems out as an app folder, gives ea
 | `BuiltApp`, `BuiltApp::Tree` | an app fledge built, read for `--from`: its `fledge.cfg`, kept gems and lockfile, and launchers, standing in for a runtime folder |
 | `MacBundle` | a windowed Mac app's bundle: `Info.plist`, links in `Contents/MacOS`, the icon, and the signature |
 | `DesktopEntry`, `SharedMimeInfo` | a windowed Linux app's desktop entry and icons, and the definitions of the file types it defines |
-| `WindowsResources` | a Windows program's version resources and icon, written with rcedit |
+| `WindowsResources` | a Windows program's version resources and icon ([Windows resources](#windows-resources)) |
 | `Installers` | which installers an app gets on a platform, their file names, and what each needs from the app |
 | `Packages`, `Packages::Package`, `Packages::RubyGem`, `Packages::Npm`, `Packages::Wheel`, `Packages::Command` | which packages the project asks for, one package manager's package each, and the commands it installs |
 | `Packages::RubyStarter`, `Packages::NodeStarter`, `Packages::ShellStarter`, `Packages::PythonStarter` | the script or module a package starts a program with |
@@ -49,7 +49,23 @@ One `Identity` feeds every system's idea of an app:
 | icon | `NAME.icns` in the bundle | the `.exe`'s icon, the installer's icon | `share/icons/hicolor/SIZE/apps/IDENTIFIER.png`, the AppImage's `.DirIcon` |
 | file associations | `CFBundleDocumentTypes`, ranked Alternate | Open with entries and a folder verb, written by the setup program; file type associations in the MSIX manifest | the desktop entry's `MimeType`, and shared-mime-info definitions |
 
-The launcher is the same program in every app: each app's details live in `fledge.cfg` beside it, so nothing of one app is compiled into it (ADR 001). What Assembly changes in an app's copy, before signing it, is what each system reads from the file itself: on Windows, rcedit writes the version resources and icon. On macOS the launcher, renamed, is the bundle's executable; the bundle's `Contents/MacOS` holds links to the runtime's folders in `Contents/Resources`, so the launcher finds its `fledge.cfg` and Ruby beside it, as on other systems. A console program in a windowed Mac app's project lives in `Contents/MacOS` too, inside the bundle's signature, with a link to it at the top of the app folder.
+The launcher is the same program in every app: each app's details live in `fledge.cfg` beside it, so nothing of one app is compiled into it (ADR 001). What Assembly changes in an app's copy, before signing it, is what each system reads from the file itself: on Windows, `WindowsResources` writes the version resources and icon. On macOS the launcher, renamed, is the bundle's executable; the bundle's `Contents/MacOS` holds links to the runtime's folders in `Contents/Resources`, so the launcher finds its `fledge.cfg` and Ruby beside it, as on other systems. A console program in a windowed Mac app's project lives in `Contents/MacOS` too, inside the bundle's signature, with a link to it at the top of the app folder.
+
+## Windows resources
+
+Fledge writes a program's resources itself, so that any computer can write them, and one app's bytes don't depend on which did. `Executable` reads the program's headers, `Tree` its resource section, `VersionInfo` and `Icon` make the new resources, and `Executable` writes the tree as a section after the last one. No other section moves, so nothing that points into the program changes, and the old resource section stays, unused, as `.rsrc_o`. The code is ported from Ocran's.
+
+Traps:
+
+- **It runs before signing.** A signature follows the last section, so a signed program can't be rewritten whole, and is refused, as is one with anything else there.
+- **It reads only what Fledge's launchers have:** PE32+, and resources with numbers for types, IDs, and languages.
+- **A program's numbers are those its version begins with** (3.4 of `3.4rc1`), while `WindowsResources.numbers`, which the setup program and the MSIX package take, ends at the first part that isn't all digits (3).
+
+Options that lost:
+
+- **A dependency on the ocran gem.** Its class for this isn't part of its public interface, and the gem would bring a whole packager into Fledge.
+- **[resedit](https://github.com/jet2jet/resedit-js),** which needs Node.
+- **[rcedit](https://github.com/electron/rcedit),** which calls Windows' `UpdateResource`, so runs on Windows alone, and whose repository is archived. Keeping it for builds on Windows would leave two writers whose results could differ.
 
 ## Installers
 

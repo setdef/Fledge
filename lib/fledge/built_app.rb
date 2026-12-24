@@ -42,8 +42,8 @@ module Fledge
   # its Gemfile and lockfile, its <tt>.bundle</tt> settings, Bundler's
   # <tt>vendor/cache</tt>, and the folders inside its project that its
   # lockfile takes gems from. On Windows a program carries its app's
-  # identity in its resources, which rcedit adds to but cannot take away,
-  # so a new program and rcedit come from the app's own tools folder, which
+  # identity in its resources, which writing another's adds to but can't
+  # take away, so a new program comes from the app's own tools folder, which
   # an app built with +build-tools+ carries (Assembly::BuildTools), or else
   # from the runtime this Fledge would use, when this computer has it
   # (Runtimes#at_hand), and never from a download. The tools folder of the
@@ -372,7 +372,7 @@ module Fledge
 
       archive = @runtimes.at_hand(@platform)
       if archive.nil? && @platform.windows?
-        raise Error, "--from takes a Windows app's launchers and rcedit from the tools folder of an app built with build-tools #true, " \
+        raise Error, "--from takes a Windows app's launchers from the tools folder of an app built with build-tools #true, " \
           "which #{@given} has not, or else from Fledge #{VERSION}'s runtime for #{@platform}, which this computer has not: " \
           "put #{Runtimes.file_name(@platform, opt_in: @opt_in)} in FLEDGE_RUNTIME_DIR or #{@runtimes.cache}."
       end

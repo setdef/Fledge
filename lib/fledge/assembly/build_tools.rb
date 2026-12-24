@@ -13,7 +13,7 @@ module Fledge
     # whose plutil, codesign, ditto, and hdiutil are in /usr/bin, and whose
     # app's program is the runtime's launcher. On Windows it needs a fresh
     # launcher of each kind, since a program keeps its app's resources,
-    # and rcedit and NSIS; on Linux, AppImage's runtime, for an AppImage.
+    # and NSIS; on Linux, AppImage's runtime, for an AppImage.
     # Those are the runtime's launchers and tools folder, which no app
     # holds otherwise. This class copies them, as the runtime has them,
     # into the app's own TOOLS folder, but llvm-readobj, which reads the

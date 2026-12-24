@@ -268,6 +268,9 @@ if $PROGRAM_NAME == __FILE__
   # Fledge loads the rubyzip gem with the first wheel a build writes, and
   # sig/shims/rubyzip.rbs declares it, so it loads here too.
   require "zip"
+  # Fledge loads the fiddle gem with the first folder it locks on
+  # Windows, and sig/shims/fiddle.rbs declares it, so it loads here too.
+  require "fiddle"
   options[:lib].each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) }
   options[:lib].each do |dir|
     Dir.glob("**/*.rb", base: dir).sort.each { |file| require File.expand_path(file, dir) }

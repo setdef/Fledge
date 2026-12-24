@@ -1,0 +1,44 @@
+module Fledge
+  class MobileExtensions
+    module LockedFolder
+      interface _Function
+        def call: (*(String | Integer | Fiddle::Pointer | nil) arguments) -> Integer
+      end
+
+      type binder = ^(String library, String name, Array[Integer] arguments, Integer result) -> _Function
+
+      RULES: Array[String]
+      SDDL: String
+
+      def self.make: (String root, ?windows: WindowsSecurity) -> String
+
+      private def self.locked?: (String sddl) -> bool
+
+      def self.bind: (String? library, String name, Array[Integer] arguments, Integer result) -> _Function
+
+      class WindowsSecurity
+        TAKEN: Integer
+        ACCESS_LIST: Integer
+
+        @bind: binder
+        @last_error: ^() -> Integer?
+
+        def initialize: (?bind: binder, ?last_error: ^() -> Integer?) -> void
+
+        def create_folder: (String path, String sddl) -> void
+
+        def rules: (String path) -> String
+
+        private def call: (String library, String name, Array[String | Integer | Fiddle::Pointer | nil] values, Array[Integer] types) -> void
+
+        private def free: (Fiddle::Pointer holder) -> void
+
+        private def pointer: () -> Fiddle::Pointer
+
+        private def address: (Fiddle::Pointer holder) -> Integer
+
+        private def wide: (String text) -> String
+      end
+    end
+  end
+end

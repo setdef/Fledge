@@ -663,7 +663,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     ndk = android_ndk
     spaced = spaced_folder
     link = File.join(spaced, "Android Sdk")
-    File.symlink(ndk.root, link)
+    link_folder(ndk.root, link)
     gem = configured_gem
 
     built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) }, folder: spaced, ndk_root: link) { nil }
@@ -689,7 +689,7 @@ class MobileExtensionsBuildTest < Minitest::Test
     android_ndk
     gem = rake_gem("thing", <<~'RAKEFILE', files: { "thing.c" => "int thing(void) { return 1; }\n" })
       require "tmpdir"
-      task(:default) { sh "$CC -shared -fPIC -o libthing.so thing.c -L#{Dir.tmpdir}" }
+      task(:default) { sh "#{ENV.fetch('CC')} -shared -fPIC -o libthing.so thing.c -L#{Dir.tmpdir}" }
     RAKEFILE
 
     unpack_shared_runtimes(runtimes, android)
@@ -804,19 +804,6 @@ class MobileExtensionsBuildTest < Minitest::Test
     [phone, Fledge::Platform.local].each { |each| shared_runtime(runtimes, each) }
   end
 
-  # Yields with +folder+ as this process's temporary folder.
-  def with_temporary_folder(folder)
-    kept = ENV.to_h.slice("TMPDIR", "TEMP", "TMP")
-    ENV.update("TMPDIR" => folder, "TEMP" => folder, "TMP" => folder)
-    yield
-  ensure
-    ENV.update("TMPDIR" => kept["TMPDIR"], "TEMP" => kept["TEMP"], "TMP" => kept["TMP"]) if kept
-  end
-
-  def spaced_folder
-    File.join(@dir, "Jane Doe").tap { |folder| FileUtils.mkdir_p(folder) }
-  end
-
   # A gem whose extconf.rb runs a configure script that builds a library
   # with $CC and, where the target has one, $AR, as libffi's does.
   def configured_gem
@@ -916,6 +903,9 @@ class MobileExtensionsBuildTest < Minitest::Test
     FileUtils.mkdir_p([File.join(libffi, "include"), File.join(libffi, "lib")])
     File.write(File.join(libffi, "include", "ffi.h"), "int ffi_prep_closure_loc(void);\n")
     File.write(File.join(libffi, "lib", name), library)
+    # The build names this folder in flags, which mkmf splits at a space,
+    # so where the temporary folder has one, it goes by another name.
+    libffi = names.link(libffi)
     gem = extconf_gem("probe", <<~RUBY, "probe.c" => "#include <ruby.h>\nvoid Init_probe(void) { rb_define_module(\"Probe\"); }\n")
       require "mkmf"
       dir_config("ffi")

@@ -48,6 +48,10 @@ Gem::Specification.new do |spec|
   # Reads the command line, and prints its help, from the usage spec
   # (Fledge::CLI::CommandLine). From a tag of Ferro's too.
   spec.add_dependency "ferro-usage_lib", "~> 0.12"
+  # Calls Windows where Ruby has no call, to make a folder only the
+  # developer can use (Fledge::MobileExtensions::LockedFolder): a gem of
+  # Ruby's, which every runtime carries.
+  spec.add_dependency "fiddle", "~> 1.1"
   # Edits the RUNPATH of an ELF file a gem's build wrote, in pure Ruby
   # (Fledge::NativeBuild::RunPaths).
   spec.add_dependency "patchelf", "~> 1.7"

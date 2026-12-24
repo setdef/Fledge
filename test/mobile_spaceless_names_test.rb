@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "open3"
 
 # The names with no space in them that a phone's build gives a folder
 # (Fledge::MobileExtensions::SpacelessNames). The computer and what
@@ -123,6 +124,105 @@ class MobileSpacelessNamesTest < Minitest::Test
     assert_includes error.message, "Move #{folder} to a folder with no space in its path"
   end
 
+  def test_a_windows_folder_with_a_space_or_a_tilde_gets_a_name_with_neither
+    spaced, tilde, plain = make("a b"), make("JANEDO~1"), make("plain")
+
+    open_names(host: "x64-mingw-ucrt") do |names|
+      assert_equal plain, names.link(plain)
+      [spaced, tilde].each do |folder|
+        name = names.link(folder)
+
+        refute_match(/[\s~]/, name)
+        assert_equal folder, @links.fetch(name)
+      end
+    end
+  end
+
+  # %ProgramData% is the second root of a Windows computer, after its
+  # temporary folder; a folder of the test's own stands in for it.
+  def test_windows_takes_the_next_root_where_the_temporary_folders_path_has_a_space
+    roots = [make("my tmp"), make("ProgramData")]
+
+    open_names(host: "x64-mingw-ucrt", roots:) do |names|
+      assert names.link(make("a b")).start_with?(File.join(roots.last, ""))
+    end
+  end
+
+  def test_the_private_folder_is_removed_when_the_build_is_interrupted
+    assert_raises(Interrupt) do
+      open_names do |names|
+        names.fresh(make("a b"))
+        raise Interrupt
+      end
+    end
+
+    assert_empty Dir.children(@root)
+  end
+
+  # This computer's own private folder: on Windows by the access list
+  # icacls prints, which names no group of other users, and elsewhere by
+  # its mode.
+  def test_only_this_user_can_use_the_private_folder
+    Fledge::MobileExtensions::SpacelessNames.open(host: Fledge::Platform.local, roots: [@root], linker: -> (*) {}) do |names|
+      folder = File.dirname(names.link(make("a b")))
+
+      if Gem.win_platform?
+        listed, status = Open3.capture2e("icacls", folder.tr("/", "\\"))
+        assert status.success?, listed
+        assert_equal ["(OI)(CI)(F)", "(OI)(CI)(F)"], listed.scan(/:((?:\([A-Z,]+\))+)\s*$/).flatten, listed
+        assert_includes listed, "OWNER RIGHTS:"
+        assert_includes listed, "NT AUTHORITY\\SYSTEM:"
+      else
+        assert_equal 0o700, File.stat(folder).mode & 0o777
+      end
+    end
+  end
+
+  def test_a_private_folder_that_cannot_be_locked_is_refused_saying_why
+    folder = make("a b")
+    refused = -> (root) { raise Errno::EPERM, "a folder in #{root} can't be kept from other users" }
+
+    error = assert_raises(Fledge::Error) { open_names(host: "x64-mingw-ucrt", maker: refused) { |names| names.link(folder) } }
+
+    assert_includes error.message, "can't be kept from other users"
+    assert_includes error.message, "Move #{folder} to a folder with no space in its path"
+    assert_empty @links
+  end
+
+  # With this computer's own links, symbolic or junctions: what a link
+  # leads to stays when the build's folder goes, and so does a folder
+  # whose link is gone already.
+  def test_removing_the_private_folder_never_follows_a_link
+    folder = make("Jane Doe")
+    kept = File.join(folder, "keep").tap { |file| File.write(file, "kept") }
+    link = nil # : String?
+
+    Fledge::MobileExtensions::SpacelessNames.open(host: Fledge::Platform.local, roots: [@root]) do |names|
+      link = names.link(folder)
+      assert_equal "kept", File.read(File.join(link, "keep"))
+    end
+
+    refute_path_exists link.to_s
+    assert_equal "kept", File.read(kept)
+  end
+
+  def test_a_junction_is_made_by_mklink_from_variables
+    asked = [] # : Array[untyped]
+    run = -> (env, command) { asked.push(env, command) && ["", Struct.new(:success?).new(true)] }
+
+    Fledge::MobileExtensions::SpacelessNames.junction("C:/a & %b%", "C:/tmp/1", run:)
+
+    assert_equal [{ "FLEDGE_LINK" => "C:\\tmp\\1", "FLEDGE_TARGET" => "C:\\a & %b%" }, 'mklink /J "%FLEDGE_LINK%" "%FLEDGE_TARGET%"'], asked
+  end
+
+  def test_a_junction_mklink_cannot_make_raises_with_what_it_printed
+    run = -> (*) { ["Access is denied.\n", Struct.new(:success?).new(false)] }
+
+    error = assert_raises(SystemCallError) { Fledge::MobileExtensions::SpacelessNames.junction("C:/a", "C:/b", run:) }
+
+    assert_includes error.message, "Access is denied."
+  end
+
   def test_a_builds_temporary_folder_is_replaced_only_where_its_path_has_a_space
     plain, spaced = make("plain"), make("my tmp")
 
@@ -135,17 +235,14 @@ class MobileSpacelessNamesTest < Minitest::Test
     end
   end
 
-  # Windows names are its own to give (setdef/Fledge#605).
-  def test_windows_folders_keep_their_names
-    folder = make("a b")
-
-    open_names(host: "x64-mingw-ucrt") { |names| assert_equal [folder, folder], [names.link(folder), names.fresh(folder)] }
-
-    assert_empty Dir.children(@root)
+  def test_windows_names_the_temporary_and_program_data_folders_as_roots_by_default
+    open_names(host: "x64-mingw-ucrt", roots: nil, linker: nil, maker: nil) { |names| assert_equal make("plain"), names.link(make("plain")) }
   end
 
-  private def open_names(host: "x86_64-linux", roots: [@root], linker: -> (target, link) { @links[link] = target }, &)
-    Fledge::MobileExtensions::SpacelessNames.open(host: Fledge::Platform.find(host), roots:, linker:, &)
+  private def open_names(host: "x86_64-linux", roots: [@root], linker: -> (target, link) { @links[link] = target },
+    maker: -> (root) { Dir.mktmpdir("fledge-", root) }, &
+  )
+    Fledge::MobileExtensions::SpacelessNames.open(host: Fledge::Platform.find(host), roots:, linker:, maker:, &)
   end
 
   private def make(name)

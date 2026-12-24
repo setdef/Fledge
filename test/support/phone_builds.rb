@@ -32,6 +32,30 @@ module PhoneBuilds
     @names ||= Fledge::MobileExtensions::SpacelessNames.new(host: Fledge::Platform.local)
   end
 
+  # Yields with +folder+ as this process's temporary folder.
+  def with_temporary_folder(folder)
+    kept = ENV.to_h.slice("TMPDIR", "TEMP", "TMP")
+    ENV.update("TMPDIR" => folder, "TEMP" => folder, "TMP" => folder)
+    yield
+  ensure
+    ENV.update("TMPDIR" => kept["TMPDIR"], "TEMP" => kept["TEMP"], "TMP" => kept["TMP"]) if kept
+  end
+
+  # A folder with a space in its name, in the test's own.
+  def spaced_folder
+    File.join(@dir, "Jane Doe").tap { |folder| FileUtils.mkdir_p(folder) }
+  end
+
+  # Makes +link+ lead to the folder +target+, as this computer makes a
+  # link with no right beyond its user's: a junction on Windows.
+  def link_folder(target, link)
+    if Gem.win_platform?
+      Fledge::MobileExtensions::SpacelessNames.junction(target, link)
+    else
+      File.symlink(target, link)
+    end
+  end
+
   def ios = Fledge::MobilePlatform.find("ios")
   def android = Fledge::MobilePlatform.find("android")
 

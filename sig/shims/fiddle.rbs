@@ -1,0 +1,30 @@
+# What Fledge calls of the fiddle gem, which ships no signatures.
+module Fiddle
+  TYPE_VOIDP: Integer
+  TYPE_INT: Integer
+  RUBY_FREE: Integer
+
+  def self.dlopen: (String? library) -> Handle
+
+  class Handle
+    def []: (String name) -> Integer
+  end
+
+  class Function
+    def initialize: (Integer address, Array[Integer] arguments, Integer result) -> void
+
+    def call: (*(String | Integer | Fiddle::Pointer | nil) arguments) -> Integer
+  end
+
+  class Pointer
+    def self.malloc: (Integer size, ?Integer free) -> Pointer
+
+    def ptr: () -> Pointer
+
+    def to_i: () -> Integer
+
+    def []: (Integer from, Integer length) -> String
+
+    def []=: (Integer from, Integer length, String bytes) -> String
+  end
+end

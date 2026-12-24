@@ -29,6 +29,7 @@ PATH
     fledge (0.32.0)
       ferro-kdl (~> 0.6)
       ferro-usage_lib (~> 0.12)
+      fiddle (~> 1.1)
       patchelf (~> 1.7)
       rubyzip (~> 3.7)
 
@@ -88,6 +89,7 @@ GEM
     erb (6.0.7)
     erubi (1.13.1)
     ffi (1.17.4)
+    fiddle (1.1.8)
     fileutils (1.8.1)
     flay (2.13.3)
       erubi (~> 1.10)
@@ -322,6 +324,7 @@ CHECKSUMS
   ferro-kdl (0.6.0)
   ferro-usage_lib (0.12.0)
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
+  fiddle (1.1.8) sha256=7fa8ee3627271497f3add5503acdbc3f40b32f610fc1cf49634f083ef3f32eee
   fileutils (1.8.1) sha256=2d541a1ee34a9ed5c4f054be8fb819a26b5d654488a31dc8806917cf448b9cc3
   flay (2.13.3) sha256=664cea795a61a8bff71b9a3e4d5fca50f70308c99f6be93b522fc75ff25dd289
   fledge (0.32.0)

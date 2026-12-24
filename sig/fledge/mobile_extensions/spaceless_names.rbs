@@ -1,19 +1,25 @@
 module Fledge
   class MobileExtensions
     class SpacelessNames
-      interface _Linker
-        def call: (String target, String link) -> void
-      end
+      type linker = ^(String target, String link) -> void
+
+      type maker = ^(String root) -> String
+
+      type runner = ^(Hash[String, String] env, String command) -> [String, Process::Status]
 
       @host: Platform
       @roots: Array[String]
-      @linker: _Linker
+      @linker: linker
+      @maker: maker
+      @links: Array[String]
       @private: String?
       @count: Integer
 
-      def self.open: [T] (host: Platform, ?roots: Array[String], ?linker: _Linker) { (SpacelessNames) -> T } -> T
+      def self.open: [T] (host: Platform, ?roots: Array[String]?, ?linker: linker?, ?maker: maker?) { (SpacelessNames) -> T } -> T
 
-      def initialize: (host: Platform, ?roots: Array[String], ?linker: _Linker) -> void
+      def self.junction: (String target, String link, ?run: runner) -> void
+
+      def initialize: (host: Platform, ?roots: Array[String]?, ?linker: linker?, ?maker: maker?) -> void
 
       def link: (String folder) -> String
 
@@ -23,7 +29,11 @@ module Fledge
 
       def close: () -> void
 
-      private def keeps?: (String folder) -> bool
+      private def spelled: (String folder) -> String
+
+      private def usable?: (String path) -> bool
+
+      private def unlink: (String link) -> void
 
       private def next_name: (String folder) -> String
 

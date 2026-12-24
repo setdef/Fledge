@@ -632,11 +632,33 @@ class MobileExtensionsTest < Minitest::Test
     end
   end
 
-  def android_build(gem, package, host, host_tree:)
+  # A build that can give no name without a space to a folder it has to
+  # build in or with refuses before anything runs.
+  def test_an_android_build_that_can_give_no_name_without_a_space_runs_nothing
+    gem, package = native_gem
+    asked = File.join(@dir, "asked.txt")
+    top = File.join(@dir, "host-runtime", "fledge-runtime-x86_64-linux")
+    StandInProgram.write(File.join(top, "bin", "ruby"), "File.write(#{asked.dump}, \"ran\")\n")
+    host = Fledge::Platform.find("x86_64-linux")
+    @work = File.join(@dir, "My Apps", "work")
+    FileUtils.mkdir_p(File.dirname(@work))
+    names = Fledge::MobileExtensions::SpacelessNames.new(host:, roots: [File.dirname(@work)])
+
+    android_build(gem, package, host, host_tree: top, names:) do |build, log|
+      error = assert_raises(Fledge::Error) { build.call(stand_in_android_runtime) }
+
+      assert_includes error.message, "Move #{@work} to a folder with no space in its path"
+      assert_empty log.string
+      refute_path_exists asked
+    end
+  end
+
+  def android_build(gem, package, host, host_tree:, names: names(host))
+    log = StringIO.new
     ndk = stand_in_ndk(host.name)
     places = Fledge::MobileExtensions::NDK::Places.new(folder: ndk.root, variable: "ANDROID_NDK_ROOT")
     yield Fledge::MobileExtensions.new(platform: android, packages: { gem => package }, build_args: {}, host:, runtimes: nil,
-      work: @work, log: StringIO.new, gem_dir: "lib/ruby/gems/4.1.0+5", ndk_places: places, host_tree:, names: names(host))
+      work: @work, log:, gem_dir: "lib/ruby/gems/4.1.0+5", ndk_places: places, host_tree:, names:), log
   end
 
   # The names of a build whose folders, the tests' own, have no space.

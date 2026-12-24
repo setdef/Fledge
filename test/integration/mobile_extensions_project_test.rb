@@ -272,6 +272,50 @@ class MobileExtensionsProjectTest < Minitest::Test
     index.merge("AvailableLibraries" => index.fetch("AvailableLibraries").sort_by { |library| library.fetch("LibraryIdentifier") })
   end
 
+  # An app with each kind of extension (C, a Rakefile's, CMake's with
+  # C++, and Rust's) builds for Android with a space in the path of the
+  # NDK, of the project, of the output folder, and of the temporary
+  # folder, and no path of the build's is in the app.
+  def test_fledge_android_project_builds_every_kind_of_extension_with_a_space_in_every_folder
+    runtimes = real_runtimes("android")
+    ndk = android_ndk
+    rust_targets("android", %w[aarch64-linux-android x86_64-linux-android])
+    android_missing("test/fixtures/cmake_phone needs CMake on the PATH") unless system("cmake", "--version", out: File::NULL, err: File::NULL)
+    top = spaced_folder
+    link_folder(ndk.root, sdk = File.join(top, "Android Sdk"))
+    FileUtils.mkdir_p(temporary = File.join(top, "my tmp"))
+
+    libraries = %w[native_phone rake_phone cmake_phone rust_phone].to_h do |name|
+      FileUtils.cp_r(File.expand_path("../../test/fixtures/#{name}", __dir__), app = File.join(top, "my #{name}"))
+      env = ENV.to_h.merge("FLEDGE_RUNTIME_DIR" => runtimes, "XDG_CACHE_HOME" => File.join(@dir, "cache"), "ANDROID_NDK_ROOT" => sdk)
+      err = StringIO.new
+      out = File.join(top, "my dist", name)
+      status = with_temporary_folder(temporary) do
+        Fledge::CLI::Build.new(out: StringIO.new, err:, env:, phone: android).call(["-o", out, app])
+      end
+
+      assert_equal 0, status, err.string
+      assert_no_build_path(out)
+      [name, Dir.glob("*/src/main/jniLibs/x86_64/libfledgeext.*.so", base: out).map { |path| File.basename(path) }.sort]
+    end
+
+    assert_equal({
+      "native_phone" => ["libfledgeext.adder.adder.so"],
+      "rake_phone" => ["libfledgeext.rakesum.adler.adler_ext.so", "libfledgeext.rakesum.fletcher.fletcher_ext.so"],
+      "cmake_phone" => ["libfledgeext.tally.tally.so"],
+      "rust_phone" => ["libfledgeext.rusty.rusty.so"],
+    }, libraries)
+  end
+
+  # No file of the project in +out+ names the test's folder, or a private
+  # folder of a build's (Fledge::MobileExtensions::SpacelessNames).
+  private def assert_no_build_path(out)
+    named = Dir.glob("**/*", File::FNM_DOTMATCH, base: out).map { |path| File.join(out, path) }.select { |path| File.file?(path) }
+      .select { |path| File.binread(path).match?(Regexp.union(@dir.b, %r{/fledge-(?:\d{8}-|\h{16})})) }
+
+    assert_empty named, "these files name a folder of the build's"
+  end
+
   # Writes test/fixtures/+name+'s project for +phone+ with fledge PHONE project, from
   # the runtimes in +runtimes+, and returns the project's folder, named
   # +project+.

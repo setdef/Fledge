@@ -190,7 +190,7 @@ Here is what the launcher reads:
 -->
 ```console
 $ cat /tmp/elsewhere/greet-x86_64-linux/fledge.cfg
-# Written by fledge build 0.32.0 for x86_64-linux: what this app's program runs.
+# Written by fledge build 0.33.0 for x86_64-linux: what this app's program runs.
 # Main program: greet
 # Needs glibc 2.28 or newer, the newest any of its compiled files needs.
 entry = main.rb

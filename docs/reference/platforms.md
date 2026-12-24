@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.32.0 builds apps for these platforms. Each platform's app is built on a computer of that platform: `fledge build` builds for the computer it runs on, and has no way to build for another. A phone's project is the exception, written on a desktop whose tools build it.
+Fledge 0.33.0 builds apps for these platforms. Each platform's app is built on a computer of that platform: `fledge build` builds for the computer it runs on, and has no way to build for another. A phone's project is the exception, written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -41,7 +41,7 @@ Fledge does not support Windows 10, whose support from Microsoft ended on Octobe
 
 ## Ruby
 
-Every runtime of Fledge 0.32.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release or, before Ruby 4.1.0, its newest preview or release candidate. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
+Every runtime of Fledge 0.33.0 is a Ruby 4.1, built from one revision of Ruby's source, which `RUBY_DESCRIPTION` gives: Ruby's newest release or, before Ruby 4.1.0, its newest preview or release candidate. Each runtime carries Ruby's default gems and its bundled gems, as `ruby` from a Ruby install has them.
 
 A `ruby` line in your `Gemfile` must accept the runtime's Ruby. `Gemfile.lock` must lock `ruby` or the platform you build on (`fledge bundle lock --add-platform`); on a Mac, the same platform under another Darwin version counts too.
 

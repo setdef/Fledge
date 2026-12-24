@@ -5,7 +5,7 @@ require "rbconfig"
 
 # Fledge::Command, which runs the tools a build hands its work to. Ruby
 # stands in for a tool, since every computer that runs the tests has it.
-class CommandTest < Minitest::Test
+class CommandFolderAndMissingToolTest < Minitest::Test
   def test_runs_a_tool_in_the_folder_it_is_given
     Dir.mktmpdir do |folder|
       output = Fledge::Command.run(RbConfig.ruby, "-e", "print Dir.pwd", install: "Install Ruby.", chdir: folder)

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PyPA's manylinux images 2026.12.24-1, from 2026.12.19-1.
+
 ### Fixed
 
 - An iOS app loads the framework of a static library that a gem's extension links, such as `libmy_lib.a`, when the library's name has an underscore or another character a framework's name can't hold.

@@ -77,13 +77,14 @@ class MobileExtensionsLeftFilesTest < Minitest::Test
   end
 
   # A phone runs compiled code only from the app's executable, its
-  # frameworks, or its native libraries: an object, an archive, or a
-  # library is not carried among the gem's files, even when every target
-  # left it alike, as a build script compiled for this computer is.
+  # frameworks, or its native libraries: a library, an archive, or a program
+  # is not carried among the gem's files, whatever its name, even when
+  # every target left it alike, as a build script compiled for this
+  # computer is.
   def test_compiled_code_is_not_carried
     compiled = {
-      "ext/tabled/tabled.o" => -> (_) { "\x7FELF\x02\x01\x01".b },
-      "ext/tabled/tabled.a" => -> (_) { "!<arch>\ntabled.o/".b },
+      "ext/tabled/tabled.so" => -> (_) { "\x7FELF\x02\x01\x01".b },
+      "target/release/deps/libtabled.rlib" => -> (_) { "!<arch>\ntabled.o/".b },
       "target/release/build-script-build" => -> (_) { [0xCF, 0xFA, 0xED, 0xFE, 7, 0, 0, 1].pack("C*") },
     }
 

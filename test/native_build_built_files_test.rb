@@ -69,8 +69,9 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     files.each { |path| write(path, "/home/builder") }
     write("ext/Makefile.in", "a template")
     write("data/hello.ao", "data")
+    write("data/GNUMakefile", "data")
 
-    assert_equal({ "data/hello.ao" => "data", "ext/Makefile.in" => "a template" }, built.sort.to_h)
+    assert_equal({ "data/GNUMakefile" => "data", "data/hello.ao" => "data", "ext/Makefile.in" => "a template" }, built.sort.to_h)
     assert_empty Fledge::NativeBuild::BuiltFiles.of(@package, @gem_dir, whole: true).map(&:path) & files
   end
 
@@ -131,8 +132,8 @@ class NativeBuildBuiltFilesTest < Minitest::Test
     write("ext/greet/build/CMakeCache.txt", "CMAKE_HOME_DIRECTORY:INTERNAL=/build\n")
     write("ext/greet/build/lib/greet/greet.so", "the extension")
     write("ext/greet/build/deps/libhelper.so.1", "a library for ffi")
-    write("ext/greet/build/CMakeFiles/greet.dir/greet.o", "an object")
-    File.chmod(0o000, File.join(@gem_dir, "ext/greet/build/CMakeFiles/greet.dir/greet.o")) unless Gem.win_platform?
+    write("ext/greet/build/CMakeFiles/greet.dir/depend.make", "a dependency list")
+    File.chmod(0o000, File.join(@gem_dir, "ext/greet/build/CMakeFiles/greet.dir/depend.make")) unless Gem.win_platform?
 
     assert_equal ["ext/greet/build/deps/libhelper.so.1", "lib/greet/greet.so"], built.keys.sort
     FileUtils.chmod_R(0o755, @gem_dir)

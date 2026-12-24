@@ -8,16 +8,6 @@ require "yaml"
 class ContributorToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
-  # Each platform mise.toml installs pym's gem on, by mise's name, with the
-  # platform in the gem's name.
-  PYM_PLATFORMS = {
-"linux-x64" => "x86_64-linux",
-"linux-arm64" => "aarch64-linux",
-"macos-arm64" => "arm64-darwin",
-"windows-x64" => "x64-mingw-ucrt",
-"windows-arm64" => "aarch64-mingw-ucrt",
-}.freeze
-
   # Each platform mise.toml installs Outfit's ruby on, by mise's name, with
   # the platform of runtime/sources.yml's outfit pin whose default ruby it
   # is.
@@ -48,27 +38,6 @@ class ContributorToolsTest < Minitest::Test
 
       assert_includes table, %(platforms.#{mise} = { url = "#{ruby.fetch('url')}", checksum = "sha256:#{ruby.fetch('sha256')}" }), mise
     end
-  end
-
-  def ci_pins = YAML.safe_load_file(File.join(ROOT, ".config", "ci-pins.yml"))
-
-  # The pin watch moves pym's pin in .config/ci-pins.yml, and mise.toml
-  # installs the same release, by the same URL and SHA-256 for each gem.
-  def test_mise_installs_the_pym_ci_pins_pins
-    pin = ci_pins.fetch("pym")
-
-    assert_includes mise_toml, %([tools."http:pym"]\nversion = "#{pin.fetch('version')}"\n)
-    assert_equal PYM_PLATFORMS.values.sort, pin.fetch("hosts").keys.sort
-    PYM_PLATFORMS.each do |platform, host|
-      assert_includes mise_toml,
-        %(platforms.#{platform} = { url = "#{pin.dig('hosts', host, 'url')}", checksum = "sha256:#{pin.dig('hosts', host, 'sha256')}" }\n)
-    end
-  end
-
-  def test_the_pin_watch_moves_mise_tomls_pym_with_ci_pins
-    patterns = YAML.safe_load_file(File.join(ROOT, "runtime", "upstreams.yml")).dig("watched", "pym", "also", "mise.toml")
-
-    assert_equal [ci_pins.dig("pym", "version")], patterns.map { |pattern| mise_toml[Regexp.new(pattern), :version] }
   end
 
   # Every file mise.toml names by URL is pinned by SHA-256.

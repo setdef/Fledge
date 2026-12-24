@@ -1363,7 +1363,7 @@ class PinMoveTest < Minitest::Test
   # fetched, which name the versions it resolved, and which a move of the
   # Android Gradle plugin or of Gradle regenerates
   # (tasks/gradle_dependencies.rb). The design document of the project's
-  # tools names the release of pym each of its measurements was made with,
+  # tools names the releases its measurements and options were read at,
   # which a move leaves true.
   RECORDS = Pins::FILES + %w[
     CHANGELOG.md

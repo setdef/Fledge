@@ -4,8 +4,6 @@
 /coverage/
 /pkg/
 /tmp/
-# The logs pym writes (tasks/pym.rb).
-/reports/
 /dist/
 
 # Native build artifacts

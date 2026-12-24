@@ -116,24 +116,6 @@ linux-arm64 = { asset_pattern = "alibi-aarch64-linux.tar.gz" }
 windows-x64 = { asset_pattern = "alibi-x64-mingw-ucrt.zip" }
 windows-arm64 = { asset_pattern = "alibi-aarch64-mingw-ucrt.zip" }
 
-# pym, the command of setdef/PokaYokeMutation, finds each change to a file
-# of lib/ that no unit test runs or that every unit test passes
-# (rake misses, tasks/pym.rb). Its release is a platform gem, which no
-# RubyGems server holds and no Gemfile lists, by the SHA-256 that GitHub
-# records for each gem. This is the release .config/ci-pins.yml pins, by
-# the same URLs and SHA-256s, which test/contributor_tools_test.rb keeps
-# equal to that pin, and the pin watch moves both. mise leaves the gem at
-# the path FLEDGE_PYM names (below), and the task unpacks and runs it from
-# there. It runs at check time only, and no runtime or app carries it.
-[tools."http:pym"]
-version = "0.2.8"
-os = ["linux", "macos/arm64", "windows"]
-platforms.linux-x64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-x86_64-linux.gem", checksum = "sha256:6f6ae9042db3b6346f9db35e9e6566e3820be1e1709d56ce8ad7f4bfce7fe07b" }
-platforms.linux-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-aarch64-linux.gem", checksum = "sha256:e46817945f5fc19c081e5a53dd5e6654b5310b2da1a5065595a9e415207af032" }
-platforms.macos-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-arm64-darwin.gem", checksum = "sha256:f77b11416e8dd37062872dab58153897ac997f401c1a0eafaeade8e03b003760" }
-platforms.windows-x64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-x64-mingw-ucrt.gem", checksum = "sha256:7acbbc4b60f2333544822b3762a0b6c2eb1ba47b23403625814c5a80c8e2c334" }
-platforms.windows-arm64 = { url = "https://github.com/setdef/PokaYokeMutation/releases/download/v0.2.8/pym-0.2.8-aarch64-mingw-ucrt.gem", checksum = "sha256:41a420b669fbf6acbdf6bc3d7840d19e0f8cd467df6c2071cc4c5203843ff33a" }
-
 # crane, go-containerregistry's, unpacks the image a glibc Linux runtime
 # is built in, by the digest runtime/sources.yml pins (manylinux), on a
 # computer without docker, for bubblewrap to enter
@@ -367,10 +349,6 @@ platforms.macos-arm64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases
 platforms.macos-x64 = { url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-macos-universal.tar.xz", checksum = "sha256:b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c", bin_path = "include", strip_components = 1 }
 
 [env]
-# The gem of pym (http:pym above), where mise installed it, for rake misses
-# (Pym::Tool). mise names the file after the tool. Where none is
-# installed, as on an Intel Mac, the variable is empty.
-FLEDGE_PYM = { value = '{% if tools["http:pym"] is defined %}{{ tools["http:pym"].path }}/pym{% endif %}', tools = true }
 # The bin folder of llvm-mingw, where it is installed, for the tests that
 # read compiled files (test/test_helper.rb, TestReaders). A FLEDGE_LLVM
 # that a person or CI has set wins. Elsewhere the variable is empty,

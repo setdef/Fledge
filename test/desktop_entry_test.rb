@@ -65,7 +65,7 @@ class DesktopEntryTest < Minitest::Test
     assert_includes Fledge::DesktopEntry.new(identity(name: 'Say "Hi"')).text, "Exec=\"Say \\\\\"Hi\\\\\"\"\n"
   end
 
-  # A test that skips has no part in what pym measures, so each check of
+  # pym counts no skipped test as catching a change, so each check of
   # freedesktop.org's own validator, which may not be installed, is a test
   # of its own: the tests that say what the entry holds run everywhere.
   def assert_desktop_file_validate_accepts(entry)

@@ -1,15 +1,5 @@
 # frozen_string_literal: true
 
-# Under pym (tasks/pym.rb), the PATH that started it. pym is an app
-# Fledge built, whose launcher puts the app's Ruby first on PATH, and pym
-# hands that PATH to the tests, so a test that starts ruby or bundle by
-# name, or restores the environment from before Bundler, would start
-# pym's Ruby in place of Fledge's.
-if (path = ENV["FLEDGE_TESTS_PATH"])
-  ENV["PATH"] = path
-  ENV["BUNDLER_ORIG_PATH"] = path if ENV.key?("BUNDLER_ORIG_PATH")
-end
-
 lib = File.expand_path("../lib", __dir__)
 $LOAD_PATH.unshift(lib) unless $LOAD_PATH.include?(lib)
 require "fledge"
@@ -349,9 +339,9 @@ Minitest::Test.prepend(Tier)
 
 # Each test starts in an empty folder of its own, so a relative path a
 # test or the code under it writes lands there, and goes with the folder,
-# rather than in the checkout. A mutant of lib/ that forgets where it was
-# told to write, as pym's do under rake misses, is then caught by the
-# test's assertions and leaves nothing in the working tree (#492).
+# rather than in the checkout. A change pym makes to lib/ can drop where
+# the code was told to write: the test's assertions then catch it, and the
+# tests after it run on a checkout with nothing added.
 module ScratchWorkingDirectory
   def before_setup
     @scratch_folder_of_the_test = Dir.mktmpdir("fledge-test")

@@ -1,0 +1,96 @@
+# pym (setdef/PokaYokeMutation) over every file of lib/, once a week: each
+# change it can make to the code that no unit test catches. Read the
+# results in each job's log. They fail nothing: with no andon rate, pym
+# exits 0 whatever it finds, and a job is red only when pym can't finish.
+# Nothing is kept from one run to the next.
+#
+# It runs each Saturday at 03:17 UTC, on trunk's tip; run it by hand
+# (workflow_dispatch) at will. One job would take more than GitHub allows
+# it, so the files are dealt out among the matrix's jobs. Two run at once,
+# at most: every setdef repository shares the Free plan's 20 concurrent
+# jobs.
+
+name: pym
+
+on:
+  schedule:
+    - cron: "17 3 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Install exactly what Gemfile.lock locks, or fail.
+  BUNDLE_FROZEN: "true"
+
+jobs:
+  verify:
+    name: Verify lib/, part ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every tool mise.toml pins, as ci.yml's x86_64 Linux leg has, so
+      # that the unit tests skip no more here than there: a test that skips
+      # catches nothing.
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Install mise
+        with:
+          cache: false
+          version: 2026.11.10
+          add_shims_to_path: true
+          install: false
+          env: false
+
+      - name: Install the tools mise.toml pins
+        run: .github/scripts/mise-install.sh
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        name: Take the environment of the tools mise installed
+        with:
+          cache: false
+          version: 2026.11.10
+          add_shims_to_path: true
+          install: false
+
+      - name: Install the bundle
+        run: bundle install
+
+      # pym's releases are platform gems that no RubyGems server holds.
+      - name: Install the pym that .config/ci-pins.yml pins
+        run: |
+          gem=$(bundle exec ruby .github/scripts/fetch_pin.rb pym hosts x86_64-linux)
+          gem install --no-document "$gem"
+
+      # pym's patterns would take every *_test.rb under test/, the
+      # integration tests and the fixtures' apps' tests with them.
+      # GITHUB_STEP_SUMMARY is unset so that the tests, which pym runs
+      # over and over, don't fill the job's summary.
+      - name: Verify this part of lib/
+        env:
+          PART: ${{ strategy.job-index }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          mapfile -t files < <(git ls-files 'lib/*.rb' | awk -v part="$PART" -v parts="$PARTS" '(NR - 1) % parts == part')
+          env -u GITHUB_STEP_SUMMARY pym verify --no-color --reporters clear-text,progress \
+            --minitest.test-files 'test/**/*_test.rb' \
+            --minitest.test-files '!test/integration/**/*' \
+            --minitest.test-files '!test/fixtures/**/*' \
+            --scope "${files[@]}"

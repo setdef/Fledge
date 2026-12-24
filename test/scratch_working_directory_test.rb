@@ -2,9 +2,9 @@
 
 require_relative "test_helper"
 
-# What a unit test may write by a relative path: a mutant of lib/ that
-# forgets where it was told to write (pym's, in rake misses) must not leave
-# files in the checkout (#492).
+# What a unit test may write by a relative path: a change pym makes to
+# lib/ can drop where the code was told to write, and must not leave files
+# in the checkout.
 class ScratchWorkingDirectoryTest < Minitest::Test
   CHECKOUT = File.expand_path("..", __dir__)
 

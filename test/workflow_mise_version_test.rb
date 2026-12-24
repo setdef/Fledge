@@ -5,8 +5,7 @@ require "yaml"
 
 # The mise each workflow and composite action installs with mise-action:
 # one version, and one that reads mise.toml, which names the oldest that
-# does. An older one stops a job at its setup, before it checks anything,
-# as the one that verifies every file of lib/ each day did.
+# does. An older one stops a job at its setup, before it checks anything.
 class WorkflowMiseVersionTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
@@ -28,7 +27,7 @@ class WorkflowMiseVersionTest < Minitest::Test
     minimum = File.read(File.join(ROOT, "mise.toml"))[/^min_version = "([^"]+)"/, 1]
     found = versions
 
-    assert_includes found.map(&:first), ".github/actions/misses-setup/action.yml"
+    assert_includes found.map(&:first), ".github/workflows/pym.yml"
     assert_equal 1, found.map(&:last).uniq.size, found.group_by(&:last).transform_values { |pairs| pairs.map(&:first).uniq }.inspect
     assert_operator Gem::Version.new(found.first.last), :>=, Gem::Version.new(minimum)
   end

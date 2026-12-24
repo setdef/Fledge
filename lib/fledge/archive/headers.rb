@@ -35,10 +35,8 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class Headers
-      # The entry types of a tar header that are entries of the app. A
-      # file's flag of one NUL, as old tars write it, reads as "0" in
-      # RubyGems.
-      TYPES = { "0" => :file, "2" => :symlink, "5" => :directory }.freeze
+      # The entry types of a tar header that are entries of the app.
+      TYPES = { "0" => :file, "\0" => :file, "2" => :symlink, "5" => :directory }.freeze
 
       # A pax record: its length, a keyword, and a value.
       RECORD = /\A\d+ ([^=]+)=(.*)\n\z/mn

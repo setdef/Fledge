@@ -64,6 +64,26 @@ class MobileSpacelessNamesTest < Minitest::Test
     assert_empty Dir.children(@root)
   end
 
+  # Unless told otherwise, a build's private folder goes in the
+  # computer's temporary folder, or in /tmp where that one's path has a
+  # space. A computer with no /tmp says it looked there.
+  def test_the_computers_temporary_folder_is_the_first_root_and_tmp_the_next
+    plain, spaced, folder = make("plain"), make("my tmp"), make("a b")
+    link_under = lambda do |temporary|
+      with_temporary_folder(temporary) do
+        Fledge::MobileExtensions::SpacelessNames.open(host: Fledge::Platform.find("x86_64-linux"), linker: -> (*) {}) { |names| File.dirname(names.link(folder), 2) }
+      end
+    end
+
+    assert_equal File.realpath(plain), link_under.call(plain)
+    if File.directory?("/tmp")
+      assert_equal File.realpath("/tmp"), link_under.call(spaced)
+    else
+      error = assert_raises(Fledge::Error) { link_under.call(spaced) }
+      assert_includes error.message, ", /tmp is a folder without one"
+    end
+  end
+
   def test_the_next_root_is_taken_when_the_first_has_a_space
     spaced = make("my tmp")
 
@@ -72,12 +92,26 @@ class MobileSpacelessNamesTest < Minitest::Test
     end
   end
 
+  # The names are numbered, so that they stay short, in a private folder
+  # that says whose it is, under the first root that will do.
+  def test_names_are_numbered_from_one_in_a_private_folder_under_the_first_root
+    second = make("second")
+
+    open_names(roots: [@root, second]) do |names|
+      linked, built = names.link(make("a b")), names.fresh(make("c d"))
+
+      assert_equal %w[1 2], [linked, built].map { |name| File.basename(name) }
+      assert_equal [File.realpath(@root)], [File.dirname(linked, 2)]
+      assert File.basename(File.dirname(linked)).start_with?("fledge-"), linked
+    end
+  end
+
   def test_a_build_with_no_root_without_a_space_is_refused_naming_the_folder_to_move
-    folder = make("a b")
+    folder, spaced = make("a b"), make("my tmp")
 
-    error = assert_raises(Fledge::Error) { open_names(roots: [make("my tmp")]) { |names| names.link(folder) } }
+    error = assert_raises(Fledge::Error) { open_names(roots: [spaced]) { |names| names.link(folder) } }
 
-    assert_includes error.message, "Move #{folder} to a folder with no space in its path"
+    assert_includes error.message, "none of #{spaced} is a folder without one. Move #{folder} to a folder with no space in its path"
   end
 
   def test_a_link_that_cannot_be_made_is_refused_naming_the_folder_to_move
@@ -116,5 +150,14 @@ class MobileSpacelessNamesTest < Minitest::Test
 
   private def make(name)
     File.join(@dir, name).tap { |folder| FileUtils.mkdir_p(folder) }
+  end
+
+  # Yields with Dir.tmpdir naming +folder+.
+  private def with_temporary_folder(folder)
+    kept = ENV.fetch("TMPDIR", nil)
+    ENV["TMPDIR"] = folder
+    yield
+  ensure
+    ENV["TMPDIR"] = kept
   end
 end

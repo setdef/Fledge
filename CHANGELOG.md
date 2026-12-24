@@ -12,10 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- `fledge build --target x64-mingw-ucrt` or `aarch64-mingw-ucrt` builds a Windows app on macOS or Linux, when each of its gems is Ruby alone. It writes the app's folder, its `.zip`, and its packages, and no installer ([Build a Windows app on macOS or Linux](docs/reference/platforms.md#build-a-windows-app-on-macos-or-linux)).
-
 ### Changed
 
 - PyPA's manylinux images 2026.12.24-1, from 2026.12.19-1.

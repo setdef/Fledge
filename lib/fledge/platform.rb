@@ -51,21 +51,6 @@ module Fledge
     # file in the runtime may need a newer one (the build of Ruby sets it).
     MACOS_MINIMUM = "26.0"
 
-    # The platform a person who writes another word for one most likely
-    # means.
-    LIKELY = {
-      "windows" => "x64-mingw-ucrt",
-      "win" => "x64-mingw-ucrt",
-      "mingw" => "x64-mingw-ucrt",
-      "macos" => "arm64-darwin",
-      "mac" => "arm64-darwin",
-      "darwin" => "arm64-darwin",
-      "osx" => "arm64-darwin",
-      "linux" => "x86_64-linux",
-      "musl" => "x86_64-linux-musl",
-      "alpine" => "x86_64-linux-musl",
-    }.freeze
-
     # The floor (Fledge::LinuxFloor) of each Linux platform's runtimes, its
     # default one and its opt-in one (ADR 111). It is the one list of them:
     # the image a runtime's compiled parts are built in, the check of every
@@ -121,9 +106,7 @@ module Fledge
     def self.find(name)
       return new(name:) if NAMES.include?(name)
 
-      likely = LIKELY[name.downcase]
-      suggestion = " Did you mean #{likely}?" if likely
-      raise UsageError, "'#{name}' is not a platform Fledge has runtimes for.#{suggestion} Platforms: #{NAMES.join(', ')}."
+      raise UsageError, "'#{name}' is not a platform Fledge has runtimes for. Platforms: #{NAMES.join(', ')}."
     end
 
     # The platform of the computer described by +gem_platform+ (default:

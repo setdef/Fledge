@@ -10,7 +10,7 @@ module Fledge
     @bundle: Bundle
     @fetcher: GemFetcher
     @checkouts: GitCheckout
-    @compiler: NativeBuild | CrossBuild::Compiler
+    @compiler: NativeBuild
     @project_entries: Array[Entry]
     @desktop: bool
     @replacing: Set[String]
@@ -27,7 +27,7 @@ module Fledge
     @warnings: Array[String]
     @shipping: ShippedLibraries::AppFiles?
 
-    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild | CrossBuild::Compiler, ?system32: String, ?project: ProjectFiles) -> void
+    def initialize: (app: App, bundle: Bundle, fetcher: GemFetcher, checkouts: GitCheckout, compiler: NativeBuild, ?system32: String, ?project: ProjectFiles) -> void
 
     def app_files: (?force_ruby_platform: bool) -> Hash[String, String]
 

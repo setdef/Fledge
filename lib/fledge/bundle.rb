@@ -316,20 +316,6 @@ module Fledge
       end
     end
 
-    # Raises Fledge::Error when the lockfile alone shows that +platform+'s
-    # app can't be built: it doesn't lock the platform, or a gem of the
-    # app's groups has no build for it. It needs no runtime and no
-    # download, so that a build for another platform is refused before it
-    # starts one.
-    def check_locks(platform)
-      target = Gem::Platform.new(platform.name)
-      check_locked(platform, target)
-      Evaluation.at_project(@gemfile) do
-        Selection.new(@definition, lockfile_name:, platform:, ruby_version: RUBY_VERSION, target:, groups: @groups.shipped,
-          runs: -> (_) { true }).specs
-      end
-    end
-
     # The Bundler <tt>bundle exec</tt> would run the app with in place of
     # the runtime's own, whose version is +running+ (such as
     # <tt>"4.0.20"</tt>), as a Fledge::LockedGem, or +nil+ when it runs

@@ -36,9 +36,7 @@ class AppGemsTest < Minitest::Test
     def build_args(_name) = []
     def notes = []
   end
-  # A compiler for gems with no extension, which hands them back as they are.
   Nothing = Object.new
-  def Nothing.call(packages, build_args:) = packages
   def Nothing.platform = Fledge::Platform.local
 
   # A Fledge::NativeBuild whose build wrote +built+ (entries, by path in

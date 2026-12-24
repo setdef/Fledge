@@ -154,7 +154,7 @@ module Fledge
     # [fledge] The Fledge an app that sets +build-tools+ gets
     #          (Fledge::Assembly::FledgeTool).
     def initialize(app:, platform:, runtime:, out:, app_files: {}, replacements: {}, files: [], signing: nil, from: nil, bundler: nil, visual_c_runtime: [],
-      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new, installers: true
+      log: nil, project: ProjectFiles.new(app), needs: [], timestamped: false, fledge: FledgeTool.new
     )
       @app = app
       @bundler = bundler
@@ -162,7 +162,6 @@ module Fledge
       @log = log
       @from = from
       @timestamped = timestamped
-      @installers = installers
       @platform = platform
       @runtime = runtime
       @out = out
@@ -469,8 +468,7 @@ module Fledge
     # with the runtime's +tools+ and in the folder +work+, and returns
     # their paths.
     private def write_beside_archive(tools, work)
-      installers = @installers ? Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped) : [] # : Array[String]
-      [*installers, *packages.write(folder, work:, glibc:)]
+      [*Installers.write_all(@app, @platform, folder:, tools:, signing: @signing, glibc:, timestamped: @timestamped), *packages.write(folder, work:, glibc:)]
     end
 
     # The runtime, unpacked into +work+: the archive's, or the runtime of

@@ -13,8 +13,6 @@ module Fledge
       @phone: MobilePlatform?
       @name: String
       @fledge: Assembly::FledgeTool
-      @bundle: Bundle?
-      @cross: CrossBuild
 
       def initialize: (out: CLI::_Output, err: CLI::_Output, ?env: Runtimes::_Env, ?host: Gem::Platform, ?ruby: String, ?sums: String?, ?gemspec_loads: Bundle::_GemspecLoads, ?phone: MobilePlatform?, ?name: String?, ?fledge: Assembly::FledgeTool) -> void
 
@@ -26,11 +24,7 @@ module Fledge
 
       private def gone: (String path) -> void
 
-      private def check_target: (App app, Options options) -> void
-
-      private def bundle: (App app) -> Bundle
-
-      private def signing: (Options options, Platform computer, Platform platform) -> Signing::signer?
+      private def signing: (Options options, Platform host) -> Signing::signer?
 
       private def finder: (?opt_in: bool) -> Runtimes
 
@@ -42,7 +36,7 @@ module Fledge
 
       private def say_obligations: (App app, Platform | MobilePlatform platform, ?(RuntimeContents | BuiltApp)? holder, ?libraries: Hash[String, String]?, ?dlls: Hash[String, String]?) -> void
 
-      private def written: (Assembly assembly, String out_dir, App app) -> void
+      private def written: (Assembly assembly, String out_dir) -> void
 
       private def out_dir: (App app, String out) -> String
 

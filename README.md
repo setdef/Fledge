@@ -73,14 +73,14 @@ Hello, Ada!
 
 ## Compatibility
 
-`fledge build` builds for the computer it runs on. On macOS and Linux, [`fledge build --target`](docs/reference/platforms.md#build-a-windows-app-on-macos-or-linux) also builds a Windows app whose gems are all Ruby alone. Every other app is built on a computer of its platform, or a CI runner of it. A phone's project is written on a desktop and built with Xcode or Gradle.
+Each platform's app is built on a computer of that platform: `fledge build` builds for the computer it runs on, and a Windows app needs a Windows computer, or a CI runner of Windows, to build it. A phone's project is written on a desktop and built with Xcode or Gradle.
 
 | Platform | The app runs on | Build it on | You hand people |
 | - | - | - | - |
 | macOS | macOS 26.0 and later, on Apple silicon | a Mac with Apple silicon | a `.tar.gz`, and a `.dmg` for a windowed app |
 | Linux, glibc | glibc 2.28 and later on x86-64; 2.39 and later on ARM64, or 2.28 and later on its opt-in runtime | Linux on the same processor | a `.tar.gz`, and a `.deb` for a windowed app, with an AppImage when the project opts in |
 | Linux, musl | Linux with musl, such as Alpine, on x86-64 or ARM64 | Linux with musl on the same processor | a `.tar.gz`, and an AppImage for a windowed app when the project opts in |
-| Windows | Windows 11 and later, on x64 or ARM64 | Windows on the same processor, or macOS or Linux when every gem is Ruby alone | a `.zip`, and a setup program or an MSIX package for a windowed app |
+| Windows | Windows 11 and later, on x64 or ARM64 | Windows on the same processor | a `.zip`, and a setup program or an MSIX package for a windowed app |
 | iOS and iPadOS | 15.0 and later | a Mac with Apple silicon, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) | the app you build, sign, and submit from the Xcode project |
 | Android | 14 (API 34) and later, on `arm64-v8a` and `x86_64` | a Mac with Apple silicon, x86-64 Linux, or x64 Windows, with the Android SDK | the app you build, sign, and bundle from the Gradle project |
 

@@ -29,9 +29,9 @@ A few differences stay, each because removing it would break the app where it ru
 
 Fledge adds no module, method, or helper for your program to call, on a desktop or a phone. If your program needs a window, a game loop, or a platform's widgets, that comes from your Ruby code or a gem, the same one you'd use under `ruby`. So the program you test with `ruby main.rb` is the program you ship, and a program built for Fledge runs without it.
 
-## Why most apps are built on their own platform
+## Each platform's app is built on that platform
 
-`fledge build` builds for the computer it runs on. A gem's C extension compiles with that platform's compiler, against that platform's libraries, and a Mac app is signed with Apple's `codesign`. An app whose gems are all Ruby alone needs neither a compiler nor, on Windows, a signature, so macOS and Linux can [build it for Windows](../reference/platforms.md#build-a-windows-app-on-macos-or-linux). Otherwise, build the macOS app on a Mac, the Windows app on Windows, and the Linux app on Linux, by hand or with a CI service that has runners of each.
+`fledge build` builds the app for the computer it runs on, and nothing else. A gem's C extension compiles with that platform's compiler, against that platform's libraries; a Mac app is signed with Apple's `codesign`; a Windows app's resources and installer come from Windows tools. Doing each of those on another system means emulating its tools, and an app built that way was never built by the system it is for. So you build the macOS app on a Mac, the Windows app on Windows, and the Linux app on Linux, by hand or with a CI service that has runners of each.
 
 A phone is the exception, because it builds nothing itself: Fledge writes the phone's project on a desktop, and Xcode or Gradle builds the app there.
 

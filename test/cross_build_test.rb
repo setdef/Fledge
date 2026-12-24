@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require_relative "support/binaries"
 require_relative "support/fledge_folder"
 require_relative "support/gem_app_build"
 
@@ -157,53 +156,19 @@ class CrossBuildTest < Minitest::Test
 
   # Fledge compiles only with the runtime's Ruby, which runs only on its
   # own platform, so the build stops and names every gem that needs it.
-  def test_the_gems_that_need_compiling_are_named_at_once
-    sources = %w[one two].map do |name|
-      FakeGem.build(@gems, name, "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise 'compiled'\n" })
-    end
-    root = project(dependencies: { "one" => ">= 0", "two" => ">= 0" }, locked: sources)
+  def test_the_gems_that_need_compiling_or_hold_compiled_files_are_named_at_once
+    source = FakeGem.build(@gems, "source", "1.0.0", extensions: ["ext/extconf.rb"], files: { "ext/extconf.rb" => "raise 'compiled'\n" })
+    built = FakeGem.build(@gems, "built", "1.0.0", platform: WINDOWS, files: { "lib/built.so" => "MZ\0\0\0\0\0\0" })
+    root = project(dependencies: { "source" => ">= 0", "built" => ">= 0" }, locked: [source, built])
 
     out, err, status = cross(root)
 
     assert_equal [1, ""], [status, out]
     assert_includes err, "fledge build: #{WINDOWS} apps with these gems can't be built on this computer:\n"
-    %w[one two].each do |name|
-      assert_includes err, "  #{name} 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
-    end
-    assert_includes err, "Lock a build of each for #{WINDOWS} if it publishes one (fledge bundle lock --add-platform #{WINDOWS}), " \
-      "or build the app on an #{WINDOWS} computer.\n"
+    assert_includes err, "  built 1.0.0 (x64-mingw-ucrt) holds compiled files for Windows, which fledge build can't check yet on another system.\n"
+    assert_includes err, "  source 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
+    assert_includes err, "Build the app on an #{WINDOWS} computer.\n"
     refute_includes err, "Compiling native gems"
-  end
-
-  # A build a gem publishes for the target ships as it does there, judged
-  # by the same code.
-  def test_a_gems_build_for_the_target_ships_from_another_computer
-    {
-"x86_64-linux" => ["arm64-darwin-25", Binaries.elf(needed: %w[libc.so.6]), "tar.gz"],
-WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
-}.each do |target, (computer, compiled, extension)|
-      built = FakeGem.build(@gems, "built", "1.0.0", platform: target, files: { "lib/built.so" => compiled })
-      root = project(dependencies: { "built" => ">= 0" }, locked: [built])
-
-      out, err, status = cross(root, target, host: computer)
-
-      assert_equal [0, "#{absolute("dist/MyApp-#{target}.#{extension}")}\n"], [status, out], err
-      assert_equal 1, Dir.glob("dist/MyApp-#{target}/**/gems/built-1.0.0*/lib/built.so", base: @dir).size
-    end
-  end
-
-  def test_a_gems_build_for_the_target_is_refused_from_another_computer_as_it_is_there
-    built = FakeGem.build(@gems, "built", "1.0.0", platform: "x86_64-linux",
-      files: { "lib/built.so" => Binaries.elf(needed: %w[libc.so.6 libxml2.so.2]) })
-    root = project(dependencies: { "built" => ">= 0" }, locked: [built])
-
-    _, there, = build(File.join(root, "exe/my_app"))
-    _, here, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
-
-    assert_equal 1, status
-    refusal = there.lines.grep(/libxml2/)
-    refute_empty refusal
-    assert_equal refusal, here.lines.grep(/libxml2/)
   end
 
   def test_an_app_of_ruby_alone_is_built_for_linux_on_another_computer
@@ -245,5 +210,15 @@ WINDOWS => ["x86_64-linux", Binaries.pe(needed: %w[KERNEL32.dll]), "zip"],
 
       assert_equal [1, "fledge build: #{message}\n"], [status, err], argv.inspect
     end
+  end
+
+  def test_a_gem_with_compiled_files_for_linux_is_named
+    built = FakeGem.build(@gems, "built", "1.0.0", platform: "x86_64-linux", files: { "lib/built.so" => "\x7FELF\0\0\0\0" })
+    root = project(dependencies: { "built" => ">= 0" }, locked: [built])
+
+    _, err, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
+
+    assert_equal 1, status
+    assert_includes err, "built 1.0.0 (x86_64-linux) holds compiled files for Linux, which fledge build can't check yet on another system."
   end
 end

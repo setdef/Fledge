@@ -57,8 +57,11 @@ module Fledge
       def self.new: (Platform platform) -> instance
 
       # +packages+ as they are. Raises Fledge::GemError naming every gem
-      # that has an extension to compile.
+      # that has an extension, or holds compiled files in the format the
+      # platform loads.
       def call: (Hash[locked_gem, package] packages, build_args: Hash[String, Array[String]]) -> Hash[locked_gem, package]
+
+      private def problem: (package package) -> String?
     end
   end
 end

@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `fledge build --target PLATFORM` builds a Windows or Linux app on macOS or Linux, when each of its gems is Ruby alone or has a build locked for that platform. It writes the app's folder, its archive, and its packages, and no installer ([Build for Windows or Linux on macOS or Linux](docs/reference/platforms.md#build-for-windows-or-linux-on-macos-or-linux)).
+- `fledge build --target PLATFORM` builds a Windows or Linux app on macOS or Linux, when each of its gems is Ruby alone. It writes the app's folder, its archive, and its packages, and no installer ([Build for Windows or Linux on macOS or Linux](docs/reference/platforms.md#build-for-windows-or-linux-on-macos-or-linux)).
 
 ### Changed
 

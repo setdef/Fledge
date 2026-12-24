@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
-require "json"
 require "open3"
 require "stringio"
 require_relative "../support/android"
@@ -24,54 +23,43 @@ class MobileExtensionsProjectTest < Minitest::Test
   include PhoneBuilds
 
   # fledge ios project ships native_phone's C and C++ extension as a
-  # framework the app embeds and doesn't link, as each of Ruby's own
-  # extensions is: each slice's binary is the dynamic library mkmf
-  # links, for that slice's platform, against the runtime's Ruby, with
-  # its install name in the framework, and it exports its own Init
-  # function, which Ruby's dln looks up. A link at the path where a
-  # desktop has the file leads to it, so lib/adder.rb's require_relative
-  # finds it there. Nothing is linked into the app or registered, and no
-  # Ruby file stands at the extension's path.
-  def test_fledge_ios_project_ships_a_c_extension_as_a_framework_linked_from_its_path
+  # library the build phase makes a framework of, as it does each of
+  # Ruby's own extensions: each slice's is the dynamic library mkmf
+  # links, for that slice's platform, against the runtime's Ruby, and it
+  # exports its own Init function, which Ruby's dln looks up, with a line
+  # of the slice's list for the path where a desktop has the file, so
+  # that lib/adder.rb's require_relative finds it there. Nothing is linked
+  # into the app or registered, and no Ruby file stands at the
+  # extension's path.
+  def test_fledge_ios_project_ships_a_c_extension_as_a_library_listed_at_its_path
     runtimes = real_runtimes("ios")
     project = build_example("ios", "native_phone", runtimes, "NativePhone-ios")
 
     name = "fledgeext.adder.adder.bundle"
     gem = File.join(project, "fledge", "app", "gems", "adder", "lib", "adder")
     refute_path_exists File.join(gem, "adder.rb")
-    assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}", File.readlink(File.join(gem, "adder.bundle"))
+    refute_path_exists File.join(gem, "adder.bundle")
     yml = File.read(File.join(project, "fledge-spec.yml"))
-    assert_includes yml, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false"
     refute_includes yml, "FledgeExtensions"
-    assert_includes yml, 'OTHER_LDFLAGS: ["$(inherited)","-Wl,-stack_size,0x4000000"]', "the framework links the C++ runtime itself"
-    platforms = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
-      binary = File.join(project, "Frameworks", "#{name}.xcframework", slice, "#{name}.framework", name)
-      header = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split
-      linked = Open3.capture2("xcrun", "otool", "-L", binary).first
-      assert_includes linked, "@rpath/#{name}.framework/#{name}", "#{slice}: its install name"
-      assert_includes linked, "@rpath/OutfittedRuby.framework/OutfittedRuby", "#{slice}: Ruby is the runtime's"
-      assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, "_Init_adder", "#{slice}: dln finds Init_adder"
-      [slice, [header[4], Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1]]]
-    end
-    assert_equal({ "ios-arm64" => %w[DYLIB IOS], "ios-arm64-simulator" => %w[DYLIB IOSSIMULATOR] }, platforms)
+    assert_includes yml, 'OTHER_LDFLAGS: ["$(inherited)","-Wl,-stack_size,0x4000000"]', "the library links the C++ runtime itself"
+    assert_ios_library(project, name, "app/gems/adder/lib/adder/adder.bundle", "_Init_adder")
     marks = Dir.glob(File.join(project, "fledge", "lib", "ruby", "gems", "*", "**", "gem.build_complete"))
     assert_empty marks, "a path gem needs no mark, as on a desktop"
-    assert_rubys_extensions_are_what_xcode_makes(project)
   end
 
   # test/fixtures/rust_phone's gem has a Rust extension, whose extconf.rb
   # calls create_rust_makefile from rb_sys, the fixtures' stand-in for
   # rb-sys's: rb_sys is found among the app's gems, and for iOS the
   # extension is the shared library Cargo makes on a desktop, a framework
-  # the app embeds and doesn't link, as an extension mkmf makes is:
+  # the build phase makes a framework of, as an extension mkmf makes is:
   # rustc links each slice's binary with Xcode's clang, for that slice's
-  # platform, against the runtime's Ruby, with its install name in the
-  # framework, and it exports its own Init function, which Ruby's dln
-  # looks up, and looks up no symbol in whatever image defines it. A link
-  # at the path where a desktop has the file leads to it. Nothing is
+  # platform, against the runtime's Ruby, and it exports its own Init
+  # function, which Ruby's dln looks up, and looks up no symbol in
+  # whatever image defines it. The slice's list has a line for the path
+  # where a desktop has the file. Nothing is
   # linked into the app or registered, and no Ruby file stands at the
   # extension's path.
-  def test_fledge_ios_project_ships_a_rust_extension_as_a_framework_linked_from_its_path
+  def test_fledge_ios_project_ships_a_rust_extension_as_a_library_listed_at_its_path
     runtimes = real_runtimes("ios")
     rust_targets("ios", %w[aarch64-apple-ios aarch64-apple-ios-sim])
     project = build_example("ios", "rust_phone", runtimes, "RustPhone-ios")
@@ -79,21 +67,13 @@ class MobileExtensionsProjectTest < Minitest::Test
     name = "fledgeext.rusty.rusty.bundle"
     gem = File.join(project, "fledge", "app", "gems", "rusty", "lib", "rusty")
     refute_path_exists File.join(gem, "rusty.rb")
-    assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}", File.readlink(File.join(gem, "rusty.bundle"))
-    yml = File.read(File.join(project, "fledge-spec.yml"))
-    assert_includes yml, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false"
-    platforms = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
-      binary = File.join(project, "Frameworks", "#{name}.xcframework", slice, "#{name}.framework", name)
-      header = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split
-      linked = Open3.capture2("xcrun", "otool", "-L", binary).first
-      assert_includes linked, "@rpath/#{name}.framework/#{name}", "#{slice}: its install name"
-      assert_includes linked, "@rpath/OutfittedRuby.framework/OutfittedRuby", "#{slice}: Ruby is the runtime's"
-      assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, "_Init_rusty", "#{slice}: dln finds Init_rusty"
+    refute_path_exists File.join(gem, "rusty.bundle")
+    assert_ios_library(project, name, "app/gems/rusty/lib/rusty/rusty.bundle", "_Init_rusty")
+    %w[ios-arm64 ios-arm64-simulator].each do |slice|
+      binary = File.join(project, "Libraries", slice, name)
       assert_empty Open3.capture2("xcrun", "nm", "-m", "-u", binary).first.lines.grep(/dynamically looked up/),
         "#{slice}: no symbol is looked up in whatever image defines it"
-      [slice, [header[4], Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1]]]
     end
-    assert_equal({ "ios-arm64" => %w[DYLIB IOS], "ios-arm64-simulator" => %w[DYLIB IOSSIMULATOR] }, platforms)
   end
 
   # For Android, the Rust extension is the shared library Cargo makes on
@@ -200,76 +180,39 @@ class MobileExtensionsProjectTest < Minitest::Test
   end
 
   # On iOS, test/fixtures/ffi_library_phone's library, glaze's, is a
-  # framework of its own, a dynamic library for each slice whose install
-  # name is the framework's, which the project embeds and does not link,
-  # and a link at the path where glaze's Ruby looks for it leads to the
-  # framework in the built app. The object file the Rakefile left beside
-  # it is not in the app.
-  def test_fledge_ios_project_embeds_each_library_for_ffi_that_a_rakefile_builds_as_a_framework
+  # library of its own for each slice, which the build phase makes a
+  # framework of, with a line of the slice's list for the path where
+  # glaze's Ruby looks for it. The object file the Rakefile left beside
+  # it is not in the app, and no other Mach-O file is.
+  def test_fledge_ios_project_lists_each_library_for_ffi_that_a_rakefile_builds
     runtimes = real_runtimes("ios")
 
     project = build_example("ios", "ffi_library_phone", runtimes, "FfiLibraryPhone-ios")
 
-    names = %w[fledgeffi.glaze.ext.glaze.aarch64-darwin.libglaze-ext.bundle]
-    names.each do |name|
-      read = { "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }.map do |slice, platform|
-        binary = File.join(project, "Frameworks", "#{name}.xcframework", slice, "#{name}.framework", name)
-        kind = Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split[4]
-        built = Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1]
-        id = Open3.capture2("xcrun", "otool", "-D", binary).first.lines.last.strip
-        info = JSON.parse(Open3.capture2("plutil", "-convert", "json", "-o", "-", File.join(File.dirname(binary), "Info.plist")).first)
-        [kind, built == platform, id, info.values_at("CFBundleExecutable", "CFBundlePackageType")]
-      end
-      assert_equal [["DYLIB", true, "@rpath/#{name}.framework/#{name}", [name, "FMWK"]]] * 2, read, name
-    end
+    name = "fledgeffi.glaze.ext.glaze.aarch64-darwin.libglaze-ext.bundle"
     root = File.join(project, "fledge")
     installed = Dir.glob(File.join(root, "lib", "ruby", "gems", "*", "gems")).first.to_s
-    {
-      "glaze-1.0.0/ext/glaze/aarch64-darwin/libglaze_ext.bundle" => names[0],
-    }.each do |path, name|
-      at = File.join(installed, path)
-      assert_equal "/App.app/Frameworks/#{name}.framework/#{name}",
-        File.expand_path(File.readlink(at), File.dirname(at).sub(root, "/App.app/fledge")), path
-    end
+    path = File.join(installed.delete_prefix("#{root}/"), "glaze-1.0.0/ext/glaze/aarch64-darwin/libglaze_ext.bundle")
+    assert_ios_library(project, name, path)
+    refute_path_exists File.join(root, path)
     refute_path_exists File.join(installed, "glaze-1.0.0", "ext", "glaze", "aarch64-darwin", "glaze.o")
-    assert_empty(Dir.glob("**/*", base: root).select { |path| Fledge::MobileProject::IOS.mach_o?(File.join(root, path)) })
-    spec = File.read(File.join(project, "fledge-spec.yml"))
-    names.each { |name| assert_includes spec, "- framework: Frameworks/#{name}.xcframework\n        embed: true\n        link: false" }
+    assert_empty(Dir.glob("**/*", base: root).select { |file| Fledge::MobileProject::IOS.mach_o?(File.join(root, file)) })
   end
 
-  # Each of Ruby's extensions is an XCFramework in the app's project,
-  # put together from the index the runtime's build had Xcode write for
-  # it, which is what xcodebuild -create-xcframework makes of the same
-  # frameworks, file for file.
-  private def assert_rubys_extensions_are_what_xcode_makes(project)
-    indexes = Dir.glob("*.plist", base: File.join(project, "FledgeRuby.xcframework", "fledge.xcframeworks")).sort
-    assert_operator indexes.size, :>, 90, "the runtime indexes every one of Ruby's extensions"
-    indexes.each do |index|
-      name = File.basename(index, ".plist")
-      assert_equal File.binread(File.join(project, "FledgeRuby.xcframework", "fledge.xcframeworks", index)),
-        File.binread(File.join(project, "Frameworks", "#{name}.xcframework", "Info.plist")), name
+  # Each slice of +project+ holds the library +name+, a dynamic library
+  # for that slice's platform that links the runtime's Ruby and, when
+  # +symbol+ is given, exports it, and lists it at +path+.
+  private def assert_ios_library(project, name, path, symbol = nil)
+    { "ios-arm64" => "IOS", "ios-arm64-simulator" => "IOSSIMULATOR" }.each do |slice, platform|
+      binary = File.join(project, "Libraries", slice, name)
+      assert_equal "DYLIB", Open3.capture2("xcrun", "otool", "-hv", binary).first.lines.last.split[4], slice
+      assert_equal platform, Open3.capture2("xcrun", "vtool", "-show-build", binary).first[/platform (\S+)/, 1], slice
+      if symbol
+        assert_includes Open3.capture2("xcrun", "otool", "-L", binary).first, "@rpath/OutfittedRuby.framework/OutfittedRuby", "#{slice}: Ruby is the runtime's"
+        assert_includes Open3.capture2("xcrun", "nm", "-g", "-U", "-j", binary).first.split, symbol, "#{slice}: dln finds #{symbol}"
+      end
+      assert_includes File.readlines(File.join(project, "Libraries", slice, "fledge.links"), chomp: true), "#{name}\t#{path}", slice
     end
-    name = "outfittedrubyext.etc.bundle"
-    placed = File.join(project, "Frameworks", "#{name}.xcframework")
-    made = File.join(@dir, "made", "#{name}.xcframework")
-    frameworks = %w[ios-arm64 ios-arm64-simulator].flat_map { |slice| ["-framework", File.join(placed, slice, "#{name}.framework")] }
-    _, status = Open3.capture2e("xcodebuild", "-create-xcframework", *frameworks, "-output", made)
-    assert status.success?, "xcodebuild -create-xcframework"
-    difference, = Open3.capture2e("diff", "-r", "-x", "Info.plist", made, placed)
-    assert_empty difference
-    assert_equal xcframework_index(made), xcframework_index(placed)
-  end
-
-  # An XCFramework's Info.plist as a Hash, with AvailableLibraries in
-  # the order of their identifiers: xcodebuild -create-xcframework lists
-  # the libraries in an order that differs from one run to the next
-  # (issue 76), and Xcode finds each by its LibraryIdentifier, so the
-  # order is no part of what the two indexes say.
-  private def xcframework_index(xcframework)
-    json, status = Open3.capture2e("plutil", "-convert", "json", "-o", "-", File.join(xcframework, "Info.plist"))
-    assert status.success?, json
-    index = JSON.parse(json)
-    index.merge("AvailableLibraries" => index.fetch("AvailableLibraries").sort_by { |library| library.fetch("LibraryIdentifier") })
   end
 
   # An app with each kind of extension (C, a Rakefile's, CMake's with

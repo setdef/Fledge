@@ -56,10 +56,6 @@ class RuntimeBuilder
         lib/fledge/binary/**/*.rb
         lib/fledge/portable_executable.rb
         lib/fledge/runtime_contents.rb
-        lib/fledge/xcode.rb
-        lib/fledge/mobile_project/ios_frameworks.rb
-        lib/fledge/mobile_project/ios_framework_tools.rb
-        lib/fledge/mobile_project/ios_ruby_extensions.rb
       ],
     }.freeze
 

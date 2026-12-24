@@ -96,7 +96,7 @@ class LicensingPageFromRuntimesTest < Minitest::Test
       slices = %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
         ["OutfittedRuby.xcframework/#{slice}/lib/ruby/4.0.0/rubygems/defaults/operating_system.rb", defaults]
       end
-      runtime_with_ruby(directory, "ios", slices.merge("FledgeRuby.xcframework/Info.plist" => "<plist/>\n"), { "OutfittedRuby.xcframework/Info.plist" => "<plist/>\n" }, trees)
+      runtime_with_ruby(directory, "ios", slices.merge("FledgeRuby/fledge_ruby.c" => "int fledge_ruby_run_app(void) { return 0; }\n"), { "OutfittedRuby.xcframework/Info.plist" => "<plist/>\n" }, trees)
       runtime_with_ruby(directory, "android", {
 "include/fledge_ruby.h" => "int fledge_ruby_run_app(void);\n",
 "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb" => defaults,

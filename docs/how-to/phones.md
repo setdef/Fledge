@@ -62,7 +62,7 @@ $ fledge android project
 ```
 <!-- SPDX-SnippetEnd -->
 
-Each prints the project's folder. An iOS project holds `NAME.xcodeproj`, which XcodeGen writes from `project.yml`, Fledge's runtime, your project and its gems under `fledge/`, and the host under `Host/`, with no signing set up. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
+Each prints the project's folder. An iOS project holds `NAME.xcodeproj`, which XcodeGen writes from `project.yml`; Ruby in `OutfittedRuby.xcframework`; Fledge's C in `FledgeRuby/`, which the project compiles into the framework `FledgeRuby`; your project and its gems under `fledge/`, with your gems' compiled libraries under `Libraries/`; and the host under `Host/`, with no signing set up. iOS loads compiled code only from an app's frameworks, so when Xcode builds the app, `fledge-frameworks.sh` makes one of each of Ruby's and your gems' libraries. An Android project holds `build.gradle`, the runtime under `libs/`, your project and its gems under `fledge/`, and `MainActivity.java` and the icons under `src/main/`; its debug build is signed with the Android SDK's debug key, and its release build is unsigned.
 
 From there, it's the platform's workflow:
 

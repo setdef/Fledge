@@ -171,10 +171,13 @@ module FakeRuntime
   # and notices. An iOS runtime
   # whose Ruby is +dynamic+ holds OutfittedRuby.framework in each slice, and
   # lists no extensions, whose frameworks only Xcode's tools could make.
-  def self.write_mobile(directory, phone, links: true, dynamic: false, more_links: "", opt_in: false, extra: [])
+  def self.write_mobile(directory, phone, links: true, more_links: "", opt_in: false, extra: [])
     rubies = (phone.name == "ios") ? %w[ios-arm64 ios-arm64-simulator].map { |slice| "OutfittedRuby.xcframework/#{slice}/" } : [""]
     libraries = if phone.name == "ios"
-      %w[FledgeRuby.xcframework OutfittedRuby.xcframework].map { |xcframework| Fledge::Entry.file("#{xcframework}/Info.plist", "<plist/>\n") }
+      [
+        *%w[fledge_ruby.c fledge_ruby.h module.modulemap exports.txt].map { |file| Fledge::Entry.file("FledgeRuby/#{file}", "/* #{file} */\n") },
+        Fledge::Entry.file("OutfittedRuby.xcframework/Info.plist", "<plist/>\n"),
+      ]
     else
       %w[FledgeRuby.aar OutfittedRuby.aar].map { |aar| Fledge::Entry.file(aar, "PK aar") }
     end
@@ -185,7 +188,6 @@ module FakeRuntime
           *ruby("#{prefix}lib/ruby", phone),
           Fledge::Entry.file("#{prefix}libexec/cert.pem", "certificates\n"),
           Fledge::Entry.file("#{prefix}include/ruby-4.1.0+5/ruby.h", "/* ruby.h */\n"),
-          *(dynamic ? [Fledge::Entry.file("#{prefix}OutfittedRuby.framework/Info.plist", "<plist/>\n")] : []),
         ]
       end,
       *((phone.name == "ios") ? [] : [Fledge::Entry.file("include/fledge_ruby.h", "/* fledge_ruby.h */\n")]),

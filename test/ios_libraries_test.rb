@@ -4,9 +4,9 @@ require_relative "test_helper"
 
 # Fledge::MobileProject::IOSLibraries: what an iOS app's frameworks of
 # gems' extensions and of libraries for Ruby's ffi are named, and the
-# links at the paths where the gems look for them, from libraries
-# described in memory. The frameworks themselves, made with
-# Xcode's tools, are test/integration/mobile_extensions_build_test.rb's.
+# list of them and the paths where the gems look for them, from libraries
+# described in memory. The frameworks themselves, made by the build
+# phase, are test/integration/ios_frameworks_script_test.rb's.
 class IOSLibrariesTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
@@ -48,34 +48,48 @@ class IOSLibrariesTest < Minitest::Test
   end
 
   # A gem's extension built as a file is a framework like a library for
-  # ffi, with a link at each path where a desktop has its file.
-  def test_an_extension_built_as_a_file_is_a_framework_linked_from_each_of_its_paths
-    root = File.join(@dir, "fledge")
-    adder = extension("adder", "adder/adder")
+  # ffi, with a line in each slice's list for each path where a desktop
+  # has its file.
+  def test_an_extension_built_as_a_file_is_listed_for_each_of_its_paths
+    File.write(File.join(@dir, "adder.bundle"), "Mach-O adder")
+    adder = extension("adder", "adder/adder", links: ["app/gems/adder/lib/adder/adder.bundle", "lib/ruby/gems/adder.bundle"])
     libraries = libraries({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, [adder])
 
-    frameworks = libraries.frameworks
-    libraries.link(root)
+    libraries.place(@dir)
 
-    assert_equal({ "fledgeext.adder.adder.bundle" => { "ios-arm64" => adder, "ios-arm64-simulator" => adder } }, frameworks)
-    assert_equal "../../../../../../Frameworks/fledgeext.adder.adder.bundle.framework/fledgeext.adder.adder.bundle",
-      File.readlink(File.join(root, "app/gems/adder/lib/adder/adder.bundle"))
+    name = "fledgeext.adder.adder.bundle"
+    assert_equal ["app/gems/adder/lib/adder/adder.bundle", "lib/ruby/gems/adder.bundle"], libraries.links
+    assert_equal "#{name}\tapp/gems/adder/lib/adder/adder.bundle\n#{name}\tlib/ruby/gems/adder.bundle\n",
+      File.read(File.join(@dir, "Libraries", "ios-arm64", "fledge.links"))
+    assert_equal "Mach-O adder", File.read(File.join(@dir, "Libraries", "ios-arm64-simulator", name))
   end
 
   # A static library from outside the gems, made dynamic, is a framework
-  # named for the library, which the app links as well as embeds, and to
-  # which no link leads, since no gem looks for it by a path.
-  def test_a_static_library_from_outside_the_gems_is_a_framework_the_app_links
-    root = File.join(@dir, "fledge")
-    sdl = Fledge::MobileExtensions::ForeignLibrary.new(gem: "sdl_demo", file: "libSDL3.a", path: File.join(@dir, "fledgelib.SDL3"), links: [])
+  # named for the library, which the app links, and which no gem looks
+  # for by a path.
+  def test_a_static_library_from_outside_the_gems_is_linked_and_listed_with_no_path
+    sdl = Fledge::MobileExtensions::ForeignLibrary.new(gem: "sdl_demo", file: "libSDL3.a", path: File.join(@dir, "fledgelib.SDL3.dylib"), links: [])
+    File.write(sdl.path, "Mach-O SDL")
     libraries = libraries({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, [], [sdl])
 
-    frameworks = libraries.frameworks
-    libraries.link(root)
+    libraries.place(@dir)
 
-    assert_equal({ "fledgelib.SDL3" => { "ios-arm64" => sdl, "ios-arm64-simulator" => sdl } }, frameworks)
-    assert_equal ["fledgelib.SDL3"], libraries.linked
-    refute_path_exists root
+    assert_empty libraries.links
+    assert_equal ["\"$(PROJECT_DIR)/Libraries/$(FLEDGE_SLICE)/fledgelib.SDL3\""], libraries.link_flags
+    assert_equal "fledgelib.SDL3\t\n", File.read(File.join(@dir, "Libraries", "ios-arm64", "fledge.links"))
+  end
+
+  # A gem names its libraries' paths: one that would end its line early, or
+  # lead out of the app's Ruby root, is refused.
+  def test_a_path_the_list_cannot_hold_is_refused
+    ["app/gems/a\tb/x.bundle", "app/gems/a\nb/x.bundle", "../outside/x.bundle"].each do |path|
+      File.write(File.join(@dir, "adder.bundle"), "Mach-O adder")
+      libraries = libraries({ "ios-arm64" => [], "ios-arm64-simulator" => [] }, [extension("adder", "adder/adder", links: [path])])
+
+      error = assert_raises(Fledge::Error) { libraries.place(@dir) }
+
+      assert_includes error.message, path.inspect
+    end
   end
 
   # The frameworks are the libraries of both slices, by name.
@@ -109,21 +123,6 @@ class IOSLibrariesTest < Minitest::Test
     assert_equal "the app's gems built different libraries for each iOS slice: ext/a.so and ext/b.so", error.message
   end
 
-  # A link replaces the file the gem's package held at its path, as
-  # llhttp-ffi 0.5.1's holds the library its author built on a Mac.
-  def test_a_link_takes_the_place_of_the_packages_file_at_its_path
-    root = File.join(@dir, "fledge")
-    held = File.join(root, "app/gems/thing/ext/libthing.bundle")
-    FileUtils.mkdir_p(File.dirname(held))
-    File.write(held, "a Mac's library")
-    thing = library("thing", "ext/libthing.bundle")
-
-    libraries("ios-arm64" => [thing], "ios-arm64-simulator" => [thing]).link(root)
-
-    assert_equal "../../../../../Frameworks/fledgeffi.thing.ext.libthing.bundle.framework/fledgeffi.thing.ext.libthing.bundle",
-      File.readlink(held)
-  end
-
   # Mach-O files are told by their first bytes; a Java class file, which
   # begins as a universal one does, is not one, and neither is a link.
   def test_mach_o_files_are_told_from_java_class_files_and_links
@@ -145,9 +144,8 @@ class IOSLibrariesTest < Minitest::Test
     Fledge::MobileExtensions::FfiLibrary.new(gem:, file:, path: File.join(@dir, File.basename(file)), links: ["app/gems/#{gem}/#{file}"])
   end
 
-  private def extension(gem, feature)
-    Fledge::MobileExtensions::Library.new(gem:, feature:, path: File.join(@dir, "#{File.basename(feature)}.bundle"), flags: [],
-      links: ["app/gems/#{gem}/lib/#{feature}.bundle"])
+  private def extension(gem, feature, links: ["app/gems/#{gem}/lib/#{feature}.bundle"])
+    Fledge::MobileExtensions::Library.new(gem:, feature:, path: File.join(@dir, "#{File.basename(feature)}.bundle"), flags: [], links:)
   end
 
   private def libraries(slices, extensions = [], foreign_libraries = [])
@@ -160,6 +158,6 @@ class IOSLibrariesTest < Minitest::Test
 ]
     end
     built = Fledge::MobileExtensions::Built.new(targets:, ndk: nil, left: [], apart: {})
-    Fledge::MobileProject::IOSLibraries.new(built, identifier: "com.example.Hello", version: "1.0.0")
+    Fledge::MobileProject::IOSLibraries.new(built)
   end
 end

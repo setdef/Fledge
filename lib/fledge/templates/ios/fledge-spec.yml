@@ -3,27 +3,24 @@
 # through the include in project.yml. Add what your app needs to
 # project.yml rather than here. One app for iPhone and
 # iPad, iOS 15 and later, on arm64 devices and Apple silicon Simulators,
-# as Fledge's iOS runtime is, linking
-# FledgeRuby.xcframework, the embedding API, and OutfittedRuby.xcframework,
-# Ruby as Outfit builds it, and embedding both where Ruby is a
-# framework, with the identity fledge.kdl gives. Each of that Ruby's own
-# extensions is Frameworks/NAME.xcframework, embedded and not linked,
-# which a link at the extension's path in the slice's lib/ruby leads to
-# in the app. Its Ruby
-# is OutfittedRuby.xcframework's slice's lib/, libexec/, and include/, which the build phase
-# "Copy Ruby and the app" copies into the bundle's fledge/ folder for the
-# SDK it builds for, as CPython's iOS apps copy their slice's standard
-# library, and then the folder fledge/: the app's program, its gems, and
-# fledge.cfg. Each extension of the app's gems, and each library a gem's
-# build made for Ruby's ffi, is Frameworks/NAME.xcframework, embedded and
-# not linked, which a link at the gem's path in fledge/ leads to in the
-# app; a static library an extension links from outside its gem is
-# Frameworks/NAME.xcframework too, embedded and linked. Host/main.m runs the app's Ruby on the main thread, which the
-# linker gives a 64 MB stack (-stack_size); the linker takes that only
-# for an executable, so the app's code is never the debug dylib Xcode
-# would otherwise make of it (ENABLE_DEBUG_DYLIB). OTHER_LDFLAGS is a
-# list, so that XcodeGen adds a list in project.yml after it. No signing is configured:
-# choose your team under Signing & Capabilities to run it on a device.
+# as Fledge's iOS runtime is, with the identity fledge.kdl gives.
+# The target FledgeRuby compiles FledgeRuby/, the embedding API, into the
+# framework the app imports, linking OutfittedRuby.xcframework, Ruby as
+# Outfit builds it; the app embeds both. The build phase
+# "Copy Ruby and the app" runs fledge-frameworks.sh, which copies Ruby's
+# slice for the SDK it builds for (FLEDGE_SLICE) and then the folder
+# fledge/ (the app's program, its gems, and fledge.cfg) into the bundle's
+# fledge/ folder, and makes each of Ruby's extensions, and each of the
+# gems' libraries in Libraries/, a framework in the app, with a link at its
+# path in fledge/ (iOS loads compiled code only from frameworks). The app
+# links a static library that an extension links from outside its gem, so
+# that the app's host can call it too. Host/main.m runs the app's Ruby on
+# the main thread, which the linker gives a 64 MB stack (-stack_size); the
+# linker takes that only for an executable, so the app's code is never the
+# debug dylib Xcode would otherwise make of it (ENABLE_DEBUG_DYLIB).
+# OTHER_LDFLAGS is a list, so that XcodeGen adds a list in project.yml
+# after it. No signing is configured: choose your team under Signing &
+# Capabilities to run it on a device.
 name: @@NAME@@
 options:
   deploymentTarget:
@@ -35,24 +32,14 @@ targets:
     sources:
       - path: Host
     dependencies:
-      - framework: FledgeRuby.xcframework
-        embed: @@RUBY_EMBED@@
+      - target: FledgeRuby
+        embed: true
       - framework: OutfittedRuby.xcframework
-        embed: @@RUBY_EMBED@@
-      @@EXTENSIONS@@
+        embed: true
     postCompileScripts:
       - name: Copy Ruby and the app
         basedOnDependencyAnalysis: false
-        script: |
-          set -eu
-          slice=ios-arm64
-          if [ "$PLATFORM_NAME" = iphonesimulator ]; then slice=ios-arm64-simulator; fi
-          root="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/fledge"
-          rm -rf "$root"
-          ditto "$PROJECT_DIR/OutfittedRuby.xcframework/$slice/lib" "$root/lib"
-          ditto "$PROJECT_DIR/OutfittedRuby.xcframework/$slice/libexec" "$root/libexec"
-          ditto "$PROJECT_DIR/OutfittedRuby.xcframework/$slice/include" "$root/include"
-          ditto "$PROJECT_DIR/fledge" "$root"
+        script: /bin/sh "$PROJECT_DIR/fledge-frameworks.sh"
     scheme: {}
     settings:
       base:
@@ -69,4 +56,35 @@ targets:
         CLANG_ENABLE_OBJC_ARC: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         ENABLE_DEBUG_DYLIB: NO
+        FLEDGE_SLICE: ios-arm64
+        "FLEDGE_SLICE[sdk=iphonesimulator*]": ios-arm64-simulator
         OTHER_LDFLAGS: @@LDFLAGS@@
+  FledgeRuby:
+    type: framework
+    platform: iOS
+    sources:
+      - path: FledgeRuby
+        includes:
+          - "*.c"
+      - path: FledgeRuby/fledge_ruby.h
+        headerVisibility: public
+    dependencies:
+      - framework: OutfittedRuby.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: FledgeRuby
+        PRODUCT_BUNDLE_IDENTIFIER: org.setdef.fledge.FledgeRuby
+        MARKETING_VERSION: @@VERSION@@
+        CURRENT_PROJECT_VERSION: @@BUILD@@
+        GENERATE_INFOPLIST_FILE: YES
+        MODULEMAP_FILE: FledgeRuby/module.modulemap
+        DEFINES_MODULE: YES
+        EXPORTED_SYMBOLS_FILE: FledgeRuby/exports.txt
+        SYSTEM_HEADER_SEARCH_PATHS:
+          - $(inherited)
+          - $(BUILT_PRODUCTS_DIR)/OutfittedRuby.framework/Headers
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        SKIP_INSTALL: YES

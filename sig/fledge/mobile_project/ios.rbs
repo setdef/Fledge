@@ -2,6 +2,7 @@ module Fledge
   class MobileProject
     class IOS < MobileProject
       FRAMEWORK: String
+      SCRIPT: String
       OUTFIT_FRAMEWORK: String
       SLICE: String
       ASSETS: String
@@ -9,14 +10,10 @@ module Fledge
       INSTALL: String
 
       @libraries: IOSLibraries?
-      @ruby_extensions: IOSRubyExtensions?
-      @ruby_frameworks: Array[String]?
 
       def self.ruby_under: () -> String
 
       def self.mach_o?: (String path) -> bool
-
-      def self.dependencies: (frameworks: Array[String], ?linked: Array[String]) -> String
 
       private def system: () -> String
 
@@ -26,6 +23,8 @@ module Fledge
 
       private def tokens: () -> Hash[String, String]
 
+      private def library_flags: () -> Array[String]
+
       private def main_thread_flags: () -> Array[String]
 
       private def place_extensions: (String project) -> void
@@ -34,13 +33,17 @@ module Fledge
 
       private def place_links: (String root) -> void
 
+      private def refuse_linked_folders: (String root, String path) -> void
+
       private def place_runtime: (String tree, String project) -> void
 
-      private def ruby_extensions: () -> IOSRubyExtensions
+      private def start_library_lists: (String project) -> void
 
-      private def check_ruby_embedded: (String project) -> void
+      private def check_ruby_frameworks: (String project) -> void
 
-      private def check_target_embeds: (Object target) -> void
+      private def check_target_frameworks: (String name, Hash[String, Object] target, included: bool) -> void
+
+      private def refuse_xcframework: (String name, included: bool) -> void
 
       private def check_host_spec: (String project) -> void
 

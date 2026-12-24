@@ -258,8 +258,10 @@ class MobileBuildTest < Minitest::Test
     assert_equal "puts 'hi'\n", File.read(File.join(project, "fledge/app/main.rb"))
     assert_equal "# Written by fledge ios project: what this app's program runs.\n", File.read(File.join(project, "fledge/fledge.cfg")).lines.first
     refute_path_exists File.join(project, "fledge/lib"), "the build copies each slice's Ruby, so ROOT holds none of its own"
-    copy = spec.dig("targets", "My App", "postCompileScripts", 0, "script")
-    assert_includes copy, "ditto \"$PROJECT_DIR/OutfittedRuby.xcframework/$slice/include\" \"$root/include\"\n", "mkmf finds Ruby's headers"
+    assert_equal "/bin/sh \"$PROJECT_DIR/fledge-frameworks.sh\"", spec.dig("targets", "My App", "postCompileScripts", 0, "script")
+    assert_includes File.read(File.join(project, "fledge-frameworks.sh")), "ditto \"$ruby/include\" \"$root/include\"\n", "mkmf finds Ruby's headers"
+    assert_path_exists File.join(project, "FledgeRuby/fledge_ruby.c"), "the project compiles Fledge's C"
+    assert_equal "framework", spec.dig("targets", "FledgeRuby", "type")
   end
 
   # CURRENT_PROJECT_VERSION is the app's CFBundleVersion, which the App
@@ -663,74 +665,64 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/Hello-ios")
   end
 
-  # 0.17.0's runtime is a static library, which the app links and does
-  # not embed; a runtime whose Ruby is a framework is embedded too.
-  def test_an_ios_app_embeds_rubys_framework_only_when_the_runtime_has_one
-    needs_xcodegen
-    root = script_app("identifier \"com.example.Hello\"\n")
-    embed = lambda do
-      assert_equal 0, build("ios", root, host: "arm64-darwin-24").last
-      dependencies = YAML.safe_load_file(File.join(@dir, "dist/Hello-ios/fledge-spec.yml")).dig("targets", "Hello", "dependencies")
-      %w[FledgeRuby.xcframework OutfittedRuby.xcframework].map do |framework|
-        dependencies.find { |dependency| dependency["framework"] == framework }.fetch("embed")
-      end
-    end
+  # FledgeRuby is a target of the project, so a host's copy of a template
+  # from before it, which lists FledgeRuby.xcframework, names a framework
+  # the runtime does not hold.
+  def test_an_ios_hosts_copy_of_the_template_that_lists_fledgerubys_xcframework_is_refused
+    spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "fledge-spec.yml"))
 
-    assert_equal [false, false], embed.call
-    FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
-    assert_equal [true, true], embed.call
+    assert_equal "host/ios/project.yml: Hello depends on FledgeRuby.xcframework, which the runtime does not hold. This file is a copy of " \
+      "fledge's template: in its place, write a project.yml with include: [fledge-spec.yml] and only what your host adds",
+      refusal_of_ios_host(spec.sub("      - target: FledgeRuby\n", "      - framework: FledgeRuby.xcframework\n"))
   end
 
-  # A host's copy of the template from before the runtime's Ruby was a
-  # framework links it without embedding it, and its app would stop as
-  # it starts.
-  def test_an_ios_host_that_does_not_embed_a_dynamic_ruby_is_refused
-    FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
+  # A host that includes Fledge's part may list the XCFramework for a
+  # target of its own, which depends on the target FledgeRuby instead.
+  def test_an_including_ios_host_whose_target_lists_fledgerubys_xcframework_is_told_to_name_the_target
+    assert_equal "host/ios/project.yml: Widget depends on FledgeRuby.xcframework, which the runtime does not hold. In place of the line " \
+      "- framework: FledgeRuby.xcframework, write - target: FledgeRuby", refusal_of_ios_host(including_host("Widget"))
+  end
+
+  # The app's own target gets FledgeRuby from Fledge's part already.
+  def test_an_including_ios_host_whose_app_lists_fledgerubys_xcframework_is_told_to_take_it_out
+    assert_equal "host/ios/project.yml: Hello depends on FledgeRuby.xcframework, which the runtime does not hold. Take the line " \
+      "- framework: FledgeRuby.xcframework out: fledge-spec.yml gives Hello FledgeRuby already", refusal_of_ios_host(including_host("Hello"))
+  end
+
+  private def including_host(target)
+    "include:\n  - fledge-spec.yml\ntargets:\n  #{target}:\n    dependencies:\n      - framework: FledgeRuby.xcframework\n"
+  end
+
+  # What fledge ios project says of a host whose project.yml is +yml+,
+  # which it refuses, without the command's name.
+  private def refusal_of_ios_host(yml)
     root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
-    spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "fledge-spec.yml"))
-    host_files(root, "host/ios", { "project.yml" => spec.sub("embed: @@RUBY_EMBED@@", "embed: false") })
+    host_files(root, "host/ios", { "project.yml" => yml })
 
     _, err, status = build("ios", root, host: "arm64-darwin-24")
 
-    assert_equal [
-      1,
-      "host/ios replaces Fledge's project.yml\nfledge ios project: project.yml links FledgeRuby.xcframework without " \
-        "embedding it, and the runtime's Ruby is a framework the app must embed: give its dependency " \
-        "embed: @@RUBY_EMBED@@, as Fledge's template does\n",
-], [status, err]
+    assert_equal 1, status, err
+    refute_path_exists File.join(@dir, "dist/Hello-ios")
+    err[/^fledge ios project: (.*)\n\z/, 1]
   end
 
   # FledgeRuby.framework links Outfit's OutfittedRuby.framework, so an app
   # that embeds the first without the second would stop as it starts.
-  def test_an_ios_host_that_lists_fledgeruby_without_outfittedruby_is_refused
-    FakeRuntime.write_mobile(@runtimes, Fledge::MobilePlatform.find("ios"), dynamic: true)
+  def test_an_ios_host_that_builds_fledgeruby_without_embedding_outfittedruby_is_refused
     root = script_app("identifier \"com.example.Hello\"\nios {\n    host \"host/ios\"\n}\n")
     spec = File.read(File.join(Fledge::MobileProject::TEMPLATES, "ios", "fledge-spec.yml"))
-    host_files(root, "host/ios", { "project.yml" => spec.sub("      - framework: OutfittedRuby.xcframework\n        embed: @@RUBY_EMBED@@\n", "") })
+    dependency = "      - framework: OutfittedRuby.xcframework\n        embed: true\n"
+    said = "host/ios replaces Fledge's project.yml\nfledge ios project: host/ios/project.yml builds FledgeRuby, which links " \
+      "OutfittedRuby.xcframework, into an app that does not embed it: add - framework: OutfittedRuby.xcframework with embed: true " \
+      "to the app's target\n"
 
-    _, err, status = build("ios", root, host: "arm64-darwin-24")
+    ["", dependency.sub("true", "false")].each do |instead|
+      host_files(root, "host/ios", { "project.yml" => spec.sub(dependency, instead) })
 
-    assert_equal [
-      1,
-      "host/ios replaces Fledge's project.yml\nfledge ios project: project.yml links FledgeRuby.xcframework, which links " \
-        "OutfittedRuby.xcframework, without OutfittedRuby.xcframework among the same target's dependencies: " \
-        "add - framework: OutfittedRuby.xcframework with embed: true\n",
-], [status, err]
-  end
+      _, err, status = build("ios", root, host: "arm64-darwin-24")
 
-  def test_the_dependencies_mark_lists_each_framework_embedded_and_not_linked
-    assert_equal "", Fledge::MobileProject::IOS.dependencies(frameworks: [])
-    assert_equal "- framework: Frameworks/outfittedrubyext.etc.bundle.xcframework\n        embed: true\n        link: false",
-      Fledge::MobileProject::IOS.dependencies(frameworks: ["outfittedrubyext.etc.bundle"])
-  end
-
-  # The framework of a static library from outside the gems, which the
-  # host may call, as sdl_phone's main.m calls SDL3, is linked into the
-  # app as well as embedded.
-  def test_a_framework_the_host_may_call_is_linked_as_well_as_embedded
-    assert_equal "- framework: Frameworks/fledgelib.SDL3.xcframework\n        embed: true\n      " \
-      "- framework: Frameworks/b.xcframework\n        embed: true\n        link: false",
-      Fledge::MobileProject::IOS.dependencies(frameworks: %w[fledgelib.SDL3 b], linked: ["fledgelib.SDL3"])
+      assert_equal [1, said], [status, err]
+    end
   end
 
   def test_the_version_code_grows_with_the_version
@@ -1108,7 +1100,9 @@ class MobileBuildTest < Minitest::Test
 
   # A gem whose extconf.rb builds only a library for Ruby's ffi, as
   # sassc's builds libsass, leaves nothing to link into an iOS app, which
-  # then has no dependency but the runtime's.
+  # then has no dependency but the runtime's, and an empty list of
+  # libraries for each slice, which the build phase can tell from a list
+  # that is missing.
   def test_an_ios_app_whose_gems_built_no_extension_links_none
     app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
     target = Fledge::MobileExtensions::Target.new(name: "ios-arm64", root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
@@ -1132,42 +1126,80 @@ class MobileBuildTest < Minitest::Test
     dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
 
     assert_equal ["xcodegen"], tools
-    assert_equal [Fledge::MobileProject::IOS::FRAMEWORK, Fledge::MobileProject::IOS::OUTFIT_FRAMEWORK], dependencies.map { |dependency| dependency["framework"] }
+    assert_equal [{ "target" => "FledgeRuby", "embed" => true }, { "framework" => "OutfittedRuby.xcframework", "embed" => true }], dependencies
+    lists = Dir.glob("*/*", base: File.join(project, "Libraries")).sort
+    assert_equal %w[ios-arm64-simulator/fledge.links ios-arm64/fledge.links], lists
+    assert_equal ["", ""], lists.map { |list| File.read(File.join(project, "Libraries", list)) }
   end
 
-  # A gem's extension built as a file is a framework the app embeds and
-  # doesn't link, as each of Ruby's own extensions is, with a link at
-  # the path where a desktop has its file: nothing is linked into the
-  # app, and nothing registers it.
-  def test_an_ios_extension_built_as_a_file_is_a_framework_the_app_embeds_with_a_link_at_its_path
+  # A gem's extension built as a file goes, for each slice, among the
+  # libraries the build phase makes frameworks of, with a line for each
+  # path where a desktop has it, at which nothing of the gem's is left:
+  # the project holds no link, and runs no tool of Xcode's on it.
+  def test_an_ios_extension_built_as_a_file_is_listed_for_the_build_phase
+    path = "app/gems/adder/lib/adder/adder.bundle"
     app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
-    shared = File.join(@dir, "adder.bundle")
-    File.write(shared, "Mach-O adder")
+    project = ios_project(app, { "adder" => path })
+
+    name = "fledgeext.adder.adder.bundle"
+    %w[ios-arm64 ios-arm64-simulator].each do |slice|
+      assert_equal "Mach-O adder", File.read(File.join(project, "Libraries", slice, name))
+      assert_equal "#{name}\t#{path}\n", File.read(File.join(project, "Libraries", slice, "fledge.links"))
+    end
+    assert_empty Dir.glob(File.join(project, "**", "*"), File::FNM_DOTMATCH).select { |file| File.symlink?(file) }
+    flags = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "settings", "base", "OTHER_LDFLAGS")
+    assert_equal ["$(inherited)", "-Wl,-stack_size,0x4000000"], flags
+  end
+
+  # A library from outside the gems, which the app's host may call, is
+  # linked into the app, and listed with no path, since no gem looks for it.
+  def test_an_ios_app_links_the_libraries_its_host_may_call
+    app = Fledge::App.at(script_app("identifier \"com.example.Hello\"\n"))
+    library = Fledge::MobileExtensions::ForeignLibrary.new(gem: "sdl_demo", file: "libSDL3.a", path: File.join(@dir, "fledgelib.SDL3"), links: [])
+    File.write(library.path, "Mach-O SDL")
+
+    project = ios_project(app, {}, foreign_libraries: [library])
+
+    flags = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "settings", "base", "OTHER_LDFLAGS")
+    assert_equal "\"$(PROJECT_DIR)/Libraries/$(FLEDGE_SLICE)/fledgelib.SDL3\"", flags.last
+    assert_equal "fledgelib.SDL3\t\n", File.read(File.join(project, "Libraries", "ios-arm64", "fledge.links"))
+  end
+
+  # A link in the app on the way to a library's path would have the build
+  # phase write its link wherever the folder leads.
+  def test_an_ios_app_with_a_link_on_the_way_to_a_librarys_path_is_refused
+    root = script_app("identifier \"com.example.Hello\"\n")
+    File.symlink(@dir, File.join(root, "vendored"))
+    app = Fledge::App.at(root)
+
+    error = assert_raises(Fledge::Error) { ios_project(app, { "adder" => "app/vendored/adder.bundle" }) }
+
+    assert_equal "app/vendored/adder.bundle is a library's path, and app/vendored on the way to it is a link: make it a folder", error.message
+  end
+
+  # Writes the iOS project of the app +app+, whose gems built an extension
+  # for each name of +extensions+, at its path there, and the libraries
+  # +foreign_libraries+, and returns its folder.
+  private def ios_project(app, extensions, foreign_libraries: [])
     built = Fledge::MobileExtensions::Built.new(targets: %w[ios-arm64 ios-arm64-simulator].to_h do |slice|
       target = Fledge::MobileExtensions::Target.new(name: slice, root: @dir, arch_dir: @dir, libdir: @dir, environment: {}, abi: nil)
-      library = Fledge::MobileExtensions::Library.new(gem: "adder", feature: "adder/adder", path: shared, flags: [],
-        links: ["app/gems/adder/lib/adder/adder.bundle"])
-      [slice, Fledge::MobileExtensions::TargetBuild.new(target:, libraries: [library], ffi_libraries: [])]
+      libraries = extensions.map do |gem, path|
+        shared = File.join(@dir, "#{gem}.bundle")
+        File.write(shared, "Mach-O #{gem}")
+        Fledge::MobileExtensions::Library.new(gem:, feature: "#{gem}/#{gem}", path: shared, flags: [], links: [path])
+      end
+      [slice, Fledge::MobileExtensions::TargetBuild.new(target:, libraries:, ffi_libraries: [], foreign_libraries:)]
     end, ndk: nil, left: [], apart: {})
     runtime = File.join(@runtimes, FakeRuntime.archive_name(Fledge::MobilePlatform.find("ios")))
     run = Fledge::Command.method(:run)
-    read = Fledge::Command.method(:read)
     Fledge::Command.define_singleton_method(:run) do |*command, **options|
       (command.first == Fledge::Archive.tar) ? run.call(*command, **options) : ""
     end
-    Fledge::Command.define_singleton_method(:read) { |*, **| "install_name_tool" }
-    project = begin
+    begin
       Fledge::MobileProject::IOS.new(app:, runtime:, out: File.join(@dir, "dist"), extensions: FakeExtensions.new(built)).call
     ensure
       Fledge::Command.define_singleton_method(:run, run)
-      Fledge::Command.define_singleton_method(:read, read)
     end
-
-    name = "fledgeext.adder.adder.bundle"
-    dependencies = YAML.safe_load_file(File.join(project, "fledge-spec.yml")).dig("targets", "Hello", "dependencies")
-    assert_includes dependencies, { "framework" => "Frameworks/#{name}.xcframework", "embed" => true, "link" => false }
-    assert_equal "../../../../../../Frameworks/#{name}.framework/#{name}",
-      File.readlink(File.join(project, "fledge", "app", "gems", "adder", "lib", "adder", "adder.bundle"))
   end
 
   # Writes +phone+'s project for a script app whose one gem's Rakefile

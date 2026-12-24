@@ -127,11 +127,8 @@ aarch64-linux:
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 15.4
   test/integration/windows_signed_build_test.rb: 0.0
-  test/ios_framework_tools_test.rb: 0.0
-  test/ios_frameworks_test.rb: 0.0
   test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.0
   test/kdl_examples_test.rb: 0.1
   test/license_audit_outfit_android_test.rb: 0.2
   test/license_audit_outfit_ios_test.rb: 0.0
@@ -389,11 +386,8 @@ aarch64-mingw-ucrt:
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
   test/integration/windows_signed_build_test.rb: 154.0
-  test/ios_framework_tools_test.rb: 0.0
-  test/ios_frameworks_test.rb: 0.0
   test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.0
   test/kdl_examples_test.rb: 0.2
   test/license_audit_outfit_android_test.rb: 0.0
   test/license_audit_outfit_ios_test.rb: 0.0
@@ -651,11 +645,8 @@ arm64-darwin:
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
   test/integration/windows_signed_build_test.rb: 0.0
-  test/ios_framework_tools_test.rb: 0.0
-  test/ios_frameworks_test.rb: 0.0
   test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.0
   test/kdl_examples_test.rb: 0.1
   test/license_audit_outfit_android_test.rb: 0.2
   test/license_audit_outfit_ios_test.rb: 0.1
@@ -913,11 +904,8 @@ x64-mingw-ucrt:
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 0.0
   test/integration/windows_signed_build_test.rb: 142.1
-  test/ios_framework_tools_test.rb: 0.0
-  test/ios_frameworks_test.rb: 0.0
   test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.0
   test/kdl_examples_test.rb: 0.4
   test/license_audit_outfit_android_test.rb: 0.0
   test/license_audit_outfit_ios_test.rb: 0.0
@@ -1175,11 +1163,8 @@ x86_64-linux:
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 9.0
   test/integration/windows_signed_build_test.rb: 0.0
-  test/ios_framework_tools_test.rb: 0.0
-  test/ios_frameworks_test.rb: 0.0
   test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.0
   test/kdl_examples_test.rb: 0.1
   test/license_audit_outfit_android_test.rb: 0.1
   test/license_audit_outfit_ios_test.rb: 0.1
@@ -1436,11 +1421,8 @@ x86_64-linux-musl:
   test/integration/tier_test.rb: 0.0
   test/integration/typelib_test.rb: 17.9
   test/integration/windows_signed_build_test.rb: 0.0
-  test/ios_framework_tools_test.rb: 0.0
-  test/ios_frameworks_test.rb: 0.0
   test/ios_host_spec_test.rb: 0.0
   test/ios_libraries_test.rb: 0.0
-  test/ios_ruby_extensions_test.rb: 0.0
   test/kdl_examples_test.rb: 0.6
   test/license_audit_outfit_android_test.rb: 0.2
   test/license_audit_outfit_ios_test.rb: 0.0

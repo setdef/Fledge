@@ -234,32 +234,26 @@ components:
       - {glob: "{prefix}lib/ruby/{abi}/rubygems/defaults/operating_system.rb", contains: "Fledge's RubyGems defaults"}
 
   # Each phone's runtime has its own library: Fledge's embedding API
-  # (runtime/mobile/), compiled into the binary of FledgeRuby.framework in
-  # each slice of FledgeRuby.xcframework on iOS, beside the framework's
-  # Info.plist and module map, which links Outfit's OutfittedRuby, and the
-  # iOS runtime's index of each Ruby extension's XCFramework, which Xcode's
-  # build tool wrote (same document, "Ruby's extensions on iOS"); and into
-  # libfledgeruby.so for each ABI in FledgeRuby.aar on Android, beside the
-  # AAR's Java class and its packaging, which links Outfit's libruby.so,
-  # and the Android runtime's ruby program, libfledgerubyexe.so, which
-  # links libfledgeruby.so.
+  # (runtime/mobile/). On iOS it ships as the C source in FledgeRuby/,
+  # which an app's Xcode project compiles into its FledgeRuby.framework,
+  # linking Outfit's OutfittedRuby; on Android, compiled into
+  # libfledgeruby.so for each ABI in FledgeRuby.aar, beside the AAR's Java
+  # class and its packaging, which links Outfit's libruby.so, and the
+  # Android runtime's ruby program, libfledgerubyexe.so, which links
+  # libfledgeruby.so.
   - id: fledge-embedding-ios
-    name: Fledge's embedding API, and the framework and index it is built into
+    name: Fledge's embedding API, as C source
     version: "{fledge}"
     license: MIT
     first_party: true
-    kind: program
+    kind: files
     supplier: "Organization: setdef"
     download: https://github.com/setdef/Fledge
     notice: fledge
-    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices, and its C source in FledgeRuby/
+    ships: FledgeRuby/, the C that an app's Xcode project compiles into its FledgeRuby.framework
     platforms: [ios]
     files:
       - FledgeRuby/{apple.c,bundler.c,config.c,exports.txt,fledge_ruby.c,fledge_ruby.h,launcher.h,mobile.h,module.modulemap,output.c}
-      - FledgeRuby.xcframework/Info.plist
-      - FledgeRuby.xcframework/fledge.xcframeworks/*.plist
-      - FledgeRuby.xcframework/*/FledgeRuby.framework/{FledgeRuby,Info.plist,Headers/fledge_ruby.h,Modules/module.modulemap}
-    binaries: [FledgeRuby.xcframework/*/FledgeRuby.framework/FledgeRuby]
 
   - id: fledge-embedding-android
     name: Fledge's embedding API, and the libraries and package it is built into

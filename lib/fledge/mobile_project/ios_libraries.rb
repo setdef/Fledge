@@ -1,34 +1,33 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../entry"
 require_relative "../error"
 require_relative "../mobile_extensions"
-require_relative "ios_frameworks"
 
 module Fledge
   class MobileProject
     # Puts the libraries an iOS app's Ruby opens by path into the Xcode
-    # project, each in a framework of its own, and a link at each path
-    # where the gem's Ruby looks for it.
+    # project, for the build phase (IOS::SCRIPT) to make a framework of
+    # each, and a link at each path where the gem's Ruby looks for it.
     #
     # A gem's extension built as a file (MobileExtensions::Library) is
     # one, which Ruby's dln opens from where a desktop has its file, as it
-    # opens the runtime's extensions (IOSRubyExtensions); and a gem's
-    # Rakefile may build a library for Ruby's ffi to open by its
-    # path in the gem (MobileExtensions::FfiLibrary). iOS takes a
-    # third-party dynamic library only inside a framework, in the app's
-    # <tt>Frameworks</tt> folder ("Placing content in a bundle",
-    # developer.apple.com), and Apple's way to serve code that loads a
-    # library by a path where no code may sit is a symbolic link there to
-    # where the code is ("Embedding nonstandard code structures in a
-    # bundle", developer.apple.com, "Use symlinks for gnarly edge
-    # cases").
+    # opens the runtime's extensions; and a gem's Rakefile may build a
+    # library for Ruby's ffi to open by its path in the gem
+    # (MobileExtensions::FfiLibrary). iOS takes a third-party dynamic
+    # library only inside a framework, in the app's <tt>Frameworks</tt>
+    # folder ("Placing content in a bundle", developer.apple.com), and
+    # Apple's way to serve code that loads a library by a path where no
+    # code may sit is a symbolic link there to where the code is
+    # ("Embedding nonstandard code structures in a bundle",
+    # developer.apple.com, "Use symlinks for gnarly edge cases").
     #
-    # This class packs each library as an XCFramework (IOSFrameworks),
-    # which the project embeds and does not link, and writes, in the Ruby
-    # root, a relative link at each of the library's paths to
-    # <tt>Frameworks/NAME.framework/NAME</tt> in the built app's bundle,
-    # which dangles in the project and leads to the framework in the app.
+    # This class writes each slice's libraries to FOLDER/SLICE, each file
+    # named for its framework, with their list, LINKS, in the form of
+    # Outfit's <tt>outfit.links</tt>: a line for each of a library's paths,
+    # its framework's name, a tab, and the path, and one with no path for a
+    # library that no link leads to.
     #
     # Use it from MobileProject::IOS, once the extensions are built.
     #
@@ -39,13 +38,19 @@ module Fledge
     # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
     # SPDX-License-Identifier: MIT-0
     #++
-    #   libraries = Fledge::MobileProject::IOSLibraries.new(built, identifier: "com.example.Hello", version: "1.0.0")
-    #   libraries.call(project) # => ["fledgeffi.llhttp-ffi.ext.aarch64-darwin.libllhttp-ext.bundle"]
-    #   libraries.link(File.join(project, "fledge"))
+    #   libraries = Fledge::MobileProject::IOSLibraries.new(built)
+    #   libraries.place(project)
+    #   libraries.links # => ["lib/ruby/gems/4.1.0+5/gems/llhttp-ffi-0.5.1/ext/aarch64-darwin/libllhttp-ext.bundle"]
     #--
     # SPDX-SnippetEnd
     #++
     class IOSLibraries
+      # The project's folder of the libraries, a folder for each slice.
+      FOLDER = "Libraries"
+
+      # The list in each slice's folder of the libraries and their paths.
+      LINKS = "fledge.links"
+
       # What begins the name of a library for ffi's framework:
       # <tt>fledgeffi.GEM.PATH</tt>.
       PREFIX = "fledgeffi"
@@ -82,12 +87,8 @@ module Fledge
 
       # [built] The MobileExtensions::Built whose libraries the app
       #         carries.
-      # [identifier] The app's bundle identifier.
-      # [version] The app's bundle version.
-      def initialize(built, identifier:, version:)
+      def initialize(built)
         @built = built
-        @identifier = identifier
-        @version = version
       end
 
       # Each library's framework by its name, with the library for each
@@ -105,33 +106,48 @@ module Fledge
         end
       end
 
-      # The names of the frameworks the app links, as well as embeds: those
-      # of the static libraries from outside the gems, whose functions an
-      # app's host may call (MobileExtensions::ForeignLibrary).
-      def linked
-        @built.targets.values.first&.foreign_libraries.to_a.map { |library| IOSLibraries.framework_name(library) }
+      # The paths, relative to the app's Ruby root, where the build phase
+      # links a library.
+      def links
+        frameworks.values.flat_map { |slices| slices.values.first&.links || [] }
       end
 
-      # Writes each framework's XCFramework into +project+'s
-      # IOSFrameworks::FOLDER, and
-      # returns their names.
-      def call(project)
-        IOSFrameworks.xcframeworks(project, frameworks.map { |name, slices| IOSFrameworks::Framework.new(name, slices.transform_values(&:path), {}, nil) },
-          identifier: @identifier, version: @version)
-        frameworks.keys
+      # The linker's flags that link, into the app, the static libraries
+      # from outside the gems, whose functions an app's host may call
+      # (MobileExtensions::ForeignLibrary): each slice's library, whose
+      # install name is its framework's, so that the app loads the
+      # framework the build phase makes of it. FLEDGE_SLICE is SPEC's
+      # setting of the slice.
+      def link_flags
+        @built.targets.values.first&.foreign_libraries.to_a
+          .map { |library| "\"$(PROJECT_DIR)/#{FOLDER}/$(FLEDGE_SLICE)/#{IOSLibraries.framework_name(library)}\"" }
       end
 
-      # Writes in +ruby_root+ a link at each path of each library to its
-      # framework's binary in the app, in place of any file there.
-      def link(ruby_root)
+      # Writes each slice's libraries and their list into +project+. Raises
+      # Fledge::Error for a path that the list can't hold.
+      def place(project)
         frameworks.each do |name, slices|
-          slices.values.first&.links&.each do |path|
-            at = File.join(ruby_root, path)
-            FileUtils.mkdir_p(File.dirname(at))
-            FileUtils.rm_f(at)
-            File.symlink(IOSFrameworks.target(path, name), at)
+          slices.each do |slice, library|
+            folder = File.join(project, FOLDER, slice)
+            FileUtils.mkdir_p(folder)
+            FileUtils.cp(library.path, File.join(folder, name))
+            File.write(File.join(folder, LINKS), lines(name, library), mode: "a")
           end
         end
+      end
+
+      # The lines of LINKS for +library+, whose framework is +name+. A gem
+      # names its libraries, so each path is checked: a tab or a line break
+      # would end it early for the build phase, and an Entry's refusals
+      # keep it inside the app's Ruby root.
+      private def lines(name, library)
+        paths = library.links
+        paths.each do |path|
+          raise Error, "#{library.gem}'s #{path.inspect} holds a tab or a line break, which no path of an iOS app may" if path.match?(/[\t\r\n]/)
+
+          Entry.file(path, "")
+        end
+        (paths.empty? ? [""] : paths).map { |path| "#{name}\t#{path}\n" }.join
       end
 
       # +libraries+, one slice's, by their frameworks' names, refusing two

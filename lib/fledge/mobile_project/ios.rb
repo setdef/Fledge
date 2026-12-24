@@ -9,7 +9,6 @@ require_relative "../binary"
 require_relative "../mac_bundle"
 require_relative "ios_host_spec"
 require_relative "ios_libraries"
-require_relative "ios_ruby_extensions"
 
 module Fledge
   class MobileProject
@@ -23,11 +22,13 @@ module Fledge
     # <tt>NAME.xcodeproj</tt> from them, so Fledge writes no Xcode project
     # file of its own. A host's <tt>project.yml</tt> includes SPEC too,
     # and holds only what the host adds (IOSHostSpec). Beside it go the
-    # runtime's two XCFrameworks: Outfit's <tt>OutfittedRuby.xcframework</tt>,
-    # whose slices each hold the Ruby they run, which the project's build
-    # phase copies into the app's bundle with ROOT for the SDK it builds
-    # for, and Fledge's <tt>FledgeRuby.xcframework</tt>, the embedding API
-    # linked against it; the host app,
+    # runtime's Outfit's <tt>OutfittedRuby.xcframework</tt>,
+    # whose slices each hold the Ruby they run; the runtime's
+    # <tt>FledgeRuby/</tt>, the C of the embedding API, which the project
+    # compiles into the framework FledgeRuby; SCRIPT, the build phase that
+    # copies Ruby and ROOT into the app's bundle for the SDK it builds for
+    # and makes each library a framework; the gems' libraries, in
+    # IOSLibraries::FOLDER; the host app,
     # <tt>Host/main.m</tt>, with its <tt>Info.plist</tt> and its privacy
     # manifest; and, when <tt>fledge.kdl</tt> names an icon, an asset
     # catalog whose app icon is <tt>ICON-1024.png</tt>, from which Xcode
@@ -45,8 +46,12 @@ module Fledge
     # SPDX-SnippetEnd
     #++
     class IOS < MobileProject
-      # Fledge's XCFramework, which holds the embedding API.
-      FRAMEWORK = "FledgeRuby.xcframework"
+      # Fledge's framework, which the project compiles from the runtime's
+      # folder of the same name, and whose module a host imports.
+      FRAMEWORK = "FledgeRuby"
+
+      # The build phase's script, which SPEC runs with /bin/sh.
+      SCRIPT = "fledge-frameworks.sh"
 
       # Outfit's XCFramework, which holds Ruby.
       OUTFIT_FRAMEWORK = "OutfittedRuby.xcframework"
@@ -119,12 +124,14 @@ module Fledge
       end
 
       private def included_files
-        [SPEC]
+        [SPEC, SCRIPT]
       end
 
       # The values for the marks of SPEC and <tt>project.yml</tt>, each in
       # JSON, which YAML reads as a quoted string, or for the linker's
-      # flags as a list, but for the dependencies, a block of the file's own.
+      # flags as a list. RUBY_EMBED and EXTENSIONS are marks that only a
+      # host's copy of an earlier template holds; they are filled so that
+      # it is YAML #check_ruby_frameworks can read and refuse by name.
       private def tokens
         icon = @app.identity.icon ? "AppIcon" : ""
         version = MacBundle.bundle_version(@app.identity.version)
@@ -134,37 +141,16 @@ module Fledge
 "VERSION" => version,
 "BUILD" => @app.identity.build || version,
 "APP_ICON" => icon,
-"LDFLAGS" => ["$(inherited)", *main_thread_flags],
-"RUBY_EMBED" => ruby_extensions.dynamic?,
+"LDFLAGS" => ["$(inherited)", *main_thread_flags, *library_flags],
+"RUBY_EMBED" => true,
 }.transform_values { |value| JSON.generate(value) }
-        frameworks = @ruby_frameworks || [] # : Array[String]
-        frameworks += libraries.frameworks.keys if @built
-        strings.merge("EXTENSIONS" => IOS.dependencies(frameworks:, linked: @built ? libraries.linked : []))
+        strings.merge("EXTENSIONS" => "")
       end
 
-      # The block of SPEC's dependencies that the mark
-      # +EXTENSIONS+ stands for: each of +frameworks+, the
-      # runtime's own extensions and the libraries for Ruby's ffi, embedded
-      # and not linked, since Ruby or its ffi opens each by its path, as on
-      # a desktop, where no program links it; but those of +frameworks+
-      # that +linked+ names (default: none) are linked as well, since the
-      # app's host may call them (IOSLibraries#linked).
-      #
-      # === Example
-      #
-      #--
-      # SPDX-SnippetBegin
-      # SPDX-SnippetCopyrightText: 2026 setdef <kerrick@setdef.com>
-      # SPDX-License-Identifier: MIT-0
-      #++
-      #   Fledge::MobileProject::IOS.dependencies(frameworks: []) # => ""
-      #--
-      # SPDX-SnippetEnd
-      #++
-      def self.dependencies(frameworks:, linked: [])
-        frameworks.map do |name|
-          "- framework: #{IOSFrameworks::FOLDER}/#{name}.xcframework\n        embed: true#{"\n        link: false" unless linked.include?(name)}"
-        end.join("\n      ")
+      # The linker's flags that link the libraries the app's host may call
+      # (IOSLibraries#link_flags).
+      private def library_flags
+        @built ? libraries.link_flags : [] # : Array[String]
       end
 
       # The linker's flag that gives the main thread, where every app's
@@ -174,30 +160,33 @@ module Fledge
         ["-Wl,-stack_size,0x4000000"]
       end
 
-      # Places a framework of each library for Ruby's ffi that a gem's
-      # Rakefile built, and of each extension built as a file
-      # (IOSLibraries).
+      # Places the libraries the gems' builds made, which the build phase
+      # makes frameworks of (IOSLibraries).
       private def place_extensions(project)
-        libraries.call(project) if @built
+        libraries.place(project) if @built
       end
 
-      # The frameworks of the libraries for Ruby's ffi that the app's
-      # gems built.
+      # The libraries the app's gems built.
       private def libraries
         built = @built or raise Error, "the app has no extensions"
-        @libraries ||= IOSLibraries.new(built, identifier:, version: MacBundle.bundle_version(@app.identity.version))
+        @libraries ||= IOSLibraries.new(built)
       end
 
-      # Puts a link at each path where a gem looks for a library for
-      # Ruby's ffi, to its framework in the app (IOSLibraries#link), and
-      # leaves out of +root+ every other Mach-O file the app's gems hold,
-      # saying which: iOS lets an app carry compiled code only as its
-      # executable and in its frameworks ("Placing content in a bundle",
-      # developer.apple.com), and a gem's package may hold what its
-      # author built on a Mac, as llhttp-ffi 0.5.1's holds the library
-      # and the object files its Rakefile made there.
+      # Takes out of +root+ the file at each path where the build phase
+      # links a library (IOSLibraries#links), and leaves out every other
+      # Mach-O file the app's gems hold, saying which: iOS lets an app
+      # carry compiled code only as its executable and in its frameworks
+      # ("Placing content in a bundle", developer.apple.com), and a gem's
+      # package may hold what its author built on a Mac, as llhttp-ffi
+      # 0.5.1's holds the library and the object files its Rakefile made
+      # there. Raises Fledge::Error for a path a link of the app's leads
+      # to, which the build phase would write a link through, outside the
+      # app's Ruby root for all it can tell.
       private def place_links(root)
-        libraries.link(root)
+        libraries.links.each do |path|
+          refuse_linked_folders(root, path)
+          FileUtils.rm_f(File.join(root, path))
+        end
         found = Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.select { |path| IOS.mach_o?(File.join(root, path)) }
         return if found.empty?
 
@@ -205,51 +194,80 @@ module Fledge
         @log&.puts "Left out of the iOS app, which carries compiled code only in its executable and its frameworks: #{found.join(', ')}"
       end
 
-      # Moves the runtime's two XCFrameworks into +project+, with a framework
-      # of each of Ruby's own extensions and a link at each one's path
-      # (IOSRubyExtensions).
-      private def place_runtime(tree, project)
-        [FRAMEWORK, OUTFIT_FRAMEWORK].each { |framework| FileUtils.mv(File.join(tree, framework), project) }
-        extensions = @ruby_extensions = IOSRubyExtensions.new(File.join(project, OUTFIT_FRAMEWORK),
-          indexes: File.join(project, FRAMEWORK, IOSRubyExtensions::INDEXES))
-        @ruby_frameworks = extensions.call(project, identifier:, version: MacBundle.bundle_version(@app.identity.version))
-        extensions.link
+      # Raises Fledge::Error when a folder on the way to +path+ in +root+
+      # is a link.
+      private def refuse_linked_folders(root, path)
+        folders = [] # : Array[String]
+        Pathname(path).dirname.each_filename { |name| folders << [*folders.last, name].join("/") }
+        linked = folders.find { |folder| File.symlink?(File.join(root, folder)) }
+        return unless linked
+
+        raise Error, "#{path} is a library's path, and #{linked} on the way to it is a link: make it a folder"
       end
 
-      private def ruby_extensions
-        @ruby_extensions or raise Error, "the iOS runtime is not in the project yet"
+      # Moves the runtime's Ruby, Outfit's XCFramework, and Fledge's C into
+      # +project+.
+      private def place_runtime(tree, project)
+        [FRAMEWORK, OUTFIT_FRAMEWORK].each { |folder| FileUtils.mv(File.join(tree, folder), project) }
+        start_library_lists(project)
+      end
+
+      # Writes an empty list of the gems' libraries for each slice, which
+      # IOSLibraries#place adds to, so that the build phase can tell a list
+      # of none from a list that is missing, and fail for the latter.
+      private def start_library_lists(project)
+        Dir.glob("*/", base: File.join(project, OUTFIT_FRAMEWORK)).each do |slice|
+          folder = File.join(project, IOSLibraries::FOLDER, slice)
+          FileUtils.mkdir_p(folder)
+          File.write(File.join(folder, IOSLibraries::LINKS), "")
+        end
       end
 
       # Raises Fledge::Error when a target of +project+'s <tt>project.yml</tt>
-      # lists FRAMEWORK without OUTFIT_FRAMEWORK, which FledgeRuby links, or
-      # links either without embedding it, as a host's copy of a template
-      # from before the runtime's Ruby was a framework does
-      # (<tt>embed: false</tt>): the app would stop as it starts, since
-      # iOS's loader would find no OutfittedRuby or FledgeRuby in it.
-      private def check_ruby_embedded(project)
+      # lists <tt>FledgeRuby.xcframework</tt>, which the runtime does not
+      # hold (#refuse_xcframework); or builds FRAMEWORK into an app without
+      # embedding OUTFIT_FRAMEWORK, which FledgeRuby links: the app would
+      # stop as it starts, since iOS's loader would find no OutfittedRuby
+      # in it.
+      private def check_ruby_frameworks(project)
         spec = load_spec(project, "project.yml")
         targets = spec.is_a?(Hash) ? spec["targets"] : nil
-        listed = targets.is_a?(Hash) ? targets.values : [] # : Array[Object]
-        listed.each { |target| check_target_embeds(target) }
+        listed = targets.is_a?(Hash) ? targets : {} # : Hash[untyped, untyped]
+        nothing = {} # : Hash[String, untyped]
+        included = IOSHostSpec.new(spec, fledge: nothing).includes?
+        listed.each { |name, target| check_target_frameworks(name.to_s, target, included:) if target.is_a?(Hash) }
       end
 
-      private def check_target_embeds(target)
-        listed = target.is_a?(Hash) ? Array(target["dependencies"]) : [] # : Array[Object]
-        dependencies = listed.grep(Hash) # : Array[Hash[String, untyped]]
-        frameworks = dependencies.group_by { |dependency| dependency["framework"] }
-        return unless frameworks.key?(FRAMEWORK)
+      private def check_target_frameworks(name, target, included:)
+        listed = Array(target["dependencies"]).grep(Hash) # : Array[Hash[String, untyped]]
+        refuse_xcframework(name, included:) if listed.any? { |dependency| dependency["framework"] == "#{FRAMEWORK}.xcframework" }
+        return unless target["type"] == "application" && listed.any? { |dependency| dependency["target"] == FRAMEWORK }
 
-        unless frameworks.key?(OUTFIT_FRAMEWORK)
-          raise Error, "project.yml links #{FRAMEWORK}, which links #{OUTFIT_FRAMEWORK}, without #{OUTFIT_FRAMEWORK} among the same target's " \
-            "dependencies: add - framework: #{OUTFIT_FRAMEWORK} with embed: true"
+        outfit = listed.select { |dependency| dependency["framework"] == OUTFIT_FRAMEWORK }
+        return if outfit.any? && outfit.all? { |dependency| dependency["embed"] == true }
+
+        raise Error, "#{shown('project.yml')} builds #{FRAMEWORK}, which links #{OUTFIT_FRAMEWORK}, into an app that does not embed it: add " \
+          "- framework: #{OUTFIT_FRAMEWORK} with embed: true to the app's target"
+      end
+
+      # Refuses the dependency of the target +name+ on FledgeRuby.xcframework,
+      # which a host from before FledgeRuby was a target of the project
+      # lists, with the line to write: a <tt>project.yml</tt> that includes
+      # SPEC (+included+) names the target FRAMEWORK in its place, but for
+      # the app's own target, which SPEC gives it already, and one that
+      # doesn't is a copy of Fledge's template, whose build phase would
+      # make no framework of any extension.
+      private def refuse_xcframework(name, included:)
+        old = "- framework: #{FRAMEWORK}.xcframework"
+        start = "#{shown('project.yml')}: #{name} depends on #{FRAMEWORK}.xcframework, which the runtime does not hold."
+        unless included
+          raise Error, "#{start} This file is a copy of fledge's template: in its place, write a project.yml with " \
+            "include: [#{SPEC}] and only what your host adds"
         end
 
-        [FRAMEWORK, OUTFIT_FRAMEWORK].each do |name|
-          next if frameworks.fetch(name).all? { |dependency| dependency["embed"] == true }
+        raise Error, "#{start} Take the line #{old} out: #{SPEC} gives #{name} #{FRAMEWORK} already" if name == @app.name
 
-          raise Error, "project.yml links #{name} without embedding it, and the runtime's Ruby is a framework the app must embed: " \
-            "give its dependency embed: @@RUBY_EMBED@@, as Fledge's template does"
-        end
+        raise Error, "#{start} In place of the line #{old}, write - target: #{FRAMEWORK}"
       end
 
       private def ruby_root(project)
@@ -291,7 +309,7 @@ module Fledge
       # Has XcodeGen write the Xcode project from <tt>project.yml</tt>.
       private def finish(project)
         check_host_spec(project)
-        check_ruby_embedded(project) if ruby_extensions.dynamic?
+        check_ruby_frameworks(project)
         Command.run("xcodegen", "generate", "--quiet", "--spec", File.join(project, "project.yml"), "--project", project, install: INSTALL)
       end
     end

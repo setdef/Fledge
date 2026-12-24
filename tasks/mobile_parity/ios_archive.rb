@@ -43,8 +43,8 @@ class MobileParity
     # file of four more bytes is needed to count).
     MACH_O = [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe].freeze
 
-    # The runtime's frameworks, Fledge's and Ruby's (Outfit's), which an
-    # app embeds when its runtime's Ruby is dynamic.
+    # The frameworks an app embeds that no list names: Fledge's, which the
+    # project compiles, and Ruby's (Outfit's).
     RUBY = %w[FledgeRuby OutfittedRuby].freeze
 
     # A symbol only OpenSSL defines, by which a framework's binary is
@@ -147,8 +147,9 @@ class MobileParity
     end
 
     # What a framework's Info.plist, +info+, must hold for its binary
-    # +name+: the keys of Fledge's own (MobileProject::IOSFrameworks.info),
-    # with FMWK, a framework's package type (CFBundlePackageType,
+    # +name+: the keys CPython's iOS frameworks carry
+    # (<tt>Apple/testbed/Python.xcframework/build/
+    # iOS-dylib-Info-template.plist</tt> at v3.14.0), with FMWK, a framework's package type (CFBundlePackageType,
     # developer.apple.com), the device's platform and iOS 15, as the
     # app's, and versions of one to three integers.
     def self.framework_info_problems(info, name)
@@ -316,16 +317,13 @@ class MobileParity
     end
 
     # Nothing in the bundle but the executable and the binaries of the
-    # frameworks the project embeds is Mach-O, the bundle has no folder
-    # of extensions or watch apps, and nothing is signed. The frameworks
-    # are Ruby's own, where the runtime's Ruby is dynamic, its
-    # extensions', and the libraries for Ruby's ffi a gem's build made,
-    # each of which iOS takes only in a framework of its own in the app's
-    # Frameworks folder ("Placing content in a bundle",
-    # developer.apple.com): the Frameworks folder holds exactly Ruby's
-    # and those the project's <tt>Frameworks/</tt> folder has an
-    # XCFramework of, each as
-    # FRAMEWORK_KEYS and #framework_problems check it. Every link in the
+    # frameworks the app embeds is Mach-O, the bundle has no folder of
+    # extensions or watch apps, and nothing is signed. The frameworks are
+    # FledgeRuby, Ruby's own, its extensions', and the libraries a gem's
+    # build made, each of which iOS takes only in a framework of its own
+    # in the app's Frameworks folder ("Placing content in a bundle",
+    # developer.apple.com): the Frameworks folder holds exactly those
+    # #framework_names lists, each as #framework_problems checks it. Every link in the
     # bundle leads to a file inside it, as Apple's way of serving code
     # that loads a library by its path makes one ("Embedding nonstandard
     # code structures in a bundle", developer.apple.com, "Use symlinks
@@ -367,6 +365,16 @@ class MobileParity
       problems << "#{name}.framework is signed, which Fledge's project leaves to Xcode" if File.exist?(File.join(folder, "_CodeSignature"))
       problems.concat(executable_problems(path, own: "@rpath/#{name}.framework/#{name}").map { |problem| problem.sub("the executable", binary) })
       problems.concat(openssl_problems(folder, path))
+      (name == "FledgeRuby") ? problems.concat(export_problems(path)) : problems
+    end
+
+    # FledgeRuby.framework exports the embedding API's functions, as the
+    # project's FledgeRuby/exports.txt lists them, and no other name, so
+    # that none of Fledge's can clash with an app's or its libraries'.
+    private def export_problems(path)
+      listed = File.readlines(File.join(@project, "FledgeRuby", "exports.txt"), chomp: true).grep_v(/\A(?:#|\z)/).sort
+      exported = capture("xcrun", "nm", "-gjU", path).split.sort
+      (exported == listed) ? [] : ["FledgeRuby.framework exports #{exported.join(', ')}, not #{listed.join(', ')}"]
     end
 
     # A framework whose binary, at +path+ in +folder+, exports OpenSSL's
@@ -382,25 +390,23 @@ class MobileParity
       status.success? ? [] : ["#{name}'s PrivacyInfo.xcprivacy is not a valid property list: #{err}"]
     end
 
-    # The names of the frameworks the app embeds: the project's
-    # <tt>Frameworks/</tt> XCFrameworks, and the runtime's where its
-    # Ruby is dynamic.
+    # The names of the frameworks the app embeds: FledgeRuby, the Ruby
+    # library's and each one the slice's list, Outfit's outfit.links, or
+    # the list of the gems' libraries, has for the device, which the build
+    # phase makes.
     private def framework_names
-      [
-        *Dir.glob("*.xcframework", base: File.join(@project, "Frameworks")).map { |name| File.basename(name, ".xcframework") },
-        *(ruby_dynamic? ? RUBY : []),
-      ].sort
+      [*RUBY, *listed("OutfittedRuby.xcframework/ios-arm64/outfit.links"), *listed("Libraries/ios-arm64/fledge.links")].uniq.sort
+    end
+
+    # The names in the project's list at +path+, one a line before a tab.
+    private def listed(path)
+      file = File.join(@project, path)
+      File.file?(file) ? File.readlines(file, chomp: true).map { |line| line.split("\t", 2).first } : []
     end
 
     # The install names those frameworks' binaries are loaded by.
     private def embedded_install_names
       framework_names.map { |name| "@rpath/#{name}.framework/#{name}" }
-    end
-
-    # Whether the runtime in the project holds Ruby as a dynamic
-    # framework, which the app embeds.
-    private def ruby_dynamic?
-      RUBY.all? { |name| Dir.exist?(File.join(@project, "#{name}.xcframework", "ios-arm64", "#{name}.framework")) }
     end
 
     # The privacy manifest is in the app, a valid property list (plutil

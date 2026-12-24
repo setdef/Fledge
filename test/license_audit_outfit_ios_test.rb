@@ -32,15 +32,8 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
     @outfit.each { |path, bytes| write(path, bytes) }
     SLICES.each do |slice|
       write("OutfittedRuby.xcframework/#{slice}/#{ABI}/rubygems/defaults/operating_system.rb", "# Fledge's RubyGems defaults for a built app.\n")
-      framework = "FledgeRuby.xcframework/#{slice}/FledgeRuby.framework"
-      write("#{framework}/FledgeRuby", FLEDGE_LIBRARY)
-      write("#{framework}/Info.plist", "<plist/>\n")
-      write("#{framework}/Headers/fledge_ruby.h", "/* fledge */\n")
-      write("#{framework}/Modules/module.modulemap", "framework module FledgeRuby {}\n")
     end
     SOURCE_FILES.each { |name| write("FledgeRuby/#{name}", "/* fledge */\n") }
-    write("FledgeRuby.xcframework/Info.plist", "<plist/>\n")
-    write("FledgeRuby.xcframework/fledge.xcframeworks/outfittedrubyext.openssl.bundle.plist", "<plist/>\n")
     write("notices/outfit/NOTICES.txt", "The ruby in this folder\n")
     write("notices/outfit/sbom.spdx.json", JSON.generate(outfit_sbom))
     @pins_dir = Dir.mktmpdir("license-audit-outfit-ios-pins")
@@ -55,22 +48,13 @@ class LicenseAuditOutfitIOSTest < Minitest::Test
   # The audit takes each of Outfit's files in each slice as Outfit's by
   # its SHA-256 in the SBOM, at its path from the runtime's top, though
   # the runtime's two prefixes are the slices; it judges Fledge's
-  # XCFramework and the RubyGems defaults it adds to each slice.
-  def test_the_audit_judges_only_fledges_xcframework_and_the_defaults_and_leaves_outfits_to_outfits
+  # C and the RubyGems defaults it adds to each slice.
+  def test_the_audit_judges_only_fledges_c_and_the_defaults_and_leaves_outfits_to_outfits
     report = audit
 
     assert_empty report.violations.map(&:to_s)
-    fledge = SLICES.flat_map do |slice|
-      [
-        "FledgeRuby.xcframework/#{slice}/FledgeRuby.framework/FledgeRuby",
-        "FledgeRuby.xcframework/#{slice}/FledgeRuby.framework/Headers/fledge_ruby.h",
-        "FledgeRuby.xcframework/#{slice}/FledgeRuby.framework/Info.plist",
-        "FledgeRuby.xcframework/#{slice}/FledgeRuby.framework/Modules/module.modulemap",
-        "OutfittedRuby.xcframework/#{slice}/#{ABI}/rubygems/defaults/operating_system.rb",
-]
-    end
+    fledge = SLICES.map { |slice| "OutfittedRuby.xcframework/#{slice}/#{ABI}/rubygems/defaults/operating_system.rb" }
     fledge += SOURCE_FILES.map { |name| "FledgeRuby/#{name}" }
-    fledge += ["FledgeRuby.xcframework/Info.plist", "FledgeRuby.xcframework/fledge.xcframeworks/outfittedrubyext.openssl.bundle.plist"]
     assert_equal fledge.sort, report.owners.keys.sort
     assert_equal [*@outfit.keys, "notices/outfit/NOTICES.txt", "notices/outfit/sbom.spdx.json"].sort, report.vouched.keys.sort
   end

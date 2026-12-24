@@ -13,7 +13,7 @@ class IOSHostSpecTest < Minitest::Test
     "targets" => {
       "Hello" => {
         "type" => "application",
-        "dependencies" => [{ "framework" => "FledgeRuby.xcframework" }],
+        "dependencies" => [{ "framework" => "OutfittedRuby.xcframework" }],
         "settings" => { "base" => { "PRODUCT_NAME" => "Hello", "OTHER_LDFLAGS" => ["$(inherited)", "-Wl,-stack_size,0x4000000"] } },
       },
     },

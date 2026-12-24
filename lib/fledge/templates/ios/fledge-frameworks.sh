@@ -11,8 +11,9 @@
 # SPDX-SnippetComment: Ported from the build phase script of Outfit's
 #   docs/how-to/embed-in-an-ios-app.md (github.com/outfit-rb/.github). Changed to
 #   copy Fledge's fledge/ folder over Ruby's, to make the gems' libraries'
-#   frameworks from a second list, to remove the frameworks an earlier build
-#   made, and to give each library its framework's install name.
+#   frameworks from a second list, to give each library its framework's
+#   install name, to make again only the frameworks whose inputs changed,
+#   and to remove those an earlier build made of libraries since gone.
 set -eu
 ruby="$PROJECT_DIR/OutfittedRuby.xcframework/$FLEDGE_SLICE"
 gems="$PROJECT_DIR/Libraries/$FLEDGE_SLICE"
@@ -21,28 +22,48 @@ if [ "$PLATFORM_NAME" = iphonesimulator ]; then platform=iPhoneSimulator; fi
 root="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/fledge"
 frameworks="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
 # The names of the frameworks this phase made, for the next build to remove
-# those of a library the project no longer has.
+# those of a library the project no longer has, and for each a stamp of
+# what it was made of and what was made (stamp).
 made="$TARGET_TEMP_DIR/fledge-frameworks.txt"
+stamps="$TARGET_TEMP_DIR/fledge-frameworks"
 install_name_tool="$(xcrun --find install_name_tool)"
 
-mkdir -p "$frameworks" "$TARGET_TEMP_DIR"
-if [ -f "$made" ]; then
-  while IFS= read -r name; do
-    rm -rf "${frameworks:?}/$name.framework"
-  done < "$made"
-fi
-: > "$made"
+# Everything a framework is made of, but its name, its library, and its
+# privacy manifest: this script, the slice, the identity Info.plist gives,
+# Xcode's build, whose tools make it, and how it is signed.
+common="$(md5 -q "$0")
+$FLEDGE_SLICE $platform
+$PRODUCT_BUNDLE_IDENTIFIER $MARKETING_VERSION
+${XCODE_PRODUCT_BUILD_VERSION:-}
+${CODE_SIGNING_ALLOWED:-NO} ${EXPANDED_CODE_SIGN_IDENTITY:-}
+${OTHER_CODE_SIGN_FLAGS:-}"
+
+mkdir -p "$frameworks" "$stamps"
 rm -rf "$root"
 ditto "$ruby/lib" "$root/lib"
 ditto "$ruby/libexec" "$root/libexec"
 ditto "$ruby/include" "$root/include"
 ditto "$PROJECT_DIR/fledge" "$root"
 
-# framework NAME LIBRARY: makes NAME.framework of a copy of the dynamic
-# library LIBRARY, and signs it.
+# stamp NAME LIBRARY: what NAME.framework is made of, when LIBRARY is its
+# library, and what stands there made: a framework is kept only while both
+# are as they were when it was made, so that a changed input, or a binary
+# something else wrote, has it made again.
+stamp() {
+  folder="$frameworks/$1.framework"
+  printf '%s\n' "$common"
+  md5 -q "$2"
+  if [ -f "$ruby/privacy/$1.xcprivacy" ]; then md5 -q "$ruby/privacy/$1.xcprivacy"; fi
+  if [ -f "$folder/$1" ] && [ -f "$folder/Info.plist" ]; then md5 -q "$folder/$1" "$folder/Info.plist"; fi
+}
+
+# framework NAME LIBRARY: NAME.framework of a copy of the dynamic library
+# LIBRARY, signed, made unless the last build's is still of it.
 framework() {
   folder="$frameworks/$1.framework"
-  printf '%s\n' "$1" >> "$made"
+  now="$(stamp "$1" "$2")"
+  if [ -f "$stamps/$1" ] && [ "$now" = "$(cat "$stamps/$1")" ]; then return; fi
+  rm -f "$stamps/$1"
   rm -rf "$folder"
   mkdir -p "$folder"
   cp "$2" "$folder/$1"
@@ -79,6 +100,7 @@ PLIST
     # shellcheck disable=SC2086
     codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none ${OTHER_CODE_SIGN_FLAGS:-} "$folder"
   fi
+  stamp "$1" "$2" > "$stamps/$1"
 }
 
 # link NAME PATH: a link at PATH, under the app's fledge/ folder, to the
@@ -116,6 +138,23 @@ make_frameworks() {
   done < "$1"
 }
 
+# The frameworks an earlier build made that no list names now go, and the
+# list of those made names every one this build may leave, before any is
+# made, so that a build that fails partway loses track of none.
+tab="$(printf '\t')"
+listed=" $(cut -d "$tab" -f 1 "$ruby/outfit.links" "$gems/fledge.links" | sort -u | tr '\n' ' ')"
+if [ -f "$made" ]; then
+  while IFS= read -r name; do
+    case $listed in
+      *" $name "*) ;;
+      *) rm -rf "${frameworks:?}/$name.framework" "${stamps:?}/$name" ;;
+    esac
+  done < "$made"
+fi
+for name in $listed; do
+  if [ "$name" != OutfittedRuby ]; then printf '%s\n' "$name"; fi
+done > "$made"
+
 make_frameworks "$ruby/outfit.links" ""
-if [ -f "$gems/fledge.links" ]; then make_frameworks "$gems/fledge.links" "$gems"; fi
+make_frameworks "$gems/fledge.links" "$gems"
 # SPDX-SnippetEnd

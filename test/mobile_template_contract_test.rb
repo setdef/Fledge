@@ -36,7 +36,7 @@ class MobileTemplateContractTest < Minitest::Test
 
   # The marks in each template file.
   MARKS = {
-    "ios" => { "fledge-spec.yml" => %w[APP_ICON BUILD EXTENSIONS IDENTIFIER LDFLAGS NAME RUBY_EMBED VERSION] },
+    "ios" => { "fledge-spec.yml" => %w[APP_ICON BUILD IDENTIFIER LDFLAGS NAME VERSION] },
     "android" => {
       "fledge.gradle" => %w[APPLICATION_ID VERSION_CODE VERSION_NAME],
       "settings.gradle" => %w[AGP PROJECT_NAME],

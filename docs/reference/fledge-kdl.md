@@ -586,7 +586,7 @@ ios {
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge writes its part of XcodeGen's spec into every project as `fledge-spec.yml`: the app's target, with its identity, the runtime, the gems' extensions, the linker's flags, and the build phase that copies Ruby and your program into the app. fledge's own `project.yml` only includes it. A host's `project.yml` includes it too, and holds only what the host adds to fledge's part, so that it keeps working when a later fledge changes that part:
+fledge writes its part of XcodeGen's spec into every project as `fledge-spec.yml`: the app's target, with its identity, the runtime, the linker's flags, and the build phase that copies Ruby and your program into the app and makes the frameworks iOS loads compiled code from; and the target `FledgeRuby`, which compiles fledge's C. The build phase runs the script `fledge-frameworks.sh`. fledge's own `project.yml` only includes `fledge-spec.yml`. A host's `project.yml` includes it too, and holds only what the host adds to fledge's part, so that it keeps working when a later fledge changes that part:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -621,9 +621,9 @@ OTHER_LDFLAGS: [-ObjC]
 ```
 <!-- SPDX-SnippetEnd -->
 
-fledge refuses a host's `project.yml` that would leave out a list or mapping of fledge's: one that gives a single value, or a key ending in `:REPLACE`, where `fledge-spec.yml` has a list or a mapping. A host must not hold a `fledge-spec.yml` of its own, and fledge refuses one that does.
+fledge refuses a host's `project.yml` that would leave out a list or mapping of fledge's: one that gives a single value, or a key ending in `:REPLACE`, where `fledge-spec.yml` has a list or a mapping. A host must not hold a `fledge-spec.yml` or `fledge-frameworks.sh` of its own, and fledge refuses one that does.
 
-The runtime is two XCFrameworks: `FledgeRuby.xcframework`, fledge's embedding API (`@import FledgeRuby;`), which links `OutfittedRuby.xcframework`, the ruby that [Outfit](https://github.com/outfit-rb) builds. A host that includes Ruby's headers includes them from OutfittedRuby (`#import <OutfittedRuby/ruby.h>`), since `FledgeRuby.framework` holds only its own header. A host's `project.yml` that lists `FledgeRuby.xcframework` among a target's dependencies, which fledge's part does for you, lists `OutfittedRuby.xcframework` there too, and embeds both with `embed: true`; fledge refuses one that doesn't.
+The app embeds two frameworks of the runtime: `FledgeRuby`, fledge's embedding API (`@import FledgeRuby;`), which the project compiles from the C in `FledgeRuby/`, and Ruby's, in `OutfittedRuby.xcframework`, as [Outfit](https://github.com/outfit-rb) builds it, which `FledgeRuby` links. A host that includes Ruby's headers includes them from OutfittedRuby (`#import <OutfittedRuby/ruby.h>`), since `FledgeRuby.framework` holds only its own header. The runtime holds no `FledgeRuby.xcframework`, and fledge refuses a host's `project.yml` that lists it among a target's dependencies. In a `project.yml` that includes `fledge-spec.yml`, write `- target: FledgeRuby` in place of `- framework: FledgeRuby.xcframework`, and in the app's target, which `fledge-spec.yml` gives it already, take the line out. In place of a copy of fledge's template, write a `project.yml` with `include: [fledge-spec.yml]` and what your host adds. fledge also refuses a `project.yml` that builds `FledgeRuby` into an app without embedding `OutfittedRuby.xcframework` with `embed: true`.
 
 ## android
 

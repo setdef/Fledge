@@ -93,7 +93,7 @@ class RuntimeComparisonTest < Minitest::Test
   # Xcode writes an XCFramework's libraries in no fixed order, which two
   # builds of one input show, and nothing else of the index.
   def test_an_xcframeworks_libraries_in_another_order_are_the_same_and_another_library_is_not
-    path = "FledgeRuby.xcframework/Info.plist"
+    path = "OutfittedRuby.xcframework/Info.plist"
     default = FILES.merge(path => format(PLIST, "ios-arm64", "ios-arm64-simulator"))
 
     compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64")), default) { |comparison| assert_predicate comparison, :same? }
@@ -101,16 +101,12 @@ class RuntimeComparisonTest < Minitest::Test
     compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64").sub("XFWK", "FMWK")), default) { |comparison| assert_equal [path], comparison.differences.map(&:path) }
   end
 
-  # An iOS runtime keeps a copy of Xcode's index for each extension's
-  # XCFramework, which is as much in no fixed order.
-  def test_the_copies_of_an_index_an_ios_runtime_keeps_for_its_extensions_are_read_the_same_way
-    path = "FledgeRuby.xcframework/fledge.xcframeworks/etc.plist"
-    default = FILES.merge(path => format(PLIST, "ios-arm64", "ios-arm64-simulator"))
+  def test_a_property_list_that_is_no_xcframeworks_index_is_compared_byte_for_byte
+    other = "OutfittedRuby.xcframework/other.plist"
 
-    compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64")), default) { |comparison| assert_predicate comparison, :same? }
-    compare(FILES.merge(path => format(PLIST, "ios-arm64-simulator", "ios-arm64").sub("XFWK", "FMWK")), default) { |comparison| assert_equal [path], comparison.differences.map(&:path) }
-    other = "FledgeRuby.xcframework/fledge.xcframeworks/etc.txt"
-    compare(FILES.merge(other => format(PLIST, "ios-arm64-simulator", "ios-arm64")), FILES.merge(other => format(PLIST, "ios-arm64", "ios-arm64-simulator"))) { |comparison| assert_equal [other], comparison.differences.map(&:path) }
+    compare(FILES.merge(other => format(PLIST, "ios-arm64-simulator", "ios-arm64")), FILES.merge(other => format(PLIST, "ios-arm64", "ios-arm64-simulator"))) do |comparison|
+      assert_equal [other], comparison.differences.map(&:path)
+    end
   end
 
   def test_an_index_that_lists_no_libraries_is_left_as_it_is

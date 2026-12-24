@@ -3,25 +3,27 @@ module Fledge
     class IOSLibraries
       type library = MobileExtensions::Library | MobileExtensions::FfiLibrary | MobileExtensions::ForeignLibrary
 
+      FOLDER: String
+      LINKS: String
       PREFIX: String
       EXTENSION: String
 
       @built: MobileExtensions::Built
-      @identifier: String
-      @version: String
       @frameworks: Hash[String, Hash[String, library]]?
 
       def self.framework_name: (library library) -> String
 
-      def initialize: (MobileExtensions::Built built, identifier: String, version: String) -> void
+      def initialize: (MobileExtensions::Built built) -> void
 
       def frameworks: () -> Hash[String, Hash[String, library]]
 
-      def linked: () -> Array[String]
+      def links: () -> Array[String]
 
-      def call: (String project) -> Array[String]
+      def link_flags: () -> Array[String]
 
-      def link: (String ruby_root) -> void
+      def place: (String project) -> void
+
+      private def lines: (String name, library library) -> String
 
       private def named: (Array[library] libraries) -> Hash[String, library]
     end

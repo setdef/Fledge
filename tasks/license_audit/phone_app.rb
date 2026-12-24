@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
-require_relative "../../lib/fledge/mobile_project/ios_ruby_extensions"
-
 class LicenseAudit
   # Where an app for a phone holds a file of Outfit's ruby, which its build
   # puts elsewhere than the runtime has it: Gradle packs a native library of
-  # OutfittedRuby.aar into the APK's lib/ABI/, and fledge ios project makes a
-  # framework of each library a slice's outfit.links lists. Every other file,
+  # OutfittedRuby.aar into the APK's lib/ABI/, and an iOS app's build phase
+  # makes a framework of each library a slice's outfit.links lists. Every other file,
   # and every file of a desktop's runtime, keeps its path.
   class PhoneApp
     NATIVE_LIBRARY = %r{\AOutfittedRuby\.aar!jni/}
@@ -29,15 +27,18 @@ class LicenseAudit
     end
 
     # The path in the app of each framework, by the path in the runtime of
-    # the library it is made of.
+    # the library it is made of: each line of a slice's outfit.links names
+    # a framework and the path of its library, but for Ruby's own, which
+    # the app embeds as it is.
     private def frameworks
-      @frameworks ||= begin
-        runtime = File.join(@tree, XCFRAMEWORK)
-        listed = Fledge::MobileProject::IOSRubyExtensions.new(runtime, indexes: runtime).frameworks
-        listed.flat_map { |name, files| files.values.map { |file| [file.delete_prefix("#{@tree}/"), framework(name)] } }.to_h
-      end
+      @frameworks ||= Dir.glob("#{XCFRAMEWORK}/*/outfit.links", base: @tree).flat_map do |list|
+        File.readlines(File.join(@tree, list), chomp: true).filter_map do |line|
+          name, path = line.split("\t", 2)
+          ["#{File.dirname(list)}/#{path}", framework(name)] if path && name != "OutfittedRuby"
+        end
+      end.to_h
     end
 
-    private def framework(name) = "#{Fledge::MobileProject::IOSFrameworks::FOLDER}/#{name}.framework/#{name}"
+    private def framework(name) = "Frameworks/#{name}.framework/#{name}"
   end
 end

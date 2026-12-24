@@ -4,7 +4,7 @@ On a desktop, an app is a folder with Ruby beside the program a person runs. A p
 
 ## The runtime is a library, and a host starts it
 
-Fledge's phone runtimes are Ruby as a library: the ruby that [Outfit](https://github.com/outfit-rb) builds, which for iOS is an XCFramework and for Android an AAR, with Fledge's own library beside it, in another XCFramework or AAR. Each holds the whole standard library and every default and bundled gem, as a desktop runtime does.
+Fledge's phone runtimes are Ruby as a library: the ruby that [Outfit](https://github.com/outfit-rb) builds, which for iOS is an XCFramework and for Android an AAR, with Fledge's own library beside it, on iOS as C that the app's project compiles and on Android in another AAR. Each holds the whole standard library and every default and bundled gem, as a desktop runtime does.
 
 The project fledge writes adds a host: the few lines of native code a phone needs to start a program, `Host/main.m` on iOS and `MainActivity.java` on Android. The host sends what the program prints to the system's log, starts Ruby on your program, and logs the exit status when the program ends. That is all it does, and you can replace it with a host you write, or one that a gem ships (see [Change the host](../how-to/phones.md#change-the-host)).
 
@@ -28,7 +28,7 @@ On an iPhone, iOS refuses code written into memory at run time, which is how Fid
 
 A desktop's gems load their C extensions as files, found by path. fledge compiles each gem's extension for each of the phone's targets, and keeps as much of the desktop's shape as each phone allows:
 
-- **iOS** loads code only from the app's program and the frameworks the app carries. A gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, becomes a framework of the app, as each of Ruby's extensions is, and Ruby loads it through a link at the path where a desktop keeps its file. A static library that an extension's `extconf.rb` links from outside its gem, such as SDL3's, becomes a framework of its own, which the app links too, so the app and the extension share one copy of it.
+- **iOS** loads code only from the app's program and the frameworks the app carries. A gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, becomes a framework of the app, as each of Ruby's extensions does, when Xcode builds the app, and Ruby loads it through a link at the path where a desktop keeps its file. A static library that an extension's `extconf.rb` links from outside its gem, such as SDL3's, becomes a framework of its own, which the app links too, so the app and the extension share one copy of it.
 - **Android** installs an app's native libraries as files. Each gem's extension, whether an `extconf.rb`, a Rakefile, or Cargo builds it, becomes a separate native library, which Android installs with the app, and Ruby loads it through a link at the path where a desktop keeps its file.
 
 ## Output goes to the log

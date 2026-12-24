@@ -53,6 +53,80 @@ class IOSFrameworksScriptTest < Minitest::Test
     assert_equal "a certificate\n", File.read(File.join(@app, "fledge", "libexec", "cert.pem"))
   end
 
+  # A framework is made again when anything it is made of changed, and
+  # only then, so that an unchanged build takes no longer than it must.
+  def test_an_unchanged_build_makes_no_framework_again
+    assert_empty remade { nil }
+  end
+
+  def test_a_library_whose_bytes_changed_has_its_framework_alone_made_again
+    changed = remade { dylib(File.join(@project, "Libraries", SLICE, "fledgelib.SDL3"), "int changed(void) { return 2; }") }
+
+    assert_equal ["fledgelib.SDL3"], changed
+  end
+
+  def test_one_of_rubys_libraries_whose_bytes_changed_has_its_framework_alone_made_again
+    changed = remade { dylib(File.join(@project, "OutfittedRuby.xcframework", SLICE, EXTENSION), "int changed(void) { return 2; }") }
+
+    assert_equal ["outfittedrubyext.etc.bundle"], changed
+  end
+
+  def test_a_privacy_manifest_that_changed_has_its_framework_alone_made_again
+    manifest = File.join(@project, "OutfittedRuby.xcframework", SLICE, "privacy", "outfittedrubyext.etc.bundle.xcprivacy")
+
+    changed = remade { File.write(manifest, "<plist><dict/></plist>\n") }
+
+    assert_equal ["outfittedrubyext.etc.bundle"], changed
+    assert_equal "<plist><dict/></plist>\n", File.read(File.join(framework("outfittedrubyext.etc.bundle"), "PrivacyInfo.xcprivacy"))
+    assert_equal ["outfittedrubyext.etc.bundle"], remade(&-> { File.delete(manifest) })
+    refute_path_exists File.join(framework("outfittedrubyext.etc.bundle"), "PrivacyInfo.xcprivacy")
+  end
+
+  def test_another_slice_has_every_framework_made_again
+    device = File.join(@project, "OutfittedRuby.xcframework", "ios-arm64")
+    FileUtils.cp_r(File.join(@project, "OutfittedRuby.xcframework", SLICE), device)
+    FileUtils.cp_r(File.join(@project, "Libraries", SLICE), File.join(@project, "Libraries", "ios-arm64"))
+
+    changed = remade({ "FLEDGE_SLICE" => "ios-arm64", "PLATFORM_NAME" => "iphoneos" }) { nil }
+
+    assert_equal all_frameworks, changed
+  end
+
+  # What else a framework is made of, each changed by the build phase's
+  # environment alone.
+  SETTINGS = {
+    "identifier" => { "PRODUCT_BUNDLE_IDENTIFIER" => "com.example.Other" },
+    "version" => { "MARKETING_VERSION" => "2.0.0" },
+    "build of Xcode" => { "XCODE_PRODUCT_BUILD_VERSION" => "27C48" },
+    "identity" => { "EXPANDED_CODE_SIGN_IDENTITY" => "-" },
+    "signing flags" => { "OTHER_CODE_SIGN_FLAGS" => "--generate-entitlement-der" },
+    "signing" => { "CODE_SIGNING_ALLOWED" => "NO" },
+  }.freeze
+
+  SETTINGS.each do |input, env|
+    define_method("test_another_#{input.tr(' ', '_')}_has_every_framework_made_again") do
+      changed = remade(env) { nil }
+
+      assert_equal all_frameworks, changed
+    end
+  end
+
+  def test_a_script_that_changed_has_every_framework_made_again
+    script = File.join(@dir, "fledge-frameworks.sh")
+    FileUtils.cp(SCRIPT, script)
+
+    changed = remade({}, script) { File.write(script, "# changed\n", mode: "a") }
+
+    assert_equal all_frameworks, changed
+  end
+
+  def test_a_framework_something_else_changed_is_made_again
+    changed = remade { File.write(File.join(framework("fledgelib.SDL3"), "fledgelib.SDL3"), "not what the phase made\n") }
+
+    assert_equal ["fledgelib.SDL3"], changed
+    assert_equal "@rpath/fledgelib.SDL3.framework/fledgelib.SDL3", install_name(File.join(framework("fledgelib.SDL3"), "fledgelib.SDL3"))
+  end
+
   # A library the project no longer has leaves no framework behind, and
   # one that Xcode embeds, as it embeds FledgeRuby's, stays.
   def test_the_next_build_removes_the_frameworks_the_last_one_made_and_no_other
@@ -82,13 +156,72 @@ class IOSFrameworksScriptTest < Minitest::Test
     assert_includes out, "fledgelib.SDL3"
   end
 
+  # fledge ios project writes a list for each slice, empty for an app
+  # whose gems built no library.
+  def test_an_empty_list_of_the_gems_libraries_makes_rubys_frameworks_alone
+    File.write(File.join(@project, "Libraries", SLICE, "fledge.links"), "")
+
+    out, status = run_script
+
+    assert_predicate status, :success?, out
+    assert_equal %w[OutfittedRubyGMP outfittedrubyext.etc.bundle], frameworks
+  end
+
+  def test_a_missing_list_of_the_gems_libraries_fails_the_build
+    File.delete(File.join(@project, "Libraries", SLICE, "fledge.links"))
+
+    out, status = run_script
+
+    refute_predicate status, :success?, out
+    assert_includes out, "fledge.links"
+  end
+
+  def test_a_library_the_list_names_that_is_missing_fails_the_build_with_its_name
+    File.delete(File.join(@project, "Libraries", SLICE, "fledgelib.SDL3"))
+
+    out, status = run_script
+
+    refute_predicate status, :success?, out
+    assert_includes out, "fledgelib.SDL3"
+  end
+
   def test_a_library_that_cannot_be_signed_fails_the_build
     out, status = run_script("EXPANDED_CODE_SIGN_IDENTITY" => "no such identity")
 
     refute_predicate status, :success?, out
   end
 
-  private def run_script(env = {})
+  private def framework(name)
+    File.join(@app, "Frameworks", "#{name}.framework")
+  end
+
+  private def all_frameworks
+    %w[OutfittedRubyGMP fledgeext.adder.adder.bundle fledgelib.SDL3 outfittedrubyext.etc.bundle]
+  end
+
+  # The frameworks a build after another made again, the block run between
+  # the two, the second with +env+ beside the first's environment and
+  # +script+ for the phase.
+  private def remade(env = {}, script = SCRIPT)
+    out, status = run_script({}, script)
+    assert_predicate status, :success?, out
+    before = written
+    yield
+    out, status = run_script(env, script)
+    assert_predicate status, :success?, out
+    written.reject { |name, at| before[name] == at }.keys.sort
+  end
+
+  # When each framework's Info.plist, which the phase writes anew with each
+  # framework it makes, was written.
+  private def written
+    frameworks.to_h do |name|
+      stat = File.stat(File.join(framework(name), "Info.plist"))
+      [name, [stat.ino, stat.mtime]]
+    end
+  end
+
+  private def run_script(env = {}, script = SCRIPT)
     environment = {
       "PROJECT_DIR" => @project,
       "FLEDGE_SLICE" => SLICE,
@@ -101,7 +234,7 @@ class IOSFrameworksScriptTest < Minitest::Test
       "MARKETING_VERSION" => "1.2.3",
       "CODE_SIGNING_ALLOWED" => "YES",
     }.merge(env)
-    Open3.capture2e(environment, "/bin/sh", SCRIPT)
+    Open3.capture2e(environment, "/bin/sh", script)
   end
 
   # The slice's Ruby: its library, one of its extensions with a privacy
@@ -122,10 +255,10 @@ class IOSFrameworksScriptTest < Minitest::Test
     File.write(File.join(folder, "fledge.links"), paths.map { |path| "#{name}\t#{path}\n" }.join, mode: "a")
   end
 
-  private def dylib(path)
+  private def dylib(path, code = "int fledge_library(void) { return 1; }")
     FileUtils.mkdir_p(File.dirname(path))
     source = File.join(@dir, "library.c")
-    File.write(source, "int fledge_library(void) { return 1; }\n")
+    File.write(source, "#{code}\n")
     capture("xcrun", "clang", "-dynamiclib", "-Wl,-headerpad_max_install_names", source, "-o", path)
   end
 

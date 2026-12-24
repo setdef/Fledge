@@ -615,6 +615,65 @@ class MobileExtensionsBuildTest < Minitest::Test
 
   # A Rakefile that links a library with the compiler in CC, as
   # ffi-compiler's tasks do.
+  # A phone's program can't run on the computer that builds, so mkmf
+  # finds a value by compiling alone, as in any cross build, and each
+  # target gets its own answer: char is signed on x86-64 Android and
+  # iOS and unsigned on AArch64 Android, and long double takes 16 bytes
+  # on Android and 8 on iOS. The extension compiles only where mkmf's
+  # answers are its compiler's, and try_run refuses, as mkmf refuses it
+  # in a cross build.
+  def test_mkmf_gives_each_android_targets_own_answers
+    runtimes = real_runtimes("android")
+    android_ndk
+    gem = extconf_gem("checks", CHECKS_EXTCONF, { "checks.c" => CHECKS_SOURCE })
+
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
+
+    assert_equal %w[aarch64-linux-android x86_64-linux-android], built.targets.keys
+  end
+
+  def test_mkmf_gives_each_ios_targets_own_answers
+    runtimes = real_runtimes("ios")
+    gem = extconf_gem("checks", CHECKS_EXTCONF, { "checks.c" => CHECKS_SOURCE })
+
+    built = compile(runtimes, ios, { gem => Fledge::PathPackage.new(gem) })
+
+    assert_equal %w[ios-arm64 ios-arm64-simulator], built.targets.keys
+  end
+
+  # A Rakefile's Ruby loads RubyGems, and with it the phone's rbconfig.rb,
+  # before the shim, unlike an extconf.rb's.
+  def test_mkmf_that_a_rakefile_runs_gives_each_android_targets_own_answers
+    runtimes = real_runtimes("android")
+    android_ndk
+    rakefile = 'task(:default) { ruby "extconf.rb"; sh "make" }'
+    gem = rake_gem("checks", rakefile, files: { "extconf.rb" => CHECKS_EXTCONF, "checks.c" => CHECKS_SOURCE })
+
+    built = compile(runtimes, android, { gem => Fledge::PathPackage.new(gem) })
+
+    assert_equal %w[aarch64-linux-android x86_64-linux-android], built.targets.keys
+  end
+
+  CHECKS_EXTCONF = <<~RUBY
+    require "mkmf"
+    abort "no size of long double" unless check_sizeof("long double")
+    abort "no signedness of char" unless check_signedness("char")
+    begin
+      try_run("int main(void) { return 0; }")
+      abort "try_run ran a program"
+    rescue RuntimeError => e
+      abort e.message unless e.message.include?("cross compiling")
+    end
+    create_makefile("checks/checks")
+  RUBY
+
+  CHECKS_SOURCE = <<~C
+    #include <ruby.h>
+    _Static_assert(SIZEOF_LONG_DOUBLE == sizeof(long double), "the size is the target's");
+    _Static_assert((SIGNEDNESS_OF_CHAR < 0) == ((char)-1 < 0), "the signedness is the target's");
+    void Init_checks(void) {}
+  C
+
   THING_RAKEFILE = <<~'RAKEFILE'
     task :default do
       sh "#{RbConfig::CONFIG['CC']} -c thing.c -o thing.o"

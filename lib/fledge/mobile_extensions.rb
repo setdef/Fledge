@@ -93,12 +93,20 @@ module Fledge
       OBJCXXFLAGS
     ].freeze
 
-    # What the runtime's Ruby loads before it reads a phone's
-    # <tt>rbconfig.rb</tt> for a build: the phone's tools in place of the
-    # ones that file records (a build machine's paths), and, when
-    # +FLEDGE_RUBY+ names it, this computer's Ruby in place of the phone's,
-    # which cannot run here, so that a build that starts Ruby again
-    # (<tt>RbConfig.ruby</tt>, mkmf's <tt>$(RUBY)</tt>) starts this one.
+    # What the runtime's Ruby loads before an <tt>extconf.rb</tt> or a
+    # Rakefile runs. It loads the phone's <tt>rbconfig.rb</tt> and makes
+    # the build a cross build: +CROSS_COMPILING+ names the phone's
+    # architecture, so mkmf finds a value by compiling alone and refuses
+    # +try_run+, where it would otherwise run the phone's program on this
+    # computer. <tt>rbconfig.rb</tt> sets the constant to +nil+ unless it
+    # is already set, and RubyGems has loaded that file before a
+    # Rakefile's Ruby loads this, so the constant is set again.
+    #
+    # It puts the phone's tools in place of the ones <tt>rbconfig.rb</tt>
+    # records (a build machine's paths), and, when +FLEDGE_RUBY+ names it,
+    # this computer's Ruby in place of the phone's, which cannot run here,
+    # so that a build that starts Ruby again (<tt>RbConfig.ruby</tt>,
+    # mkmf's <tt>$(RUBY)</tt>) starts this one.
     #
     # On a computer whose programs' names end in .exe, the phone's
     # +EXEEXT+ is that computer's (+FLEDGE_EXEEXT+), since mkmf's checks
@@ -125,6 +133,8 @@ module Fledge
     TOOLS = <<~'RUBY'
       require "rbconfig"
       require "shellwords"
+      Object.send(:remove_const, :CROSS_COMPILING) if defined?(CROSS_COMPILING)
+      CROSS_COMPILING = RbConfig::CONFIG["arch"]
       top = RbConfig::TOPDIR
       outside = ->(path) { path.start_with?("/") && !(top && path.start_with?("#{top}/")) }
       [RbConfig::CONFIG, RbConfig::MAKEFILE_CONFIG].each do |config|

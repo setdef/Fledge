@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "binary"
 require_relative "config"
 require_relative "error"
 require_relative "installers"
@@ -158,23 +157,15 @@ module Fledge
       # The Fledge::Platform the app is for.
 
       # +packages+ as they are. Raises Fledge::GemError naming every gem
-      # that has an extension, or holds compiled files in the format the
-      # platform loads.
+      # that has an extension to compile.
       def call(packages, build_args:)
-        problems = packages.filter_map { |gem, package| (why = problem(package)) && [gem, why] } # : Array[[locked_gem, String]]
-        return packages if problems.empty?
+        compiling = packages.select { |_, package| package.extensions? }.keys
+        return packages if compiling.empty?
 
-        lines = problems.map { |gem, why| "  #{gem} #{why}" }
+        lines = compiling.map { |gem| "  #{gem} has an extension to compile, and fledge build compiles only for the computer it runs on." }
         raise GemError.new("#{platform} apps with these gems can't be built on this computer:\n#{lines.join("\n")}\n" \
-          "Build the app on an #{platform} computer.", gems: problems.map { |gem, _| gem.name })
-      end
-
-      private def problem(package)
-        if package.extensions?
-          "has an extension to compile, and fledge build compiles only for the computer it runs on."
-        elsif package.gem_files.each_value.any? { |content| Binary.format_of(content.byteslice(0, 8).to_s) == Binary::LOADED_BY.fetch(platform.os) }
-          "holds compiled files for #{platform.windows? ? 'Windows' : 'Linux'}, which fledge build can't check yet on another system."
-        end
+          "Lock a build of each for #{platform} if it publishes one (fledge bundle lock --add-platform #{platform}), " \
+          "or build the app on an #{platform} computer.", gems: compiling.map(&:name))
       end
     end
   end

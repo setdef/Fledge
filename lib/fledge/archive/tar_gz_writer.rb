@@ -13,8 +13,8 @@ module Fledge
     # packs it. A name or a link target that a ustar header can't hold, or
     # that is not ASCII, goes in a pax header before it (POSIX.1-2001, "pax
     # Extended Header"), which GNU tar, bsdtar, and BusyBox's tar read. It
-    # reads one file at a time, a piece at a time, so its memory does not
-    # grow with the app.
+    # reads one file at a time, a piece at a time, so no file's size adds to
+    # the memory it takes, which grows only with the number of members.
     class TarGzWriter # :nodoc:
       # The most bytes the 11 octal digits of a header's size count.
       SIZE_LIMIT = (8 ** 11) - 1

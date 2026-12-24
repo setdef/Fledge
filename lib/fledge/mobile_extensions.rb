@@ -601,14 +601,14 @@ module Fledge
       library.with(file: folder ? "#{folder}/#{library.file}" : library.file, links:)
     end
 
-    # The builder of extensions an <tt>extconf.rb</tt> builds
-    # (ExtconfBuild), with the gems its gem depends on on its load path.
     # What every command of the build starts from (Runner#clean_env), with
     # a temporary folder of no space where the computer's has one.
     private def environment
       @runner.clean_env.merge(@temporary)
     end
 
+    # The builder of extensions an <tt>extconf.rb</tt> builds
+    # (ExtconfBuild), with the gems its gem depends on on its load path.
     private def extconf_build
       @extconf_build ||= ExtconfBuild.new(ruby:, work: @work, load_path:, environment:, run: @runner)
     end

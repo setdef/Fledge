@@ -210,6 +210,16 @@ class AssemblyTest < Minitest::Test
     members.to_h { |name, type, mode, link| [name, [type, (mode unless type == :symlink), link]] }
   end
 
+  # A text file written as text ends its lines with CRLF on Windows, and
+  # an app is the same files wherever it is built.
+  def test_fledge_cfg_ends_its_lines_the_same_on_every_computer
+    Dir.mktmpdir do |dir|
+      assemble(dir, FakeApp.write(dir), platform: Fledge::Platform.find("x64-mingw-ucrt"))
+
+      refute_includes File.binread(File.join(dir, "dist/Hello-x64-mingw-ucrt/fledge.cfg")), "\r"
+    end
+  end
+
   # The launcher reads fledge.cfg, beside it, to learn what to run
   # (runtime/launcher/config.c).
   def test_fledge_cfg_names_the_entry_point_and_a_gemfile

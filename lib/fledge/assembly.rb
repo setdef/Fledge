@@ -438,7 +438,7 @@ module Fledge
         contents = bundle ? bundle.resources : folder
         @record.note(contents, runtime.move_into(contents))
         check_default(contents)
-        File.write(File.join(contents, CONFIG), launch_config)
+        File.binwrite(File.join(contents, CONFIG), launch_config)
         copy_app(contents)
         @files.each { |entry| add(contents, entry) }
         tools = runtime.tools

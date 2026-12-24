@@ -385,6 +385,21 @@ class MobileBuildTest < Minitest::Test
     refute_path_exists File.join(@dir, "dist/MyApp-android")
   end
 
+  # A gem with an extension goes to the phone's compiler, which needs the
+  # phone's toolchain: an Android NDK, which this build's settings give no
+  # place to look for.
+  def test_an_android_build_of_a_gem_with_an_extension_needs_an_ndk
+    native = FakeGem.build(@gems, "native", "1.0.0", extensions: ["ext/native/extconf.rb"],
+      files: { "ext/native/extconf.rb" => "require 'mkmf'\n", "lib/native.rb" => "" })
+    root = gem_project(dependencies: { "native" => ">= 0" }, locked: [native], platforms: %w[ruby arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt])
+
+    _, err, status = build("android", root)
+
+    assert_equal 1, status
+    assert_match(/^fledge android project: .*NDK/, err)
+    refute_path_exists File.join(@dir, "dist/MyApp-android")
+  end
+
   def test_a_gem_with_no_ruby_build_says_so
     linux = FakeGem.build(@gems, "binary", "1.0.0", platform: "x86_64-linux-gnu")
     root = gem_project(dependencies: { "binary" => ">= 0" }, locked: [linux], platforms: %w[ruby arm64-darwin x86_64-linux aarch64-linux x64-mingw-ucrt])

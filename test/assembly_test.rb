@@ -85,6 +85,20 @@ class AssemblyTest < Minitest::Test
     end
   end
 
+  # A BUILD.txt in the runtime's notices/ gives paths to files there, such
+  # as an object file of glibc's relinking, which lead there in an app too.
+  def test_the_app_holds_every_file_of_the_runtimes_notices
+    unix!
+    Dir.mktmpdir do |dir|
+      paths = %w[notices/outfit/sources/glibc/relink/bin/ruby/main.o notices/sources/libfuse/BUILD.txt]
+      extra = paths.map { |path| Fledge::Entry.file(path, "#{path}\n") }
+
+      archive = assemble(dir, FakeApp.write(dir), runtime: FakeRuntime.write(dir, LINUX, extra:))
+
+      paths.each { |path| assert_includes tree(unpacked(dir, archive)), "Hello-x86_64-linux/#{path}" }
+    end
+  end
+
   # The headers, static libraries, and pkg-config files a runtime holds
   # for compiling gems (OpenSSL's and libyaml's) are fledge build's, and
   # no app holds them; Ruby's own headers and the static libruby, which

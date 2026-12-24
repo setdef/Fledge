@@ -125,6 +125,17 @@ class BundleTest < Minitest::Test
     assert message.end_with?("run fledge bundle lock --add-platform x86_64-linux, then build again."), message
   end
 
+  # Each gem that lacks a build is named, so that one bundle lock and one
+  # more build put all of them right.
+  def test_every_gem_with_no_build_for_the_target_is_named_at_once
+    other = FakeGem.build(@dir, "other", "1.0.0", platform: "x64-mingw-ucrt")
+    bundle = bundle(dependencies: { "native" => ">= 0", "other" => ">= 0" }, locked: [@windows, other], platforms: ["x64-mingw-ucrt", "x86_64-linux"])
+
+    message = assert_raises(Fledge::Error) { names(bundle, LINUX) }.message
+
+    assert_equal %w[native other], message.scan(/locks no build of (\w+) for x86_64-linux/).flatten
+  end
+
   # A gem built for one Darwin version only is no build for another, as
   # Bundler finds no build of it for the runtime's Ruby there.
   def test_a_gem_built_only_for_another_darwin_version_is_refused

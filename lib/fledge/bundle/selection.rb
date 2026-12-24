@@ -33,14 +33,19 @@ module Fledge
           .map { |dependency| [dependency.name, dependency.force_ruby_platform || false, dependency.groups] } # : Array[[String, bool, Array[Symbol]]]
         seen = {} # : Hash[String, bool]
         specs = [] # : Array[Bundler::LazySpecification]
+        missing = [] # : Array[String]
         while (name, force_ruby, groups = queue.shift)
           next if seen[name] || name == "bundler"
 
           seen[name] = true
           spec = best(lookup, name, force_ruby, groups)
+          next missing << no_build(name, lookup.fetch(name), groups) unless spec
+
           specs << spec
           spec.dependencies.each { |dependency| queue << [dependency.name, false, groups] unless dependency.type == :development }
         end
+        raise Error, missing.join("\n") unless missing.empty?
+
         specs
       end
 
@@ -88,7 +93,7 @@ module Fledge
         builds = [@target, Gem::Platform::RUBY].uniq.map do |platform|
           Bundler::MatchPlatform.select_best_platform_match(candidates, platform, force_ruby:)
         end
-        locked = builds.first.first or no_build(name, candidates, groups)
+        locked = builds.first.first or return
         choices = builds.flatten.uniq
         return locked if choices.one?
 
@@ -98,7 +103,7 @@ module Fledge
       # SPDX-SnippetEnd
       #++
 
-      # Raises, saying what to run. A gem of the Gemfile's groups other
+      # Why a gem has no build, saying what to run. A gem of the Gemfile's groups other
       # than the default, +groups+, ships because Bundler's +with+ or
       # +only+ setting lists one of them, so it can be left out by taking
       # them out of that setting.
@@ -106,7 +111,7 @@ module Fledge
         unless groups.include?(:default)
           advice = " If the app never needs it, take #{groups.join(' and ')} out of Bundler's with or only setting, then build again."
         end
-        raise Error, "#{@lockfile_name} locks no build of #{name} for #{@platform}, only for " \
+        "#{@lockfile_name} locks no build of #{name} for #{@platform}, only for " \
           "#{candidates.map { |spec| spec.platform.to_s }.sort.join(', ')}. If #{name} has one, run fledge bundle lock " \
           "--add-platform #{@platform.lockfile_names.first}, then build again.#{advice}"
       end

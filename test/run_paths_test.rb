@@ -91,6 +91,17 @@ class RunPathsTest < Minitest::Test
     assert_includes error.message, "lib/broken.so"
   end
 
+  # patchelf follows a file's counts and offsets wherever they lead, so a
+  # file is read, which bounds them, before patchelf is asked to.
+  def test_a_damaged_elf_file_is_refused_before_patchelf_is_asked_to_follow_it
+    content = Binaries.elf(needed: ["libc.so.6"], runpath: "/opt/xml/lib")
+    content[56, 2] = [0xfffe].pack("v")
+
+    error = assert_raises(Fledge::Error) { cleaner.relative(entries("lib/broken.so" => content)) }
+
+    assert_equal "lib/broken.so is a damaged ELF file: its program headers lie past its end", error.message
+  end
+
   def test_clean_answers_bytes_by_path_and_says_what_it_took_out
     content = Binaries.elf(needed: ["libc.so.6"], runpath: "/opt/xml/lib:${ORIGIN}/../lib")
     run_paths = cleaner

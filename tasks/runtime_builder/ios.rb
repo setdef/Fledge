@@ -47,31 +47,20 @@ class RuntimeBuilder
     OUTFIT_FRAMEWORK = Fledge::MobileProject::IOSRubyExtensions::LIBRARY
     OUTFIT_XCFRAMEWORK = "#{OUTFIT_FRAMEWORK}.xcframework"
 
-    # The folder of the runtime that holds Fledge's C, as source, which an
-    # app's Xcode project compiles into FRAMEWORK: the sources, so that
-    # they match the runtime they were tested with, and the license audit
-    # accounts for them.
-    SOURCE = FRAMEWORK
-
     # The module map of FledgeRuby.framework: a framework's module names
     # no libraries to link, since its binary's own load commands do. It
     # exports the embedding API's header alone, so a host that calls
     # Ruby's C API imports OutfittedRuby's headers itself.
-    MODULE_MAP = File.join(Mobile::MOBILE, "ios", "module.modulemap")
+    MODULE_MAP = <<~MAP
+      framework module #{FRAMEWORK} {
+          header "fledge_ruby.h"
+          export *
+      }
+    MAP
 
     # The names the framework's binary exports (fledge_ruby.h), in the list
     # the linker reads, which says why.
     EXPORTS = File.join(Mobile::MOBILE, "ios", "exports.txt")
-
-    # Every file of SOURCE: the embedding API and the system log it writes
-    # to, the parts of the launcher it shares, their headers, the module
-    # map, and EXPORTS.
-    SOURCES = [
-      *%w[fledge_ruby.c fledge_ruby.h output.c apple.c mobile.h].map { |name| File.join(Mobile::MOBILE, name) },
-      *%w[config.c bundler.c launcher.h].map { |name| File.join(Recipe::LAUNCHER, name) },
-      MODULE_MAP,
-      EXPORTS,
-    ].freeze
 
     # The libraries FledgeRuby.framework may need: the system's, and
     # Outfit's framework.
@@ -83,20 +72,11 @@ class RuntimeBuilder
 
     def build(stage)
       OutfitArchive.new(@builder).unpack(stage, library: File.join(OUTFIT_XCFRAMEWORK, "*", "lib", "ruby"))
-      sources(stage)
       frameworks = @builder.platform.targets.to_h { |target| [target, framework(target, stage)] }
       xcframework = File.join(stage, XCFRAMEWORK)
       @builder.run("xcodebuild", "-create-xcframework", *frameworks.values.flat_map { |folder| ["-framework", folder] },
         "-output", xcframework)
       indexes(stage, xcframework)
-    end
-
-    # Copies Fledge's C (SOURCES) into SOURCE under +stage+, flat, since
-    # the files include each other by name.
-    def sources(stage)
-      folder = File.join(stage, SOURCE)
-      FileUtils.mkdir_p(folder)
-      FileUtils.cp(SOURCES, folder)
     end
 
     # The Info.plist of each extension's XCFramework, in the runtime's
@@ -133,14 +113,14 @@ class RuntimeBuilder
       framework = File.join(folder, "#{FRAMEWORK}.framework")
       FileUtils.mkdir_p(File.join(framework, "Modules"))
       binary = File.join(framework, FRAMEWORK)
-      objects = compile_api(target, slice, folder, File.join(stage, SOURCE))
+      objects = compile_api(target, slice, folder)
       @builder.run(*compiler(target).split, "-dynamiclib", "-install_name", INSTALL_NAME, "-Wl,-headerpad_max_install_names",
         "-Wl,-exported_symbols_list,#{EXPORTS}", *objects, "-F#{slice}", "-framework", OUTFIT_FRAMEWORK, "-o", binary)
       @builder.run("xcrun", "strip", "-x", binary)
       check(binary)
       FileUtils.mkdir_p(File.join(framework, "Headers"))
       FileUtils.cp(File.join(Mobile::MOBILE, "fledge_ruby.h"), File.join(framework, "Headers"))
-      FileUtils.cp(MODULE_MAP, File.join(framework, "Modules"))
+      File.write(File.join(framework, "Modules", "module.modulemap"), MODULE_MAP)
       info(target, framework, stage)
       framework
     end
@@ -181,10 +161,11 @@ class RuntimeBuilder
       description[/\Aruby (\d+(?:\.\d+)*)/, 1] or raise "#{Fledge::RuntimeContents::DESCRIPTION} names no Ruby version: #{description}"
     end
 
-    # Fledge's C in the folder +source+, compiled for +target+ against the
-    # headers of Outfit's framework in +slice+, with the launcher's
-    # warnings as errors and under clang's static analyzer.
-    private def compile_api(target, slice, folder, source)
+    # The embedding API (runtime/mobile/fledge_ruby.c) and the system log
+    # it writes to (apple.c), compiled for +target+ against the headers of
+    # Outfit's framework in +slice+, with the launcher's warnings as
+    # errors and under clang's static analyzer.
+    private def compile_api(target, slice, folder)
       cc = compiler(target).split
       flags = [
         "-std=gnu11",
@@ -193,15 +174,26 @@ class RuntimeBuilder
         "-isystem",
         File.join(slice, "#{OUTFIT_FRAMEWORK}.framework", "Headers"),
         "-I",
-        source,
-      ]
-      Dir.glob("*.c", base: source).sort.map do |name|
-        object = File.join(folder, "#{File.basename(name, '.c')}.o")
-        file = File.join(source, name)
-        @builder.run(*cc, "--analyze", "-Xclang", "-analyzer-werror", *flags, file, "-o", File.join(folder, "analysis.plist"))
-        @builder.run(*cc, *flags, "-c", file, "-o", object)
+        Mobile::MOBILE,
+        "-I",
+        Recipe::LAUNCHER,
+]
+      api_sources.map do |source|
+        object = File.join(folder, "#{File.basename(source, '.c')}.o")
+        @builder.run(*cc, "--analyze", "-Xclang", "-analyzer-werror", *flags, source, "-o", File.join(folder, "analysis.plist"))
+        @builder.run(*cc, *flags, "-c", source, "-o", object)
         object
       end
+    end
+
+    private def api_sources
+      [
+        File.join(Mobile::MOBILE, "fledge_ruby.c"),
+        File.join(Mobile::MOBILE, "output.c"),
+        File.join(Mobile::MOBILE, "apple.c"),
+        File.join(Recipe::LAUNCHER, "config.c"),
+        File.join(Recipe::LAUNCHER, "bundler.c"),
+      ]
     end
 
     private def sysroot(target)

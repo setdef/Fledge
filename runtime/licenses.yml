@@ -252,10 +252,9 @@ components:
     supplier: "Organization: setdef"
     download: https://github.com/setdef/Fledge
     notice: fledge
-    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices, and its C source in FledgeRuby/
+    ships: FledgeRuby.framework in each slice of FledgeRuby.xcframework, with an index of the XCFramework of each of Ruby's extensions beside the slices
     platforms: [ios]
     files:
-      - FledgeRuby/{apple.c,bundler.c,config.c,exports.txt,fledge_ruby.c,fledge_ruby.h,launcher.h,mobile.h,module.modulemap,output.c}
       - FledgeRuby.xcframework/Info.plist
       - FledgeRuby.xcframework/fledge.xcframeworks/*.plist
       - FledgeRuby.xcframework/*/FledgeRuby.framework/{FledgeRuby,Info.plist,Headers/fledge_ruby.h,Modules/module.modulemap}

@@ -38,6 +38,10 @@ module Fledge
 
     private def option_problems: (CLI::Build::Options options, String? sign_command) -> Array[String?]
 
+    private def windows_signing_problems: (CLI::Build::Options options) -> Array[String?]
+
+    private def linux_signing_problem: (CLI::Build::Options options) -> String?
+
     private def windows_signer: (String what) -> String
 
     private def unsigned_from_the_environment: () -> String?

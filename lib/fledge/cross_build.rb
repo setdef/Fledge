@@ -89,10 +89,10 @@ module Fledge
     end
 
     private def unsupported
-      return if target.windows? && !computer.windows?
+      return unless computer.windows? || target.os == "darwin"
 
-      "fledge build can't build for #{target} on #{computer} yet. It builds for x64-mingw-ucrt and aarch64-mingw-ucrt " \
-        "on macOS and Linux, and for every platform on a computer of that platform."
+      "fledge build can't build for #{target} on #{computer} yet. It builds for x64-mingw-ucrt and aarch64-mingw-ucrt, " \
+        "and the four Linux platforms, on macOS and Linux, and every platform on a computer of that platform."
     end
 
     private def option_problems(options, sign_command)
@@ -101,11 +101,24 @@ module Fledge
            "--from builds only for the computer it runs on, since an app keeps the runtime and gems it was built with. " \
              "Take out --from, or --target."
         end),
-        (windows_signer("--sign signs a Windows app with a tool") if options.sign),
-        (windows_signer("--sign-command signs a Windows app with a command") if options.sign_command),
-        (Signing::NOT_APPLE if options.notarize && target.windows?),
+        *(target.windows? ? windows_signing_problems(options) : [linux_signing_problem(options)]),
         (unsigned_from_the_environment if sign_command && !options.sign && !options.sign_command),
       ]
+    end
+
+    private def windows_signing_problems(options)
+      [
+        (windows_signer("--sign signs a Windows app with a tool") if options.sign),
+        (windows_signer("--sign-command signs a Windows app with a command") if options.sign_command),
+        (Signing::NOT_APPLE if options.notarize),
+      ]
+    end
+
+    private def linux_signing_problem(options)
+      Signing.for(target, options.sign, command: options.sign_command, notarize: options.notarize)
+      nil
+    rescue Error => e
+      e.message
     end
 
     private def windows_signer(what)
@@ -113,7 +126,10 @@ module Fledge
     end
 
     private def unsigned_from_the_environment
-      return unless target.windows?
+      unless target.windows?
+        return "FLEDGE_SIGN_COMMAND is set, and a Linux app carries no signature for its system to check, so the command " \
+          "would sign nothing. Unset it to build the app."
+      end
 
       "FLEDGE_SIGN_COMMAND is set, and fledge build runs it only on Windows, so the app would go unsigned. " \
         "Unset it to build an unsigned app, or build on a Windows computer."
@@ -157,7 +173,7 @@ module Fledge
         if package.extensions?
           "has an extension to compile, and fledge build compiles only for the computer it runs on."
         elsif package.gem_files.each_value.any? { |content| Binary.format_of(content.byteslice(0, 8).to_s) == Binary::LOADED_BY.fetch(platform.os) }
-          "holds compiled files for #{(platform.os == 'windows') ? 'Windows' : platform.os}, which fledge build can't check yet on another system."
+          "holds compiled files for #{platform.windows? ? 'Windows' : 'Linux'}, which fledge build can't check yet on another system."
         end
       end
     end

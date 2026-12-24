@@ -90,7 +90,7 @@ class CrossBuildTest < Minitest::Test
 
     assert_equal [1, ""], [status, out]
     assert_equal "fledge build: fledge build can't build for arm64-darwin on x86_64-linux yet. It builds for x64-mingw-ucrt and " \
-      "aarch64-mingw-ucrt on macOS and Linux, and for every platform on a computer of that platform.\n", err
+      "aarch64-mingw-ucrt, and the four Linux platforms, on macOS and Linux, and every platform on a computer of that platform.\n", err
     assert_empty @server.requests
   end
 
@@ -169,5 +169,56 @@ class CrossBuildTest < Minitest::Test
     assert_includes err, "  source 1.0.0 has an extension to compile, and fledge build compiles only for the computer it runs on.\n"
     assert_includes err, "Build the app on an #{WINDOWS} computer.\n"
     refute_includes err, "Compiling native gems"
+  end
+
+  def test_an_app_of_ruby_alone_is_built_for_linux_on_another_computer
+    root = pure_project
+
+    %w[x86_64-linux aarch64-linux x86_64-linux-musl aarch64-linux-musl].each do |target|
+      computer = (target == "aarch64-linux") ? "x86_64-linux" : "arm64-darwin-25"
+
+      out, err, status = cross(root, target, host: computer)
+
+      assert_equal [0, "#{absolute("dist/MyApp-#{target}.tar.gz")}\n"], [status, out], "#{computer}: #{err}"
+      assert_includes File.read(File.join(@dir, "dist/MyApp-#{target}/fledge.cfg")), "for #{target}:"
+    end
+  end
+
+  def test_a_deb_is_left_out_of_a_linux_app_built_on_another_computer
+    root = pure_project
+    File.write(File.join(root, "fledge.kdl"), "kind \"windowed\"\nidentifier \"com.example.MyApp\"\ninstallers \"deb\"\n")
+
+    _, err, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
+
+    assert_equal 0, status, err
+    assert_equal "fledge build: Left out the deb installer, which fledge build writes for x86_64-linux only on an x86_64-linux computer.\n",
+      err.lines.last
+    assert_path_exists File.join(@dir, "dist/MyApp-x86_64-linux/com.example.MyApp.desktop")
+  end
+
+  def test_a_signature_asked_for_a_linux_app_is_refused_not_left_out
+    root = pure_project
+    {
+      [%w[--sign me], {}] => "--sign signs apps for macOS and Windows; a Linux app carries no signature for its system to check, " \
+        "so build it without --sign",
+      [%w[--sign-command sign.cmd], {}] => "--sign-command signs Windows apps; on macOS sign with --sign IDENTITY, and a Linux app carries no " \
+        "signature for its system to check",
+      [[], { "FLEDGE_SIGN_COMMAND" => "sign.cmd %1" }] => "FLEDGE_SIGN_COMMAND is set, and a Linux app carries no signature for its system " \
+        "to check, so the command would sign nothing. Unset it to build the app.",
+    }.each do |(argv, env), message|
+      _, err, status = cross(root, "x86_64-linux", *argv, host: "arm64-darwin-25", env:)
+
+      assert_equal [1, "fledge build: #{message}\n"], [status, err], argv.inspect
+    end
+  end
+
+  def test_a_gem_with_compiled_files_for_linux_is_named
+    built = FakeGem.build(@gems, "built", "1.0.0", platform: "x86_64-linux", files: { "lib/built.so" => "\x7FELF\0\0\0\0" })
+    root = project(dependencies: { "built" => ">= 0" }, locked: [built])
+
+    _, err, status = cross(root, "x86_64-linux", host: "arm64-darwin-25")
+
+    assert_equal 1, status
+    assert_includes err, "built 1.0.0 (x86_64-linux) holds compiled files for Linux, which fledge build can't check yet on another system."
   end
 end

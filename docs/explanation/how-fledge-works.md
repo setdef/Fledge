@@ -31,7 +31,7 @@ Fledge adds no module, method, or helper for your program to call, on a desktop 
 
 ## Why most apps are built on their own platform
 
-`fledge build` builds for the computer it runs on. A gem's C extension compiles with that platform's compiler, against that platform's libraries, and a Mac app is signed with Apple's `codesign`. An app whose gems are all Ruby alone needs neither a compiler nor, on Windows, a signature, so macOS and Linux can [build it for Windows](../reference/platforms.md#build-a-windows-app-on-macos-or-linux). Otherwise, build the macOS app on a Mac, the Windows app on Windows, and the Linux app on Linux, by hand or with a CI service that has runners of each.
+`fledge build` builds for the computer it runs on. A gem's C extension compiles with that platform's compiler, against that platform's libraries, and a Mac app is signed with Apple's `codesign`. An app whose gems are all Ruby alone needs neither a compiler nor, on Windows, a signature, so macOS and Linux can [build it for Windows or Linux](../reference/platforms.md#build-for-windows-or-linux-on-macos-or-linux). Otherwise, build the macOS app on a Mac, the Windows app on Windows, and the Linux app on Linux, by hand or with a CI service that has runners of each.
 
 A phone is the exception, because it builds nothing itself: Fledge writes the phone's project on a desktop, and Xcode or Gradle builds the app there.
 

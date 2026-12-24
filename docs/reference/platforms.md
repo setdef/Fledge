@@ -1,6 +1,6 @@
 # Platforms
 
-Fledge 0.33.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build a Windows app](#build-a-windows-app-on-macos-or-linux) whose gems are all Ruby alone. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
+Fledge 0.33.0 builds apps for these platforms. `fledge build` builds for the computer it runs on. On macOS and Linux, it can also [build a Windows or Linux app](#build-for-windows-or-linux-on-macos-or-linux) whose gems are all Ruby alone. Every other app is built on a computer of its platform. A phone's project is written on a desktop whose tools build it.
 
 ## Desktops
 
@@ -32,9 +32,9 @@ The platform's name is the one RubyGems and Bundler use, and it ends every file 
 
 Fledge does not support Windows 10, whose support from Microsoft ended on October 14, 2025.
 
-## Build a Windows app on macOS or Linux
+## Build for Windows or Linux on macOS or Linux
 
-Give `fledge build` the Windows platform with `--target`, `x64-mingw-ucrt` or `aarch64-mingw-ucrt`:
+Give `fledge build` the app's platform with `--target`: `x64-mingw-ucrt` or `aarch64-mingw-ucrt` for Windows, or one of the four Linux platforms of [the desktops](#desktops). For Windows on x64:
 
 <!-- SPDX-SnippetBegin -->
 <!--
@@ -47,22 +47,23 @@ $ fledge build --target x64-mingw-ucrt
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the Windows platform. The second writes the app's folder, its `.zip`, and the packages `fledge.kdl` asks for. Try the app on Windows before you hand it out.
+The first command is for a project with a `Gemfile`, whose `Gemfile.lock` must lock `ruby` or the app's platform. The second writes the app's folder, its archive, and the packages `fledge.kdl` asks for. Try the app on the system it is for before you hand it out.
 
-The build can't write a setup program or an MSIX package here, and says which one it left out. To get those, build on Windows.
+The build can't write an installer here (a setup program, an MSIX package, a `.deb`, or an AppImage), and says which ones it left out. To get those, build on a computer of the app's platform.
 
-The build stops, before it compiles anything, when a gem has an extension to compile or holds compiled files for Windows. It also stops for each of these:
+The build stops, before it compiles anything, when a gem has an extension to compile or holds compiled files for the app's system. It also stops for each of these:
 
 - `--from`, `--sign`, `--sign-command`, and `--notarize`;
-- `FLEDGE_SIGN_COMMAND`, which only a build on Windows runs: unset it to build an unsigned app;
+- `FLEDGE_SIGN_COMMAND`: unset it to build an unsigned app;
 - [`build-tools`](fledge-kdl.md#build-tools);
 - [`visual-c-runtime`](fledge-kdl.md#accept-additional-license-obligations) in `accept-additional-license-obligations`, which copies Microsoft's DLLs from the computer that builds. `windows { visual-c-runtime central }` works.
 
-The app holds the same files, by path, bytes, and mode, as one built on Windows, but for these:
+The app holds the same files, by path, bytes, and mode, as one built on its own platform, but for these:
 
-- Your `Gemfile` and gemspecs are evaluated on the computer that builds. A condition such as `Gem.win_platform?` in one of them answers for that computer. Use Bundler's `platforms:` for a gem only Windows needs, which `fledge build` judges by the app's platform.
+- Your `Gemfile` and gemspecs are evaluated on the computer that builds. A condition such as `Gem.win_platform?` in one of them answers for that computer. Use Bundler's `platforms:` for a gem only one system needs, which `fledge build` judges by the app's platform.
 - Your project's files ship as your checkout has them, line endings included.
-- A file that is executable on macOS or Linux, such as a script, is executable in the `.zip` too, where one built on Windows is not. Windows ignores the difference.
+- A file that is executable on macOS or Linux, such as a script, is executable in a Windows app's `.zip` too, where one built on Windows is not. Windows ignores the difference.
+- A Mac's disk usually can't keep two files whose names differ only by case, which a Linux app can hold.
 
 ## Phones
 

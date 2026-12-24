@@ -5,8 +5,29 @@ module Zip
     def self.from_time: (Time time) -> DOSTime
   end
 
+  class File
+    def self.open: (String file_name) { (File zip) -> void } -> void
+
+    def each: () { (Entry entry) -> void } -> void
+  end
+
+  module IOExtras
+    class AbstractInputStream
+      def read: () -> String
+    end
+  end
+
+  class InputStream < IOExtras::AbstractInputStream
+  end
+
   class Entry
     EFS: Integer
+
+    attr_reader name: String
+
+    def file?: () -> bool
+
+    def get_input_stream: () { (InputStream stream) -> String } -> String
 
     attr_accessor gp_flags: Integer
     attr_accessor unix_perms: Integer?

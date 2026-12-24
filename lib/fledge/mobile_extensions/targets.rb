@@ -2,6 +2,7 @@
 
 require "fileutils"
 require_relative "../command"
+require_relative "../entry"
 require_relative "../error"
 require_relative "../xcode"
 require_relative "cmake"
@@ -230,13 +231,20 @@ module Fledge
         File.read(path)[/CONFIG\["CC"\] = "([^"]+)"/, 1] or raise Error, "#{path} records no compiler"
       end
 
-      # The AAR's contents, unpacked once with unzip (an AAR is a zip).
+      # The AAR's libraries, unpacked once (an AAR is a zip).
       private def unpack_aar(aar)
         into = File.join(@work, "aar")
         return into if File.directory?(File.join(into, "jni"))
 
-        FileUtils.mkdir_p(into)
-        Command.run("unzip", "-q", "-o", aar, "-d", into, install: "Install unzip, which unpacks the Android runtime's AAR.")
+        # rubyzip loads with the first AAR a build unpacks.
+        require "zip"
+        Zip::File.open(aar) do |zip|
+          zip.each do |entry|
+            next unless entry.file? && entry.name.start_with?("jni/")
+
+            Entry.file(entry.name, entry.get_input_stream(&:read)).write_into(into)
+          end
+        end
         into
       end
     end

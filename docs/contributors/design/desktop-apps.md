@@ -115,7 +115,7 @@ Fledge writes both formats itself, so that a macOS or Linux app's archive is rig
 
 `Assembly::Record` collects them as the build goes, and `Archive::Members` lays them over the folder. A link the disk has and the record lacks stops the build, since a step that made it did not record it, and `AssemblyTest` holds an archive to the folder's modes and links on macOS and Linux, where the disk keeps them.
 
-A `.tar.gz` is ustar with a pax header for what ustar can't say: a path too long for its two fields, or one outside ASCII. A `.zip` holds files and empty folders, with UTF-8 names, and no link.
+A `.tar.gz` is ustar with a pax header for what ustar can't say: a path too long for its two fields, or one outside ASCII. A `.zip` holds files and empty folders, with UTF-8 names, and no link or mode: it is a Windows app's, which has neither, and rubyzip would record the modes of a computer that has them, so the app's archive would differ by where it was built.
 
 Options that lost:
 

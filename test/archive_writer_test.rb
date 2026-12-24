@@ -134,6 +134,18 @@ class ArchiveWriterTest < Minitest::Test
   # A folder comes before what it holds, and that before a sibling whose
   # name only begins the same, whatever order the disk lists them in and
   # though the disk lacks a link.
+  # A .zip is a Windows app's, whose files have no modes there. rubyzip
+  # records them on a computer that has them and not on Windows, so an app
+  # would differ by where it was built.
+  def test_a_zip_records_no_modes_on_any_computer
+    write("tool.sh")
+    Fledge::Archive.pack(@folder, to: File.join(@dir, "App.zip"), known: known(Fledge::Entry.file("tool.sh", "", mode: 0o755)))
+
+    Zip::File.open(File.join(@dir, "App.zip")) do |zip|
+      assert_equal [[Zip::FSTYPE_FAT, nil]], zip.map { |entry| [entry.fstype, entry.unix_perms] }
+    end
+  end
+
   def test_members_are_in_the_order_of_their_names_with_each_folder_before_what_it_holds
     write("a-c")
     write("a/b")

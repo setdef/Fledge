@@ -6,7 +6,7 @@ module Fledge
   module Archive
     # Writes a <tt>.zip</tt> of Members with rubyzip: each file, and each
     # folder that holds nothing, with every name in UTF-8 and flagged as
-    # such, as .NET's +ZipFile+ writes a folder. A <tt>.zip</tt> is a
+    # such, as .NET's +ZipFile+ writes a folder, and with no modes. A <tt>.zip</tt> is a
     # Windows app's, which holds no symbolic link. It reads one file at a
     # time, a piece at a time, and never holds a whole file. Its memory still
     # rises with the app's size, and levels off, and grows with the number of
@@ -48,7 +48,10 @@ module Fledge
 
       private def entry(member, name)
         Zip::Entry.new(@path, name, size: member.size, time: Zip::DOSTime.from_time(Time.at(member.time))).tap do |entry|
-          entry.unix_perms = member.mode
+          # No modes, on any computer: Windows has none, and rubyzip
+          # would record them where the app is built on a computer that
+          # does.
+          entry.fstype = Zip::FSTYPE_FAT
           entry.gp_flags |= Zip::Entry::EFS
         end
       end

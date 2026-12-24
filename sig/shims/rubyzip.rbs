@@ -20,8 +20,12 @@ module Zip
   class InputStream < IOExtras::AbstractInputStream
   end
 
+  FSTYPE_FAT: Integer
+
   class Entry
     EFS: Integer
+
+    attr_writer fstype: Integer
 
     attr_reader name: String
 

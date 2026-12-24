@@ -62,7 +62,6 @@ The app holds the same files, by path, bytes, and mode, as one built on its own 
 
 - Your `Gemfile` and gemspecs are evaluated on the computer that builds. A condition such as `Gem.win_platform?` in one of them answers for that computer. Use Bundler's `platforms:` for a gem only one system needs, which `fledge build` judges by the app's platform.
 - Your project's files ship as your checkout has them, line endings included.
-- A file that is executable on macOS or Linux, such as a script, is executable in a Windows app's `.zip` too, where one built on Windows is not. Windows ignores the difference.
 - A Mac's disk usually can't keep two files whose names differ only by case, which a Linux app can hold.
 
 ## Phones

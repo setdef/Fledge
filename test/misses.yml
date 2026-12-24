@@ -352,7 +352,6 @@ lib/fledge/assembly.rb:
   - ["NoControls","BlockStatement","(@platform.windows? && program.identity.windowed?) ? WINDOWED_LAUNCHER : LAUNCHER","(@platform.windows? && program.identity.windowed?) ? nil : LAUNCHER"]
   - ["NoControls","BlockStatement","@project.notes.each { |note| @log&.puts note }","@project.notes.each { |note| nil }"]
   - ["NoControls","BlockStatement","File.symlink(File.join(File.basename(bundle.path), \"Contents\", \"MacOS\", File.basename(helper)), File.join(folder, File.basename(helper)))","nil"]
-  - ["NoControls","BlockStatement","contents = bundle ? bundle.resources : folder","contents = bundle ? nil : folder"]
   - ["NoControls","BlockStatement","helpers = @app.programs.reject { |program| program == main }","helpers = @app.programs.reject { |program| nil }"]
   - ["NoControls","BlockStatement","helpers = helpers.map { |program| place_launcher(runtime, program, tools, into: macos) }","helpers = helpers.map { |program| nil }"]
   - ["NoControls","BlockStatement","raise Error, \"an app named #{program.name} would collide with the runtime's #{File.basename(path)}. Give it another name.\" if File.exist?(path) || File.symlink?(path)","nil if File.exist?(path) || File.symlink?(path)"]
@@ -377,6 +376,7 @@ lib/fledge/assembly.rb:
   - "test/assembly_test.rb"
   - "test/build_command_test.rb"
   - "test/build_from_test.rb"
+  - "test/default_contents_test.rb"
   - "test/gem_app_build_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
@@ -511,6 +511,14 @@ lib/fledge/binary.rb:
   - "test/signing_test.rb"
   - "test/visual_c_runtime_test.rb"
   - "test/wheel_test.rb"
+  static:
+  - ["FalselyAccepted","ArrayDeclaration","UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack(\"C*\").freeze","UNIVERSAL = [].pack(\"C*\").freeze"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0, 0xFE]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","NumberLiteral","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE]].map { |bytes| bytes.pack(\"C*\") },","macho: [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0]].map { |bytes| bytes.pack(\"C*\") },"]
+  - ["FalselyAccepted","Regex","ASSEMBLY = /<dependentAssembly>\\s*<assemblyIdentity[^>]*name=\"([^\"]+)\"/m","ASSEMBLY = /<dependentAssembly>\\S*<assemblyIdentity[^>]*name=\"([^\"]+)\"/m"]
+  - ["FalselyAccepted","StringLiteral","UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack(\"C*\").freeze","UNIVERSAL = [0xCA, 0xFE, 0xBA, 0xBE].pack(\"\").freeze"]
 lib/fledge/binary/objdump.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [], macos_minimum: macos(commands),","Binary.new(format: :macho, needed: dylibs(commands), rpaths: rpaths(commands), assemblies: [\"pym was here\"], macos_minimum: macos(commands),"]
@@ -1310,14 +1318,9 @@ lib/fledge/compiled_gem.rb:
   misses:
   - ["FalselyAccepted","ArithmeticOperator","package.problems(ruby_version:) + @problems","package.problems(ruby_version:) - @problems"]
   - ["FalselyAccepted","ArrayDeclaration","[","[]"]
-  - ["FalselyAccepted","ArrayDeclaration","def initialize(package:, built:, extensions:, extension_dir:, build_args:, build_info:, problems:, warnings: [])","def initialize(package:, built:, extensions:, extension_dir:, build_args:, build_info:, problems:, warnings: [\"pym was here\"])"]
-  - ["FalselyAccepted","BlockStatement","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : nil),"]
+  - ["FalselyAccepted","ArrayDeclaration","def initialize(package:, built:, extensions:, extension_dir:, build_args:, problems:, warnings: [])","def initialize(package:, built:, extensions:, extension_dir:, build_args:, problems:, warnings: [\"pym was here\"])"]
   - ["FalselyAccepted","BlockStatement","package.installed_path(gem_dir)","nil"]
   - ["FalselyAccepted","BlockStatement","package.problems(ruby_version:) + @problems","nil"]
-  - ["FalselyAccepted","ConditionalExpression","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(false ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),"]
-  - ["FalselyAccepted","ConditionalExpression","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(true ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),"]
-  - ["NoControls","ArrayDeclaration","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(info ? [] : []),"]
-  - ["NoControls","BlockStatement","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(info ? nil : []),"]
   - ["NoControls","BlockStatement","*@built.map { |entry| entry.with(path: \"#{installed}/#{entry.path}\") },","*@built.map { |entry| nil },"]
   - ["NoControls","BlockStatement","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)","nil"]
   - ["NoControls","BlockStatement","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)","nil if entry.type == :file && !copies.include?(entry.content)"]
@@ -1329,7 +1332,6 @@ lib/fledge/compiled_gem.rb:
   - ["NoControls","ConditionalExpression","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if true && !copies.include?(entry.content)"]
   - ["NoControls","EqualityOperator","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type != :file && !copies.include?(entry.content)"]
   - ["NoControls","LogicalOperator","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file || !copies.include?(entry.content)"]
-  - ["NoControls","StringLiteral","*(info ? [Entry.file(\"#{gem_dir}/build_info/#{spec.full_name}.info\", info)] : []),","*(info ? [Entry.file(\"\", info)] : []),"]
   - ["NoControls","StringLiteral","*@built.map { |entry| entry.with(path: \"#{installed}/#{entry.path}\") },","*@built.map { |entry| entry.with(path: \"\") },"]
   - ["NoControls","StringLiteral","all[\"#{@extension_dir}/#{entry.path}\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)","all[\"\"] = entry.content.to_s if entry.type == :file && !copies.include?(entry.content)"]
   - ["NoControls","SymbolLiteral","*@built.map { |entry| entry.with(path: \"#{installed}/#{entry.path}\") },","*@built.map { |entry| entry.with(pym_was_here: \"#{installed}/#{entry.path}\") },"]
@@ -1914,6 +1916,22 @@ lib/fledge/deb.rb:
   tests:
   - "test/build_from_test.rb"
   - "test/deb_test.rb"
+lib/fledge/default_contents.rb:
+  misses: []
+  tests:
+  - "test/assembly_fledge_tool_test.rb"
+  - "test/assembly_test.rb"
+  - "test/build_command_test.rb"
+  - "test/build_from_test.rb"
+  - "test/default_contents_test.rb"
+  - "test/gem_app_build_test.rb"
+  - "test/mobile_build_test.rb"
+  - "test/mobile_gem_host_test.rb"
+  - "test/mobile_template_contract_test.rb"
+  - "test/npm_test.rb"
+  - "test/packages_test.rb"
+  - "test/release_files_test.rb"
+  - "test/wheel_test.rb"
 lib/fledge/desktop_entry.rb:
   misses:
   - ["FalselyAccepted","MethodExpression","argument = program.gsub(\"%\", \"%%\")","argument = program.sub(\"%\", \"%%\")"]
@@ -2083,32 +2101,12 @@ lib/fledge/entry.rb:
   - "test/wheel_test.rb"
   unsure:
   - ["ArrayDeclaration","TYPES = %i[file directory symlink].freeze","TYPES = [].freeze"]
-  - ["BlockStatement","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","nil"]
-  - ["BooleanLiteral","raise ArgumentError, \"unknown entry type #{type.inspect}\" unless TYPES.include?(type)","raise ArgumentError, \"unknown entry type #{type.inspect}\" if TYPES.include?(type)"]
-  - ["BooleanLiteral","raise Error, \"#{path.inspect} is not a safe path for a file in an app\" unless safe?(path)","raise Error, \"#{path.inspect} is not a safe path for a file in an app\" if safe?(path)"]
-  - ["ConditionalExpression","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\":\") }","path.split(\"/\", -1).none? { |name| true }"]
-  - ["ConditionalExpression","raise ArgumentError, \"unknown entry type #{type.inspect}\" unless TYPES.include?(type)","raise ArgumentError, \"unknown entry type #{type.inspect}\" unless false"]
-  - ["ConditionalExpression","raise Error, \"#{path.inspect} is not a safe path for a file in an app\" unless safe?(path)","raise Error, \"#{path.inspect} is not a safe path for a file in an app\" unless false"]
-  - ["ConditionalExpression","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","return false if true"]
-  - ["EqualityOperator","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\":\") }","path.split(\"/\", -1).none? { |name| name.empty? || name != \".\" || name == \"..\" || name.end_with?(\":\") }"]
-  - ["EqualityOperator","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\":\") }","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name != \"..\" || name.end_with?(\":\") }"]
-  - ["StringLiteral","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\":\") }","path.split(\"\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\":\") }"]
-  - ["StringLiteral","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\":\") }","path.split(\"/\", -1).none? { |name| name.empty? || name == \".\" || name == \"..\" || name.end_with?(\"\") }"]
-  - ["StringLiteral","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","return false if path.empty? || path.start_with?(\"\") || path.include?(\"\\0\") || path.include?(\"\\\\\")"]
-  - ["StringLiteral","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\") || path.include?(\"\\\\\")"]
-  - ["StringLiteral","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\\\\\")","return false if path.empty? || path.start_with?(\"/\") || path.include?(\"\\0\") || path.include?(\"\")"]
   - ["SymbolLiteral","TYPES = %i[file directory symlink].freeze","TYPES = %i[pym_was_here directory symlink].freeze"]
   - ["SymbolLiteral","class Entry < Data.define(:path, :type, :mode, :content, :link)","class Entry < Data.define(:path, :pym_was_here, :mode, :content, :link)"]
   - ["SymbolLiteral","class Entry < Data.define(:path, :type, :mode, :content, :link)","class Entry < Data.define(:path, :type, :mode, :content, :pym_was_here)"]
   - ["SymbolLiteral","class Entry < Data.define(:path, :type, :mode, :content, :link)","class Entry < Data.define(:path, :type, :mode, :pym_was_here, :link)"]
   - ["SymbolLiteral","class Entry < Data.define(:path, :type, :mode, :content, :link)","class Entry < Data.define(:path, :type, :pym_was_here, :content, :link)"]
   - ["SymbolLiteral","class Entry < Data.define(:path, :type, :mode, :content, :link)","class Entry < Data.define(:pym_was_here, :type, :mode, :content, :link)"]
-  - ["SymbolLiteral","new(path:, type: :file, mode:, content:, link: \"\")","new(path:, pym_was_here: :file, mode:, content:, link: \"\")"]
-  - ["SymbolLiteral","new(path:, type: :file, mode:, content:, link: \"\")","new(path:, type: :file, mode:, content:, pym_was_here: \"\")"]
-  - ["SymbolLiteral","new(path:, type: :file, mode:, content:, link: \"\")","new(path:, type: :file, mode:, pym_was_here: content, link: \"\")"]
-  - ["SymbolLiteral","new(path:, type: :file, mode:, content:, link: \"\")","new(path:, type: :file, pym_was_here: mode, content:, link: \"\")"]
-  - ["SymbolLiteral","new(path:, type: :file, mode:, content:, link: \"\")","new(path:, type: :pym_was_here, mode:, content:, link: \"\")"]
-  - ["SymbolLiteral","new(path:, type: :file, mode:, content:, link: \"\")","new(pym_was_here: path, type: :file, mode:, content:, link: \"\")"]
 lib/fledge/error.rb:
   misses:
   - ["NoControls","NullLiteral","def initialize(message = nil, command: nil)","def initialize(message = \"pym was here!\", command: nil)"]
@@ -2253,6 +2251,9 @@ lib/fledge/gem_package.rb:
   - "test/mobile_gem_host_test.rb"
   - "test/native_build_built_files_test.rb"
   - "test/precompiled_gems_test.rb"
+  static:
+  - ["FalselyAccepted","CallExpression","attr_reader :path","nil"]
+  - ["FalselyAccepted","SymbolLiteral","attr_reader :path","attr_reader :pym_was_here"]
 lib/fledge/gem_wrapper.rb:
   misses:
   - ["FalselyAccepted","ConditionalExpression","opts = first_line[/\\A\\#!.*?ruby\\S*((\\s+\\S+)+)/, 1] if first_line.start_with?(\"#!\")","opts = first_line[/\\A\\#!.*?ruby\\S*((\\s+\\S+)+)/, 1] if true"]
@@ -3109,6 +3110,8 @@ lib/fledge/mac_bundle.rb:
   - "test/mobile_gem_host_test.rb"
   - "test/mobile_template_contract_test.rb"
   - "test/mobile_versions_test.rb"
+  static:
+  - ["FalselyAccepted","StringLiteral","INSTALL = \"It comes with macOS, in /usr/bin.\"","INSTALL = \"\""]
 lib/fledge/mac_signing.rb:
   misses:
   - ["FalselyAccepted","ArrayDeclaration","(@identity == \"-\") ? %w[] : %w[--timestamp]","(@identity == \"-\") ? [\"pym was here\"] : %w[--timestamp]"]
@@ -4412,7 +4415,6 @@ lib/fledge/msix.rb:
   - ["BlockStatement","number += 1","nil"]
 lib/fledge/native_build.rb:
   misses:
-  - ["FalselyAccepted","ArrayDeclaration","LOGS = %w[gem_make.out mkmf.log].freeze","LOGS = [].freeze"]
   - ["FalselyAccepted","BlockStatement","@platform = platform","nil"]
   - ["FalselyAccepted","BlockStatement","base = package.is_a?(CompiledGem) ? package.package : package","nil"]
   - ["FalselyAccepted","BlockStatement","jobs = packages.filter_map { |gem, package| stub_job(gem, package) }","jobs = packages.filter_map { |gem, package| nil }"]
@@ -4450,7 +4452,6 @@ lib/fledge/native_build.rb:
   - ["NoControls","BlockStatement","File.expand_path(path).delete_prefix(\"#{File.expand_path(home)}/\")","nil"]
   - ["NoControls","BlockStatement","[gem, names.filter_map { |name| program(result.fetch(\"bin\").to_s, name) }]","[gem, names.filter_map { |name| nil }]"]
   - ["NoControls","BlockStatement","base = package.is_a?(CompiledGem) ? package.package : package","base = package.is_a?(CompiledGem) ? nil : package"]
-  - ["NoControls","BlockStatement","build_info: File.file?(build_info) ? File.read(build_info) : nil,","build_info: File.file?(build_info) ? nil : nil,"]
   - ["NoControls","BlockStatement","by_name = packages.keys.to_h { |gem| [gem.name, gem] }","by_name = packages.keys.to_h { |gem| nil }"]
   - ["NoControls","BlockStatement","by_name = packages.keys.to_h { |gem| [gem.name, gem] }","nil"]
   - ["NoControls","BlockStatement","case package","nil"]
@@ -4461,7 +4462,7 @@ lib/fledge/native_build.rb:
   - ["NoControls","BlockStatement","copy = base.copy_listed_to(File.join(home, \"..\", \"stub-copies\", base.scope))","nil"]
   - ["NoControls","BlockStatement","else raise Error, \"#{gem} is neither a gem from a gem server nor one from git\"","else nil"]
   - ["NoControls","BlockStatement","else raise Error, \"#{gem} is not a gem from a gem server, from git, or from a folder\"","else nil"]
-  - ["NoControls","BlockStatement","extensions = files_in(extension_dir).reject { |entry| LOGS.include?(entry.path) }","extensions = files_in(extension_dir).reject { |entry| nil }"]
+  - ["NoControls","BlockStatement","extensions = files_in(extension_dir).reject { |entry| entry.path.match?(BuiltFiles::OWN_USE) }","extensions = files_in(extension_dir).reject { |entry| nil }"]
   - ["NoControls","BlockStatement","gem_dir = result.fetch(\"gem_dir\").to_s","nil"]
   - ["NoControls","BlockStatement","jobs = install_order(packages, wanted).map { |gem| job(gem, packages.fetch(gem), build_args.fetch(gem.name, [])) }","jobs = install_order(packages, wanted).map { |gem| nil }"]
   - ["NoControls","BlockStatement","names = Array(result.fetch(\"executables\")).flat_map { |name| [name.to_s, \"#{name}.bat\"] }","names = Array(result.fetch(\"executables\")).flat_map { |name| nil }"]
@@ -4496,8 +4497,6 @@ lib/fledge/native_build.rb:
   - ["NoControls","ConditionalExpression","Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0o755 : 0o644) if File.file?(path)","Entry.file(name, File.binread(path), mode: true ? 0o755 : 0o644) if File.file?(path)"]
   - ["NoControls","ConditionalExpression","File.directory?(folder) ? Entry.walk(folder) : []","false ? Entry.walk(folder) : []"]
   - ["NoControls","ConditionalExpression","File.directory?(folder) ? Entry.walk(folder) : []","true ? Entry.walk(folder) : []"]
-  - ["NoControls","ConditionalExpression","build_info: File.file?(build_info) ? File.read(build_info) : nil,","build_info: false ? File.read(build_info) : nil,"]
-  - ["NoControls","ConditionalExpression","build_info: File.file?(build_info) ? File.read(build_info) : nil,","build_info: true ? File.read(build_info) : nil,"]
   - ["NoControls","ConditionalExpression","built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)","built = BuiltFiles.of(package, gem_dir, whole: false)"]
   - ["NoControls","ConditionalExpression","built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)","built = BuiltFiles.of(package, gem_dir, whole: true)"]
   - ["NoControls","ConditionalExpression","compiled[gem] = compiled_gem(gem, package, args, result.to_h) if wanted.key?(gem)","compiled[gem] = compiled_gem(gem, package, args, result.to_h) if false"]
@@ -4514,10 +4513,9 @@ lib/fledge/native_build.rb:
   - ["NoControls","ConditionalExpression","return packages if wanted.empty?","return packages if true"]
   - ["NoControls","LogicalOperator","built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)","built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) || gem.inside)"]
   - ["NoControls","LogicalOperator","order.reject { |gem| !gem.is_a?(LockedGem) && !packages.fetch(gem).extensions? }","order.reject { |gem| !gem.is_a?(LockedGem) || !packages.fetch(gem).extensions? }"]
-  - ["NoControls","MethodExpression","extensions = files_in(extension_dir).reject { |entry| LOGS.include?(entry.path) }","extensions = files_in(extension_dir).select { |entry| LOGS.include?(entry.path) }"]
+  - ["NoControls","MethodExpression","extensions = files_in(extension_dir).reject { |entry| entry.path.match?(BuiltFiles::OWN_USE) }","extensions = files_in(extension_dir).select { |entry| entry.path.match?(BuiltFiles::OWN_USE) }"]
   - ["NoControls","MethodExpression","order.reject { |gem| !gem.is_a?(LockedGem) && !packages.fetch(gem).extensions? }","order.select { |gem| !gem.is_a?(LockedGem) && !packages.fetch(gem).extensions? }"]
   - ["NoControls","MethodExpression","wanted = packages.select { |_, package| package.extensions? }","wanted = packages.reject { |_, package| package.extensions? }"]
-  - ["NoControls","NullLiteral","build_info: File.file?(build_info) ? File.read(build_info) : nil,","build_info: File.file?(build_info) ? File.read(build_info) : \"pym was here!\","]
   - ["NoControls","NumberLiteral","Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0o755 : 0o644) if File.file?(path)","Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0 : 0o644) if File.file?(path)"]
   - ["NoControls","NumberLiteral","Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0o755 : 0o644) if File.file?(path)","Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0o755 : 0) if File.file?(path)"]
   - ["NoControls","NumberLiteral","results = @runtime_ruby.run(jobs.map { |job| job[2] })","results = @runtime_ruby.run(jobs.map { |job| job[0] })"]
@@ -4538,8 +4536,6 @@ lib/fledge/native_build.rb:
   - ["NoControls","StringLiteral","[gem, package, { \"gemspec\" => File.join(checkout, package.gemspec), \"scope\" => package.scope, \"build_args\" => args }, args]","[gem, package, { \"gemspec\" => File.join(checkout, package.gemspec), \"scope\" => package.scope, \"\" => args }, args]"]
   - ["NoControls","StringLiteral","[gem, { \"dir\" => copy, \"gemspec\" => File.join(copy, base.gemspec) }]","[gem, { \"\" => copy, \"gemspec\" => File.join(copy, base.gemspec) }]"]
   - ["NoControls","StringLiteral","[gem, { \"dir\" => copy, \"gemspec\" => File.join(copy, base.gemspec) }]","[gem, { \"dir\" => copy, \"\" => File.join(copy, base.gemspec) }]"]
-  - ["NoControls","StringLiteral","build_info = File.join(home, \"build_info\", \"#{package.spec.full_name}.info\")","build_info = File.join(home, \"\", \"#{package.spec.full_name}.info\")"]
-  - ["NoControls","StringLiteral","build_info = File.join(home, \"build_info\", \"#{package.spec.full_name}.info\")","build_info = File.join(home, \"build_info\", \"\")"]
   - ["NoControls","StringLiteral","checkout = File.join(home, \"bundler\", \"gems\", package.scope)","checkout = File.join(home, \"\", \"gems\", package.scope)"]
   - ["NoControls","StringLiteral","checkout = File.join(home, \"bundler\", \"gems\", package.scope)","checkout = File.join(home, \"bundler\", \"\", package.scope)"]
   - ["NoControls","StringLiteral","checkout = package.copy_to(File.join(home, \"bundler\", \"gems\", package.scope))","checkout = package.copy_to(File.join(home, \"\", \"gems\", package.scope))"]
@@ -4560,7 +4556,6 @@ lib/fledge/native_build.rb:
   - ["NoControls","StringLiteral","when GitPackage then [gem, { \"dir\" => File.dirname(File.join(base.checkout, base.gemspec)), \"gemspec\" => File.join(base.checkout, base.gemspec) }]","when GitPackage then [gem, { \"\" => File.dirname(File.join(base.checkout, base.gemspec)), \"gemspec\" => File.join(base.checkout, base.gemspec) }]"]
   - ["NoControls","StringLiteral","when GitPackage then [gem, { \"dir\" => File.dirname(File.join(base.checkout, base.gemspec)), \"gemspec\" => File.join(base.checkout, base.gemspec) }]","when GitPackage then [gem, { \"dir\" => File.dirname(File.join(base.checkout, base.gemspec)), \"\" => File.join(base.checkout, base.gemspec) }]"]
   - ["NoControls","SymbolLiteral","Entry.file(name, File.binread(path), mode: File.executable?(path) ? 0o755 : 0o644) if File.file?(path)","Entry.file(name, File.binread(path), pym_was_here: File.executable?(path) ? 0o755 : 0o644) if File.file?(path)"]
-  - ["NoControls","SymbolLiteral","build_info: File.file?(build_info) ? File.read(build_info) : nil,","pym_was_here: File.file?(build_info) ? File.read(build_info) : nil,"]
   - ["NoControls","SymbolLiteral","built = BuiltFiles.of(package, gem_dir, whole: gem.is_a?(PathGem) && gem.inside)","built = BuiltFiles.of(package, gem_dir, pym_was_here: gem.is_a?(PathGem) && gem.inside)"]
   - ["NoControls","SymbolLiteral","failure: \"the runtime's RubyGems could not write a gem's executables; its output is above\")","pym_was_here: \"the runtime's RubyGems could not write a gem's executables; its output is above\")"]
   - ["NoControls","SymbolLiteral","package:, built:, extensions:, extension_dir: relative_to_home(extension_dir), build_args: args,","package:, built:, extensions:, extension_dir: relative_to_home(extension_dir), pym_was_here: args,"]
@@ -4578,6 +4573,11 @@ lib/fledge/native_build.rb:
   - "test/gem_app_build_test.rb"
   - "test/mobile_build_test.rb"
   - "test/mobile_gem_host_test.rb"
+  static:
+  - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
+  - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i"]
+  - ["FalselyAccepted","Regex","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)\\z/i","SCRUBBED = /\\A(?:RUBY|GEM_|BUNDLE_|BUNDLER_)|\\A(?:GEMRC|RI_FORCE_PATH_FOR_DLL)/i"]
+  - ["FalselyAccepted","StringLiteral","STUBS = <<~RUBY","STUBS = \"\""]
 lib/fledge/native_build/built_files.rb:
   misses:
   - ["FalselyAccepted","BlockStatement","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| path.start_with?(\"#{folder}/\") } }","candidates = trees.select { |path| path.match?(LIBRARY) || folders.any? { |folder| nil } }"]

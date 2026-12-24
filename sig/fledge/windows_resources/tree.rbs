@@ -1,0 +1,21 @@
+module Fledge
+  module WindowsResources
+    class Tree
+      HIGH: Integer
+
+      attr_reader leaves: Hash[Array[Integer], String]
+
+      def self.read: (String section, rva: Integer, name: String) -> Tree
+
+      private def self.walk: (String section, offset: Integer, key: Array[Integer], name: String) -> Array[[Array[Integer], Integer]]
+
+      def initialize: (Hash[Array[Integer], String] leaves) -> void
+
+      def replace: (Hash[Array[Integer], String] added) -> Tree
+
+      def section: (Integer rva) -> String
+
+      private def lay_out: (String directories, Array[[Array[Integer], String]] sorted, Integer rva) -> String
+    end
+  end
+end

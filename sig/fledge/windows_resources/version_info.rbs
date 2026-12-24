@@ -1,0 +1,29 @@
+module Fledge
+  module WindowsResources
+    class VersionInfo
+      TYPE: Integer
+      LANGUAGE: Integer
+      CODE_PAGE: Integer
+      SIGNATURE: Integer
+      STRUCTURE: Integer
+      FLAGS_MASK: Integer
+      WINDOWS32: Integer
+      APPLICATION: Integer
+
+      @numbers: Array[Integer]
+      @strings: Hash[String, String]
+
+      def initialize: (numbers: Array[Integer], strings: Hash[String, String]) -> void
+
+      def resources: () -> Hash[Array[Integer], String]
+
+      def to_binary: () -> String
+
+      private def node: (String name, ?value: String, ?length: Integer, ?text: bool, ?children: Array[String]) -> String
+
+      private def fixed: () -> String
+
+      private def wide: (String text) -> String
+    end
+  end
+end

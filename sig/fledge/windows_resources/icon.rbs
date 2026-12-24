@@ -1,0 +1,21 @@
+module Fledge
+  module WindowsResources
+    class Icon
+      IMAGE: Integer
+      GROUP: Integer
+      HEADER: Integer
+      ENTRY: Integer
+
+      @bytes: String
+      @name: String
+
+      def initialize: (String bytes, name: String) -> void
+
+      def resources: (Integer language) -> Hash[Array[Integer], String]
+
+      private def entry: (Integer offset) -> [Array[Integer], String]
+
+      private def refuse: () -> bot
+    end
+  end
+end

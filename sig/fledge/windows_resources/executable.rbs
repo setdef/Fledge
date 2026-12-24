@@ -1,0 +1,56 @@
+module Fledge
+  module WindowsResources
+    class Executable
+      PE32_PLUS: Integer
+      SECTION_ALIGNMENT: Integer
+      SIZE_OF_IMAGE: Integer
+      SIZE_OF_HEADERS: Integer
+      CHECKSUM: Integer
+      DIRECTORY_COUNT: Integer
+      DIRECTORIES: Integer
+      SECTION_HEADER: Integer
+      RESOURCES: Integer
+      CERTIFICATES: Integer
+      CHARACTERISTICS: Integer
+
+      class Section < Data
+        attr_reader header: Integer
+        attr_reader virtual_size: Integer
+        attr_reader address: Integer
+        attr_reader raw_size: Integer
+        attr_reader raw: Integer
+
+        def self.new: (header: Integer, virtual_size: Integer, address: Integer, raw_size: Integer, raw: Integer) -> instance
+      end
+
+      @bytes: String
+      @name: String
+      @pe: Integer
+      @optional: Integer
+      @sections: Array[Section]
+      @table_end: Integer
+
+      def initialize: (String bytes, name: String) -> void
+
+      def resources: () -> Tree
+
+      def with_resources: (Tree tree) -> String
+
+      private def check_whole: () -> void
+
+      private def data_end: () -> Integer
+
+      private def directory: (Integer place) -> [Integer, Integer]
+
+      private def section: (Integer header) -> Section
+
+      private def rename_old_section: (String out) -> void
+
+      private def read: (Integer offset, String format) -> Integer
+
+      private def align: (Integer value, Integer to) -> Integer
+
+      private def refuse: (String why) -> bot
+    end
+  end
+end
